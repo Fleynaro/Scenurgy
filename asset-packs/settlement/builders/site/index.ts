@@ -58,6 +58,7 @@ export function buildSiteGeometry(
   land(ground, plan, begin, end);
   surfaceFeatures(ground, plan, begin, end);
   for (const item of plan.placed) {
+    if (mesh.full) break;
     if (item.at[1] < begin || item.at[1] >= end) continue;
     const seed = stockSeed(item.id, plan.seed),
       pose = sitePose(item, plan.cellSize),

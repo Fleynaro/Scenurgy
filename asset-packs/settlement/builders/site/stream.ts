@@ -123,6 +123,13 @@ export class SiteMesh {
     )
       throw RangeError("Invalid geometry page allowance");
   }
+  /** @returns Whether the exact first unwritten surface has been recorded.
+   * A following owner cannot contribute to this lease. The next lease still
+   * starts at that stable ordinal, independent of the skipped constructors. */
+  get full(): boolean {
+    return this.resume !== undefined;
+  }
+
   /** Emit one planar convex polygon using outward CCW winding. A per-vertex normal is
    * intentionally flat so edges and roof facets retain their profiles at review distance.
    * @param owner - Semantic instance or null for surveyed landscape. @param part - Stable feature.

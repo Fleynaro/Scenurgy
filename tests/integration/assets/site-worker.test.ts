@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canonicalJson } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import type { SiteRequest } from "@scenurgy/settlement-pack";
 import { solveSite } from "@scenurgy/settlement-pack";
 import { geometryReply, packetHash, siteReply } from "../../../apps/client/compute/site/packet";
 import { isSiteJob, type SiteJob } from "../../../apps/client/compute/site/wire";
+import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 
 const style = { period: 0.22, richness: 0.65, hue: 31 };
@@ -127,4 +128,65 @@ describe("site compute transport", () => {
     ).toThrow();
     for (const { t, span } of [a, unknown, c]) t.finish(span, "ok");
   });
+});
+
+it("reuses only an exact worker-local survey proof, never a job token, changed plan or embedding kit", async () => {
+  const signal = new AbortController().signal;
+  const query = { ...request, seed: 9173 };
+  const trial = solveSite(query);
+  if (trial.kind !== "Witness") throw Error("Expected an independently verifiable plan");
+  const base = {
+    op: "geometry",
+    request: query,
+    plan: trial.plan,
+    detail: "near",
+    begin: 0,
+    end: 4,
+    firstSurface: 0,
+  };
+  const marks: unknown[] = [];
+  const send = async (source: object, external = false) => {
+    const { t, span, job } = await packet(source);
+    const start = t.start.bind(t);
+    // Keep the real span, parent and delivery path. Record only the bounded
+    // reuse decision; no tests or UI clients can seed the worker's proof slot.
+    vi.spyOn(t, "start").mockImplementation((...args) => {
+      const current = start(...args);
+      const set = current.setAttribute.bind(current);
+      vi.spyOn(current, "setAttribute").mockImplementation((key, value) => {
+        if (key === "scenurgy.site.reused_verification") marks.push(value);
+        return set(key, value);
+      });
+      return current;
+    });
+    try {
+      const result = await executeSiteWork(
+        job,
+        t,
+        signal,
+        external ? await siteForLock(undefined) : undefined,
+      );
+      expect(result.output.hash).toBe(job.hash);
+      return geometryReply(structuredClone(result.output.value, { transfer: result.transfer }));
+    } finally {
+      t.finish(span, "ok");
+    }
+  };
+  expect(await send(base)).toMatchObject({ coverage: { firstRow: 0, endRow: 4 } });
+  expect(await send({ ...base, begin: 4, end: 9, detail: "far" })).toMatchObject({
+    coverage: { firstRow: 4, endRow: 9 },
+    detail: "far",
+  });
+  // These jobs carry fresh, correct packet hashes. A previous proof for a
+  // different dependency must not authorize them, or cache a failed audit.
+  await expect(send({ ...base, request: { ...query, seed: 30 } })).rejects.toThrow("Unverified");
+  await expect(send({ ...base, plan: { ...trial.plan, placed: [] } })).rejects.toThrow(
+    "Unverified",
+  );
+  await expect(send({ ...base, plan: { ...trial.plan, placed: [] } })).rejects.toThrow(
+    "Unverified",
+  );
+  await send(base, true);
+  await send(base);
+  expect(marks).toEqual([false, true, false, false, false, false, true]);
 });

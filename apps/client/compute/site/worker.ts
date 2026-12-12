@@ -2,12 +2,17 @@ import { buildFrontierBlock, planSiteFrontier } from "@scenurgy/settlement-pack/
 import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
-import { canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { geometryBytes, packetHash, payload, siteOutputBytes } from "./packet";
 
-/** Verify identity and independently remeasure the submitted recipe before touching native buffers.
+// One digest per immutable, deployment-owned installation in this worker.
+// Never retain a plan, native buffer, World snapshot, mutable embedding kit or
+// failed proof. A new worker or a new edition always performs a full audit.
+const verified = new WeakMap<SiteInstallation, string>();
+
+/** Verify the page identity and independently establish its whole-survey proof before touching native buffers.
  * @param job - Bounded transport. @param telemetry - Worker trace owner. @param signal - Job fence.
  * @returns One result with owned transferable buffers. An oversize strip is subdivided by the host. */
 export async function executeSiteWork(
@@ -59,7 +64,25 @@ export async function executeSiteWork(
           }
       }
     } else {
-      if (!verifySite(input.request, input.plan, kit.stock)) throw Error("Unverified site recipe");
+      // Row splits and LOD changes depend on exactly the same geometry proof.
+      // Derive its identity here, after packet admission: the sender cannot
+      // supply a token or ask to omit any plan, role, cell or constraint. A
+      // different slice still has its own authenticated transport identity.
+      const proof = installation
+        ? undefined
+        : await canonicalHash({
+            catalog: kit.metadata.lock,
+            request: input.request,
+            plan: input.plan,
+          });
+      signal.throwIfAborted();
+      const reuse = proof !== undefined && verified.get(kit) === proof;
+      span.setAttribute("scenurgy.site.reused_verification", reuse);
+      if (!reuse) {
+        if (!verifySite(input.request, input.plan, kit.stock))
+          throw Error("Unverified site recipe");
+        if (proof !== undefined) verified.set(kit, proof);
+      }
       const geometry = buildSiteGeometry(
         input.plan,
         input.detail,

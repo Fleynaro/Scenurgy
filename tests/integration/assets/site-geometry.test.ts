@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSiteGeometry,
+  defaultSiteStock,
+  siteStockRegistry,
   stockExtents,
   sitePartAtFace,
   siteStock,
@@ -333,4 +335,56 @@ describe("site survey cover and transfer", () => {
       expect(counts.reduce((n, b) => n + b.indices.length, 0)).toEqual(batch.indices.length);
     }
   });
+});
+
+it("does not fabricate later owners after a page has already recorded an exact continuation", () => {
+  const plan = isolated("hall", 0, 4);
+  const owner = plan.placed[0],
+    stock = defaultSiteStock.form("hall");
+  if (!owner || !stock) throw Error("Missing hall");
+  const calls: string[] = [];
+  const registry = siteStockRegistry([
+    {
+      ...stock,
+      build(frame, item, w, d, seed) {
+        calls.push(item.id);
+        stock.build(frame, item, w, d, seed);
+      },
+    },
+  ]);
+  const survey: SitePlan = {
+    ...plan,
+    placed: [
+      { ...owner, id: "first", at: [1, 3] },
+      { ...owner, id: "next", at: [5, 3] },
+    ],
+  };
+  const page = buildSiteGeometry(
+    survey,
+    "near",
+    3,
+    4,
+    { firstSurface: 0, maxBytes: 12288 },
+    registry,
+  );
+  expect(page.nextSurface).toBeGreaterThan(0);
+  expect(calls).toEqual(["first"]);
+  if (page.nextSurface === undefined) throw Error("Missing resume token");
+  const rest = buildSiteGeometry(
+    survey,
+    "near",
+    3,
+    4,
+    { firstSurface: page.nextSurface, maxBytes: 5242880 },
+    registry,
+  );
+  expect(calls).toEqual(["first", "first", "next"]);
+  expect(rest.owners.map((o) => o.id)).toContain("next");
+  const whole = buildSiteGeometry(survey, "near", 3, 4);
+  for (const native of whole.batches) {
+    const joined = [page, rest]
+      .flatMap((p) => p.batches)
+      .filter((b) => b.material === native.material);
+    expect(joined.flatMap((b) => Array.from(b.positions))).toEqual(Array.from(native.positions));
+  }
 });

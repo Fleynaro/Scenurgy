@@ -8,6 +8,17 @@ Each transfer fits the 8 MiB pool, including its encoded request and an allowanc
 
 The [installation selector](../../composition/site-installation.ts) recognizes exactly the current deployment and the built-in pre-extension catalog. Pre-lock worker packets can request only the latter. A retained [player recipient](../../player/capabilities/site.player.ts) passes its own lock through review, form round-trip, planning, every geometry page and cold restore. It does not add a second menu or upgrade a historical save. Unknown pins fail before construction. Run `npm exec vitest run tests/integration/player/site-editions.test.ts tests/integration/assets/site-worker.test.ts`.
 
+A worker keeps at most the most recent successful geometry-verification
+SHA-256 for each immutable deployment-owned installation. The proof key is
+computed locally from the entire locked request and plan, never supplied by
+a client. Repeating that exact pair across a row split, subpage or LOD
+therefore avoids re-tessellating every surveyed object merely to remeasure
+the same bounds. It does not cache any transferred buffers, failed proof,
+planning answer, mutable host installation or World admission. Every job
+still verifies its own packet digest, lock, schema and budgets; caller-owned
+test or embedding installations are always measured. The worker trace marks
+this distinction with `scenurgy.site.reused_verification`.
+
 The optional `frontier` operation accepts the same pinned survey and validated plan plus
 a signed station-block address and an explicit generator edition. The worker independently
 rechecks the retained joint solution and refuses unresolved ports. The host correlates
