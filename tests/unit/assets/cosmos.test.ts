@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {createCosmosAsteroid,createCosmosGalaxy,createCosmosRing,createCosmosSphere,cosmosHash} from "../../../asset-packs/cosmos";
+import {createCosmosAsteroid,createCosmosGalaxy,createCosmosRing,createCosmosSphere,createCosmosStarSurface,cosmosHash} from "../../../asset-packs/cosmos";
 
 describe("cosmos geometry kernels",()=>{
   it("rebuilds a planet deterministically with bounded topology",()=>{
@@ -18,6 +18,20 @@ describe("cosmos geometry kernels",()=>{
     const mesh=createCosmosAsteroid({segments:48,seed:8,irregularity:0.2,elongation:[1.3,0.8,1],craterDensity:0.6,lod:2});
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
     expect(mesh.indices.length).toBe(48*24*6);
+  });
+  it("creates bounded photosphere temperature and magnetic maps",()=>{
+    const a=createCosmosStarSurface({segments:24,seed:4,granulation:0.7,spotCoverage:0.25,magneticComplexity:0.8});
+    expect(a.temperatureFactor.length).toBe(a.positions.length/3);
+    expect(a.magneticMask.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(a.temperatureFactor.every(v=>v>=0.35&&v<=1.1)).toBe(true);
+  });
+  it("supports different galaxy morphologies deterministically",()=>{
+    const common={count:128,seed:11,radius:80,thickness:8,arms:4,tightness:0.6,bulge:0.4,dust:0.2};
+    const spiral=createCosmosGalaxy({...common,morphology:"spiral"});
+    const elliptical=createCosmosGalaxy({...common,morphology:"elliptical"});
+    const barred=createCosmosGalaxy({...common,morphology:"barred-spiral"});
+    expect(Array.from(spiral.positions)).not.toEqual(Array.from(elliptical.positions));
+    expect(Array.from(spiral.positions)).not.toEqual(Array.from(barred.positions));
   });
   it("creates deterministic galaxy populations",()=>{
     const options={count:200,seed:91,radius:100,thickness:4,arms:3,tightness:0.7,bulge:0.3,dust:0.2};
