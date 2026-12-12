@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../ui/Icon";
+import { Timeline } from "./Timeline";
 import type { Playback } from "./playback";
 
 /** @param props - One projection with an external play toggle shared by capture and scrubbing.
@@ -10,12 +11,16 @@ export function Transport({
   play,
   fail,
   busy,
+  selected,
+  select,
 }: {
   readonly active: Playback;
   readonly playing: boolean;
   readonly play: (value: boolean) => void;
   readonly fail: (message: string) => void;
   readonly busy: boolean;
+  readonly selected: number;
+  readonly select: (index: number) => void;
 }) {
   const [rate, speed] = useState(1);
   const [loop, repeat] = useState(true);
@@ -134,6 +139,7 @@ export function Transport({
           seek(e.currentTarget.valueAsNumber);
         }}
       />
+      <Timeline active={active} selected={selected} select={select} seek={seek} />
     </fieldset>
   );
 }

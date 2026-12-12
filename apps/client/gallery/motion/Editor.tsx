@@ -10,6 +10,7 @@ import type { RigPlayer } from "../rendering/rig";
 import type { GallerySession } from "../session";
 import { Playback, reason, type Draft } from "./playback";
 import { storyboard } from "./storyboard";
+import { Composition } from "./Composition";
 import { Transport } from "./Transport";
 import "./editor.css";
 
@@ -58,6 +59,10 @@ export default function Editor({
   const [providers, list] = useState<readonly MotionProvider[]>([]);
   const live = useRef<Playback | null>(null);
   const [active, show] = useState<Playback>();
+  const [history, remember] = useState<readonly { draft: Draft; time: number; track: number }[]>(
+    [],
+  );
+  const [index, select] = useState(0);
   const [playing, play] = useState(false);
   const [error, fail] = useState("");
   const [progress, report] = useState<number>();
@@ -72,6 +77,8 @@ export default function Editor({
     live.current?.dispose();
     live.current = current;
     play(false);
+    select(0);
+    remember([]);
     show(current);
     fail("");
     write(JSON.stringify(draft.request, null, 2));
@@ -147,12 +154,24 @@ export default function Editor({
           .toLowerCase()
           .includes(query.toLowerCase().trim()),
     ) ?? [];
+  /** @param make - New candidate. @param track - Selected layer after admission.
+   * Retain a bounded history of immutable inputs, never Babylon or worker resources. */
+  function edit(make: () => unknown, track: number) {
+    if (!provider || !active) return;
+    attempt(() => {
+      const request = provider.decode(make());
+      const time = active.frame.time;
+      install({ provider, preset: "", request }, time);
+      remember([...history.slice(-9), { draft: active.draft, time, track: index }]);
+      select(Math.min(track, Math.max(0, request.tracks.length - 1)));
+    });
+  }
   /** @param source - Untrusted score text. Admission precedes all worker and scene changes. */
   function read(source: string) {
     if (!provider) return;
     if (source.length > 1024 * 1024) throw Error("Motion input exceeds 1 MiB.");
     const json: unknown = JSON.parse(source);
-    install({ provider, request: provider.decode(json), preset: "" }, live.current?.frame.time);
+    edit(() => json, 0);
   }
   /** Capture the user's actual camera, restoring their cursor even after cancellation. */
   async function captureSheet() {
@@ -176,6 +195,7 @@ export default function Editor({
       report(undefined);
     }
   }
+  if (capture) return error ? <p role="alert">{error}</p> : null;
   return (
     <section className="motion-editor" aria-label="Motion editor">
       {error && (
@@ -189,6 +209,7 @@ export default function Editor({
           <label>
             Character
             <select
+              aria-label="Character"
               value={item.presets.findIndex((p) =>
                 item.fields.every((f) => p.values[f.key] === values[f.key]),
               )}
@@ -216,6 +237,7 @@ export default function Editor({
             <label>
               Animation builder
               <select
+                aria-label="Animation builder"
                 value={provider.id}
                 onChange={(e) => {
                   const next = providers.find((p) => p.id === e.target.value);
@@ -301,6 +323,23 @@ export default function Editor({
                     <Icon name="portrait" size={17} /> Face close-up
                   </button>
                 </div>
+                {history.length > 0 && (
+                  <button
+                    className="undo-motion"
+                    onClick={() => {
+                      attempt(() => {
+                        const prev = history.at(-1);
+                        if (!prev) return;
+                        install(prev.draft, prev.time);
+                        select(prev.track);
+                        remember(history.slice(0, -1));
+                      });
+                    }}
+                  >
+                    Undo edit
+                  </button>
+                )}
+                <Composition active={active} index={index} select={select} edit={edit} />
                 <details>
                   <summary>Requirements JSON</summary>
                   <textarea
@@ -400,6 +439,8 @@ export default function Editor({
               playing={playing}
               play={play}
               fail={fail}
+              selected={index}
+              select={select}
               busy={progress !== undefined}
             />,
             dock,

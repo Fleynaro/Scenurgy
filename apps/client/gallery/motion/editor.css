@@ -169,3 +169,58 @@
 .model-viewer[data-capture="true"] .model-stage > :not(canvas) {
   display: none;
 }
+.motion-editor .gallery-warning {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px;
+  border: 1px solid #986640;
+  background: #352722;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  max-height: 7rem;
+  overflow: auto;
+}
+.motion-editor .motion-section {
+  padding-top: 8px;
+  border-top: 1px solid #ffffff19;
+}
+.motion-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.motion-group {
+  padding-left: 10px;
+  border-left: 2px solid #78b19a50;
+}
+.motion-editor .motion-group summary {
+  font: 0.78rem/1.3 var(--mono);
+  overflow-wrap: anywhere;
+}
+.motion-editor .motion-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  overflow-wrap: anywhere;
+  font: 0.8rem/1.3 var(--mono);
+}
+.motion-value input {
+  min-width: 0;
+  width: 100%;
+  padding: 6px 7px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid #50665f;
+  border-radius: 6px;
+  font: inherit;
+}
+.motion-value input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.motion-editor .undo-motion {
+  padding: 4px;
+  min-height: 30px;
+}

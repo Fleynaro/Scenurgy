@@ -1,0 +1,101 @@
+import { expect, test } from "@playwright/test";
+import type { MotionRequest } from "@scenurgy/asset-sdk";
+
+test("Asset Browser composes timed layers, seeks, edits, rejects and exports requirements", async ({
+  page,
+}, info) => {
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const cursor = field("Motion timeline");
+  await page.goto("/models.html");
+  await page.getByRole("link", { name: "Animations" }).click();
+  await expect(cursor).toBeVisible({ timeout: 30000 });
+  await expect(field("3D model")).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  expect(await field("Motion preset").locator("option").count()).toBeGreaterThanOrEqual(40);
+  await field("Search motion presets").fill("promenade");
+  await field("Motion preset").selectOption("promenade");
+  await button("Zoom timeline in").click();
+  expect(await page.locator(".time-rail").evaluate((element) => element.style.width)).toBe("200%");
+  await button("Marker punchline").click();
+  await expect(cursor).toHaveValue("2.15");
+  await button("Forward one second").click();
+  await button("Previous frame").click();
+  expect(Number(await cursor.inputValue())).toBeCloseTo(3.15 - 1 / 30, 4);
+  await button("Stop motion").click();
+  await expect(cursor).toHaveValue("0");
+  await field("Motion speed").selectOption("0.5");
+  await button("Play motion").click();
+  await expect.poll(async () => Number(await cursor.inputValue())).toBeGreaterThan(0);
+  await button("Pause motion").click();
+  await button("Zoom timeline out").click();
+  await page.screenshot({ path: info.outputPath("editor.png") });
+  await page.getByText("Compose movements", { exact: true }).click();
+  await field("Combine with").selectOption("promenade");
+  await button("Append").click();
+  await expect(cursor).toHaveAttribute("max", "8");
+  await expect(button("Marker L1.punchline")).toHaveCount(1);
+  await button("Add style layer").click();
+  await page.locator("summary").filter({ hasText: "Track parameters" }).click();
+  await field("Confidence").fill("0.72");
+  await field("Confidence").press("Enter");
+  await expect(field("Confidence")).toHaveValue("0.72");
+  await button("Undo edit").click();
+  await expect(field("Confidence")).toHaveValue("0.5");
+  await page.getByText("Requirements JSON", { exact: true }).click();
+  const original = await field("Motion requirements").inputValue();
+  await field("Motion requirements").fill('{"tracks":[]}');
+  await button("Apply JSON").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(cursor).toHaveAttribute("max", "8");
+  await button("Revert text").click();
+  await expect(field("Motion requirements")).toHaveValue(original);
+  const file = page.waitForEvent("download");
+  await button("Export JSON").click();
+  const result = await file;
+  const path = await result.path();
+  await field("Motion preset").selectOption("promenade");
+  await expect(cursor).toHaveAttribute("max", "4");
+  await field("Motion file").setInputFiles(path);
+  await expect(cursor).toHaveAttribute("max", "8");
+  const restored = JSON.parse(await field("Motion requirements").inputValue()) as MotionRequest;
+  expect(restored.tracks.at(-1)?.kind).toBe("style");
+  await button("Face close-up").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cursor).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("mobile.png") });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(failures).toEqual([]);
+});
+
+test("an absolute partner seek restores skin, expressions, contacts and painted pixels", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 340, height: 392 });
+  await page.goto("/models.html?model=characters%2Fhuman&motion=1&capture=1");
+  await page.waitForFunction(() => !!window.motionPreview);
+  const report = await page.evaluate(async () => {
+    const api = window.motionPreview;
+    const canvas = document.querySelector<HTMLCanvasElement>("canvas");
+    if (!api || !canvas) throw Error("No capture workbench");
+    const { duration, events } = await api.load("high-five");
+    const time = events[0] ?? duration / 2;
+    const snap = async () => {
+      const frame = await api.frame(time, "perspective");
+      return { frame, image: canvas.toDataURL() };
+    };
+    const a = await snap();
+    await api.frame(duration);
+    const change = canvas.toDataURL() !== a.image;
+    await api.frame(0);
+    const b = await snap();
+    return {
+      change,
+      pose: JSON.stringify(a.frame) === JSON.stringify(b.frame),
+      pixels: a.image === b.image,
+      partner: a.frame.props.some((p) => !!p.actorPose),
+    };
+  });
+  expect(report).toEqual({ change: true, pose: true, pixels: true, partner: true });
+});
