@@ -22,6 +22,7 @@ test("A residential house renders at three levels and exposes its empty rooms on
 
   const canvas = page.getByLabel("3D model");
   const status = page.getByRole("region", { name: "Model preview" }).getByRole("status");
+  const preset = page.getByLabel("Preset", { exact: true });
   const group = page.getByLabel("Parameter group");
   const detail = page.getByLabel("Geometry detail");
   const interior = page.getByLabel("Build empty rooms (Near)");
@@ -74,7 +75,7 @@ test("A residential house renders at three levels and exposes its empty rooms on
   }
 
   await expect(page.getByLabel("Live update")).not.toBeChecked();
-  await expect(page.getByLabel("Preset", { exact: true })).toHaveValue("0");
+  await expect(preset).toHaveValue("0");
   await expect(page.getByLabel("Variation seed value")).toHaveValue("41017");
   await expect(page.getByLabel("Storeys value")).toHaveValue("2");
   await expect(page.getByLabel("Rooms per storey value")).toHaveValue("4");
@@ -125,4 +126,32 @@ test("A residential house renders at three levels and exposes its empty rooms on
   await inspect(4);
   expect(await capture("cutaway", "top")).not.toBe(roof);
   expect(perspectives.has(await capture("cutaway", "perspective"))).toBe(false);
+
+  // Select the bottom-right tile so the picker has to address both axes of the sheet.
+  // A decoded image and a successful worker build are separate checks: the native
+  // selector could still apply the correct preset with all preview images broken.
+  const tiles = page.getByRole("group", { name: "Preset previews" });
+  await expect(tiles).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse 16 presets", exact: true }).click();
+  await expect(tiles.getByRole("button")).toHaveCount(16);
+  const tile = tiles.getByRole("button", { name: "Vertical living", exact: true });
+  const sheet = await tile.locator("img").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return { width: image.naturalWidth, height: image.naturalHeight };
+  });
+  // Four rows of four equal 5:4 images retain that aspect at any export resolution.
+  expect(sheet.width / sheet.height).toBeCloseTo(1.25, 3);
+  expect(sheet.width % 4).toBe(0);
+  expect(sheet.height % 4).toBe(0);
+  await tile.click();
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+  await expect(preset).toHaveValue("15");
+  await tiles.screenshot({ path: info.outputPath("preset-list.png") });
+  await page.getByRole("button", { name: "Hide previews" }).click();
+  await expect(cut).toHaveValue("0");
+  await expect(page.getByLabel("Storeys value")).toHaveValue("8");
+  await expect(page.getByLabel("Rooms per storey value")).toHaveValue("5");
+  await triangles(true);
+  await inspect(40);
+  expect(perspectives.has(await capture("vertical", "perspective"))).toBe(false);
 });
