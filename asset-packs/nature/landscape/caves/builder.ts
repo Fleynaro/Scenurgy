@@ -158,6 +158,57 @@ function carve(tile: TerrainTile, site: CaveSite, colors?: Float32Array): Terrai
     if (!p) throw Error("Missing terrain rim");
     return p;
   };
+  const geometry = gallery(site, tile.detail, edge, swatch);
+  return { version: caveVersion, site, removed: new Uint16Array(removed), geometry };
+}
+
+/** A graded pad has measured breakpoints, not an existing 64 m terrain mesh.
+ * This entry produces the very same gallery without inventing a bank, emitting a
+ * speculative terrain tile or authorising removal of arbitrary surveyed faces.
+ * @param seed - Stable provider subseed. @param detail - Requested representation only.
+ * @param lip - Top of the rock at the throat by canonical transverse metres (-8..8).
+ * Must meet the zero-elevation pad at both outer edges. Non-negative relief
+ * preserves the 4.7 m minimum canonical cover used by the common chamber.
+ * @returns Canonical local X across, +Z into the hill; 16 m approach + 24 m of
+ * chamber. A host scaling the frame must independently verify the final grade,
+ * clearances, roof, boundary and extent in actual metres. */
+export function gradedGallery(
+  seed: number,
+  detail: 8 | 16 | 32,
+  lip: (metres: number) => number,
+): CaveGeometry {
+  const aperture = { x: 0, z: 0, dx: 0, dz: 1, top: 0, floor: -4.7, seed };
+  if (!Number.isSafeInteger(seed) || ![8, 16, 32].includes(detail))
+    throw Error("Invalid graded gallery");
+  return gallery(
+    aperture,
+    detail,
+    (u, v) => {
+      const y = v === 16 ? lip(u) : 0;
+      if (!Number.isFinite(y) || y < 0 || y > 8 || (Math.abs(u) === 8 && y !== 0))
+        throw Error("Invalid portal joint");
+      return [u, y, v];
+    },
+    new Map(),
+    // A flat launch rim can split exactly on both sides of the walking lane.
+    // A coarse three-point lip would interpolate a shoulder across the first
+    // occupied strip on short graded pads, making the next span too steep.
+    [-8, -5.4, -3.2, 3.2, 5.4, 8],
+  );
+}
+
+/** @param site - Canonical or surveyed station. @param detail - Owned LOD.
+ * @param edge - Actual adjacent bank or declared cut rim. @param swatch - Prior albedo by corner.
+ * @param landing - Optional explicit breakpoints in a prepared level rim.
+ * @returns One indexed approach, rock cut, chamber, floor and terminal wall. */
+function gallery(
+  site: CaveSite,
+  detail: number,
+  edge: (u: number, v: number) => Vec3,
+  swatch: ReadonlyMap<Vec3, Vec3>,
+  landing?: readonly number[],
+): CaveGeometry {
+  const step = surfaceCellMetres / detail;
   /** @param u - Local transverse metres. @param y - Frame elevation. @param v - Station.
    * @returns Tile local XYZ in metres. */
   const point = (u: number, y: number, v: number): Vec3 => {
@@ -167,14 +218,16 @@ function carve(tile: TerrainTile, site: CaveSite, colors?: Float32Array): Terrai
   const mesh = new StoneMesh(site.seed, swatch);
   // The same outer rim is joined to progressively finer internal rings, not
   // an unrelated visual shell. All levels retain both supports at the gate.
-  const sides = tile.detail === 8 ? 6 : tile.detail === 16 ? 10 : 16;
+  const sides = detail === 8 ? 6 : detail === 16 ? 10 : 16;
   const rings = Array.from({ length: 48 / step + 1 }, (_, i) =>
     profile(site, 16 + (i * step) / 2, sides),
   );
   const throat = rings[0],
     end = rings.at(-1);
   if (!throat || !end) throw Error("Empty gallery");
-  const front = Array.from({ length: 16 / step + 1 }, (_, i) => edge(-8 + i * step, 0));
+  const front =
+    landing?.map((u) => edge(u, 0)) ??
+    Array.from({ length: 16 / step + 1 }, (_, i) => edge(-8 + i * step, 0));
   const far = Array.from({ length: 16 / step + 1 }, (_, i) => edge(-8 + i * step, 16));
   // Erode the shoulders independently. Keep the central 4.8 m launch
   // strip planar and the two outer rows fixed at the exact bank samples.
@@ -227,7 +280,7 @@ function carve(tile: TerrainTile, site: CaveSite, colors?: Float32Array): Terrai
     for (let i = 0; i <= sides; i++)
       mesh.triangle(centre, at(end, i), at(end, (i + 1) % (sides + 1)));
   });
-  return { version: caveVersion, site, removed: new Uint16Array(removed), geometry: mesh.finish() };
+  return mesh.finish();
 }
 
 /** Stateless surface patch materializer. The caller still owns whether to accept it. */

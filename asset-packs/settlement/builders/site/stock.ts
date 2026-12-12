@@ -81,6 +81,9 @@ export interface SiteStockRecipe {
   /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
   readonly width: number;
   readonly depth: number;
+  /** A signed provider may own all ground quads strictly inside a complete graded
+   * foundation. The exact replacement boundary is the outer row of cell centres. */
+  readonly groundJoint?: "replace-graded-pad/v1";
   /** Optional metre-based minimum and selection context, sealed into the installation. */
   readonly parcel?: SiteParcel;
   /** Default and maximum usable storeys. */

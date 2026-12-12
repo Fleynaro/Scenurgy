@@ -15,6 +15,7 @@ export const siteContext = freezeData({
   continuity: parseDurableId("site:local", ""),
 });
 export const siteFrame = parseDurableId("site:ground", "");
+export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";

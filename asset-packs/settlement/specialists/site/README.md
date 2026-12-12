@@ -100,3 +100,13 @@ Pass [districtSitePack](district.ts) to [installSiteProviders](installation.ts) 
 - `district:contains(name, region)` requires a complete lake, forest, rock or clearing inside the polygon.
 - `district:through(name, region)` requires the real named river to visit the polygon. `district:cross(name, region)` also requires a supported pedestrian bridge over that river, including both dry road supports, inside the polygon. Multiple assignments intersect; each river has at most one jointly required crossing, not one per polygon.
 - The [sketch compiler](catalog.ts) accepts `features: [{id:"stream",kind:"river",zones:["outer","inner"],crossing:true}]` with declared polygons. Absolute deck and channel coordinates remain unspecified. The [inspector](inspection.ts) reconstructs measured deck stations from the accepted terrain on live and cold reads. [Regression tests](../../../../tests/integration/settlement/site-regions.test.ts) cover the actual command, journal and replay. In an occupied site, the established feature declarations remain immutable. This API is not a retrofit or a claim that a crossing supplies every desired approach.
+
+## Underground exploration
+
+[cavernSitePack](cavern.ts) is an optional installation. A role may require the
+abstract `hollow:Subterranean` subtype of `site:Explore` rather than pin a
+constructor. Its supplied `hollow:Cavern` is an entrance-bearing dry chamber,
+not a request to reinterpret a historical `site:Cave`. The exact installation
+seals the `replace-graded-pad/v1` descriptor with the metric reservation. A
+new cap, service or construction implementation requires a new edition.
+See [the joint and measured readback](../../builders/site/README.md#graded-excavation).

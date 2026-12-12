@@ -71,3 +71,48 @@ actual same-grade front station carries a dry road. No street is inferred
 from an unconnected address. The road arm owns the other side of the seam;
 neither party may extend over an exclusion, another land claim or water.
 A path to a closed door does not certify its interior or imply that it opens.
+
+## Graded excavation
+
+The [underground supplier](../../specialists/site/cavern.ts) requires a dry
+parcel at least three by five stations and 8 by 15 metres. For a 3 m station
+pitch this means a 9 by 15 m reservation. The [joint mask](landscape.ts)
+retires only the 6 by 12 m interior between the extreme station centres.
+The exterior half-cell is untouched. All stations must be graded to the
+owner elevation, free of water, roads, bridges, exclusions and cover.
+Recompute that small mask from the complete verified survey for **every**
+slice. The actual owner is still emitted once, in the centre row.
+No other strip can accidentally cap its opening.
+
+[Construction](cavern.ts) scales the [nature gallery](../../../nature/landscape/caves/README.md)
+in a right-handed +Y-up frame. +Z faces the approach. The shortest ramp
+descends 3.337 m over 6 m, grade 0.5562. The blind cap stays 0.5 m inside
+the opposite edge. An eroded mantle, not the retired ground, carries the
+soil above the roof. The centreline support drops another 0.1704 m inside.
+All six opaque, solid surface ranges retain the World owner. Earth covers
+approach, floor and mantle; stone covers arch, vault and endwall.
+[Readback](cavern-check.ts) pairs oriented edges except at the outer rim,
+checks the perimeter and measures grade, headroom and cover at 54 positions.
+This narrow preflight is not a general certificate of arbitrary tunnel networks.
+
+For independent close inspection call `materializeSiteCavern(item, pitch, seed, detail)`.
+The high/medium/low schedules (32/16/8) use 16/10/6 roof spans, 24/12/6 axial
+intervals, 1,067/363/129 triangles and 134,442/45,738/16,254 bytes of actual
+transferable vertex, normal, tint and index data. Two material batches,
+six ranges and the owner metadata are additional. As for other site stock,
+the whole-survey worker requests only medium (near) or low (far); the highest
+inspection schedule is never an implicit resident cost. The pad rim and
+profile floor stay fixed, not every shoulder vertex. Far is not a licence
+to replace the retained support under an actor.
+
+Reproduce [the cold and native probes](../../../../tests/integration/settlement/site-cavern.test.ts)
+with `npm exec -- vitest run tests/integration/settlement/site-cavern.test.ts`.
+For the isolated 640 × 360 Chromium inspection use owner `deep`, seed 50107,
+3 × 5 stations at 3 m, white roughness 0.92 PBR, sky intensity 0.72 and
+sun (0.75,−0.8,0.35), intensity 2.15. From (0,0.9,4.3) aim at (0,−1.58,0),
+from (−7,6,6.6) at (0,−1.25,0), from (0,−1.65,−0.5) at (0,−2.04,−5)
+and from (0,−1.7,−3.35) at (0,−1.65,0.15). Across all twelve views the
+interior closes ahead and remains open behind. The first pass showed floor
+stripes; a welded depth gradient and inverse-transpose normals removed them.
+The low mantle still has a coarse silhouette and the rock lacks fine surface
+texture. This is one blind gallery, not multi-room navigation or a phone result.

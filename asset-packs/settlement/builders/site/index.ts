@@ -55,7 +55,7 @@ export function buildSiteGeometry(
     throw new RangeError("Invalid geometry survey or strip");
   const mesh = new SiteMesh(detail, page),
     ground = new Stock(mesh, null, [0, 0, 0]);
-  land(ground, plan, begin, end);
+  land(ground, plan, begin, end, registry);
   surfaceFeatures(ground, plan, begin, end);
   for (const item of plan.placed) {
     if (mesh.full) break;

@@ -56,3 +56,15 @@ including vertex colors (excluding the transported cut list). The opening reads 
 to daylight in reverse and the interior closes in front. The approach still has a clear
 graded footprint, particularly at the coarsest level; the matte interior lacks high
 frequency surface detail. This is a desktop geometry inspection, not mobile validation.
+
+## A measured pad instead of a signed bank
+
+[gradedGallery](builder.ts) shares the very same section, shoulder, lintel
+and vault algorithm with the signed cut. It accepts an explicit nonnegative
+crown over a zero-elevation graded collar in the canonical 16 m + 24 m frame.
+Both outer lateral edges must meet that collar. The first row splits at the
+walking strip instead of inheriting the coarse tile's three front samples:
+otherwise a shoulder can interpolate across the first part of a short ramp.
+This helper does **not** claim permission to retire existing soil. Its
+[settlement caller](../../../settlement/builders/site/README.md#graded-excavation)
+owns that joint, the final metric fit and the independent physical readback.

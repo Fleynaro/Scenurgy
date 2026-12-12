@@ -155,3 +155,4 @@ export {
 } from "./builders/site/fabrication";
 export { slab as siteSlab } from "./builders/site/solids";
 export type { SiteFrontage } from "./builders/site/frontage";
+export { materializeSiteCavern } from "./builders/site/cavern";

@@ -150,6 +150,12 @@ export async function installSiteProviders(
         typeof build !== "function" ||
         typeof verify !== "function" ||
         [row.width, row.depth].some((n) => !Number.isInteger(n) || n < 1 || n > 9 || n % 2 !== 1) ||
+        (row.groundJoint !== undefined &&
+          (!Object.is(row.groundJoint, "replace-graded-pad/v1") ||
+            row.water ||
+            !row.entrance ||
+            row.width < 3 ||
+            row.depth < 3)) ||
         !validParcel(row.parcel, row.floors) ||
         !Number.isInteger(row.floors) ||
         !Number.isInteger(row.maxFloors) ||

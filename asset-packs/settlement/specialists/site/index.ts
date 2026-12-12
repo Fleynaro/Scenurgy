@@ -1,6 +1,7 @@
 export {
   installedSite,
   districtSitePack,
+  cavernSitePack,
   installSiteProviders,
   siteAuthority,
   siteContext,

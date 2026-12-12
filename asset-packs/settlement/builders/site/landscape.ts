@@ -2,6 +2,7 @@ import { sitePathLiftM, type Cell, type SitePlan, type SiteTile } from "../../si
 import { roadBed } from "./roadbed";
 import { roadSection, roadSurface } from "../../site/road-profile";
 import { beam, slab } from "./solids";
+import type { SiteStockRegistry } from "./stock";
 import type { Stock } from "./stream";
 import { mix, noise, type SitePoint } from "./stream";
 import { rock, tree } from "./vegetation";
@@ -42,13 +43,75 @@ function section(s: Stock, a: GroundSample, b: GroundSample, floor: number, seed
   band(0.13, 0.53, mix(0x937c5a, 0xb09872, noise(seed, 2, 1) * 0.7));
   band(0.53, 1, mix(0x727167, 0x8b826e, noise(seed, 2, 3) * 0.6));
 }
+/** @param plan - Independently accepted final survey, including historic reservations.
+ * @param registry - Exact signed edition bound to this survey.
+ * @returns A one-byte-per-quad mask, allocated ONLY when a provider replaces its
+ * own pad. Rows are sliced after this decision, so a partial display cannot put
+ * a lid back on a shaft owned by a different strip. Every retired face is bounded
+ * by dry, occupied, same-height vertices. Roads, bridges or unknowns fail closed. */
+function joints(plan: SitePlan, registry: SiteStockRegistry): Uint8Array | undefined {
+  const n = plan.size;
+  let mask: Uint8Array | undefined;
+  for (const item of plan.placed) {
+    if (!registry.form(item.form)?.groundJoint) continue;
+    const [x, z] = item.at;
+    const rx = ((item.turn % 2 ? item.depth : item.width) - 1) / 2,
+      rz = ((item.turn % 2 ? item.width : item.depth) - 1) / 2;
+    if (
+      item.bay ||
+      item.joint ||
+      item.support !== "land" ||
+      !Number.isInteger(rx) ||
+      !Number.isInteger(rz) ||
+      Math.min(rx, rz) < 1 ||
+      x - rx < 0 ||
+      z - rz < 0 ||
+      x + rx >= n ||
+      z + rz >= n
+    )
+      throw Error("Unsupported terrain joint");
+    mask ??= new Uint8Array(n * n);
+    for (let row = z - rz; row <= z + rz; row++)
+      for (let col = x - rx; col <= x + rx; col++) {
+        const i = row * n + col;
+        const t = plan.tiles[i];
+        if (
+          !t ||
+          t.water ||
+          t.road ||
+          t.bridge ||
+          t.excluded ||
+          t.y !== item.y ||
+          t.vegetation !== 0 ||
+          t.rock !== 0
+        )
+          throw Error("Terrain joint lost dry support");
+        if (row < z + rz && col < x + rx) {
+          if (mask[i]) throw Error("Overlapping terrain joints");
+          mask[i] = 1;
+        }
+      }
+  }
+  return mask;
+}
+
 /** Emit surveyed ground, water and the closed exterior profile for rows [begin,end).
  * @param s - Global frame. @param p - Placed and verified survey. @param begin - Inclusive row.
- * @param end - Exclusive row. */
-export function land(s: Stock, p: SitePlan, begin: number, end: number): void {
-  const floor = -Math.max(0.45, p.cellSize * 0.66);
+ * @param end - Exclusive row. @param registry - Checked provider/rim declarations. */
+export function land(
+  s: Stock,
+  p: SitePlan,
+  begin: number,
+  end: number,
+  registry: SiteStockRegistry,
+): void {
+  const mask = joints(p, registry);
+  // Only the new ground-joint edition needs an exterior profile deep enough
+  // for subterranean chambers. Preserve the historical frame everywhere else.
+  const floor = -Math.max(mask ? 5 : 0.45, p.cellSize * 0.66);
   for (let z = begin === 0 ? -1 : begin; z < end; z++)
     for (let x = -1; x < p.size; x++) {
+      if (mask && x >= 0 && z >= 0 && mask[z * p.size + x]) continue;
       const x0 = Math.max(-0.5, x),
         z0 = Math.max(-0.5, z),
         x1 = Math.min(p.size - 0.5, x + 1),

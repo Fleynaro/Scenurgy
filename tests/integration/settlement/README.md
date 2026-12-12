@@ -23,3 +23,9 @@ pose, while a hard footprint requirement overrides a conflicting preference.
 [Site reservations](site-reservations.test.ts) check transformed physical stock limits on both render levels, the access obligations of passive and operating roles, and alternative dry bearings with exact hard heights. [Native exploration](site-exploration.test.ts) walks recovered approaches in both directions at several pitches, including alongside a pinned four-metre ledge.
 
 [Retained obligations](retained-obligations.test.ts) go through the installed catalog. Compare an observation with an activated service and a ceiling over the same physical assets. The saved ceiling must still exclude a second supplier that would otherwise fit.
+
+[Site excavation](site-cavern.test.ts) exercises the optional subterranean goal,
+a three-way cycle, refusal on water and invalid joints, deterministic three-tier
+face and occlusion checks, and 140 reservation probes at seven pitches. Real
+transfers from a restored World feed native capsule sweeps, upward roof and
+downward support rays. The caller uses no substitute ground collider.
