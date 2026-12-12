@@ -305,8 +305,38 @@ html:has(.flight-stage.in-flight) {
   padding-inline: 0.35rem;
   border: 1px solid currentColor;
 }
+.flight-expand:has(.flight-detail-choice) button {
+  width: 100%;
+}
+.flight-detail-choice {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 0.55rem;
+  border-top: 1px solid var(--line);
+  padding: 0.4rem 0.65rem;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.83rem;
+}
+.flight-detail-choice input[type="checkbox"] {
+  margin: 0;
+  min-height: 0;
+  height: 1.1rem;
+  width: 1.1rem;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.flight-detail-choice small {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
 @media (max-width: 580px) {
-  .flight-expand:has(~ .flight-inspector) span {
+  .flight-expand:has(~ .flight-inspector) span,
+  .flight-expand:has(~ .flight-inspector) .flight-detail-choice,
+  .in-flight:has(.sky-toggle[aria-expanded="true"]) .flight-detail-choice {
     display: none;
   }
 }

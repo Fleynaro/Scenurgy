@@ -141,3 +141,10 @@ window submitted 11 instanced ground groups with 1,149 stations and
 stem in cell (0, −2), on bank faces 509 and 635. The dry slope was still
 too uniform and the bush silhouette faceted. This is not a visual parity
 or physical phone result.
+
+The [player control](../../player/FlightExtension.tsx) receives only a
+[view-specific preference](../../rendering/flight/extension-choice.ts).
+It cannot change active banks or rebind a camera. [Public UI tests](../../../../tests/browser/flight-expansion.spec.ts)
+exercise the unchecked and checked paths, touch activation and the exact
+[pre-cover v3 checkpoint](../../../../tests/browser/terrain-v3-source.ts)
+recorded via the ordinary player before this control shipped.

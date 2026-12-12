@@ -100,14 +100,21 @@ export function terrainRange(host: RangeHost) {
   const old = flightBookmark(host.saved, landscape.recipe);
   const modern = flightBookmark(host.saved, landscape.canopyRecipe);
   const recent = flightBookmark(host.saved, landscape.coverRecipe);
-  const occupied = !!recent || (!host.saved && host.cover === true);
-  const quality = old ? undefined : (host.canopy ?? (modern || occupied ? "compact" : undefined));
-  const recipe = occupied
-    ? landscape.coverRecipe
-    : quality
-      ? landscape.canopyRecipe
-      : landscape.recipe;
+  let occupied = !!recent || (!host.saved && host.cover === true);
   let saved = old ?? modern ?? recent;
+  // The UI may select a presentation before the first extended visit.
+  // Neither an imported nor a freshly remembered camera may be rebound.
+  const available = () => !host.saved && !saved && !active && host.current();
+  const choice = {
+    label: "Ground cover",
+    hint: "New terrain · view only",
+    read: () => (available() ? occupied : undefined),
+    set(enabled: boolean) {
+      if (!available()) return;
+      occupied = enabled;
+      return occupied;
+    },
+  };
   let patches: FlightCover["lease"] | undefined;
   const inspection = terrainInspector(
     forests,
@@ -121,6 +128,14 @@ export function terrainRange(host: RangeHost) {
    * one outstanding transfer and one active display, independent of input rate. */
   function expand(entry: FlightEye): FlightRange {
     active = true;
+    // Pin the choice once. A retained UI callback cannot change an
+    // in-flight job, a validated projection or its eventual bookmark.
+    const quality = old ? undefined : (host.canopy ?? (modern || occupied ? "compact" : undefined));
+    const recipe = occupied
+      ? landscape.coverRecipe
+      : quality
+        ? landscape.canopyRecipe
+        : landscape.recipe;
     host.pause();
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
@@ -358,6 +373,7 @@ export function terrainRange(host: RangeHost) {
   return {
     expand,
     inspection,
+    choice,
     /** Only the atomically installed centre participates in camera-relative effects.
      * A requested or loading window is not yet the origin of any displayed geometry. */
     get visibleOrigin(): SurfaceCell | undefined {

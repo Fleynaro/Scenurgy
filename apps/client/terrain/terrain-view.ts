@@ -19,6 +19,7 @@ import { planSurfaceDemand } from "@scenurgy/generation";
 import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
 import { createFlightView } from "../rendering/flight";
+import { publishExtensionChoice } from "../rendering/flight/extension-choice";
 import { terrainInspector } from "./rendering/inspection";
 import { landscapeFootprint } from "./rendering/landscape-lease";
 import { WindowHorizon } from "../rendering/atmosphere/horizon";
@@ -353,6 +354,7 @@ export async function openTerrainWindow(
       observe: (phase) => telemetry.observe(phase, parent),
     });
     scene.onDisposeObservable.addOnce(publishSkyControls(freeCamera, atmosphere));
+    scene.onDisposeObservable.addOnce(publishExtensionChoice(freeCamera, range.choice));
     let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
     const forestCounts = () => ({
       treeInstances: forests.reduce((sum, l) => sum + l.instanceCount, 0),

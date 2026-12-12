@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { FlightExpansion } from "@scenurgy/player-sdk";
+import { extensionChoice } from "../rendering/flight/extension-choice";
+import { Expand } from "./FlightExtension";
 import type { PlayerInspection, PlayerView } from "./capabilities/contract";
 import type { FlightAction, FlightSession } from "../rendering/flight";
 import { Icon } from "../ui/Icon";
@@ -34,66 +35,6 @@ function Position({ session }: { readonly session: FlightSession }) {
       ))}{" "}
       m
     </span>
-  );
-}
-
-/** @param props - Optional installed projection control and keyboard focus owner.
- * @returns One touch and keyboard action. Do not let an auto-repeated G key cycle workers. */
-function Expand({
-  control,
-  focus,
-}: {
-  readonly control: FlightExpansion;
-  readonly focus: () => void;
-}) {
-  const [state, change] = useState(() => control.status());
-  useLayoutEffect(() => {
-    const timer = window.setInterval(() => {
-      change(control.status());
-    }, 200);
-    const toggle = (event: KeyboardEvent) => {
-      if (event.code !== "KeyG" || event.ctrlKey || event.altKey || event.metaKey || event.repeat)
-        return;
-      event.preventDefault();
-      control.toggle();
-      change(control.status());
-    };
-    document.addEventListener("keydown", toggle);
-    return () => {
-      document.removeEventListener("keydown", toggle);
-      window.clearInterval(timer);
-    };
-  }, [control]);
-  const labels = {
-    off: "Extend terrain",
-    loading: "Loading terrain…",
-    streaming: "Streaming terrain",
-    blocked: "Terrain unavailable",
-  };
-  return (
-    <div className="flight-expand flight-glass">
-      <button
-        type="button"
-        aria-label="Extend terrain"
-        aria-pressed={state !== "off"}
-        data-expansion={state}
-        title={
-          state === "off"
-            ? "Generate terrain in your direction of travel"
-            : "Stop and return to the entry view"
-        }
-        onClick={() => {
-          control.toggle();
-          change(control.status());
-          focus();
-        }}
-      >
-        <kbd>G</kbd>{" "}
-        <span aria-live="polite">
-          {state === "blocked" ? (control.reason?.() ?? labels.blocked) : labels[state]}
-        </span>
-      </button>
-    </div>
   );
 }
 
@@ -301,7 +242,13 @@ export function FlightViewport({
               </strong>
               <Position session={mode.session} />
             </div>
-            {mode.session.expansion && <Expand control={mode.session.expansion} focus={resume} />}
+            {mode.session.expansion && (
+              <Expand
+                control={mode.session.expansion}
+                focus={resume}
+                choice={extensionChoice(flight)}
+              />
+            )}
             <div className="flight-tools flight-glass">
               <button
                 type="button"

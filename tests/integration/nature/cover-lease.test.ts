@@ -3,6 +3,10 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { readCover } from "@scenurgy/nature-pack/landscape";
 import { range, settle, start } from "./flight-fixture";
+import {
+  extensionChoice,
+  publishExtensionChoice,
+} from "../../../apps/client/rendering/flight/extension-choice";
 import { landscapeFixture } from "./landscape-fixture";
 import { decodeTreeTile } from "../../../apps/client/terrain/rendering/tree-lease";
 import {
@@ -157,6 +161,44 @@ it.each([2, 3, 4])(
   },
   45000,
 );
+
+it("scopes a real preflight choice to one free camera and refuses rebinding on handoff", async () => {
+  const a = await range("compact");
+  const { choice } = a.host,
+    view = {};
+  try {
+    const old = publishExtensionChoice(view, choice);
+    const current = publishExtensionChoice(view, choice);
+    old();
+    expect(extensionChoice(view)).toBe(choice);
+    expect(extensionChoice({})).toBeUndefined();
+    expect(choice.set(true)).toBeUndefined();
+    expect(await settle(a.flight)).toBe("streaming");
+    expect(choice.read()).toBeUndefined();
+    expect(choice.set(true)).toBeUndefined();
+    expect(a.understorey()).toHaveLength(0);
+    // A reset discards this fresh session's camera. Only then can it
+    // acquire a different range. A remembered camera cannot be rebound.
+    a.flight.close();
+    expect(choice.read()).toBe(false);
+    expect(choice.set(true)).toBe(true);
+    const next = a.host.expand(start);
+    try {
+      expect(choice.set(false)).toBeUndefined();
+      expect(await settle(next)).toBe("streaming");
+      expect(a.dataset["flightRecipe"]).toBe(a.landscape.coverRecipe);
+      expect(a.understorey().length).toBeGreaterThan(0);
+    } finally {
+      next.close(start);
+    }
+    expect(choice.set(false)).toBeUndefined();
+    expect(a.host.viewpoint()?.witness).toBe(a.landscape.coverRecipe);
+    current();
+    expect(extensionChoice(view)).toBeUndefined();
+  } finally {
+    await a.close();
+  }
+}, 45000);
 
 it.each(["ledger", "ground"])(
   "keeps a missing %s invisible",
