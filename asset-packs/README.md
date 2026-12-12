@@ -52,3 +52,6 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 - [public-space](public-space/README.md): editable civic landmarks and park, play and sport objects.
 
 - [transit-fixtures](transit-fixtures/README.md): independent station, passenger, garage and harbor objects.
+
+- [Utilities](utilities/README.md): individual public-service fittings, access points and housings.
+- [Rural stock](rural-stock/README.md): standalone supplies and small structures for working countryside.

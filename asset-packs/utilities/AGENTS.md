@@ -1,0 +1,8 @@
+# Utilities authoring contract
+
+[Parent rules](../AGENTS.md) and [engineering gates](../../AGENTS.md) apply.
+
+- One standalone fixture per builder. No street planner, connections to external infrastructure, live systems or World mutation. Geometry may expose local reference ports only.
+- Use independent low-level shape, count, stock, finish and weathering controls. Examples are **editable data**; never branch on a style or preset. Check unseen combinations and malformed input.
+- Document dimensions, indices, poses, decisions and tolerances in English TSDoc. Keep one README per folder and the full field contract with units, ranges, defaults, reproduction and one or two generated screenshots per builder.
+- Emit addressable parts/surface ranges, physical substrate and appearance, optical response, supports, contact proxies and three genuinely cheaper levels. Test real hit geometry including apertures. Inspect production renders at all levels from perspective and four sides. Do not infer device, destruction or placement readiness from the inspector.
