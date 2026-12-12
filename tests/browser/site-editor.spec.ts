@@ -753,3 +753,78 @@ test("site links share a named crossing without pinning either bank", async ({ p
   );
   expect(page.workers()).toHaveLength(0);
 });
+
+test("site sketch offers an explicit edge step without promising a working street", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/world.html?type=site");
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Start empty").click();
+  await action("Draw course").click();
+  await page.getByLabel("Shape name").fill("bend");
+  await page.getByLabel("Course layer").selectOption("road");
+  for (const [x, z] of [
+    [9, 3],
+    [11, 3],
+    [11, 1],
+  ] as const)
+    await cell(page, x, z).click();
+  await action("Save shape").click();
+  await page.getByText("Street districts beyond the map", { exact: true }).click();
+  const edges = page.getByRole("group", { name: "Roads at the edge" });
+  const extend = action("Extend bend north to 11, 0");
+  await action("North").click();
+  await page.getByLabel("District name").fill("highlands");
+  await action("Add district").click();
+  await expect(edges).toContainText("No road requested");
+  await expect(extend).toBeVisible();
+  await action("Exclusion").click();
+  await cell(page, 11, 0).click();
+  await expect(edges).toContainText("excludes routes");
+  await expect(extend).toHaveCount(0);
+  await action("Undo edit").click();
+  await expect(extend).toBeVisible();
+  await edges.screenshot({ path: info.outputPath("one-edge-step.png") });
+  await page
+    .locator(".street-edit > div")
+    .first()
+    .screenshot({ path: info.outputPath("edge-map.png") });
+  await extend.click();
+  await expect(edges).toContainText("requested at the edge: 1");
+  await expect(cell(page, 11, 0)).toHaveAccessibleName(/course.bend/);
+  await action("Undo edit").click();
+  await expect(cell(page, 11, 0)).not.toHaveAccessibleName(/course.bend/);
+  await extend.click();
+  await page.getByText("Director JSON", { exact: true }).click();
+  await action("Build JSON draft").click();
+  const wire = page.getByLabel("World.Generate JSON");
+  await expect(wire).toBeEnabled();
+  const command: unknown = JSON.parse(await wire.inputValue());
+  expect(command).toMatchObject({
+    shapes: {
+      "course.bend": {
+        kind: "path",
+        vertices: [
+          [38, 14],
+          [46, 14],
+          [46, 2],
+        ],
+      },
+    },
+    constraints: expect.arrayContaining([
+      expect.objectContaining({ op: "regional:frontage" }),
+      expect.objectContaining({ op: "site:course" }),
+    ]),
+  });
+  // A locally built draft still owns its live form. Touch the wire to
+  // force readmission before testing recovery of the extended course.
+  await wire.fill((await wire.inputValue()) + " ");
+  await reopenSketch(page);
+  await page.locator(".site-streets summary").first().click();
+  await expect(edges).toContainText("requested at the edge: 1");
+  await expect(page.getByRole("button", { name: "Edit highlands" })).toBeVisible();
+  await expect(extend).toHaveCount(0);
+  await expect(cell(page, 11, 0)).toHaveAccessibleName(/course.bend/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

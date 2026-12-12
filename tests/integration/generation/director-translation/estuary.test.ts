@@ -10,6 +10,10 @@ import { readableIntent } from "@scenurgy/world-host/director-translation";
 import type { ReviewedPlayerRequest } from "@scenurgy/player-sdk";
 import { playerCapabilities } from "../../../../apps/client/player/capabilities/registry";
 import { promptWorld } from "../../../../apps/client/player/prompt-world";
+import { createMapReview } from "../../../../apps/client/player/site-editor/vector-review";
+import { roadEnds } from "../../../../apps/client/player/site-editor/road-ends";
+import { readSiteSketch } from "../../../../apps/client/player/site-editor/read";
+import { sketchVocabulary } from "../../../../apps/client/player/site-editor/vocabulary";
 import { siteForLock } from "../../../../apps/client/composition/site-installation";
 import {
   worldMessages,
@@ -277,4 +281,16 @@ it("refuses both halves when the last stroke stops one cell short", async () => 
     ],
   });
   await generate(missed.request, false);
+  // No generated route is copied back or relabelled as a request. A
+  // deliberate single-station extension on an untouched *draft* must
+  // yield exactly the successful manual control above.
+  const root = await selected.genesis(missed.request);
+  const vocabulary = sketchVocabulary(await siteForLock(root.catalog));
+  const sketch = readSiteSketch(missed.values?.get("sketch") ?? "", vocabulary);
+  const { tips, marks } = roadEnds(sketch, createMapReview()(sketch));
+  expect(marks).toEqual([]);
+  expect(tips).toHaveLength(1);
+  const change = tips[0]?.extend;
+  if (!change) throw Error("Missing explicit edge edit");
+  expect(change(sketch)).toStrictEqual(manual);
 }, 30000);

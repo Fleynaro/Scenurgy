@@ -322,6 +322,7 @@ export function createVectorTools(ports: DrawingPorts) {
       }
     }
     update();
+    return map;
   };
   return {
     panel,

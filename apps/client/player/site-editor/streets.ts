@@ -2,11 +2,58 @@ import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
+import { roadEnds } from "./road-ends";
+import type { MapReview } from "./vector-review";
 import type { SketchVocabulary } from "./vocabulary";
 
 type Zone = NonNullable<SiteSketch["frontages"]>[number];
 type Box = Pick<Zone, "min" | "end">;
 const sides = ["West", "North", "East", "South"] as const;
+
+type EdgeMarks = ReturnType<typeof roadEnds>["marks"];
+
+/** @param host - Compact, accessible alternative to the canvas marks.
+ * @param ports - Owns normal validation, undo and request invalidation.
+ * @param review - Same projected sample coverage used by the main grid.
+ * @returns Only the actual border marks for preview. Suggestions must
+ * never be painted as though the player had already requested them. */
+function describeEdges(host: HTMLElement, ports: EditPorts, review: MapReview) {
+  const { marks, tips } = roadEnds(ports.read(), review);
+  host.replaceChildren(
+    element(
+      "strong",
+      marks.length
+        ? "Road cells requested at the edge: " + String(marks.length)
+        : "No road requested at the edge.",
+    ),
+  );
+  host.append(
+    element(
+      "p",
+      "A planned route may also reach the edge. Generation checks the ground, slope and access.",
+      "site-intro",
+    ),
+  );
+  const notes = [...marks, ...tips].filter((m) => m.caution);
+  if (notes.length) {
+    const problems = element("div", undefined, "site-intro");
+    for (const mark of notes.slice(0, 4))
+      problems.append(element("p", "Cell " + mark.at.join(", ") + " · " + (mark.caution ?? "")));
+    if (notes.length > 4)
+      problems.append(element("p", String(notes.length - 4) + " more marked cells."));
+    host.append(problems);
+  }
+  const options = element("div", undefined, "site-actions");
+  for (const { course, side, at, extend } of tips)
+    if (extend)
+      options.append(
+        button("Extend " + course + " " + side + " to " + at.join(", "), () => {
+          ports.edit(extend);
+        }),
+      );
+  if (options.childElementCount) host.append(options);
+  return marks;
+}
 
 /** Bound a draft against the current survey, not the size of a rendered window.
  * @param size - Local survey in stations. @param side - Edge facing the new band.
@@ -29,8 +76,15 @@ function band(size: number, side: (typeof sides)[number]): Box {
  * continuations / lot locations before the verified worker result exists.
  * @param canvas - Small fixed-size sketch; no frame timer.
  * @param state - Current committed edits. @param box - Uncommitted proposal.
+ * @param marks - Current drawn and painted road cells on the perimeter.
  * @param editing - Identity replaced on apply (not a new competing zone). */
-function preview(canvas: HTMLCanvasElement, state: SiteSketch, box: Box, editing?: string) {
+function preview(
+  canvas: HTMLCanvasElement,
+  state: SiteSketch,
+  box: Box,
+  marks: EdgeMarks,
+  editing?: string,
+) {
   const { size } = state,
     w = canvas.width,
     h = canvas.height;
@@ -100,6 +154,18 @@ function preview(canvas: HTMLCanvasElement, state: SiteSketch, box: Box, editing
     if (sample.layer === "road" && sample.value === 1) {
       ctx.fillRect(x(sample.at[0]), z(sample.at[1]), scale, scale);
     }
+  for (const {
+    at: [a, b],
+    caution,
+  } of marks) {
+    ctx.beginPath();
+    ctx.arc(x(a + 0.5), z(b + 0.5), Math.max(3, Math.min(8, scale * 0.5)), 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#102019";
+    ctx.fillStyle = caution ? "#f29381" : "#ffe6ad";
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.fillStyle = "#e9ecda";
   ctx.font = "600 22px system-ui";
   ctx.fillText("N ↑", 14, 29);
@@ -179,10 +245,24 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   let current: Zone | undefined,
     selected: (typeof sides)[number] | undefined = "West";
   const sideBar = element("div", undefined, "site-actions");
+  const access = element("div", undefined, "street-access");
+  access.setAttribute("role", "group");
+  access.setAttribute("aria-label", "Roads at the edge");
+  let pending: MapReview | undefined,
+    marks: EdgeMarks = [];
+
   const paint = () => {
     const s = ports.read(),
       b = endpoints();
-    if (panel.open) preview(canvas, s, b, current?.id);
+    // Numeric district edits do not invalidate the underlying edge samples.
+    // Avoid rebuilding dozens of buttons for a closed secondary panel.
+    if (panel.open) {
+      if (pending) {
+        marks = describeEdges(access, ports, pending);
+        pending = undefined;
+      }
+      preview(canvas, s, b, marks, current?.id);
+    }
     for (const [i, btn] of Array.from(sideBar.querySelectorAll("button")).entries())
       btn.setAttribute("aria-pressed", String(sides[i] === selected));
     const width = b.end[0] - b.min[0],
@@ -307,16 +387,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     sideBar,
     element(
       "p",
-      "Gold marks requested roads. Green shows added districts. The dashed outline is a draft. Adjust its cell edges or choose a side.",
+      "Gold marks roads. Edge dots are requests, not verified connections. Green shows districts. Dashes outline your draft.",
       "site-intro",
     ),
+    access,
   );
   grid.append(map, form);
   panel.append(
     summary,
     element(
       "p",
-      "Extend a road to the edge of your map. Name a district outside it, then press G in free flight to see the new buildings.",
+      "Name a district beyond the map. After generation, press G in free flight to visit its buildings.",
       "site-intro",
     ),
     list,
@@ -325,7 +406,8 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   reset();
   return {
     panel,
-    refresh() {
+    refresh(review: MapReview) {
+      pending = review;
       const s = ports.read(),
         zones = s.frontages ?? [];
       feedback.textContent = "";

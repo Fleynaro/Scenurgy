@@ -1,3 +1,4 @@
+import { roadEnds } from "../../apps/client/player/site-editor/road-ends";
 import {
   changeDrawing,
   createMapReview,
@@ -214,5 +215,128 @@ describe("map review and scoped authoring", () => {
     expect(problems.get(114)).toMatch(/vegetation/);
     expect(review({ ...marked, relief: 0 }).warnings.size).toBe(3);
     expect(review(base).warnings.size).toBe(0);
+  });
+});
+
+describe("declared roads at signed district boundaries", () => {
+  const review = createMapReview();
+  const base = { ...initialSketch(), items: [], links: [], samples: [] };
+  const inspect = (s: SiteSketch) => roadEnds(s, review(s));
+  it("offers exactly one reversible station at both ends in every orientation without reordering neighbours", () => {
+    for (const size of [5, 7, 18, 23, 36, 48])
+      for (const reverse of [true, false])
+        for (const vertical of [true, false])
+          for (const high of [true, false]) {
+            const at = (depth: number): Cell => {
+              const q = high ? size - 1 - depth : depth;
+              return vertical ? [2, q] : [q, 2];
+            };
+            const points = [at(2), at(1)];
+            const input: SiteSketch = {
+              ...base,
+              size,
+              cellSize: 3.7,
+              courses: [
+                { id: "path", layer: "road", vertices: reverse ? points.reverse() : points },
+                {
+                  id: "other",
+                  layer: "water",
+                  vertices: [
+                    [0, 0],
+                    [1, 0],
+                  ],
+                },
+              ],
+            };
+            const edge = inspect(input);
+            expect(edge.marks).toHaveLength(0);
+            expect(edge.tips).toHaveLength(1);
+            const tip = edge.tips[0];
+            if (!tip?.extend) throw Error("Missing one-cell extension");
+            expect(tip.at).toEqual(at(0));
+            const extend = tip.extend;
+            const changed = extend(input);
+            expect(changed.courses?.[1]).toBe(input.courses?.[1]);
+            const projected = (s: SiteSketch) => review(s).cells.get("course.path");
+            const [x, z] = at(0);
+            expect(projected(changed)).toEqual(
+              new Set([...(projected(input) ?? []), x + z * size]),
+            );
+            expect(inspect(changed)).toMatchObject({ marks: [{ at: at(0) }], tips: [] });
+            expect(() => extend(changed)).toThrow("has changed");
+            expect(input.courses?.[0]?.vertices).toContainEqual(at(1));
+          }
+  });
+  it("distinguishes unknown access, explicit denial, a pin, wet support and a drawn conflict", () => {
+    const at: Cell = [7, 0];
+    const slope: SiteSketch = {
+      ...base,
+      courses: [
+        {
+          id: "trail",
+          layer: "road",
+          vertices: [
+            [7, 4],
+            [7, 1],
+          ],
+        },
+      ],
+    };
+    expect(inspect(base)).toEqual({ marks: [], tips: [] });
+    for (const [layer, value] of [
+      ["water", 1],
+      ["road", 0],
+      ["exclude", 1],
+      ["forest", 0.1],
+      ["rock", 0.6],
+      ["clear", 0],
+    ] as const) {
+      const tip = inspect({ ...slope, samples: [{ at, layer, value }] }).tips[0];
+      expect(tip?.caution).toBeTruthy();
+      expect(tip?.extend).toBeUndefined();
+    }
+    const pinned = inspect({ ...slope, items: [{ id: "well", form: "waterSource", pin: at }] })
+      .tips[0];
+    expect(pinned?.caution).toContain("Pinned object: well");
+    expect(pinned?.extend).toBeUndefined();
+    const road = { at, layer: "road" as const, value: 1 };
+    const wet = inspect({ ...slope, samples: [road, { at, layer: "water", value: 1 }] });
+    expect(wet.marks[0]?.caution).toContain("bearings");
+    expect(wet.tips).toEqual([]);
+    const conflict = inspect({ ...slope, samples: [road, { at, layer: "exclude", value: 1 }] });
+    expect(conflict.marks[0]?.caution).toContain("excludes");
+    const other = inspect({
+      ...slope,
+      courses: [
+        ...(slope.courses ?? []),
+        {
+          id: "blocked",
+          layer: "exclude",
+          vertices: [
+            [6, 0],
+            [8, 0],
+          ],
+        },
+      ],
+    });
+    expect(other.tips[0]?.caution).toContain("excludes");
+    expect(other.tips[0]?.extend).toBeUndefined();
+    for (const vertices of [
+      [
+        [6, 4],
+        [7, 1],
+      ],
+      [
+        [0, 4],
+        [0, 1],
+      ],
+      [
+        [7, 5],
+        [7, 2],
+      ],
+    ] as const)
+      expect(
+        inspect({ ...slope, courses: [{ id: "no", layer: "road", vertices }] }).tips,
+      ).toHaveLength(0);
   });
 });

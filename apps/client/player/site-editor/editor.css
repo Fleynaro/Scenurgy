@@ -536,3 +536,13 @@
 .site-editor .site-streets .site-links span {
   overflow-wrap: anywhere;
 }
+.site-editor .street-access {
+  border-inline-start: 2px solid var(--edge);
+  padding-inline-start: 0.75rem;
+}
+.site-editor .street-access button,
+.site-editor .street-access p {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

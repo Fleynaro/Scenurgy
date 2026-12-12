@@ -297,8 +297,8 @@ function mount(
     objects.refresh();
     composition.refresh();
     landscape.refresh();
-    streets?.refresh();
-    vectors.refresh();
+    const review = vectors.refresh();
+    streets?.refresh(review);
     grid.refresh();
   };
   function changed(message: string): void {

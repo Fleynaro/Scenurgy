@@ -28,6 +28,8 @@ export const drawingKey = (d: Drawing) => ("layer" in d ? "course." : "zone.") +
 export interface MapReview {
   readonly cells: ReadonlyMap<string, ReadonlySet<number>>;
   readonly at: ReadonlyMap<number, readonly string[]>;
+  /** Sparse exact paint after projection, shared with the signed-edge preview. */
+  readonly paint: ReadonlyMap<number, Readonly<Partial<Record<SiteLayer, number>>>>;
   readonly warnings: ReadonlyMap<number, string>;
   readonly empty: readonly string[];
   readonly terrain: readonly string[];
@@ -146,7 +148,7 @@ export function createMapReview() {
           );
       }
     }
-    return { cells, at, warnings, empty, terrain };
+    return { cells, at, paint, warnings, empty, terrain };
   };
 }
 
