@@ -2,13 +2,13 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Vec2, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { enableNativePhysics } from "../physics/native-scene";
 import { activateStaticContacts } from "../physics/static-contacts";
 import type { StaticContactGrant, StaticContactPayload } from "../physics/static-contacts";
 import { createGroundedTraversal } from "../physics/traversal";
-import type { GroundedTraversal, GroundPose } from "../physics/traversal";
+import type { GroundedTraversal, GroundPose, StairFlight } from "../physics/traversal";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
 import type { PlayerControls } from "./capabilities/contract";
 import { bindSightControl } from "./perception/control";
@@ -17,13 +17,17 @@ import { bindWalkingInput } from "./walking-input";
 
 /** Host-certified coverage, pin membership and suggested spawn in one right-handed local frame.
  * The eye never supplies a collider and the proposed spawn still needs native support and clearance. */
-interface WalkingWorld {
+export interface WalkingWorld {
   readonly grant: StaticContactGrant;
   readonly candidates: readonly StaticContactPayload[];
   /** Original independently reconstructed geometry witness, used only to qualify a saved viewpoint. */
   readonly witness: string;
   /** Proposed capsule centre in metres and forward X/Z vector, before native admission. */
   readonly start: Vec3;
+  /** Restrict a fresh spawn to this measured contributor, not another nearby face. */
+  readonly startOwner?: DurableId;
+  /** Optional, host-verified connections. Reset rehearses every native segment. */
+  readonly stairs?: readonly StairFlight[];
   readonly forward: Vec2;
   /** @returns Whether this exact World head still authorizes every pinned solid in scope. */
   current(): boolean;
@@ -99,6 +103,7 @@ export function createGroundedView(
           contacts.current,
           profile,
           observe("physics.grounded-traversal"),
+          world.stairs,
         );
         walk = controller;
         const stamp = contacts.current();
@@ -116,7 +121,12 @@ export function createGroundedView(
             : undefined;
         const initial =
           restored?.kind === "Placed" ? restored : controller.reset(stamp, world.start);
-        if (initial.kind !== "Placed") {
+        if (
+          initial.kind !== "Placed" ||
+          (restored?.kind !== "Placed" &&
+            world.startOwner !== undefined &&
+            initial.pose.support !== world.startOwner)
+        ) {
           dispose();
           return () => {};
         }
