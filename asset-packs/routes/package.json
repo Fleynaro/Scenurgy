@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./core": "./core/index.ts"
+    "./core": "./core/index.ts",
+    "./core/skin": "./core/skin.ts"
+  },
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0"
   }
 }
