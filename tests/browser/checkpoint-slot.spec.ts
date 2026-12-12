@@ -7,9 +7,14 @@ import type { CheckpointSlotStamp } from "../../apps/client/world/root-checkpoin
 
 /** @param context - Shared origin exercised by independently opened pages. @param production -
  * Build the same test-only ES module for the static server, never ship a diagnostic endpoint.
+ * @param worker - Isolated worker fixture, outside the shipped application graph.
  * @returns URL of the true IndexedDB and World API harness, not an emulated store. */
-async function entry(context: BrowserContext, production: boolean): Promise<string> {
-  const source = fileURLToPath(new URL("./checkpoint-slot.worker.ts", import.meta.url));
+async function entry(
+  context: BrowserContext,
+  production: boolean,
+  worker = "./checkpoint-slot.worker.ts",
+): Promise<string> {
+  const source = fileURLToPath(new URL(worker, import.meta.url));
   await context.route("**/__checkpoint_host", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -22,6 +27,7 @@ async function entry(context: BrowserContext, production: boolean): Promise<stri
     logLevel: "error",
     build: {
       write: false,
+      rollupOptions: { output: { inlineDynamicImports: true } },
       lib: { entry: source, formats: ["es"], fileName: "checkpoint-fixture" },
     },
   });
@@ -47,7 +53,11 @@ interface StepResult {
 
 /** @param page - Actual browsing context. @param url - Public browser test-only worker entry.
  * @param step - One bounded archive action. @returns Its structured-cloned public result. */
-function run(page: Page, url: string, step: ArchiveStep): Promise<StepResult> {
+function run(
+  page: Page,
+  url: string,
+  step: ArchiveStep | { kind: "SiteAppendix" },
+): Promise<StepResult> {
   return page.evaluate(
     ({ url, step }) =>
       new Promise<StepResult>((resolve, reject) => {
@@ -143,5 +153,25 @@ test("a worker can archive more than one page of terminal receipts with no event
     kind: "Restored",
     receipt: "Cancelled",
     slot: { head: { revision: 0, commandCursor: 113, nextSequence: 1 } },
+  });
+});
+
+test("reopens five retained restrictions on a full survey through the actual browser archive", async ({
+  page,
+  context,
+}, info) => {
+  const url = await entry(
+    context,
+    info.project.name === "chromium-production",
+    "./site-appendix.worker.ts",
+  );
+  await page.goto("/__checkpoint_host");
+  expect(await run(page, url, { kind: "SiteAppendix" })).toMatchObject({
+    kind: "Restored",
+    tiles: 2304,
+    owners: ["beacon"],
+    limits: [5, 4, 3, 2, 1],
+    inherited: "Committed",
+    slot: { head: { revision: 6, commandCursor: 6 } },
   });
 });
