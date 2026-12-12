@@ -105,19 +105,21 @@ export function entrance(wall: Wall, cut: Cut): void {
 /** @param wall - Host elevation.
  * @param cut - Clear rectangle of the glazed unit.
  * @param k - Stable column ordinal.
+ * @param offset - Optional glazing plane beyond the wall for projected bays.
+ * @param owner - Optional bay or balcony assembly owning the window.
  * One sheet of glass can be divided by applied muntins. The sheet and frame have
  * separate material slots, including when the frame is a continuous curtain extrusion. */
-export function windowUnit(wall: Wall, cut: Cut, k: string): void {
+export function windowUnit(wall: Wall, cut: Cut, k: string, offset?: number, owner?: string): void {
   const { p, d, edge, tier } = wall;
   const { u, sill, head, width } = cut;
   const h = head - sill,
     y = (sill + head) / 2;
   const id = edge.id + ".w" + k;
-  const n = -p.wallThickness * (0.15 + 0.55 * p.frameDepth);
+  const n = offset ?? -p.wallThickness * (0.15 + 0.55 * p.frameDepth);
   const historical = Math.max(p.medieval, p.alpine, p.russian, p.japanese, p.pagoda);
   const frame: Finish =
     historical > 0.5 ? "beam" : Math.max(p.modern, p.industrial, p.scifi) > 0.4 ? "dark" : "trim";
-  d.group(id, "Window", wall.at(u, y, n), edge.id);
+  d.group(id, "Window", wall.at(u, y, n), owner ?? edge.id);
   // Beyond a threshold of neglect, some lights disappear entirely. Board only a
   // subset of these holes. Use independent keys to keep unrelated samples stable.
   const missing = d.random(id + ".lost") < 0.5 * p.abandonment * p.abandonment;
@@ -129,8 +131,8 @@ export function windowUnit(wall: Wall, cut: Cut, k: string): void {
         "boards",
         "BoardedWindow",
         "worn",
-        [u - width / 2 - 0.04, y - sign * h * 0.3, 0.03 + sign * 0.014],
-        [u + width / 2 + 0.04, y + sign * h * 0.3, 0.03 + sign * 0.014],
+        [u - width / 2 - 0.04, y - sign * h * 0.3, (offset ?? 0) + 0.03 + sign * 0.014],
+        [u + width / 2 + 0.04, y + sign * h * 0.3, (offset ?? 0) + 0.03 + sign * 0.014],
         0.19,
         0.028,
       );
@@ -180,7 +182,7 @@ export function windowUnit(wall: Wall, cut: Cut, k: string): void {
       [width - 2 * f, 0.7 * f, depth + 0.006],
     );
   }
-  if (d.level < 2 && tier < 2) {
+  if (d.level < 2 && tier < 2 && !owner) {
     const projection = 0.09 + 0.16 * p.frameDepth;
     wall.box(
       id,

@@ -19,3 +19,9 @@ For C contacts and B fitted modules, station planning takes O(C log C + B) time 
 ## Verification
 
 Run `npm exec vitest run tests/unit/apartment-facade.test.ts` from the repository root. The [independent probes](../../../../tests/unit/apartment-facade.test.ts) project actual output onto oblique station axes across 100 controls, compare contact boxes and slot identity across levels and inspect an asymmetric clear doorway. The parent provider owns combined scene captures and end-to-end SDK validation.
+
+## Projecting assemblies
+
+[projections.ts](projections.ts) apportions eligible cuts to splayed oriels, balconies and glazed loggias. The three frequencies occupy disjoint intervals on a seeded horizontal sequence. If they sum above one, only their relative proportions can fit. Grade and narrow rooms cannot accommodate suspended access decks. Full or partial shared boundaries arrive as blocked station intervals. No window is allocated in those spans.
+
+Balcony access reaches the finished floor and preserves at least 850 mm of open passage beside a fixed full-height sidelight when the plan is enabled. Open balconies can acquire a glazed enclosure according to `balconyGlass`. Loggias have full side walls and a screen set back from the outer edge. Their enclosure occupies the projecting slab, leaving the room plan intact. A bay retains the spandrel and moves the outer pane out, joining it to two oblique pieces of contact glass. Convex soffits, face bands and corbels complete the oriel. Visual simplification retains the apron, glass, deck, guard contacts and loggia cheeks. Fine grilles are visual stock, with collision on the cap and solid infill where present. No structural strength or regulatory compliance is implied.

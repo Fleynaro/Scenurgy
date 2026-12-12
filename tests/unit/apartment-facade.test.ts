@@ -103,3 +103,59 @@ it("keeps the glass clear of masonry and partition contacts on 100 rotated eleva
     }
   }
 });
+
+it("fits open and enclosed decks, loggias and three-sided oriels to the same oblique wall", () => {
+  const edge: FacadeEdge = {
+    a: [0, 0],
+    b: [12, 9],
+    floor: 1,
+    id: "w1.f1.e0",
+    parent: "w1.f1",
+    blocked: [
+      [15, 10],
+      [12, 14],
+    ],
+  };
+  const common = {
+    interior: true,
+    glazing: 1,
+    balconies: 0,
+    bayWindows: 0,
+    loggias: 0,
+    balconyGlass: 0,
+  };
+  const open = build({ ...common, balconies: 1 }, edge);
+  expect(open.shapes.some((s) => s.type === "Deck")).toBe(true);
+  expect(open.shapes.some((s) => s.type === "BalconyDoor")).toBe(true);
+  expect(open.shapes.some((s) => s.type === "BalconyScreen")).toBe(false);
+  const glazed = build({ ...common, balconies: 1, balconyGlass: 1 }, edge);
+  expect(glazed.shapes.some((s) => s.type === "BalconyScreen")).toBe(true);
+  for (const p of [
+    { ...common, bayWindows: 1 },
+    { ...common, loggias: 1 },
+  ]) {
+    const near = build(p, edge),
+      ids = new Set(near.shapes.map(slot));
+    const glass = near.shapes.filter((s) => s.finish === "glass");
+    expect(glass.length).toBeGreaterThan(1);
+    // AB is a 3:4:5 triangle. Dot products recover the independent station and
+    // depth of every member, even when the oriel's returns have their own yaw.
+    for (const s of glass) expect(0.8 * s.center[0] + 0.6 * s.center[2]).toBeLessThan(10);
+    for (const level of [1, 2]) {
+      const d = build(p, edge, level);
+      expect(d.shapes.every((s) => ids.has(slot(s)))).toBe(true);
+      expect(d.shapes.filter((s) => s.options.solid)).toEqual(
+        near.shapes.filter((s) => s.options.solid),
+      );
+    }
+    if (p.bayWindows) {
+      expect(glass.some((s) => Math.abs((s.options.rotateY ?? 0) + Math.atan2(9, 12)) > 0.1)).toBe(
+        true,
+      );
+      expect(near.shapes.some((s) => s.type === "BayApron" && s.points)).toBe(true);
+    } else {
+      expect([...near.groups.values()].some((g) => g.type === "Loggia")).toBe(true);
+      expect(near.shapes.some((s) => s.type === "BalconyScreen")).toBe(true);
+    }
+  }
+});

@@ -1,4 +1,5 @@
 import type { Draft, Finish, V } from "../../houses/draft";
+import { deck } from "../interior/plan";
 import type { Apartment } from "../parameters";
 
 /** Registered part vocabulary shared with the parent provider. Types describe construction,
@@ -23,6 +24,18 @@ export const facadeTypes = [
   "DoorHandle",
   "EntranceCanopy",
   "EntranceLamp",
+  "Balcony",
+  "Loggia",
+  "BalconyDoor",
+  "Deck",
+  "Handrail",
+  "Infill",
+  "Baluster",
+  "Canopy",
+  "BayWindow",
+  "BayApron",
+  "BalconyScreen",
+  "Corbel",
 ] as const;
 
 /** One straight segment of the inner finished perimeter, with constraints already projected
@@ -42,6 +55,8 @@ export interface FacadeEdge {
   readonly entrance?: number;
   /** Partition centrelines measured from A. Order and duplicates have no significance. */
   readonly contacts?: readonly number[];
+  /** Occupied party-wall intervals measured from A. No opening may look into a neighbour. */
+  readonly blocked?: readonly (readonly [number, number])[];
   /** Shared estimate of three-metre modules in every wing and floor of this request. */
   readonly count?: number;
 }
@@ -63,6 +78,8 @@ export class Wall {
   /** Coarser physical module size for large recipes, fixed before any visual LOD choice.
    * Four tiers reserve most of the 8192-record envelope for the many repeated cuts. */
   readonly tier: number;
+  /** Wall terminates under the structural floor above, including under the roof slab. */
+  readonly height: number;
 
   /** @param d - Per-request construction sink.
    * @param p - Resolved controls.
@@ -72,6 +89,7 @@ export class Wall {
     readonly p: Apartment,
     readonly edge: FacadeEdge,
   ) {
+    this.height = p.storeyHeight - deck;
     const x = edge.b[0] - edge.a[0],
       z = edge.b[1] - edge.a[1];
     this.length = Math.hypot(x, z);
@@ -87,7 +105,7 @@ export class Wall {
     d.group(
       edge.id,
       "ExteriorWall",
-      this.at(this.length / 2, p.storeyHeight / 2, -p.wallThickness / 2),
+      this.at(this.length / 2, this.height / 2, -p.wallThickness / 2),
       edge.parent,
     );
   }
@@ -180,6 +198,9 @@ export function cuts(wall: Wall): Cut[] {
   // can span internal divisions only when the plan supplies no physical contacts.
   const half = p.partitionThickness / 2 + 0.04;
   const blocked = (edge.contacts ?? []).map((u) => ({ lo: u - half, hi: u + half }));
+  for (const [a, b] of edge.blocked ?? []) {
+    blocked.push({ lo: Math.min(a, b), hi: Math.max(a, b) });
+  }
   if (edge.entrance !== undefined && edge.floor === 0) {
     const u = edge.entrance;
     // The two open leaves park on the outside piers, each consuming half the clear width.

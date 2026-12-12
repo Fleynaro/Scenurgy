@@ -1,6 +1,7 @@
 import type { Draft, Finish, V } from "../../houses/draft";
 import type { Apartment } from "../parameters";
-import { entrance, windowUnit } from "./joinery";
+import { entrance } from "./joinery";
+import { aperture, fit } from "./projections";
 import { cuts, Wall, type FacadeEdge } from "./wall";
 
 export { facadeTypes, type FacadeEdge } from "./wall";
@@ -56,18 +57,19 @@ export function facade(d: Draft, p: Apartment, edge: FacadeEdge): void {
   // Extend terminal piers by one wall thickness so square corners close. On a bevel,
   // perpendicular stock intersects in a smaller area without exposing a hairline gap.
   let cursor = -p.wallThickness;
-  for (const [i, cut] of openings.entries()) {
+  for (const [i, rough] of openings.entries()) {
+    const { cut, kind } = aperture(wall, rough, i);
     const lo = cut.u - cut.width / 2,
       hi = cut.u + cut.width / 2;
     const k = String(i);
-    section(wall, "pier" + k, "WallPier", cursor, lo, 0, p.storeyHeight);
-    section(wall, "top" + k, "Lintel", lo, hi, cut.head, p.storeyHeight);
+    section(wall, "pier" + k, "WallPier", cursor, lo, 0, wall.height);
+    section(wall, "top" + k, "Lintel", lo, hi, cut.head, wall.height);
     if (cut.door) entrance(wall, cut);
     else {
       section(wall, "base" + k, "Spandrel", lo, hi, 0, cut.sill);
-      windowUnit(wall, cut, k);
+      fit(wall, cut, k, kind);
     }
     cursor = hi;
   }
-  section(wall, "end", "WallPier", cursor, wall.length + p.wallThickness, 0, p.storeyHeight);
+  section(wall, "end", "WallPier", cursor, wall.length + p.wallThickness, 0, wall.height);
 }
