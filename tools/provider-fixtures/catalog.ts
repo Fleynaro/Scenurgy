@@ -74,6 +74,26 @@ const automobile = {
 
 /** Test-side selection metadata. The production application never imports this list or branches on its IDs. */
 export const builderCases: readonly BuilderCase[] = [
+  {
+    provider: "levels",
+    name: "apertures",
+    file: "tests/unit/assets/levels-shell.test.ts",
+    title:
+      "level materialization fits four door kinds, keeping the control pickable but the open aperture completely clear",
+    seeds: [813],
+    probes:
+      "First-hit and contact-mesh rays through a box to arch transition for four closed and four retracted partitions.",
+  },
+  {
+    provider: "levels",
+    name: "flight",
+    file: "tests/unit/assets/levels-shell.test.ts",
+    title:
+      "level materialization contacts and opposing sockets survive representation changes on an unseen compound flight",
+    seeds: [296],
+    probes:
+      "Unseen angle, widths, negative grade and taper: all real tread elevations, contact identity, opposing socket rotations, buffer and cancellation checks at three LODs.",
+  },
   ...(
     [
       ["ladder", "oak"],

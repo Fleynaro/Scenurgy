@@ -29,7 +29,7 @@ const order = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id
 function expand(req: LevelIntent, seed: number) {
   const named = [...(req.rooms ?? [])].sort(order),
     links = [...(req.links ?? [])].sort(order);
-  const count = req.count ?? (named.length || Math.max(5, req.decks ?? 1));
+  const count = req.count ?? Math.max(named.length || 5, req.decks ?? 1);
   const min = typeof count === "number" ? count : Math.max(count[0], named.length, req.decks ?? 1);
   const max = typeof count === "number" ? count : count[1];
   if (min > max || max < named.length || max < (req.decks ?? 1))
@@ -145,7 +145,12 @@ function fit(
     endPort = end && offset(end, arrival, -db);
   const rise = p.rise ?? (start && end ? end[1] - start[1] : p.stairs ? (req.storey ?? 5) : 0);
   if (Math.abs(rise) > 24 || (!rise && p.stairs)) return;
-  const steps = (p.stairs ?? rise !== 0) ? Math.ceil(Math.abs(rise) / 0.18) : 0;
+  // A short rise still needs enough stations for its horizontal arc.
+  // Otherwise a single 120° step becomes a chord across the wrong rooms.
+  const steps =
+    (p.stairs ?? rise !== 0)
+      ? Math.max(Math.ceil(Math.abs(rise) / 0.18), Math.ceil(Math.abs(turn) / (tau / 48)))
+      : 0;
   // A fixed pair determines the required chord and therefore the arc length.
   // Otherwise leave at least one wall radius plus a 0.9 m inside shoulder,
   // and request 280 mm clear on the innermost tread, not just the axis.

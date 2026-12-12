@@ -4,3 +4,4 @@ export { planLevel } from "./plan/search";
 export type { LevelPlan } from "./plan/search";
 export { station, divisions } from "./plan/spatial";
 export type { Aperture, Cell, Run, Socket } from "./plan/spatial";
+export { levelModel, buildModule, address } from "./shell/assembly";
