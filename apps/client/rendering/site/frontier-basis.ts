@@ -17,7 +17,7 @@ export interface FrontierBasis {
  * Use the same metre phase everywhere, without merging bodies or changing
  * the path, camera, station coordinates, coverage, or walker policy. */
 export function frontierBasis(plan: SitePlan, cell: Cell): FrontierBasis {
-  if (!plan.feeders) return { origin: frontierOrigin(plan, cell), shift: [0, 0] };
+  if (!plan.feeders && !plan.avenue) return { origin: frontierOrigin(plan, cell), shift: [0, 0] };
   // The accepted pitch is a binary64 >= 1. Scaling by 2^52 therefore leaves
   // an exact integer. Multiply doubled station addresses before division so
   // even cells near +/-2^31 keep the full fractional metre of the pitch.

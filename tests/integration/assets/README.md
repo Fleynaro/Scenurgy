@@ -88,3 +88,13 @@ leaving the centreline unchanged. Pairing a good draw with that contact or
 the converse must fail. A real Havok preparation refuses both cuts without
 binding new bodies or retiring a valid shape. These are preflight checks,
 not evidence of a completed actor journey.
+
+[Native street circuit](site-avenue-walk.test.ts) carries a real local walker
+from the west World over its original street and entire two-ended signed
+branch, then traverses the circuit the other way before returning to the
+local scene. It checks ownership, position, pavement height and tick transfer,
+including 44 handoffs, 220 evictions, 157 recooks and both junction failures.
+The direct short rays preserve the original failure at world X −73.402 m,
+Z −66.650 m and the two neighbouring owners. Run
+`npm exec -- vitest run tests/integration/assets/site-avenue-walk.test.ts`.
+This uses real Havok with a null renderer, not a phone or frame-time trial.

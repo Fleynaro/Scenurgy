@@ -256,3 +256,12 @@ delays a real transferred forecast, walks on the old bodies and checks
 that even a fully prepared future does not change enabled or pickable
 meshes or bound body identities. [Scheduler controls](../../../../tests/unit/flight-window.test.ts)
 also exercise oversize, revocation, tamper, wrong turn and exit.
+
+Issued exterior avenues use the same [integral metre phase](frontier-basis.ts)
+as inferred approaches. The station and camera still name the original
+world coordinates. Each unbound shape encodes the nominal block centre's
+fractional remainder once; body placement then subtracts integral origins.
+This avoids a native gap between separately quantized road owners. Matching
+indexed surfaces alone are not evidence that a cooked crossing is intact.
+No change is made to historical surveys without either route authority.
+See the [native two-way circuit](../../../../tests/integration/assets/site-avenue-walk.test.ts).

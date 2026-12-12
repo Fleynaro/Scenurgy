@@ -115,7 +115,8 @@ export async function prepareFrontierSolids(
   let bytes = 0,
     armsCovered = true;
   let lease: FrontierSolids | undefined;
-  const basis = cell && field.plan.feeders ? frontierBasis(field.plan, cell) : undefined;
+  const basis =
+    cell && (field.plan.feeders || field.plan.avenue) ? frontierBasis(field.plan, cell) : undefined;
   let retired = false;
   const dispose = () => {
     if (retired) return;
