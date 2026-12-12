@@ -115,6 +115,38 @@ export function crossingRequirement(ir: GenerationIR) {
   return { port: port.value, grade: grade.value };
 }
 
+/** @param option - Issued outlet and original direction. @param nomination -
+ * Its exact live page authority. @returns A necessary aperture for the existing
+ * fixed span profile, or no projection. It does not observe pavement, supports
+ * or clearance, and must never be used as physical feasibility evidence. */
+export function crossingPageAperture(
+  option: InstalledRoadOutlet,
+  { pitch, datum, scope: source }: Nomination,
+) {
+  const pitchMm = pitch * 1000;
+  const halfPageMm = Math.min(64000, floor((frontierSide * pitchMm) / 2));
+  // The first exterior station is measured at its cell centre. The small
+  // alignment to the stock lattice moves only proposed upper geometry, not
+  // the signed surface. The retained road's canonical continuation is axial.
+  const centre = ([0, 1] as const).map((axis) =>
+    nearest(
+      (option.at[axis] + option.out[axis] + 0.5 - (source.cell[axis] + 0.5) * frontierSide) *
+        pitchMm,
+    ),
+  );
+  const cross = option.out[0] === 0 ? 0 : 1,
+    along = cross === 0 ? 1 : 0;
+  const x = centre[cross],
+    z = centre[along];
+  if (x === undefined || z === undefined || !Number.isFinite(datum)) return;
+  // Two survey spacings each side at most. Shrink to fit this single page
+  // without moving the signed street or pretending the next page was granted.
+  const halfSpan = Math.min(floor(2 * pitchMm), halfPageMm - Math.abs(x) - quantumMm),
+    guard = ceil(pitchMm / 2);
+  if (halfSpan - guard < footingMm || Math.abs(z) + widthMm / 2 > halfPageMm) return;
+  return { cross, x, z, halfSpan, guard };
+}
+
 /** Generate a perpendicular dry-mouth span from the selected outlet rather than
  * from a list of stops. All candidate elevations and footing slots are derived
  * deterministically so recovery does not have to guess from the winning stock. */
@@ -124,7 +156,7 @@ export function projectCrossing(
   { ir, intent, priorRevision }: CrossingCommand,
   { head }: GenerationSnapshot,
 ): CrossingProjection | undefined {
-  const { kit, scope: source, pitch, datum } = nomination;
+  const { kit, scope: source, datum } = nomination;
   const request = crossingRequirement(ir),
     pin = kit.metadata.packPin("roads");
   if (
@@ -151,27 +183,9 @@ export function projectCrossing(
     output: parseSymbol(kind === "lane" ? "roads:Lane" : "roads:Bearing", ""),
   });
 
-  const pitchMm = pitch * 1000;
-  const halfPageMm = Math.min(64000, floor((frontierSide * pitchMm) / 2));
-  // The first exterior station is measured at its cell centre. The small
-  // alignment to the stock lattice moves only proposed upper geometry, not
-  // the signed surface. The retained road's canonical continuation is axial.
-  const centre = ([0, 1] as const).map((axis) =>
-    nearest(
-      (option.at[axis] + option.out[axis] + 0.5 - (source.cell[axis] + 0.5) * frontierSide) *
-        pitchMm,
-    ),
-  );
-  const cross = option.out[0] === 0 ? 0 : 1,
-    along = cross === 0 ? 1 : 0;
-  const x = centre[cross],
-    z = centre[along];
-  if (x === undefined || z === undefined || !Number.isFinite(datum)) return;
-  // Two survey spacings each side at most. Shrink to fit this single page
-  // without moving the signed street or pretending the next page was granted.
-  const halfSpan = Math.min(floor(2 * pitchMm), halfPageMm - Math.abs(x) - quantumMm),
-    guard = ceil(pitchMm / 2);
-  if (halfSpan - guard < footingMm || Math.abs(z) + widthMm / 2 > halfPageMm) return;
+  const aperture = crossingPageAperture(option, nomination);
+  if (!aperture) return;
+  const { cross, x, z, halfSpan, guard } = aperture;
   const position = (v: number, y: number): Vec3 => (cross === 0 ? [v, y, z] : [z, y, v]);
   const low = position(x - halfSpan, 0),
     high = position(x + halfSpan, 0),

@@ -24,6 +24,7 @@ import {
   type InstalledRoadOutlet,
 } from "../road-sources";
 import {
+  crossingPageAperture,
   crossingRequirement,
   prepareCrossingSurvey,
   projectCrossing,
@@ -82,6 +83,14 @@ export function roadCrossingDraft(
     entities: [],
     constraints: [author.require("crossing", "roads:crossing", outlet.port, maximumGradePermille)],
   };
+}
+
+/** @param journal - Current original survey. @param option - Exact issued option.
+ * @returns Whether the approved one-page profile can even be projected.
+ * An aperture is not a review, stock availability, or an invitation to write. */
+export function hasInstalledCrossingAperture(journal: WorldJournal, option: InstalledRoadOutlet) {
+  const nomination = inspectInstalledRoadOutlet(journal, option);
+  return !!nomination?.kit.layeredRoads && !!crossingPageAperture(option, nomination);
 }
 
 /** Admit the exact conventional command bytes for explicit approval. A reviewed

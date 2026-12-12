@@ -13,6 +13,7 @@ import {
 import { roadPageCatalog } from "../composition/site-installation";
 import {
   applyReviewedLayeredRoadCrossing,
+  hasInstalledCrossingAperture,
   probeReviewedLayeredRoadCrossing,
   reviewLayeredRoadCrossing,
   roadCrossingDraft,
@@ -21,9 +22,9 @@ import {
 import { choices, element, labeled, numberInput } from "./site-editor/controls";
 
 const stale = { kind: "Stale" } as const;
-// Outlet discovery is sorted by the stable port ID. This is a total review
-// budget, not a claim that any skipped or unmeasurable port cannot work.
-const maxAutomaticOutlets = 4;
+// The trusted list already has a hard bound. Charge expensive reads only
+// for options within the installed one-page aperture, in stable port order.
+const maxAutomaticChecks = 4;
 const automatic = "automatic";
 function outletLabel(row: InstalledRoadOutlet): string {
   const [x, z] = row.out;
@@ -145,9 +146,14 @@ export async function roadCrossingAmendment(
       };
       let approval: Awaited<ReturnType<typeof admit>>;
       if (option === automatic) {
-        const options = found.outlets.slice(0, maxAutomaticOutlets);
-        for (const candidate of options) {
+        let checked = 0;
+        for (const candidate of found.outlets) {
+          if (checked >= maxAutomaticChecks) break;
           current();
+          // The original projector cannot place this profile inside the page.
+          // Do not let such a nomination displace an actual physical trial.
+          if (!hasInstalledCrossingAperture(journal, candidate)) continue;
+          checked++;
           const trial = new AbortController();
           const trialLife = AbortSignal.any([reviewLife, trial.signal]);
           let chosen = false;
@@ -176,11 +182,11 @@ export async function roadCrossingAmendment(
         }
         if (!approval) {
           throw new PlayerRefusal(
-            "No crossing was verified after checking " +
-              (options.length === 1
-                ? "one signed outlet"
-                : String(options.length) + " signed outlets") +
-              ". This bounded review did not rule out a crossing.",
+            (checked === 0
+              ? "No signed outlet fits this one-page crossing profile."
+              : "No crossing was verified after checking " +
+                (checked === 1 ? "one signed outlet" : String(checked) + " signed outlets") +
+                ".") + " This bounded review did not rule out a crossing.",
           );
         }
       } else {

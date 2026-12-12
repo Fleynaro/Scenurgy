@@ -43,9 +43,13 @@ Neither a missing Worker row nor a falsely plausible elevation certifies
 physical support. The optional advisory probe can check one exact review
 against the original occupied or free page before asking for approval.
 A feasible result consumes no claim, never guarantees an unchanged page,
-and is never reused as publication evidence. Occupancy, missing evidence
-and exhausted search remain unresolved; they are not proofs that every
-other outlet or geometry must fail.
+and is never reused as publication evidence. Auto uses the [same nominal aperture
+as the fixed projector](road-crossing-plan.ts) before spending one of four
+physical checks. Even four edge outlets that cannot project do not suppress
+a later measurable candidate. A true aperture still needs all live pavement,
+clearance and support checks. Occupancy, missing evidence and exhausted
+search remain unresolved; they are not proofs that another outlet or
+geometry must fail.
 
 This is the fixed v1 profile for the linked crossing operation. A change
 to its lattice, dimensions, role identity or candidate policy must link a new

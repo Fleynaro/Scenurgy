@@ -27,6 +27,7 @@ import {
 } from "../../../apps/client/composition/transport/road-crossing";
 import { placeForeignBody } from "../generation/occupied-fixture";
 import { roadChoiceAppendix } from "../../../apps/client/rendering/site/transport/publication";
+import { roadCrossingAmendment } from "../../../apps/client/player/road-crossing-authoring";
 
 const live = new AbortController().signal;
 const id = (name: string) => parseDurableId("review-cross:" + name, "");
@@ -44,6 +45,7 @@ async function ordinarySurface(
   profile: Profile,
   roads = true,
   observer?: WorldJournalOptions["instrumentation"],
+  extraCourses: NonNullable<SiteSketch["courses"]> = [],
 ) {
   const kit = roads ? await roadPageSite() : await installSiteProviders([habitatSitePack]);
   const genesis = {
@@ -71,7 +73,7 @@ async function ordinarySurface(
     links: [],
     // Only the original surface approach is authored. No placed obstruction,
     // ground sample, absolute pier height or finished crossing enters the writer.
-    courses: [{ id: "avenue", layer: "road", vertices: [point(0), point(7)] }],
+    courses: [...extraCourses, { id: "avenue", layer: "road", vertices: [point(0), point(7)] }],
   };
   const writer = await siteGeneration(journal, undefined, { installation: kit });
   const planted = await writer.handle(canonicalJson(siteDraft(genesis, sketch)), live);
@@ -597,6 +599,171 @@ it("discards a superseded advisory completion without creating even a command cl
     expect(after.batches).toEqual(before.batches);
     expect(after.receipts).toEqual(before.receipts);
   } finally {
+    transport.close();
+  }
+});
+
+/** @param rows - Stations on the west survey rim. These are admitted road
+ * courses, not finished crossings or prepared measurements. */
+function westCourses(rows: readonly number[]): NonNullable<SiteSketch["courses"]> {
+  return rows.map((z) => ({
+    id: "short" + String(z),
+    layer: "road",
+    vertices: [
+      [0, z],
+      [6, z],
+    ],
+  }));
+}
+
+it.each([profiles[0], profiles[2]])(
+  "automatically measures the actual fifth option when four signed outlets cannot project: $seed",
+  async (profile) => {
+    const life = new AbortController();
+    const { journal, genesis } = await ordinarySurface(
+      profile,
+      true,
+      undefined,
+      westCourses([7, 8, 15, 16]),
+    );
+    const before = journal.captureRootCheckpoint();
+    const found = await discoverInstalledRoadOutlets(journal, life.signal);
+    if (found.kind !== "Discovered") throw Error(found.reason);
+    const [a, b, c, d, winner] = found.outlets;
+    if (!a || !b || !c || !d || !winner) throw Error("Missing genuine signed alternatives");
+    expect(found.outlets).toHaveLength(5);
+    for (const [i, outlet] of [a, b, c, d].entries()) {
+      expect(outlet.out).toEqual([-1, 0]);
+      const draft = roadCrossingDraft(journal, outlet, id("edge-" + String(i)), 40);
+      if (!draft) throw Error("Missing original exact crossing request");
+      // These are admitted road outlets, but the original registered
+      // span and both bearing banks cannot be projected within their page.
+      expect(
+        await reviewLayeredRoadCrossing(journal, outlet, canonicalJson(draft), life.signal),
+      ).toEqual({
+        kind: "Unresolved",
+        reason: "Unsupported",
+      });
+    }
+    expect(winner.out).toEqual(profile.east ? [1, 0] : [0, -1]);
+    const transport = footingTransport();
+    try {
+      const tool = await roadCrossingAmendment(
+        journal,
+        life.signal,
+        life.signal,
+        new Telemetry("test.automatic-crossing", false),
+        transport.prepareSeats,
+      );
+      if (!tool) throw Error("Missing ordinary Composer crossing review");
+      // A hard pin still declines this exact outlet instead of replacing it.
+      await expect(
+        tool.review(
+          new Map([
+            ["outlet", a.port],
+            ["grade", "40"],
+          ]),
+          life.signal,
+        ),
+      ).rejects.toThrow("Crossing admission refused");
+      expect(transport.bytes).toHaveLength(0);
+      const review = await tool.review(new Map([["grade", "40"]]), life.signal);
+      expect(review.command).toContain('"args":' + canonicalJson([winner.port, 40]));
+      expect(tool.describeReview?.(review)).toContain("Verified option: ");
+      expect(journal.captureRootCheckpoint()).toEqual(before);
+      expect(transport.bytes).toHaveLength(1);
+      expect(transport.detached()).toBe(true);
+      expect(await tool.submit(review, life.signal)).toMatchObject({ kind: "Committed" });
+      expect(transport.bytes).toHaveLength(2);
+      const retained = journal.captureRootCheckpoint();
+      const { revision, commandCursor, world, catalog } = retained.head;
+      expect(revision).toBe(2);
+      expect(retained.batches[0]).toEqual(before.batches[0]);
+      const cold = WorldJournal.recover(genesis, structuredClone(retained));
+      const fork = cold.fork(id("automatic-cold"));
+      const owner = journal
+        .batchAtRevision(revision)
+        ?.events.find((e) => e.kind === "Constraint.Append")?.constraint.owner;
+      if (!owner) throw Error("The exact signed crossing receipt is missing");
+      const group = await restoreInstalledRoadCrossing(
+        fork,
+        { revision, commandCursor, owner, world, catalog, timeline: fork.head().timeline },
+        life.signal,
+      );
+      if (group.kind !== "Ready") throw Error(canonicalJson(group));
+      expect(group.source.port).toBe(winner.port);
+      expect(group.stock.map((part) => part.kind).sort()).toEqual(["bearing", "bearing", "lane"]);
+      expect(cold.captureRootCheckpoint()).toEqual(retained);
+    } finally {
+      life.abort();
+      transport.close();
+    }
+  },
+);
+
+it("leaves a fifth physically available crossing unverified after the full measurement allowance", async () => {
+  const life = new AbortController();
+  const { journal } = await ordinarySurface(
+    profiles[0],
+    true,
+    undefined,
+    westCourses([2, 4, 10, 12]),
+  );
+  const found = await discoverInstalledRoadOutlets(journal, life.signal);
+  if (found.kind !== "Discovered") throw Error(found.reason);
+  const occupied = new Set<string>();
+  const [a, b, c, d, later] = found.outlets;
+  if (!a || !b || !c || !d || !later) throw Error("Missing signed page alternatives");
+  expect(found.outlets).toHaveLength(5);
+  for (const [i, row] of [a, b, c, d].entries()) {
+    const draft = roadCrossingDraft(journal, row, id("within-" + String(i)), 40);
+    if (!draft) throw Error("Missing first measured draft");
+    expect(
+      await reviewLayeredRoadCrossing(journal, row, canonicalJson(draft), life.signal),
+    ).toMatchObject({ kind: "Reviewed" });
+    occupied.add(row.cell.join(":"));
+  }
+  // Genuinely occupied home frames, not fabricated support holes or fake
+  // probe responses. Neither page can supply a new transport clearance read.
+  for (const [i, cell] of [...occupied].entries())
+    await placeForeignBody(
+      journal,
+      siteContext.continuity,
+      id("busy-" + String(i)),
+      parseDurableId("road-page:" + cell, ""),
+      [0, 0, 0],
+      [1, 1, 1],
+    );
+  const before = journal.captureRootCheckpoint();
+  const transport = footingTransport();
+  try {
+    const tool = await roadCrossingAmendment(
+      journal,
+      life.signal,
+      life.signal,
+      new Telemetry("test.bounded-automatic-crossing", false),
+      transport.prepareSeats,
+    );
+    if (!tool) throw Error("Missing ordinary Composer crossing review");
+    await expect(tool.review(new Map([["grade", "40"]]), life.signal)).rejects.toThrow(
+      "after checking 4 signed outlets",
+    );
+    expect(transport.bytes).toHaveLength(0);
+    expect(journal.captureRootCheckpoint()).toEqual(before);
+    // The unchanged independent writer can use the later page if nominated
+    // explicitly. The bounded automatic reader must not claim it infeasible.
+    const selected = await tool.review(
+      new Map([
+        ["outlet", later.port],
+        ["grade", "40"],
+      ]),
+      life.signal,
+    );
+    expect(selected.command).toContain('"args":' + canonicalJson([later.port, 40]));
+    expect(await tool.submit(selected, life.signal)).toMatchObject({ kind: "Committed" });
+    expect(transport.bytes).toHaveLength(1);
+  } finally {
+    life.abort();
     transport.close();
   }
 });

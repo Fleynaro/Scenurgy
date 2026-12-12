@@ -15,11 +15,13 @@ Switching tools parks the previous field controls, undo history and any linked r
 Choose **Signed road survey**, draw a paved course that reaches the map boundary,
 and generate. When the survey has a signed outlet, open **Plan an upper road
 crossing**, leave the outlet automatic (or pin one) and set the maximum grade.
-**Review crossing** tries up to four signed options in stable order when no outlet
-is pinned. It borrows the active view's existing worker to prepare footing checks,
-then uses the real clearance and conservative support checks. It names the verified outlet beside
-the exact request before any write. If no checked option verifies, review reports
-an unresolved search, not that the whole map is infeasible. A pin never changes
+**Review crossing** checks the bounded list in stable order when no outlet is
+pinned. Outlets where the fixed span cannot even fit in its one signed page do
+not spend a measurement slot. Up to four of the remaining outlets get actual
+clearance and support checks, with footing preparation on the existing worker.
+Review names the verified outlet next to the exact request before any write.
+If no checked option verifies, the bounded search is unresolved; it did not
+prove that no crossing can fit elsewhere. A pin never changes
 outlets, and neither does Apply. Editing a field retires the review. **Apply reviewed crossing**
 uses the installed transport writer once; a candidate is not visible or saveable
 until the journal and the new optical view both verify. Save or replace the
