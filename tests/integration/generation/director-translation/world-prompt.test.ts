@@ -193,6 +193,35 @@ describe("description to editable World requirements", () => {
     expect(content).not.toMatch(/asset-packs|layout:provideSurface|site:build\./);
     expect(content.length).toBeLessThan(21000);
   });
+  it("does not drop operation IDs, informative labels or notes when packing a large vocabulary", () => {
+    const shared = "Apply all district exclusions before selecting a route.";
+    const symbols = [
+      { id: "newPack:walkTo", kind: "operation", label: "Walk to", usage: shared },
+      { id: "newPack:keepDry", kind: "operation", label: "В обход воды", usage: shared },
+      { id: "newPack:Common", kind: "type", label: "Common" },
+      { id: "newPack:Except", kind: "type", label: "Except in winter" },
+    ];
+    const messages = worldMessages(
+      JSON.stringify({
+        kind: "director",
+        prompt: "A path outside the wet zone.",
+        setting: "Site",
+        lock: "test",
+        draft: "{}",
+        symbols,
+      }),
+    );
+    expect(JSON.parse(messages[1]?.content ?? "")).toMatchObject({
+      notes: [shared],
+      rows: {
+        operation: [
+          ["newPack:walkTo", { n: 0 }],
+          ["newPack:keepDry", "В обход воды", { n: 0 }],
+        ],
+        type: [["newPack:Common"], ["newPack:Except", "Except in winter"]],
+      },
+    });
+  });
   it("keeps host authority out of both response types and rejects invalid and unoffered controls", async () => {
     const lookup = { kind: "catalog", type: "terrain" };
     for (const reply of [
