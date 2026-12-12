@@ -2,6 +2,8 @@
 
 Inherits [repository AGENTS.md](../AGENTS.md). Applies to all existing and future asset packs. Every new pack MUST include its own AGENTS.md carrying these mandatory gates.
 
+Follow the [pack organization guide](ORGANIZATION.md) for directory layout, public entry points and domain boundaries. Apply it to new work without changing old public identities or recipe pins just to rearrange folders.
+
 ## Mandatory builder acceptance rules
 
 These requirements are release gates, not optional suggestions. Apply them to every new builder and every modification of an existing builder, including geometry helpers, composed providers and gallery-only examples. Read the repository-wide instructions and the governing SDK, builder, materials, testing and Semantic Vision plans first. Preserve public contracts and pinned historical recipes.
