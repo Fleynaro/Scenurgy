@@ -3,6 +3,7 @@ import type { End } from "./profile";
 import { detail, pad } from "./profile";
 import { legend } from "./lettering";
 import { bonnet } from "./bonnet";
+import { scuttle, sweptLamps } from "./nose";
 
 /** @param b - Unit assembly. @param a - End chart.
  * @param at - Centre of radiator face. @param width - Radiator opening.
@@ -21,16 +22,70 @@ function cooling(b: Bus, a: End, at: V, width: number, height: number) {
   b.add(key, a.front ? "RadiatorGrille" : "EngineCover", at, ["display"], (m) => {
     pad(m, "display", e, at, width, height, 0.03, 0.22);
   });
-  b.add(key + ".frame", "GrilleFrame", [0, y, z - 0.009 * e], [finish], (m) => {
-    pad(m, finish, e, [0, y, z - 0.009 * e], width + 0.047, height + 0.042, 0.085, 0.25);
-  });
-  const slat: Paint = a.front ? "chrome" : "steel";
+  b.add(
+    key + ".frame",
+    "GrilleFrame",
+    [0, y, z - 0.009 * e],
+    a.front ? [finish, "gunmetal"] : [finish],
+    (m) => {
+      if (a.front) {
+        // The dark outer step reads as a gap around the removable radiator
+        // surround. The bevel continues into the body behind the opening.
+        pad(m, "gunmetal", e, [0, y, z - 0.023], width + 0.088, height + 0.071, 0.092, 0.23);
+      }
+      pad(
+        m,
+        finish,
+        e,
+        [0, y, z - 0.009 * e],
+        width + (a.front ? 0.072 : 0.047),
+        height + (a.front ? 0.059 : 0.042),
+        0.085,
+        0.25,
+      );
+    },
+  );
+  const slat: Paint = a.front ? (finish === "black" ? "gunmetal" : "chrome") : "steel";
   const type = a.front ? "GrilleBlade" : "VentLouvre";
   for (const vert of mode === "mesh" ? [true, false] : [mode === "vertical"]) {
     const pitch = ((vert ? width : height) * 0.78) / n;
     for (let i = 0; i < n; i++) {
       const offset = (i - (n - 1) / 2) * pitch;
-      const th = Math.min(0.022, pitch * 0.38);
+      const th = Math.min(a.hood ? 0.041 : 0.022, pitch * (a.hood ? 0.46 : 0.38));
+      if (a.front && !vert) {
+        // A folded leading edge catches the sky above a recessed throat.
+        // Outer slats shorten to fit the rounded corners of the aperture.
+        const half = width * (0.463 - 0.023 * ((2 * offset) / height) ** 4);
+        const cy = y + offset;
+        b.add(
+          key + ".row" + String(i),
+          type,
+          [0, cy, z + 0.021],
+          [slat, "black"],
+          (m) => {
+            const edge = (side: number, v: number, lift: number): V => [
+              side * half,
+              cy + th * v,
+              z + lift,
+            ];
+            for (const [low, high, a0, a1, paint] of [
+              [-0.5, -0.18, 0.004, 0.029, "black"],
+              [-0.18, 0.21, 0.029, 0.029, slat],
+              [0.21, 0.5, 0.029, 0.004, slat],
+            ] as const)
+              m.face(
+                paint,
+                a.out,
+                edge(-1, low, a0),
+                edge(1, low, a0),
+                edge(1, high, a1),
+                edge(-1, high, a1),
+              );
+          },
+          1,
+        );
+        continue;
+      }
       b.box(
         key + (vert ? ".column" : ".row") + String(i),
         type,
@@ -82,7 +137,8 @@ function cluster(b: Bus, a: End, s: number, at: V, span: number, rise: number) {
     pad(m, "chrome", e, at, width, height, 0.085, profile, sweep);
     pad(m, "black", e, [x, y, z + 0.008 * e], width * 0.9, height * 0.9, 0.018, profile, sweep);
   });
-  const count = vertical || led ? 3 : mode === "twin" || !a.front ? 2 : 1;
+  const split = a.hood > 0 && mode === "square";
+  const count = vertical || led ? 3 : mode === "twin" || !a.front || split ? 2 : 1;
   for (let i = 0; i < count; i++) {
     const shift = ((i + 0.5) / count - 0.5) * 0.74;
     const dx = vertical ? 0 : s * shift * width;
@@ -91,8 +147,23 @@ function cluster(b: Bus, a: End, s: number, at: V, span: number, rise: number) {
     const part = a.front ? "Projector" : i === 0 ? "ReversingLight" : "BrakeLamp";
     const lw = (width * 0.68) / (vertical ? 1 : count),
       lh = (height * 0.64) / (vertical ? count : 1);
-    const circle = round || led || mode === "vertical";
-    b.add(key + ".lens" + String(i), part, pos, [lens], (m) => {
+    const circle = round || led || mode === "vertical" || split;
+    b.add(key + ".lens" + String(i), part, pos, a.front ? ["steel", lens] : [lens], (m) => {
+      if (a.front && m.level < 2) {
+        const w = circle ? Math.min(lw, lh) : lw;
+        const h = circle ? w : lh;
+        pad(
+          m,
+          "steel",
+          e,
+          [pos[0], pos[1], pos[2] - 0.009],
+          w * 1.128,
+          h * 1.128,
+          0.024,
+          circle ? 1 : 0.35,
+          sweep,
+        );
+      }
       pad(
         m,
         lens,
@@ -199,10 +270,13 @@ function bumper(b: Bus, a: End, h: number, z: number) {
         id + (s < 0 ? ".fogL" : ".fogR"),
         "FogLamp",
         at,
-        ["black", "head"],
+        ["black", "head", "chrome"],
         (m) => {
-          pad(m, "black", e, at, 0.158, h * 0.57, 0.04);
-          pad(m, "head", e, [at[0], y, at[2] + e * 0.008], 0.123, h * 0.34, 0.014);
+          const dia = Math.min(0.096, h * 0.41);
+          pad(m, "black", e, at, a.half * 0.282, h * 0.64, 0.04, 0.49, 0.096 * s);
+          const lensX = at[0] + s * a.half * 0.038;
+          pad(m, "chrome", e, [lensX, y, at[2] + 0.008], dia, dia, 0.014, 1);
+          pad(m, "head", e, [lensX, y, at[2] + 0.013], dia * 0.79, dia * 0.79, 0.01, 1);
         },
         1,
       );
@@ -245,7 +319,8 @@ export function fascia(b: Bus, a: End) {
   const { p, d } = b,
     e = a.e,
     z = a.front ? 0 : -d.length;
-  const high = a.hood ? bonnet(b, a) : a.sill;
+  const hood = a.hood ? bonnet(b, a) : undefined;
+  const high = hood?.wing ?? a.sill;
   const base = d.clearance,
     h = Math.min(0.304, (high - base) * 0.291);
   const rise = high - base - h,
@@ -253,12 +328,17 @@ export function fascia(b: Bus, a: End) {
   const width = a.hood ? a.half : a.core;
   bumper(b, a, h, z);
   const w = width * (a.front ? 0.6 + p.grilleWidth * 0.0047 : 1.06);
-  const gh = Math.min(
-    a.hood ? 0.81 : 0.56,
-    rise * (a.front ? 0.25 + p.grilleHeight * 0.0037 : 0.62),
-  );
-  cooling(b, a, [0, y, z + 0.035 * e], w, gh);
+  if (a.front && !hood) scuttle(b, a, base + h, rise);
+  // On a projecting nose the cooling aperture can rise above the lamps.
+  // Use the minimum lid elevation across its full width as the upper stop.
+  const space = hood ? (w + 0.088 < 2 * hood.half ? hood.top : high) - base - h : rise;
+  const gh = hood
+    ? space * (0.4 + p.grilleHeight * 0.0047)
+    : Math.min(0.56, rise * (a.front ? 0.25 + p.grilleHeight * 0.0037 : 0.62));
+  const mid = hood ? base + h + space * 0.51 : y;
+  cooling(b, a, [0, mid, z + 0.035 * e], w, gh);
   if (a.front && p.emblem) {
+    const y = mid;
     const pt: V = [0, y, z + 0.099],
       r = Math.min(0.078, rise * 0.14);
     b.add(
@@ -282,11 +362,15 @@ export function fascia(b: Bus, a: End) {
     );
   }
   for (const s of [-1, 1]) {
+    if (a.front && !hood && (p.lights === "blade" || p.lights === "matrix")) {
+      sweptLamps(b, a, s, base + h, rise);
+      continue;
+    }
     const at: V = [s * 0.771 * width, y, z + e * (0.041 - (a.hood ? 0 : 0.54 * a.bow))];
     cluster(b, a, s, at, 0.397 * width, rise);
   }
   if (a.front && p.lightBar) {
-    const pt: V = [0, high - 0.073 * rise, z + 0.026];
+    const pt: V = [0, high - 0.073 * rise, z + (hood ? 0.077 : 0.026)];
     b.add(
       a.id + ".light",
       "RunningLight",

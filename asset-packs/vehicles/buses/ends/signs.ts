@@ -1,5 +1,5 @@
 import type { Bus, Paint, V } from "../mesh";
-import { pad } from "./profile";
+import { detail, pad, strip } from "./profile";
 import type { End } from "./profile";
 import { legend } from "./lettering";
 
@@ -70,10 +70,39 @@ export function signs(b: Bus, a: End) {
       );
   }
   if (p.flashers)
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
+      if (a.front) {
+        // One pressed black enclosure per pair. The visor extends beyond
+        // both bezels. Sample the panel on the same bow as the screen.
+        const centre = a.at(s * 0.825, y, 0.014);
+        b.add(a.id + (s < 0 ? ".bankL" : ".bankR"), "EndPanel", centre, ["black"], (m) => {
+          const n = detail(m, 6, 3, 2);
+          strip(m, "black", a, s * 0.638, s * 1.012, n, y - 0.109, y + 0.112, 0.014);
+          for (let j = 0; j < n; j++) {
+            const u = s * (0.638 + (0.374 * j) / n),
+              v = s * (0.638 + (0.374 * (j + 1)) / n);
+            m.face(
+              "black",
+              [0, 1, 0],
+              a.at(u, y + 0.112),
+              a.at(v, y + 0.112),
+              a.at(v, y + 0.114, 0.101),
+              a.at(u, y + 0.114, 0.101),
+            );
+            m.face(
+              "black",
+              a.out,
+              a.at(u, y + 0.114, 0.101),
+              a.at(v, y + 0.114, 0.101),
+              a.at(v, y + 0.099, 0.101),
+              a.at(u, y + 0.099, 0.101),
+            );
+          }
+        });
+      }
       for (const i of [0, 1]) {
         // Paired alternating optics share a radial pitch of 17% of half span.
-        const pt = a.at(s * (0.74 + i * 0.17), y, 0.027);
+        const pt = a.at(s * (0.74 + i * 0.17), y, a.front ? 0.046 : 0.027);
         const r = Math.min(0.092, 0.079 * a.core),
           lens = i ? "red" : "amber";
         b.add(
@@ -87,6 +116,7 @@ export function signs(b: Bus, a: End) {
           },
         );
       }
+    }
   // The narrow strip at the roof seam stays clear of the route box.
   for (let i = 0; i < p.endMarkers; i++) {
     const u = p.endMarkers === 1 ? 0 : 1.88 * (i / (p.endMarkers - 1) - 0.5);

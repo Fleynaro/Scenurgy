@@ -94,10 +94,40 @@ export function equipment(b: Bus, a: End) {
       pad(m, shell, 1, at, w, h, 0.108, round ? 1 : 0.42);
       pad(m, "rubber", -1, [x, y, z - 0.123], w * 0.96, h * 0.978, 0.034, round ? 1 : 0.42);
     });
-    b.add(key + ".arm", "MirrorArm", mount, ["black"], (m) => {
-      m.rod("black", mount, joint, 0.027, detail(m, 10, 6, 4));
-      m.rod("black", joint, [x, y, z - 0.04], 0.022, detail(m, 10, 6, 4));
+    const faired = !round && !camera && shell === "body";
+    const arm = faired ? shell : "black";
+    b.add(key + ".arm", "MirrorArm", mount, [arm], (m) => {
+      const n = detail(m, 10, 6, 4);
+      if (!faired) {
+        m.rod(arm, mount, joint, 0.027, n);
+        m.rod(arm, joint, [x, y, z - 0.04], 0.022, n);
+        return;
+      }
+      // A quadratic elbow makes the tangent approach vertical above the
+      // hanging pod. The last segment enters its back at the upper seal.
+      const elbow = (t: number): V => [
+        mix(mount[0], joint[0], t * (2 - t)),
+        mix(mount[1], joint[1], t) - 0.108 * t ** 4,
+        mix(mount[2], joint[2], t * (2 - t)),
+      ];
+      const k = detail(m, 8, 4, 2);
+      for (let j = 0; j < k; j++)
+        m.rod(arm, elbow(j / k), elbow((j + 1) / k), 0.044 - (0.011 * j) / k, n);
+      m.rod(arm, elbow(1), [x, y, z - 0.04], 0.034, n);
     });
+    if (faired) {
+      const stripe: V = [x, y + 0.19 * h, z + 0.005];
+      b.add(
+        key + ".repeater",
+        "Indicator",
+        stripe,
+        ["amber"],
+        (m) => {
+          pad(m, "amber", 1, stripe, w * 0.91, h * 0.048, 0.014, 0.42, -s * 0.079);
+        },
+        1,
+      );
+    }
     const paint = camera ? "display" : "mirror";
     for (let i = 0; i < (split ? 2 : 1); i++) {
       const centre: V = [x, y + (split ? (i ? -0.315 : 0.14) * h : 0), z - 0.134];

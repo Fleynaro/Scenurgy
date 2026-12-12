@@ -1,9 +1,9 @@
 import type { Bus, V } from "../mesh";
 import type { End } from "./profile";
-import { detail, mix } from "./profile";
+import { detail, mix, pad } from "./profile";
 
 /** @param b - Powered unit. @param a - Front chart.
- * @returns Height of the outer wing at the radiator. Both lamp pockets
+ * @returns Wing and lid clearances at the radiator. Both lamp pockets
  * must fit below this line. The nose tapers only ahead of the steer axle.
  * The top follows the arch crown with a 65 mm shoulder, even on low floors. */
 export function bonnet(b: Bus, a: End) {
@@ -135,6 +135,43 @@ export function bonnet(b: Bus, a: End) {
       },
       1,
     );
+    // Twin pressed creases fan outward toward the windscreen. Each rib
+    // follows the crown of the lid, leaving the middle third of either
+    // half free for the optional cooling slots.
+    const crease = (t: number, v: number): V => {
+      const [x, y, z] = lid(-t * a.hood, s * (0.16 + 0.16 * t + 0.049 * v));
+      return [x, y + (1 - Math.abs(v)) * (0.011 + 0.014 * Math.sin(Math.PI * t)), z];
+    };
+    b.add(
+      key + ".crease",
+      "Bonnet",
+      crease(0.5, 0),
+      ["body"],
+      (m) => {
+        const n = detail(m, 10, 5, 2);
+        for (let i = 0; i < n; i++) {
+          const l = i / n,
+            r = (i + 1) / n;
+          for (const side of [-1, 1])
+            m.face("body", [0, 1, 0], crease(l, side), crease(r, side), crease(r, 0), crease(l, 0));
+        }
+      },
+      1,
+    );
+    // The pod stands on the outboard shoulder above the lamp enclosure.
+    const [px, py] = shoulder(-0.077, s, 0.74);
+    const pod: V = [px, py + 0.022, -0.022];
+    b.add(
+      key + ".marker",
+      "Indicator",
+      pod,
+      ["black", "amber"],
+      (m) => {
+        pad(m, "black", 1, pod, 0.106, 0.071, 0.137, 0.75);
+        pad(m, "amber", 1, [px, py + 0.03, -0.012], 0.09, 0.054, 0.123, 0.77);
+      },
+      1,
+    );
     if (p.hoodVents) {
       // Each opening follows the crowned surface of the actual bonnet.
       const vent = (z: number, u: number): V => {
@@ -163,5 +200,5 @@ export function bonnet(b: Bus, a: End) {
       );
     }
   }
-  return wing;
+  return { wing, top: nose - 0.025, half: span * 0.905 };
 }
