@@ -6,6 +6,8 @@ The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Ope
 
 Open **Vehicles → Modular truck** for [48 freight presets](trucks/thumbnails.jpg), from a short-wheelbase delivery van to a two-trailer road train. The [truck guide](trucks/README.md) covers body swaps, interior details, wheel and trailer fitting, material slots and [three levels of detail](trucks/levels.jpg).
 
+Open **Vehicles → Passenger bus** for [48 bus presets](buses/thumbnails.jpg). The [bus guide](buses/README.md) covers section angles, floor and wheel clearance, passenger layouts and the cost of each representation.
+
 ## Adding a vehicle family
 
 Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.

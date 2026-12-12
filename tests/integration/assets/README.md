@@ -41,3 +41,5 @@ The [freight gallery sweep](truck-gallery.test.ts) builds all 48 assignments at 
 The [passenger bus harness](bus-fixture.ts) links the exact vehicle family in an independent setting. [Bus tests](bus.test.ts) compare signed pivots, supports, semantic ownership, transfer costs and budget failures. [Opening probes](bus-openings.test.ts) cast opposing rays through the bus at each LOD. Run `npm run test:builder -- --provider passenger-bus`.
 
 The [civil aircraft suite](aircraft.test.ts) installs the [airframe provider](../../../asset-packs/vehicles/aircraft/README.md), checks replay through the bundled worker and probes posed ports, indexed contact vertices, opaque doors and glazing at every detail level. Run `npx vitest run tests/integration/assets/aircraft.test.ts`.
+
+The [bus gallery matrix](bus-gallery.test.ts) builds 48 complete inspector assignments at three levels through the real [provider](../../../asset-packs/vehicles/buses/README.md). It compares opaque silhouette masks, continuous triangle ownership, physical inventory and declining face and byte counts. Run `npm exec vitest run tests/integration/assets/bus-gallery.test.ts`.
