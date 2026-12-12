@@ -116,6 +116,24 @@ the flight loop. A damaged old shoulder cannot borrow an intact doorway or
 the earth beneath a road. This source check precedes native cooking and is
 not by itself proof that the physics backend can traverse every join.
 
+For derived approaches the [native frame](../../../../apps/client/rendering/site/frontier-basis.ts)
+expresses each block centre as integral metres and a signed residual. Only
+the residual is applied to a private copy of its contacts before cooking.
+Unchanged owner IDs and indexed faces survive a rebase. The display keeps the
+original vertices, translates with the same frame, and compensates its eye,
+shadow footprint and picker together. The host probes both physical owners
+and the shared cut after binding. The tie on the cut may belong to either
+immediate neighbour, never to an arbitrary overlapping body.
+
+At 3.8 m pitch, independent cooks used to expose the lower ground between
+stations 23 and 24 even though both original panels were correct. A walker
+became blocked after 351 legal ticks. [Cold trips](../../../../tests/integration/settlement/site-regional-interlock.test.ts)
+now follow the inferred local approach through the signed street to a measured
+closed door and back. The [remote rebase checks](../../../../tests/integration/settlement/feeder-walk.ts)
+keep the same two physics shapes across three windows at signed 1,100,000
+stations, using both 3.8 m and 4.3 m pitches. These are scoped native checks,
+not a claim that old non-feeder editions changed or that interiors are open.
+
 ## Signed materialization
 
 The public [frontier](../../frontier.ts) needs the original stock registry

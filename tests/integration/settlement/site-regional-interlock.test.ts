@@ -30,6 +30,7 @@ import {
   restoreSite,
   installSiteProviders,
   regionalSitePack,
+  feederSitePack,
   riparianSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import {
@@ -46,18 +47,21 @@ import {
 } from "../../../apps/client/compute/site/packet";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
+import { walkUp, noRoad, rebaseJoin } from "./feeder-walk";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 
 import { acrossUpland, traverseSeed, upland } from "./joint-survey";
 
 const signal = new AbortController().signal;
-const kit = () => installSiteProviders([siteBuildings, regionalSitePack]);
+const kit = (derive = false) =>
+  installSiteProviders([siteBuildings, regionalSitePack, ...(derive ? [feederSitePack] : [])]);
 
 interface Trip {
   readonly seed: number;
   readonly pitch: number;
   readonly sign: 1 | -1;
   readonly split: boolean;
+  readonly derive?: boolean;
 }
 /** The two remote outposts exposed different faults: a bare road shoulder
  * and a coplanar building/soil hit. At more modest distances turn the street,
@@ -111,7 +115,7 @@ function survey({ sign, pitch, split }: Trip): SiteSketch {
 /** Reopen the actual saved surface using a new installation. No display
  * camera, native contacts or earlier worker mesh are retained in this step. */
 async function acquire(trip: Trip) {
-  const installation = await kit();
+  const installation = await kit(trip.derive);
   const root = {
     world: parseDurableId("range:outpost", ""),
     timeline: parseDurableId("range:district", ""),
@@ -121,14 +125,14 @@ async function acquire(trip: Trip) {
     revision: 0,
     nextSequence: 1,
   };
-  const draft = siteDraft(root, survey(trip));
+  const draft = siteDraft(root, trip.derive ? noRoad(trip) : survey(trip));
   const journal = new WorldJournal(root);
   const host = await siteGeneration(journal, undefined, { installation });
   const result = await host.handle(canonicalJson(draft), signal);
   if (result.kind !== "Committed") throw Error(canonicalJson(result));
   const saved = journal.captureRootCheckpoint();
   const cold = WorldJournal.recover(root, structuredClone(saved));
-  const active = await kit();
+  const active = await kit(trip.derive);
   const { request, plan } = await restoreSite(cold, undefined, active);
   const field = planSiteFrontier(request, plan, active.stock, active);
   if (field.kind !== "Planned") throw Error(field.detail);
@@ -234,6 +238,10 @@ function trim(mesh: SiteGeometry, start: Cell, dir: Cell, pitch: number) {
 }
 
 const cases: Trip[] = [
+  { seed: 127, sign: 1, pitch: 3.8, split: false, derive: true },
+  { seed: 127, sign: -1, pitch: 3.8, split: false, derive: true },
+  { seed: 127, sign: 1, pitch: 4.3, split: false, derive: true },
+  { seed: 127, sign: -1, pitch: 4.3, split: false, derive: true },
   { seed: 1212073700, sign: 1, pitch: 4.3, split: false },
   { seed: 1212073700, sign: -1, pitch: 4.3, split: false },
   { seed: 751685588, sign: 1, pitch: 4.9, split: true },
@@ -242,7 +250,11 @@ const cases: Trip[] = [
 // Reuse the exact native approach assertions for a signed block from the
 // larger survey: its near gallery and the outlying dwelling share one save.
 it.each([
-  ...cases.map((trip) => ({ ...trip, profile: "plain", open: () => acquire(trip) })),
+  ...cases.map((trip) => ({
+    ...trip,
+    profile: trip.derive ? "derived" : "plain",
+    open: () => acquire(trip),
+  })),
   {
     seed: traverseSeed,
     sign: -1,
@@ -260,7 +272,7 @@ it.each([
     open: () => acrossUpland(riparianSitePack),
   },
 ])(
-  "walks from a signed street to a closed door and back ($seed, sign $sign, $profile)",
+  "walks from a signed street to a closed door and back ($seed, sign $sign, $pitch m, $profile)",
   async (trip) => {
     const a = await trip.open();
     const { plan, active, field, plot } = a;
@@ -317,15 +329,26 @@ it.each([
       const owner = "district:" + plot.item.id,
         terrain = ["frontier", ...cell].join(":");
       const ray = createSolidRayQuery(scene, () => ground.current(), 1, siteWalker.endpointError);
+      const shift = backend.ready?.shift;
+      if (!shift) throw Error("Missing window");
+      const startX = sx + shift[0],
+        startZ = sz + shift[1];
       // A 3 cm half-ray around the 45 mm lift cannot borrow bare soil.
       for (const fraction of [0, 0.35, 0.49, 0.53]) {
-        const x = sx + dx * pitch * fraction,
-          z = sz + dz * pitch * fraction;
+        const x = startX + dx * pitch * fraction,
+          z = startZ + dz * pitch * fraction;
         const hit = ray({ ...ground.current(), from: [x, y + 0.075, z], to: [x, y + 0.015, z] });
         expect(hit).toMatchObject({ kind: "Hit", owner: fraction > 0.5 ? owner : terrain });
       }
-      const placed = ground.controller.reset(ground.current(), [sx, y + 1.15, sz]);
-      if (placed.kind !== "Placed") throw Error(JSON.stringify(placed));
+      const approach = walkUp(a, cell, ground, shift, scene);
+      expect(!!approach).toBe(trip.profile === "derived");
+      if (!approach) {
+        const placed = ground.controller.reset(ground.current(), [startX, y + 1.15, startZ]);
+        if (placed.kind !== "Placed") throw Error(JSON.stringify(placed));
+      }
+      const start = ground.controller.snapshot();
+      if (!start) throw Error("No hub contact");
+      expect(start.support).toEqual(terrain);
       const distance = door - siteWalker.radius - siteWalker.skinMetres - 0.12;
       expect(distance).toBeGreaterThan(outer);
       const ticks = Math.ceil(distance / siteWalker.stepMetres),
@@ -344,7 +367,7 @@ it.each([
       if (!pose) throw Error("Lost approach");
       expect(pose.support).toBe(owner);
       const [x, y0, z] = pose.centre;
-      const here = [x + ox, y0, z + oz] as const;
+      const here = [x + ox - shift[0], y0, z + oz - shift[1]] as const;
       expect(surfaces.inspect(here, [0, -1, 0], 1.2)).toMatchObject({
         owner: plot.item.id,
         part: "frontage.walk",
@@ -372,13 +395,19 @@ it.each([
       expect(extra).toBeLessThan(10);
       for (let i = 0; i < extra + ticks; i++)
         expect(advance(i < extra ? -1 : -axis).kind).toBe("Moved");
-      expect(ground.current().tick).toBe(2 * (ticks + extra) + 1);
+      expect(ground.current().tick).toBe((approach?.ticks ?? 0) + 2 * (ticks + extra) + 1);
       const end = ground.controller.snapshot();
       if (!end) throw Error("Lost return");
       expect(end.support).toBe(terrain);
-      expect(end.centre[0]).toBeCloseTo(sx, 5);
-      expect(end.centre[2]).toBeCloseTo(sz, 5);
-      expect(end.centre[1]).toBeCloseTo(placed.pose.centre[1], 3);
+      expect(end.centre[0]).toBeCloseTo(startX, 5);
+      expect(end.centre[2]).toBeCloseTo(startZ, 5);
+      expect(end.centre[1]).toBeCloseTo(start.centre[1], 3);
+      approach?.reverse();
+      expect(ground.current().tick).toBe(2 * ((approach?.ticks ?? 0) + ticks + extra) + 1);
+      if (approach) {
+        await rebaseJoin(a, scene, backend, blocks, signal, (at) => transfer(a, at), trim);
+        expect(ground.current().covered).toBeUndefined();
+      }
       if (trip.split) {
         const shortened = trim(street, [sx, sz], [dx, dz], pitch);
         const replacement = await prepareFrontierSolids(scene, field, shortened, signal, cell);

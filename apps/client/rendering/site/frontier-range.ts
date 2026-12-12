@@ -102,8 +102,8 @@ interface Block {
   readonly solids: FrontierSolids;
   readonly signature: string;
   readonly triangles: number;
-  /** @param centre - Signed activated display block. */
-  show(centre: SurfaceCell): void;
+  /** @param centre - Signed activated display block. @param shift - Exact projected block centre. */
+  show(centre: SurfaceCell, shift: Cell): void;
   /** Release all charged resources, including partially constructed blocks. */
   dispose(): void;
 }
@@ -151,10 +151,14 @@ async function prepare(
       signature,
       triangles,
       dispose,
-      show(centre) {
+      show(centre, shift) {
         for (const mesh of meshes) {
           mesh.unfreezeWorldMatrix();
-          mesh.position.set((cell[0] - centre.x) * length, 0, (cell[1] - centre.z) * length);
+          mesh.position.set(
+            (cell[0] - centre.x) * length + shift[0],
+            0,
+            (cell[1] - centre.z) * length + shift[1],
+          );
           mesh.freezeWorldMatrix();
           mesh.setEnabled(true);
         }
@@ -212,6 +216,15 @@ export async function openFrontier(host: DisplayHost) {
   };
   let saved = validated(host.saved);
   let origin: Cell | undefined;
+  // The low station owns one quad towards +X/+Z, so its centre is half a
+  // pitch above the boundary. Recompute once per display, not per frame.
+  const extent = ([dx, dz]: Cell) => ({
+    x: plan.cellSize / 2 + dx,
+    z: plan.cellSize / 2 + dz,
+    halfWidth: 2.5 * width,
+    halfDepth: 2.5 * width,
+  });
+  let footprint = extent(noOrigin);
   let session = 0;
   let preparing = false,
     staging = false;
@@ -362,9 +375,10 @@ export async function openFrontier(host: DisplayHost) {
             preparing = staging = false;
             status.dataset.frontierStage = "active";
             origin = checked.origin;
+            footprint = extent(checked.shift);
             visible = centre;
             host.present(origin);
-            for (const block of tiles) block.show(centre);
+            for (const block of tiles) block.show(centre, checked.shift);
             Object.assign(status.dataset, {
               frontierActive: "true",
               frontierX: String(centre.x),
@@ -460,6 +474,7 @@ export async function openFrontier(host: DisplayHost) {
           });
         else native.dispose();
         origin = undefined;
+        footprint = extent(noOrigin);
         if (host.current()) {
           host.present();
           for (const key of Object.keys(status.dataset))
@@ -469,11 +484,10 @@ export async function openFrontier(host: DisplayHost) {
       },
     };
   }
-  // The low station owns one quad towards +X/+Z. Its centre is half a pitch
-  // above the block boundary, so the visible footprint is offset too.
-  const offset = plan.cellSize / 2;
   return {
-    footprint: { x: offset, z: offset, halfWidth: 2.5 * width, halfDepth: 2.5 * width },
+    get footprint() {
+      return footprint;
+    },
     expand,
     viewpoint: () => saved,
     get origin() {

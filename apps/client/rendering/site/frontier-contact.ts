@@ -7,7 +7,6 @@ import type { Scene } from "@babylonjs/core/scene";
 import { parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
-  frontierOrigin,
   frontierSide as side,
   insideFrontier,
   roadSection,
@@ -21,6 +20,8 @@ import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical
 import { createGroundedTraversal } from "../../physics/traversal";
 import { bakeSiteShape, siteWalker, type SiteGround } from "./native-ground";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
+
+import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
 
 const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
@@ -48,7 +49,10 @@ export interface FrontierSolids {
 // in which premises they may build there. A witness on one is not transferable
 // to the other. No serialized job, mutable tag or matching hash mints this seal.
 // Keep it private and weak: retiring a page must not retain the whole survey.
-const cooked = new WeakMap<FrontierSolids, { scene: Scene; field: SiteFrontier }>();
+const cooked = new WeakMap<
+  FrontierSolids,
+  { scene: Scene; field: SiteFrontier; basis?: FrontierBasis }
+>();
 
 /** @param scene - Private native query scene, not the dormant local walker.
  * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
@@ -68,6 +72,7 @@ export async function prepareFrontierSolids(
   let bytes = 0,
     armsCovered = true;
   let lease: FrontierSolids | undefined;
+  const basis = cell && field.plan.feeders ? frontierBasis(field.plan, cell) : undefined;
   let retired = false;
   const dispose = () => {
     if (retired) return;
@@ -114,7 +119,12 @@ export async function prepareFrontierSolids(
           const point = upperFace(p, plot.item.y);
           if (point) witness = Object.freeze({ id: owner, point: Object.freeze(point) });
         }
-        solids.push(Object.freeze({ owner, shape: bakeSiteShape(scene, p) }));
+        solids.push(
+          Object.freeze({
+            owner,
+            shape: bakeSiteShape(scene, basis ? inFrontierBasis(p, basis) : p),
+          }),
+        );
         bytes += p.positions.byteLength + p.indices.byteLength;
       }
     }
@@ -128,7 +138,7 @@ export async function prepareFrontierSolids(
       armsCovered,
       dispose,
     });
-    cooked.set(lease, { scene, field });
+    cooked.set(lease, { scene, field, ...(basis && { basis }) });
     return lease;
   } catch (error) {
     dispose();
@@ -140,6 +150,8 @@ export interface FrontierReady {
   readonly ground: SiteGround;
   readonly centre: Cell;
   readonly origin: Cell;
+  /** Nominal block centre in the published local display and contact frame. */
+  readonly shift: Cell;
   readonly roads: number;
   readonly water: number;
   readonly joined: number;
@@ -178,7 +190,6 @@ export function frontierContacts(
   // station to exclude both the unowned low strip and neighbouring cover overhangs.
   const radius = 2,
     extent = ((radius + 0.5) * side - 1) * pitch;
-  const coverage = { min: [-extent, -64, -extent] as Vec3, max: [extent, 256, extent] as Vec3 };
   const frame = parseDurableId("site:continuation", "");
   let rejection: string | undefined;
   let epoch = 0,
@@ -218,8 +229,14 @@ export function frontierContacts(
       check(b);
     }
     if (expected.size) throw Error("Uncovered physical block");
-    const origin = frontierOrigin(field.plan, centre),
+    const { origin, shift } = frontierBasis(field.plan, centre),
       version = ++epoch;
+    const coverage = {
+      min: [shift[0] - extent, -64, shift[1] - extent] as Vec3,
+      max: [shift[0] + extent, 256, shift[1] + extent] as Vec3,
+    };
+    const covered = (x: number, z: number) =>
+      Math.max(Math.abs(x - shift[0]), Math.abs(z - shift[1])) < extent;
     const nodes: TransformNode[] = [],
       bodies: PhysicsBody[] = [],
       shapes: PhysicsShapeMesh[] = [],
@@ -248,10 +265,12 @@ export function frontierContacts(
       owners.clear();
     };
     const attach = (resource: FrontierSolids, x: number, z: number) => {
+      const basis = cooked.get(resource)?.basis;
       for (const { shape, owner } of resource.solids) {
         const node = new TransformNode("frontier contact", scene);
         nodes.push(node);
-        node.position.set(x, 0, z);
+        if (basis) node.position.set(basis.origin[0] - origin[0], 0, basis.origin[1] - origin[1]);
+        else node.position.set(x, 0, z);
         node.computeWorldMatrix(true);
         const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
         bodies.push(body);
@@ -276,15 +295,15 @@ export function frontierContacts(
         joined = 0;
       // The 3 cm half-ray is shorter than the 4.5 cm path lift. Bare soil exposed
       // by a missing road therefore cannot pass as coverage for the actual path.
-      const probe = (x: number, z: number, y: number, owner?: string) => {
-        if (Math.max(Math.abs(x), Math.abs(z)) >= extent) return false;
+      const probe = (x: number, z: number, y: number, owner?: string, cutPeer?: string) => {
+        if (!covered(x, z)) return false;
         const result = ray({ ...now(), from: [x, y + 0.03, z], to: [x, y - 0.03, z] });
         if (owner !== undefined) {
           // Havok quantizes cooked triangle vertices. Four millimetres covers that
           // local-grid error but is still under one tenth of the road lift.
           if (
             result.kind !== "Hit" ||
-            result.owner !== owner ||
+            (result.owner !== owner && result.owner !== cutPeer) ||
             Math.abs(result.position[1] - y) > 0.004 ||
             result.normal[1] < 0.85
           )
@@ -296,6 +315,12 @@ export function frontierContacts(
         }
         return true;
       };
+      const { pathHalf } = roadSection(pitch);
+      const inner = Math.min(siteWalker.radius + siteWalker.skinMetres, pathHalf / 3);
+      // Only crossings between two independently cooked signed blocks need
+      // this backend test. The pre-cook indexed proof still rejects any real
+      // source gap, even one too small for the native backend to preserve.
+      const approaches = field.plan.feeders && new Set(field.plan.feeders.map((f) => f.port));
       for (const b of blocks) {
         if (!b.cell || !b.solids.length) continue;
         const owner = blockOwner(...b.cell);
@@ -303,11 +328,11 @@ export function frontierContacts(
         if (plot && b.witness) {
           if (b.witness.id !== "district:" + plot.item.id) throw Error("Wrong signed owner");
           const [u, y, v] = b.witness.point;
-          const x = u + (b.cell[0] - centre[0]) * side * pitch,
-            z = v + (b.cell[1] - centre[1]) * side * pitch;
+          const x = u + (b.cell[0] - centre[0]) * side * pitch + shift[0],
+            z = v + (b.cell[1] - centre[1]) * side * pitch + shift[1];
           // The outer inset is intentionally outside the portable query cover.
           // Its shapes are cooked and indexed, but only probed as they move in.
-          const measured = Math.max(Math.abs(x), Math.abs(z)) < extent;
+          const measured = covered(x, z);
           if (measured) {
             const hit = ray({ ...now(), from: [x, y + 0.05, z], to: [x, y - 0.05, z] });
             if (hit.kind !== "Hit" || hit.owner !== b.witness.id)
@@ -322,9 +347,29 @@ export function frontierContacts(
             const t = field.sample(u, v);
             if (!t.port) continue;
             // Subtract integer origins before multiplying to retain sub-metre precision.
-            const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch,
-              z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch;
+            const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch + shift[0],
+              z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch + shift[1];
             probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
+            if (!approaches?.has(t.port) || (i !== side - 1 && j !== side - 1)) continue;
+            // East and south only: every visible block edge is visited once.
+            for (const [dx, dz] of [
+              [1, 0],
+              [0, 1],
+            ] as const) {
+              if ((dx ? i : j) !== side - 1 || field.sample(u + dx, v + dz).port !== t.port)
+                continue;
+              const other = blockOwner(b.cell[0] + dx, b.cell[1] + dz);
+              const top = roadSurface(t.y, false);
+              for (const lane of [-inner, 0, inner]) {
+                const a = x + dx * pitch * 0.5 + dz * lane,
+                  c = z + dz * pitch * 0.5 - dx * lane;
+                // Five millimetres separates the ownership probes from
+                // the quantized cut. A tie is valid ONLY on the cut itself.
+                probe(a - dx * 0.005, c - dz * 0.005, top, owner);
+                probe(a, c, top, owner, other);
+                probe(a + dx * 0.005, c + dz * 0.005, top, other);
+              }
+            }
           }
       }
       // The two approach halves meet one half-pitch from the old hub. Each
@@ -332,14 +377,12 @@ export function frontierContacts(
       // diagonal. Probe inside both triangles at mid-run: one point toward the
       // centreline and one just inside the outer rim. A lost triangle can
       // otherwise leave the centreline intact but drop a walker's shoulder.
-      const { pathHalf } = roadSection(pitch);
-      const inner = Math.min(siteWalker.radius + siteWalker.skinMetres, pathHalf / 3),
-        outer = pathHalf - siteWalker.skinMetres,
+      const outer = pathHalf - siteWalker.skinMetres,
         middle = (pathHalf + pitch / 2) / 2;
       const rails = [-outer, -inner, inner, outer];
       for (const p of field.ports) {
-        const x = (p.at[0] + 0.5 - (centre[0] + 0.5) * side) * pitch,
-          z = (p.at[1] + 0.5 - (centre[1] + 0.5) * side) * pitch;
+        const x = (p.at[0] + 0.5 - (centre[0] + 0.5) * side) * pitch + shift[0],
+          z = (p.at[1] + 0.5 - (centre[1] + 0.5) * side) * pitch + shift[1];
         const dry = p.kind === "road",
           y = dry ? roadSurface(p.y, false) : p.y;
         // The old hub remains on the survey. The block containing the first
@@ -381,6 +424,7 @@ export function frontierContacts(
         ground,
         centre,
         origin,
+        shift,
         roads,
         water,
         joined,
