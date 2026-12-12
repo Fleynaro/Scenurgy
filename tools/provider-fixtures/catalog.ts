@@ -485,6 +485,46 @@ export const builderCases: readonly BuilderCase[] = [
       "Check both entry ports of an L-shaped block against indexed rays and physical contacts. Pick glass from both sides, distinguish sash and concrete, verify support and mesh costs, then close both doors.",
   },
   {
+    provider: "civil-aircraft",
+    file: "tests/integration/assets/aircraft.test.ts",
+    seeds: [1729],
+    name: "replay",
+    title:
+      "links the pinned aircraft in an unrelated setting and replays detached recipes through the bundled worker",
+    probes:
+      "Restore a pinned worker recipe in an independent registry and compare construction and indexed geometry.",
+  },
+  {
+    provider: "civil-aircraft",
+    file: "tests/integration/assets/aircraft.test.ts",
+    seeds: [1729],
+    name: "optics",
+    title:
+      "picks individual panes, closed exits, fan spinners, inlet lips, wings and grounded tyres at all levels",
+    probes:
+      "Measure first-hit ownership of glass, leaves, intake rims, spinners, wing skins and wheels at all three levels.",
+  },
+  {
+    provider: "civil-aircraft",
+    file: "tests/integration/assets/aircraft.test.ts",
+    seeds: [1729],
+    name: "entry",
+    title:
+      "opens only the requested side, removing its closed leaf from the sight line and stowing wheel supports",
+    probes:
+      "Trace opposing entry rays after opening a door and verify that the stowed undercarriage releases its support contacts.",
+  },
+  {
+    provider: "civil-aircraft",
+    file: "tests/integration/assets/aircraft.test.ts",
+    seeds: [1729],
+    name: "admission",
+    title:
+      "rejects incompatible and forged pins and keeps cancellation distinct from insufficient resources",
+    probes:
+      "Reject incompatible equipment, inconsistent re-seals, cancelled builds and exhausted output leases with their own diagnostics.",
+  },
+  {
     provider: "modular-truck",
     file: "tests/integration/assets/truck.test.ts",
     seeds: [1729],

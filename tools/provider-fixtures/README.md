@@ -19,6 +19,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider munificent
     npm run test:builder -- --provider star-destroyer
     npm run test:builder -- --provider modern-car
+    npm run test:builder -- --provider civil-aircraft
     npm run test:builder -- --provider modular-truck
     npm run test:builder -- --provider human
     npm run test:builder -- --provider house
@@ -87,6 +88,8 @@ Run `npm run test:fixture-tools` to verify the selectors and evidence collectors
 Foundation CI runs these safeguards without capturing or accepting new visual baselines.
 
 The site pack registers its [108-case geometry matrix](../../tests/integration/assets/site-geometry.test.ts) under `npm run test:builder -- --provider site`. The [five-view architectural sheet](../../asset-packs/settlement/builders/site/README.md) records the reviewed fabrication variants.
+
+The [civil aircraft fixtures](../../tests/integration/assets/aircraft.test.ts) exercise detached worker replay, actual first-hit optics, open exits, retracted contacts and admission failures. Run `npm run test:builder -- --case civil-aircraft/optics` to trace the glazing, power plants and tyres in isolation.
 
 The four [truck fixtures](../../tests/integration/assets/truck.test.ts) bring the registered test count above the former 64-entry CLI ceiling. Both catalog selection and dispatch now admit up to 128 unique cases. This is a test-runner limit. It does not change a provider's runtime lease or allow unregistered tests.
 
