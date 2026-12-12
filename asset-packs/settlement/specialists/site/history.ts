@@ -385,6 +385,10 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
       });
       continue;
     }
+    // A site addition binds this exact surface and the new site-owned bodies in its receipt.
+    // Other providers can use the same frame and the same private construction field name.
+    const participants = new Set(Object.values(batch.outcome.bindings));
+    let needsCarrier = true;
     for (const event of batch.events) {
       if (event.kind === "Constraint.Append") {
         // Filter by the envelope before decoding anything owned by another language.
@@ -400,11 +404,31 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
       }
       if (event.kind !== "Asset.Bind" || event.binding.frame !== siteFrame) continue;
       const binding = event.binding;
-      const construction = binding.recipe.construction as
-        | { siteAddition?: SiteDelta & { record: SiteRecord } }
-        | undefined;
-      const addition = construction?.siteAddition;
-      if (!addition) continue;
+      if (!binding.owner.startsWith("site:")) continue;
+      const construction = binding.recipe.construction as {
+        siteAddition?: SiteDelta & { record: SiteRecord };
+      };
+      const addition = construction.siteAddition;
+      // Independent operations may bind both owners as well. Site stock always uses this
+      // preparation format, including stock delivered by another package. An envelope that
+      // explicitly declares both owners still fails if those stock fields were stripped.
+      const stockFields = ["form", "style", "floors", "cellSize"];
+      const stockRecipe =
+        Object.keys(construction).length === stockFields.length + Number(addition !== undefined) &&
+        stockFields.every((key) => Object.hasOwn(construction, key));
+      const bound = participants.has(root.id) && participants.has(binding.owner);
+      if (!bound || !stockRecipe) {
+        const claimed = Object.values(addition?.bindings ?? {});
+        if ((bound || stockRecipe) && claimed.includes(root.id) && claimed.includes(binding.owner))
+          throw Error("Invalid site continuation");
+        continue;
+      }
+      // prepareBatch stores the joined witness on the first new body. A missing or malformed
+      // carrier must not silently rewind the site to its preceding revision.
+      if (addition === undefined && !needsCarrier) continue;
+      if (!needsCarrier || !addition || typeof addition !== "object")
+        throw Error("Invalid site continuation");
+      needsCarrier = false;
       const { record, ...delta } = addition;
       if (
         !Number.isSafeInteger(delta.revision) ||
