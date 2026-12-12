@@ -66,7 +66,16 @@ it("uses the repository .env in dev and built preview while keeping keys out of 
     await mkdir(client, { recursive: true });
     await symlink(join(repository, "apps/world-host"), join(root, "apps/world-host"), "junction");
     await symlink(join(repository, "node_modules"), join(root, "node_modules"), "junction");
-    await copyFile(join(repository, "vite.config.ts"), join(root, "vite.config.ts"));
+    // Keep the isolated checkout faithful to both Vite entry points. The
+    // production module boundary applies to preview builds in this fixture too.
+    await mkdir(join(root, "tools/stage1"), { recursive: true });
+    await Promise.all([
+      copyFile(join(repository, "vite.config.ts"), join(root, "vite.config.ts")),
+      copyFile(
+        join(repository, "tools/stage1/production-boundary.ts"),
+        join(root, "tools/stage1/production-boundary.ts"),
+      ),
+    ]);
     await writeFile(join(root, "package.json"), '{"type":"module"}');
     // Include import.meta.env wholesale, so a regression in Vite's exposure policy is observable.
     await writeFile(
