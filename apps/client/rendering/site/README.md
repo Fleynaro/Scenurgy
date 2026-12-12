@@ -82,3 +82,9 @@ discards that bookmark. A bookmark cannot admit a plan, move an actor or create 
 World revision. The [player replay](../../../../tests/browser/site-frontier.spec.ts)
 checks the original and signed indexed streams, native counts, camera, World identity,
 worker shutdown and refusal independently of the pack's numeric fixtures.
+
+### Resident identities and native evidence
+
+The [handoff](frontier-contact.ts) seals each cooked block to the live, host-admitted field and its native scene. Overlapping windows may reuse that lease. Reopening the same serializable plan must obtain its own leases. A stale building cannot come back just because a new owner has the same seed and road addresses. A failed swap retires the prior query epoch and verifies the previous window again before restoring coverage.
+
+On the status element, `frontierResidents` is the complete declared count. `frontierPremises` counts installed structures in the active window only. `frontierDistricts` lists those actual owner IDs with a `measured` flag. A cooked owner on the outer rim is not labelled as a measured native hit until its bearing enters certified ray coverage. None of these fields publishes pending work. The [native receipt tests](../../../../tests/integration/settlement/site-regional-packet.test.ts) exercise same-street grant removal and explicit regrant on independent fresh and restored Worlds.

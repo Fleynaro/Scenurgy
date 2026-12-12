@@ -380,6 +380,7 @@ export async function openFrontier(host: DisplayHost) {
               frontierSource: sourceSignature,
               frontierBodies: String(checked.bodies),
               frontierPremises: String(checked.premises),
+              frontierDistricts: JSON.stringify(checked.districtOwners),
               frontierResidents: String(plan.districts?.length ?? 0),
               frontierRoads: String(checked.roads),
               frontierWater: String(checked.water),

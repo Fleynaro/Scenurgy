@@ -36,6 +36,7 @@ import {
 } from "../../../apps/client/rendering/site/frontier-contact";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import { packetHash, frontierReply, geometryBytes } from "../../../apps/client/compute/site/packet";
+import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 const signal = new AbortController().signal;
 
 async function source() {
@@ -49,7 +50,7 @@ async function source() {
     nextSequence: 1,
     revision: 0,
   };
-  const draft = siteDraft(root, {
+  const sketch = {
     size: 19,
     cellSize: 4.3,
     style: { hue: 39, period: 0.38, richness: 0.56 },
@@ -81,7 +82,8 @@ async function source() {
         floors: [1, 1],
       },
     ],
-  });
+  } as const;
+  const draft = siteDraft(root, sketch);
   const journal = new WorldJournal(root),
     host = await siteGeneration(journal, undefined, { installation: kit });
   const outcome = await host.handle(canonicalJson(draft), signal);
@@ -122,7 +124,7 @@ async function source() {
     expect(result.transfer.every((a) => a.byteLength === 0)).toBe(true);
     return frontierReply(raw, admitted, cell);
   }
-  return { kit, request, plan, field, tiers, send };
+  return { kit, root, sketch, request, plan, field, tiers, send };
 }
 
 const block = ([x, z]: Cell): Cell => [Math.floor(x / side), Math.floor(z / side)];
@@ -182,8 +184,7 @@ function damage(geometry: SiteGeometry) {
   throw Error("No owner to damage");
 }
 
-it("rejects one shifted corner before cooking; rebinds different native premises after eviction without losing the old authority", async () => {
-  const { kit, plan, field, tiers, send } = await source();
+async function nativeScene() {
   const engine = new NullEngine(),
     scene = new Scene(engine);
   scene.useRightHandedSystem = true;
@@ -192,6 +193,14 @@ it("rejects one shifted corner before cooking; rebinds different native premises
   );
   const havok = await HavokPhysics({ wasmBinary: new Uint8Array(binary).buffer });
   expect(scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, havok))).toBe(true);
+  const physics = scene.getPhysicsEngine();
+  if (!(physics instanceof PhysicsEngine)) throw Error("Missing Havok scene");
+  return { scene, engine, physics };
+}
+
+it("rejects one shifted corner before cooking; rebinds different native premises after eviction without losing the old authority", async () => {
+  const { kit, plan, field, tiers, send } = await source();
+  const { scene, engine } = await nativeScene();
   const old = await prepareFrontierSolids(
     scene,
     field,
@@ -233,6 +242,13 @@ it("rejects one shifted corner before cooking; rebinds different native premises
       live = next;
       expect(backend.ready?.premises).toBe(next.filter((b) => b.witness).length);
       expect(backend.ready?.premises).toBeGreaterThan(0);
+      expect(backend.ready?.districtOwners).toContainEqual({
+        id: selected.item.id,
+        measured: true,
+      });
+      expect(backend.ready?.districtOwners.map((o) => o.id)).toEqual(
+        next.flatMap((b) => (b.witness ? [b.witness.id.slice("district:".length)] : [])).sort(),
+      );
       const required = next.find((b) => b.witness?.id === "district:" + selected.item.id);
       expect(required?.witness?.point[1]).toBeGreaterThan(selected.item.y + 0.1);
       expect(backend.ready?.ground.current().covered).toBeDefined();
@@ -256,6 +272,111 @@ it("rejects one shifted corner before cooking; rebinds different native premises
     old.dispose();
     const physics = scene.getPhysicsEngine();
     expect(physics instanceof PhysicsEngine && physics.getBodies()).toHaveLength(0);
+    scene.dispose();
+    engine.dispose();
+  }
+}, 30000);
+
+it("does not let a cooked lot outlive its grant even if the street, terrain and station address are unchanged", async () => {
+  const { kit, root, sketch, plan, field, tiers, send } = await source();
+  const { frontages, ...unbuilt } = sketch;
+  const { districts, ...expected } = plan;
+  expect(districts).toBeDefined();
+  expect(frontages).toHaveLength(2);
+  const plot = tiers.find((d) => d.zone === "counter");
+  if (!plot) throw Error("No signed plot");
+  const cell = block(plot.item.at),
+    { scene, engine, physics } = await nativeScene();
+  const stale = await prepareFrontierSolids(
+    scene,
+    field,
+    (await send(cell)).geometry,
+    signal,
+    cell,
+  );
+  try {
+    if (!stale.witness) throw Error("No signed witness");
+    const [x, y, z] = stale.witness.point;
+    expect(stale.witness.id).toBe("district:" + plot.item.id);
+    // Generate two independent roots. No amendment or mutable grant under a
+    // running World: the old survey simply no longer owns this display.
+    for (const grant of [false, true]) {
+      const head = { ...root, world: parseDurableId(grant ? "world:regrant" : "world:bare", "") };
+      const journal = new WorldJournal(head);
+      const host = await siteGeneration(journal, undefined, { installation: kit });
+      const result = await host.handle(
+        canonicalJson(siteDraft(head, grant ? sketch : unbuilt)),
+        signal,
+      );
+      expect(result.kind).toBe("Committed");
+      const cold = WorldJournal.recover(head, journal.captureRootCheckpoint());
+      for (const session of [journal, cold]) {
+        const { plan: active, request } = await restoreSite(session, undefined, kit);
+        expect(active).toEqual(grant ? plan : expected);
+        const current = planSiteFrontier(request, active, kit.stock, kit);
+        if (current.kind !== "Planned") throw Error("Lost the public road");
+        expect(current.sample(...plot.front)).toEqual(field.sample(...plot.front));
+        const base = await prepareFrontierSolids(
+          scene,
+          current,
+          buildSiteGeometry(active, "near", 0, active.size, undefined, kit.stock),
+          signal,
+        );
+        const contacts = frontierContacts(scene, current, base, () => true);
+        const open: FrontierSolids[] = [];
+        try {
+          for (let z = cell[1] - 2; z <= cell[1] + 2; z++)
+            for (let x = cell[0] - 2; x <= cell[0] + 2; x++) {
+              const at: Cell = [x, z];
+              open.push(
+                await prepareFrontierSolids(
+                  scene,
+                  current,
+                  buildFrontierBlock(current, at).geometry,
+                  signal,
+                  at,
+                ),
+              );
+            }
+          expect(contacts.admit(cell, open), contacts.rejection).toBe(true);
+          const before = contacts.ready;
+          if (!before) throw Error("No initial native evidence");
+          if (grant)
+            expect(before.districtOwners).toContainEqual({ id: plot.item.id, measured: true });
+          else expect(before.districtOwners).toEqual([]);
+
+          // Even a fresh grant for identical serialized recipes requires a
+          // freshly cooked lease. No old block may impersonate a new session.
+          const wrong = open.map((b) =>
+            b.cell?.[0] === cell[0] && b.cell[1] === cell[1] ? stale : b,
+          );
+          expect(contacts.admit(cell, wrong)).toBe(false);
+          expect(contacts.rejection).toBe("Foreign regional contact authority");
+          expect(before.ground.current().covered).toBeUndefined();
+          const recovered = contacts.ready;
+          expect(recovered).toBeDefined();
+          expect(recovered.ground.current().covered).toBeDefined();
+          expect(recovered.districtOwners).toEqual(before.districtOwners);
+          expect(recovered.bodies).toBe(before.bodies);
+          const state = recovered.ground.current();
+          const owners = physics
+            .getBodies()
+            .map((b) => state.owners.get(b))
+            .filter((id) => id?.startsWith("district:"));
+          const ray = createSolidRayQuery(scene, () => recovered.ground.current(), 1, 0.001);
+          const hit = ray({ ...state, from: [x, y + 0.05, z], to: [x, y - 0.05, z] });
+          if (grant) expect(hit).toMatchObject({ kind: "Hit", owner: "district:" + plot.item.id });
+          else expect(hit.kind).toBe("Miss");
+          expect(owners.sort()).toEqual(recovered.districtOwners.map((o) => "district:" + o.id));
+        } finally {
+          contacts.dispose();
+          for (const b of open) b.dispose();
+          base.dispose();
+        }
+      }
+    }
+  } finally {
+    stale.dispose();
     scene.dispose();
     engine.dispose();
   }

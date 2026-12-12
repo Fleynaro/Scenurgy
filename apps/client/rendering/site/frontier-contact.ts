@@ -42,6 +42,13 @@ export interface FrontierSolids {
   /** Release after any active body using these bindings. */ dispose(): void;
 }
 
+// A signed field is the specific host admission, not just the plan's address
+// grid. Two legitimate deployments can share every street and differ solely
+// in which premises they may build there. A witness on one is not transferable
+// to the other. No serialized job, mutable tag or matching hash mints this seal.
+// Keep it private and weak: retiring a page must not retain the whole survey.
+const cooked = new WeakMap<FrontierSolids, { scene: Scene; field: SiteFrontier }>();
+
 /** @param scene - Private native query scene, not the dormant local walker.
  * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
  * @param signal - Lease fence. @param cell - Omit only for the retained survey.
@@ -59,8 +66,13 @@ export async function prepareFrontierSolids(
   let witness: FrontierSolids["witness"];
   let bytes = 0,
     armsCovered = true;
+  let lease: FrontierSolids | undefined;
+  let retired = false;
   const dispose = () => {
-    for (const s of solids.splice(0)) s.shape.dispose();
+    if (retired) return;
+    retired = true;
+    if (lease) cooked.delete(lease);
+    for (const s of solids) s.shape.dispose();
   };
   try {
     signal.throwIfAborted();
@@ -89,20 +101,24 @@ export async function prepareFrontierSolids(
         const owner = parseDurableId(name, "");
         if (plot && p.owner === plot.item.id) {
           const point = upperFace(p, plot.item.y);
-          if (point) witness = { id: owner, point };
+          if (point) witness = Object.freeze({ id: owner, point: Object.freeze(point) });
         }
-        solids.push({ owner, shape: bakeSiteShape(scene, p) });
+        solids.push(Object.freeze({ owner, shape: bakeSiteShape(scene, p) }));
         bytes += p.positions.byteLength + p.indices.byteLength;
       }
     }
-    return {
-      ...(cell && { cell }),
+    // Copy the caller's coordinates and freeze descriptors, not Havok handles.
+    // The same lease can still move between windows of this field until disposal.
+    lease = Object.freeze({
+      ...(cell && { cell: Object.freeze([cell[0], cell[1]] as const) }),
       ...(witness && { witness }),
-      solids,
+      solids: Object.freeze(solids),
       bytes,
       armsCovered,
       dispose,
-    };
+    });
+    cooked.set(lease, { scene, field });
+    return lease;
   } catch (error) {
     dispose();
     throw error;
@@ -119,6 +135,8 @@ export interface FrontierReady {
   readonly bodies: number;
   /** Distinct installed street structures with their own physical owner. */
   readonly premises: number;
+  /** Actual residents only. A cooked outer-rim owner is not yet a verified ray hit. */
+  readonly districtOwners: readonly { readonly id: string; readonly measured: boolean }[];
 }
 
 /** @param scene - One dedicated private, static, right-handed query scene.
@@ -164,17 +182,30 @@ export function frontierContacts(
       physics.getBodies().length
     )
       throw Error("Expired physical window");
+    const check = (resource: FrontierSolids) => {
+      const proof = cooked.get(resource);
+      if (!proof) throw Error("Missing native path support");
+      if (proof.scene !== scene || proof.field !== field)
+        throw Error("Foreign regional contact authority");
+    };
+    // Check even when the retained mesh happens to be outside Float32 reach.
+    // An empty terrain receipt or a matching ray alone cannot certify provenance.
+    check(base);
     const expected = new Set<string>();
     for (let z = -radius; z <= radius; z++)
       for (let x = -radius; x <= radius; x++)
         expected.add([centre[0] + x, centre[1] + z].join(":"));
-    for (const b of blocks)
+    for (const b of blocks) {
       if (
         !b.cell ||
         !expected.delete(b.cell.join(":")) ||
         insideFrontier(field, b.cell) !== (b.solids.length === 0)
       )
         throw Error("Foreign physical block");
+      if (field.growth?.at(b.cell) && !b.witness)
+        throw Error("Signed stock has no unambiguous elevated bearing for native verification.");
+      check(b);
+    }
     if (expected.size) throw Error("Uncovered physical block");
     const origin = frontierOrigin(field.plan, centre),
       version = ++epoch;
@@ -228,7 +259,7 @@ export function frontierContacts(
           attach(b, (b.cell[0] - centre[0]) * side * pitch, (b.cell[1] - centre[1]) * side * pitch);
       if (!now().covered) throw Error("Expired regional contacts");
       const ray = createSolidRayQuery(scene, now, 1, siteWalker.endpointError);
-      let premises = 0;
+      const districtOwners: { id: string; measured: boolean }[] = [];
       let roads = 0,
         water = 0,
         joined = 0;
@@ -258,23 +289,20 @@ export function frontierContacts(
         if (!b.cell || !b.solids.length) continue;
         const owner = blockOwner(...b.cell);
         const plot = field.growth?.at(b.cell);
-        if (plot) {
-          if (!b.witness)
-            throw Error(
-              "Signed stock has no unambiguous elevated bearing for native verification.",
-            );
+        if (plot && b.witness) {
           if (b.witness.id !== "district:" + plot.item.id) throw Error("Wrong signed owner");
           const [u, y, v] = b.witness.point;
           const x = u + (b.cell[0] - centre[0]) * side * pitch,
             z = v + (b.cell[1] - centre[1]) * side * pitch;
           // The outer inset is intentionally outside the portable query cover.
           // Its shapes are cooked and indexed, but only probed as they move in.
-          if (Math.max(Math.abs(x), Math.abs(z)) < extent) {
+          const measured = Math.max(Math.abs(x), Math.abs(z)) < extent;
+          if (measured) {
             const hit = ray({ ...now(), from: [x, y + 0.05, z], to: [x, y - 0.05, z] });
             if (hit.kind !== "Hit" || hit.owner !== b.witness.id)
               throw Error("Missing signed owner contact");
           }
-          premises++;
+          districtOwners.push({ id: plot.item.id, measured });
         }
         for (let j = 0; j < side; j++)
           for (let i = 0; i < side; i++) {
@@ -337,7 +365,18 @@ export function frontierContacts(
         },
         dispose,
       };
-      return { ground, centre, origin, roads, water, joined, premises, bodies: bodies.length };
+      districtOwners.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return {
+        ground,
+        centre,
+        origin,
+        roads,
+        water,
+        joined,
+        premises: districtOwners.length,
+        districtOwners,
+        bodies: bodies.length,
+      };
     } catch (error) {
       dispose();
       throw error;
