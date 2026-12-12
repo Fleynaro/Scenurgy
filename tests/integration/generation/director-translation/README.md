@@ -19,3 +19,12 @@ The [estuary test](estuary.test.ts) submits [three independent descriptions](est
 Each path commits to a fresh journal, reopens it, and transfers the near surface and both signed housing blocks through the ordinary site worker. The tests compare the entire recovered request, layout and indexed output, walk from market to shelter and back across the named deck with a native controller, and inspect both northern lots. Stopping the bent road one cell short must leave neither district committed. The [transport](../../assets/site-transport.ts) controls scheduling in process. This is not a browser scheduling benchmark or evidence of a live language model.
 
 Run `npx vitest run tests/integration/generation/director-translation/estuary.test.ts`.
+
+### Large private vocabulary
+
+[Director table checks](broad-table.test.ts) combine the ordinary site suppliers
+with named deck, directed path and sampled field declarations in a private
+installation. No player grant or paid provider is used. On the same discovered
+symbols, the compact legend must reconstruct every ordinary row and usage note.
+A second case varies field bounds, effect protection, an ordered signature and
+localized labels. The three deployed Composer catalogs retain their existing tables.

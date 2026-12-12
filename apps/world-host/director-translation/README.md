@@ -28,7 +28,7 @@ The following steps cover additive interpretation in **Describe more requirement
 4. Proposed bytes pass the **same** gateway again. A `review` result carries the ordinary draft, admitted hash, lock, source pointers and explicit assumptions. Display this as plain text, including hard/soft strengths; check `isCurrent(result)` before offering to apply it. An authorized host can allocate the final command envelope after approval and must admit any rebound or edited command normally. Review has no side effect on journals, reservations, generation or saved slots.
 5. Call `invalidate()` synchronously on every input, seed, setting or lock change or editor disposal. A new call supersedes the previous one. Explicit abort, stale edit, timeout, unavailable transport, contract fault and model clarification are distinct. Prompt coverage and assumptions do **not** prove linguistic fidelity: a human still needs to inspect the proposed intent. Ordinary admission is not proof of feasible geometry.
 
-The host allows 4 KiB UTF-8 of prompt, 64 KiB per JSON document, depth 32, 6,144 nodes, a separate 131,072 UTF-16-unit budget for numeric source paths/tokens, and at most 128 scoped symbols after excluding host-only provider records (up to eight pages of 32). If discovery is incomplete there is no model call. A reply contains at most 32 edits and eight assumptions. The wall deadline is 15 seconds by default (host may set 1–60,000 ms); no retry, polling, per-frame requests or unbounded model tool calls. The OpenTelemetry observation hook emits only a fixed operation name and terminal classification, never prompt, request body, bearer, generated text or model error body.
+The host allows 4 KiB UTF-8 of prompt, 64 KiB per JSON document, depth 32, 6,144 nodes, a separate 131,072 UTF-16-unit budget for numeric source paths/tokens, and at most 192 scoped symbols after excluding host-only provider records (up to eight pages of 100). If discovery is incomplete there is no model call. A reply contains at most 32 edits and eight assumptions. The wall deadline is 15 seconds by default (host may set 1–60,000 ms); no retry, polling, per-frame requests or unbounded model tool calls. The OpenTelemetry observation hook emits only a fixed operation name and terminal classification, never prompt, request body, bearer, generated text or model error body.
 
 ## Configuring the host transport
 
@@ -104,3 +104,17 @@ short field names. The creation and additive review views allow up to 192 editab
 within the same document byte, nesting and node ceilings. An oversized discovery
 refuses before provider contact rather
 than sending an incomplete catalogue or omitting an independent pack.
+
+For fresh Director requests, a [table presentation](vocabulary-table.ts)
+above 17 KiB of UTF-8 terms can use two additional conventions. `common[kind]`
+holds a field definition or an effect list only if it is identical for **every**
+row of that kind. A string in `a` uses one letter per argument; the table includes
+its complete `domains` legend. A qualified or unfamiliar domain preserves the entire
+original argument array. Notes and labels do not move. The host uses the smaller
+representation only when the legend and instructions cost less than the saved bytes.
+
+The [translation regression](../../../tests/integration/generation/director-translation/broad-table.test.ts)
+expands the actual messages and compares every declaration with the ordinary
+additive table. Its 21,000-byte check covers joined system and user content for
+that request, not a guarantee for every possible extension, description or
+4 KiB prompt. It does not raise the 64 KiB input limit or register a new catalog.
