@@ -522,15 +522,32 @@ export async function openTerrainWindow(
             resource: "scenery-v1",
             trace: telemetry.inject(span),
           };
-          const tile = await compute.submit({
+          const reservation = {
             key: "terrain/" + String(c.x) + "/0/" + String(input.detail),
             priority: 10,
-            input,
             signal: runSignal,
             reserveBytes: 512 * 1024,
-            decode: (v) => decodeTerrainTile(v, input),
+          };
+          const work = {
+            input,
+            decode: (v: unknown) => decodeTerrainTile(v, input),
             observe: () => telemetry.observe("terrain.worker.dispatch", ctx),
-          });
+          };
+          // Cold Restore skips the survey and reaches this serial, metadata-
+          // only admission first. A previous view can release before its
+          // charged encoder settles; borrowing must not turn that wait into
+          // a permanent refusal or dispatch this superseded cell later.
+          const tile = await (compute.submitDeferred
+            ? compute.submitDeferred({
+                ...reservation,
+                small: true,
+                prepare(credit) {
+                  credit.throwIfAborted();
+                  if (!current()) throw Error("Retired terrain demand");
+                  return work;
+                },
+              })
+            : compute.submit({ ...reservation, ...work }));
           if (!current()) throw new Error("Retired terrain projection");
           // Install at most one small tile per browser frame. No mesh is
           // marked visible just because its worker returned some buffers.

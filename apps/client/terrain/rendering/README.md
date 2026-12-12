@@ -8,7 +8,6 @@ Owns camera controls and native vegetation and standing-water render leases. Kee
 
 The free camera requests the same two-tile residency window as the orbit controls. Crossing the existing X thresholds updates demand. Leaving flight restores the previous orbit demand, including its choice inside the hysteresis band. The [surface inspector](inspection.ts) resolves a hit against a resident terrain tile, a closed water mesh, or one specific thin tree instance. A tree reports the distribution's checked feature key, its anchor in the viewport frame and the material of the picked prototype part. Retiring the mesh also retires its selection.
 
-
 In the ordinary two-cell view, preparing another camera position does not
 retire the installed draw and native pair. Reversing into the same completed
 coverage before the ownership swap keeps its original meshes and Havok bodies,
@@ -18,6 +17,14 @@ ray-checks its target, rather than relabelling a partial east/west frame.
 The [real grounded reversal](../../../../tests/integration/nature/terrain-grounded-reversal.test.ts)
 uses the actual orbit input, retained World, transfers and Havok bodies. It
 measures avoided work, not frame rate or walkability.
+
+A cold Player Restore starts at the same two scenery cells directly, without
+a fresh relief survey. The [view](../terrain-view.ts) uses the existing
+small metadata admission for those serial 512 KiB calls. If the preceding
+Site's retired encoder is still charged, no detached scenery or presentation
+is attempted before credit; a canceled view leaves no waiting receipt.
+Native contact still uses its independently validated original bytes and
+does not borrow a new allowance or inherit scenery readiness.
 
 [Tree shadows](tree-shadows.ts) borrow the actual visible thin-instance meshes
 at each completed handoff, including signed travel and restoration. One cached
@@ -213,11 +220,11 @@ the normalized climate stream on actual visible ground (near and far counts
 are visible draws, not the 25-cell working set). Look toward each listed
 point, fly until 2–5 m from it, then pick the visible feature in the inspector.
 
-| Seed | Survey and aim (x, y, z), metres | Signed cell / station · part · bank face | Overview → close draws |
-| --- | --- | --- | --- |
-| 50203 | Desert (25.91, 1.57, −24.94) | 0,−1 / 150 · boulder-0 · 471 | 12 → 2 |
-| 52977 | Saturated tundra (21.36, 19.65, −78.34) | 0,−2 / 197 · blade-3 · 595 | 10 → 3 |
-| 110747 | Snow (38.24, 24.86, −97.68) | 0,−2 / 121 · boulder-0 · 393 | 11 → 2 |
+| Seed   | Survey and aim (x, y, z), metres        | Signed cell / station · part · bank face | Overview → close draws |
+| ------ | --------------------------------------- | ---------------------------------------- | ---------------------- |
+| 50203  | Desert (25.91, 1.57, −24.94)            | 0,−1 / 150 · boulder-0 · 471             | 12 → 2                 |
+| 52977  | Saturated tundra (21.36, 19.65, −78.34) | 0,−2 / 197 · blade-3 · 595               | 10 → 3                 |
+| 110747 | Snow (38.24, 24.86, −97.68)             | 0,−2 / 121 · boulder-0 · 393             | 11 → 2                 |
 
 All 40 observed draws across those six frames used a live 4-component
 normalized unsigned-byte attribute. This is not a native support test or

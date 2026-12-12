@@ -36,3 +36,7 @@ parked geometry, and observes reclaim before a new target and real cold replay.
 eastern visual or native receipts behind the real orbit controller. Returning
 before publication preserves the same two meshes and same two Havok bodies;
 returning after publication rebuilds independent coverage.
+The same fixture opens a real cold wooded Player Restore under the retired
+Site encoder's full 8 MiB reservation. An obsolete view is canceled before
+dispatch; the next view starts unaided after release with identical decoded
+packets, tree coverage and independent Havok rays.
