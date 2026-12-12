@@ -7,3 +7,5 @@ The [apartment domain](parameters.ts) describes one multi-unit building. It acce
 The shared invariant is a protected upright circulation core inside a variable floor outline. A rotated Gothic tower mixed with Soviet panel construction needs the same clear route as a plain rectangular walk-up. A lower-detail display must leave that physical route intact. No preset label participates in the algorithms.
 
 Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admission boundary](../../../tests/unit/apartment-parameters.test.ts), including contradictory values and mixed controls.
+
+[Circulation](interior/README.md) reserves the stairwell and optional lift before placing units or dividing a facade into bays.
