@@ -229,3 +229,69 @@ it("seals the full airframe with every seat and pane address intact in a dense w
     expect(panes.some((part) => part.id === "body.deck1.rightWindow79.pane")).toBe(true);
   }
 });
+it("uses the existing door budget, aligns partition gaps to the aisle and carries loads on rollers", () => {
+  const spec = {
+    interior: "combi",
+    doors: 3,
+    windows: 16,
+    rows: 10,
+    bulkheads: 2,
+    bulkheadGap: 30,
+    cargoHatch: true,
+    hatchWidth: 100,
+    emergencyExits: 4,
+    cargoRollers: 18,
+    cargoRows: 2,
+    doorSelection: "rearPair",
+  };
+  const a = build(spec),
+    open = build({ ...spec, doorOpen: 100 });
+  const hatch = a.parts.find((x) => x.type === "CargoHatch");
+  if (!hatch) throw Error("Missing cargo exit");
+  expect(hatch.id).toBe("body.deck0.leftExit2.leaf");
+  expect(a.parts.filter((x) => x.type === "EmergencyExit")).toHaveLength(4);
+  expect(a.joints.filter((x) => x.kind === "entry")).toHaveLength(6);
+  expect(a.parts.filter((x) => x.type === "LoadingRoller")).toHaveLength(18);
+  expect(a.parts.filter((x) => x.type === "CabinPartition")).toHaveLength(2);
+  const panels = a.proxies.filter((x) => x.id.includes(".partition"));
+  expect(panels).toHaveLength(4);
+  // For six seats and one central aisle no panel can cover the centre.
+  expect(panels.every((x) => Math.abs(x.at[0]) - x.size[0] / 2 > 0.18)).toBe(true);
+  for (const level of [0, 1, 2]) {
+    const near = draw(a, level),
+      unlatched = draw(open, level);
+    expect(hits(near, hatch.at[1], hatch.at[2])).toContain(hatch.id + ".skin");
+    expect(hits(unlatched, hatch.at[1], hatch.at[2])).not.toContain(hatch.id + ".skin");
+    let rollerTop = -Infinity,
+      palletBottom = Infinity;
+    for (const b of near)
+      for (const s of b.surfaces) {
+        const wall = s.slot.includes(".partition"),
+          roller = s.slot.includes(".roller"),
+          pallet = s.slot.endsWith(".pallet0.metal");
+        if (!wall && !roller && !pallet) continue;
+        for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j++) {
+          const offset = Number(b.indices[j]) * 3,
+            y = Number(b.positions[offset + 1]);
+          if (wall) expect(Math.abs(Number(b.positions[offset]))).toBeGreaterThan(0.18);
+          if (roller) rollerTop = Math.max(rollerTop, y);
+          if (pallet) palletBottom = Math.min(palletBottom, y);
+        }
+      }
+    if (level < 2) expect(rollerTop).toBeCloseTo(palletBottom, 5);
+  }
+});
+it("leaves dormant equipment out of an unfitted shell and never adds missing door pairs", () => {
+  const options = { bulkheads: 3, cargoRollers: 28, cargoHatch: true, emergencyExits: 4 };
+  const plain = { interior: "none", windows: 3, doors: 2 };
+  const absent = build({ ...plain, ...options }),
+    original = build(plain);
+  expect(absent.parts.map((x) => x.id)).toEqual(original.parts.map((x) => x.id));
+  expect(draw(absent, 2)).toEqual(draw(original, 2));
+  const blind = build({ ...options, doors: 0, interior: "passenger", aisles: 0 });
+  expect(
+    blind.parts.some((x) =>
+      ["CabinPartition", "CargoHatch", "EmergencyExit", "LoadingRoller"].includes(x.type),
+    ),
+  ).toBe(false);
+});

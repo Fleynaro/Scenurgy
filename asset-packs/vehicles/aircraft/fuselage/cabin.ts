@@ -137,6 +137,90 @@ function runs(a: Aircraft, count: number, start: number, end: number) {
     }));
   });
 }
+/** @param a - Assembly. @param deck - Deck ordinal.
+ * @param rows - Seat centres and longitudinal pitches in metres.
+ * @param gaps - Open transverse intervals in aircraft metres, left to right.
+ * Place partitions at distinct inter-row boundaries. The divider never
+ * spans a doorway between runs. Its entire thickness lies just forward
+ * of the preceding bay's rear edge. A seat occupies at most .92 of the
+ * pitch, so .035 pitch still fits within the aft half of the free .08. */
+function partitions(
+  a: Aircraft,
+  deck: number,
+  rows: ReturnType<typeof runs>,
+  gaps: readonly { left: number; right: number }[],
+) {
+  const { p, d } = a;
+  if (!p.bulkheads || !gaps.length || rows.length < 2) return;
+  const { half, y, height } = floor(a, deck),
+    count = Math.min(p.bulkheads, rows.length - 1);
+  // Leave clearance below the locker and inside the tapering upper crown.
+  // The rounded skin carries the remaining shoulder beside each outboard panel.
+  const edge = Math.min(half * 0.9, d.r * 0.74);
+  for (let i = 0; i < count; i++) {
+    const row = rows[Math.round(((i + 1) * rows.length) / (count + 1)) - 1];
+    if (!row) throw Error("Missing partition station");
+    const depth = Math.min(0.035 * row.pitch, 0.025 * height);
+    const z = d.z(row.t) - row.pitch / 2 + depth / 2;
+    const base = "body.deck" + String(deck) + ".partition" + String(i);
+    a.add(base, "CabinPartition", [0, y, z], [], () => {}, -1);
+    let x = -edge;
+    // Complement the sorted gap union, clipping outboard openings at the
+    // shoulder. Overlapping widened gaps simply consume the centre panel.
+    for (const [j, opening] of [...gaps, { left: edge, right: edge }].entries()) {
+      const right = Math.min(opening.left, edge);
+      if (right - x > edge * 0.0001) {
+        const at: V = [(x + right) / 2, y + 0.395 * height, z],
+          size: V = [right - x, 0.79 * height, depth];
+        const panel = base + ".panel" + String(j);
+        a.box(panel, "CabinPanel", "liner", at, size, 1);
+        a.collider(panel, at, size);
+      }
+      x = Math.max(x, opening.right);
+    }
+  }
+}
+/** @param a - Assembly. @param index - Deck ordinal.
+ * @param start - Forward limit of cargo floor. @param end - Aft limit.
+ * @returns Stowed load datum in metres above ground. Roller axles sit
+ * flush with the floor. Equal-height longitudinal rails support pallets
+ * even when a very low roller count leaves a gap beneath a short load. */
+function loader(a: Aircraft, index: number, start: number, end: number) {
+  const { p, d } = a,
+    { y, height, half } = floor(a, index);
+  if (!p.cargoRollers) return y;
+  const length = (end - start) * p.length,
+    spacing = length / p.cargoRollers;
+  // Keep roller diameter below half pitch and its crown below 2% of the
+  // deck height. The rails sit just outside the roller ends.
+  const radius = Math.min(height * 0.018, spacing * 0.22),
+    run = half * 0.56;
+  const id = "body.deck" + String(index);
+  for (const side of [-1, 1])
+    a.box(
+      id + (side < 0 ? ".leftRail" : ".rightRail"),
+      "CargoRail",
+      "metal",
+      [side * run * 1.036, y + radius / 2, d.z((start + end) / 2)],
+      [run * 0.072, radius, length],
+      1,
+    );
+  for (let i = 0; i < p.cargoRollers; i++) {
+    const z = d.z(start) - spacing * (i + 0.5);
+    a.add(
+      id + ".roller" + String(i),
+      "LoadingRoller",
+      [0, y, z],
+      ["chrome"],
+      (m) => {
+        // Multiples of four preserve the Y crown exactly at both levels.
+        m.rod("chrome", [-run, y, z], [run, y, z], radius, m.level === 0 ? 12 : 8);
+      },
+      1,
+    );
+  }
+  return y + radius;
+}
 /** @param a - Assembly. @param index - Deck index. Build the actual
  * floor, cushion banks with aisle gaps, and independent freight pallets.
  * Seat and load extents are fractions of measured local clearances. */
@@ -168,7 +252,18 @@ export function interior(a: Aircraft, index: number) {
     const width = 2 * Math.min(half * 0.95, d.r * (index === 0 ? 0.9 : 0.75));
     const pitch = width / (p.seatsAcross + gap * aisles),
       height = h * (0.4 + 0.0025 * p.seatHeight);
-    runs(a, p.rows, start, split).forEach(({ t, pitch: run }, row) => {
+    // Invert the same rounded seat-bank boundaries as the placement
+    // loop. Each partition passage spans the actual aisle plus the
+    // requested extra clearance on both sides.
+    const gaps = Array.from({ length: aisles }, (_, k) => {
+      const column = Math.round(((k + 1) * p.seatsAcross) / (aisles + 1));
+      const center = -width / 2 + pitch * (column + (k + 0.5) * gap);
+      const radius = pitch * gap * 0.5 * (1 + p.bulkheadGap / 100);
+      return { left: center - radius, right: center + radius };
+    });
+    const seats = runs(a, p.rows, start, split);
+    partitions(a, index, seats, gaps);
+    seats.forEach(({ t, pitch: run }, row) => {
       const lid = id + ".row" + String(row),
         z = d.z(t);
       a.add(lid, "SeatRow", [0, y, z], [], () => {}, -1);
@@ -213,18 +308,19 @@ export function interior(a: Aircraft, index: number) {
         );
     }
   }
-  if (p.interior === "freight" || p.interior === "combi")
+  if (p.interior === "freight" || p.interior === "combi") {
+    const datum = loader(a, index, split, tail);
     runs(a, p.cargoRows, split, tail).forEach(({ pitch, t }, row) => {
       const z = d.z(t),
         w = Math.min(half * 1.64, d.r * 1.41),
         high = h * (0.26 + 0.0053 * p.cargoHeight);
       const cargo = id + ".pallet" + String(row);
-      a.box(cargo, "Pallet", "metal", [0, y + h * 0.028, z], [w, h * 0.056, pitch * 0.9], 1);
+      a.box(cargo, "Pallet", "metal", [0, datum + h * 0.028, z], [w, h * 0.056, pitch * 0.9], 1);
       a.box(
         cargo + ".load",
         "Freight",
         "cargo",
-        [0, y + h * 0.056 + high / 2, z],
+        [0, datum + h * 0.056 + high / 2, z],
         [w * 0.93, high, pitch * 0.83],
         1,
       );
@@ -234,11 +330,12 @@ export function interior(a: Aircraft, index: number) {
             cargo + (sign < 0 ? ".front" : ".back"),
             "CargoStrap",
             "dark",
-            [0, y + h * 0.056 + high / 2, z + sign * pitch * 0.21],
+            [0, datum + h * 0.056 + high / 2, z + sign * pitch * 0.21],
             [w * 0.94, high * 1.018, pitch * 0.036],
             0,
           );
     });
+  }
 }
 /** @param a - Assembly. Use the actual tapered station, rather than barrel
  * width, for the pilot bay. Instrument faces point aft towards the crew.

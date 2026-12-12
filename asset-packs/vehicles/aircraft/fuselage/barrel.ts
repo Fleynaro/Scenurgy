@@ -59,18 +59,35 @@ export function bays(a: Aircraft) {
   const n = p.windows + p.doors,
     weight = 0.9 + p.doorWidth * 0.018;
   if (!n) return [];
-  const pitch = (tail - barrel) / (p.windows + p.doors * weight);
+  // A freight opening reserves the final exit pair. Both sides retain
+  // matching station boundaries even when just the port leaf is top-hung.
+  // Put a solitary freight door aft so it serves the cargo end of a combi.
+  const cargo = p.cargoHatch && p.doors > 0 && (p.interior === "freight" || p.interior === "combi");
+  const extra = cargo ? (weight * p.hatchWidth) / 100 : 0;
+  const pitch = (tail - barrel) / (p.windows + p.doors * weight + extra);
   const exits = new Set(
     Array.from({ length: p.doors }, (_, i) => Math.round(((n - 1) * i) / Math.max(1, p.doors - 1))),
   );
+  if (cargo && p.doors === 1) {
+    exits.clear();
+    exits.add(n - 1);
+  }
+  // A designation consumes an existing pair. Centre the eligible rank
+  // interval and cap at the available doors. Never cut a second opening.
+  const eligible = p.doors - Number(cargo);
+  const emergency =
+    p.interior === "passenger" || p.interior === "combi" ? Math.min(p.emergencyExits, eligible) : 0;
+  const first = Math.floor((eligible - emergency) / 2);
   let t = barrel,
     doors = 0,
     windows = 0;
   return Array.from({ length: n }, (_, i) => {
     const start = t,
       door = exits.has(i);
-    t += pitch * (door ? weight : 1);
-    return { start, end: t, door, num: door ? doors++ : windows++ };
+    const freight = cargo && i === n - 1;
+    const escape = door && doors >= first && doors < first + emergency;
+    t += pitch * (door ? weight + (freight ? extra : 0) : 1);
+    return { start, end: t, door, freight, escape, num: door ? doors++ : windows++ };
   });
 }
 /** @param a - Assembly. @param row - Deck index. @param side - Mirror.
@@ -91,19 +108,24 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
   const t = (start + end) / 2,
     run = (end - start) / 2;
   const shape = p.windowShape;
+  const freight = bay.freight && side < 0;
   // For windows width is a proportion of cell pitch. A panoramic light
   // uses more of both axes. Reserve 5% pressure structure at either end.
   const w =
     run *
     (door
-      ? 0.77
+      ? freight
+        ? 0.89
+        : 0.77
       : shape === "panoramic"
         ? 0.68 + 0.0022 * p.windowWidth
         : 0.24 + 0.005 * p.windowWidth);
   const h =
     (high - low) *
     (door
-      ? 0.29 + 0.00145 * p.doorHeight
+      ? freight
+        ? 0.431
+        : 0.29 + 0.00145 * p.doorHeight
       : shape === "panoramic"
         ? 0.136 + 0.0012 * p.windowHeight
         : 0.048 + 0.00113 * p.windowHeight);
@@ -134,7 +156,7 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
     );
   }
   const center = ring(0, 0);
-  const trim = door ? p.doorTrim : p.windowTrim;
+  const trim = freight ? "metal" : door ? p.doorTrim : p.windowTrim;
   const outside: V = [side, 0, 0];
   /** @param m - Requested detail. @param paint - Facing.
    * @param rim - True for the narrow seal, false for the skin infill.
@@ -191,9 +213,11 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
     (p.doorSelection === "frontPair" && num === 0) ||
     (p.doorSelection === "rearPair" && num === p.doors - 1);
   const opening = active ? p.doorOpen / 100 : 0;
-  const slide = p.doorStyle === "sliding",
-    stairs = p.doorStyle === "stairs",
-    hatch = p.doorStyle === "hatch";
+  // Cargo stock has a top hinge and reserves more of its bay. The other
+  // leaves keep the configured passenger mechanism and selection policy.
+  const slide = !freight && p.doorStyle === "sliding",
+    stairs = !freight && p.doorStyle === "stairs",
+    hatch = freight || p.doorStyle === "hatch";
   const anchor = stairs ? ring(0, -1, inset) : hatch ? ring(0, 1, inset) : ring(-1, 0, inset);
   const axis: V = slide ? [0, 0, -1] : stairs || hatch ? [0, 0, 1] : [0, 1, 0];
   // The stair rotates beyond horizontal so a tread descends away from
@@ -224,17 +248,38 @@ function aperture(a: Aircraft, row: number, side: Side, bay: ReturnType<typeof b
     : stairs || hatch
       ? [cs * side, sn * side, 0]
       : [cs * side, 0, -sn * side];
-  a.add(id, "Door", move(0, 0), ["skin"], (m) => {
-    m.grid(
-      "skin",
-      lod(m, 4, 2, 1),
-      lod(m, 6, 4, 2),
-      (u, v) => move(2 * u - 1, 2 * v - 1),
-      () => out,
-    );
-  });
+  a.add(
+    id,
+    freight ? "CargoHatch" : bay.escape ? "EmergencyExit" : "Door",
+    move(0, 0),
+    ["skin"],
+    (m) => {
+      m.grid(
+        "skin",
+        lod(m, 4, 2, 1),
+        lod(m, 6, 4, 2),
+        (u, v) => move(2 * u - 1, 2 * v - 1),
+        () => out,
+      );
+    },
+  );
   a.joint(id, anchor, axis, slide ? "slide" : "hinge");
   a.joint(prefix, ring(0, -1), outside, "entry");
+  // Red locator follows the moving exit. Its gauge scales with both hull
+  // radius and bay pitch so adjacent narrow leaves cannot share a lens.
+  if (bay.escape) {
+    const gauge = Math.min(d.r * 0.022, w * p.length * 0.065);
+    a.add(
+      id + ".locator",
+      "ExitLamp",
+      move(0, 0.7, gauge),
+      ["red"],
+      (m) => {
+        m.beam("red", move(-0.31, 0.7, gauge), move(0.31, 0.7, gauge), gauge * 2, gauge * 2);
+      },
+      1,
+    );
+  }
   if (p.doorHandles) {
     const gauge = Math.min(d.r * 0.018, w * p.length * 0.064);
     a.add(
