@@ -37,10 +37,12 @@ export interface RigExpression {
 export interface AssetRig {
   /** Shared skeleton for all body and equipment draws. */ readonly joints: readonly RigJoint[];
   /** Available movement library. */ readonly clips: readonly MotionClip[];
+  /** Optional local identifier for the coefficient convention. */ readonly channelSet?: string;
   /** Stable control order even if this LOD omits fine surfaces. */ readonly channels: readonly string[];
   /** Optional shortcuts supplied by the provider, independent of motion. */ readonly expressions: readonly RigExpression[];
   /** Detail inspection target in asset coordinates. */ readonly focus: {
-    /** Centre, metres. */ readonly at: readonly [number, number, number];
+    /** Optional joint index carrying the target through a pose. Omit for a fixed asset point. */ readonly joint?: number;
+    /** Bind-space centre, metres. */ readonly at: readonly [number, number, number];
     /** Camera inspection radius, metres. */ readonly radius: number;
   };
 }

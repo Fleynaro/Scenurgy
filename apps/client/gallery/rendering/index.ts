@@ -173,6 +173,16 @@ export function createViewer(
     camera.orthoLeft = -half * aspect();
     camera.orthoRight = half * aspect();
   }
+  const anchor = Vector3.Zero();
+  scene.onBeforeAnimationsObservable.add(() => {
+    if (view !== "portrait" || !player) return;
+    // Transport just the centre before Babylon updates its orbit camera. Preserve
+    // any pan relative to the preceding frame, as well as the user's orbit and zoom.
+    camera.target.subtractInPlace(anchor);
+    player.focusToRef(anchor);
+    camera.target.addInPlace(anchor);
+  });
+
   scene.onBeforeRenderObservable.add(() => {
     ortho();
     stage.visibility(camera.position.y, options.grid);
@@ -237,6 +247,7 @@ export function createViewer(
     const [alpha, presetBeta] = orientations[next];
     const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
     camera.setTarget(Vector3.FromArray(focus.center));
+    if (detail) anchor.copyFrom(camera.target);
     camera.alpha = alpha;
     camera.beta = beta;
     camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
@@ -399,6 +410,7 @@ export function createViewer(
     setModel(model, fit) {
       const measured = measureModel(model);
       const previous = fit ? undefined : player?.pose;
+      const previousFocus = view === "portrait" ? player?.rig.focus : undefined;
       const previousBox = box,
         wasIsolated = options.isolate && selected !== null;
       clearModel();
@@ -441,13 +453,18 @@ export function createViewer(
         stage.frame(box);
         stage.light(options.light, options.intensity);
         if (fit) frameView(player ? "front" : "perspective");
-        else if (pristine || wasIsolated) frameView(view);
+        else if (pristine || wasIsolated || (previousFocus && !player)) frameView(view);
         else {
           // Preserve the user's orbit, normalized zoom and pan when an edited model
           // moves or changes scale. The old metre radius may sit inside the new hull.
-          const ratio = box.span / previousBox.span;
-          const target = camera.target.subtract(Vector3.FromArray(previousBox.center)).scale(ratio);
-          camera.target.copyFrom(target.addInPlace(Vector3.FromArray(box.center)));
+          const detail = previousFocus && player?.rig.focus;
+          const ratio = detail ? detail.radius / previousFocus.radius : box.span / previousBox.span;
+          const origin = detail ? anchor : Vector3.FromArray(previousBox.center);
+          const target = camera.target.subtract(origin).scale(ratio);
+          if (detail) anchor.set(...detail.at);
+          camera.target.copyFrom(
+            target.addInPlace(detail ? anchor : Vector3.FromArray(box.center)),
+          );
           camera.radius *= ratio;
           camera.minZ *= ratio;
           camera.maxZ *= ratio;

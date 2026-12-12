@@ -185,6 +185,25 @@ export class RigPlayer {
     }
   }
 
+  /**
+   * @param point - Reused output for the inspection target in current asset metres.
+   * Skin one point before the render pass. The inverse bind takes the declared centre
+   * into joint space, then local matrices carry it through each animated ancestor.
+   * Reading the previous frame's bone texture here would lag one sample after a seek.
+   */
+  focusToRef(point: Vector3): void {
+    const { at, joint } = this.rig.focus;
+    point.set(...at);
+    if (joint === undefined) return;
+    let bone: Bone | null = this.skeleton.bones[joint] ?? null;
+    if (!bone) throw new RangeError("Focus target outside the skeleton.");
+    Vector3.TransformCoordinatesToRef(point, bone.getAbsoluteInverseBindMatrix(), point);
+    while (bone) {
+      Vector3.TransformCoordinatesToRef(point, bone.getLocalMatrix(), point);
+      bone = bone.getParent();
+    }
+  }
+
   /** @returns A data-only snapshot suitable for a newly generated topology. */
   get pose(): PreviewPose {
     return { ...this.controls, phase: this.phase };

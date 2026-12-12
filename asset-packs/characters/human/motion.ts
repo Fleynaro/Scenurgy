@@ -184,7 +184,7 @@ function choreography(joints: readonly RigJoint[]) {
     }
     return { joint: index(id), rotations, ...(translations ? { translations } : {}) };
   }
-  return { at, track };
+  return { at, track, index };
 }
 
 /** @param c - Authoring context. @param side - Anatomical leg.
@@ -381,8 +381,13 @@ export function motion(p: Human, joints: readonly RigJoint[]): AssetRig {
   return {
     joints,
     channels: faceChannels,
+    channelSet: "ARKit",
     expressions,
-    focus: { at: [0, p.height - headHeight(p) * 0.52, 0], radius: headHeight(p) * 0.58 },
+    focus: {
+      joint: c.index("head"),
+      at: [0, p.height - headHeight(p) * 0.52, 0],
+      radius: headHeight(p) * 0.58,
+    },
     clips: [
       rest,
       gait(false),

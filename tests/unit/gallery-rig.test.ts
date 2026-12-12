@@ -1,4 +1,5 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
@@ -181,6 +182,24 @@ describe("isolated gallery rig", () => {
       playing: false,
       weights: {},
     });
+  });
+
+  it("carries an offset portrait target through both a local turn and an animated ancestor before paint", () => {
+    const { player } = preview(undefined, {
+      ...rig,
+      focus: { at: [3, 3, 0], joint: 1, radius: 0.2 },
+    });
+    const target = Vector3.Zero();
+    player.set({ clip: "fold", phase: 0.5 });
+    player.focusToRef(target);
+    expect(target.asArray()).toEqual([expect.closeTo(2), expect.closeTo(4), 0]);
+    player.set({ clip: "lift", phase: 0.5 });
+    player.focusToRef(target);
+    expect(target.asArray()).toEqual([3, 3, 1]);
+    const fixed = preview().player;
+    fixed.set({ clip: "lift", phase: 0.5 });
+    fixed.focusToRef(target);
+    expect(target.asArray()).toEqual([2, 3, 0]);
   });
 
   it("refuses invalid playback requests before changing pose", () => {

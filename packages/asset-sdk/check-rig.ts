@@ -55,6 +55,11 @@ export function rigBuffers(
     indexIds(rig.clips, path);
     vector(rig.focus.at, path);
     positive(rig.focus.radius, path);
+    if (rig.focus.joint !== undefined) {
+      integer(rig.focus.joint, path);
+      if (rig.focus.joint >= rig.joints.length) invalid(path, "Missing focus joint");
+    }
+    if (rig.channelSet !== undefined) parseLocalId(rig.channelSet, path);
     for (const [i, j] of rig.joints.entries()) {
       integer(j.parent, path, -1);
       if (j.parent >= i) invalid(path, "Joint parent must precede its children");

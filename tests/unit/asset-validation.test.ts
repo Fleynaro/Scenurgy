@@ -393,9 +393,10 @@ it("charges articulated streams and rejects invalid bind references, weights and
   const rig = {
     joints: [{ id: "base", parent: -1, at: [0, 0, 0] as const }],
     clips: [{ id: "bounce", label: "Bounce", duration: 1, tracks: [track] }],
+    channelSet: "Coupled",
     channels: ["bend"],
     expressions: [{ label: "Bend", values: { bend: 1 } }],
-    focus: { at: [0, 1, 0] as const, radius: 1 },
+    focus: { at: [0, 1, 0] as const, radius: 1, joint: 0 },
   };
   const output = { ...built, geometry: [{ ...batch, skin }], rig };
   const original = validateBuiltAsset(prepared, built).bytes;
@@ -403,6 +404,13 @@ it("charges articulated streams and rejects invalid bind references, weights and
   expect(() => validateBuiltAsset(recipe, output, { maxBytes: original + 143 })).toThrow();
   expect(() => validateBuiltAsset(recipe, { ...built, geometry: output.geometry })).toThrow();
   expect(() => validateBuiltAsset(recipe, { ...output, rig: { ...rig, channels: [] } })).toThrow();
+  expect(() =>
+    validateBuiltAsset(recipe, { ...output, rig: { ...rig, channelSet: "" } }),
+  ).toThrow();
+  for (const joint of [-1, 0.5, 1]) {
+    const focus = { ...rig.focus, joint };
+    expect(() => validateBuiltAsset(recipe, { ...output, rig: { ...rig, focus } })).toThrow();
+  }
   for (const [stream, index, bad] of [
     [track.rotations, 3, 0],
     [skin.weights, 0, 0.4],

@@ -35,6 +35,8 @@
 }
 .rig-inspector h3 span {
   margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .clip-section {
   display: grid;

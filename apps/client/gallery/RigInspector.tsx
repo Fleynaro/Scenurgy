@@ -75,7 +75,7 @@ export function RigInspector({
   readonly player: RigPlayer;
   readonly camera: (view: "front" | "portrait") => void;
 }) {
-  const { joints, clips, expressions, channels } = player.rig;
+  const { joints, clips, expressions, channels, channelSet } = player.rig;
   const [pose, display] = useState(() => player.pose);
   const [query, search] = useState("");
   const [activeOnly, filter] = useState(false);
@@ -181,7 +181,11 @@ export function RigInspector({
       {!!channels.length && (
         <section className="expressions" aria-label="Expression channels">
           <h3>
-            Expression <span>{channels.length} channels</span>
+            Expression{" "}
+            <span>
+              {channelSet && channelSet + " · "}
+              {channels.length} channels
+            </span>
           </h3>
           <div className="expression-presets">
             {expressions.map(({ label, values }, i) => (
