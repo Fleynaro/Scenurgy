@@ -60,6 +60,15 @@ Before extension, a [survey rim](survey-rim.ts) softens distant ground, river an
 
 Drag to orbit, scroll or pinch to zoom, and right-drag to pan. The canonical side and top views use orthographic projection. Object framing uses the extents of the emitted stock. Asset IDs, camera focus and row-strip order have independent lifetimes.
 
+The initial [perspective fit](framing.ts) uses every transferred skyline
+vertex. If the bootstrap resize already measured that exact viewport and
+orbit, the viewer does not scan it again before the first draw. A 0×0
+attachment keeps the fallback fit; a genuinely changed aspect refits.
+The [cold Standard survey work probe](../../../../tests/integration/generation/site-initial-framing.test.ts)
+observes 407,176 → 203,588 vertex visits on its visible wooded settlement.
+The same camera aperture and geometry reach CPU render submission. This
+does not measure WebGL shader readiness, GPU presentation or handset latency.
+
 In free flight the [inspection reader](inspection.ts) resolves each material-local face to its placed owner and outlines that owner's measured extent. A landscape pick highlights the selected surface range. Grid cells retain the survey's corner origin. Hit and placement coordinates use the centred, Y-up viewport frame, including the actual offset and rotation of paired stock.
 
 ## Walking and sight
@@ -172,7 +181,7 @@ a contract for the backend's mesh representation.
 For an independently opened finite spring only, identify the dry stations
 immediately adjacent to each new wet station, including diagonals. The
 [pack](../../../../asset-packs/settlement/builders/site/tributary-support.ts)
-marks their incident quads on *both* sides of an address cut. The [local
+marks their incident quads on _both_ sides of an address cut. The [local
 cook](tributary-contacts.ts) partitions those exact near ground and bank
 faces by their **geometric** edges. Duplicate vertices from a shading split
 are the same position. No adjacent pair may enter one affected mesh. No
@@ -183,7 +192,7 @@ pages and retained surveys take their original path.
 Each marked page is limited to 16,384 total contact faces, 9,216 marked
 faces, 49,152 remapped vertices, four earth groups and one stock group.
 Charge the original contacts, every remapped Float32 position and Uint16
-index and a logical reservation of 4,096 bytes per new shape/body *before*
+index and a logical reservation of 4,096 bytes per new shape/body _before_
 the first native cook. Use the smaller of the remaining page allowance and
 1.5 MiB, not an increased global limit. The body reservation is accounting
 policy, **not** a measured native allocation. An unprovable page refuses
@@ -257,7 +266,7 @@ batches only; a nearer non-opaque mark must not hide an opaque owner behind
 it. A successful [section switch](signed-sections.ts) excludes only the bare
 exterior runs of that mesh, draw and bound index array from sight. A second
 upload of the same source can still expose the wall. Check that receipt
-*before* returning to provider coordinates: optional edge subdivision can
+_before_ returning to provider coordinates: optional edge subdivision can
 change face offsets. This does not remove a triangle from physical queries.
 See the [rebase/occlusion control](../../../../tests/unit/resident-sight.test.ts)
 and [two-plane join and restore](../../../../tests/integration/settlement/site-sight-cut.test.ts).

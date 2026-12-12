@@ -39,6 +39,15 @@ one-worker progress up to the application's native draw handoff.
 
 [Scoped access](access-goals.test.ts) issues one connection requirement and checks the derived area, directed membership, measured dry and wet choices and cold collision geometry. [Independent passage offers](access-extension.test.ts) use the same empty-role input on a span the built-in provider cannot cover.
 
+[First Site draw](site-initial-framing.test.ts) opens a cold installed
+31×31 Standard settlement with housing, road and dense foliage through the
+ordinary player, shared worker and exact readback. It counts every skyline
+vertex visit at Babylon CPU render submission and checks the same camera
+fit for a visible or 0×0 attachment, no refit for an unchanged observer,
+and one refit for changed dimensions. Set `SCEN_PROFILE_SITE=1` for the
+existing operation durations and local work counts. NullEngine exercises
+CPU submission only; the GPU readiness wait is stubbed.
+
 [Site composition](site-composition.test.ts) drives the twenty [director requests](../../../docs/tests/GENERATION_GENERALIZATION.md) through typed admission, service rules, alternative search, publication and cold readback. [Reviewed additions](director-translation/site.test.ts) use the same catalog under a scripted read-only translation transport.
 
 [Independent recombination cohort](site-variants.test.ts) crosses five service roots, five partner functions and five survey conditions in 125 portable `World.Generate` requests, plus ten contradictory or unreachable controls. Rotated grids, fractional metres, pins, parcels, directed service reuse and sparse paint vary independently. The tests cold-recover each positive journal, read committed metric poses and indexed stock triangles, flood the actual road cells and check wet bridge bearings.

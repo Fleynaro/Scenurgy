@@ -393,22 +393,33 @@ export async function openSiteView(
         camera.orthoLeft = -half * aspect;
       }
     };
+    /** @returns Whether this resize fitted the orbit at the measured canvas dimensions. */
     const resize = () => {
-      if (!disposed && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) {
-        lastW = canvas.clientWidth;
-        lastH = canvas.clientHeight;
-        engine.resize();
-        // The fullscreen canvas borrows this renderer. Preserve the user's orbit and pan
-        // when layout returns to its original size rather than silently resetting the view.
-        if (!flight?.active && (lastW !== framedW || lastH !== framedH)) {
-          framedW = lastW;
-          framedH = lastH;
-          fit();
-        }
-      }
+      if (disposed) return false;
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
+      if (width === lastW && height === lastH) return false;
+      lastW = width;
+      lastH = height;
+      engine.resize();
+      // The fullscreen canvas borrows this renderer. Preserve the user's orbit and pan
+      // when layout returns to its original size rather than silently resetting the view.
+      if (flight?.active || (width === framedW && height === framedH)) return false;
+      framedW = width;
+      framedH = height;
+      fit();
+      return true;
     };
-    resize();
-    fit();
+    // A visible canvas normally fits inside resize already. Do not walk all
+    // transferred vertices again unless the measured size or camera changed.
+    // A hidden 0×0 canvas still gets the initial fallback before it is attached.
+    if (
+      !resize() ||
+      world.activeCamera !== camera ||
+      canvas.clientWidth !== framedW ||
+      canvas.clientHeight !== framedH
+    )
+      fit();
     observer = new ResizeObserver(resize);
     observer.observe(canvas);
     const retireExpiredRoad = () => {
