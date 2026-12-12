@@ -1,7 +1,7 @@
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
 import type { SitePlan } from "../../site/model";
 import { sitePedestrian } from "../../site/model";
-import { roadSurface } from "../../site/road-profile";
+import { roadSurface, type RoadSectionProfile } from "../../site/road-profile";
 import { cell } from "../../site/lattice";
 import { ensure } from "../site/survey";
 import { panels } from "./panels";
@@ -38,12 +38,14 @@ export interface PassagePhysics {
 
 /** @param plan - Checked recipe. @param route - Non-repeating dry-to-dry course.
  * @param physics - Current isolated inspection frame. @param signal - Owner lifetime.
+ * @param profile - The same stock profile whose indexed faces were checked.
  * @returns Actual one-way tick and cooked face counts. These are telemetry, not a grant. */
 export async function measurePassage(
   plan: SitePlan,
   route: readonly number[],
   physics: PassagePhysics,
   signal: AbortSignal,
+  profile: RoadSectionProfile | undefined,
 ) {
   const owner = "survey:land";
   const current = (s: Stamp, n: number) =>
@@ -53,7 +55,7 @@ export async function measurePassage(
   // Exact indexed support is checked separately. These queries check native
   // cooking, transform, epoch and owner for every mandatory upward face. The
   // 3 cm segments cannot be satisfied by the ordinary 45 mm lower path bed.
-  panels(plan, route, (p) => {
+  panels(plan, route, profile, (p) => {
     const first = p.corners[0];
     ensure(first);
     for (let j = 2; j < p.corners.length; j++) {

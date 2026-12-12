@@ -54,7 +54,7 @@ export function observeCoursePassage(
     stage = "route";
     const { route, offset } = itinerary(goal, slice, request, plan);
     stage = "support";
-    const faces = supportFaces(plan, route, geometry, contact);
+    const faces = supportFaces(plan, route, geometry, contact, installation.stock.roadProfile);
     return {
       kind: "Witness",
       stations: route.map((i) => cell(i, plan.size)),

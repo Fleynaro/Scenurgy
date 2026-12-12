@@ -72,6 +72,20 @@ to move an existing doorway. This is not exhaustive search over all poses.
 
 ### Independent physical checks
 
+An installation can bind one `roadProfile: "clear-rim/v1"` in its
+[stock catalog](../site/installation.ts). The old cap cut away 23% of
+the half-width at each corner. At a 1 m pitch this left just 279 mm
+per side where the bridge hub meets the arm, even though a centred
+walker could pass. That edition is still reconstructed exactly. The new
+[section](../../site/road-profile.ts) limits the cut, not the ramp length:
+the 337 mm pedestrian envelope on each side survives storage in both
+binary32 streams. The [reader](panels.ts) checks both signed intervals
+and requires the corresponding indexed triangles in each stream.
+[Transverse probes](../../../../tests/integration/settlement/site-exploration.test.ts)
+and [cross-edition substitutions](../../../../tests/integration/settlement/site-course.test.ts)
+test this separately from the centred native walk. The profile is not a
+director flag, a default upgrade or a guarantee of arbitrary lateral motion.
+
 The optional edition always retains the single [typed source carrier](../site/typed-source.ts) even when no new operator is used. This prevents deleting a dry trip's entire source to impersonate ordinary road paint. Genesis and recovery check the command fingerprint, authoritative scope, exact projections and actual owner bindings. A station-only route is a cheap rejection screen, never a certificate.
 
 1. The host binds a fresh [job](activation.ts) to the World, timeline, prior revision, intent, catalog, terrain owner, frame and the actual provider recipe digests and poses. A transient nonce prevents mixing two identical readings. It never influences a choice, a recipe or any replayed event.

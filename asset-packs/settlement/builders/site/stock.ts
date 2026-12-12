@@ -1,4 +1,5 @@
 import type { SiteGroundProvider } from "../../site/relief";
+import type { RoadSectionProfile } from "../../site/road-profile";
 import type { SiteParcel } from "../../site/parcel";
 import { standardServices, type ServicePolicy } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -130,12 +131,14 @@ export interface SiteStockRecipe {
  * @param assessments - Whole-survey physical proof algorithms under the same installation lock.
  * @param policy - Pinned use, mating and constructive declarations shared by planning and readback.
  * @param landscape - Optional single installed replacement for the connected site field.
+ * @param roadProfile - Installed running-surface contract for this exact stock revision.
  * @returns Read-only lookup by wire key and exact catalog offer. */
 export function siteStockRegistry(
   recipes: readonly SiteStockRecipe[],
   assessments: readonly SiteSurveySpecialist[] = [],
   policy: ServicePolicy = standardServices,
   landscape?: SiteGroundProvider,
+  roadProfile?: RoadSectionProfile,
 ) {
   const forms = new Map<string, SiteStockRecipe>();
   const offers = new Map<string, SiteStockRecipe>();
@@ -149,6 +152,7 @@ export function siteStockRegistry(
   return Object.freeze({
     policy,
     landscape: landscape && Object.freeze({ ...landscape }),
+    ...(roadProfile !== undefined && { roadProfile }),
     ports: Object.freeze(
       policy.contacts.flatMap(({ parent, dependency, port }) =>
         port ? [Object.freeze({ ...port, source: parent, target: dependency })] : [],

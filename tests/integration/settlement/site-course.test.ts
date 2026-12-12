@@ -1,4 +1,4 @@
-import { observeRiverSpans } from "@scenurgy/settlement-pack";
+import { buildSiteGeometry, observeRiverSpans } from "@scenurgy/settlement-pack";
 import { expect, it } from "vitest";
 import {
   author,
@@ -9,10 +9,15 @@ import {
 } from "@scenurgy/contracts";
 import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import {
+  districtSitePack,
+  installSiteProviders,
   restoreSite,
+  riparianSitePack,
   siteAuthority,
   siteDraft,
   siteGeneration,
+  traverseSitePack,
+  type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   observeCoursePassage,
@@ -65,10 +70,12 @@ function sketch(wet: boolean, transpose = false): SiteSketch {
     ],
   };
 }
-async function source(survey: SiteSketch, legacy = false) {
-  const installation = await (legacy
-    ? stockSite()
-    : siteForLock("5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262"));
+async function source(survey: SiteSketch, legacy = false, kit?: SiteInstallation) {
+  const installation =
+    kit ??
+    (await (legacy
+      ? stockSite()
+      : siteForLock("5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262")));
   const root = {
     world: parseDurableId("walk:origin", ""),
     timeline: parseDurableId("walk:one", ""),
@@ -255,6 +262,40 @@ it.each([false, true])(
     expect(observeCoursePassage(east, input).kind).toBe("Unresolved");
   },
 );
+
+it("requires the pinned clear rim in each indexed stream of a named 1.35 m crossing", async () => {
+  const packs = [districtSitePack, traverseSitePack, riparianSitePack];
+  const old = await installSiteProviders(packs);
+  const installation = await installSiteProviders([
+    ...packs,
+    { namespace: "tread", version: "1.0.0", symbols: [], recipes: [], roadProfile: "clear-rim/v1" },
+  ]);
+  const { root, ir, draft } = await source(sketch(true), false, installation);
+  const journal = new WorldJournal(root);
+  const host = await siteGeneration(journal, undefined, { installation });
+  const result = await host.handle(canonicalJson(draft), signal);
+  if (result.kind !== "Committed") throw Error(canonicalJson(result));
+  const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+  const { request, plan } = await restoreSite(cold, undefined, installation);
+  const read = async (kit: SiteInstallation) => {
+    const geometry = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
+    const surfaces = await readSiteSurfaces(geometry, plan, signal);
+    const contact = surfaces?.contacts.find((c) => c.owner === null);
+    if (!contact) throw Error("Missing indexed land");
+    return { geometry, contact };
+  };
+  const evidence = { request, plan, ir, installation, ...(await read(installation)) };
+  const goal = { ...east, crossing: "flow" };
+  expect(observeCoursePassage(goal, evidence).kind).toBe("Witness");
+  // Keep the exact same stations, ramp heights and centreline. Substituting
+  // even one older stream must fail at support, not just lock comparison.
+  const { geometry, contact } = await read(old);
+  for (const mismatch of [{ geometry }, { contact }])
+    expect(observeCoursePassage(goal, { ...evidence, ...mismatch })).toMatchObject({
+      kind: "Unresolved",
+      stage: "support",
+    });
+});
 
 it("refuses aliases, unsupported levels, stale grants, another owner and an ambiguous direction", async () => {
   const input = await physical(false);

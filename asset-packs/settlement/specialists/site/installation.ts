@@ -23,6 +23,7 @@ import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { defaultSiteStock, siteStockRegistry, stockRecipes } from "../../builders/site/stock";
 import type { SiteStockRecipe, SiteStockRegistry } from "../../builders/site/stock";
 import type { SiteGroundProvider } from "../../site/relief";
+import type { RoadSectionProfile } from "../../site/road-profile";
 import { siteRoot } from "../../semantics/site-stock";
 import { sitePedestrian } from "../../site/model";
 import { usePorts } from "../../site/contact";
@@ -44,6 +45,8 @@ export interface SiteProviderPack {
   readonly recipes: readonly SiteProviderLink[];
   /** Optional joint edition for stock shell thresholds and the last dry road arm. */
   readonly shellAccess?: "paved-sill/v1";
+  /** One shared running-surface profile for the builder and the passage reader. */
+  readonly roadProfile?: RoadSectionProfile;
   /** Optional terrain implementation. Exactly one extension can own the
    * connected field for a release; omitted in all historical packs. */
   readonly landscape?: SiteGroundProvider;
@@ -188,6 +191,7 @@ export async function installSiteProviders(
         uses: p.uses ?? [],
         contacts: p.contacts ?? [],
         ...(p.shellAccess !== undefined && { shellAccess: p.shellAccess }),
+        ...(p.roadProfile !== undefined && { roadProfile: p.roadProfile }),
         dependencies: p.dependencies ?? [],
       }),
       landscape: p.landscape && Object.freeze({ ...p.landscape }),
@@ -209,6 +213,9 @@ export async function installSiteProviders(
   const access = extensions.filter((p) => p.shellAccess !== undefined);
   if (access.length > 1 || access.some((p) => !Object.is(p.shellAccess, "paved-sill/v1")))
     fault("Unknown or competing shell entrance contracts");
+  const sections = extensions.filter((p) => p.roadProfile !== undefined);
+  if (sections.length > 1 || sections.some((p) => !Object.is(p.roadProfile, "clear-rim/v1")))
+    fault("Unknown or competing road section profiles");
   const recipes: SiteStockRecipe[] = access.length
     ? stockRecipes(true)
     : [...defaultSiteStock.rows];
@@ -289,6 +296,7 @@ export async function installSiteProviders(
       (await canonicalHash({
         recipes: descriptors,
         ...(p.shellAccess && { shellAccess: p.shellAccess }),
+        ...(p.roadProfile && { roadProfile: p.roadProfile }),
         ...(p.namespace === "tributary" && spring && { spring }),
         ...(p.landscape && {
           landscape: {
@@ -438,6 +446,7 @@ export async function installSiteProviders(
       extensions.flatMap((p) => p.assessments),
       freezeData({ rules, uses, contacts }),
       fields[0],
+      sections[0]?.roadProfile,
     ),
   });
   if (connectors) noteConnector(installation);

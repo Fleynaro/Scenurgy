@@ -1,15 +1,29 @@
 import { siteBridgeLiftM, sitePathLiftM, sitePedestrian } from "./model";
 
+/** Construction contract pinned by the stock catalog, never by an author command. */
+export type RoadSectionProfile = "clear-rim/v1";
+export const roadClearance =
+  sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
+
 /** @param step - Station pitch in metres. @returns Construction cross-section including the
  * capsule skin, lateral tolerance and solid post thickness at the narrowest survey scale. */
 export function roadSection(step: number) {
   const post = Math.min(0.13, step * 0.035),
     railOffset = 0.98;
-  const clearance =
-    sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
-  const pathHalf = Math.max(step * 0.247, clearance);
-  const deckHalf = Math.max(pathHalf, (clearance + post / 2) / railOffset);
+  const pathHalf = Math.max(step * 0.247, roadClearance);
+  const deckHalf = Math.max(pathHalf, (roadClearance + post / 2) / railOffset);
   return { post, railOffset, pathHalf, deckHalf };
+}
+
+/** Trim the corner, never the radius available to a cardinal approach. Keep
+ * one binary32 ULP at the edge of the largest local survey (48 × 10 m,
+ * centred at zero) so rounding either signed rim cannot eat the margin.
+ * @param half - Existing deck half-width; no ramp endpoint moves.
+ * @param profile - Omission replays the original fixed-ratio bevel byte for byte.
+ * @returns Equal leg length removed at each corner, in metres. */
+export function deckChamfer(half: number, profile: RoadSectionProfile | undefined): number {
+  const bevel = half * 0.23;
+  return profile === "clear-rim/v1" ? Math.min(bevel, half - roadClearance - 2 ** -16) : bevel;
 }
 
 /** @param y - Ground datum at the station. @param wet - Whether the road uses a deck.

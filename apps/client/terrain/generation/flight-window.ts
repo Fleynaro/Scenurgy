@@ -242,7 +242,13 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       radius,
       { maxInputs: 1, maxVisits: flightCellCount, maxCells: flightCellCount },
     );
-    if (plan.kind !== "Planned" || plan.clippedHalo) return "Failed";
+    if (plan.kind !== "Planned" || plan.clippedHalo) {
+      // Even a refused explicit demand supersedes a shift already in flight.
+      // Parked leases and private hints cannot publish by themselves. A shift
+      // waiting on a hint checks its demand identity before acquiring it.
+      if (!ahead && !parked && !prediction) retire();
+      return "Failed";
+    }
     // Consume the exact prior footprint, or drop it before reserving even
     // one incoming cell. At most two leases coexist, including verification.
     const previous = !ahead && same(parked?.display.centre, centre) ? parked : undefined;

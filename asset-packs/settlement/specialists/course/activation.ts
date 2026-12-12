@@ -117,14 +117,15 @@ export async function verifyPassage(
     ensure(lease && lease.challenge === challenge);
     ensure((await courseGeometryDigest(challenge, lease.geometry)) === lease.digest);
     signal.throwIfAborted();
-    const faces = supportFaces(plan, route, lease.geometry, lease.contact);
-    const measured = await measurePassage(plan, route, lease, signal);
+    const profile = kit.stock.roadProfile;
+    const faces = supportFaces(plan, route, lease.geometry, lease.contact, profile);
+    const measured = await measurePassage(plan, route, lease, signal, profile);
     ensure(measured.faces === faces);
     // Native inspection yields cooperatively. Never publish a readback from
     // buffers that were recycled or changed partway through that interval.
     ensure(
       (await courseGeometryDigest(challenge, lease.geometry)) === lease.digest &&
-        supportFaces(plan, route, lease.geometry, lease.contact) === faces,
+        supportFaces(plan, route, lease.geometry, lease.contact, profile) === faces,
     );
     signal.throwIfAborted();
     measured.confirm();

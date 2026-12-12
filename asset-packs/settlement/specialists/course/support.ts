@@ -1,6 +1,7 @@
 import type { SiteGeometry, SitePoint, SiteMaterial } from "../../builders/site/stream";
 import { siteSurfaceBehavior } from "../../builders/site";
 import type { SitePlan } from "../../site/model";
+import type { RoadSectionProfile } from "../../site/road-profile";
 import { ensure } from "../site/survey";
 import { panels, type Panel } from "./panels";
 
@@ -133,12 +134,14 @@ function count(stream: Indexed) {
 
 /** @param plan - Measured plan. @param route - Actual entrance-relative itinerary.
  * @param mesh - Complete near presentation. @param contact - Separate ground body.
+ * @param profile - Running-surface edition selected by the installed stock.
  * @returns Triangle count verified in both final index streams. */
 export function supportFaces(
   plan: SitePlan,
   route: readonly number[],
   mesh: SiteGeometry,
   contact: CourseContact,
+  profile: RoadSectionProfile | undefined,
 ) {
   const { coverage: c } = mesh,
     owners = new Set(plan.placed.map((p) => p.id));
@@ -159,7 +162,7 @@ export function supportFaces(
   const solid = count(contact);
   ensure(mesh.batches.length <= 512 && solid <= 600_000, "BudgetExceeded");
   const required = new RequiredFaces();
-  panels(plan, route, (p) => {
+  panels(plan, route, profile, (p) => {
     required.add(p);
   });
   let total = 0;

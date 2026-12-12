@@ -10,7 +10,14 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import { installedSite, restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
+import {
+  installedSite,
+  installSiteProviders,
+  restoreSite,
+  siteDraft,
+  siteGeneration,
+} from "@scenurgy/settlement-pack/specialists";
+import { courseGeometryDigest } from "@scenurgy/settlement-pack/specialists/course";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { buildSiteGeometry, solveSite } from "@scenurgy/settlement-pack";
 import type {
@@ -194,7 +201,29 @@ describe("physical and optical realization of the complete committed site", () =
       engine.dispose();
     }
   });
+  const tread = { namespace: "tread", version: "1.0.0", symbols: [], recipes: [] } as const;
+  const revised = { ...tread, roadProfile: "clear-rim/v1" } as const;
+  it("locks the road section separately from the supplier name and refuses two owners", async () => {
+    const historical = await installedSite();
+    expect(historical.metadata.lock).toBe(
+      "ec8e4e5ecc1826b42cb877d268f0cb365a2378331ca9448b97ef4054ca4957af",
+    );
+    expect(historical.stock.roadProfile).toBeUndefined();
+    const base = await installSiteProviders([tread]);
+    const kit = await installSiteProviders([revised]);
+    expect(kit.metadata.lock).not.toBe(base.metadata.lock);
+    expect(kit.stock.roadProfile).toBe(revised.roadProfile);
+    await expect(
+      installSiteProviders([revised, { ...revised, namespace: "rival" }]),
+    ).rejects.toThrow("competing road section");
+    const invalid = structuredClone(revised);
+    Reflect.set(invalid, "roadProfile", "unknown/v7");
+    await expect(installSiteProviders([invalid])).rejects.toThrow("Unknown or competing");
+  });
   it.each([
+    { direction: "east", cellSize: 1, relief: 0, section: revised },
+    { direction: "south", cellSize: 1, relief: 0, section: revised },
+    { direction: "east", cellSize: 3, relief: 0, section: revised },
     { direction: "east", cellSize: 3, relief: 0 },
     { direction: "east", cellSize: 1, relief: 0 },
     { direction: "south", cellSize: 1, relief: 0 },
@@ -211,7 +240,7 @@ describe("physical and optical realization of the complete committed site", () =
     { direction: "south", cellSize: 3, relief: 1, bank: 0.4, feasible: true },
     { direction: "east", cellSize: 1, relief: 4, bank: 0, sideRidge: true, feasible: true },
   ])(
-    "checks the $direction connection at $cellSize m per cell, relief $relief, bank $bank",
+    "checks the $direction connection at $cellSize m per cell, relief $relief, bank $bank, profile $section.roadProfile",
     async (variation) => {
       const { direction, cellSize, relief } = variation;
       const bank = "bank" in variation ? variation.bank : undefined;
@@ -231,17 +260,19 @@ describe("physical and optical realization of the complete committed site", () =
                 "sideRidge" in variation && (along === 3 || along === 7) && across === 6 ? 1 : bank,
             });
         }
+      const profile = "section" in variation ? variation.section : undefined;
+      const installation = profile ? await installSiteProviders([profile]) : await installedSite();
       const root = {
         world: parseDurableId("director:crossing", ""),
         timeline: parseDurableId("director:root", ""),
         seed: parseWorldSeed(req.seed),
-        catalog: (await installedSite()).metadata.lock,
+        catalog: installation.metadata.lock,
         writerEpoch: 1,
         nextSequence: 1,
         revision: 0,
       };
       const journal = new WorldJournal(root),
-        host = await siteGeneration(journal),
+        host = await siteGeneration(journal, undefined, { installation }),
         life = new AbortController();
       const draft = siteDraft(root, {
         size: req.size,
@@ -269,11 +300,57 @@ describe("physical and optical realization of the complete committed site", () =
         kind: "Committed",
         outcome: { revision: 1 },
       });
-      const { plan } = await restoreSite(
-        WorldJournal.recover(root, journal.captureRootCheckpoint()),
-      );
-      const surfaces = await readSiteSurfaces(buildSiteGeometry(plan), plan, life.signal);
+      const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+      if (profile) await expect(restoreSite(cold)).rejects.toThrow("Unsupported site edition");
+      const kit = profile ? await installSiteProviders([profile]) : installation;
+      const { plan } = await restoreSite(cold, undefined, kit);
+      const geometry = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
+      if (profile && cellSize === 3) {
+        // Already wide enough: even the normals, colours and attribution must be unchanged.
+        const job = kit.metadata.lock;
+        expect(await courseGeometryDigest(job, geometry)).toBe(
+          await courseGeometryDigest(job, buildSiteGeometry(plan)),
+        );
+      }
+      const surfaces = await readSiteSurfaces(geometry, plan, life.signal);
       if (!surfaces) throw Error("Missing constructed deck");
+      if (relief === 0 && (cellSize === 1 || cellSize === 3)) {
+        // Freeze the existing edition, not an ideal cross-section computed by the builder.
+        // The 1 m pitch hub ends at 361.735 mm. Just inside, its bevel leaves less than
+        // 300 mm per side (radius + skin = 302 mm). Bracket that cut on hub and arm.
+        // The later native centreline walk is a separate fact, not a full-width proof.
+        const solid = surfaces.contacts.find((s) => s.owner === null);
+        if (!solid) throw Error("Missing indexed land contact");
+        const a = new Vector3(),
+          b = new Vector3(),
+          c = new Vector3();
+        const point = (i: number, v: Vector3) =>
+          Vector3.FromArrayToRef(solid.positions, 3 * Number(solid.indices[i]), v);
+        const stations = profile ? [0.32, 0.352, 0.3617, 0.372] : [0.32, 0.352, 0.372];
+        const offsets = profile ? [-0.337, -0.3, 0, 0.3, 0.337] : [-0.3, 0, 0.3];
+        for (const sign of [-1, 1])
+          for (const along of stations)
+            for (const across of offsets) {
+              const [x, z] = orient(sign * along, across);
+              // Clip both probes to the deck layer; a hit on water or bed below is not support.
+              const from = [x, 0.16, z] as const;
+              const optical = surfaces.inspect(from, [0, -1, 0], 0.06);
+              const ray = new Ray(new Vector3(...from), Vector3.Down(), 0.06);
+              let top = -Infinity;
+              for (let i = 0; i < solid.indices.length; i += 3) {
+                const hit = ray.intersectsTriangle(point(i, a), point(i + 1, b), point(i + 2, c));
+                if (hit && hit.distance >= 0) top = Math.max(top, from[1] - hit.distance);
+              }
+              const notch = !profile && cellSize === 1 && along === 0.352 && across !== 0;
+              if (notch) {
+                expect(optical).toBeNull();
+                expect(top).toBe(-Infinity);
+              } else {
+                expect(optical).toMatchObject({ owner: null, part: "bridge-deck" });
+                expect(top).toBeCloseTo(0.12, 5);
+              }
+            }
+      }
       const { scene, engine } = await nativeScene();
       const ground = await installSiteGround(scene, plan, surfaces, life.signal);
       try {

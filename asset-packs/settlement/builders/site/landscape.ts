@@ -2,7 +2,12 @@ import { sitePathLiftM, type Cell, type SitePlan, type SiteTile } from "../../si
 import { pavedSill } from "./shell";
 import { hasFrontage } from "./frontage";
 import { roadBed } from "./roadbed";
-import { roadSection, roadSurface } from "../../site/road-profile";
+import {
+  deckChamfer,
+  roadSection,
+  roadSurface,
+  type RoadSectionProfile,
+} from "../../site/road-profile";
 import { beam, slab } from "./solids";
 import type { SiteStockRegistry } from "./stock";
 import type { Stock } from "./stream";
@@ -235,7 +240,8 @@ export function cover(
  * @param armOnly - Extend one missing rim arm without replacing the immutable hub.
  * @param gradeFronts - Members which have no raised landing. Their access arms
  * must meet bare ground without a step at the outer edge of the reservation.
- * @param sills - Shared endpoint heights for paved shell approaches only. */
+ * @param sills - Shared endpoint heights for paved shell approaches only.
+ * @param profile - Exact survey stock profile. Exterior extensions add dry hubs or arms only. */
 export function road(
   s: Stock,
   p: SitePlan,
@@ -247,6 +253,7 @@ export function road(
   armOnly?: Cell,
   gradeFronts?: ReadonlySet<string>,
   sills?: ReadonlyMap<string, number>,
+  profile?: RoadSectionProfile,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
@@ -268,7 +275,7 @@ export function road(
       half * 2,
       0.066,
       half * 2,
-      half * 0.23,
+      deckChamfer(half, profile),
     );
   else if (!armOnly) {
     ground.face(
@@ -441,6 +448,19 @@ export function surfaceFeatures(
       const tile = p.tiles[z * p.size + x];
       if (!tile) throw Error("Missing site tile");
       cover(s, p, x, z, tile, undefined, registry.landscape?.finish);
-      if (tile.road) road(s, p, x, z, tile, fronts, undefined, undefined, gradeFronts, sills);
+      if (tile.road)
+        road(
+          s,
+          p,
+          x,
+          z,
+          tile,
+          fronts,
+          undefined,
+          undefined,
+          gradeFronts,
+          sills,
+          registry.roadProfile,
+        );
     }
 }

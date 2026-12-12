@@ -144,6 +144,72 @@ it("discards superseded, over-budget and stale results without tearing down the 
   expect(released.size).toBe(stream.stats().providerCalls);
 });
 
+it.each([
+  { x: 0.5, z: 0 }, // malformed
+  { x: 2 ** 31 - 3, z: 0 }, // clipped positive halo
+  { x: 0, z: -(2 ** 31) + 2 }, // clipped negative halo
+])("fences a pending display even when the next demand is refused ($x, $z)", async (invalid) => {
+  let begin: (signal: AbortSignal) => void = () => {
+      throw Error("Missing worker fence");
+    },
+    finish = () => {};
+  const started = new Promise<AbortSignal>((resolve) => {
+      begin = resolve;
+    }),
+    wait = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+  const admitted: number[] = [],
+    shown: number[] = [],
+    released = new Set<SurfaceCell>();
+  const stream = flightWindow<SurfaceCell>({
+    owner,
+    frame,
+    recipe,
+    current: () => true,
+    async load(cell, signal) {
+      if (cell.x === 3) {
+        begin(signal);
+        await wait; // The producer ignores cancellation until it returns its buffer.
+      }
+      return { value: cell, bytes: 80 };
+    },
+    admit(centre) {
+      admitted.push(centre.x);
+      return true;
+    },
+    show(centre) {
+      shown.push(centre.x);
+    },
+    dispose(cell) {
+      released.add(cell);
+    },
+  });
+  expect(await stream.shift({ x: 0, z: 0 })).toBe("Ready");
+  const stale = stream.shift({ x: 1, z: 0 });
+  const signal = await started;
+  expect(await stream.shift(invalid)).toBe("Failed");
+  const held = stream.stats();
+  finish();
+  expect(await stale).toBe("Retired");
+  expect(signal.aborted).toBe(true);
+  expect(held).toMatchObject({
+    visibleUnits: 25,
+    leases: 1,
+    running: 1,
+    pendingUnits: 1,
+    chargedBytes: 25 * 80 + flightCellBytes,
+  });
+  expect(await stream.shift({ x: -1, z: 0 })).toBe("Ready");
+  expect(admitted).toEqual([0, -1]);
+  expect(shown).toEqual([0, -1]);
+  expect(released.size).toBe(6); // Only the obsolete receipt and the five displaced owners.
+  expect(stream.stats()).toMatchObject({ units: 25, providerCalls: 31, chargedBytes: 25 * 80 });
+  await stream.close();
+  expect(released.size).toBe(31);
+  expect(stream.stats().chargedBytes).toBe(0);
+});
+
 it("reverses into the displayed area before a pending worker returns and blocks a rejected contact handoff", async () => {
   let entered: (signal: AbortSignal) => void = () => {
     throw Error("Missing barrier");

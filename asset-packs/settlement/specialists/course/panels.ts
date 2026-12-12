@@ -1,7 +1,13 @@
 import type { SiteMaterial, SitePoint } from "../../builders/site/stream";
 import type { SitePlan } from "../../site/model";
 import { cell } from "../../site/lattice";
-import { roadSection, roadSurface } from "../../site/road-profile";
+import {
+  deckChamfer,
+  roadClearance,
+  roadSection,
+  roadSurface,
+  type RoadSectionProfile,
+} from "../../site/road-profile";
 import { ensure } from "../site/survey";
 
 export interface Panel {
@@ -14,8 +20,14 @@ export interface Panel {
  * required upward caps and split strips, in metres. Side walls, paint, plants,
  * railings and the rest of the scene cannot witness a missing walking face.
  * @param plan - Measured single-level stations. @param route - Simple ordered walk.
+ * @param profile - Pinned running-surface section, not a property read from the mesh.
  * @param emit - Consumer of a mandatory oriented fan. */
-export function panels(plan: SitePlan, route: readonly number[], emit: (panel: Panel) => void) {
+export function panels(
+  plan: SitePlan,
+  route: readonly number[],
+  profile: RoadSectionProfile | undefined,
+  emit: (panel: Panel) => void,
+) {
   const step = plan.cellSize,
     { pathHalf, deckHalf } = roadSection(step);
   for (const [j, i] of route.entries()) {
@@ -43,7 +55,17 @@ export function panels(plan: SitePlan, route: readonly number[], emit: (panel: P
     if (tile.bridge) {
       // The slab is chamfered rather than a square. A full-width rectangle
       // with holes at the intermediate corners is not the certified cap.
-      const b = h - 0.23 * h;
+      const b = h - deckChamfer(h, profile);
+      // For a convex cap the narrowest transverse section is at the rim.
+      // Check both ends on each axis in the same binary32 coordinates the
+      // two independent indexed streams must exhibit, not just nominal h.
+      if (profile === "clear-rim/v1")
+        for (const centre of [cx, cz])
+          ensure(
+            centre - Math.fround(centre - b) >= roadClearance &&
+              Math.fround(centre + b) - centre >= roadClearance,
+            "RejectedAssignment",
+          );
       fan(
         cap(-h, -b),
         cap(-h, b),
