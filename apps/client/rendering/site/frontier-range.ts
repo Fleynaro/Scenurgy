@@ -104,6 +104,10 @@ interface Block {
   readonly triangles: number;
   /** @param centre - Signed activated display block. @param shift - Exact projected block centre. */
   show(centre: SurfaceCell, shift: Cell): void;
+  /** Withdraw optical membership before parking, keeping charged buffers only. */
+  hide(): void;
+  /** @returns Whether every original mesh still owns the verified bytes. */
+  verify(): Promise<boolean>;
   /** Release all charged resources, including partially constructed blocks. */
   dispose(): void;
 }
@@ -124,12 +128,13 @@ async function prepare(
   const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
   const solids = await prepareFrontierSolids(native, field, geometry, signal, cell);
-  const meshes: Mesh[] = [];
+  const meshes = new Map<Mesh, SiteBatch>();
   const dispose = () => {
-    for (const mesh of meshes.splice(0)) {
+    for (const mesh of meshes.keys()) {
       host.batches.delete(mesh);
       mesh.dispose();
     }
+    meshes.clear();
     solids.dispose();
   };
   try {
@@ -140,10 +145,9 @@ async function prepare(
     if (geometry)
       for (const b of geometry.batches) {
         const mesh = new Mesh("region:" + cell.join(":") + ":" + b.material, host.scene);
-        meshes.push(mesh);
+        meshes.set(mesh, b);
         mesh.setEnabled(false);
         host.upload(mesh, b, host.material(b.material));
-        host.batches.set(mesh, b);
         triangles += b.indices.length / 3;
       }
     const value: Block = {
@@ -151,8 +155,39 @@ async function prepare(
       signature,
       triangles,
       dispose,
+      hide() {
+        // Custom Babylon pick predicates can bypass eligibility checks.
+        // Disabled pages must *also* leave the authoritative draw/pick map.
+        for (const mesh of meshes.keys()) {
+          host.batches.delete(mesh);
+          mesh.setEnabled(false);
+        }
+      },
+      async verify() {
+        if (
+          (await fingerprint(geometry)) !== signature ||
+          meshes.size !== (geometry?.batches.length ?? 0)
+        )
+          return false;
+        for (const [mesh, batch] of meshes) {
+          if (
+            mesh.isDisposed() ||
+            mesh.material !== host.material(batch.material) ||
+            mesh.getScene() !== host.scene ||
+            mesh.isEnabled() ||
+            host.batches.has(mesh) ||
+            mesh.getIndices() !== batch.indices ||
+            mesh.getVerticesData("position") !== batch.positions ||
+            mesh.getVerticesData("normal") !== batch.normals ||
+            mesh.getVerticesData("color") !== batch.colors
+          )
+            return false;
+        }
+        return true;
+      },
       show(centre, shift) {
-        for (const mesh of meshes) {
+        for (const [mesh, batch] of meshes) {
+          host.batches.set(mesh, batch);
           mesh.unfreezeWorldMatrix();
           mesh.position.set(
             (cell[0] - centre.x) * length + shift[0],
@@ -180,13 +215,10 @@ async function prepare(
 export async function openFrontier(host: DisplayHost) {
   const { telemetry, status, plan } = host,
     parent = telemetry.extract(host.trace);
-  const witness = await canonicalHash([
-    siteFrontierVersion,
-    host.catalog,
-    host.seed,
-    host.request,
-    plan,
-  ]);
+  const { kit, stock } = host;
+  const sourceKey = () =>
+    canonicalHash([siteFrontierVersion, host.catalog, host.seed, host.request, host.plan]);
+  const witness = await sourceKey();
   const width = frontierSide * plan.cellSize,
     half = (plan.size * plan.cellSize) / 2;
   // The shared residency scheduler indexes 64 m surface cells. Convert the survey's
@@ -250,7 +282,25 @@ export async function openFrontier(host: DisplayHost) {
     const native = new Scene(host.scene.getEngine(), { virtual: true });
     native.useRightHandedSystem = true;
     const prior = status.dataset.collisionReady;
+    // Exclusive counts. Overlap belongs only to the displayed window;
+    // worker retirements remain charged even after a rapid reversal.
+    const charges = () => {
+      if (!stream || !current()) return;
+      const stats = stream.stats();
+      Object.assign(status.dataset, {
+        frontierLoads: String(stats.providerCalls),
+        frontierBytes: String(stats.residentBytes),
+        frontierUnits: String(stats.visibleUnits),
+        frontierPending: String(stats.pendingUnits),
+        frontierChargedUnits: String(stats.units),
+        frontierParked: String(stats.parkedUnits),
+        frontierParkedBytes: String(stats.parkedBytes),
+        frontierTurns: String(stats.turns),
+        frontierReused: String(stats.resumed),
+      });
+    };
     const report = (reason: string, detail: string) => {
+      charges();
       preparing = staging = false;
       problem = detail;
       status.dataset.frontierRefusal = reason;
@@ -263,6 +313,7 @@ export async function openFrontier(host: DisplayHost) {
         ticket = ++request;
       if (same(visible, target)) {
         stream.retire();
+        charges();
         staging = false;
         status.dataset.frontierStage = "active";
         return;
@@ -283,11 +334,7 @@ export async function openFrontier(host: DisplayHost) {
         if (!current() || ticket !== request) return;
         if (result !== "Ready") throw Error("Incomplete continuation");
         const stats = stream.stats();
-        Object.assign(status.dataset, {
-          frontierLoads: String(stats.providerCalls),
-          frontierBytes: String(stats.residentBytes),
-          frontierUnits: String(stats.units),
-        });
+        charges();
         span.setAttribute("scenurgy.frontier.bytes", stats.residentBytes);
         telemetry.log("debug", "site.frontier.published", span);
         outcome = "ok";
@@ -360,9 +407,34 @@ export async function openFrontier(host: DisplayHost) {
           cellBytes: 3 * 1024 * 1024,
           observe: (name) => telemetry.observe(name, parent),
           async load(cell, signal) {
+            charges();
             const result = await prepare(host, field, native, read, pair(cell), signal);
             if (current()) status.dataset.frontierPrepared = String(++complete);
             return result;
+          },
+          turnaround: {
+            hide: (block) => {
+              block.hide();
+            },
+            async verify(hidden) {
+              charges();
+              // This local reuse is narrower than a content-addressed read.
+              // No foreign installation, new session or changed recipe can
+              // supply a prepared page. The native gate below is unconditional.
+              if (
+                !current() ||
+                host.scene.isDisposed ||
+                native.isDisposed ||
+                host.kit !== kit ||
+                host.stock !== stock ||
+                kit.metadata.lock !== host.catalog ||
+                kit.stock !== stock ||
+                (await sourceKey()) !== witness
+              )
+                return false;
+              const valid = await Promise.all(hidden.map((block) => block.verify()));
+              return valid.every(Boolean);
+            },
           },
           admit: (centre, tiles) =>
             contacts.admit(

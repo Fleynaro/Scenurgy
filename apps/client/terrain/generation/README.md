@@ -23,6 +23,10 @@ resources are ready. The guard keeps a spectator inside that footprint; it does 
 authorize physical traversal or grant creation rights in a neighbouring region.
 [Signed-window tests](../../../../tests/unit/flight-window.test.ts) exercise overlap,
 order, byte ceilings, held inputs and publication fences with a detached host.
+Only the [signed regional display](../../rendering/site/README.md#one-verified-return-in-signed-flight)
+opts into keeping an inactive return lease. It spends the same staging allowance
+and withdraws parked cells from rendering. Ordinary terrain continues to release
+all displaced units immediately.
 
 The [landscape transport](landscape-wire.ts) is distinct from the three-cell
 `terrain.tile` survey and contact resource. The [worker](landscape-work.ts)

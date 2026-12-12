@@ -2,7 +2,6 @@ import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
-import type { PhysicsShapeMesh } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import { parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
@@ -27,7 +26,7 @@ const blockOwner = (x: number, z: number) => ["frontier", x, z].join(":");
 const retainedOwner = "survey:land";
 
 interface Solid {
-  readonly shape: PhysicsShapeMesh;
+  readonly shape: ReturnType<typeof bakeSiteShape>;
   readonly owner: DurableId;
 }
 
@@ -51,7 +50,12 @@ export interface FrontierSolids {
 // Keep it private and weak: retiring a page must not retain the whole survey.
 const cooked = new WeakMap<
   FrontierSolids,
-  { scene: Scene; field: SiteFrontier; basis?: FrontierBasis }
+  {
+    scene: Scene;
+    engine: ReturnType<Scene["getPhysicsEngine"]>;
+    field: SiteFrontier;
+    basis?: FrontierBasis;
+  }
 >();
 
 /** @param scene - Private native query scene, not the dormant local walker.
@@ -138,7 +142,7 @@ export async function prepareFrontierSolids(
       armsCovered,
       dispose,
     });
-    cooked.set(lease, { scene, field, ...(basis && { basis }) });
+    cooked.set(lease, { scene, engine: scene.getPhysicsEngine(), field, ...(basis && { basis }) });
     return lease;
   } catch (error) {
     dispose();
@@ -207,8 +211,9 @@ export function frontierContacts(
     const check = (resource: FrontierSolids) => {
       const proof = cooked.get(resource);
       if (!proof) throw Error("Missing native path support");
-      if (proof.scene !== scene || proof.field !== field)
+      if (proof.scene !== scene || proof.engine !== physics || proof.field !== field)
         throw Error("Foreign regional contact authority");
+      if (resource.solids.some((s) => !s.shape.live)) throw Error("Expired native shape");
     };
     // Check even when the retained mesh happens to be outside Float32 reach.
     // An empty terrain receipt or a matching ray alone cannot certify provenance.
@@ -239,7 +244,7 @@ export function frontierContacts(
       Math.max(Math.abs(x - shift[0]), Math.abs(z - shift[1])) < extent;
     const nodes: TransformNode[] = [],
       bodies: PhysicsBody[] = [],
-      shapes: PhysicsShapeMesh[] = [],
+      shapes: Solid["shape"][] = [],
       owners = new Map<PhysicsBody, DurableId>();
     let retired = false,
       tick = 0,
@@ -253,7 +258,7 @@ export function frontierContacts(
         !scene.isDisposed &&
         scene.getPhysicsEngine() === physics &&
         physics.getBodies().length === bodies.length &&
-        bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i]);
+        bodies.every((b, i) => !b.isDisposed && b.shape === shapes[i] && shapes[i]?.live);
       return { frame, epoch: version, tick, owners, covered: valid ? coverage : undefined };
     };
     const dispose = () => {

@@ -182,10 +182,26 @@ export function enterSiteGround(plan: SitePlan, ground: SiteGround) {
   return undefined;
 }
 
+// PhysicsShapeMesh does not expose its internal disposal flag. Track the
+// public operation here, including disposal initiated by an embedding host.
+// A parked, unbound shape must not be rebound after the native handle dies.
+class SiteShape extends PhysicsShapeMesh {
+  private retired = false;
+  get live(): boolean {
+    return !this.retired;
+  }
+  override dispose(): void {
+    this.retired = true;
+    super.dispose();
+  }
+}
 /** @param scene - Right-handed Havok V2 owner. @param p - Checked solid face stream.
  * @returns An unbound reusable static contact shape. The transient Babylon upload
  * survives no longer than the synchronous native copy, including constructor failures. */
-export function bakeSiteShape(scene: Scene, p: SiteContactSource): PhysicsShapeMesh {
+export function bakeSiteShape(
+  scene: Scene,
+  p: SiteContactSource,
+): PhysicsShapeMesh & { readonly live: boolean } {
   const scratch = new Mesh("site contact upload", scene);
   try {
     scratch.isVisible = false;
@@ -194,7 +210,7 @@ export function bakeSiteShape(scene: Scene, p: SiteContactSource): PhysicsShapeM
     scratch.setVerticesData(VertexBuffer.PositionKind, p.positions, false, 3);
     scratch.setIndices(p.indices);
     scratch.computeWorldMatrix(true);
-    return new PhysicsShapeMesh(scratch, scene);
+    return new SiteShape(scratch, scene);
   } finally {
     scratch.dispose();
   }

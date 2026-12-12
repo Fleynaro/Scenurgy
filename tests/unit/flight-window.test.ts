@@ -222,3 +222,127 @@ it("retains a metric guard edge at a non-binary signed pitch without admitting t
     z + stride,
   ]);
 });
+
+it("bounds inactive pages by count and measured charge, never by claimed visual size", async () => {
+  for (const [delta, bytes, retained] of [
+    [2, 512 * 1024, 10], // 5 MiB, within both limits.
+    [4, 64, 0], // Twenty idle handles are too many even when tiny.
+    [1, 2 * 1024 * 1024, 0], // Five oversized handles are too heavy.
+  ] as const) {
+    const disposed = new Set<SurfaceCell>(),
+      visible = new Set<SurfaceCell>();
+    const stream = flightWindow<SurfaceCell>({
+      owner,
+      frame,
+      recipe,
+      cellBytes: 2 * 1024 * 1024,
+      current: () => true,
+      load: (cell) => Promise.resolve({ value: cell, bytes }),
+      dispose(cell) {
+        expect(disposed.has(cell)).toBe(false);
+        disposed.add(cell);
+        visible.delete(cell);
+      },
+      show(_centre, cells) {
+        for (const cell of cells) visible.add(cell);
+      },
+      turnaround: {
+        hide(cell) {
+          visible.delete(cell);
+        },
+        verify: (values) =>
+          Promise.resolve(values.every((v) => !disposed.has(v) && !visible.has(v))),
+      },
+    });
+    const origin = { x: 0, z: 0 };
+    expect(await stream.shift(origin)).toBe("Ready");
+    expect(await stream.shift({ x: delta, z: 0 })).toBe("Ready");
+    expect(visible.size).toBe(25);
+    expect(stream.stats()).toMatchObject({
+      parkedUnits: retained,
+      parkedBytes: retained * bytes,
+      units: 25 + retained,
+      visibleUnits: 25,
+      pendingUnits: 0,
+    });
+    expect(await stream.shift(origin)).toBe("Ready");
+    expect(stream.stats()).toMatchObject({
+      providerCalls: 25 + 10 * delta - retained,
+      resumed: retained,
+    });
+    await stream.close();
+    expect(disposed.size).toBe(stream.stats().providerCalls);
+    expect(visible.size).toBe(0);
+    expect(stream.stats()).toMatchObject({
+      units: 0,
+      leases: 0,
+      parkedUnits: 0,
+      chargedBytes: 0,
+      residentBytes: 0,
+    });
+  }
+});
+
+it.each(["close", "retire", "replace", "revoke"] as const)(
+  "cannot publish a late parked verification after %s",
+  async (action) => {
+    let current = true,
+      complete = () => {};
+    const barrier = new Promise<boolean>((resolve) => {
+      complete = () => {
+        resolve(true);
+      };
+    });
+    const seen: string[] = [],
+      released = new Set<SurfaceCell>();
+    const stream = flightWindow<SurfaceCell>({
+      owner,
+      frame,
+      recipe,
+      current: () => current,
+      load: (cell) => Promise.resolve({ value: cell, bytes: 80 }),
+      dispose: (cell) => {
+        released.add(cell);
+      },
+      admit(centre) {
+        seen.push(key(centre));
+        return true;
+      },
+      show() {},
+      turnaround: { hide() {}, verify: () => barrier },
+    });
+    const origin = { x: -127, z: 806 };
+    expect(await stream.shift(origin)).toBe("Ready");
+    expect(await stream.shift({ x: -125, z: 804 })).toBe("Ready");
+    expect(stream.stats()).toMatchObject({ parkedUnits: 16, leases: 2, units: 41 });
+    const blocked = stream.shift(origin);
+    expect(stream.stats()).toMatchObject({
+      parkedUnits: 0,
+      visibleUnits: 25,
+      pendingUnits: 16,
+      leases: 2,
+      units: 41,
+    });
+    const closing = action === "close" ? stream.close() : undefined;
+    if (action === "retire") stream.retire();
+    if (action === "revoke") current = false;
+    const replacement = action === "replace" ? stream.shift({ x: 993, z: 137 }) : undefined;
+    if (!closing)
+      expect(stream.stats()).toMatchObject({ pendingUnits: 16, units: 41, providerCalls: 41 });
+    complete();
+    expect(await blocked).toBe("Retired");
+    if (closing) await closing;
+    if (replacement) expect(await replacement).toBe("Ready");
+    expect(seen).toEqual(["-127:806", "-125:804", ...(action === "replace" ? ["993:137"] : [])]);
+    expect(stream.stats().peakChargedBytes).toBeLessThanOrEqual(51 * flightCellBytes);
+    await stream.close();
+    expect(stream.stats()).toMatchObject({
+      units: 0,
+      leases: 0,
+      parkedUnits: 0,
+      pendingUnits: 0,
+      chargedBytes: 0,
+    });
+    expect(stream.stats().providerCalls).toBe(released.size);
+  },
+);

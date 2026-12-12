@@ -81,6 +81,15 @@ export interface FlightSurface<T> {
   /** @param centre - Candidate signed origin. @param visible - Complete charged population.
    * @returns Whether synchronous physical handoff succeeded. Refusal leaves existing leases intact. */
   admit?(centre: SurfaceCell, visible: readonly T[]): boolean;
+  /** Optional one-step rewind, local to this exact World and this flight. A
+   * parked item is still charged and not disposed, but no longer observable. */
+  readonly turnaround?: {
+    /** @param value - Withdraw this item from drawing, inspection and picking immediately. */
+    hide(value: T): void;
+    /** @param values - Inactive items needed again. @returns Whether their bytes,
+     * host and prepared resources are still valid. Never replaces admission. */
+    verify(values: readonly T[]): Promise<boolean>;
+  };
   /** @returns False after World edits, close or supersession by another authority. */
   current(): boolean;
   /** @param cell - Stable spatial owner. @param signal - Individual lease fence.
@@ -95,6 +104,17 @@ export interface FlightSurface<T> {
   readonly observe?: NonNullable<DetailHost<T>["observe"]>;
 }
 
+// The common diagonal two-block reversal exposes 16 original cells. Do not
+// keep a whole disjoint frame, or a small number of disproportionately heavy
+// pages. These limits apply to measured charges *within* the existing budget.
+const rewindUnits = 16;
+const rewindBytes = 8 * 1024 * 1024;
+type Leased<T> = DetailLease<DetailResource<T>>;
+interface Display<T> {
+  readonly centre: SurfaceCell;
+  readonly lease: Leased<T>;
+  readonly entries: ReadonlyMap<DurableId, DetailResource<T>>;
+}
 /**
  * Two windows can overlap in any direction. Share their immutable resources via DetailResidency:
  * an axial step needs only five new tiles; a diagonal one needs nine. A single retired job that
@@ -109,16 +129,20 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     throw RangeError("Unsupported display block allowance");
   const slots = new Map<DurableId, { unit: DetailUnit; cell: SurfaceCell }>();
   const maxUnits = 2 * flightCellCount + 1;
-  const residency = new DetailResidency<T>(
+  // Retain the actual measured charge with each borrowed handle. The host
+  // cannot change the rewind size by supplying new metadata after display.
+  const residency = new DetailResidency<DetailResource<T>>(
     {
       lookup: (id) => slots.get(id)?.unit,
       load: (unit, signal) => {
         const entry = slots.get(unit.id);
         if (!entry || entry.unit.recipe !== unit.recipe) throw Error("Retired flight cell");
-        return surface.load(entry.cell, signal);
+        return surface
+          .load(entry.cell, signal)
+          .then(({ value, bytes }) => ({ value: { value, bytes }, bytes }));
       },
       dispose: ({ value }) => {
-        surface.dispose(value);
+        surface.dispose(value.value);
       },
       ...(surface.observe && { observe: surface.observe }),
     },
@@ -130,8 +154,12 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       maxBytes: maxUnits * cellBytes,
     },
   );
-  let active: DetailLease<T> | undefined;
-  let staged: DetailLease<T> | undefined;
+  let active: Display<T> | undefined;
+  let staged: Leased<T> | undefined;
+  let checking: Promise<boolean> | undefined;
+  let parked: { display: Display<T>; hidden: T[]; bytes: number } | undefined;
+  let turns = 0,
+    resumed = 0;
   let epoch = 0;
   let closed = false;
   // Reversing into the currently displayed window must cancel staged work too;
@@ -140,11 +168,44 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     ++epoch;
     staged?.release();
     staged = undefined;
+    parked?.display.lease.release();
+    parked = undefined;
+  }
+  // Keep the previous lease only when the inactive tail fits both caps.
+  // Overlapping handles are borrowed once, never hidden or charged twice.
+  function display(next: Display<T>): boolean {
+    const items = Array.from(next.entries.values(), (r) => r.value);
+    if (surface.admit && !surface.admit(next.centre, items)) return false;
+    const old = active;
+    if (old && surface.turnaround) {
+      const hidden: T[] = [];
+      let bytes = 0;
+      for (const [id, resource] of old.entries) {
+        if (next.entries.has(id)) continue;
+        surface.turnaround.hide(resource.value);
+        hidden.push(resource.value);
+        bytes += resource.bytes;
+      }
+      if (hidden.length && hidden.length <= rewindUnits && bytes < rewindBytes) {
+        parked = { display: old, hidden, bytes };
+      }
+    }
+    surface.show(next.centre, items);
+    active = next;
+    if (!parked) old?.lease.release();
+    return true;
+  }
+  function finish(lease: Leased<T>) {
+    if (staged === lease) staged = undefined;
+    if (active?.lease !== lease) lease.release();
   }
   /** @param target - Bounded signed centre. @returns Current handoff status. Invalid coverage,
    * worker refusal or cancellation leaves a previous window active until explicit close. */
   async function shift(target: SurfaceCell): Promise<"Ready" | "Failed" | "Retired"> {
-    if (closed || !surface.current()) return "Retired";
+    if (closed || !surface.current()) {
+      retire();
+      return "Retired";
+    }
     const centre = { x: target.x, z: target.z };
     const plan = planSurfaceDemand(
       { frame, min: { x: -limit, z: -limit }, maxExclusive: { x: limit, z: limit } },
@@ -153,9 +214,36 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       { maxInputs: 1, maxVisits: flightCellCount, maxCells: flightCellCount },
     );
     if (plan.kind !== "Planned" || plan.clippedHalo) return "Failed";
+    // Consume the exact prior footprint, or drop it before reserving even
+    // one incoming cell. At most two leases coexist, including verification.
+    const back = parked?.display.centre;
+    const previous = back && back.x === centre.x && back.z === centre.z ? parked : undefined;
+    if (previous) parked = undefined;
     retire();
     const ticket = epoch;
     const live = () => ticket === epoch && surface.current();
+    // A byte digest cannot be cancelled. Keep its lease charged until the
+    // reader settles; a superseding flight may invalidate, but not spend,
+    // that reservation before the old verification lets go.
+    if (checking) {
+      await checking;
+      if (!live()) return "Retired";
+    }
+    if (previous && surface.turnaround) {
+      const { lease } = previous.display;
+      try {
+        checking = surface.turnaround.verify(previous.hidden).catch(() => false);
+        const valid = await checking;
+        if (!live()) return "Retired";
+        if (!valid || !lease.isReady() || !display(previous.display)) return "Failed";
+        ++turns;
+        resumed += previous.hidden.length;
+        return "Ready";
+      } finally {
+        checking = undefined;
+        finish(lease);
+      }
+    }
     const entries = await Promise.all(
       plan.cells.map(async ({ x, z }) => {
         const id = parseDurableId(["flight", x, z].join(":"), "/flight/cell");
@@ -181,33 +269,42 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       const result = await lease.ready;
       if (!live()) return "Retired";
       if (result !== "Ready") return "Failed";
-      const next: T[] = [];
+      const next = new Map<DurableId, DetailResource<T>>();
       for (const { unit } of entries) {
-        const value = lease.read(unit);
-        if (value === undefined) return "Failed";
-        next.push(value);
+        const resource = lease.read(unit);
+        if (resource?.value === undefined) return "Failed";
+        next.set(unit.id, resource);
       }
-      if (surface.admit && !surface.admit(centre, next)) return "Failed";
-      surface.show(centre, next);
-      const old = active;
-      active = lease;
-      old?.release();
-      return "Ready";
+      return display({ centre, lease, entries: next }) ? "Ready" : "Failed";
     } finally {
-      if (staged === lease) staged = undefined;
-      if (active !== lease) lease.release();
+      finish(lease);
     }
   }
   return {
     shift,
     retire,
-    stats: () => residency.stats(),
+    stats: () => {
+      const stats = residency.stats(),
+        visibleUnits = active?.lease.units ?? 0,
+        parkedUnits = parked?.hidden.length ?? 0;
+      return {
+        ...stats,
+        visibleUnits,
+        parkedUnits,
+        // A retired non-cooperative provider stays charged here as well.
+        pendingUnits: stats.units - visibleUnits - parkedUnits,
+        parkedBytes: parked?.bytes ?? 0,
+        turns,
+        resumed,
+      };
+    },
     close: () => {
       closed = true;
       ++epoch;
       slots.clear();
-      active = staged = undefined;
-      return residency.close();
+      active = staged = parked = undefined;
+      const done = residency.close();
+      return checking ? Promise.all([done, checking]).then(() => {}) : done;
     },
   };
 }

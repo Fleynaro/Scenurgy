@@ -96,3 +96,30 @@ worker shutdown and refusal independently of the pack's numeric fixtures.
 The [handoff](frontier-contact.ts) seals each cooked block to the live, host-admitted field and its native scene. Overlapping windows may reuse that lease. Reopening the same serializable plan must obtain its own leases. A stale building cannot come back just because a new owner has the same seed and road addresses. A failed swap retires the prior query epoch and verifies the previous window again before restoring coverage.
 
 On the status element, `frontierResidents` is the complete declared count. `frontierPremises` counts installed structures in the active window only. `frontierDistricts` lists those actual owner IDs with a `measured` flag. A cooked owner on the outer rim is not labelled as a measured native hit until its bearing enters certified ray coverage. None of these fields publishes pending work. The [native receipt tests](../../../../tests/integration/settlement/site-regional-packet.test.ts) exercise same-street grant removal and explicit regrant on independent fresh and restored Worlds.
+
+### One verified return in signed flight
+
+Within the same G session the [display](frontier-range.ts) may keep the last
+footprint for an immediate reversal. This is the other one of the scheduler's
+two existing leases, **not** a history of visited blocks. Common cells stay
+visible. At most 16 displaced cells and strictly less than 8 MiB of their
+measured resource charges can stay parked. They leave the draw and pick map
+and have no bodies. Staging another destination, cancellation, an oversized
+tail, resetting G or leaving flight gives up that lease. A late verification
+cannot publish after its ticket or World is retired.
+
+A return rechecks the installation, complete signed source key, mesh ownership
+and per-page stream digests. The private native seal binds every live shape to
+this exact field, scene and engine. A new set of bodies still has to pass the
+ordinary physical probes. A changed byte or disposed shape must not reactivate.
+The [two-axis test](../../../../tests/integration/assets/site-turnaround.test.ts)
+uses a recovered World, transferred worker packets, real Babylon meshes and
+Havok. Fifteen displaced pages return without another worker call or upload,
+but the new contact ray must hit a **different body** with the same live shape.
+
+Status counters separate `frontierUnits` (active), `frontierParked` (inactive)
+and `frontierPending` (including retiring jobs). Their sum, `frontierChargedUnits`,
+is bounded by 51. `frontierParkedBytes` is a subset of `frontierBytes`, not
+extra allocation. These are source/resource accounting bounds, not an estimate
+of all driver or Wasm heap overhead. `frontierTurns` counts successful reversals
+and `frontierReused` counts the displaced blocks reactivated by those reversals.
