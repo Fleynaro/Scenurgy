@@ -4,6 +4,7 @@ import { SiteMesh, Stock, stockSeed, noise } from "../stream";
 import { routeDescent, type DescentDemand } from "./route";
 import { bore } from "./field";
 import { joinDescent } from "./join";
+import { rockApron } from "./apron";
 
 /** @param q - Trusted descent profile. @param s - Stock writer.
  * @param item - Actual accepted dry owner. @param width - Width metres.
@@ -31,13 +32,26 @@ export function buildDescent(
     !(width / item.width >= 1 && width / item.width <= 10)
   )
     throw Error("Insufficient dry decline");
-  buildCavern(s, item, width, depth, seed, detail, {
+  const step = width / item.width;
+  const apron =
+    q.throatMm === undefined
+      ? undefined
+      : rockApron(s, (width - step) / 2, (depth - step) / 2, q.throatMm / 1000, seed);
+  buildCavern(apron?.stock ?? s, item, width, depth, seed, detail, {
     neck: 1.5,
     vertical: -plan.high / 4.94,
     join(edge) {
-      joinDescent(plan, s, edge, bore(plan, seed, detail), noise(seed, 47, 511) * 6.28);
+      joinDescent(
+        plan,
+        s,
+        edge,
+        bore(plan, seed, detail),
+        noise(seed, 47, 511) * 6.28,
+        apron?.stock,
+      );
     },
   });
+  apron?.finish();
 }
 
 /** @param q - Authorised interior mechanics. @param item - Solved local

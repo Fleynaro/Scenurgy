@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import {
   materializeDescent,
@@ -16,6 +17,7 @@ import {
   cavernSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { preservedRamps } from "./descent-pressure";
+import { apertureSheets, foldedMantle, throatWidth } from "./descent-aperture";
 
 const compact: DescentDemand = { fallMm: 4050, gradePermille: 225, bank: "either" };
 const deep: DescentDemand = { fallMm: 4900, gradePermille: 195, bank: "west" };
@@ -60,6 +62,9 @@ function seam(g: SiteGeometry, z: number) {
 }
 
 it("selects bounded turns and proves separate actual shelves and both exact rings across the three levels", () => {
+  // ecb2b46, independently captured without the throat extension linked.
+  // Freeze original draw order, ownership and attributes as well as shape.
+  const hash = createHash("sha256");
   const signs = new Set<number>(),
     lengths = new Set<number>();
   let reopened = 0;
@@ -75,6 +80,11 @@ it("selects bounded turns and proves separate actual shelves and both exact ring
       const expected = new Set<string>();
       for (const detail of [8, 16, 32] as const) {
         const g = materializeDescent(q, item, step, seed, detail);
+        hash.update(JSON.stringify([g.bounds, g.owners, g.detail, g.coverage]));
+        for (const b of g.batches) {
+          hash.update(JSON.stringify([b.material, b.parts]));
+          for (const data of [b.positions, b.normals, b.indices, b.colors]) hash.update(data);
+        }
         const read = inspectDescent(item, g, q);
         reopened += preservedRamps(g, q.fallMm, seed, detail);
         if (read.kind !== "Measured") throw Error([seed, detail, read.reason, read.leg].join("/"));
@@ -121,6 +131,9 @@ it("selects bounded turns and proves separate actual shelves and both exact ring
   expect(signs.size).toBe(2);
   expect(lengths.size).toBe(3);
   expect(reopened).toBe(17);
+  expect(hash.digest("hex")).toBe(
+    "a6278c4f592130e6f0f0cc4faa0d8c58f5bab051c2e41fa7bb289758f31d13e5",
+  );
 }, 30000);
 
 /** @param g - Clean build. @param shift - Offset the entire sealed
@@ -216,3 +229,93 @@ it("pins the mechanical profile even when a grade change leaves the nominal foot
   expect(() => descentSitePack({ ...compact, gradePermille: 260 })).toThrow();
   expect(() => descentSitePack({ ...compact, fallMm: 3000 })).toThrow();
 });
+
+it("measures a constrained limestone eye opening, retains the old packet without that grant and refuses a closed neck", async () => {
+  const digests = [];
+  let baselineRays = 0;
+  for (const [base, step, throatMm, seeds] of [
+    [compact, 3, 5500, [95485182, 1015996319, 3400957021]],
+    [deep, 4, 4850, [95485182, 1015996319, 3400957021]],
+    [{ fallMm: 4450, gradePermille: 207, bank: "east" }, 2.5, 6250, [775021]],
+  ] as const) {
+    const q = { ...base, throatMm },
+      item = reserve(q, step);
+    const legacy = await installSiteProviders([descentSitePack(base)]);
+    const current = await installSiteProviders([descentSitePack(q)]);
+    digests.push(legacy.metadata.packPin("fold")?.digest);
+    expect(current.metadata.lock).not.toBe(legacy.metadata.lock);
+    for (const seed of seeds)
+      for (const detail of [8, 16, 32] as const) {
+        const g = materializeDescent(q, item, step, seed, detail);
+        const read = inspectDescent(item, g, q);
+        if (read.kind !== "Measured") throw Error([seed, detail, read.reason, read.leg].join("/"));
+        baselineRays += preservedRamps(g, q.fallMm, seed, detail);
+        expect(throatWidth(g)).toBeLessThanOrEqual(throatMm / 1000);
+        // With greedy local ears the same east survey left a 26 micrometre needle at 8.
+        // Retain a 20x margin independently from the 0.5 mm wire guard.
+        expect(apertureSheets(g)).toBeGreaterThan(0.01);
+        expect(g.batches).toHaveLength(2);
+        expect(g.batches.reduce((n, b) => n + b.indices.length / 3, 0)).toBeLessThan(35000);
+        const bytes = g.batches.reduce(
+          (sum, b) =>
+            sum +
+            b.positions.byteLength +
+            b.normals.byteLength +
+            b.indices.byteLength +
+            b.colors.byteLength,
+          0,
+        );
+        expect(bytes).toBeLessThan(detail === 32 ? 4500000 : 2600000);
+        for (const z of [-1.5, -3]) seam(g, z);
+      }
+    const wide = materializeDescent(base, item, step, seeds[0], 16);
+    expect(throatWidth(wide)).toBeGreaterThan(throatMm / 1000);
+    expect(inspectDescent(item, wide, q)).toEqual({ kind: "Refused", reason: "Aperture" });
+    const clear = materializeDescent(q, item, step, seeds[0], 16);
+    const folded = foldedMantle(clear);
+    expect(() => apertureSheets(folded)).toThrow("Folded mantle");
+    expect(inspectDescent(item, folded, q)).toEqual({ kind: "Refused", reason: "Rim" });
+    expect(inspectDescent(item, wedge(clear, 0), q)).toMatchObject({
+      kind: "Refused",
+      reason: "Passage",
+    });
+    expect(inspectDescent(item, wedge(clear, 1.7), q)).toEqual(inspectDescent(item, clear, q));
+  }
+  expect(digests).toEqual([
+    "2df072398061adb71fbee5f83ee86d465f3daada5cfec80828c13b5f987ecb07",
+    "e624cd466214561100f06e86c3d9eba4cecb81167dde51874af088b28953c8d4",
+    "3834d7bb67db25c79a8ee042a5bcfde5f0721f4b8cd5fc9b2308522c322abe1e",
+  ]);
+  expect(baselineRays).toBe(17);
+  for (const throatMm of [4599, 6501, 4850.1, Infinity])
+    expect(() => descentSitePack({ ...compact, throatMm })).toThrow();
+}, 30000);
+
+it("retains positive projected width and independent lateral hits at both authored endpoints", () => {
+  for (const [base, step, throatMm, seed] of [
+    [compact, 3, 4600, 2471309],
+    [deep, 4, 6500, 1314159],
+  ] as const) {
+    const q = { ...base, throatMm },
+      item = reserve(q, step);
+    let cost = 0;
+    for (const detail of [8, 16, 32] as const) {
+      const g = materializeDescent(q, item, step, seed, detail);
+      expect(inspectDescent(item, g, q)).toMatchObject({ kind: "Measured" });
+      expect(apertureSheets(g)).toBeGreaterThan(0.01);
+      expect(throatWidth(g)).toBeLessThanOrEqual(throatMm / 1000);
+      const bytes = g.batches.reduce(
+        (sum, b) =>
+          sum +
+          b.positions.byteLength +
+          b.normals.byteLength +
+          b.indices.byteLength +
+          b.colors.byteLength,
+        0,
+      );
+      expect(bytes).toBeGreaterThan(cost);
+      expect(bytes).toBeLessThan(detail === 32 ? 4500000 : 2600000);
+      cost = bytes;
+    }
+  }
+}, 15000);

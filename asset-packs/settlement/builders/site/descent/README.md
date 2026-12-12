@@ -140,3 +140,145 @@ plane calculated independently from the placement and station pitch,
 in both directions. It rejects predictions one tick early and one tick
 late using the very same four observed ray pairs. No controller, mesh,
 assigned start, stride, ownership map or clearance was adjusted.
+
+## A constrained throat, not a narrower survey
+
+To keep the exposed arch in proportion while retaining room for a turn,
+an installer can request, for example:
+
+```ts
+descentSitePack({ fallMm: 4900, gradePermille: 195, bank: "west", throatMm: 4850 })
+```
+
+The extra integer is a **maximum clear opening**, 4,600–6,500 mm,
+measured **0.75 m inside** the mouth, 1.10 m above the centre of the
+nominal floor. It does not specify the maximum width elsewhere along
+the cave, or instruct the actor to squeeze through a thinner obstacle.
+At that plane the reader casts separately toward each wall in owner
+space, using only the actual vault triangles. Both contacts must be
+finite, enclose the complete lateral walking allowance and together
+fit the grant. This version 1.1 service is opt-in. Omit the property
+for the exact previous 1.0 contract. The old 21-packet aggregate,
+including indices, ordering, attributes and semantic ranges, and the
+previous three installation pins are checked directly. Replacing the
+new grant with a nominally compatible old grade fails cold admission.
+
+[Apron](apron.ts) reshapes lateral rows **before** subdivision. Compress
+each shoulder around a varying rock bearing, keep the original terrain
+boundary, and let the narrowing die away before the crown rather than
+squeezing the whole hill. A facet cannot move a walking grade to a new
+level. The forward displacement follows a layered mineral phase and
+dies away at the sole and both joins. The contour at −3 m, continuing
+lower path, actor radius and grade limits do not change. Unit incident
+normals vote only on their own material. Sediment follows the continuous
+rock orientation, rather than jumping in colour at the floor/stone
+triangle classification threshold.
+
+The [section solver](sheet.ts) discards the old interior diagonals of
+the concave wall after transporting the rim. For every ordered interval
+of the new outline, it selects the split that maximises the **least**
+projected altitude over the whole triangulation. Any negative or
+degenerate subtriangle forbids that split. At most 32 points require
+4,960 split checks and 9 KiB of score/choice storage. A conforming
+centroid-and-midpoint refinement shares all exposed joints without
+subdividing an edge owned by the unchanged field collar.
+
+Independently of this choice, each final Float32 arch, mantle, approach
+and vestibule floor must give a simple projected boundary and strictly
+oriented triangles **over 0.5 mm** in minimum altitude. Directed
+interior edges cancel; with a simple perimeter and one sign, the
+coverage count at any interior point off the edges is exactly one. The
+[additional check](../../../../../tests/integration/settlement/descent-aperture.ts)
+instead sweeps bounding boxes, tests candidate pairs by separating axes
+and measures the neck by horizontal section intersection. Neither proof
+assumes the overhanging vault or two superposed underground levels are
+single-valued height fields.
+
+A first draft passed all 17 previously damaged grade stations but had
+backwards-facing arch or mantle facets on **15 of 21** representations.
+One approach was also folded. The 4.90 m slope, survey 3400957021,
+showed an apparent overhanging blade on the approach: at detail 16 it
+had three wrong-facing wall triangles and five inverted mantle
+triangles, and at 32 it had seventeen and eleven. Moving source rows
+before refinement cured the inversions, yet a greedy ear cut left a
+26 μm projected needle on the held-out east survey 775021 at detail 8.
+Both failures remain explicit controls. Do not fix these symptoms with
+double-sided rendering, fog, or a relaxed surface test.
+
+The earlier 21 controls now include three throat profiles: 5,500 mm
+on the 4.05 m descent, 4,850 mm on 4.90 m, and 6,250 mm on the east
+4.45 m descent (207 mm/m; 2.5 m station pitch). Also exercise independent
+endpoint layouts 4,600 mm (survey 2471309) and 6,500 mm (1314159).
+Across **27** representations the least actual projected height of
+these four ranges was **14.705 mm**. For 775021 at 8 it was
+**57.133 mm** after choosing cuts over the whole section. The two
+endpoint layouts measured about 2.85–2.89 m and 4.45–4.58 m respectively,
+not the literal maximum. Folding the mantle while keeping all shared
+vertices paired, widening beyond the measured aperture, blocking the
+sole, or removing the separating slab must fail. A closed obstruction
+away from the walking strip does not authorise a broad refusal.
+
+| Representation | Triangle range | Maximum packed draw arrays |
+| --- | ---: | ---: |
+| 8, far | 5,891–7,543 | 950,418 bytes |
+| 16, near | 12,953–16,481 | 2,076,606 bytes |
+| 32, inspection | 25,017–31,137 | 3,923,262 bytes |
+
+The sizes count the two batches' positions, normals, colours and indices,
+not metadata, native allocation, GPU residency or mobile performance.
+The two cold near walks retain the same observed outbound and return
+tick counts as their unmodified grades. The actor uses the cooked mesh,
+not the local rendering probe below.
+
+## Reading the profile at eye height
+
+Rebuild the envelopes of the two cold control owners in the isolated Site inspection
+frame with the above profile values, survey seeds **95485182** and
+**3400957021** respectively, owner `deep`, nine by thirteen stations,
+one level, dry approach, and style (period 0.21, richness 0.57, hue 92).
+These are isolated geometric probes, not a running World or two equivalent requests. Use
+`materializeSiteKarst` with `karst:Karst` at 8/16 for the older fork, and
+`materializeDescent` with `fold:Sink` at 8/16/32 for the descent. Require
+a successful readback before projecting the actual indexed batches.
+
+Camera positions and targets below are in the local, right-handed
+metre frame. Use a 640×360 canvas, vertical FOV 1.08 radians, near 5 cm,
+and a 1000 m far plane. Set the opaque clear colour to (0.7, 0.81, 0.91).
+Keep a +Y hemispheric light at 0.72, incoming direct vector
+(0.75, −0.8, 0.35) at 2.15, exposure unchanged. First inspect with
+white, nonmetallic PBR at 0.92 roughness. Then use the
+[Site earth and stone finishes](../../../../../apps/client/rendering/site/index.ts)
+at 0.91 roughness with environment intensity 0.5 and direct 1, one
+`FinishFrame`, `StoneDetail` and `SiteSurfaceDetail`. The second pass
+changes the finish, not geometry or light. Wait for scene readiness,
+render and read each view before disposing.
+
+- Three-quarter site: (−27, 19, 35) → (0, −2, 1).
+- In approach: (0, −0.31, 9) → (0, −2, −1.1).
+- Throat: (0, −2.68, −1.2) → (0, −3.18, −14).
+- Reverse to daylight: (0, −2.78, −4.65) → (0, −1.9, 1).
+- Descent only: on the first elbow look toward the next one.
+  At the lower end look back along the lower return. Offset both
+  eyes 0.22 m toward the assigned bank, at 1.49 / 1.48 m above
+  each measured stage.
+
+Repeat with the same two envelopes and their narrower profiles, and
+with the independent 13 × 17 station east survey (775021), across all
+three representations. The fixed, isolated Chromium/SwiftShader review
+used 104 images for the fork versus wide descent (four common cameras,
+two additional descent views) and 114 for the narrowed review: three
+profiles × two finishes × three levels × six angles, plus six matched
+re-renders of the wide 95485182 near control with Site finishes.
+Those six images matched their earlier PNGs byte for byte. The 114
+early, folded images are separate failure evidence, **not** controls
+for accepting an inverted surface.
+
+Looking through the passage no longer shows a broad, straight dark
+lintel across the exit. The previous upper blade on 3400957021 is absent.
+The roof-to-side transition is quieter on the return. The opening is
+still angular at distance and some long streaks remain on the approach
+walls. The exposed crest reads as a regular ridge, with flat gravel in
+places and a straight horizon across the edge of the isolated pad.
+This is an aperture and contact result, not a claim of finished natural
+appearance. The optical harness used isolated assembled owner packets,
+not a shipped menu, surrounding streamed views or handset measurements.

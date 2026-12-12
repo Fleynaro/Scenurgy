@@ -64,6 +64,7 @@ export function joinDescent(
   ring: Edge,
   g: VoidContour,
   phase: number,
+  apron?: Stock,
 ) {
   const position: SitePoint[] = [],
     shade: SitePoint[] = [];
@@ -79,10 +80,10 @@ export function joinDescent(
   if (!right || !left || right[0] < left[0] || Math.abs(right[1] - plane.high) > 0.00001)
     throw Error("Open collar");
   sweep([right, left], sole, (a, b, c) => {
-    s.face("lip:floor", "earth", 0x6f5b44, a, b, c);
+    (apron ?? s).face("lip:floor", "earth", 0x6f5b44, a, b, c);
   });
   sweep(ring, arch, (a, b, c) => {
-    s.face("lip:vault", "stone", 0x5e544a, a, c, b);
+    (apron ?? s).face("lip:vault", "stone", 0x5e544a, a, c, b);
   });
 
   /** @param i - Actual crossed lattice edge ID. @returns The required vertex. */
@@ -144,7 +145,7 @@ export function joinDescent(
   /** @param v - Owner-local metre point. @param earth - Actual wearing bed.
    * @returns One sRGB swatch per welded corner. Layer colour and inclusions
    * belong to rock space, not the grid, LOD, individual face or ordinal. */
-  const tint = (v: SitePoint, earth: boolean) => {
+  const tint = (v: SitePoint, earth: boolean, index: number) => {
     const [x, y, z] = v;
     const fold = 0.41 * Math.sin(0.69 * x + 0.25 * z + phase);
     const bed =
@@ -152,7 +153,14 @@ export function joinDescent(
       0.21 * Math.sin(0.7 * z + 2.2 * y + fold) +
       0.13 * Math.cos(0.81 * x - 1.66 * z + phase) +
       0.1 * Math.cos(7.6 * y + 0.7 * x + fold);
-    return earth ? mix(0x4c3c31, 0x93765a, bed) : mix(0x433e37, 0x8d7966, bed);
+    if (!apron) return earth ? mix(0x4c3c31, 0x93765a, bed) : mix(0x433e37, 0x8d7966, bed);
+    // A slope threshold classifies a triangle, not its pigment. Carry
+    // the same deposition across the toe at a welded corner even when
+    // adjacent faces have different support roles and material patches.
+    const up = shade[index]?.[1];
+    if (up === undefined) throw Error("Missing deposition normal");
+    const w = Math.min(1, Math.max(0, (up - 0.37) / 0.56));
+    return mix(mix(0x433e37, 0x8d7966, bed), mix(0x4c3c31, 0x93765a, bed), w * w * (3 - 2 * w));
   };
   for (const [slot, entries] of groups) {
     const earth = slot.endsWith(":floor");
@@ -170,7 +178,7 @@ export function joinDescent(
           if (!n) throw Error("Missing normal");
           return n;
         }),
-        pts.map((v) => tint(v, earth)),
+        ids.map((j) => tint(p(j), earth, j)),
       );
     }
   }

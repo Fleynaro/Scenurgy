@@ -10,11 +10,19 @@ import { routeDescent, type DescentDemand } from "../../builders/site/descent/ro
  * two different grades would happen to require the same minimum parcel.
  * An older karst/hollow service cannot silently become multi-level. */
 export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
-  const { fallMm, gradePermille, bank } = parameters;
-  const contract = Object.freeze({ fallMm, gradePermille, bank });
+  const { fallMm, gradePermille, bank, throatMm } = parameters;
+  const contract = Object.freeze({
+    fallMm,
+    gradePermille,
+    bank,
+    ...(throatMm === undefined ? {} : { throatMm }),
+  });
   // Tied sides have the same footprint and neither has placement priority.
   const shape = routeDescent(contract, 0);
-  const version = "1.0.0-" + [fallMm, gradePermille, bank].join(".");
+  const version =
+    throatMm === undefined
+      ? "1.0.0-" + [fallMm, gradePermille, bank].join(".")
+      : "1.1.0-" + [fallMm, gradePermille, bank, throatMm].join(".");
   return {
     namespace: "fold",
     version,
@@ -48,7 +56,12 @@ export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
         String(gradePermille) +
         " mm per metre. Bank relative to the entrance: " +
         bank +
-        ". Requires a dry approach; no ladder, shaft or water.",
+        ". Requires a dry approach; no ladder, shaft or water." +
+        (throatMm === undefined
+          ? ""
+          : " Maximum width 0.75 m inside the entrance at 1.1 m eye height: " +
+            String(throatMm) +
+            " mm."),
     },
     recipes: [
       {

@@ -5,6 +5,7 @@ import { passageClaims } from "../karst-claims";
 import type { SiteGeometry, SitePoint } from "../stream";
 import { routeDescent, type DescentDemand, type DescentRoute } from "./route";
 import { supported } from "./ribbon";
+import { openSheet } from "./sheet";
 
 const half = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
 const crown = sitePedestrian.height + sitePedestrian.skinMetres;
@@ -53,6 +54,7 @@ export type DescentReading =
         | "Seam"
         | "Claims"
         | "Rim"
+        | "Aperture"
         | "Rock"
         | "Grade"
         | "Overlap"
@@ -121,6 +123,25 @@ export function inspectDescent(item: SiteItem, g: SiteGeometry, q: DescentDemand
   const entry = at(0, 0, high + 1);
   if (!Number.isFinite(entry.floor) || entry.floor > high + 0.35)
     return { kind: "Refused", reason: "Rim" };
+  // Reuse the physical column reader with X as the height axis. Both
+  // hits must be on real inside walls. A broad arch inherited from a
+  // different grant, or a wall on only one side, cannot satisfy it.
+  if (q.throatMm !== undefined) {
+    for (const part of ["floor", "approach", "arch", "mantle"])
+      if (!openSheet(groups.get(part) ?? [], part === "arch"))
+        return { kind: "Refused", reason: "Rim" };
+    const level = 1.1 + (high + entry.floor) / 2;
+    const vault = groups.get("vault") ?? [];
+    const reach = (sign: number) => {
+      const rotate = ([x, y, z]: SitePoint): SitePoint => [z, x * sign, y];
+      const cut = vault.map(([a, b, c]): Triangle => [rotate(a), rotate(b), rotate(c)]);
+      return column(cut, -0.75, level, 0).ceiling;
+    };
+    const east = reach(1),
+      west = reach(-1);
+    if (!(east >= half && west >= half && east + west <= q.throatMm / 1000))
+      return { kind: "Refused", reason: "Aperture" };
+  }
   const route: SitePoint[] = [
     [0, 0, depth],
     [0, entry.floor, 0],

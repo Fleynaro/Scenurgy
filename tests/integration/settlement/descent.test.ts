@@ -60,6 +60,18 @@ it("descends through a folded rock field after cold replay and returns over the 
   for (const [seed, q, extra, steps] of [
     [50107, { fallMm: 4050, gradePermille: 225, bank: "either" }, { relief: 0 }, 1086],
     [
+      50107,
+      { fallMm: 4050, gradePermille: 225, bank: "either", throatMm: 5500 },
+      { relief: 0 },
+      1086,
+    ],
+    [
+      88031,
+      { fallMm: 4900, gradePermille: 195, bank: "west", throatMm: 4850 },
+      { cellSize: 4, relief: 6, items: [goal] },
+      1392,
+    ],
+    [
       88031,
       { fallMm: 4900, gradePermille: 195, bank: "west" },
       { cellSize: 4, relief: 6, items: [goal] },
@@ -76,6 +88,10 @@ it("descends through a folded rock field after cold replay and returns over the 
       karstSitePack,
     ]);
     expect(installed.metadata.lock).toBe(root.catalog);
+    if ("throatMm" in q) {
+      const wide = await kit({ fallMm: q.fallMm, gradePermille: q.gradePermille, bank: q.bank });
+      await expect(restoreSite(cold, undefined, wide)).rejects.toThrow();
+    }
     const { plan, request } = await restoreSite(cold, undefined, installed);
     const item = plan.placed.find((i) => i.id === goal.id);
     if (!item) throw Error("Missing network");

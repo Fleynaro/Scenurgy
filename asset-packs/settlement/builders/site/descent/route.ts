@@ -9,6 +9,9 @@ export interface DescentDemand {
   readonly gradePermille: number;
   /** Optional hard bank reservation relative to the installed entrance. */
   readonly bank: "west" | "east" | "either";
+  /** Optional maximum horizontal aperture (millimetres), 0.75 m inside
+   * the gate, 1.1 m above its centre line. Omission retains the wide rim. */
+  readonly throatMm?: number;
 }
 
 /** A dry single-turn helix tessellated along the actual slope breaks.
@@ -38,6 +41,10 @@ export function routeDescent(request: DescentDemand, seed: number): DescentRoute
     !Number.isInteger(gradePermille) ||
     gradePermille < 160 ||
     gradePermille > 245 ||
+    (request.throatMm !== undefined &&
+      (!Number.isInteger(request.throatMm) ||
+        request.throatMm < 4600 ||
+        request.throatMm > 6500)) ||
     !["west", "east", "either"].includes(bank) ||
     !Number.isSafeInteger(seed)
   )
