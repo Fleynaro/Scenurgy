@@ -30,10 +30,11 @@ export function column(triangles: readonly Triangle[], x: number, z: number, sta
 /** @param item - Resolved dry parcel and authorisation.
  * @param geometry - Actual indexed representation, with no build hints.
  * @param faceLimit - Independent ceiling for this permitted construction.
+ * @param lower - Lower extent of the actually installed offer in metres.
  * @returns Oriented manifold interior with the exact graded seam as its
  * only open boundary. This preflight is necessary but not sufficient for
  * headroom, connectivity, line of sight or physical traversal. */
-export function excavation(item: SiteItem, geometry: SiteGeometry, faceLimit: number) {
+export function excavation(item: SiteItem, geometry: SiteGeometry, faceLimit: number, lower = -5) {
   const step = geometry.coverage.cellSize;
   const width = ((item.width - 1) * step) / 2,
     depth = ((item.depth - 1) * step) / 2;
@@ -74,7 +75,7 @@ export function excavation(item: SiteItem, geometry: SiteGeometry, faceLimit: nu
           !a.every(Number.isFinite) ||
           Math.abs(a[0]) > width + 0.00002 ||
           Math.abs(a[2]) > depth + 0.00002 ||
-          a[1] < -5 ||
+          a[1] < lower ||
           a[1] > 5
         )
           return;

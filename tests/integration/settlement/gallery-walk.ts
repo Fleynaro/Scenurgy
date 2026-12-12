@@ -21,7 +21,7 @@ import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-
 export async function withGalleryGround(
   plan: SitePlan,
   mesh: SiteGeometry,
-  exercise: (ground: SiteGround, surfaces: SiteSurfaces) => number,
+  exercise: (ground: SiteGround, surfaces: SiteSurfaces, scene: Scene) => number,
 ): Promise<number> {
   const stop = new AbortController().signal;
   const surfaces = await readSiteSurfaces(mesh, plan, stop);
@@ -38,7 +38,7 @@ export async function withGalleryGround(
     const ground = await installSiteGround(scene, plan, surfaces, stop);
     if (!ground) throw Error("Missing native gallery support");
     try {
-      return exercise(ground, surfaces);
+      return exercise(ground, surfaces, scene);
     } finally {
       ground.dispose();
     }

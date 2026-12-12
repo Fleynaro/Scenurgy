@@ -196,6 +196,12 @@ stripes; a welded depth gradient and inverse-transpose normals removed them.
 The low mantle still has a coarse silhouette and the rock lacks fine surface
 texture. This is one blind gallery, not multi-room navigation or a phone result.
 
+## Layered dry descents
+
+A separate optional [folded route](descent/README.md) reaches another
+level under its own upper shelf. It reuses the same open graded collar,
+not a teleport, an overlay or a change to earlier single-level cuts.
+
 ## Branching dry cuts
 
 The [optional network supplier](../../specialists/site/karst.ts) needs at least

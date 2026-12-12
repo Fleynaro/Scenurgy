@@ -15,7 +15,7 @@ const crown = sitePedestrian.height + sitePedestrian.skinMetres;
  * @param bound - Signed clipping plane. @param positive - Keep the positive half.
  * @returns The part not yet excluded from the clearance prism. Triangles
  * with no individual corner inside can still cross a complete walking route. */
-function clip(
+export function clip(
   points: readonly SitePoint[],
   axis: 0 | 1 | 2,
   bound: number,
@@ -42,7 +42,7 @@ function clip(
  * @returns Whether the directed player-height prism is empty. The floor
  * allowance covers 1.7 cm of cross-fall across a transverse turn and
  * Float32 acquisition, not a licence to step over an unmeasured obstruction. */
-function clear(faces: readonly Triangle[], a: SitePoint, b: SitePoint): boolean {
+export function clear(faces: readonly Triangle[], a: SitePoint, b: SitePoint): boolean {
   const dx = b[0] - a[0],
     dz = b[2] - a[2],
     span = Math.hypot(dx, dz);

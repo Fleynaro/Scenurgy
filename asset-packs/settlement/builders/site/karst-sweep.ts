@@ -21,7 +21,11 @@ function vertex(edge: Edge, i: number): SitePoint {
  * of roof and floor samples. A normalised zipper consumes every edge once,
  * never adding T-junctions to the reused aperture.
  * @param a - Front profile. @param b - Next station. @param emit - One oriented triangle. */
-function sweep(a: Edge, b: Edge, emit: (p: SitePoint, q: SitePoint, r: SitePoint) => void): void {
+export function sweep(
+  a: Edge,
+  b: Edge,
+  emit: (p: SitePoint, q: SitePoint, r: SitePoint) => void,
+): void {
   let i = 0,
     j = 0;
   while (i < a.length - 1 || j < b.length - 1) {

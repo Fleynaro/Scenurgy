@@ -154,6 +154,13 @@ or automatic capability broadening applies to a restored installation.
 For supported grades, topology, limits and proof see
 [branching dry cuts](../../builders/site/README.md#branching-dry-cuts).
 
+For a **vertical** connection instead, an installation can provide
+[`descentSitePack({ fallMm: 4050, gradePermille: 225, bank: "either" })`](descent.ts)
+and the director can request `{ id: "deep", form: "fold:LowerGallery" }`.
+Changing the mechanical profile changes the pin. This authorises a
+separate [dry, stacked walk](../../builders/site/descent/README.md), not
+a multi-room dungeon or a new capability of a saved single-level owner.
+
 ## Optional connected field
 
 [habitatSitePack](habitat.ts) registers a `habitat:basin` provider of the

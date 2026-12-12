@@ -8,6 +8,7 @@ export {
   packedVenueSitePack,
   cavernSitePack,
   karstSitePack,
+  descentSitePack,
   installSiteProviders,
   siteAuthority,
   siteContext,
