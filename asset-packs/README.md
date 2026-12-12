@@ -37,3 +37,5 @@ The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable 
 The [Animations pack](animations/README.md) owns procedural movement. Its examples use the Asset Browser and the current actor rig. A motion provider can be installed independently of any specific geometry builder.
 
 - [Animals](animals/README.md): procedural skinned anatomy, local clothing and rigged Gallery studies.
+
+- [Indoor props](indoor-props/README.md): reusable, editable household objects with item-level geometry and render evidence.
