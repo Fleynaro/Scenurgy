@@ -334,6 +334,7 @@ export async function restoreCirculation(
       ...p,
       offer: { ...p.offer, role: displayRole(identity(p.offer)) },
     })),
+    ...(inventory.transfers.length && { transfers: inventory.transfers }),
     terrain: survey.access.tile,
     water: survey.access.waters.map((w) => w.mesh),
     edges: inventory.edges.map((e) => ({

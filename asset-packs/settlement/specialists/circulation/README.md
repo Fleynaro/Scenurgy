@@ -60,3 +60,50 @@ design. Two mutually consistent output streams carrying a foreign source pin
 are still rejected. The [registered cut tests](../../../../tests/integration/generation/circulation-cut.test.ts)
 exercise one grant, an actual stock paving seam, different dimensions, exact cold
 reconstruction, a capped boundary on each stream and unauthorized survey claims.
+
+### A level change before the next run
+
+[`upperWalkProvider(namespace, centreMm)`](upper-walk.ts) offers a shelter
+with the west entrance, an open stairwell and an independently addressed
+upper outlet. The offset is relative to the **building**, not the stair.
+The release keeps this architecture and the subtractive technique outside
+the default policy. To admit both to the same writer, install their portable
+artifacts as separate suppliers, for example:
+
+```ts
+const base = await installedCirculation();
+const hall = upperWalkProvider("builders", 2500);
+const rock = rockWalkProvider("stonework", 3000);
+const edition = await installCirculation(undefined, [
+  await prepareCirculationSupplier("builders", "1.0.0", base.pin, [hall]),
+  await prepareCirculationSupplier("stonework", "1.0.0", base.pin, [rock]),
+]);
+```
+
+Use `edition.metadata.lock` for the journal and register
+`circulationCapability(edition)`. A normal command can ask for `upperAccess`
+on an abstract shelter, a `continues` connection from a pavement and a
+`continues` connection to a `stonework:CoveredRun`. No declared flight or
+role naming convention is needed. The entrance and ascent can instead
+already exist. A chart label, successful provider selection, or two aligned
+mouths alone do not prove this composite route.
+
+[Transfer dependencies](transfers.ts) are keyed by durable occupied ports.
+An active elevated departure needs a real flight in its own enclosure. The
+planner can reject a missing dependency before any placement. The winning
+placement, the independent publication check and recovery must all verify
+the ground approach when present, the staircase and the complete intervening
+upper floor. The new transverse and longitudinal sweeps start exactly at the
+previously certified landing. Both include the entire turn square, re-read
+all connected contributors and demand shell-owned support on both streams.
+The outward joint uses the real displaced doorway and the destination's
+independently measured arrival. `restoreCirculation` returns transient
+`transfers` with poses and durable owners only for active transfers. They are
+never journal shortcuts.
+
+The [compound tests](../../../../tests/integration/generation/circulation-transfer.test.ts)
+cover two different signed offsets and held-out seeds, cold stream digests,
+replay receipts, a retained three-owner assembly extended at a later
+revision, a competing claimant, missing stair, incorrect ledge elevation
+and a foreign blocker through either upper leg on either stream. This is
+static evidence for the finite terrace, not a general cave or stair solver.

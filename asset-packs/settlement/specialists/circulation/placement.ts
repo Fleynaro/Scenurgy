@@ -7,6 +7,8 @@ import { identity } from "./binding";
 import { neighbors, overlap, type MeasuredInventory } from "./inventory";
 import { joinPorts, measuredJoin } from "./joins";
 import { refusals, type Demand, type Edge, type Offer, type Plan } from "./demand";
+import { activeExits, measureLevelTransfers } from "./transfers";
+import { fitsUpper } from "./upper-walk";
 import { fitsCut } from "./rock-walk";
 import { measuredPortOffset } from "./parts";
 import type { PartPose, PartReadback, PlanarPort } from "./parts";
@@ -145,6 +147,12 @@ export function fits(
   )
     return false;
   const run = p.run;
+  const upper = offer.link.upperExitOffsetMm;
+  if (
+    upper !== p.upperExitOffsetMm ||
+    (upper !== undefined && !fitsUpper(p, at, upper, survey, signal))
+  )
+    return false;
   if (offer.link.terrainRiseMm !== undefined) {
     // A cut is not pavement. Recover the trusted terrain grant afresh and
     // decode its full closed boundary; do not accept an offered profile.
@@ -391,6 +399,12 @@ export function placeConstruction(
   )
     return { kind: "Unknown", reason: "BudgetExceeded", attempts: 0, backtracks: 0 } as const;
   const owners = new Map(rows.map((r) => [r.role, identity(r)]));
+  const outlets = new Set(
+    [...inventory.parts.map((p) => p.offer), ...rows]
+      .filter((o) => o.link.upperExitOffsetMm !== undefined)
+      .map(identity),
+  );
+  const topology = [...inventory.edges];
   // Port capacity survives between commands. A repeated observation of the same edge
   // spends no new capacity; a competing owner must obtain a different free port.
   for (const requested of plan.edges) {
@@ -399,6 +413,7 @@ export function placeConstruction(
       [a, b] = joinPorts[requested.kind];
     if (!from || !to)
       return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
+    if (outlets.size) topology.push({ from, to, relation: requested.kind });
     const ports = new Set([from + "/" + a, to + "/" + b]);
     if (
       inventory.edges.some((e) => {
@@ -409,6 +424,11 @@ export function placeConstruction(
     )
       return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
   }
+  // Missing flight ownership is independent of translation. Reject it
+  // once, before trying the bounded coordinate domain.
+  const active = activeExits(outlets, topology);
+  if (!active)
+    return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
   const components = groups(plan, rows);
   if (!components)
     return { kind: "Unknown", reason: "RejectedAssignment", attempts: 0, backtracks: 0 } as const;
@@ -458,6 +478,14 @@ export function placeConstruction(
         placed.length = old;
       };
     },
-    finish: () => [...placed],
+    finish() {
+      if (active.length) {
+        const physical = new Map(
+          [...inventory.parts, ...placed].map((p) => [identity(p.offer), p.physical]),
+        );
+        if (!measureLevelTransfers(active, physical, signal)) return;
+      }
+      return [...placed];
+    },
   });
 }

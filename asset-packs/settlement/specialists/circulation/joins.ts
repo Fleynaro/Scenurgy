@@ -1,4 +1,5 @@
 import { verifyWalkJoint } from "@scenurgy/generation/routes/joint";
+import { upperDeparture } from "./upper-walk";
 import { remeasureRockWalk } from "./rock-walk";
 import { verifyInteriorAscent } from "./storey-route";
 import type { PartReadback, Port } from "./parts";
@@ -17,12 +18,11 @@ export const walker = Object.freeze({ width: 700, height: 1800, reach: 500 });
 /** Check both visible and native surfaces on either side of the joint. A matching endpoint
  * plus a bounding box cannot prove an unobstructed aperture, nor can a whole route borrow
  * the floor of a different part. All face operations use exact 0.5 mm frame-local ticks.
- * @param from - Measured source run. @param to - Destination run or measured shelter opening.
+ * @param from - Measured source run or upper outlet. @param to - Destination run or measured shelter opening.
  * @param signal - Cancellation between bounded face streams. */
 function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): boolean {
   const run = from.run;
-  if (!run || run.cut || from.mesh?.frame !== from.frame || to.mesh?.frame !== to.frame)
-    return false;
+  if (run?.cut || from.mesh?.frame !== from.frame || to.mesh?.frame !== to.frame) return false;
   // A blind excavation has an arrival only. A convincing open lip must
   // not hide a rock cap, missing floor or daylight farther into the strip.
   if (to.run?.cut && !remeasureRockWalk(to, signal)) return false;
@@ -34,7 +34,10 @@ function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): b
         to.aperture.reach >= walker.reach
       ? { x: to.pose.westMm, z: to.pose.centerZmm, width: to.aperture.width }
       : undefined;
-  if (!inlet) return false;
+  const upper = run ? undefined : upperDeparture(from, [], signal);
+  const at = run ? ([run.end, from.floor, run.z] as const) : upper?.mouth.at;
+  const width = run?.width ?? upper?.mouth.widthMm;
+  if (!inlet || !at || width === undefined) return false;
   return (
     verifyWalkJoint(
       {
@@ -42,8 +45,8 @@ function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): b
         frame: from.frame,
         axis: "x",
         direction: 1,
-        at: [run.end, from.floor, run.z],
-        widthMm: run.width,
+        at,
+        widthMm: width,
       },
       {
         ...to.mesh,

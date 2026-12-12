@@ -9,3 +9,4 @@ export {
 export type { CirculationInstallation } from "./catalog";
 
 export { prepareCirculationSupplier, type CirculationSupplier } from "./suppliers";
+export type { LevelTransfer } from "./transfers";

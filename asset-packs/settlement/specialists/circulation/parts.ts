@@ -62,6 +62,9 @@ export interface PartReadback {
   readonly mesh?: ContactRenderLayers & { readonly frame: DurableId };
   readonly aperture?: { readonly width: number; readonly height: number; readonly reach: number };
   readonly pose?: HallShellRequest;
+  /** Signed transverse offset of a measured east upper opening. Its centre
+   * and the whole connection to the upper landing are independently read. */
+  readonly upperExitOffsetMm?: number;
   readonly run?: {
     readonly proof?: AccessProof;
     /** A level path carved through a registered solid, not a span on discrete bearings.
@@ -94,6 +97,9 @@ export interface PartProvider {
   /** A subtractive run sits on a dry surveyed ledge. Its increase above the
    * usual paved finish, in mm, is sealed independently of its nominal ports. */
   readonly terrainRiseMm?: number;
+  /** The presence of an upper departure requires the host's upper walk
+   * check in addition to the portable planar offset used during search. */
+  readonly upperExitOffsetMm?: number;
   readonly ports: (size: PartSize) => Ports;
   /** Conservative lower bound on horizontal extent, used only to skip out-of-scope proposals. */
   readonly envelope: (at: PartPose, size: PartSize) => ProtectedRect;

@@ -7,6 +7,7 @@ import type { CirculationInstallation } from "./catalog";
 import { circulationScope } from "./catalog";
 import { bindPart, identity } from "./binding";
 import { refusals, type Offer } from "./demand";
+import { activeExits, measureLevelTransfers, type LevelTransfer } from "./transfers";
 import { joinPorts, measuredJoin, type Join } from "./joins";
 import { fits, type Placed } from "./placement";
 import { readStored, type StoredPart } from "./record";
@@ -24,6 +25,7 @@ export interface Inventory {
   readonly edges: readonly RelationRecord[];
 }
 export interface MeasuredInventory {
+  readonly transfers?: readonly LevelTransfer[];
   readonly parts: readonly Placed[];
   readonly obstacles: readonly ProtectedRect[];
   readonly edges: readonly RelationRecord[];
@@ -186,7 +188,18 @@ export async function measureInventory(
       claimed.add(key);
     }
   }
-  return { parts, edges: inventory.edges, obstacles: inventory.obstacles };
+  const outlets = new Set(
+    parts.filter((p) => p.offer.link.upperExitOffsetMm !== undefined).map((p) => identity(p.offer)),
+  );
+  const active = activeExits(outlets, inventory.edges);
+  if (!active) return;
+  const transfers = measureLevelTransfers(
+    active,
+    new Map(parts.map((p) => [identity(p.offer), p.physical])),
+    signal,
+  );
+  if (!transfers) return;
+  return { parts, edges: inventory.edges, obstacles: inventory.obstacles, transfers };
 }
 /** Viewer keys are no longer request locals after several independent authors have used
  * the same name. Each construction owner has one unique, bounded local suffix. */
