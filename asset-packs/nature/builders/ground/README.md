@@ -2,6 +2,16 @@
 
 [Nature geometry](../README.md) · [SDK](../../../../packages/asset-sdk/geometry.ts) · [Optical tests](../../../../tests/integration/nature/ground-stock.test.ts)
 
+![The four original ground models at their reference level](stock.jpg)
+
+Left to right: tuft, sedge, heath, outcrop. This compatibility sheet shows **existing v1**
+stock without terrain; the normally buried crown is visible. For each entry in
+`coverForms`, pass `coverGeometry(form, 0)` from
+`@scenurgy/nature-pack/landscape` to the [Gallery viewer](../../../../apps/client/gallery/rendering/README.md)
+as one white rough dielectric draw (roughness 0.9), using its positions, normals, colours
+and indices. Captured with `createViewer` at 500², perspective, Day, no grid, Chromium/SwiftShader;
+centred crops, independent framing, not a shared physical scale.
+
 [Preparation](stock.ts) pins the instance-independent stock, not a player or
 location. Its single root at (0,0,0) in metres sits at the surface attachment
 point with Y up. The 0.66 m horizontal bound includes every bent tip; the

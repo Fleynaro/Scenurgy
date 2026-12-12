@@ -2,6 +2,10 @@
 
 [Parent tree builders](../README.md) · [Nature](../../../README.md) · [SDK](../../../../../packages/asset-sdk/README.md)
 
+![Branching oak with full near crown, woody scaffold and buttress roots](branching-tree.jpg)
+
+Gallery `/models.html?model=nature%2Fbranching-tree`, first preset, perspective, Day light, grid off. Chromium/SwiftShader **Save PNG**, centre crop to JPEG (8,620 triangles).
+
 This is a new, opt-in stock grammar. It does **not** reinterpret a saved
 `nature:woody-stock/v1` tree, old evergreen settings, or accepted terrain facts.
 The invariant is that a specimen's editable numbers are sufficient to reproduce

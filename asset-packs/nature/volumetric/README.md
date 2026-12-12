@@ -2,6 +2,10 @@
 
 [Nature pack](../README.md) · [Spatial layout](../../../docs/SPATIAL_LAYOUT_PLAN.md) · [T09 / G09](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#8-verification-fixtures-and-oracles)
 
+![Exterior of the terraced subtraction example](subtractive-volume.jpg)
+
+Gallery `/models.html?model=nature%2Fsubtractive-volume`, first preset, perspective, Day light, grid off. Chromium/SwiftShader **Save PNG**, centre crop to JPEG (1,856 triangles). This view shows the outside, not evidence of tunnel clearance.
+
 This is **geometry**, not a semantic rule, path planner, scene-specific builder, or prefab cave. One owner composes the exterior substrate and interior voids into one solid. Removing material from a cliff therefore removes its actual render and contact surfaces. Changing a named location or a set of authored constraints does not require a new algorithm. Nothing here authorizes edits, chooses a habitat, mutates the World, or declares G09 complete.
 
 ## Contract

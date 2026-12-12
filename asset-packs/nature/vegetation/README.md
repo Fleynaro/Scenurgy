@@ -2,6 +2,10 @@
 
 [Nature pack](../README.md) · [Forest contract](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#forests-authored-objects-and-independent-output-checks) · [Sparse grid](../../../packages/contracts/spatial/surface-grid.ts)
 
+![Individually placed evergreen prototypes on relief](vegetation-scatter.jpg)
+
+Gallery `/models.html?model=nature%2Fvegetation-scatter`, first preset, perspective, Day light, grid off. Chromium/SwiftShader **Save PNG**, centre crop to JPEG (1,064 triangles). This is the intentionally coarse placement study; it does not use the [branching tree](../builders/tree/growth/README.md).
+
 [VegetationDistribution](distribution.ts) is a pure worker-local proposal kernel. Prepare a [recipe](contract.ts) with the stored seed, coordinate frame, distribution feature key, integer-mm trunk radius range, minimum centre spacing and maximum centre slope (rise/run in parts per thousand). Pass a **finalized**, immutable ground projection to `distribute(owner, ground)`. That projection supplies 0–64 attempts per source cell, supported centre height in mm and slope, and explicit eligibility for the entire closed trunk disc (water, reserved footprints, road clearance). An unavailable read raises `VegetationContextMissing` with its address: an unloaded adjacent chunk is **not** dry or empty. The supplied SHA-256 pin must cover even negative spatial reads; this kernel cannot certify an untrusted adapter or a stale World revision.
 
 The candidate stream is the first four big-endian bytes of Scenurgy's seed digest with version `nature:vegetation-scatter/v1`, purpose `candidate`, candidate `surface-grid`. Fold the signed int32 X, signed int32 Z and zero-based ordinal, in order, each by XOR then Murmur3 finalizer. Finalize that word XOR lane 0, 1, 2, 3 for priority, X, Z and radius respectively. X/Z are whole metres indexed in the half-open 64 m tile; radius is inclusive integer mm. Scale each unsigned draw as `floor((u/2^32) × count)`. SHA-256 of the version/grid/frame/feature addresses the distribution; signed owner and ordinal address the site. Never use the 32-bit priority as an ID.

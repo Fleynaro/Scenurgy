@@ -2,6 +2,14 @@
 
 [Nature pack](../README.md) · [Stage 1 relief and watersheds](../../../docs/STAGE_1_WORLD_GENERATOR_PLAN.md#relief-watersheds-and-surface-composition)
 
+![Blue lake inside its surveyed bank](lake-surface.jpg)
+
+Gallery `/models.html?model=nature%2Flake-surface`, first preset, perspective, Day light, grid off. Chromium/SwiftShader **Save PNG**, centre crop to JPEG (3,198 triangles).
+
+![Straight reach and adjacent dry ground](river-reach.jpg)
+
+Gallery `/models.html?model=nature%2Friver-reach`, first preset, perspective, Day light, grid off. Chromium/SwiftShader **Save PNG**, centre crop to JPEG (828 triangles).
+
 [DrainageField.plan](drainage.ts) consumes a pinned read-only surface (including the [relief sampler](../terrain/README.md)), an explicitly bounded whole-metre XZ sample lattice in its frame, and named boundary outlets. Unlisted edges are not outlets. A `frontier` is a declared continuation, not proof that water eventually reaches an ocean. A `terminal` is an allowed local sink. Missing coverage or the absence of a declared outlet returns `Unknown`. Invalid shapes or elevations are contract failures; capacity refusals never publish a partial result.
 
 Each D4 route minimizes the maximum encountered terrain height, in signed integer millimetres. The [heap](heap.ts) orders by spill and then row-major index. Parent links point to an earlier removal even on flat terrain, and reverse removal order computes contributing node counts without recursion. Counts are not physical discharge. Integer spill is a coarse routing head, not a claim that every path descends along the original dry mesh. Resolution and outlet selection limit the evidence to this local window.
