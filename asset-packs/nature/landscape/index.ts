@@ -16,3 +16,8 @@ export { canopyGeometry, treeSpecies, stockRadius } from "../builders/tree/canop
 export type { TreeSpecies, TreeDetail } from "../builders/tree/canopy-form";
 export { prepareCanopy, canopyVersion, growthAt } from "../builders/tree/canopy";
 export { bindCanopy } from "../builders/tree/canopy-bind";
+export { coverForms } from "../builders/ground/parts";
+export type { CoverForm, CoverLevel } from "../builders/ground/parts";
+export { coverRadius, coverGeometry } from "../builders/ground/geometry";
+export { coverVersion, prepareCover } from "../builders/ground/stock";
+export { bindCover } from "../builders/ground/bind";
