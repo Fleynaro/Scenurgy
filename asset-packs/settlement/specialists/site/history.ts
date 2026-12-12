@@ -34,7 +34,7 @@ import { checkSiteDecisions, type SiteDecision } from "./decisions";
 import { inspectSite } from "./inspection";
 import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
-import { installedSite, siteFrame } from "./catalog";
+import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ProjectionFault } from "./survey";
 
@@ -578,6 +578,18 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");
+  // Historical catalogs cannot acquire the meaning of a new predicate from forged
+  // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
+  for (const feature of data.request.features ?? []) {
+    if (!feature.allowedCells) continue;
+    const op =
+      feature.kind !== "river"
+        ? "district:contains"
+        : feature.crossing
+          ? "district:cross"
+          : "district:through";
+    metadata.resolve(op, "operation", siteContext, "/site/features");
+  }
   const decisions = new Map(data.decisions.map((d) => [d.id, d]));
   for (const item of data.request.items) {
     parseLocalId(item.id, "");

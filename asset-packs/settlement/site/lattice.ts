@@ -182,6 +182,19 @@ function validSelections(r: SiteRequest, ids: ReadonlySet<string>) {
       !siteFeatureKinds.includes(f.kind)
     )
       return false;
+    // The worker and save decoder can deliver structurally typed but untrusted wire data.
+    const marker: unknown = f.crossing;
+    if (marker !== undefined && (marker !== true || f.kind !== "river" || !f.allowedCells))
+      return false;
+    if (f.allowedCells !== undefined) {
+      const cells = f.allowedCells;
+      if (!list(cells) || !cells.length || cells.length > r.size * r.size) return false;
+      let previous = -1;
+      for (const i of cells) {
+        if (!Number.isInteger(i) || i <= previous || i >= r.size * r.size) return false;
+        previous = i;
+      }
+    }
     if (
       f.area !== undefined &&
       (f.kind === "river" ||

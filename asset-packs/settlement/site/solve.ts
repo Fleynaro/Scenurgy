@@ -391,7 +391,19 @@ function assign(
         }
       }
     }
-    if (!routeSite(r, tiles, paint, occupied, locks.slice(), ports, budget, observation?.plan))
+    if (
+      !routeSite(
+        r,
+        tiles,
+        paint,
+        occupied,
+        locks.slice(),
+        ports,
+        budget,
+        observation?.plan,
+        terrain.rivers,
+      )
+    )
       return;
     const plan = {
       size,

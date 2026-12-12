@@ -78,7 +78,7 @@ export interface SiteRequest {
   readonly lakes: number;
   readonly samples: readonly SiteSample[];
   /** Named rivers/lakes own the leading entries in their respective measured arrays. */
-  readonly features?: readonly SiteFeature[];
+  readonly features?: readonly SurveyFeature[];
   readonly featureLinks?: readonly (FeatureConstraint & { readonly role: string })[];
   readonly populations?: readonly SitePopulation[];
   /** Upper bounds include incidental offers and inferred service roles. */
@@ -158,6 +158,13 @@ export interface SiteFeature {
   readonly area?: number;
   /** Optional upper bound on distance to another named coverage. */
   readonly near?: { readonly feature: string; readonly distance: number };
+}
+/** Metric polygons intersect before search, leaving one compact row-major mask. */
+export interface SurveyFeature extends SiteFeature {
+  /** All occupied cells of patches/basins, or at least one station of a through-river. */
+  readonly allowedCells?: readonly number[];
+  /** Require a dry-to-dry crossing wholly within the mask, not just a path near water. */
+  readonly crossing?: true;
 }
 export interface FeatureConstraint {
   readonly feature: string;

@@ -329,8 +329,33 @@ export function makeTerrain(
   const rivers: Cell[][] = [],
     lakes: Cell[][] = [];
   for (let k = 0; k < r.rivers; k++) {
-    const name = r.features?.filter((f) => f.kind === "river")[k]?.id;
-    const anchors = contactAnchors(r, name, trial, (i) => !dry[i] && !streams[i], budget);
+    const river = r.features?.filter((f) => f.kind === "river")[k];
+    const anchors = contactAnchors(r, river?.id, trial, (i) => !dry[i] && !streams[i], budget);
+    if (river?.allowedCells) {
+      const scope = new Set(river.allowedCells);
+      budget.spend(scope.size);
+      // Guide the actual routed stream, rather than painting disconnected blue cells.
+      // A span needs room on both sides. Do not force a particular bank height or seat
+      // here; grade and bearing checks still belong to the reversible road search.
+      const candidates = river.allowedCells.filter((i) => {
+        if (dry[i] || streams[i]) return false;
+        if (!river.crossing) return true;
+        const p = paint[i];
+        if (p?.exclude || p?.road === 0) return false;
+        const [x, z] = cell(i, size);
+        return (
+          (scope.has(address(x - 1, z, size)) && scope.has(address(x + 1, z, size))) ||
+          (scope.has(address(x, z - 1, size)) && scope.has(address(x, z + 1, size)))
+        );
+      });
+      if (!candidates.length) return;
+      if (!anchors.some((i) => scope.has(i))) {
+        const pick =
+          candidates[Math.floor(noise(seed ^ Math.imul(k + 1, 0x9751)) * candidates.length)];
+        if (pick === undefined) return;
+        anchors.push(pick);
+      }
+    }
     const path = channel(size, seed, k, r.rivers, dry, streams, anchors, budget);
     if (!path) return;
     path.forEach((i) => {
@@ -347,21 +372,22 @@ export function makeTerrain(
       Math.floor(count * 0.24),
       Math.max(5, Math.round(count * (0.035 + noise(seed + k) * 0.026)), waterStockArea * 2),
     );
+    const lake = r.features?.filter((f) => f.kind === "lake")[k];
+    let forbidden = dry;
+    if (lake?.allowedCells) {
+      budget.spend(count);
+      forbidden = new Uint8Array(count).fill(1);
+      for (const i of lake.allowedCells) forbidden[i] = dry[i] ?? 1;
+    }
     const patch = basin(
       size,
       seed ^ ((k + 1) * 21871),
       [
-        ...contactAnchors(
-          r,
-          r.features?.filter((f) => f.kind === "lake")[k]?.id,
-          trial,
-          (i) => !dry[i] && !basins[i],
-          budget,
-        ),
+        ...contactAnchors(r, lake?.id, trial, (i) => !forbidden[i] && !basins[i], budget),
         ...ports.filter((i) => !wet[i]),
       ],
       area,
-      dry,
+      forbidden,
       basins,
       budget,
     );

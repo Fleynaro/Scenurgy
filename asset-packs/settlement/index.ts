@@ -81,6 +81,7 @@ export type { BuildingFrontageRoles, BuildingFrontageRoots } from "./semantics/b
 export type {
   Cell,
   SiteFeature,
+  SurveyFeature,
   FeatureConstraint,
   SitePopulation,
   SiteStyle,
@@ -106,6 +107,7 @@ export type {
   SketchLink,
   SketchZone,
   SketchCourse,
+  SketchFeature,
 } from "./site/sketch";
 export {
   siteStock,
@@ -128,6 +130,7 @@ export { solveSite } from "./site/solve";
 export type { SiteStockRegistry, SiteStockRecipe } from "./builders/site/stock";
 export type { Stock as SiteStockFrame } from "./builders/site/stream";
 export { stockExtents, siteStockRegistry, defaultSiteStock } from "./builders/site/stock";
+export { observeRiverSpans, type SiteRiverSpan } from "./site/crossings";
 export { verifySite } from "./site/verify";
 export { siteIssue } from "./site/lattice";
 export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./builders/site/index";

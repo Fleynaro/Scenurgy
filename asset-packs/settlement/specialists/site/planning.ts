@@ -78,7 +78,6 @@ function prepare(
   ensure(ground && roots.length === 1);
   const roles = new Set(ir.entities.filter((e) => e !== ground).map((e) => e.id));
   const calls = ir.constraints.map(call);
-  const { consumed, features, links: featureLinks } = projectFeatures(calls, roles);
   const services: SiteLink[] = [];
   const demanded = new Map<string, Set<string>>();
   const limits: { type: string; max: number }[] = [];
@@ -121,6 +120,11 @@ function prepare(
     ensure(value);
     return value;
   };
+  const {
+    consumed,
+    features,
+    links: featureLinks,
+  } = projectFeatures(calls, roles, (term) => survey.region(shape(term)));
   const apply = (
     { op, args }: ReturnType<typeof call>,
     map: Map<string, Demand>,

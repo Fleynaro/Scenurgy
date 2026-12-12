@@ -6,7 +6,14 @@ import {
   near,
 } from "@scenurgy/spatial-solver";
 import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors";
-import type { Cell, FeatureConstraint, SiteFeature, SitePlan, SiteRequest } from "./model";
+import type {
+  Cell,
+  FeatureConstraint,
+  SiteFeature,
+  SitePlan,
+  SiteRequest,
+  SurveyFeature,
+} from "./model";
 import type { Paint, Terrain } from "./terrain";
 import { requiresCover } from "./terrain";
 import { address, cell, directions, itemKey, noise } from "./lattice";
@@ -46,7 +53,7 @@ function waterways(r: SiteRequest, land: Pick<SitePlan, "rivers" | "lakes">) {
  * @returns Connected cells, or no sampled witness. */
 function patch(
   r: SiteRequest,
-  f: SiteFeature,
+  f: SurveyFeature,
   paint: Paint[],
   land: Terrain,
   taken: Uint8Array,
@@ -75,11 +82,12 @@ function patch(
   const required = new Set<number>();
   if (open) protectContacts(r, trial, (i) => required.add(i), extents, f.id);
   const starts: number[] = [];
+  const scope = f.allowedCells && new Set(f.allowedCells);
   budget.spend(count * (1 + neighbours.length));
   for (let i = 0; i < count; i++) {
     const p = paint[i],
       tile = land.tiles[i];
-    if (!p || !tile || tile.water || taken[i]) continue;
+    if (!p || !tile || tile.water || taken[i] || (scope && !scope.has(i))) continue;
     if (
       open
         ? requiresCover(p)
@@ -326,6 +334,19 @@ export function verifyFeatures(r: SiteRequest, plan: SitePlan, overhangs: Covera
 function verifyDistances(r: SiteRequest, plan: SitePlan, names: Coverage, overhangs: Coverage) {
   const n = r.size;
   for (const f of r.features ?? []) {
+    if (f.allowedCells) {
+      // Hydrographic identity is measured above. An anonymous adjacent water sample
+      // cannot certify a named channel, and a patch centroid is not its full extent.
+      const scope = new Set(f.allowedCells),
+        observed = names.get(f.id);
+      if (
+        !observed ||
+        (f.kind === "river"
+          ? !observed.some((i) => scope.has(i))
+          : !observed.every((i) => scope.has(i)))
+      )
+        return false;
+    }
     if (
       f.near &&
       separation(names.get(f.id) ?? [], names.get(f.near.feature) ?? [], n) > f.near.distance

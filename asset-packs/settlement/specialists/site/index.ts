@@ -1,5 +1,6 @@
 export {
   installedSite,
+  districtSitePack,
   installSiteProviders,
   siteAuthority,
   siteContext,

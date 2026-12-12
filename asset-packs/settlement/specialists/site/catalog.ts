@@ -15,6 +15,7 @@ export const siteContext = freezeData({
   continuity: parseDurableId("site:local", ""),
 });
 export const siteFrame = parseDurableId("site:ground", "");
+export { districtSitePack } from "./district";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 /** @param head - Host-selected root. @returns Maximum admitted region, in metres. */
@@ -89,6 +90,19 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
   for (const [index, f] of (sketch.features ?? []).entries()) {
     const id = "feature." + String(index);
     constraints.push(author.require(id, "site:feature", f.id, f.kind));
+    if (f.crossing && (!f.zones?.length || f.kind !== "river"))
+      throw RangeError("A bridge requires a named river and at least one region");
+    for (const [i, zone] of (f.zones ?? []).entries()) {
+      const op =
+        f.kind !== "river"
+          ? "district:contains"
+          : f.crossing
+            ? "district:cross"
+            : "district:through";
+      constraints.push(
+        author.require(id + ".zone." + String(i), op, f.id, author.shape("zone." + zone)),
+      );
+    }
     if (f.area !== undefined)
       constraints.push(author.require(id + ".area", "site:area", f.id, f.area));
     if (f.near)

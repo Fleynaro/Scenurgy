@@ -1,9 +1,13 @@
 import { canonicalJson } from "@scenurgy/contracts";
 import type { Term } from "@scenurgy/contracts";
-import { supportRelation } from "@scenurgy/settlement-pack";
+import { observeRiverSpans, supportRelation } from "@scenurgy/settlement-pack";
 import type { ExpandedConstructiveGoals, RuleSupport } from "@scenurgy/solver";
 import type { AssetBinding, RelationRecord } from "@scenurgy/world";
-import type { GeneratedEntity, GenerationEvidence, RuleEffect } from "@scenurgy/generation/planning";
+import type {
+  GeneratedEntity,
+  GenerationEvidence,
+  RuleEffect,
+} from "@scenurgy/generation/planning";
 import type { SiteRecord } from "./generation";
 
 /** Ephemeral evidence from one logical inventory and one physical provider assignment. */
@@ -124,6 +128,7 @@ export function inspectSite(
     if (!placement) {
       let river = 0,
         lake = 0;
+      const spans = observeRiverSpans(request, plan);
       const features = (request.features ?? []).map((feature) => {
         const cells =
           feature.kind === "river"
@@ -131,7 +136,14 @@ export function inspectSite(
             : feature.kind === "lake"
               ? plan.lakes[lake++]?.length
               : plan.patches?.find((p) => p.id === feature.id)?.cells.length;
-        return { ...feature, ...(cells !== undefined && { cells }) };
+        const { allowedCells, ...description } = feature;
+        const span = spans?.get(feature.id);
+        return {
+          ...description,
+          ...(cells !== undefined && { cells }),
+          ...(allowedCells && { regionCells: allowedCells.length }),
+          ...(span && { span }),
+        };
       });
       const side = String(plan.size);
       return {

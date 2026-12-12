@@ -75,6 +75,12 @@ export type SketchLink =
       readonly distance?: never;
     };
 /** Form state only. The gateway receives public roles, geometry and typed predicates. */
+export interface SketchFeature extends SiteFeature {
+  /** Named polygon intersections; the generator still chooses all terrain stations. */
+  readonly zones?: readonly string[];
+  /** Whether the through-river needs a transverse pedestrian bridge in this region. */
+  readonly crossing?: true;
+}
 export interface SiteSketch {
   readonly size: number;
   readonly cellSize: number;
@@ -83,7 +89,7 @@ export interface SiteSketch {
   readonly vegetation: number;
   readonly rivers: number;
   readonly lakes: number;
-  readonly features?: readonly SiteFeature[];
+  readonly features?: readonly SketchFeature[];
   readonly limits?: readonly { readonly form: SketchItem["form"]; readonly max: number }[];
   /** Optional vector shapes coexist with sparse samples; neither silently erases the other. */
   readonly zones?: readonly SketchZone[];

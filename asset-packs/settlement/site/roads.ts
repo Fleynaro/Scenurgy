@@ -4,6 +4,7 @@ import { address, cell, directions } from "./lattice";
 import { requiresCover, type Paint, type Tile } from "./terrain";
 
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
+import { riverBanks } from "./crossings";
 import { roadRise } from "./road-profile";
 
 /** Grade the entire connected road graph, including every incidental at-grade junction.
@@ -90,6 +91,7 @@ function grade(
  * @param paint - Hard samples. @param occupied - Stock interiors, unavailable to transport.
  * @param locked - Foundation, entrance and paint heights. @param ports - Selected frontages.
  * @param budget - Shared work. @param retained - Immutable survey when extending an existing network.
+ * @param rivers - Actual provisional stream witnesses, in named order before anonymous flows.
  * @returns An independently inspectable union of roads and spans. */
 export function routeSite(
   r: SiteRequest,
@@ -100,6 +102,7 @@ export function routeSite(
   ports: ReadonlyMap<string, number>,
   budget: SpatialBudget,
   retained?: SitePlan,
+  rivers: SitePlan["rivers"] = retained?.rivers ?? [],
 ): boolean {
   const { size } = r;
   const allows = (i: number) => {
@@ -179,6 +182,54 @@ export function routeSite(
     if (!choices.length) return false;
     wetPaint.push({ at: i, choices: choices.sort((a, b) => a.length - b.length) });
   }
+  // A regional bridge is a disjunction of measured transverse spans, not a pin.
+  // Try shared decks and shorter choices first. Stock, cover, dry grades, other
+  // routes and other rivers may require another position or a different terrain trial.
+  let ordinal = 0;
+  for (const feature of r.features ?? []) {
+    if (feature.kind !== "river") continue;
+    const path = rivers[ordinal++];
+    if (!feature.crossing) continue;
+    if (!path || !feature.allowedCells) return false;
+    const scope = new Set(feature.allowedCells);
+    const banks = riverBanks(path, size, budget);
+    const choices: number[][] = [];
+    const seen = new Set<number>();
+    for (const [x, z] of path) {
+      const i = address(x, z, size);
+      if (!scope.has(i) || !allows(i)) continue;
+      for (const [dx, dz] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        const a = bearing(i, -dx, -dz),
+          b = bearing(i, dx, dz);
+        if (
+          a < 0 ||
+          b < 0 ||
+          !banks[a] ||
+          !banks[b] ||
+          banks[a] === banks[b] ||
+          !shoreFits(a) ||
+          !shoreFits(b) ||
+          !scope.has(a) ||
+          !scope.has(b)
+        )
+          continue;
+        const key = 2 * a + dx;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const span: number[] = [];
+        for (let j = a; j <= b; j += dx || size) span.push(j);
+        if (span.every((j) => scope.has(j))) choices.push(span);
+      }
+    }
+    if (!choices.length) return false;
+    if (choices.some((span) => span.every((i) => tiles[i]?.road))) continue;
+    // Unlike paint there is no one station that, once reached, proves this goal.
+    // A negative index never aliases a tile and forces selection of a complete span.
+    wetPaint.push({ at: -1, choices: choices.sort((a, b) => a.length - b.length) });
+  }
   // Historical pairs have passed connectivity on this exact road graph. Routing
   // them again could buy a shortcut at the expense of untouched ground. The final
   // independent component check still includes every retained pair.
@@ -241,6 +292,8 @@ export function routeSite(
     while (index < wetPaint.length && tiles[wetPaint[index]?.at ?? -1]?.bridge) index++;
     const paint = wetPaint[index];
     if (!paint) return connect();
+    if (paint.at < 0 && paint.choices.some((span) => span.every((i) => tiles[i]?.road)))
+      return choose(index + 1);
     for (const span of paint.choices) {
       budget.spend(span.length);
       const mark = added.length;

@@ -2,6 +2,7 @@ import { interiorFloors, fitsInterior } from "./interiors";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
+import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
 import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
@@ -311,6 +312,13 @@ function measure(
         )
           return false;
       }
+  }
+  if (r.features?.some((f) => f.crossing)) {
+    // A requested span is itself a transport obligation. Only measured decks may
+    // seed a road component, never arbitrary painted water or an unverified hint.
+    const crossings = observeRiverSpans(r, plan);
+    if (!crossings) return false;
+    for (const span of crossings.values()) demands.add(idx(span.channel));
   }
   const interiors = interiorFloors(r, registry);
   if (!interiors) return false;

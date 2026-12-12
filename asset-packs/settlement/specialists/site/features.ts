@@ -1,7 +1,7 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Constraint, Term } from "@scenurgy/contracts";
 import { siteFeatureKinds } from "@scenurgy/settlement-pack";
-import type { FeatureConstraint, SiteFeature } from "@scenurgy/settlement-pack";
+import type { FeatureConstraint, SurveyFeature } from "@scenurgy/settlement-pack";
 import { ensure } from "./survey";
 
 /** @param term - A feature name or kind. @returns A checked local vocabulary key.
@@ -27,13 +27,15 @@ function measure(term?: Term) {
 
 /** @param calls - Ground hard calls after constructive closure.
  * @param roles - Candidate stock identities, excluding the surface.
+ * @param region - Shared, bounded projection of the admitted region into this survey.
  * @returns Named features and their bounds in the same survey as unnamed coverage.
  * References are resolved after declarations, independently of constraint ordering. */
 export function projectFeatures(
   calls: readonly Extract<Constraint["expression"], { kind: "call" }>[],
   roles: ReadonlySet<string>,
+  region: (term: Term | undefined) => readonly number[],
 ) {
-  const declared = new Map<string, SiteFeature>();
+  const declared = new Map<string, SurveyFeature>();
   const links: (FeatureConstraint & { role: string })[] = [];
   const consumed = new Set<(typeof calls)[number]>();
   for (const call of calls) {
@@ -67,6 +69,19 @@ export function projectFeatures(
           near: { feature, distance: Math.min(distance, f.near?.distance ?? distance) },
         });
       }
+    } else if (op === "district:contains" || op === "district:through" || op === "district:cross") {
+      const id = name(args[0]),
+        f = declared.get(id);
+      ensure(f && (op === "district:contains" ? f.kind !== "river" : f.kind === "river"));
+      const cells = region(args[1]);
+      const accepted = new Set(cells);
+      const allowedCells = f.allowedCells ? f.allowedCells.filter((i) => accepted.has(i)) : cells;
+      ensure(allowedCells.length, "RejectedAssignment");
+      declared.set(id, {
+        ...f,
+        allowedCells,
+        ...(op === "district:cross" && { crossing: true }),
+      });
     } else if (op === "site:by" || op === "site:away" || op === "site:within") {
       const t = args[0],
         feature = name(args[1]);
