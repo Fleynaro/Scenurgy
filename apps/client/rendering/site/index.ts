@@ -21,7 +21,7 @@ import { mountAtmosphere } from "../atmosphere";
 import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
-import { Material } from "@babylonjs/core/Materials/material";
+import { upload } from "./batch-upload";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -29,7 +29,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { sitePartAtFace } from "@scenurgy/settlement-pack";
 import type {
@@ -113,22 +112,6 @@ function finish(slot: SiteMaterial, scene: Scene, frame: FinishFrame): PBRMateri
   if (slot === "earth" || slot === "wood" || slot === "water")
     new SiteSurfaceDetail(m, slot, frame);
   return m;
-}
-/** @param mesh - Native batch.
- * @param batch - Provider streams. @param mat - Reused finish. */
-function upload(mesh: Mesh, batch: SiteBatch, mat: PBRMaterial): void {
-  const data = new VertexData();
-  data.positions = batch.positions;
-  data.normals = batch.normals;
-  data.colors = batch.colors;
-  data.indices = batch.indices;
-  data.applyToMesh(mesh, false);
-  mesh.hasVertexAlpha = false;
-  mesh.useVertexColors = true;
-  mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-  mesh.material = mat;
-  mesh.receiveShadows = true;
-  mesh.freezeWorldMatrix();
 }
 /** Fit any selected stock envelope or the whole survey. @param b - Measured bounds.
  * @returns Dimension and centre used by both orthographic and orbit projections. */

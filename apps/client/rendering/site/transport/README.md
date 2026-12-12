@@ -305,3 +305,41 @@ page leases alive until their corresponding bodies are removed.
 include silent substitutions after the original stock was already sealed.
 Neither a good upper deck nor an intact street centre excuses a missing
 outer shoulder. A passing native trial is not evidence of optical residency.
+
+## Prepare one disabled display
+
+[prepareRoadDisplay](display.ts) accepts an existing, uncut finite view
+and local walker, empty regional backend on the same engine, borrowed
+scene finishes and a paired nomination. It does not call the scheduler,
+switch a controller, enable a mesh or add one to the visible pick map.
+Both a second cold journal and an installation with the same lock but a
+different identity need their own recovery. This narrow receiver requires
+the one nominated cell at its own origin, one ordinary near survey band
+(size ≤ 32) and no optional raster subdivision.
+
+* When recovering a published group, [independent reconstruction](evidence.ts)
+  computes two private full-draw witnesses from the journal and installed
+  constructors, not from the worker answers they will check. The existing
+  four physical/render sheet digests in history remain unchanged. Authenticate
+  a private [comparison copy](display-streams.ts) under each witness before
+  using exposed arrays. A later synchronous check compares bytes, scene,
+  transforms, labels, material and actual bound indices, including every
+  collapsed slot. Verify the SDK member batches against their own private
+  stock mapping, not just the independently checked land.
+* Retained (5 MiB): original and comparison arrays including ranges, a
+  128-byte digest, both native inputs, full independent replacements for
+  affected earth batches and each replacement's masked index copy. Signed
+  (3 MiB): packet including its fixed header, private comparison copy,
+  128-byte digest and the full paired page charge including all stock and
+  display copies. Smaller limits only narrow the respective allowances.
+  These figures concern managed streams, not opaque driver or Wasm heaps.
+* Only disabled replacements receive [section writes](../signed-sections.ts).
+  Failure and abort release their owned meshes and unmounted shapes, never
+  borrowed materials or the prior actor. Keep the lease until discarded,
+  then call `dispose()`. A successful `verify()` is a local check, not a
+  transferable grant. The full window, shader readiness and a reversible
+  visibility barrier before releasing the previous native bank are still
+  required before live adoption.
+
+[Cold controls](../../../../../tests/integration/spatial/road-display.test.ts)
+use real Babylon indexed meshes and Havok owners. They do not render a frame.

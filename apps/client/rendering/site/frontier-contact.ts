@@ -94,6 +94,18 @@ export function roadStageCurrent(lease: FrontierSolids, scene: Scene, anchor: Si
   );
 }
 
+/** @param lease - Original preparation. @param scene - Exact vacant backend.
+ * @param anchor - Signed road authority. @returns Every remapped SDK corner
+ * is still present, not just the right owner count. Keep this bounded scan
+ * at a display barrier, not in the liveness test on every physical query. */
+export function roadStageDrawsCurrent(
+  lease: FrontierSolids,
+  scene: Scene,
+  anchor: SignedRoadAnchor,
+) {
+  return roadStageCurrent(lease, scene, anchor) && staged.get(lease)?.stock?.matches() === true;
+}
+
 // The public nomination can travel with a worker request. Its application
 // bank key never leaves this cook/inspection path: a reader with a genuine
 // anchor plus one exposed shape cannot mount an arbitrary subset of a page.

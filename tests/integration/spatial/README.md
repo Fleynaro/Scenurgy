@@ -107,6 +107,15 @@ The upper deck loses one triangle; the other control removes a signed
 shoulder while retaining centre support. Each is checked against Havok
 before deciding the new epoch. This does not launch the player.
 
+[Road display standby](road-display.test.ts) prepares one disabled candidate
+beside a finite view and its live walker. Direct indexed mesh probes are not
+screen picks. Two cold turns check the exact two budgets, changed color,
+normal, part order, exterior slot, wrong host, delayed transfer, and a throw
+after Babylon binds the replacement indices. The original pick, actor pose,
+tick, owners and bodies stay live. Run
+`npm exec -- vitest run tests/integration/spatial/road-display.test.ts`.
+No shader compilation or player admission is asserted.
+
 [North switchback](north-switchback.test.ts) keeps a [frozen request](north-switchback.ts)
 (seed 91372061, 31² cells, 4.625 m pitch, 1.35 m relief). The original literal requires
 `traverse:via` on a river, an operation absent from this optional catalog. It fails

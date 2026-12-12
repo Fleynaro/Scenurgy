@@ -308,6 +308,7 @@ async function readSource(
       check();
     };
     const data = await measureRoadSource(field, kit, {
+      ...(group && { display: true }),
       cell,
       port,
       frame,
@@ -375,6 +376,20 @@ export function roadGroupCurrent(
   kit: SiteInstallation,
 ) {
   return groups.has(group) && roadSourceCurrent(group.source, journal, kit);
+}
+
+/** @param group - Exact cold receipt, not a digest supplied by the caller.
+ * @param journal - The same live World. @param kit - Its issuing installation.
+ * @returns Full, immutable render witnesses from the independent cold build,
+ * or no proof. These are not ownership tokens and never enter history. */
+export function roadDisplayWitness(
+  group: RecoveredRoadGroup,
+  journal: WorldJournal,
+  kit: SiteInstallation,
+) {
+  return roadGroupCurrent(group, journal, kit)
+    ? issued.get(group.source)?.hashes.display
+    : undefined;
 }
 
 /** @param group - Actual recovered group in this epoch. @param journal - Its host.

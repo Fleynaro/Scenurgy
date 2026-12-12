@@ -27,6 +27,13 @@ export function hiddenSections(mesh: Pick<Mesh, "getIndices">, draw: SiteBatch) 
   return mask?.draw === draw && mask.indices === mesh.getIndices() ? exterior : undefined;
 }
 
+/** @param batch - A survey draw. @returns Whether a joined view needs
+ * a display-only mask. A provider can reserve that copy without writing
+ * to the prior mesh or allocating the display array yet. */
+export function needsSectionMask(batch: SiteBatch) {
+  return batch.material === "earth" && batch.parts.some(exterior);
+}
+
 /** @param mesh - Existing retained material draw, not a signed block.
  * @param batch - Immutable source of face IDs, native contacts and replay hashes.
  * @returns A presentation-only switch if this draw contains exterior sections.
@@ -37,7 +44,7 @@ export function hiddenSections(mesh: Pick<Mesh, "getIndices">, draw: SiteBatch) 
  * copy. Keeping the full index count preserves the original face-to-part map for
  * picking and the existing submesh. No vertex stream or native input changes. */
 export function signedSections(mesh: Pick<Mesh, "setIndices">, batch: SiteBatch) {
-  if (batch.material !== "earth" || !batch.parts.some(exterior)) return undefined;
+  if (!needsSectionMask(batch)) return undefined;
   let joined = false;
   /** @param active - True only while a signed neighbourhood is on screen. */
   return (active: boolean): void => {

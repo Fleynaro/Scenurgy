@@ -12,7 +12,12 @@ import { roadDraws, roadDrawsCurrent } from "./draws";
 import { challengeRoadPage } from "./challenge";
 import { roadPageBytes } from "./page-stock";
 import { prepareRoadPage, roadPageCurrent } from "./runtime";
-import { matchesRoadSurvey, roadGroupCurrent, type RecoveredRoadGroup } from "./source";
+import {
+  matchesRoadSurvey,
+  roadDisplayWitness,
+  roadGroupCurrent,
+  type RecoveredRoadGroup,
+} from "./source";
 
 interface Survey {
   readonly request: SiteRequest;
@@ -95,6 +100,22 @@ export function anchorRoadGroup(
 export function roadAnchorCurrent(anchor: SignedRoadAnchor, field: SiteFrontier) {
   const pin = bindings.get(anchor);
   return !!pin && anchor.field === field && roadGroupCurrent(pin.group, pin.journal, pin.kit);
+}
+
+/** @param anchor - Private paired nomination. @param journal - Live reader.
+ * @param kit - Serving installation. @param survey - Actual retained objects.
+ * @returns Trusted visual digests only on this exact issuing host. Even an
+ * identical cold clone must recover a new group and nomination of its own. */
+export function anchoredDisplay(
+  anchor: SignedRoadAnchor,
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  survey: Survey,
+) {
+  const pin = bindings.get(anchor);
+  if (!pin || !anchor.paired || pin.request !== survey.request || anchor.field.plan !== survey.plan)
+    return;
+  return roadDisplayWitness(pin.group, journal, kit);
 }
 
 /** @param geometry - The original worker output. @param requested - Optional

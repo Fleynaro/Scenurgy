@@ -17,12 +17,15 @@ import {
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { geometryBytes } from "../../../compute/site/packet";
+import { fingerprint } from "../display-hash";
 import { frontierBasis } from "../frontier-basis";
 import { readSiteSurfaces, sameSurvey } from "../physical-surfaces";
 import { sheetHashes, splitRoadSheets } from "./streams";
 
 /** One known physical owner, never an arbitrary loader or transfer. */
 interface PageRead {
+  /** Only a full published-group recovery needs private visual witnesses. */
+  readonly display?: true;
   readonly frame: DurableId;
   readonly landId: DurableId;
   readonly cell: Cell;
@@ -130,6 +133,14 @@ export async function measureRoadSource(
     sheetHashes(signed.sheets.path),
   ]);
   check();
+  // The host reconstructs both pages from the pinned request and plan,
+  // BEFORE reading a worker packet for display. Cover visible-only parts,
+  // colors and normals as well as the narrower authority for support.
+  // Never change the journal's original four-sheet evidence.
+  const display = operation.display
+    ? Object.freeze({ retained: await fingerprint(old), signed: await fingerprint(page) })
+    : undefined;
+  check();
   const evidence = await canonicalHash({
     release: siteFrontierVersion,
     siteFrame,
@@ -150,7 +161,7 @@ export async function measureRoadSource(
     evidence,
     // Keep only these existing digest strings for a later worker readback.
     // They are not new survey inputs; the v1 address above is unchanged.
-    hashes: { retained: [ground, path], signed: [exterior, road] } as const,
+    hashes: { retained: [ground, path], signed: [exterior, road], display } as const,
     bytes,
     retained: retained.sheets,
     signed: signed.sheets,
