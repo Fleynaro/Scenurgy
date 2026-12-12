@@ -35,3 +35,28 @@ the requested component and reconstructs them on historical replay; the measured
 mouth and geometry, not the declaration, still decide physical acceptance.
 
 The [independent road regression](../../../../tests/integration/generation/circulation-supplier.test.ts) registers two externally owned techniques. Both advertise the same new type and 7.75 m by 2 m dimensions. One leaves half its contact mesh missing; the common verifier rejects the visible strip. The other builds and joins two separately supported pieces, then reaches the door of a stock cottage at a 47.75 m datum. Its own package digest, segmented material and contact triangles survive a cold read. Removing its exact catalog, corrupting the bytes, altering the linked recipe version or omitting a declared implementation is covered by the same test.
+
+### A covered terminal passage
+
+[`rockWalkProvider(namespace, riseMm)`](rock-walk.ts) is an **optional** independently
+linked `circulation:Run`. Register it through `prepareCirculationSupplier` using its
+own namespace and the original circulation policy pin; install the supplier with
+`installCirculation(undefined, [supplier])`. Declaring its `CoveredRun` output and
+an incoming `continues` edge requests a real opening. It has no departure through
+its solid rear wall. Neither the stock manifest nor historical provider profiles
+change when no such supplier is installed.
+
+A level terraced substrate and complete water readback are mandatory. The licensed
+solid is embedded 375 mm in that surveyed ground, with a finished path 125 mm
+above grade plus the supplier's separately pinned rise (0–4 m at 0.5 m increments).
+This creates a bounded hillside sector; it does not cut through an unrelated,
+already committed tile. Requested walking dimensions are 3.5–8 m by 1.5–3 m in
+0.5 m increments. A 2 m open approach leads inside a real subtractive Nature
+volume with 2.5 m headroom and 1 m of overhead rock. The reservation includes
+the full solid, shoulders, overrun and back wall, not only the path.
+
+The host regenerates the profile from the survey, occupied extent and installed
+design. Two mutually consistent output streams carrying a foreign source pin
+are still rejected. The [registered cut tests](../../../../tests/integration/generation/circulation-cut.test.ts)
+exercise one grant, an actual stock paving seam, different dimensions, exact cold
+reconstruction, a capped boundary on each stream and unauthorized survey claims.

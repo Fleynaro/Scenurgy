@@ -137,6 +137,8 @@ export async function installCirculation(
         p.crossesWater ?? false,
         p.cost,
         p.ports(p.size),
+        // Preserve the exact serialized profiles of pre-excavation suppliers.
+        ...(p.terrainRiseMm === undefined ? [] : [{ terrainRiseMm: p.terrainRiseMm }]),
       ]),
     }));
   const manifest = {

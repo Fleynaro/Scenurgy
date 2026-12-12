@@ -46,6 +46,8 @@ const artifact = (p: PartProvider) =>
     p.crossesWater ?? false,
     p.cost,
     p.ports(p.size),
+    // Preserve the exact serialized profiles of pre-excavation suppliers.
+    ...(p.terrainRiseMm === undefined ? [] : [{ terrainRiseMm: p.terrainRiseMm }]),
   ]);
 /** @param namespace - Independent publisher's namespace. @param version - Its exact edition.
  * @param policy - Exact base vocabulary expected by this provider. @param providers - Local links.

@@ -7,6 +7,7 @@ import { identity } from "./binding";
 import { neighbors, overlap, type MeasuredInventory } from "./inventory";
 import { joinPorts, measuredJoin } from "./joins";
 import { refusals, type Demand, type Edge, type Offer, type Plan } from "./demand";
+import { fitsCut } from "./rock-walk";
 import { measuredPortOffset } from "./parts";
 import type { PartPose, PartReadback, PlanarPort } from "./parts";
 import { gapSquared, type ConstructionSurvey, type SurveyObserver } from "./survey";
@@ -144,7 +145,12 @@ export function fits(
   )
     return false;
   const run = p.run;
-  if (run) {
+  if (offer.link.terrainRiseMm !== undefined) {
+    // A cut is not pavement. Recover the trusted terrain grant afresh and
+    // decode its full closed boundary; do not accept an offered profile.
+    if (!fitsCut(p, at, offer.size, offer.link.terrainRiseMm, survey, signal)) return false;
+  } else if (run) {
+    if (run.cut) return false;
     // Independently inspect both actual triangle streams, mapped supports, water and headroom.
     // An external supplier's declaration and its optimistic boolean cannot certify its strip.
     const proof = run.proof;

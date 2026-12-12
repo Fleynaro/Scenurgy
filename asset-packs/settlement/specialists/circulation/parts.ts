@@ -1,3 +1,4 @@
+import type { SubtractiveVolume, TerrainPortal } from "@scenurgy/nature-pack";
 import type { DurableId } from "@scenurgy/contracts";
 import type { ContactRenderLayers } from "@scenurgy/generation";
 import type { AccessProof } from "../access/geometry";
@@ -63,6 +64,9 @@ export interface PartReadback {
   readonly pose?: HallShellRequest;
   readonly run?: {
     readonly proof?: AccessProof;
+    /** A level path carved through a registered solid, not a span on discrete bearings.
+     * Its signed field and walk demand let a later consumer remeasure both boundaries. */
+    readonly cut?: { readonly field: SubtractiveVolume; readonly walk: TerrainPortal };
     readonly start: number;
     readonly end: number;
     readonly z: number;
@@ -87,6 +91,9 @@ export interface PartProvider {
   readonly cost: number;
   /** Can attempt a free span. Only measured water and supports certify a crossing. */
   readonly crossesWater?: boolean;
+  /** A subtractive run sits on a dry surveyed ledge. Its increase above the
+   * usual paved finish, in mm, is sealed independently of its nominal ports. */
+  readonly terrainRiseMm?: number;
   readonly ports: (size: PartSize) => Ports;
   /** Conservative lower bound on horizontal extent, used only to skip out-of-scope proposals. */
   readonly envelope: (at: PartPose, size: PartSize) => ProtectedRect;

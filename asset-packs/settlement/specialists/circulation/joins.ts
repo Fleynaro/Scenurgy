@@ -1,4 +1,5 @@
 import { verifyWalkJoint } from "@scenurgy/generation/routes/joint";
+import { remeasureRockWalk } from "./rock-walk";
 import { verifyInteriorAscent } from "./storey-route";
 import type { PartReadback, Port } from "./parts";
 
@@ -20,7 +21,11 @@ export const walker = Object.freeze({ width: 700, height: 1800, reach: 500 });
  * @param signal - Cancellation between bounded face streams. */
 function continues(from: PartReadback, to: PartReadback, signal: AbortSignal): boolean {
   const run = from.run;
-  if (!run || from.mesh?.frame !== from.frame || to.mesh?.frame !== to.frame) return false;
+  if (!run || run.cut || from.mesh?.frame !== from.frame || to.mesh?.frame !== to.frame)
+    return false;
+  // A blind excavation has an arrival only. A convincing open lip must
+  // not hide a rock cap, missing floor or daylight farther into the strip.
+  if (to.run?.cut && !remeasureRockWalk(to, signal)) return false;
   const inlet = to.run
     ? { x: to.run.start, z: to.run.z, width: to.run.width }
     : to.pose &&
