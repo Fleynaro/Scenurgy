@@ -356,9 +356,6 @@ export function createVectorTools(ports: DrawingPorts) {
     update,
     cancel,
     mode: () => draft?.kind ?? (picking ? "pick" : undefined),
-    at: (index: number) => map.at.get(index),
-    warning: (index: number) => map.warnings.get(index),
-    inherited: (index: number) => map.inherited?.get(index),
     visit,
   };
 }

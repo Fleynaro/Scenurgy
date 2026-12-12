@@ -331,7 +331,7 @@ function mount(
     const review = vectors.refresh();
     streets?.refresh(review);
     objects.report?.(review.sectionIssue);
-    grid.refresh();
+    grid.refresh(review);
   };
   function changed(message: string): void {
     grid.cancel();

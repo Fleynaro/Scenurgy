@@ -49,29 +49,39 @@ export interface MapReview {
   readonly sectionIssue?: string;
 }
 
+/** A retained ordered projection of immutable form shapes, separate from mutable-demand
+ * paint and placement diagnostics. The actor can repaint without changing membership. */
+interface ShapeIndex {
+  readonly size: number;
+  readonly step: number;
+  readonly zones: SiteSketch["zones"];
+  readonly courses: SiteSketch["courses"];
+  readonly cells: ReadonlyMap<string, ReadonlySet<number>>;
+  readonly at: ReadonlyMap<number, readonly string[]>;
+  readonly courseMasks: readonly { layer: SiteLayer; cells: ReadonlySet<number> }[];
+}
+
 /** @param ends - Optional grant-specific entrance exclusions.
- * @returns A local reviewer with weak shape caches, discarded with this field. One edit
- * to a role or sparse datum must not re-rasterize every polygon on a 48² phone survey.
- * A spacing change does invalidate coverage: the specialist projects actual metre values. */
+ * @returns A local reviewer with weak shape caches and one ordered coverage index, discarded
+ * with this field. A spacing change invalidates coverage in the specialist's actual metres.
+ * Preserving the index also lets the grid skip all unchanged overlapping shape labels. */
 export function createMapReview(ends?: JourneyEnds) {
   const travel = createTravelReview(ends);
   const cache = new WeakMap<Drawing, { size: number; step: number; cells: Set<number> }>();
-  return (sketch: SiteSketch): MapReview => {
-    const { size, cellSize: step } = sketch;
+  let indexed: ShapeIndex | undefined;
+  /** @param sketch - Immutable snapshot. @returns The exact stacking order and cached masks. */
+  const indexShapes = (sketch: SiteSketch): ShapeIndex => {
+    const { size, cellSize: step, zones, courses } = sketch;
+    if (
+      indexed?.size === size &&
+      indexed.step === step &&
+      indexed.zones === zones &&
+      indexed.courses === courses
+    )
+      return indexed;
     const cells = new Map<string, Set<number>>(),
-      at = new Map<number, string[]>();
-    const warnings = new Map<number, string>(),
-      empty: string[] = [];
-    const address = ([x, z]: Cell) => z * size + x;
-    const paint = new Map<number, Partial<Record<SiteLayer, number>>>();
-    const put = (i: number, layer: SiteLayer, value: number) => {
-      const mark = paint.get(i) ?? {};
-      if (mark[layer] !== undefined && mark[layer] !== value)
-        warnings.set(i, "Conflicting " + layer + " requirements.");
-      mark[layer] = value;
-      paint.set(i, mark);
-    };
-    for (const s of sketch.samples) put(address(s.at), s.layer, s.value);
+      at = new Map<number, string[]>(),
+      courseMasks: ShapeIndex["courseMasks"][number][] = [];
     for (const d of drawings(sketch)) {
       let cached = cache.get(d);
       if (!cached || cached.size !== size || cached.step !== step) {
@@ -84,9 +94,30 @@ export function createMapReview(ends?: JourneyEnds) {
         const labels = at.get(i) ?? [];
         labels.push(key);
         at.set(i, labels);
-        if ("layer" in d) put(i, d.layer, 1);
       }
+      if (isCourse(d)) courseMasks.push({ layer: d.layer, cells: cached.cells });
     }
+    indexed = { size, step, zones, courses, cells, at, courseMasks };
+    return indexed;
+  };
+  return (sketch: SiteSketch): MapReview => {
+    const { size } = sketch;
+    const { cells, at, courseMasks } = indexShapes(sketch);
+    const warnings = new Map<number, string>(),
+      empty: string[] = [];
+    const address = ([x, z]: Cell) => z * size + x;
+    const paint = new Map<number, Partial<Record<SiteLayer, number>>>();
+    const put = (i: number, layer: SiteLayer, value: number) => {
+      const mark = paint.get(i) ?? {};
+      if (mark[layer] !== undefined && mark[layer] !== value)
+        warnings.set(i, "Conflicting " + layer + " requirements.");
+      mark[layer] = value;
+      paint.set(i, mark);
+    };
+    for (const s of sketch.samples) put(address(s.at), s.layer, s.value);
+    // Apply repeated course layers in the same author order as before. Sharing
+    // the coverage index never hides a new disagreement with live paint.
+    for (const course of courseMasks) for (const i of course.cells) put(i, course.layer, 1);
     const terrain: string[] = [];
     let inherited: Map<number, InheritedMark[]> | undefined;
     if (sketch.zoneFields?.length) {

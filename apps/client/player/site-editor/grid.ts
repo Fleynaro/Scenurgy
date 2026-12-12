@@ -1,5 +1,5 @@
 import type { Cell, SiteLayer, SiteSketch } from "@scenurgy/settlement-pack";
-import type { InheritedMark } from "./vector-review";
+import type { InheritedMark, MapReview } from "./vector-review";
 import { button, element, labeled } from "./controls";
 import { cellBounds, cellKey, layers, lineCells } from "./sketch";
 import type { Brush } from "./sketch";
@@ -8,9 +8,6 @@ interface GridPorts {
   /** Optional gesture consumer. The same focus target handles painting and vectors. */
   readonly vectors: () => {
     mode: () => "zone" | "course" | "pick" | undefined;
-    at: (index: number) => readonly string[] | undefined;
-    warning: (index: number) => string | undefined;
-    inherited: (index: number) => readonly InheritedMark[] | undefined;
     visit: (at: Cell) => void;
     cancel: () => void;
   };
@@ -31,6 +28,41 @@ interface Stroke {
   last?: Cell;
 }
 type Paint = Partial<Record<SiteLayer, number>>;
+interface PinMark {
+  readonly index: number;
+  readonly name: string;
+}
+
+/** @param left - Earlier values in display order. @param right - Current values.
+ * @param same - Equality for one displayed value. @returns True only when order and values match. */
+function sameList<T>(left: readonly T[], right: readonly T[], same: (a: T, b: T) => boolean) {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((item, i) => {
+        const next = right[i];
+        return next !== undefined && same(item, next);
+      }))
+  );
+}
+
+/** @param dirty - Shared union of affected cell addresses.
+ * @param previous - Prior sparse input. @param current - Replacement sparse input.
+ * @param equal - Compare existing values in both maps. Compare removals as well as additions,
+ * so undo, moving a pin, or moving a shared shape updates the cells it used to occupy. */
+function dirtyEntries<T>(
+  dirty: Set<number>,
+  previous: ReadonlyMap<number, T> | undefined,
+  current: ReadonlyMap<number, T> | undefined,
+  equal: (a: T, b: T) => boolean,
+) {
+  if (previous === current) return;
+  for (const [index, old] of previous ?? []) {
+    const next = current?.get(index);
+    if (next === undefined || !equal(old, next)) dirty.add(index);
+  }
+  for (const index of current?.keys() ?? []) if (!previous?.has(index)) dirty.add(index);
+}
 
 /** @param ports - Current detached sketch and a local authoring callback.
  * @returns A single-tab-stop ARIA grid, cell inspector and redraw of published form edits.
@@ -110,23 +142,25 @@ export function createSiteGrid(ports: GridPorts) {
       height: percent(bottom - z + 1),
     });
   };
-  let paint = new Map<string, Paint>();
-  let pins = new Map<string, { index: number; name: string }[]>();
-  let nodes: HTMLDivElement[] = [];
+  let paint = new Map<number, Paint>(),
+    pins = new Map<number, PinMark[]>(),
+    review: MapReview | undefined,
+    samples: SiteSketch["samples"] | undefined,
+    items: SiteSketch["items"] | undefined,
+    nodes: HTMLDivElement[] = [];
 
   /** @param at - Exact x/z cell. @returns Mounted gridcell at this survey-relative index. */
   const nodeAt = (at: Cell) => nodes[at[1] * size + at[0]];
   /** @param at - One touched coordinate. Draw the current gesture until it commits or cancels. */
   const drawCell = (at: Cell): void => {
-    const key = cellKey(at),
-      node = nodeAt(at);
-    if (!node) return;
-    let data = paint.get(key) ?? {};
     const index = at[1] * size + at[0],
-      vectors = ports.vectors();
-    const objects = pins.get(key) ?? [];
+      node = nodes[index];
+    if (!node) return;
+    let data = paint.get(index) ?? {};
+    const objects = pins.get(index) ?? [];
     let pinLabel = objects.map((pin) => pin.name).join(", ");
-    const touched = stroke?.cells.has(key);
+    const touched = stroke?.cells.has(cellKey(at));
+    const current = at[0] === active[0] && at[1] === active[1];
     if (stroke && touched) {
       if (stroke.brush === "erase") data = {};
       else if (stroke.brush === "pin") pinLabel = ports.pin();
@@ -136,8 +170,8 @@ export function createSiteGrid(ports: GridPorts) {
       ([layer, value]) =>
         layers[layer as SiteLayer] + " " + String(value) + (release ? " (paint)" : ""),
     );
-    if (release && cellKey(active) === key && !stroke) showPoints(data);
-    const inherited = vectors.inherited(index);
+    if (release && current && !stroke) showPoints(data);
+    const inherited = review?.inherited?.get(index);
     let regional = false;
     if (inherited) {
       // Local preview writes only to this cell's temporary display data.
@@ -151,17 +185,17 @@ export function createSiteGrid(ports: GridPorts) {
       }
     }
     node.toggleAttribute("data-inherited", regional);
-    const warning = vectors.warning(index);
+    const warning = review?.warnings.get(index);
     const description =
       [
         ...marks,
         ...(pinLabel ? ["Pin " + pinLabel] : []),
-        ...(vectors.at(index) ?? []),
+        ...(review?.at.get(index) ?? []),
         ...(warning ? ["Conflict: " + warning] : []),
       ].join(" · ") || "Unpainted";
     node.toggleAttribute("data-conflict", Boolean(warning));
     const label = "Cell " + at.join(", ") + " · " + description;
-    if (cellKey(active) === key) coordinates.value = label;
+    if (current) coordinates.value = label;
     const marker =
       stroke?.brush === "pin" && touched ? "+" : objects[0] ? String(objects[0].index) : "";
     if (node.getAttribute("aria-label") === label && node.textContent === marker) return;
@@ -189,10 +223,38 @@ export function createSiteGrid(ports: GridPorts) {
       if (anchor || stroke?.brush === "region") refreshRegion();
     }
   };
-  const refresh = (): void => {
-    const sketch = ports.read();
-    if (sketch.size !== size) {
-      size = sketch.size;
+  /** @param next - Exact map projection for the current immutable draft. Only cells whose
+   * displayed inputs changed need DOM work; a new grid size rebuilds all indices and nodes. */
+  const refresh = (next: MapReview): void => {
+    const sketch = ports.read(),
+      resized = sketch.size !== size,
+      previousPaint = paint,
+      previousPins = pins,
+      previousReview = review;
+    review = next;
+    size = sketch.size;
+    if (resized || samples !== sketch.samples) {
+      paint = new Map();
+      for (const sample of sketch.samples) {
+        const i = sample.at[1] * size + sample.at[0],
+          data = paint.get(i) ?? {};
+        data[sample.layer] = sample.value;
+        paint.set(i, data);
+      }
+      samples = sketch.samples;
+    }
+    if (resized || items !== sketch.items) {
+      pins = new Map();
+      sketch.items.forEach((item, index) => {
+        if (!item.pin) return;
+        const i = item.pin[1] * size + item.pin[0],
+          occupants = pins.get(i) ?? [];
+        occupants.push({ index: index + 1, name: item.id });
+        pins.set(i, occupants);
+      });
+      items = sketch.items;
+    }
+    if (resized) {
       grid.style.setProperty("--cells", String(size));
       grid.setAttribute("aria-rowcount", String(size));
       grid.setAttribute("aria-colcount", String(size));
@@ -214,23 +276,36 @@ export function createSiteGrid(ports: GridPorts) {
       }
       grid.replaceChildren(rows);
       cursor([Math.min(active[0], size - 1), Math.min(active[1], size - 1)]);
+      for (let z = 0; z < size; z++)
+        for (let x = 0; x < size; x++) if (x !== active[0] || z !== active[1]) drawCell([x, z]);
+    } else {
+      const dirty = new Set<number>();
+      // The existing accessible label reports channels in the authored order.
+      dirtyEntries(dirty, previousPaint, paint, (a, b) =>
+        sameList(
+          Object.keys(a) as SiteLayer[],
+          Object.keys(b) as SiteLayer[],
+          (l, r) => l === r && a[l] === b[r],
+        ),
+      );
+      dirtyEntries(dirty, previousPins, pins, (a, b) =>
+        sameList(a, b, (m, n) => m.index === n.index && m.name === n.name),
+      );
+      dirtyEntries(dirty, previousReview?.at, next.at, (a, b) => sameList(a, b, (m, n) => m === n));
+      dirtyEntries(dirty, previousReview?.warnings, next.warnings, (a, b) => a === b);
+      dirtyEntries(dirty, previousReview?.inherited, next.inherited, (a, b) =>
+        sameList<InheritedMark>(
+          a,
+          b,
+          (m, n) =>
+            m.layer === n.layer &&
+            m.value === n.value &&
+            sameList(m.zones, n.zones, (s, t) => s === t),
+        ),
+      );
+      for (const i of dirty) drawCell([i % size, Math.floor(i / size)]);
     }
-    paint = new Map();
-    for (const sample of sketch.samples) {
-      const key = cellKey(sample.at);
-      const data = paint.get(key) ?? {};
-      data[sample.layer] = sample.value;
-      paint.set(key, data);
-    }
-    pins = new Map();
-    sketch.items.forEach((item, index) => {
-      if (!item.pin) return;
-      const key = cellKey(item.pin),
-        occupants = pins.get(key) ?? [];
-      occupants.push({ index: index + 1, name: item.id });
-      pins.set(key, occupants);
-    });
-    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) drawCell([x, z]);
+    // Selection and footprint outlines can change independently of cell labels.
     refreshRegion();
   };
   /** @param event - Captured pointer, possibly outside the surface. Leaving the grid
