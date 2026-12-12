@@ -188,6 +188,9 @@ export async function furnishingGeneration(
   const execution = resolveAlternatives<Furnishing, Branch, Retained, Proof>({
     specialist: "interior:furnishing",
     maxTrials: maxBranches,
+    // A joint trial can fail on an earlier role. Do not wait for its full
+    // suffix product before advancing that role within the same allowance.
+    traversal: "spread",
     operation: ({ existing }) => (existing ? "generation.floor.reuse" : "generation.floor.measure"),
     retained: (branch) => branch.existing,
     metrics: ({ constructive: { ir }, roots }, branches, trials, proof) => ({
