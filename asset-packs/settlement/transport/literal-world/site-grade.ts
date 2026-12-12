@@ -1,5 +1,5 @@
 import { freezeData, parseDurableId, parseLocalId, type Vec3 } from "@scenurgy/contracts";
-import type { UnfixedBearingSeat } from "../bearing";
+import type { BearingClearance, UnfixedBearingSeat } from "../bearing";
 import { frame } from "./catalog";
 import type { LiftRead } from "./elevation";
 import type { LiteralLiftRole, LiteralLiftSelection, literalLiftMembers } from "./lift-catalog";
@@ -29,7 +29,9 @@ const minimumSeatHeightMm = 1625; // Current stock's actual minimum cap height.
 const maxGapMm = 14000; // Bounded approach policy checked by the shared verifier.
 const minimumRampMm = 12000;
 const maximumRampMm = 36000;
+const minUpperRunMm = 5000;
 const regularUpperRunMm = 8000;
+const maxUpperRunMm = 12000;
 const grid = (n: number, low: number, high: number) =>
   Number.isSafeInteger(n) && n % quantum === 0 && n >= low && n <= high;
 
@@ -63,7 +65,7 @@ export function normalizeIndexedSiteGrade(goal: LiteralGradeRequirement) {
   // original literal incline. Exact author pins are never silently extended.
   if (
     !grid(rampRunMm, minimumRampMm, maximumRampMm) ||
-    !grid(upperRunMm, 5000, 12000) ||
+    !grid(upperRunMm, minUpperRunMm, maxUpperRunMm) ||
     riseMm * 1000 > gradePermille * rampRunMm
   )
     return;
@@ -97,6 +99,110 @@ type Slot = ReturnType<typeof literalLiftMembers>[number];
 export type IndexedSiteGradeNomination = Omit<FixedGradePlan, "feet"> & {
   readonly feet: readonly UnfixedBearingSeat[];
 };
+
+/** Stock-relative first edge of the two existing 1 m column caps. Both
+ * the ranker and the stock projector must use the same quantization. */
+function upperSeats(runMm: number) {
+  const at = (fraction: number) => Math.round((runMm * fraction) / quantum) * quantum;
+  return [at(0.25), at(0.7)] as const;
+}
+
+/** Original-frame apron in lattice millimetres, used only for a traffic window. */
+export type MeasuredGradeApron = Pick<
+  LiftRead["observation"],
+  "toMm" | "landingEndMm" | "widthMm" | "headroomMm"
+>;
+
+/** @param apron - Actually re-opened apron in the original World frame.
+ * @param goal - The already attempted default; rise, grade and ramp stay fixed.
+ * @param halfPageMm - Certified source half-extent in the same frame.
+ * @param beyondMm - One observed cell beyond the longest trial, where available.
+ * @returns The finite approach scope and a nominal length/seat ranker. It
+ * never certifies clearance, skips the independent solver or gains authority. */
+export function indexedUpperGradeSearch(
+  apron: MeasuredGradeApron,
+  goal: Grade,
+  halfPageMm: number,
+  beyondMm: number,
+) {
+  if (
+    !goal.protect ||
+    !Number.isSafeInteger(halfPageMm) ||
+    !Number.isSafeInteger(beyondMm) ||
+    beyondMm <= 0
+  )
+    return;
+  const { toMm, landingEndMm, widthMm } = apron;
+  const axis = toMm[2] === landingEndMm[2] ? 0 : 2;
+  const cross = axis === 0 ? 2 : 0;
+  const sign = Math.sign(landingEndMm[axis] - toMm[axis]);
+  const crest = landingEndMm[axis] + sign * goal.rampRunMm;
+  const side = landingEndMm[cross];
+  const shoulder = widthMm / 2;
+  const extent = Math.min(64000, halfPageMm);
+  const visibleRun = extent - sign * crest;
+  // The measured verifier needs the same 125 mm station collar inside the
+  // actual Site. The extra search read distinguishes the far roadway edge
+  // from a box merely clipped at the longest possible proposed deck.
+  const limit = Math.min(maxUpperRunMm, visibleRun - shoulder - quantum);
+  const horizon = Math.min(visibleRun, maxUpperRunMm + beyondMm);
+  if (
+    !sign ||
+    toMm[cross] !== side ||
+    Math.abs(crest) >= extent ||
+    Math.abs(side) + shoulder > extent ||
+    limit < minUpperRunMm
+  )
+    return;
+  const tail = crest + sign * horizon;
+  const a = Math.min(crest, tail),
+    b = Math.max(crest, tail);
+  const minMm: readonly [number, number] = axis === 0 ? [a, side - shoulder] : [side - shoulder, a];
+  const maxMm: readonly [number, number] = axis === 0 ? [b, side + shoulder] : [side + shoulder, b];
+
+  /** @param traffic - Independently measured lower traffic boxes in this
+   * measured window only. @returns At most 57 projected lengths in stock
+   * space, preferring nominally clear seats before near-default lengths.
+   * A pruned far endpoint cannot cross even the first complete measured
+   * road band; any other overlap is a priority only, never a proof cut. */
+  function lengths(traffic: readonly BearingClearance[]) {
+    if (!traffic.length || traffic.length > 48) return [];
+    const intervals = traffic
+      .map((box) =>
+        sign > 0
+          ? ([box.minMm[axis] - crest, box.maxMm[axis] - crest] as const)
+          : ([crest - box.maxMm[axis], crest - box.minMm[axis]] as const),
+      )
+      .sort(([a, b], [c, d]) => a - c || b - d);
+    const first = intervals[0];
+    if (!first) return [];
+    let end = first[1];
+    for (const [near, far] of intervals) {
+      if (near > end) break;
+      end = Math.max(end, far);
+    }
+    if (end >= horizon || end > limit) return [];
+    const candidates: { run: number; pierRisks: number }[] = [];
+    const from = Math.max(minUpperRunMm, Math.ceil(end / quantum) * quantum);
+    for (let run = from; run <= limit; run += quantum) {
+      if (run === goal.upperRunMm) continue;
+      const pierRisks = upperSeats(run).reduce(
+        (count, u) => count + Number(intervals.some(([lo, hi]) => lo < u + capLengthMm && hi > u)),
+        0,
+      );
+      candidates.push({ run, pierRisks });
+    }
+    return candidates
+      .sort(
+        (a, b) =>
+          a.pierRisks - b.pierRisks ||
+          Math.abs(a.run - goal.upperRunMm) - Math.abs(b.run - goal.upperRunMm) ||
+          a.run - b.run,
+      )
+      .map(({ run }) => run);
+  }
+  return { minMm, maxMm, lengths };
+}
 
 /** @returns Greatest common divisor of two positive lattice-station counts. */
 function gcd(a: number, b: number): number {
@@ -158,15 +264,16 @@ export function projectIndexedSiteGrade(
   if (first > maxGapMm || second + cap >= rampRunMm) return;
   // Stagger the two level seats inside the span; neither cap covers its
   // terminal face. Their support comes from actual independent ground reads.
-  const upperFoot = (fraction: number) =>
-    rampRunMm + Math.round((upperRunMm * fraction) / quantum) * quantum;
+  const [firstUpperSeat, secondUpperSeat] = upperSeats(upperRunMm);
+  const upperA = rampRunMm + firstUpperSeat;
+  const upperB = rampRunMm + secondUpperSeat;
 
   const feet: UnfixedBearingSeat[] = [];
   const spans = [
     ["incline-a", incline.owner, first, first + cap],
     ["incline-b", incline.owner, second, second + cap],
-    ["upper-a", upper.owner, upperFoot(0.25), upperFoot(0.25) + capLengthMm],
-    ["upper-b", upper.owner, upperFoot(0.7), upperFoot(0.7) + capLengthMm],
+    ["upper-a", upper.owner, upperA, upperA + capLengthMm],
+    ["upper-b", upper.owner, upperB, upperB + capLengthMm],
   ] as const;
   // The first cap is nominated by the nominal stock's minimum height above
   // the landing bed; only independently measuring each actual soil footprint

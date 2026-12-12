@@ -1,6 +1,6 @@
 import { buildSiteGeometry, siteRoot, type SiteGeometry } from "@scenurgy/settlement-pack";
 import type { DurableId } from "@scenurgy/contracts";
-import type { WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { buildRoadBearing, measureBearingSeat } from "@scenurgy/settlement-pack/transport/bearing";
 import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
@@ -18,6 +18,7 @@ import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
 import {
   measureRoadClearance,
   observeRoadObstructions,
+  type RoadClearanceProfile,
 } from "../../rendering/site/transport/clearance";
 import { withRoadClearanceEvidence } from "../../rendering/site/transport/clearance-policy";
 import type { GroundedDistrictSurvey } from "@scenurgy/settlement-pack/transport/grounded-district";
@@ -97,6 +98,32 @@ export async function readIndexedRoadSite(
   const sheets = splitRoadSheets(near, body);
   if (!sheets || !obstructions || typeof obstructions === "string") return;
   return { plan, near, obstructions, sheets };
+}
+
+export type IndexedRoadTraffic = Pick<
+  NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>,
+  "plan" | "sheets" | "obstructions"
+>;
+
+/** Read measured traffic from the actual verified original streams, shared
+ * by the advisory ranker and the independent exact grade solver. The
+ * ranker cannot publish these ephemeral boxes or replace the selected read. */
+export function measureGradeTraffic(
+  site: IndexedRoadTraffic,
+  carrier: AssetBinding,
+  window: RoadClearanceProfile,
+) {
+  const { plan, sheets, obstructions } = site;
+  return measureRoadClearance(
+    {
+      frame: carrier.frame,
+      survey: carrier.recipe.digest,
+      pitch: plan.cellSize,
+      sideCells: plan.size,
+      pages: [{ owner: carrier.owner, delta: [0, 0], ...sheets, obstructions }],
+    },
+    window,
+  );
 }
 
 /** @param journal - Live or exact recovered Site. @param kit - Current
@@ -234,16 +261,10 @@ export async function measureIndexedGrade(
     } else if (toMm[2] < landingEndMm[2]) minMm[1] = landingEndMm[2];
     else maxMm[1] = landingEndMm[2];
     const window = { minMm, maxMm };
-    const coverage = measureRoadClearance(
-      {
-        frame,
-        survey: carrier.recipe.digest,
-        pitch: plan.cellSize,
-        sideCells: plan.size,
-        pages: [{ owner: carrier.owner, delta: [0, 0], ...sheets, obstructions }],
-      },
-      { ...window, headroomMm: selected.profile.headroomMm },
-    );
+    const coverage = measureGradeTraffic(verified, carrier, {
+      ...window,
+      headroomMm: selected.profile.headroomMm,
+    });
     if (coverage.kind !== "Measured" || !coverage.regions.some(({ kind }) => kind === "Pavement"))
       return;
     const protectedSurvey = withRoadClearanceEvidence(

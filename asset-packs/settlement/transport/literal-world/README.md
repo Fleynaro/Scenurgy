@@ -128,3 +128,12 @@ check actual decks and all supports against the original signed lower
 traffic. Failed lower source, missing scope or pier interference remains
 unresolved and leaves existing owners unchanged. No catalog or previous
 receipt bytes change.
+
+[Indexed upper-grade search](site-grade.ts) can rank the existing column
+pair at each allowed 125 mm length when a protected crossing delegates
+its upper span length. It considers at most 57 finite lengths (5–12 m).
+A complete measured lower band sets the minimum alternate endpoint; its
+projected obstruction of a column is a priority, never a proof. The same
+stock quantizer subsequently supplies the actual feet to the normal
+verifier. The choice runs only before review: exact pinned geometry and
+previous receipt bytes do not change, and cold replay never runs it.

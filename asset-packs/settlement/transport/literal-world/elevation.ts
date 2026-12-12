@@ -61,10 +61,12 @@ export {
 export { fixedGradeDistrict, type FixedGradeReader, type FixedGradePlan } from "./replay-plan";
 export {
   indexedGradeRoles,
+  indexedUpperGradeSearch,
   normalizeIndexedSiteGrade,
   projectIndexedSiteGrade,
   type IndexedSiteGradeNomination,
   type LiteralGradeRequirement,
+  type MeasuredGradeApron,
 } from "./site-grade";
 export type { LiteralLiftRole, LiteralLiftSelection };
 /** Selection can see a recorded append without treating the marker as proof. */

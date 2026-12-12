@@ -140,3 +140,15 @@ cover two rotated signed Worlds, exact original pavement, nine native
 bodies, independently attributed Havok hits at two levels at the same XZ,
 an inadequate ramp height, and a blocked column under an otherwise clear
 deck.
+
+When the protected crossing leaves the upper length unspecified, the host
+first checks the ordinary 8 m stock. If that exact candidate remains
+unverified, it reuses the captured original indexed pavement to rank the
+bounded 125 mm length/seat projections. The fallback spans the first
+fully observed lower band and prefers nominally clear column locations.
+This estimate is not physical evidence: at most four total ordinary
+advisory attempts can test real ground, traffic and all stock. A
+shorter host budget or missing lower coverage leaves the goal unresolved,
+not proven impossible. An explicit upper length has one exact attempt;
+the rise, grade and ramp are never substituted by this search. Only the
+selected command and fixed physical plan reach approval, F11 and cold read.

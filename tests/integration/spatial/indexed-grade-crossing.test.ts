@@ -12,6 +12,7 @@ import {
   literalLiftDraft,
   restoreRecordedLiteralElevation,
   type LiteralGradeRequirement,
+  type FixedGradePlan,
 } from "@scenurgy/settlement-pack/transport/literal-elevation";
 import { literalRoadMembers } from "@scenurgy/settlement-pack/transport/literal-world";
 import { WorldJournal } from "@scenurgy/world";
@@ -21,6 +22,7 @@ import { siteForLock } from "../../../apps/client/composition/site-installation"
 import {
   applyReviewedIndexedLiteralGrade,
   reviewIndexedLiteralGrade,
+  type IndexedGradeReviewBudget,
 } from "../../../apps/client/composition/transport/grade-author";
 import { readIndexedRoadSite } from "../../../apps/client/composition/transport/grade-replay";
 import {
@@ -180,6 +182,7 @@ async function commitGrade(
   kit: Kit,
   host: Awaited<ReturnType<typeof build>>,
   goal: LiteralGradeRequirement,
+  budget?: IndexedGradeReviewBudget,
 ) {
   const { g, journal, wedge } = host;
   const confirmed = await reviewIndexedLiteralGrade(
@@ -188,6 +191,7 @@ async function commitGrade(
     wedge,
     goal,
     signal,
+    budget,
   );
   if (!confirmed) throw Error("No real independently surveyed grade review");
   const before = journal.captureRootCheckpoint();
@@ -368,6 +372,16 @@ it.each(["headroom", "bearing"] as const)(
         signal,
       ),
     ).toBeUndefined();
+    if (failure === "headroom")
+      expect(
+        await reviewIndexedLiteralGrade(
+          host.journal,
+          id("fixed-rise-fills-too-little"),
+          host.wedge,
+          { riseMm: goal.riseMm, gradePermille: goal.gradePermille, protectRetainedCrossing: true },
+          signal,
+        ),
+      ).toBeUndefined();
     expect(host.journal.captureRootCheckpoint()).toEqual(original);
   },
 );
@@ -409,4 +423,114 @@ it("does not reinterpret a historical opaque label that spells the new token", a
     id("opaque-same-new-label"),
   );
   expect(await restoreRecordedLiteralElevation(archived, kit, chosen.wedge, signal)).toBeDefined();
+});
+
+it.each(cases)(
+  "chooses supported actual stock when the upper length is omitted at $pitch m pitch",
+  async (p) => {
+    const kit = await siteForLock(gradeReplayCatalog);
+    const host = await build(kit, p, p.lowerLine);
+    const { upperRunMm: pinnedRun, ...relative } = p.goal;
+    const goal = { ...relative, protectRetainedCrossing: true } as const;
+    const before = host.journal.captureRootCheckpoint();
+    const lower = await pavementAt(kit, host, p, p.lowerLine);
+
+    // A real existing pier occupies the protected lower traffic envelope
+    // under the default 8 m deck. Neither an explicit pin nor a one-try
+    // budget may quietly pick the known feasible longer alternative.
+    expect(
+      await reviewIndexedLiteralGrade(
+        host.journal,
+        id("blocked-8m"),
+        host.wedge,
+        {
+          ...goal,
+          upperRunMm: 8000,
+        },
+        signal,
+      ),
+    ).toBeUndefined();
+    expect(
+      await reviewIndexedLiteralGrade(host.journal, id("one-try"), host.wedge, goal, signal, {
+        maxTrials: 1,
+      }),
+    ).toBeUndefined();
+    expect(
+      await reviewIndexedLiteralGrade(host.journal, id("no-budget"), host.wedge, goal, signal, {
+        maxTrials: 5,
+      }),
+    ).toBeUndefined();
+    expect(
+      await reviewIndexedLiteralGrade(
+        host.journal,
+        id("checked-pinned"),
+        host.wedge,
+        {
+          ...goal,
+          upperRunMm: pinnedRun,
+        },
+        signal,
+      ),
+    ).toMatchObject({ upperRunMm: pinnedRun });
+    expect(host.journal.captureRootCheckpoint()).toEqual(before);
+
+    const { cold, group, confirmed, approval, checkpoint } = await commitGrade(kit, host, goal, {
+      maxTrials: 2,
+    });
+    // Ranking sees two different measured lower intervals and the lawful
+    // ranges do not share a hard-coded repair length.
+    const upperRunMm = p.axis === 2 ? 10750 : 11375;
+    const rampRunMm = p.axis === 2 ? 26000 : 25500;
+    expect(confirmed.upperRunMm).toBe(upperRunMm);
+    expect(confirmed.command).toContain(
+      '"site-grade-crossing/1:' +
+        String(p.goal.riseMm) +
+        ":" +
+        String(rampRunMm) +
+        ":" +
+        String(upperRunMm) +
+        '"',
+    );
+    expect(checkpoint.batches.slice(0, -1)).toEqual(before.batches);
+    expect(await sheetHashes(group.observation.pavement)).toEqual(lower.hashes);
+    expect(group.path).toEqual([
+      host.landing,
+      approval.outcome.bindings.incline,
+      approval.outcome.bindings.upper,
+    ]);
+
+    const append = cold.read().lastConstraint(host.wedge, "gradejoin:Approach.v2");
+    const plan = append?.data.replay as FixedGradePlan | undefined;
+    const [departure, crest, finish] = plan?.stations ?? [];
+    if (!plan || !departure || !crest || !finish) throw Error("No exact recorded winner");
+    expect(plan.clearance).toBe("retained-pavement/v1");
+    expect(crest.atMm[p.axis] - departure.atMm[p.axis]).toBe(p.sign * rampRunMm);
+    expect(finish.atMm[p.axis] - crest.atMm[p.axis]).toBe(p.sign * upperRunMm);
+    for (const stock of group.stock.filter(({ kind }) => kind === "bearing"))
+      for (const mesh of stockShape(stock)) {
+        const hull = deckEnvelope(mesh);
+        if (!hull) throw Error("Missing actual selected support");
+        expect(lower.boxes.every((box) => !sharesXZ(hull, box))).toBe(true);
+      }
+  },
+);
+
+it("keeps an omitted protected crossing unresolved without an independently retained lower band", async () => {
+  const kit = await siteForLock(gradeReplayCatalog);
+  const host = await build(kit, cases[0]);
+  const before = host.journal.captureRootCheckpoint();
+  expect(
+    await reviewIndexedLiteralGrade(
+      host.journal,
+      id("no-observed-crossing"),
+      host.wedge,
+      {
+        riseMm: 3250,
+        gradePermille: 140,
+        protectRetainedCrossing: true,
+      },
+      signal,
+    ),
+  ).toBeUndefined();
+  expect(host.journal.captureRootCheckpoint()).toEqual(before);
 });
