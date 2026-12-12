@@ -63,6 +63,14 @@ edition cannot infer the missing outlet. One otherwise legal local road with its
 side closed is a known refusal with no batch or terminal receipt, not a spent search budget.
 This headless test exercises the World archive format, not browser IndexedDB or a live rezone.
 
+[Mixed signed frontage](mixed-frontage.test.ts) sends identical plot bounds
+for two dwelling and two shop obligations through the real Composer compiler and
+detached Worker. It measures the unpaid red under the old grammar, independently
+reconstructs the exact prior recipes, draw and native input bytes under the
+new grammar, and reopens the fresh checked commitment cold. Wrong editions,
+partial intersections, duplicate physical pads and a block too narrow for the
+hard counts refuse without changing retained authority.
+
 ### A local exception in a public market
 
 [The market form](market-input.ts) supplies a trading district instead of

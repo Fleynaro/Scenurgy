@@ -14,6 +14,15 @@ Switching tools parks the previous field controls, undo history and any linked r
 
 Under **World composer tool**, select **Dense signed districts** explicitly. Draw a dry road to the map boundary and set the outside region, building type, and count. You do not have to choose individual building positions. This tool can place two premises on a signed page when their foundations and the shared geometry and contact budget fit. It does not add a missing access road. After generation, use **Free flight** and **Extend terrain** (**G**) to see the district beyond the initial survey. **Standard** remains the default and its unsaved draft stays separate. Presets, linked map and Director requirements, and **Continue** keep the selected catalog; an unavailable edition will not substitute Standard. The [headless integration](../../../tests/integration/player/dense-district-composer.test.ts) checks the map/requirements round trip, publication and cold recovery.
 
+For several uses in the same block, select **Mixed-use signed blocks**.
+Enter separate names, types and counts with identical outside corners in
+**Street districts beyond the map**. For example, ask for two dwellings and
+two shops within one rectangle along a dry street, without assigning lots or
+splitting the block. The ordinary solver chooses distinct measured sites for
+the groups within the same page and work budgets. Partial overlaps are still
+unsupported. Standard and earlier Dense worlds keep their own editions and the
+tool does not draw an omitted street. See the [mixed-use World check](../../../tests/integration/player/mixed-frontage.test.ts).
+
 ## Build or inspect one signed upper crossing
 
 Choose **Signed road survey**, draw a paved course that reaches the map boundary,

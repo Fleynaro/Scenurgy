@@ -1,6 +1,7 @@
 import {
   bundledSite,
   densePageAuthorSite,
+  mixedFrontageSite,
   retainedSites,
   siteForLock,
   routeCatalog,
@@ -13,7 +14,10 @@ import {
   walkNetworkSite,
 } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
-import { densePageAuthorCatalog } from "../../composition/site/dense-page.edition";
+import {
+  densePageAuthorCatalog,
+  mixedFrontageCatalog,
+} from "../../composition/site/dense-page.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -924,6 +928,18 @@ export const registration = {
             "Draw dry streets to the map boundary and specify counted premises in an outside region. When space and the shared page budget permit, up to two buildings can share a signed page.",
           promptHint:
             "Use regional:frontage to set counts and broad outside regions along signed dry streets. Leave building placement and compatible stock to the engine. This edition does not infer a new access road.",
+        },
+      },
+      {
+        label: "Mixed-use signed blocks",
+        catalog: mixedFrontageCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(mixedFrontageSite),
+          requirementsHint:
+            "Draw a dry street to the map edge. Give different stock groups the same outside bounds to mix their premises in one block. The plan checks distinct lots and their road frontage.",
+          promptHint:
+            "Use regional:frontage for independent counts on an existing dry street. Share exactly the same outside volume for mixed uses; do not partly overlap or invent new streets.",
         },
       },
     ],

@@ -29,6 +29,8 @@ export interface SketchVocabulary {
   readonly stockGuide: string;
   /** Qualified types with an installed dry physical street facing. Absent on historical locks. */
   readonly streetTypes?: Readonly<Record<string, string>>;
+  /** An independently linked zoning edition permits one exact box for distinct uses. */
+  readonly mixedFrontages?: true;
   /** The installed implementation, not a namesake namespace, can route a missing dry street. */
   readonly feeders?: true;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
@@ -176,5 +178,10 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
         kit.metadata.resolve(type, "type", { setting: "site:setting" }, "/sketch/streets").label,
       ]),
   );
-  return freezeData({ ...base, streetTypes, ...(kit.feeders && { feeders: true as const }) });
+  return freezeData({
+    ...base,
+    streetTypes,
+    ...(kit.mixedFrontages && { mixedFrontages: true as const }),
+    ...(kit.feeders && { feeders: true as const }),
+  });
 }

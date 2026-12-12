@@ -5,7 +5,7 @@ import {
   validatePolygon,
   GeometryBudget,
 } from "@scenurgy/contracts";
-import { siteFeatureKinds, sketchPassage } from "@scenurgy/settlement-pack";
+import { frontageScopesConflict, siteFeatureKinds, sketchPassage } from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteSketch,
@@ -321,8 +321,7 @@ export function readSiteSketch(
       const id = parseLocalId(row.id, path + "/id"),
         min = signed("min"),
         end = signed("end");
-      const intersects = (a: Cell, b: Cell) =>
-        a[0] < end[0] && a[1] < end[1] && b[0] > min[0] && b[1] > min[1];
+      const box = { min, end };
       if (id.length > 32 || id.includes(".") || frontages.some((z) => z.id === id))
         return invalid(
           path + "/id",
@@ -330,8 +329,16 @@ export function readSiteSketch(
         );
       if (min[0] >= end[0] || min[1] >= end[1])
         return invalid(path, "District end must exceed its start along both axes");
-      if (intersects([0, 0], [size, size]) || frontages.some((z) => intersects(z.min, z.end)))
-        return invalid(path, "Street districts must not overlap the local map or each other");
+      if (
+        frontageScopesConflict(box, { min: [0, 0], end: [size, size] }) ||
+        frontages.some((z) => frontageScopesConflict(box, z, vocabulary.mixedFrontages))
+      )
+        return invalid(
+          path,
+          vocabulary.mixedFrontages
+            ? "Mixed street groups may share identical outside bounds but cannot partly overlap"
+            : "Street districts must not overlap the local map or each other",
+        );
       const count = range(row.count, path + "/count", false, 48);
       premises += count[1];
       stations += (end[0] - min[0]) * (end[1] - min[1]);

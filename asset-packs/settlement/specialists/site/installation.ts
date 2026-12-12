@@ -8,6 +8,7 @@ import {
   densePageSitePack,
   feederBranchesSitePack,
   feederSitePack,
+  mixedFrontageSitePack,
   regionalSitePack,
 } from "./regional";
 import { foothillSitePack } from "./habitat";
@@ -93,6 +94,8 @@ export interface SiteInstallation {
   readonly regional?: true;
   /** Recognizes bounded multi-premise pages; this capability alone is not an authoring grant. */
   readonly densePages?: true;
+  /** This exact zoning grammar can share a box across separately counted uses. */
+  readonly mixedFrontages?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
@@ -221,7 +224,11 @@ export async function installSiteProviders(
     fault("Road connection requires both dry approaches and signed avenues");
   const denseReader = paths.includes(densePageSitePack),
     denseAuthor = paths.includes(densePageAuthorSitePack),
+    mixed = paths.includes(mixedFrontageSitePack),
+    originalRegional = paths.includes(regionalSitePack),
     densePages = denseReader || denseAuthor;
+  if (mixed && (!denseAuthor || originalRegional))
+    fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
     fault("Dense pages require the exact installed reader");
   if (
@@ -231,10 +238,7 @@ export async function installSiteProviders(
   )
     fault("Dense authoring requires the exact installed writer");
   if (denseReader && denseAuthor) fault("Dense reader and author pins are independent editions");
-  if (
-    densePages &&
-    (!paths.includes(regionalSitePack) || avenues || feeders || layeredRoads || spring)
-  )
+  if (densePages && (!(originalRegional || mixed) || avenues || feeders || layeredRoads || spring))
     fault("Dense pages read ordinary signed stock only");
   const extensions = [...paths]
     .sort((a, b) => (a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : 0))
@@ -511,7 +515,8 @@ export async function installSiteProviders(
   const installation = Object.freeze({
     metadata,
     pin: core.pin,
-    ...(paths.includes(regionalSitePack) && { regional: true as const }),
+    ...((originalRegional || mixed) && { regional: true as const }),
+    ...(mixed && { mixedFrontages: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
@@ -533,7 +538,11 @@ export async function installSiteProviders(
   });
   if (connectors) noteConnector(installation);
   if (branches) noteFeederBranches(installation);
-  if (densePages) noteDensePages(installation, denseAuthor);
+  if (densePages)
+    noteDensePages(
+      installation,
+      mixed ? "dense-mix" : denseAuthor ? "dense-author" : "dense-pages",
+    );
   if (spring) bindTributary(installation, spring);
   return installation;
 }

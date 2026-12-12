@@ -63,6 +63,19 @@ export const regionalSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** A new exact zoning grammar, not a change to the original regional pin or page
+ * capacity. A shared box asks for distinct owners in one block; it never
+ * authorizes counting an apartment or a shop twice or deriving a new road. */
+export const mixedFrontageSitePack: SiteProviderPack = freezeData({
+  ...regionalSitePack,
+  version: "1.1.0",
+  usage: {
+    ...regionalSitePack.usage,
+    "regional:frontage":
+      "Unique group key, qualified type or interface, signed volume snapped to station edges at Y [-64,256], and new premises count interval. Put multiple groups in the exact same outside volume for mixed use. Partially intersecting volumes are not supported. Each group consumes distinct premises on a continuing dry street.",
+  },
+});
+
 /** Pure transport policy. It adds no author predicates and cannot replace the
  * signed grant. The linker must own this exact implementation as well as the
  * regional vocabulary. A packet cannot opt into derivation on its own. */

@@ -115,6 +115,7 @@ export type {
   SketchPassage,
 } from "./site/sketch";
 export { sketchPassage } from "./site/sketch";
+export { frontageScopesConflict } from "./site/regions/contracts";
 export {
   siteStock,
   siteApproach,

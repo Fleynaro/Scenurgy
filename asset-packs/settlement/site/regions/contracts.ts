@@ -2,6 +2,7 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
+import { installedMixedFrontages } from "./connection-identity";
 
 /** Increment the additive regional edition when placement, budgets or readback
  * semantics change. Historical closed surveys do not acquire a new default. */
@@ -117,6 +118,27 @@ export function containsStation(box: StationBox, x: number, z: number): boolean 
   return x >= box.min[0] && x < box.end[0] && z >= box.min[1] && z < box.end[1];
 }
 
+/** @param a - One signed request box. @param b - Another bounded box.
+ * @param shareExact - True only when the receiving author permits mixed counts in
+ * an identical station box. This shares the search area, never a physical owner.
+ * @returns Whether the two domains illegally intersect. Partial overlaps stay
+ * forbidden; touching half-open edges do not share any station. */
+export function frontageScopesConflict(a: StationBox, b: StationBox, shareExact = false): boolean {
+  return (
+    a.min[0] < b.end[0] &&
+    a.end[0] > b.min[0] &&
+    a.min[1] < b.end[1] &&
+    a.end[1] > b.min[1] &&
+    !(
+      shareExact &&
+      a.min[0] === b.min[0] &&
+      a.min[1] === b.min[1] &&
+      a.end[0] === b.end[0] &&
+      a.end[1] === b.end[1]
+    )
+  );
+}
+
 /** Cheap shape and budget admission before enumerating any address interval.
  * @param context - The host's independent scope and compiler edition.
  * @param zones - Caller demands. The area budget counts only requested sites,
@@ -127,8 +149,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     list(q) && q.length === 2 && q.every((v) => Number.isSafeInteger(v) && Math.abs(v) <= 2 ** 30);
   const valid = (box: StationBox) =>
     pair(box.min) && pair(box.end) && box.min[0] < box.end[0] && box.min[1] < box.end[1];
-  const intersects = (a: StationBox, b: StationBox) =>
-    a.min[0] < b.end[0] && a.end[0] > b.min[0] && a.min[1] < b.end[1] && a.end[1] > b.min[1];
+  const shareExact = installedMixedFrontages(kit, grant.catalog);
   const n = field.plan.size;
   if (
     grant.catalog !== kit.metadata.lock ||
@@ -166,16 +187,18 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
           ![zone.style.period, zone.style.richness].every(
             (v) => Number.isFinite(v) && v >= 0 && v <= 1,
           ))) ||
-      seen.some((old) => old.id === zone.id || intersects(old, zone))
+      seen.some((old) => old.id === zone.id || frontageScopesConflict(old, zone, shareExact))
     )
       return "InvalidZones";
     if (
       !containsStation(grant, ...zone.min) ||
       !containsStation(grant, zone.end[0] - 1, zone.end[1] - 1) ||
-      intersects(zone, { min: [0, 0], end: [n, n] })
+      frontageScopesConflict(zone, { min: [0, 0], end: [n, n] })
     )
       return "Authority";
     seen.push(zone);
+    // Charge each obligation's scans, even when its land is also searched
+    // for a different use. Mixed counts do not multiply any work budget.
     sites += (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
     limit += zone.count[1];
     if (sites > 16384 || limit > 48) return "BudgetExceeded";

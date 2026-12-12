@@ -5,7 +5,8 @@ import type { RegionKit } from "./contracts";
 // identifies the sender's bytes, never a receiver's right to interpret them.
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
-type Capability = "paired" | "dense-pages" | "dense-author";
+type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
+type Capability = "paired" | DenseEdition;
 export const denseReadNamespace = "densepages",
   denseAuthorNamespace = "denseauthor";
 interface Identity {
@@ -42,9 +43,9 @@ export function installedConnector(kit: RegionKit | undefined, catalog: unknown)
 }
 
 /** @param kit - Installer-sealed dense edition.
- * @param author - True only for the separately verified author descriptor. */
-export function noteDensePages(kit: RegionKit, author: boolean): void {
-  note(kit, author ? "dense-author" : "dense-pages");
+ * @param edition - Exact combination of regional vocabulary and page reader/writer. */
+export function noteDensePages(kit: RegionKit, edition: DenseEdition): void {
+  note(kit, edition);
 }
 
 /** @returns Whether this exact kit owns the bounded multi-premise read format.
@@ -56,7 +57,14 @@ export function installedDensePages(kit: RegionKit | undefined, catalog: unknown
 /** @returns Whether this exact installation may submit an independently
  * verified plural recipe. Read authority never implies author authority. */
 export function installedDenseAuthor(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "dense-author");
+  return installed(kit, catalog, "dense-author") || installedMixedFrontages(kit, catalog);
+}
+
+/** @param kit - Local issuer, never a packet or its claimed edition.
+ * @param catalog - Independently admitted catalog.
+ * @returns Authority for several distinct obligations to share one exact signed box. */
+export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "dense-mix");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

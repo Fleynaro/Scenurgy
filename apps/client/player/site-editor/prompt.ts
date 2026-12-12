@@ -218,7 +218,10 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
         ". Omit to infer.",
       ...(vocabulary.streetTypes
         ? [
-            "frontages[]:{id,type:qualified,min:[x,z],end:[x,z],count:[lo,hi],floors?:[lo,hi],style?}; disjoint signed cells outside map, end exclusive. " +
+            "frontages[]:{id,type:qualified,min:[x,z],end:[x,z],count:[lo,hi],floors?:[lo,hi],style?}; " +
+              (vocabulary.mixedFrontages
+                ? "Signed cells outside map, end exclusive. Reuse exactly the same bounds for mixed uses; no partial overlaps. "
+                : "disjoint signed cells outside map, end exclusive. ") +
               (vocabulary.feeders
                 ? "Local road/connect link can feed dry approach; omit unstated edge pins."
                 : "Require a road to edge."),

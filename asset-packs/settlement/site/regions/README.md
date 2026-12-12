@@ -100,6 +100,38 @@ The [authoring evidence](../../../../tests/integration/settlement/site-dense-pag
 
 The [mixed woodland corridor](../../../../tests/integration/player/dense-city-corridor.test.ts) checks scale under those same limits. An independent Composer/World attempt previously ran out of verification work while reading untouched non-solid triangles a second time. Bounded emission now certifies finite positional extrema, and indexed readback charges stock and actual solid contacts. Full render positions and foliage still enter the packet bytes. The held-out request builds two houses, five shops and five apartment blocks across eleven consecutive owned pages. All 32 affected pages survive cold transfer, including neighbouring ground: the largest full page is 1,656,168 bytes. The 135,168 fixed construction credits plus 107,128 independently read faces fit the 300,000-work cap; counting all 244,491 emitted triangles again would not. These are measured desktop test inputs, not a rendering benchmark or a physical mobile claim.
 
+### Mixed uses in one signed box
+
+The separate [mixed-frontage zoning edition](../../../../apps/client/composition/site/dense-page.edition.ts)
+keeps the existing dense page writer and caps. Under **Mixed-use signed blocks**,
+give several signed frontage groups independent keys, supply types and counts
+but the same exact half-open outside rectangle. The whole box is a search domain,
+not a map of building positions, and positive clauses can share it without
+partitioning the street into artificially separated residential and commercial
+bands. Touching boxes still work; partial intersections and local-survey
+overlaps still refuse. Neither the original regional grammar nor Dense signed
+districts acquires the new interpretation.
+
+The existing [parcel search](index.ts) consumes global pad and page reservations
+across groups. One owner is assigned to one count, even if it serves two of the
+requested use types. Every repeated box is charged again against the original
+16,384-station work allowance and all groups share the original 48-owner ceiling.
+The writer and independent reader check the same dry frontage and actual recipe,
+including solid page input. A missing street or an unmet hard minimum still
+produces no partial publication. No new or layered road is inferred.
+
+The [mixed-use World case](../../../../tests/integration/player/mixed-frontage.test.ts)
+proves that a formerly rejected same-box request can keep the earlier survey
+and independently bind two dwellings and two shops. Under the new grammar the
+old disjoint witness can also be cold-read with identical render buffers and
+native contact input bytes. On this 6 m pitch fixture, the four owners occupy
+three pages. The largest uses 1,312,516 bytes of draw transfer, native
+geometry and display key together. No handset or frame-rate measurement is
+implied. A repeated physical owner at the same pad, partially
+overlapping domains and an undersized district refuse. This is one bounded
+mixed-use block, not automatic city density selection, live mixed zoning,
+traffic, or a full metropolis.
+
 ## Optional finite confluence on signed land
 
 Install [tributarySitePack](../../specialists/site/tributary.ts) alongside
