@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -10,7 +10,12 @@ import { uploadLandscape } from "../../../apps/client/terrain/rendering/landscap
 import { caveFootprint, inMouth } from "@scenurgy/nature-pack/landscape";
 import { ray } from "./landscape-ray";
 import { withNativeContacts } from "../physics/native-contact-chamber";
-import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  canonicalJson,
+  parseDurableId,
+  parseWorldSeed,
+  surfaceGridVersion,
+} from "@scenurgy/contracts";
 import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { Telemetry } from "@scenurgy/telemetry";
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
@@ -270,6 +275,126 @@ describe("signed flight worker projection", () => {
       await source.close();
     }
     expect(disposed.size).toBe(stream.stats().providerCalls);
+  });
+
+  it("hashes only new paid cell addresses on a signed zigzag, eviction and return", async () => {
+    const source = await scene(620391);
+    const first = { x: -734, z: 1267 };
+    let centre = first;
+    const route = [first];
+    for (let i = 1; i <= 12; i++) {
+      centre = { x: centre.x - 1, z: centre.z + Number(i % 3 === 0) };
+      route.push(centre);
+    }
+    route.push({ x: first.x + 113, z: first.z - 37 }, first);
+    const key = ({ x, z }: SurfaceCell) => [x, z].join(":");
+    let visible = new Map<string, LandscapeTile>();
+    const retired = new WeakSet<LandscapeTile>();
+    let disposals = 0;
+    let gate: "deny" | "cancel" | undefined;
+    const stream = flightWindow<LandscapeTile>({
+      owner: terrainOwner,
+      frame: terrainFrame,
+      recipe: source.landscape.recipe,
+      current: () => true,
+      async load(cell, signal) {
+        const input = source.job(cell);
+        const { output, transfer } = await source.run(input, signal);
+        const bytes = transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0);
+        const owned: unknown = structuredClone(output, { transfer });
+        expect(transfer.every((buffer) => buffer.byteLength === 0)).toBe(true);
+        return { value: decodeLandscapeTile(owned, input), bytes };
+      },
+      admit() {
+        if (gate === "cancel") stream.retire();
+        return gate !== "deny";
+      },
+      show(_, tiles) {
+        visible = new Map(tiles.map((tile) => [key(tile.cell), tile]));
+      },
+      dispose(tile) {
+        expect(retired.has(tile)).toBe(false);
+        retired.add(tile);
+        disposals++;
+      },
+    });
+    const text = new TextDecoder(),
+      hashes: string[] = [],
+      pins = new Map<string, string>();
+    const prefix =
+      canonicalJson([
+        surfaceGridVersion,
+        terrainOwner,
+        terrainFrame,
+        source.landscape.recipe,
+      ]).slice(0, -1) + ",";
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    const observe = vi
+      .spyOn(crypto.subtle, "digest")
+      .mockImplementation(async (algorithm, bytes) => {
+        const input = text.decode(bytes);
+        const isCell = input.startsWith(prefix);
+        if (isCell) hashes.push(input.slice(prefix.length, -1).replace(",", ":"));
+        const value = await digest(algorithm, bytes);
+        if (isCell) {
+          const hex = Buffer.from(value).toString("hex");
+          const old = pins.get(input);
+          if (old !== undefined) expect(hex).toBe(old);
+          pins.set(input, hex);
+        }
+        return value;
+      });
+    try {
+      const observations: { actual: string[]; expected: string[] }[] = [];
+      let startEdge: readonly number[][] | undefined;
+      for (const [index, target] of route.entries()) {
+        const prior = visible,
+          offset = hashes.length;
+        expect(await stream.shift(target)).toBe("Ready");
+        expect(visible.size).toBe(25);
+        const entered: string[] = [];
+        for (const [address, tile] of visible) {
+          expect(retired.has(tile)).toBe(false);
+          const retained = prior.get(address);
+          if (retained) expect(tile).toBe(retained);
+          else entered.push(address);
+        }
+        observations.push({ actual: hashes.slice(offset).sort(), expected: entered.sort() });
+        expect(stream.stats()).toMatchObject({ units: 25, leases: 1, running: 0 });
+        const a = visible.get(key(target));
+        const b = visible.get(key({ x: target.x + 1, z: target.z }));
+        if (!a || !b) throw Error("Missing signed neighboring buffers");
+        const rim = edge(a, 64);
+        expect(rim).toHaveLength(65);
+        expect(rim).toEqual(edge(b, 0));
+        if (index === 0) startEdge = rim;
+        if (index === route.length - 1) expect(rim).toEqual(startEdge);
+      }
+      expect(stream.stats().providerCalls).toBe(151);
+      expect(hashes.length).toBe(151); // Previously 15 × 25 = 375 real SHA-256 requests.
+      for (const { actual, expected } of observations) expect(actual).toEqual(expected);
+
+      const held = visible;
+      const neighbor = { x: first.x - 1, z: first.z };
+      for (const problem of ["deny", "cancel", undefined] as const) {
+        const count = hashes.length;
+        gate = problem;
+        expect(await stream.shift(neighbor)).toBe(
+          problem === "cancel" ? "Retired" : problem === "deny" ? "Failed" : "Ready",
+        );
+        // A failed or superseded candidate cannot seed the installed cache.
+        expect(hashes.length - count).toBe(5);
+        if (problem) expect(visible).toBe(held);
+      }
+      expect(stream.stats().peakChargedBytes).toBeLessThanOrEqual(51 * flightCellBytes);
+      expect(source.journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
+    } finally {
+      observe.mockRestore();
+      await stream.close();
+      await source.close();
+    }
+    expect(disposals).toBe(stream.stats().providerCalls);
+    expect(stream.stats()).toMatchObject({ units: 0, chargedBytes: 0, leases: 0 });
   });
 
   it("replays remote signed coordinates after intervening materializations and cache eviction", async () => {

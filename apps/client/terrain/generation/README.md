@@ -20,8 +20,13 @@ limit of 51 units: 25 visible, 25 staging and one retirement can coexist.
 The optional [walking pipeline](../../rendering/site/README.md#grounded-delivery-budget)
 may have three retirements only while admitting **fewer** staging units. A one-cell
 move replaces five units, or nine on a diagonal. Travel direction changes demand,
-never the recipe. The displayed footprint stays in place until all replacement
-resources are ready. The native admission callback receives the exact demand
+never the recipe. The current paid footprint also retains its immutable address
+descriptors: hash only new cells in its successor. A failed or cancelled lease
+cannot populate the next demand's retained descriptors; an evicted cell is
+hashed afresh when revisited. A [15-window signed worker traverse](../../../../tests/integration/nature/landscape-worker.test.ts)
+reduces actual SHA-256 requests from 375 to 151, with unchanged indexed seams
+and bounded residency. This is a work count, not a mobile timing measurement.
+The displayed footprint stays in place until all replacement resources are ready. The native admission callback receives the exact demand
 fence and borrows the candidate's paid lease until it returns, including during
 reentrant cancellation. A close revokes authority at once but cannot free
 shapes on that callback's stack. After return the window checks the lease and

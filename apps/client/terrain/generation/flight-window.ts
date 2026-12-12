@@ -122,10 +122,18 @@ export interface FlightSurface<T> {
 const rewindUnits = 16;
 const rewindBytes = 8 * 1024 * 1024;
 type Leased<T> = DetailLease<DetailResource<T>>;
+interface PinnedCell {
+  readonly cell: SurfaceCell;
+  readonly unit: DetailUnit;
+}
+const noCells: ReadonlyMap<DurableId, PinnedCell> = new Map();
+const noInputs = Object.freeze([]);
 interface Display<T> {
   readonly centre: SurfaceCell;
   readonly lease: Leased<T>;
   readonly entries: ReadonlyMap<DurableId, DetailResource<T>>;
+  /** Exact descriptors for this paid footprint only, never retired history. */
+  readonly descriptors: ReadonlyMap<DurableId, PinnedCell>;
 }
 /**
  * Two windows can overlap in any direction. Share their immutable resources via DetailResidency:
@@ -139,7 +147,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   const cellBytes = surface.cellBytes ?? flightCellBytes;
   if (!Number.isSafeInteger(cellBytes) || cellBytes < 1 || cellBytes > 3 * 1024 * 1024)
     throw RangeError("Unsupported display block allowance");
-  const slots = new Map<DurableId, { unit: DetailUnit; cell: SurfaceCell }>();
+  let slots = noCells;
   const maxUnits = 2 * flightCellCount + 1;
   let peakRunning = 0,
     running = 0;
@@ -206,6 +214,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     const incoming = staged,
       outgoing = parked;
     staged = parked = undefined;
+    slots = active?.descriptors ?? noCells;
     if (incoming && incoming !== admitting) incoming.release();
     outgoing?.display.lease.release();
   }
@@ -249,11 +258,15 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     if (old) park(old, next, false);
     surface.show(next.centre, items);
     active = next;
+    slots = next.descriptors;
     if (!parked) old?.lease.release();
     return "Ready";
   }
   function finish(lease: Leased<T>) {
-    if (staged === lease) staged = undefined;
+    if (staged === lease) {
+      staged = undefined;
+      slots = active?.descriptors ?? noCells;
+    }
     if (active?.lease !== lease && parked?.display.lease !== lease) lease.release();
   }
   async function acquire(
@@ -314,33 +327,51 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     }
     // The fixed 51-slot ceiling fits two wholly disjoint windows plus
     // exactly ONE retired producer. Never open another 25-page reservation
-    // behind two outstanding uncooperative receipts. The async owner digest
-    // below also lets the scheduler finalize the last surrendered charges.
+    // behind two outstanding uncooperative receipts. The Promise.all boundary
+    // also lets the scheduler finalize surrendered charges on an all-reused shift.
     if (running > 1) {
       await new Promise<void>((resolve) => {
         waiting = resolve;
       });
       if (!live()) return "Retired";
     }
+    // The World/scope recipe and byte allowance never change for this owner.
+    // Reuse only already installed, independently paid address descriptors.
+    // A failed proposal or unused forecast is not a cache of new authority.
+    const retained = active?.lease.isReady() ? active.descriptors : noCells;
     const entries = await Promise.all(
-      plan.cells.map(async ({ x, z }) => {
+      plan.cells.map(({ x, z }) => {
         const id = parseDurableId(["flight", x, z].join(":"), "/flight/cell");
-        const pin = await canonicalHash([surfaceGridVersion, owner, frame, recipe, x, z]);
-        return {
-          cell: { x, z },
-          unit: { id, owner, frame, recipe: pin, maxBytes: cellBytes, requires: [] },
-        };
+        const present = retained.get(id);
+        if (present) return present;
+        return canonicalHash([surfaceGridVersion, owner, frame, recipe, x, z]).then(
+          (pin): PinnedCell =>
+            Object.freeze({
+              cell: Object.freeze({ x, z }),
+              unit: Object.freeze({
+                id,
+                owner,
+                frame,
+                recipe: pin,
+                maxBytes: cellBytes,
+                requires: noInputs,
+              }),
+            }),
+        );
       }),
     );
     if (!live()) return "Retired";
     // Replace, never append: no historical cell map, even after kilometres of flying.
-    slots.clear();
-    for (const entry of entries) slots.set(entry.unit.id, entry);
+    const descriptors = new Map(entries.map((entry) => [entry.unit.id, entry] as const));
+    slots = descriptors;
     const request = residency.acquire(
       entries.map(({ unit }) => unit),
       ahead ? "prefetch" : "visible",
     );
-    if (request.kind !== "Leased") return "Failed";
+    if (request.kind !== "Leased") {
+      slots = retained;
+      return "Failed";
+    }
     const { lease } = request;
     staged = lease;
     try {
@@ -353,7 +384,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         if (resource?.value === undefined) return "Failed";
         next.set(unit.id, resource);
       }
-      const candidate = { centre, lease, entries: next };
+      const candidate = { centre, lease, entries: next, descriptors };
       if (ahead) return active && park(candidate, active, true) ? "Ready" : "Failed";
       return display(candidate, live);
     } finally {
@@ -436,7 +467,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       prediction = undefined;
       ++epoch;
       resume();
-      slots.clear();
+      slots = noCells;
       active = staged = parked = undefined;
       const verification = checking;
       const drain = () => {
