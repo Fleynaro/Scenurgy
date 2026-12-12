@@ -353,3 +353,94 @@ export function bedding(
   }
   b.mount("bed." + id, [0, top, 0]);
 }
+
+/** @param b - Assembly. @param w - Side rail spacing. @param y - Upper datum.
+ * @param d - End rail spacing. @param h - Fascia height. @param t - Board
+ * thickness. @param x - Optional centre offset for asymmetric work tops. */
+export function apron(b: Workshop, w: number, y: number, d: number, h: number, t: number, x = 0) {
+  for (const s of sides) {
+    b.board("apron.long." + side(s), "wood", [x, y - h / 2, (s * d) / 2], [w, h, t]);
+    b.board("apron.end." + side(s), "wood", [x + (s * w) / 2, y - h / 2, 0], [t, h, d]);
+  }
+}
+/** @param b - Assembly. @param id - Host occurrence. @param at - Front surface.
+ * @param w - Bar length. @param r - Handle radius. Supports a single knob for
+ * small faces or two short bosses joined by a shared gripping bar. */
+export function pull(b: Workshop, id: string, [x, y, z]: V, w: number, r: number) {
+  if (w === 0) {
+    b.rod("knob." + id, "metal", [x, y, z - r / 2], [x, y, z + 2 * r], r, 1.28, 0.4, 1);
+    return;
+  }
+  for (const s of sides)
+    b.rod(
+      "boss." + id + "." + side(s),
+      "metal",
+      [x + (s * w) / 2, y, z - r],
+      [x + (s * w) / 2, y, z + 3 * r],
+      r * 0.86,
+      1,
+      0,
+      1,
+    );
+  b.rod(
+    "handle." + id,
+    "metal",
+    [x - w * 0.57, y, z + 3 * r],
+    [x + w * 0.57, y, z + 3 * r],
+    r,
+    1,
+    0,
+    1,
+  );
+}
+/** @param b - Assembly. @param id - Drawer address. @param at - Centre of
+ * the front, excluding its thickness. @param size - Front width, height
+ * and usable depth. @param projection - Fraction of allowed travel.
+ * @param grip - Fractional bar length; zero fits a single pull knob.
+ * Four sides and bottom leave the visible interior genuinely empty. */
+export function drawer(
+  b: Workshop,
+  id: string,
+  [x, y, z]: V,
+  [w, h, d]: V,
+  projection: number,
+  grip: number,
+) {
+  const t = Math.min(w * 0.082, h * 0.14, d * 0.08),
+    face = z + d * projection;
+  b.board("drawer." + id, "inset", [x, y, face], [w, h, t * 1.45]);
+  b.board(
+    "panel.drawer." + id,
+    "wood",
+    [x, y, face + t * 0.72],
+    [w * 0.9, h * 0.77, t * 0.32],
+    [0, 0, 0],
+    1,
+  );
+  pull(b, id, [x, y, face + t * 0.85], w * grip, Math.min(0.014, h * 0.086, w * 0.049));
+  // Interior stock is visible only if pulled out. A closed drawer carries
+  // no fictitious visible sides or hidden handfuls of triangles.
+  if (projection === 0) return;
+  for (const s of sides)
+    b.board(
+      "liner." + id + "." + side(s),
+      "wood",
+      [x + s * (w / 2 - t), y, face - d / 2],
+      [t, h * 0.87, d],
+    );
+  b.board("liner." + id + ".back", "wood", [x, y, face - d], [w - t, h * 0.87, t]);
+  b.board("bottom." + id, "inset", [x, y - h * 0.38, face - d / 2], [w - t, t, d]);
+}
+/** @param b - Assembly. @param p - Mirror plane centre and full frame span.
+ * The opaque silvered panel is not a window or a ray-traced reflection. */
+export function framedMirror(
+  b: Workshop,
+  p: { x: number; y: number; z: number; w: number; h: number; t: number; stock: Stock },
+) {
+  const { x, y, z, w, h, t, stock } = p;
+  b.board("mirror.silver", "mirror", [x, y, z], [w - t, h - t, t * 0.4]);
+  for (const s of sides) {
+    b.board("stile.mirror." + side(s), stock, [x + (s * (w - t)) / 2, y, z], [t, h, t]);
+    b.board("rail.mirror." + side(s), stock, [x, y + (s * (h - t)) / 2, z], [w - 2 * t, t, t]);
+  }
+}

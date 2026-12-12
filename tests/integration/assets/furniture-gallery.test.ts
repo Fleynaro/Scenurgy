@@ -76,7 +76,7 @@ function top(model: GalleryModel, x: number, z: number) {
 }
 
 it("registers a furniture operation for every distinct editor entry", () => {
-  expect(cards).toHaveLength(20);
+  expect(cards).toHaveLength(30);
   expect(new Set(cards.map((c) => c.id)).size).toEqual(cards.length);
   for (const { id, fields, presets } of cards) {
     expect(roles.has("furniture:make." + id)).toBe(true);
@@ -170,5 +170,24 @@ it("mirrors the sectional, separates bunk rails and keeps a drape-free canopy ho
         (id) => id.startsWith("curtain.") || id.startsWith("valance."),
       ),
     ).toBe(false);
+  }
+});
+it("measures real centre leaves, transparent panels and independently moving drawers", async () => {
+  const glass = cards.find((c) => c.id === "coffee-table"),
+    leaf = cards.find((c) => c.id === "leaf-table"),
+    desk = cards.find((c) => c.id === "writing-desk");
+  if (!glass || !leaf || !desk) throw Error("Missing work surface");
+  for (const lod of ["near", "mid", "far"]) {
+    const clear = await glass.build({ ...glass.presets[0]?.values, lod, shelf: 0 });
+    expect(top(clear, 0.02, 0.01)).toBe("pane.center");
+    expect(clear.meshes.find((m) => m.part === "pane.center")?.opacity).toBeLessThan(1);
+    const table = await leaf.build({ ...leaf.presets[0]?.values, lod, leaves: 3, extension: 0.5 });
+    expect(top(table, 0.02, 0.01)).toBe("insert.1");
+    const shut = await leaf.build({ ...leaf.presets[0]?.values, lod, leaves: 3, extension: 0 });
+    expect(top(shut, 0.02, 0.01)).toBe("leaf.right");
+    const opened = inspect(await desk.build({ ...desk.presets[0]?.values, lod, open: 0.6 }));
+    const closed = inspect(await desk.build({ ...desk.presets[0]?.values, lod, open: 0 }));
+    expect([...opened.owners].some((id) => id.startsWith("liner."))).toBe(true);
+    expect([...closed.owners].some((id) => id.startsWith("liner."))).toBe(false);
   }
 });

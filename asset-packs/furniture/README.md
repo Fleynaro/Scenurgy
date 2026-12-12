@@ -7,3 +7,5 @@ Furniture owns independently configurable seating, bedding, work surfaces, stora
 Start with [seating](seating/README.md). Each item's README documents its low-level controls, editable examples, actual LOD measures and generated screenshots. Selection in the Gallery is not approval to place that model in a World.
 
 [Rest and sleep furniture](lounge/README.md) adds sofas, beds and light suspension frames.
+
+[Tables and work surfaces](tables/README.md) includes desks, dining formats and other measured supports.
