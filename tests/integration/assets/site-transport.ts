@@ -13,6 +13,15 @@ export function transport(telemetry: Telemetry, installation?: SiteInstallation)
   const packets: number[] = [],
     sent: number[] = [];
   let detached = true;
+  let defer: ((release: () => void) => void) | undefined;
+  // Delay delivery after ownership actually moved across both boundaries.
+  // The caller does not receive the message until it releases this gate.
+  function holdNext() {
+    if (defer) throw Error("A receipt is already delayed");
+    return new Promise<() => void>((resolve) => {
+      defer = resolve;
+    });
+  }
   let receive: (value: unknown) => void = () => {};
   const life = new AbortController();
   const pool = new ComputePool(() => ({
@@ -36,7 +45,13 @@ export function transport(telemetry: Telemetry, installation?: SiteInstallation)
           packets.push(transfer.reduce((n, b) => n + b.byteLength, 0));
           const copy: unknown = structuredClone(output, { transfer });
           detached &&= transfer.every((b) => !b.byteLength);
-          receive({ kind: "compute.completed", version: 1, id: command.id, output: copy });
+          const deliver = () => {
+            receive({ kind: "compute.completed", version: 1, id: command.id, output: copy });
+          };
+          const blocked = defer;
+          defer = undefined;
+          if (blocked) blocked(deliver);
+          else deliver();
         },
         () => {
           receive({ kind: "compute.failed", version: 1, id: command.id });
@@ -44,5 +59,5 @@ export function transport(telemetry: Telemetry, installation?: SiteInstallation)
       );
     },
   }));
-  return { pool, packets, sent, detached: () => detached };
+  return { pool, packets, sent, holdNext, detached: () => detached };
 }

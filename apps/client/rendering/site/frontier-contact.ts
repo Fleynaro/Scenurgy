@@ -63,6 +63,7 @@ const cooked = new WeakMap<
  * @param field - Host-verified signed frame. @param geometry - Full worker receipt.
  * @param signal - Lease fence. @param cell - Omit only for the retained survey.
  * @param pause - Cooperatively yield during the original survey's larger readback.
+ * @param maxContactBytes - Optional byte allowance left after the verified visual receipt.
  * @returns Native, unbound shapes. No resident body can observe an incomplete transfer. */
 export async function prepareFrontierSolids(
   scene: Scene,
@@ -71,6 +72,7 @@ export async function prepareFrontierSolids(
   signal: AbortSignal,
   cell?: Cell,
   pause?: () => Promise<void>,
+  maxContactBytes?: number,
 ): Promise<FrontierSolids> {
   const solids: Solid[] = [];
   let witness: FrontierSolids["witness"];
@@ -98,7 +100,7 @@ export async function prepareFrontierSolids(
       const coverage = cell
         ? { size: side, cellSize: original.cellSize, placed: plot ? [plot.item] : [] }
         : original;
-      const measured = await readSiteSurfaces(geometry, coverage, signal, pause);
+      const measured = await readSiteSurfaces(geometry, coverage, signal, pause, maxContactBytes);
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       if (

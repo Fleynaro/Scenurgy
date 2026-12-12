@@ -159,3 +159,27 @@ Completion of preparation alone never moves the observer. The explicit
 [resident sight query](resident-sight.ts) checks current, enabled transformed
 batches only; a nearer non-opaque mark must not hide an opaque owner behind
 it. See the [rebase/occlusion control](../../../../tests/unit/resident-sight.test.ts).
+
+### Grounded delivery budget
+
+Only the explicit walk uses three page producers; the survey, spectator
+and terrain retain their previous concurrency. This is not three workers.
+An ordered carrier permits one dispatch (including source verification,
+transfer and decode), overlapping a later receipt with earlier fingerprint
+and host work. A cancelled queued cell cannot send; once sent, the page
+stays charged through the real reply, pool failure or watchdog, and cannot
+publish. A fresh session waits for that handoff to drain. The
+[replacement control](../../../../tests/integration/assets/cross-on-foot.ts)
+delays one actual transferred packet and reopens immediately. A second
+delay while walking holds 37 opposing changes of direction before
+the intended request. It earns zero movement or worker credits.
+
+Two disjoint 25-page leases and one stale job still cost at most 51
+reservations. More stale jobs hold the next proposal; only the most recent
+one may survive. No increase to the 3 MiB per page or existing 8 MiB
+transport budget. `frontierPeakRunning` counts producers including waits;
+`frontierPeakChargedBytes` measures scheduled page charges and
+`frontierReservationCeiling` conservatively adds the entire worker budget.
+These counters do not estimate the original survey, graphics or Wasm
+heaps, nor claim a physical-device frame rate. See the [disjoint cancellation
+control](../../../../tests/unit/flight-window.test.ts).

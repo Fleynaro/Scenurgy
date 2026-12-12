@@ -72,6 +72,7 @@ const owner = parseDurableId("site:ground", "");
 const same = (a: SurfaceCell | undefined, b: SurfaceCell) => a?.x === b.x && a.z === b.z;
 const pair = ({ x, z }: SurfaceCell): Cell => [x, z];
 const noOrigin: Cell = [0, 0];
+const blockBytes = 3 * 1024 * 1024;
 const pause = () =>
   new Promise<void>((resolve) =>
     requestAnimationFrame(() => {
@@ -100,6 +101,33 @@ async function fingerprint(geometry: SiteGeometry | undefined) {
   );
 }
 
+type ReadBlock = Awaited<ReturnType<typeof openFrontierReader>>;
+
+/** @param read - Single-credit, source-bound transport.
+ * @returns Ordered admissions with overlap only after receipt and decode.
+ * Cancelling a queued cell costs no worker call. For an already submitted
+ * cell we must await the real reply (or pool failure/watchdog), not the
+ * eager cancellation promise, before spending the transport slot again. */
+function oneCarrier(read: ReadBlock): ReadBlock {
+  let idle = Promise.resolve();
+  const transfer = new AbortController().signal;
+  return (cell, signal) => {
+    const reply = idle.then(async () => {
+      signal.throwIfAborted();
+      const block = await read(cell, transfer);
+      signal.throwIfAborted();
+      if (block.geometry && geometryBytes(block.geometry.batches) > blockBytes)
+        throw Error("Signed block exceeds its input reservation");
+      return block;
+    });
+    idle = reply.then(
+      () => {},
+      () => {},
+    );
+    return reply;
+  };
+}
+
 interface Block {
   readonly solids: FrontierSolids;
   readonly signature: string;
@@ -123,13 +151,23 @@ async function prepare(
   host: DisplayHost,
   field: SiteFrontier,
   native: Scene,
-  read: Awaited<ReturnType<typeof openFrontierReader>>,
+  read: ReadBlock,
   cell: Cell,
   signal: AbortSignal,
 ) {
   const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
-  const solids = await prepareFrontierSolids(native, field, geometry, signal, cell);
+  const input = geometry ? geometryBytes(geometry.batches) : 0;
+  const remaining = blockBytes - input - (geometry ? 64 : "retained".length) * 2;
+  const solids = await prepareFrontierSolids(
+    native,
+    field,
+    geometry,
+    signal,
+    cell,
+    undefined,
+    remaining,
+  );
   const meshes = new Map<Mesh, SiteBatch>();
   const dispose = () => {
     for (const mesh of meshes.keys()) {
@@ -140,6 +178,7 @@ async function prepare(
     solids.dispose();
   };
   try {
+    const payload = input + solids.bytes;
     const signature = await fingerprint(geometry);
     signal.throwIfAborted();
     const length = frontierSide * field.plan.cellSize;
@@ -203,7 +242,7 @@ async function prepare(
     };
     return {
       value,
-      bytes: (geometry ? geometryBytes(geometry.batches) : 0) + solids.bytes + signature.length * 2,
+      bytes: payload + signature.length * 2,
     };
   } catch (error) {
     dispose();
@@ -263,6 +302,7 @@ export async function openFrontier(host: DisplayHost) {
   let preparing = false,
     staging = false;
   let onFoot = false;
+  let draining: Promise<void> | undefined;
   function activate(entry: FlightEye, local?: SiteGround): ResidentWindow {
     if (onFoot || (local && (preparing || staging || origin)))
       throw Error("Occupied regional view");
@@ -304,6 +344,11 @@ export async function openFrontier(host: DisplayHost) {
         frontierUnits: String(stats.visibleUnits),
         frontierPending: String(stats.pendingUnits),
         frontierChargedUnits: String(stats.units),
+        frontierPeakRunning: String(stats.peakRunning),
+        frontierPeakChargedBytes: String(stats.peakChargedBytes),
+        // Conservative sum: count the ENTIRE transport budget alongside
+        // the page high-water mark, even when those peaks do not coincide.
+        frontierReservationCeiling: String(stats.peakChargedBytes + host.pool.byteLimit),
         frontierParked: String(stats.parkedUnits),
         frontierParkedBytes: String(stats.parkedBytes),
         frontierTurns: String(stats.turns),
@@ -367,6 +412,13 @@ export async function openFrontier(host: DisplayHost) {
       const span = telemetry.start("site.frontier.open", {}, parent);
       let ok = false;
       try {
+        // Closing a display revokes visibility immediately, not the memory
+        // or the worker slot still in use by a non-cancellable old receipt.
+        if (draining) {
+          status.dataset.frontierStage = "draining";
+          await draining;
+          if (!current()) return;
+        }
         status.dataset.frontierStage = "survey";
         const field = planSiteFrontier(host.request, plan, host.stock, host.kit);
         if (field.kind === "Unresolved") {
@@ -398,7 +450,7 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
-        const [sourceSignature, read] = await Promise.all([
+        const [sourceSignature, reader] = await Promise.all([
           fingerprint(host.original),
           openFrontierReader(
             host.pool,
@@ -410,6 +462,7 @@ export async function openFrontier(host: DisplayHost) {
           ),
         ]);
         if (!current()) return;
+        const read = local ? oneCarrier(reader) : reader;
         physical = frontierContacts(native, field, root, current, local);
         const contacts = physical;
         let complete = 0;
@@ -421,7 +474,8 @@ export async function openFrontier(host: DisplayHost) {
           current,
           // Includes charged native input and the dense broadleaf near tier. Both
           // active and incoming windows remain bounded independently of distance.
-          cellBytes: 3 * 1024 * 1024,
+          cellBytes: blockBytes,
+          pipeline: !!local,
           observe: (name) => telemetry.observe(name, parent),
           async load(cell, signal) {
             charges();
@@ -565,7 +619,7 @@ export async function openFrontier(host: DisplayHost) {
         const retired = stream?.close();
         retained?.dispose();
         if (retired)
-          void retired.finally(() => {
+          draining = retired.finally(() => {
             native.dispose();
           });
         else native.dispose();

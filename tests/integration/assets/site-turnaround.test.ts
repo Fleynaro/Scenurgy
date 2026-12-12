@@ -97,7 +97,14 @@ it.each(
         present() {},
       });
       if (mode === "walk") {
-        await crossOnFoot(north, scene, a.plan, original, status, extension, signal);
+        const index = stream.sent.length;
+        await crossOnFoot(north, scene, a.plan, original, status, extension, signal, stream);
+        const requests = stream.sent.slice(index);
+        // The spectator, cancelled and active walkers open one full source each;
+        // three concurrent page requests are not three full source packets.
+        expect(requests.length).toBeGreaterThan(50);
+        expect(requests.filter((n) => n > 1024)).toHaveLength(3);
+        expect(stream.detached()).toBe(true);
         ok = true;
         return;
       }
@@ -150,6 +157,7 @@ it.each(
         }
         const d = status.dataset;
         expect(d.collisionReady).toBe("true");
+        expect(d.frontierPeakRunning).toBe("1");
         expect(d.frontierBlocks).toBe("25");
         expect(Number(d.frontierUnits)).toBe(25);
         expect(Number(d.frontierChargedUnits)).toBe(handoffs ? 40 : 25);

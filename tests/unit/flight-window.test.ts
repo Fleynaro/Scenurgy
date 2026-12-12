@@ -346,3 +346,72 @@ it.each(["close", "retire", "replace", "revoke"] as const)(
     expect(stream.stats().providerCalls).toBe(released.size);
   },
 );
+
+it("fits a three-stage retirement and successive disjoint proposals in the original 51 slots", async () => {
+  const held: { signal: AbortSignal; complete(): void }[] = [];
+  const shown: number[] = [],
+    disposed = new Set<SurfaceCell>();
+  const stream = flightWindow<SurfaceCell>({
+    owner,
+    frame,
+    recipe,
+    pipeline: true,
+    current: () => true,
+    async load(cell, signal) {
+      if (cell.x > 10) {
+        await new Promise<void>((complete) => {
+          held.push({ signal, complete });
+        });
+      }
+      return { value: cell, bytes: flightCellBytes };
+    },
+    show(c) {
+      shown.push(c.x);
+    },
+    dispose(cell) {
+      expect(disposed.has(cell)).toBe(false);
+      disposed.add(cell);
+    },
+  });
+  const go = (x: number) => stream.shift({ x, z: 0 });
+  expect(await go(0)).toBe("Ready");
+  const stale = go(20);
+  await expect.poll(() => held.length).toBe(3);
+  const replaced = go(-30),
+    newest = go(-40);
+  expect(await replaced).toBe("Retired");
+  expect(await stale).toBe("Retired");
+  expect(held.every((h) => h.signal.aborted)).toBe(true);
+  expect(stream.stats()).toMatchObject({
+    units: 28,
+    pendingUnits: 3,
+    chargedBytes: 28 * flightCellBytes,
+    running: 3,
+    peakRunning: 3,
+  });
+  held[1]?.complete();
+  await expect.poll(() => stream.stats().running).toBe(2);
+  expect(shown).toEqual([0]);
+  held[2]?.complete();
+  expect(await newest).toBe("Ready");
+  expect(shown).toEqual([0, -40]);
+  expect(stream.stats()).toMatchObject({
+    units: 26,
+    pendingUnits: 1,
+    chargedBytes: 26 * flightCellBytes,
+    running: 1,
+    peakChargedBytes: 51 * flightCellBytes,
+  });
+  const pending = go(40);
+  await expect.poll(() => held.length).toBe(5);
+  const waiting = go(-60);
+  const closed = stream.close();
+  expect(await pending).toBe("Retired");
+  expect(await waiting).toBe("Retired");
+  expect(stream.stats()).toMatchObject({ units: 3, running: 3, chargedBytes: 3 * flightCellBytes });
+  for (const job of held) job.complete();
+  await closed;
+  expect(stream.stats()).toMatchObject({ running: 0, units: 0, chargedBytes: 0, leases: 0 });
+  expect(disposed.size).toBe(stream.stats().providerCalls);
+  expect(shown).toEqual([0, -40]);
+});

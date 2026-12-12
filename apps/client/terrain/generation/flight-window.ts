@@ -78,6 +78,9 @@ export interface FlightSurface<T> {
   /** Exact seed, source, provider and relevant context digest captured at admission. */
   readonly recipe: string;
   /** Explicit budget for richer, independently bounded station blocks. */ readonly cellBytes?: number;
+  /** Overlap bounded independent decode and presentation work. The surface must
+   * serialize any single-credit external transfer until actual settlement. */
+  readonly pipeline?: boolean;
   /** @param centre - Candidate signed origin. @param visible - Complete charged population.
    * @returns Whether synchronous physical handoff succeeded. Refusal leaves existing leases intact. */
   admit?(centre: SurfaceCell, visible: readonly T[]): boolean;
@@ -117,8 +120,8 @@ interface Display<T> {
 }
 /**
  * Two windows can overlap in any direction. Share their immutable resources via DetailResidency:
- * an axial step needs only five new tiles; a diagonal one needs nine. A single retired job that
- * ignores cancellation remains charged against both concurrency and memory until it settles.
+ * an axial step needs only five new tiles; a diagonal one needs nine. Retired work that ignores
+ * cancellation stays charged against both concurrency and memory until it really settles.
  * @param surface - Scoped materializer and display capability, never a World writer.
  * @returns An atomic display handoff, bounded statistics and a final shutdown barrier.
  */
@@ -129,17 +132,31 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     throw RangeError("Unsupported display block allowance");
   const slots = new Map<DurableId, { unit: DetailUnit; cell: SurfaceCell }>();
   const maxUnits = 2 * flightCellCount + 1;
+  let peakRunning = 0,
+    running = 0;
+  // Exactly one prospective shift may be waiting for old transport receipts.
+  // Reversing again wakes it as Retired, rather than appending another listener.
+  let waiting: (() => void) | undefined;
+  function resume() {
+    const next = waiting;
+    waiting = undefined;
+    next?.();
+  }
   // Retain the actual measured charge with each borrowed handle. The host
   // cannot change the rewind size by supplying new metadata after display.
   const residency = new DetailResidency<DetailResource<T>>(
     {
       lookup: (id) => slots.get(id)?.unit,
-      load: (unit, signal) => {
+      load: async (unit, signal) => {
         const entry = slots.get(unit.id);
         if (!entry || entry.unit.recipe !== unit.recipe) throw Error("Retired flight cell");
-        return surface
-          .load(entry.cell, signal)
-          .then(({ value, bytes }) => ({ value: { value, bytes }, bytes }));
+        peakRunning = Math.max(peakRunning, ++running);
+        try {
+          const { value, bytes } = await surface.load(entry.cell, signal);
+          return { value: { value, bytes }, bytes };
+        } finally {
+          if (--running <= 1) resume();
+        }
       },
       dispose: ({ value }) => {
         surface.dispose(value.value);
@@ -148,7 +165,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     },
     {
       maxLeases: 2,
-      maxRunning: 1,
+      maxRunning: surface.pipeline ? 3 : 1,
       maxReads: flightCellCount,
       maxUnits,
       maxBytes: maxUnits * cellBytes,
@@ -166,6 +183,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
   // a new materializer need not be requested just to supersede a returning job.
   function retire() {
     ++epoch;
+    resume();
     staged?.release();
     staged = undefined;
     parked?.display.lease.release();
@@ -244,6 +262,16 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         finish(lease);
       }
     }
+    // The fixed 51-slot ceiling fits two wholly disjoint windows plus
+    // exactly ONE retired producer. Never open another 25-page reservation
+    // behind two outstanding uncooperative receipts. The async owner digest
+    // below also lets the scheduler finalize the last surrendered charges.
+    if (running > 1) {
+      await new Promise<void>((resolve) => {
+        waiting = resolve;
+      });
+      if (!live()) return "Retired";
+    }
     const entries = await Promise.all(
       plan.cells.map(async ({ x, z }) => {
         const id = parseDurableId(["flight", x, z].join(":"), "/flight/cell");
@@ -289,6 +317,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
         parkedUnits = parked?.hidden.length ?? 0;
       return {
         ...stats,
+        peakRunning,
         visibleUnits,
         parkedUnits,
         // A retired non-cooperative provider stays charged here as well.
@@ -301,6 +330,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     close: () => {
       closed = true;
       ++epoch;
+      resume();
       slots.clear();
       active = staged = parked = undefined;
       const done = residency.close();

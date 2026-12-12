@@ -43,3 +43,10 @@ remeasurement must stay within the controller’s existing 10 µm height budget.
 The phase breakdown separates initial preparation and window holds from
 waiting for explicit consent, no-input intervals and other refusals. Durations
 are CPU submission wall intervals, not isolated worker timings.
+
+The same westbound walking control records fresh and cold journeys. A
+separate cold 3.8 m northbound survey changes seed, orientation, permit
+and contact owner. Each foreground run reports its **own** whole ledger
+plus the [reservation ceiling](../rendering/site/README.md#grounded-delivery-budget)
+at return, before closing its lease. Do not average these routes or
+subtract waiting frames when comparing implementations.

@@ -20,11 +20,20 @@ export async function crossOnFoot(
   status: HTMLElement,
   window: Awaited<ReturnType<typeof openFrontier>>,
   signal: AbortSignal,
+  stream: { holdNext(): Promise<() => void>; readonly sent: readonly number[] },
 ) {
   scene.useRightHandedSystem = true;
   if (!(await enableNativePhysics(scene, () => true))) throw Error("Missing survey scene");
   const surfaces = await readSiteSurfaces(original, plan, signal);
   if (!surfaces) throw Error("No local surface");
+  const nativeBytes = surfaces.contacts.reduce(
+    (n, s) => n + s.positions.byteLength + s.indices.byteLength,
+    0,
+  );
+  expect(
+    await readSiteSurfaces(original, plan, signal, undefined, nativeBytes - 1),
+  ).toBeUndefined();
+  expect(await readSiteSurfaces(original, plan, signal, undefined, nativeBytes)).toBeDefined();
   const local = await installSiteGround(scene, plan, surfaces, signal);
   if (!local) throw Error("Local solver rejected");
   const spawn = enterSiteGround(plan, local);
@@ -39,11 +48,28 @@ export async function crossOnFoot(
   expect(bookmark?.centre).toEqual(standby.position);
   // An earlier turn cancelled during preparation can neither activate
   // afterwards nor take ownership of this unrelated spectator bookmark.
+  const withheld = stream.holdNext();
   const cancelled = window.walk(local, spawn.yaw, 0);
+  const resume = await withheld;
+  const sent = stream.sent.length;
+  expect(status.dataset.frontierPeakRunning).toBe("3");
   expect(cancelled?.leave()).toBe(true);
   expect(cancelled?.depart()).toBe(false);
   const walk = window.walk(local, spawn.yaw, 0);
   if (!walk) throw Error("Did not open");
+  // A stale transferred but not yet received page must still own both
+  // charges. Restarting immediately cannot open another source through
+  // the pending slot, activate old contacts or move the original walker.
+  try {
+    await new Promise((r) => setTimeout(r, 5));
+    expect(status.dataset.frontierStage).toBe("draining");
+    expect(status.dataset.frontierActive).toBeUndefined();
+    expect(stream.sent.length).toBe(sent);
+    expect(walk.installed()).toBe(false);
+    expect(walk.sample()?.logical).toEqual(start);
+  } finally {
+    resume();
+  }
   const axis = north ? 2 : 0,
     out: Cell = north ? [0, -1] : [-1, 0],
     back: Cell = [-out[0], -out[1]];
@@ -68,10 +94,42 @@ export async function crossOnFoot(
     expect(sample().centre).toEqual(start.centre);
     await wait();
     expect(walk.stage()).toBe("ready");
+    expect(status.dataset.frontierPeakRunning).toBe("3");
+    expect(Number(status.dataset.frontierPeakChargedBytes)).toBe(25 * 3 * 1024 * 1024);
+    expect(Number(status.dataset.frontierReservationCeiling)).toBe((25 * 3 + 8) * 1024 * 1024);
     expect(walk.advance(out)).toMatchObject({ kind: "Incomplete", reason: "coverage" });
     expect(sample().centre[axis]).toBeCloseTo(start.centre[axis], 9);
     expect(walk.depart()).toBe(true);
     expect(walk.depart()).toBe(false);
+    // Retire a real *transferred* shoulder window, then pulse both
+    // directions much faster than that delayed worker can acknowledge.
+    // The first window cannot publish; no loaded-but-inactive floor may
+    // contribute a step or a second worker credit.
+    const delayed = stream.holdNext();
+    const beforeTurn = sample();
+    const windows = status.dataset.frontierWindows;
+    const side: Cell = north ? [1, 0] : [0, 1];
+    const opposite: Cell = [-side[0], -side[1]];
+    expect(walk.advance(side)).toMatchObject({ kind: "Incomplete", reason: "coverage" });
+    const deliver = await delayed;
+    const work = stream.sent.length;
+    try {
+      for (let i = 0; i < 37; i++)
+        expect(walk.advance(i % 2 === 0 ? opposite : side)?.kind).toBe("Incomplete");
+      expect(walk.advance(out)?.kind).toBe("Incomplete");
+      await new Promise((r) => setTimeout(r, 10));
+      expect(status.dataset.frontierWindows).toBe(windows);
+      expect(stream.sent.length).toBe(work);
+      expect(Number(status.dataset.frontierChargedUnits)).toBeGreaterThan(25);
+      expect(Number(status.dataset.frontierChargedUnits)).toBeLessThanOrEqual(51);
+      expect(Number(status.dataset.frontierReservationCeiling)).toBeLessThanOrEqual(
+        161 * 1024 * 1024,
+      );
+      expect(walk.stage()).toBe("waiting");
+      expect(sample()).toEqual(beforeTurn);
+    } finally {
+      deliver();
+    }
     let pauses = 0;
     const go = async (axes: Cell) => {
       const prior = sample();
@@ -104,6 +162,12 @@ export async function crossOnFoot(
     expect(Number(status.dataset.frontierWindows)).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < distance - 9; i++) await go(back);
     expect(pauses).toBeGreaterThan(1);
+    expect(Number(status.dataset.frontierPeakChargedBytes)).toBeLessThanOrEqual(
+      51 * 3 * 1024 * 1024,
+    );
+    expect(Number(status.dataset.frontierReservationCeiling)).toBeLessThanOrEqual(
+      (51 * 3 + 8) * 1024 * 1024,
+    );
     expect(sample().support).toBe(start.support);
     const end = sample();
     expect(walk.leave()).toBe(true);

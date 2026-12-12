@@ -131,6 +131,11 @@ export class ComputePool {
     this.limits = { ...limits, buffers };
   }
 
+  /** Entire transport reservation limit, including cancelled but still-owned work. */
+  public get byteLimit(): number {
+    return this.limits.bytes;
+  }
+
   /**
    * @param job - Host-owned request. Inputs and transfer ownership remain reserved until settlement.
    * @returns Typed output or a failure due to admission, cancellation, watchdog or transport.

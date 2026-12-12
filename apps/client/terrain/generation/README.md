@@ -16,7 +16,9 @@ choose a passage provider or authorize World writes.
 [Directional flight demand](flight-window.ts) predicts one 64 m cell in the direction
 of motion, including reverse and strafe. It shares a five-by-five window through
 [DetailResidency](../../../../packages/generation/spatial/detail/README.md) with a hard
-limit of 25 visible units, 25 staging units and one retiring provider. A one-cell
+limit of 51 units: 25 visible, 25 staging and one retirement can coexist.
+The optional [walking pipeline](../../rendering/site/README.md#grounded-delivery-budget)
+may have three retirements only while admitting **fewer** staging units. A one-cell
 move replaces five units, or nine on a diagonal. Travel direction changes demand,
 never the recipe. The displayed footprint stays in place until all replacement
 resources are ready. The guard keeps a spectator inside that footprint; it does not

@@ -13,9 +13,9 @@ export const route = {
   maxStepM: 0.105,
 } as const;
 
-export async function draftRoad(page: Page) {
+export async function draftRoad(page: Page, north = false) {
   await page.goto("/world.html?type=site");
-  await page.getByLabel("World seed").fill("127");
+  await page.getByLabel("World seed").fill(north ? "128" : "127");
   await page.getByRole("button", { name: "Start empty" }).click();
   await page.getByText("Director JSON", { exact: true }).click();
   await page.getByRole("button", { name: "Build JSON draft" }).click();
@@ -24,7 +24,7 @@ export async function draftRoad(page: Page) {
   const source = JSON.parse(await draft.inputValue()) as WorldGenesis & { commandId: string };
   const command = siteDraft(source, {
     size: 15,
-    cellSize: 4.3,
+    cellSize: north ? 3.8 : 4.3,
     relief: 1.2,
     vegetation: 0.4,
     rivers: 0,
@@ -32,13 +32,13 @@ export async function draftRoad(page: Page) {
     style: { period: 0.2, richness: 0.58, hue: 28 },
     links: [],
     items: [],
-    samples: [0, 1, 2].map((x) => ({ at: [x, 7], layer: "road", value: 1 })),
+    samples: [0, 1, 2].map((i) => ({ at: north ? [7, i] : [i, 7], layer: "road", value: 1 })),
     frontages: [
       {
         id: "orchard",
         type: "built:Housing",
-        min: [-14, 0],
-        end: [0, 15],
+        min: north ? [0, -14] : [-14, 0],
+        end: north ? [15, 0] : [0, 15],
         count: [1, 1],
         floors: [1, 1],
       },
@@ -48,9 +48,12 @@ export async function draftRoad(page: Page) {
   return source;
 }
 
-export async function watchRoad(page: Page) {
+export async function watchRoad(page: Page, north = false) {
   // One in-page reducer. No full-frame transfer or per-frame Playwright callback.
-  const ledger = await page.evaluateHandle(groundIntervals, route);
+  const ledger = await page.evaluateHandle(
+    groundIntervals,
+    north ? { ...route, direction: [0, -1] as const } : route,
+  );
   const observer = await page.evaluateHandle((book) => {
     const canvas = document.querySelector("#viewport"),
       status = document.querySelector("#status"),

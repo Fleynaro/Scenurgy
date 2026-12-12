@@ -53,12 +53,14 @@ export function sameSurvey(
  * @param plan - Independently retained committed snapshot.
  * @param signal - Lifetime fence, including between cooperative slices.
  * @param pause - Yield to paint/input between bounded CPU batches; absent in synchronous tests.
+ * @param maxContactBytes - Optional total attributed native input under a page reservation.
  * @returns Scoped attributed triangles or undefined if membership, resources or coverage fail. */
 export async function readSiteSurfaces(
   geometry: SiteGeometry,
   plan: Pick<SitePlan, "placed" | "size" | "cellSize">,
   signal: AbortSignal,
   pause?: () => Promise<void>,
+  maxContactBytes?: number,
 ): Promise<SiteSurfaces | undefined> {
   const c = geometry.coverage,
     owners = new Set(plan.placed.map((p) => p.id)),
@@ -156,6 +158,16 @@ export async function readSiteSurfaces(
   }
   signal.throwIfAborted();
   if (!areas.has(null)) return;
+  // Enforce the SAME width decision for each owner before allocating any
+  // native input. A duplicate index in two owners really is two charges.
+  if (maxContactBytes !== undefined) {
+    if (!Number.isSafeInteger(maxContactBytes) || maxContactBytes < 0) return;
+    let bytes = 0;
+    for (const g of areas.values()) {
+      bytes += g.positions.length * 4 + g.indices.length * (g.positions.length / 3 > 65535 ? 4 : 2);
+      if (bytes > maxContactBytes) return;
+    }
+  }
   const contacts = Array.from(areas, ([owner, g]) => ({
     owner,
     positions: Float32Array.from(g.positions),
