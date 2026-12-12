@@ -1,7 +1,8 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Run } from "../plan/spatial";
-import { divisions, station } from "../plan/spatial";
-import { band, ring, rim, shoulder } from "./section";
+import { divisions, station, offset } from "../plan/spatial";
+import { passageWindow, wallMap, windowBay } from "./window";
+import { band, ring, rim, shoulder, heights } from "./section";
 import { mix, shift, sub, up } from "./surface";
 import type { Skin, Paint } from "./surface";
 import { gate } from "./opening";
@@ -42,9 +43,36 @@ export function corridor(skin: Skin, run: Run) {
       skin.tri(id + ".left.cheek", "rib", L, l, ll, true);
       skin.tri(id + ".right.cheek", "rib", R, rr, r, true);
     }
-    band(skin, id + ".left.lining", "wall", A, B, true, 0, shoulder);
+    const wall = (side: number) => {
+      const key = id + (side === -1 ? ".left" : ".right");
+      const index = (j: number) => (side === -1 ? j : A.length - 1 - j);
+      if (!passageWindow(skin, key, side)) {
+        if (side === -1) band(skin, key + ".lining", "wall", A, B, true, 0, shoulder);
+        else band(skin, key + ".lining", "wall", A, B, true, shoulder + 1);
+        return;
+      }
+      const inner = (v: Vec3, d: number) => offset(v, (p.yaw + q.yaw) * 0.5, 0, -side * d);
+      const map = wallMap(
+        heights.map((_, j) => vertex(A, index(j))),
+        heights.map((_, j) => vertex(B, index(j))),
+        heights,
+        inner,
+      );
+      const chord = Math.hypot(...sub(map(1, 0.44), map(0, 0.44)));
+      windowBay(
+        skin,
+        key,
+        i,
+        map,
+        heights,
+        Math.max(chord, 0.01),
+        Math.min(run.a.height, run.b.height),
+        side === 1,
+      );
+    };
+    wall(-1);
     band(skin, id + ".ceiling", "wall", A, B, true, shoulder, shoulder + 1);
-    band(skin, id + ".right.lining", "wall", A, B, true, shoulder + 1);
+    wall(1);
     if (skin.lod < 2) {
       const tile = (s: number, v: number, h: number) =>
         shift(mix(mix(L, R, s), mix(l, r, s), v), up, h);
@@ -125,13 +153,25 @@ export function corridor(skin: Skin, run: Run) {
       const mid = station(run, (t + stop) / 2);
       for (const side of [-1, 1]) {
         const h = (j: number) => (side === -1 ? j : A.length - 1 - j);
+        // A stair utility bay may cover several shorter structural spans.
+        // If any span is glazed, route the entire rack below the sill;
+        // otherwise a solid maintenance panel would occlude that pane.
+        const suffix = side === -1 ? ".left" : ".right";
+        let glazed = false;
+        for (let j = i; j < Math.min(i + stride, n); j++)
+          if (passageWindow(skin, "bay." + String(j) + suffix, side)) {
+            glazed = true;
+            break;
+          }
+        const bottom = glazed ? 0 : 2,
+          top = glazed ? 1 : 6;
         serviceBay(
           skin,
-          id + (side === -1 ? ".left" : ".right"),
-          vertex(A, h(2)),
-          vertex(C, h(2)),
-          vertex(C, h(6)),
-          vertex(A, h(6)),
+          id + suffix,
+          vertex(A, h(bottom)),
+          vertex(C, h(bottom)),
+          vertex(C, h(top)),
+          vertex(A, h(top)),
           mid.yaw,
           side,
           true,

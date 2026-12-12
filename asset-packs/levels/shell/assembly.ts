@@ -13,6 +13,7 @@ import { canonicalHash, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Cell, Run, Socket } from "../plan/spatial";
 import type { LevelPlan } from "../plan/search";
+import { recipeChannels } from "../plan/spec";
 import { Skin, substance } from "./surface";
 import type { Detail } from "./surface";
 import { chamber } from "./room";
@@ -185,7 +186,11 @@ export async function buildModule(
     outputType: declared.parts[0]?.type ?? symbol("Chamber"),
     catalog: installation,
     packageDigest: installation,
-    dependencyFingerprint: await canonicalHash([module, seed, lod]),
+    dependencyFingerprint: await canonicalHash([
+      { ...module, finish: recipeChannels(module.finish) },
+      seed,
+      lod,
+    ]),
     recipeVersion: 1,
     construction: declared,
   });

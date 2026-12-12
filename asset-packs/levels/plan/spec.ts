@@ -5,7 +5,7 @@ import type { Vec3 } from "@scenurgy/contracts";
  * overrides. Each row is [minimum, maximum, suggested step, default, label].
  * Steps guide the UI; nonintegral dimensions are never rounded on input.
  * Packed 24-bit colours map directly to editor colour pickers. */
-export const domains = {
+const originalDomains = {
   wall: [0, 0xffffff, 1, 0x536373, "Shell paint"],
   deck: [0, 0xffffff, 1, 0x303946, "Deck paint"],
   rib: [0, 0xffffff, 1, 0x243040, "Ribs & joints"],
@@ -39,10 +39,40 @@ export const domains = {
   rings: [0, 5, 1, 2, "Ceiling rings"],
   button: [0, 0xffffff, 1, 0x46feb1, "Button colour"],
 } as const;
+/** Additive neutral inputs. A v1 settings file keeps the same surface
+ * revision: absent values select its exact earlier geometric boundary.
+ * Keep the head and sill ranges disjoint so a Director cannot request
+ * a negative opening even before a concrete room is selected. */
+export const apertureDomains = {
+  passageWindows: [0, 1, 0.01, 0, "Glazed passage bays"],
+  windowBias: [-1, 1, 0.01, 0, "Passage windows · left / right"],
+  windowSill: [0.1, 0.48, 0.01, 0.24, "Sill / wall height"],
+  windowHead: [0.54, 0.9, 0.01, 0.8, "Head / wall height"],
+  windowSpan: [0.18, 0.96, 0.01, 0.8, "Opening / bay width"],
+  windowTaper: [-0.74, 0.74, 0.01, 0, "Taper · narrow foot / head"],
+  alternateTaper: [0, 1, 1, 0, "Reverse alternate tapers"],
+  mullions: [0, 6, 1, 0, "Vertical glazing bars"],
+  transoms: [0, 4, 1, 0, "Horizontal glazing bars"],
+  unglazed: [0, 1, 0.01, 0, "Empty window fraction"],
+  glassTint: [0, 0xffffff, 1, 0x88b6ce, "Pane tint"],
+} as const;
+export const extraDomains = { ...apertureDomains };
+export const domains = { ...originalDomains, ...extraDomains };
 export type Finish = { readonly [K in keyof typeof domains]: number };
 export const baseFinish = Object.freeze(
   Object.fromEntries(Object.entries(domains).map(([k, d]) => [k, d[3]])),
 ) as Finish;
+/** @param f - Resolved module finish. @returns The exact keys used when
+ * the caller's document was authored. Neutral additions need not alter a
+ * resident v1 dependency fingerprint or the measurements of old saves. */
+export function recipeChannels(f: Finish) {
+  return Object.fromEntries(
+    Object.entries(f).filter(
+      ([key, value]) =>
+        !Object.hasOwn(extraDomains, key) || value !== baseFinish[key as keyof Finish],
+    ),
+  );
+}
 /** A keyed profile is a topology-compatible cross-section, NOT a scene or
  * a style. The two ends of one link may use unrelated profiles. */
 export const profiles = ["square", "chamfer", "arch", "round", "vault"] as const;

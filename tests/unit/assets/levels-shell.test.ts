@@ -170,7 +170,7 @@ describe("level materialization", () => {
         expect(out.stats.triangles).toBeGreaterThan(30);
       }
   });
-  it("checks 22 actual presets through client discovery, isolated and recombined", async () => {
+  it("checks all actual presets through client discovery, isolated and recombined", async () => {
     const { builders, catalog } = await discover({
       "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
     });

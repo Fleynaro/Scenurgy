@@ -66,7 +66,7 @@ export function substance(p: Paint) {
 export function finish(p: Paint, f: Finish) {
   const rgb =
     p === "glass"
-      ? 0x88b6ce
+      ? f.glassTint
       : p === "cavity"
         ? 0x10161e
         : p === "worn"

@@ -2,6 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { fraction } from "../plan/search";
 import { epsilon, offset, tau } from "../plan/spatial";
 import type { Cell } from "../plan/spatial";
+import { customWindow, windowBay } from "./window";
 import { opening } from "./opening";
 import { serviceBay, lamp } from "./services";
 import { shift, sub, up } from "./surface";
@@ -11,14 +12,16 @@ import type { Skin, Paint } from "./surface";
  * on edge. @param yaw - Tangent. @param w - Chord length. @param h - Clear
  * room height. @returns Wall with an actual aperture and separate glazing.
  * Edges are ordered in increasing XZ angle, so +lateral is inward. */
-function wall(skin: Skin, id: string, a: Vec3, yaw: number, w: number, h: number) {
+function wall(skin: Skin, id: string, a: Vec3, yaw: number, w: number, h: number, index: number) {
   const f = skin.style;
   const p = (x: number, y: number, z = 0) => offset(a, yaw, x * w, z, y * h);
   const plate = (name: string, paint: Paint, x: number, y: number, X: number, Y: number) => {
     skin.quad(id + "." + name, paint, p(x, y), p(X, y), p(X, Y), p(x, Y), true);
   };
   const glass = fraction(skin.seed, skin.prefix + id + "glass") < f.windows && w > 0.34;
-  if (glass) {
+  const adapted = glass && customWindow(f);
+  if (adapted) windowBay(skin, id, index, p, [0, 1], w, h);
+  else if (glass) {
     plate("sill", "wall", 0, 0, 1, 0.24);
     plate("lintel", "wall", 0, 0.8, 1, 1);
     plate("left", "wall", 0, 0.24, 0.1, 0.8);
@@ -37,7 +40,7 @@ function wall(skin: Skin, id: string, a: Vec3, yaw: number, w: number, h: number
     skin.box(id + ".header", "rib", p(0.5, 0.928, 0.04), yaw, w, 0.095, h * 0.144);
     if (f.guidance > 0)
       skin.box(id + ".guide", "light", p(0.5, 0.08, 0.09), yaw, w * f.guidance, 0.014, 0.03);
-    if (f.ribs > 0 && w > 0.3) {
+    if (f.ribs > 0 && w > 0.3 && !adapted) {
       skin.box(
         id + ".stanchion",
         "rib",
@@ -147,6 +150,7 @@ export function chamber(skin: Skin, c: Cell) {
         yaw,
         len / n,
         h,
+        i + j,
       );
     if (skin.lod < 2 && len > 0.45) {
       const centre = offset(a, yaw, len / 2, 0.41, 0.006);

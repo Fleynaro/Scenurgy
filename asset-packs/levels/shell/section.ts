@@ -8,7 +8,7 @@ import type { Skin, Paint } from "./surface";
  * describe the *half* span at a fixed height fraction. Round tubes meet
  * the floor at a usable chord, not a zero-width bottom tangent. Equal
  * cardinality keeps adapters correspondence-preserving through a bend. */
-const heights = [0, 0.07, 0.17, 0.29, 0.44, 0.58, 0.69, 0.8, 0.89, 0.96, 1];
+export const heights = [0, 0.07, 0.17, 0.29, 0.44, 0.58, 0.69, 0.8, 0.89, 0.96, 1];
 const halfWidths = {
   square: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
   chamfer: [0.73, 0.84, 1, 1, 1, 1, 1, 1, 0.89, 0.76, 0.68],

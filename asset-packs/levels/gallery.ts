@@ -7,7 +7,16 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { foundry, laboratory, levelExamples, masonry, observatory, reclamation } from "./examples";
 import { planLevel } from "./plan/search";
-import { baseFinish, decodeLevel, domains, doors, profiles, limits } from "./plan/spec";
+import {
+  baseFinish,
+  decodeLevel,
+  domains,
+  extraDomains,
+  apertureDomains,
+  doors,
+  profiles,
+  limits,
+} from "./plan/spec";
 import type { Finish, LevelIntent } from "./plan/spec";
 import { levelModel } from "./shell/assembly";
 import { cutaway } from "./shell/cutaway";
@@ -56,15 +65,17 @@ const finishFields = Object.entries(domains).map(([k, [min, max, step, , label]]
     step,
     max === 0xffffff
       ? "Palette"
-      : i <= 8
-        ? "Material"
-        : i <= 12
-          ? "Framing"
-          : i <= 23
-            ? "Systems"
-            : i <= 28
-              ? "Condition"
-              : "Fabric",
+      : Object.hasOwn(apertureDomains, k)
+        ? "Glazing"
+        : i <= 8
+          ? "Material"
+          : i <= 12
+            ? "Framing"
+            : i <= 23
+              ? "Systems"
+              : i <= 28
+                ? "Condition"
+                : "Fabric",
   ),
 );
 const passageFields = [
@@ -130,6 +141,7 @@ class Workshop implements GalleryBuilder {
   readonly tags = ["interior", "sci-fi", "architecture", "modules"];
   readonly heavy = true;
   readonly fields: readonly GalleryField[];
+  readonly previousSettings: NonNullable<GalleryBuilder["previousSettings"]>;
   readonly presets: readonly GalleryPreset[];
   constructor(
     readonly id: string,
@@ -139,6 +151,14 @@ class Workshop implements GalleryBuilder {
     variants: readonly Variant[],
   ) {
     this.fields = [...inspection, ...(room ? chamberFields : passageFields), ...finishFields];
+    // Let the file reader migrate only a complete validated historical
+    // schema. Workers still reject incomplete or extra untrusted keys.
+    this.previousSettings = [
+      {
+        fields: this.fields.filter(({ key }) => !Object.hasOwn(extraDomains, key)),
+        additions: Object.fromEntries(Object.entries(extraDomains).map(([key, d]) => [key, d[3]])),
+      },
+    ];
     this.presets = variants.map(([name, description, custom]) => ({
       name,
       description,
@@ -265,6 +285,32 @@ const buildings = [
       { ...reclamation, turn: -42, profile: "round", endProfile: "round" },
     ],
     [
+      "Glazed skywalk",
+      "A square-to-chamfer bridge with low rails, alternating tapered glazing and exposed sky beyond.",
+      {
+        ...laboratory,
+        run: 20,
+        width: 5.2,
+        endWidth: 4.6,
+        height: 4.1,
+        endHeight: 3.7,
+        profile: "square",
+        endProfile: "chamfer",
+        passageWindows: 1,
+        windowSpan: 0.94,
+        windowTaper: 0.39,
+        alternateTaper: 1,
+        windowSill: 0.29,
+        windowHead: 0.81,
+        glass: 0.13,
+        glassTint: 0x8fe0eb,
+        turn: 26,
+        rib: 0x2f3742,
+        wall: 0x58616c,
+        cut: 0.9,
+      },
+    ],
+    [
       "Stone vault",
       "A non-metallic study using the same landmarks.",
       { ...masonry, profile: "vault", endProfile: "vault", height: 4, endHeight: 4 },
@@ -370,6 +416,29 @@ const buildings = [
         "Oblique fork",
         "Non-orthogonal branches.",
         { width: 17, ports: 4, bearing: -23, spacing: 73 },
+      ],
+      [
+        "Panoramic orbit",
+        "A circular observation belt. The exterior is deliberately empty; lower rings and a segmented upper frame belong to the shell.",
+        {
+          ...observatory,
+          width: 24,
+          height: 7,
+          ports: 2,
+          spacing: 180,
+          glassTint: 0x4fbfcf,
+          windows: 1,
+          glass: 0.12,
+          windowSill: 0.26,
+          windowHead: 0.76,
+          windowSpan: 0.95,
+          windowTaper: 0.09,
+          light: 0x53edf0,
+          overhead: 0,
+          rings: 4,
+          lamps: 1,
+          cut: 0.85,
+        },
       ],
       [
         "Panoramic hangar",
