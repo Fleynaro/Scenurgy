@@ -3,6 +3,8 @@ import { meshLimits } from "./mesh";
 import type { Point, RouteMesh } from "./mesh";
 import { verifyLevelRoad, verifyPlanarRoadRamp } from "./ramp";
 import type { RampLayer, RampVerification } from "./ramp";
+import { intersectingClaims, linearClaim } from "./road-claims";
+import type { RoadBounds, RoadClaim } from "./road-claims";
 import { verifyRoadJunction } from "./road-junction";
 import type { JunctionDemand, JunctionEvidence } from "./road-junction";
 
@@ -40,12 +42,18 @@ export type RoadNetworkEvidence =
     }
   | {
       readonly kind: "Rejected";
-      readonly reason: "BudgetExceeded" | "Graph" | "NeedsJunction" | "Disconnected" | "Geometry";
+      readonly reason:
+        | "BudgetExceeded"
+        | "Graph"
+        | "NeedsJunction"
+        | "Disconnected"
+        | "Geometry"
+        | "Overlap";
       readonly link?: DurableId;
       readonly physical?: Extract<RampVerification, { kind: "Rejected" }>;
       readonly junction?: Extract<JunctionEvidence, { kind: "Rejected" }>;
     };
-type Bounds = readonly [x0: number, z0: number, x1: number, z1: number];
+type Bounds = RoadBounds;
 interface LinkStation {
   readonly position: Point;
   readonly toward: Point;
@@ -195,6 +203,23 @@ export function verifyDirectedRoadNetwork(
     if (group.length > 2 || (a && b && !hasStraightJoin(a, b)))
       return { kind: "Rejected", reason: "NeedsJunction" };
   }
+  const claims: RoadClaim[] = [];
+  for (const { link, a, b } of pieces) {
+    const claim = linearClaim(link.id, a, b, demand.widthMm);
+    if (claim) claims.push(claim);
+  }
+  for (const { junction } of pads) {
+    const {
+      centreMm: [x, y, z],
+      sideMm,
+    } = junction.demand;
+    const half = sideMm / 2;
+    const claim = linearClaim(junction.id, [x - half, y, z], [x + half, y, z], sideMm);
+    if (claim) claims.push(claim);
+  }
+  const overlap = intersectingClaims(claims);
+  if (overlap) return { kind: "Rejected", reason: "Overlap", link: overlap };
+
   const adjacency = new Map<DurableId, { to: DurableId; link: DurableId }[]>();
   const connect = (from: DurableId, to: DurableId, link: DurableId) => {
     const edges = adjacency.get(from) ?? [];

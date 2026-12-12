@@ -29,8 +29,10 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 - [Directed road network](road-network.ts) uses verified level strips, ramps and junctions.
   It connects stable declared stations, not XZ intersections. Straight landings are
   measured against both owners. A junction owns its exact, outward-bound external edge
-  ports and enables only its measured directed movements. Input is a bounded local
-  network proposal, not a city recipe or an authority grant.
+  ports and enables only its measured directed movements. [Road footprint claims](road-claims.ts)
+  reject equal or intersecting elevations in overlapping travel interiors before headroom testing;
+  lawful shared border edges remain available. Input is a bounded local network proposal, not a
+  city recipe or an authority grant.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.

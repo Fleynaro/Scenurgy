@@ -286,3 +286,102 @@ it("refuses an unbound road arm, missing turning movement, or separate collider 
     junction: { physical: { stream: "collision", reason: "MissingSupport" } },
   });
 });
+
+it.each([
+  { swapped: false, shift: 0 },
+  { swapped: true, shift: -1875 },
+])(
+  "rejects two unjoined at-grade owners even when neither movement asks to turn: swapped=$swapped",
+  ({ swapped, shift }) => {
+    const transform = ([x, y, z]: Point): Point =>
+      swapped ? [z + shift, y, x - shift] : [x + shift, y, z - shift];
+    const ends = (h: number) =>
+      [
+        { id: id("bearing-a"), atMm: transform([-6250, 0, 0]) },
+        { id: id("bearing-b"), atMm: transform([6250, 0, 0]) },
+        { id: id("cross-a"), atMm: transform([1250, h, -6500]) },
+        { id: id("cross-b"), atMm: transform([1250, h, 6500]) },
+      ] as const;
+    const demand = (h: number): RoadNetworkDemand => {
+      const stops = ends(h);
+      const [a, b, c, d] = stops;
+      const link = (slug: string, from: (typeof stops)[number], to: (typeof stops)[number]) =>
+        ({
+          id: id(slug),
+          from: from.id,
+          to: to.id,
+          mode: "level",
+          traffic: "both",
+          mesh: buildPlanarRoadDeck({
+            frame,
+            fromMm: from.atMm,
+            toMm: to.atMm,
+            widthMm: 3000,
+            thicknessMm: 500,
+          }),
+        }) as const;
+      return {
+        ...route,
+        stops,
+        links: [link("lane-a", a, b), link("lane-b", c, d)],
+        required: [
+          { from: a.id, to: b.id },
+          { from: c.id, to: d.id },
+        ],
+        widthMm: 2500,
+        headroomMm: 3000,
+      };
+    };
+    const atGrade = demand(0);
+    const conflict = { kind: "Rejected", reason: "Overlap", link: id("lane-b") };
+    expect(verifyDirectedRoadNetwork(atGrade)).toEqual(conflict);
+    expect(verifyDirectedRoadNetwork({ ...atGrade, links: [...atGrade.links].reverse() })).toEqual(
+      conflict,
+    );
+    expect(verifyDirectedRoadNetwork(demand(4500))).toEqual({
+      kind: "Verified",
+      paths: [[id("lane-a")], [id("lane-b")]],
+    });
+  },
+);
+
+it("rejects a ramp cutting through a level road between sampled footprint corners", () => {
+  const stops = [
+    { id: id("rise-start"), atMm: [-6250, -500, 0] as Point },
+    { id: id("rise-end"), atMm: [6250, 500, 0] as Point },
+    { id: id("cross-start"), atMm: [625, 0, -6500] as Point },
+    { id: id("cross-end"), atMm: [625, 0, 6500] as Point },
+  ] as const;
+  const [a, b, c, d] = stops;
+  const deck = (p: Point, q: Point) =>
+    buildPlanarRoadDeck({ frame, fromMm: p, toMm: q, widthMm: 2500, thicknessMm: 500 });
+  expect(
+    verifyDirectedRoadNetwork({
+      ...route,
+      stops,
+      links: [
+        {
+          id: id("a-rise"),
+          from: a.id,
+          to: b.id,
+          mode: "ramp",
+          traffic: "both",
+          mesh: deck(a.atMm, b.atMm),
+        },
+        {
+          id: id("b-flat"),
+          from: c.id,
+          to: d.id,
+          mode: "level",
+          traffic: "both",
+          mesh: deck(c.atMm, d.atMm),
+        },
+      ],
+      widthMm: 2500,
+      required: [
+        { from: a.id, to: b.id },
+        { from: c.id, to: d.id },
+      ],
+    }),
+  ).toEqual({ kind: "Rejected", reason: "Overlap", link: id("b-flat") });
+});
