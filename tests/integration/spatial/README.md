@@ -106,3 +106,26 @@ an expired in-flight member, and [two native-only cuts](road-bank-cut.ts).
 The upper deck loses one triangle; the other control removes a signed
 shoulder while retaining centre support. Each is checked against Havok
 before deciding the new epoch. This does not launch the player.
+
+[North switchback](north-switchback.test.ts) keeps a [frozen request](north-switchback.ts)
+(seed 91372061, 31² cells, 4.625 m pitch, 1.35 m relief). The original literal requires
+`traverse:via` on a river, an operation absent from this optional catalog. It fails
+before any planner call or journal event. The admitted variant moves that same
+obligation to a named deck and `reach:via`, over the same broad region. It changes
+no geometry. Two dry bank columns, road exclusions and a one-sided light
+encode the fixed outlets, single wet gate and service checkpoint. The west shop
+and nested east cavern are free placements, as are the signed one-storey homes.
+
+The [independent readback](north-route.ts) follows actual cold tiles. The two
+outer junctions must be connected both by a simple old street and by a
+vertex-disjoint interior on the added street. A repeated common approach is
+not a second route. From the sole northern road the walk must pass the
+light's only legal approach and reach the selected shop, both banks of the
+named deck and the cavern entrance. This measures graph continuity, not
+native traversal, visual quality or a deployed editor command.
+
+On the first run the worker placed eight houses. Between stations `[8,-15]`
+and `[7,-7]` the original street measured 9 edges and the new one 99,
+including the service point at `[-14,-15]`. The full station itinerary
+(start and loop, local light, shop and cavern) measured 154 edges.
+The counts are regression observations, not input constraints.
