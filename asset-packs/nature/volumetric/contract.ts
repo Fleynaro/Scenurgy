@@ -89,6 +89,18 @@ export interface PortalMetrics {
   readonly boundaryFaces: number;
 }
 export type PortalVerification = VolumeRefusal | PortalMetrics;
+/** A transient walk witness derived from the recovered solid and immutable grant. This is not
+ * a stored construction or permission to join to a different installation. */
+export type TerrainWalkVerification =
+  | VolumeRefusal
+  | {
+      readonly kind: "Verified";
+      readonly metrics: PortalMetrics;
+      readonly axis: TerrainPortal["axis"];
+      readonly direction: TerrainPortal["direction"];
+      readonly fromMm: Vec3;
+      readonly toMm: Vec3;
+    };
 export type VolumeOperation =
   | "nature.volume.build"
   | "nature.volume.verify_portal"

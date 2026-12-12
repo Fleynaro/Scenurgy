@@ -1,8 +1,10 @@
+import type { Vec3 } from "@scenurgy/contracts";
 import { cellIndex, denied, observed } from "./contract";
 import type {
   PortalVerification,
   SubtractiveVolume,
   TerrainPortal,
+  TerrainWalkVerification,
   VolumeOptions,
   VolumeSurface,
 } from "./contract";
@@ -108,4 +110,40 @@ export function verifyTerrainPortal(
     // route conclusions below are read from reconstructed geometry, not from recipe bounds or IDs.
     return measure(q, passage, solid);
   });
+}
+
+/**
+ * Return the supported, directed 3D interval in the actual checked frame. Another provider
+ * can use its exterior endpoint as a candidate joint, but must still independently verify
+ * support and clearance at that joint on both streams. No position from caller goals or
+ * published stock labels is accepted in place of the measured portal.
+ * @param grant - Bound and current terrain/protection grant.
+ * @param passage - Proposed cardinal walking profile.
+ * @param candidate - Both actual materialized mesh streams.
+ * @param options - Readback budget, telemetry and cooperative cancellation.
+ * @returns The same refusal as portal verification or a frame-millimetre walk witness.
+ */
+export function verifyTerrainWalk(
+  grant: SubtractiveVolume,
+  passage: TerrainPortal,
+  candidate: Partial<VolumeSurface> | undefined,
+  options: VolumeOptions = {},
+): TerrainWalkVerification {
+  const metrics = verifyTerrainPortal(grant, passage, candidate, options);
+  if (metrics.kind !== "Verified") return metrics;
+  const across = passage.axis === "x" ? 2 : 0;
+  const centre =
+    grant.originMm[across] + passage.acrossMin * grant.cellMm + metrics.clearWidthMm / 2;
+  const start = metrics.portalPlaneMm - passage.direction * passage.outsideCells * grant.cellMm;
+  const end = start + passage.direction * metrics.lengthMm;
+  const point = (along: number): Vec3 =>
+    passage.axis === "x" ? [along, metrics.floorMm, centre] : [centre, metrics.floorMm, along];
+  return {
+    kind: "Verified",
+    metrics,
+    axis: passage.axis,
+    direction: passage.direction,
+    fromMm: point(start),
+    toMm: point(end),
+  };
 }

@@ -2,7 +2,7 @@ import { parseDurableId } from "@scenurgy/contracts";
 import { verifyWalkJoint } from "@scenurgy/generation/routes/joint";
 import type { WalkMouth } from "@scenurgy/generation/routes/joint";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
-import { verifyTerrainPortal } from "@scenurgy/nature-pack";
+import { verifyTerrainWalk } from "@scenurgy/nature-pack";
 import { expect, it } from "vitest";
 import { build, fixture } from "../nature/volume-fixture";
 
@@ -36,16 +36,15 @@ it.each([
 ] as const)("measures an independent paved approach to native rock, %s %i", (axis, direction) => {
   const { q, p } = fixture(axis, direction),
     terrain = build(q),
-    portal = verifyTerrainPortal(q, { ...p, outsideCells: 5 }, terrain);
+    portal = verifyTerrainWalk(q, { ...p, outsideCells: 5 }, terrain);
   if (portal.kind !== "Verified") throw Error(portal.reason);
   // The join is at the outer edge of surveyed rock, not at its inner cave mouth.
   // The Nature witness separately proves the route from that edge beneath the rock roof.
-  const along = axis === "x" ? 0 : 2,
-    across = axis === "x" ? 2 : 0;
-  const station = q.originMm[along] + (direction === 1 ? 0 : q.size[along] * q.cellMm);
-  const center = q.originMm[across] + (p.acrossMin + p.widthCells / 2) * q.cellMm;
-  const at: WalkMouth["at"] =
-    axis === "x" ? [station, portal.floorMm, center] : [center, portal.floorMm, station];
+  const along = axis === "x" ? 0 : 2;
+  const at = portal.fromMm;
+  expect(at[along]).toBe(q.originMm[along] + (direction === 1 ? 0 : q.size[along] * q.cellMm));
+  expect(portal.toMm[along] - at[along]).toBe(direction * portal.metrics.lengthMm);
+  expect(portal.metrics.frame).toBe(q.frame);
   const paved = pavement(at, axis, direction);
   const source = {
     frame: q.frame,
@@ -61,7 +60,7 @@ it.each([
     at,
     axis,
     direction: direction > 0 ? (-1 as const) : (1 as const),
-    widthMm: portal.clearWidthMm,
+    widthMm: portal.metrics.clearWidthMm,
   };
   expect(verifyWalkJoint(source, destination, walker)).toEqual({ kind: "Verified" });
   expect(

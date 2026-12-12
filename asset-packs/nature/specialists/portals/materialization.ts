@@ -3,7 +3,7 @@ import type { AssetConstruction, LocalPose } from "@scenurgy/asset-sdk";
 import { canonicalHash, freezeData, parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { Vec2 } from "@scenurgy/contracts";
 import { sealMeshLayer } from "@scenurgy/generation";
-import { SubtractiveVolumeBuilder, verifyTerrainPortal } from "@scenurgy/nature-pack";
+import { SubtractiveVolumeBuilder, verifyTerrainWalk } from "@scenurgy/nature-pack";
 import type {
   SubtractiveVolume,
   VolumeBuild,
@@ -77,20 +77,13 @@ export async function measurePortal(
     ? await worker(structuredClone(fit.grant), options)
     : provider.build(fit.grant, options);
   if (detached.kind !== "Built") return detached;
-  const metrics = verifyTerrainPortal(fit.grant, fit.passage, detached.mesh, options);
-  if (metrics.kind !== "Verified") return metrics;
-  // Reconstruct the directed support path from the frame, measured gate, width and occupied
-  // strip, not the external shape. The logical operation compares these measured endpoints
-  // with the original input; a valid hole on a neighboring axis must never satisfy this role.
-  const physical = fit.passage,
-    t = physical.axis === "x" ? 2 : 0,
-    step = fit.grant.cellMm;
-  const centre =
-    (fit.grant.originMm[t] + physical.acrossMin * step + metrics.clearWidthMm / 2) / 1000;
-  const start = (metrics.portalPlaneMm - physical.direction * physical.outsideCells * step) / 1000;
-  const finish = start + (physical.direction * metrics.lengthMm) / 1000;
-  const point = (v: number): Vec2 => (physical.axis === "x" ? [v, centre] : [centre, v]);
-  const actualPath = { kind: "path" as const, vertices: [point(start), point(finish)] };
+  const walk = verifyTerrainWalk(fit.grant, fit.passage, detached.mesh, options);
+  if (walk.kind !== "Verified") return walk;
+  const { metrics, fromMm, toMm } = walk;
+  // The public shape keeps its original two metre-coordinate vertices and recipe encoding.
+  // Reconstruct it from frame-space readback, never from the requested outline.
+  const point = ([x, , z]: typeof fromMm): Vec2 => [x / 1000, z / 1000];
+  const actualPath = { kind: "path" as const, vertices: [point(fromMm), point(toMm)] };
   const mesh = capture(detached.mesh),
     sealed = await sealMeshLayer(mesh);
   const contact = await canonicalHash(sealed.collision),
