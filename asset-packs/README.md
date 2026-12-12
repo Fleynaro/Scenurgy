@@ -25,3 +25,5 @@ A pack offering generation entry points exports a default `GenerationPack` from 
 The [installation](../packages/generation/planning/installation.ts) is built from trusted modules before reading a request. A director can select visible types, operations and parameters. A runtime string never becomes an import path. The [rule SDK](../packages/rule-sdk/README.md) owns declaration syntax. Use a pack's `semantics/rules` for obligations, its specialists for scoped measurements and its builders for physical construction. Shared metric and search operations belong in the [spatial solver](../packages/spatial-solver/README.md).
 
 The [Houses pack](houses/README.md) owns the residential building parameter schema and construction geometry. Its independent style weights belong to the pack and never constrain unrelated providers.
+
+The [Characters pack](characters/README.md) owns a continuous adult body and face schema with independent clothing choices. Motion and facial controls apply to a live preview instance.
