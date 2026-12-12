@@ -1,9 +1,14 @@
 export {
   discoverProviderAlternatives,
+  openProviderAssignments,
   searchProviderAlternatives,
   strongerTrialFailure,
 } from "./solving/provider-alternatives";
-export type { ProviderAlternative, ProviderTrial } from "./solving/provider-alternatives";
+export type {
+  ProviderAlternative,
+  ProviderAssignments,
+  ProviderTrial,
+} from "./solving/provider-alternatives";
 export { booleanDomain, integerDomain, finiteDomain } from "./evaluation/domain";
 export type { Scalar, Assignment, FiniteDomain } from "./evaluation/domain";
 export { FiniteSearch } from "./solving/search";

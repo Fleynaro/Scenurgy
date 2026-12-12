@@ -29,3 +29,12 @@ The command identity, delivery and writer attempt have different lifetimes. Clos
 [Pack discovery](installation.ts) sorts contributions, rejects duplicate IDs before loading code and resolves exact installed handles. The [browser](../../../apps/client/composition/installed-packs.ts) discovers trusted modules from the build. Rule descriptions, predicates, providers, historical recipients and specialist operations have separate activation requirements. Transient [decision records](../execution/decisions.ts) are bounded and detached. They never participate in a recipe digest.
 
 A module can declare `requires: ["vocabulary"]`. The registry checks every edge before any callback runs. For one setting, `semantics(setting, dependencies)` can reference the exact pins returned by `dependencies.get("vocabulary")` in its own manifest. The predecessor may declare abstract `types` and their registered parents. The catalog still validates the actual dependency bytes and type hierarchy. A module ID grants no right to bind a provider. Missing dependencies and cycles fail installation, while an absent policy in one setting returns no pins.
+
+
+Where an installation spreads initial trials across symbolic closures, each
+complete provider tuple consumes one delivery slot. When a short branch uses
+less than its share, its siblings resume their unvisited tuples in stable
+order with the remaining slots. A temporary slice boundary is not evidence
+exhaustion. A truly exhausted budget with reachable unvisited tuples stays
+unresolved, and F11 still verifies the selected proposal independently.
+See the [real cross-pack budget case](../../../tests/integration/generation/shared-branch-budget.test.ts).

@@ -94,28 +94,24 @@ export function strongerTrialFailure(previous: FailureReason, next: FailureReaso
   return priority[next] > priority[previous] ? next : previous;
 }
 
-/**
- * Try complete alternatives lazily because geometric constraints can couple several roles.
- * Unlike synchronous logical checks, the specialist may yield for real worker measurements.
- * @param domains - Complete bounded offer rows, one nonempty domain per distinct admitted role.
- * @param maxBranches - Cumulative number of joint callbacks allowed; zero performs no work.
- * @param signal - Lifetime of the pinned attempt, checked before and after every async callback.
- * @param traversal - Spread varies earlier roles even when the suffix product exceeds the entire budget.
- * @param trial - Fresh specialist/semantic check with no publication or retained sibling state.
- * @returns First verified witness, or the highest-priority unresolved outcome across every
- * tried branch. Unvisited branches produce a budget stop. Staleness invalidates all siblings.
- * @throws RangeError on ambiguous host input. Cancellation propagates the attempt's abort reason.
- */
-export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
+/** Bounded, one-shot traversal, local to one immutable domain. A scheduler
+ * may pause between whole trials without revalidating or retesting its prefix. */
+export interface ProviderAssignments<Row> {
+  readonly remaining: boolean;
+  /** @returns The next complete assignment, including exactly one empty tuple
+   * for an empty product; undefined only after all tuples have been visited. */
+  next(): readonly Row[] | undefined;
+}
+
+/** @param domains - One bounded offer domain per independently bound role.
+ * @param traversal - Spread rotates earlier roles before a wide suffix is exhausted.
+ * @returns A resumable canonical assignment stream, or a structural domain refusal. */
+export function openProviderAssignments<Row extends RoleOffer>(
   domains: readonly (readonly Row[])[],
-  maxBranches: number,
-  signal: AbortSignal,
-  trial: (rows: readonly Row[]) => Promise<ProviderTrial<Value>>,
   traversal: "ordered" | "spread" = "ordered",
-): Promise<ProviderTrial<Value>> {
-  signal.throwIfAborted();
-  if (!Number.isSafeInteger(maxBranches) || maxBranches < 0)
-    throw new RangeError("Invalid trial budget");
+):
+  | { readonly kind: "Ready"; readonly value: ProviderAssignments<Row> }
+  | Extract<ProviderTrial<never>, { kind: "Unresolved" }> {
   if (domains.length > 128 || domains.reduce((n, rows) => n + rows.length, 0) > 4096)
     return { kind: "Unresolved", reason: "BudgetExceeded" };
   if (domains.some((rows) => rows.length === 0))
@@ -144,43 +140,81 @@ export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
     })
     .sort((a, b) => compare(a.role, b.role));
 
-  // Count advances that stop in the suffix modulo the current domain. Adding this offset
-  // rotates each column without repeating a tuple. From right to left the suffix
-  // is already known, so subtracting its offset recovers the original digit.
-  // Counters avoid ever constructing a product larger than a safe integer.
+  // Adding an offset rotates each column without repeating a tuple. From right
+  // to left its suffix determines the offset, so subtracting recovers the digit.
   const offsets = choices.map(() => 0);
+  let remaining = true;
+  const value: ProviderAssignments<Row> = {
+    get remaining() {
+      return remaining;
+    },
+    next() {
+      if (!remaining) return;
+      const assignment = choices.map(({ values, index }, column) => {
+        const row = values[(index + (offsets[column] ?? 0)) % values.length];
+        if (!row) throw new RangeError("Invalid provider index");
+        return row;
+      });
+      // Increment as a mixed-radix counter. No product allocation or number-of-combinations
+      // multiplication is necessary, even when the logical product exceeds MAX_SAFE_INTEGER.
+      let advanced = false;
+      for (let i = choices.length - 1; i >= 0; i--) {
+        const domain = choices[i];
+        if (domain && ++domain.index < domain.values.length) {
+          if (traversal === "spread") {
+            // Digits at and beyond the carry position now have an empty suffix.
+            offsets.fill(0, i);
+            for (let earlier = 0; earlier < i; earlier++) {
+              const radix = choices[earlier]?.values.length ?? 1;
+              offsets[earlier] = ((offsets[earlier] ?? 0) + 1) % radix;
+            }
+          }
+          advanced = true;
+          break;
+        }
+        if (domain) domain.index = 0;
+      }
+      remaining = advanced;
+      return assignment;
+    },
+  };
+  return { kind: "Ready", value };
+}
+
+/**
+ * Try complete alternatives lazily because geometric constraints can couple several roles.
+ * Unlike synchronous logical checks, the specialist may yield for real worker measurements.
+ * @param domains - Complete bounded offer rows, one nonempty domain per distinct admitted role.
+ * @param maxBranches - Cumulative number of joint callbacks allowed; zero performs no work.
+ * @param signal - Lifetime of the pinned attempt, checked before and after every async callback.
+ * @param traversal - Spread varies earlier roles even when the suffix product exceeds the entire budget.
+ * @param trial - Fresh specialist/semantic check with no publication or retained sibling state.
+ * @returns First verified witness, or the highest-priority unresolved outcome across every
+ * tried branch. Unvisited branches produce a budget stop. Staleness invalidates all siblings.
+ * @throws RangeError on ambiguous host input. Cancellation propagates the attempt's abort reason.
+ */
+export async function searchProviderAlternatives<Row extends RoleOffer, Value>(
+  domains: readonly (readonly Row[])[],
+  maxBranches: number,
+  signal: AbortSignal,
+  trial: (rows: readonly Row[]) => Promise<ProviderTrial<Value>>,
+  traversal: "ordered" | "spread" = "ordered",
+): Promise<ProviderTrial<Value>> {
+  signal.throwIfAborted();
+  if (!Number.isSafeInteger(maxBranches) || maxBranches < 0)
+    throw new RangeError("Invalid trial budget");
+  const opened = openProviderAssignments(domains, traversal);
+  if (opened.kind === "Unresolved") return opened;
+  const cursor = opened.value;
   let reason: FailureReason = "RejectedAssignment";
-  for (let branch = 0; branch < maxBranches; branch++) {
+  for (let branch = 0; cursor.remaining && branch < maxBranches; branch++) {
     signal.throwIfAborted();
-    const assignment = choices.map(({ values, index }, column) => {
-      const row = values[(index + (offsets[column] ?? 0)) % values.length];
-      if (!row) throw new RangeError("Invalid provider index");
-      return row;
-    });
-    const result = await trial(assignment);
+    const rows = cursor.next();
+    if (!rows) throw Error("Provider cursor did not advance");
+    const result = await trial(rows);
     signal.throwIfAborted();
     if (result.kind === "Witness" || result.reason === "Stale") return result;
     reason = strongerTrialFailure(reason, result.reason);
-    // Increment as a mixed-radix counter. No product allocation or number-of-combinations
-    // multiplication is necessary, even when the logical product exceeds MAX_SAFE_INTEGER.
-    let advanced = false;
-    for (let i = choices.length - 1; i >= 0; i--) {
-      const domain = choices[i];
-      if (domain && ++domain.index < domain.values.length) {
-        if (traversal === "spread") {
-          // Digits at and beyond the carry position now have an empty suffix.
-          offsets.fill(0, i);
-          for (let earlier = 0; earlier < i; earlier++) {
-            const radix = choices[earlier]?.values.length ?? 1;
-            offsets[earlier] = ((offsets[earlier] ?? 0) + 1) % radix;
-          }
-        }
-        advanced = true;
-        break;
-      }
-      if (domain) domain.index = 0;
-    }
-    if (!advanced) return { kind: "Unresolved", reason };
   }
-  return { kind: "Unresolved", reason: "BudgetExceeded" };
+  return { kind: "Unresolved", reason: cursor.remaining ? "BudgetExceeded" : reason };
 }

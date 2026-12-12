@@ -1,5 +1,5 @@
-import { searchProviderAlternatives, strongerTrialFailure } from "@scenurgy/solver";
-import type { ProviderTrial } from "@scenurgy/solver";
+import { openProviderAssignments, strongerTrialFailure } from "@scenurgy/solver";
+import type { ProviderAssignments, ProviderTrial } from "@scenurgy/solver";
 import type {
   Attempt,
   CheckedProposal,
@@ -133,76 +133,113 @@ export function resolveAlternatives<
           reason = setup.reason;
           return setup;
         }
-        let pending = plan.reason ?? "RejectedAssignment";
+        const shared = setup.value;
+        let pending: Reason = plan.reason ?? "RejectedAssignment";
+        const stale = () => pending === "Stale";
+        const remaining = () => ports.maxTrials - (spent.get(key) ?? 0);
+        const spread = ports.traversal === "spread";
+        type Cursor = {
+          readonly branch: Branch;
+          readonly index: number;
+          readonly retained: boolean;
+          readonly assignments: ProviderAssignments<Row>;
+        };
+        /** A local slice leaves its unvisited tuples available. Only exhausting
+         * the delivery, not pausing this branch, is a budget refusal. */
+        async function slice({ branch, index, retained, assignments }: Cursor, budget: number) {
+          last = branch;
+          for (let n = 0; n < budget && assignments.remaining; n++) {
+            signal.throwIfAborted();
+            const rows = assignments.next();
+            if (!rows) throw Error("Provider cursor did not advance");
+            if (!retained) spent.set(key, (spent.get(key) ?? 0) + 1);
+            const ordinal = ++trials;
+            trace?.({
+              specialist,
+              phase: "providers",
+              branch: ordinal,
+              outcome: "considered",
+              detail: { alternative: index + 1, retained },
+              offers: rows.map(({ role, provider, type }) => ({ role, provider, type })),
+            });
+            const checked = await ports.evaluate(context, branch, rows, shared);
+            signal.throwIfAborted();
+            trace?.({
+              specialist,
+              phase: "specialist",
+              branch: ordinal,
+              ...(checked.kind === "Witness"
+                ? {
+                    outcome: "accepted",
+                    ...(checked.value.workflow !== undefined && { detail: checked.value.workflow }),
+                  }
+                : {
+                    outcome: checked.reason === "RejectedAssignment" ? "rejected" : "unresolved",
+                    reason: checked.reason,
+                  }),
+            });
+            if (checked.kind === "Unresolved") {
+              pending = strongerTrialFailure(pending, checked.reason);
+              if (stale()) return undefined;
+              continue;
+            }
+            // F11 sees only the witness for this actual chosen tuple. Retire it
+            // on a negative preparation before the next provider borrows the same attempt.
+            witnesses.set(attempt, checked.value);
+            let accepted = false;
+            try {
+              accepted =
+                !context.checkCandidate || (await context.checkCandidate(checked.value.proposal));
+              signal.throwIfAborted();
+              if (accepted) return { kind: "Candidate" as const, proposal: checked.value.proposal };
+              pending = strongerTrialFailure(pending, "RejectedAssignment");
+            } finally {
+              if (!accepted) witnesses.delete(attempt);
+            }
+          }
+          return undefined;
+        }
+        const paused: Cursor[] = [];
         for (const [index, branch] of plan.branches.entries()) {
           last = branch;
           const retained = ports.retained?.(branch) ?? false;
-          const remaining = ports.maxTrials - (spent.get(key) ?? 0);
-          const budget =
-            ports.traversal === "spread"
-              ? Math.ceil(remaining / (plan.branches.length - index))
-              : remaining;
           if (retained && branch.domains.length)
             throw Error("Readback cannot request new providers");
-          const result = await searchProviderAlternatives<Row, Proof>(
-            branch.domains,
-            retained ? 1 : budget,
-            signal,
-            async (rows) => {
-              if (!retained) spent.set(key, (spent.get(key) ?? 0) + 1);
-              const ordinal = ++trials;
-              trace?.({
-                specialist,
-                phase: "providers",
-                branch: ordinal,
-                outcome: "considered",
-                detail: { alternative: index + 1, retained },
-                offers: rows.map(({ role, provider, type }) => ({ role, provider, type })),
-              });
-              const checked = await ports.evaluate(context, branch, rows, setup.value);
-              signal.throwIfAborted();
-              trace?.({
-                specialist,
-                phase: "specialist",
-                branch: ordinal,
-                ...(checked.kind === "Witness"
-                  ? {
-                      outcome: "accepted",
-                      ...(checked.value.workflow !== undefined && {
-                        detail: checked.value.workflow,
-                      }),
-                    }
-                  : {
-                      outcome: checked.reason === "RejectedAssignment" ? "rejected" : "unresolved",
-                      reason: checked.reason,
-                    }),
-              });
-              if (checked.kind === "Unresolved" || !context.checkCandidate) return checked;
-              // The writer independently verifies the reduced post-state against this
-              // trial's evidence. Retiring the evidence on failure prevents any later
-              // verification or diagnostic from treating it as the winning branch.
-              witnesses.set(attempt, checked.value);
-              let accepted = false;
-              try {
-                accepted = await context.checkCandidate(checked.value.proposal);
-                return accepted ? checked : { kind: "Unresolved", reason: "RejectedAssignment" };
-              } finally {
-                if (!accepted) witnesses.delete(attempt);
-              }
-            },
-            ports.traversal,
-          );
-          if (result.kind === "Witness") {
-            witnesses.set(attempt, result.value);
-            return { kind: "Candidate", proposal: result.value.proposal };
+          const opened = openProviderAssignments(branch.domains, ports.traversal);
+          if (opened.kind === "Unresolved") {
+            pending = strongerTrialFailure(pending, opened.reason);
+            if (stale()) break;
+            continue;
           }
-          pending = strongerTrialFailure(pending, result.reason);
-          if (pending === "Stale" || (!retained && (spent.get(key) ?? 0) >= ports.maxTrials)) {
+          const cursor = { branch, index, retained, assignments: opened.value };
+          const budget = retained
+            ? 1
+            : spread
+              ? Math.ceil(remaining() / (plan.branches.length - index))
+              : remaining();
+          const found = await slice(cursor, budget);
+          if (found) return found;
+          if (stale()) break;
+          if (cursor.assignments.remaining) paused.push(cursor);
+          if (!spread && !retained && remaining() === 0) {
             if (index + 1 < plan.branches.length)
               pending = strongerTrialFailure(pending, "BudgetExceeded");
             break;
           }
         }
+        // Siblings with smaller products can leave unused slots. Distribute
+        // them over the still-open cursors in the original branch order. Each
+        // round advances real tuples or drops exhausted branches.
+        while (spread && paused.length && remaining() > 0 && !stale()) {
+          const round = paused.splice(0);
+          for (const [index, cursor] of round.entries()) {
+            const found = await slice(cursor, Math.ceil(remaining() / (round.length - index)));
+            if (found) return found;
+            if (stale()) break;
+            if (cursor.assignments.remaining) paused.push(cursor);
+          }
+        }
+        if (paused.length) pending = strongerTrialFailure(pending, "BudgetExceeded");
         reason = pending;
         return { kind: "Unresolved", reason };
       } finally {
