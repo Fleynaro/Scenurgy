@@ -164,3 +164,31 @@ export class MotionBatch {
     this.previous.clear();
   }
 }
+
+/** Resolve a cue in a second, clock-aligned score from an observed contact.
+ * @param provider - Validator for the follow-up. The driver can use any provider.
+ * @param response - Unsynchronized score with tracks referring to markerId.
+ * @param markerId - New marker to store in the replayable response.
+ * @param targetId - Particular driver effector, never just "any hand".
+ * @param current - Exact sample, including external observations at this tick.
+ * @param previous - Previous exact sample on this forward pass, if one exists.
+ * @returns A detached, validated score on contact onset, otherwise undefined.
+ * No repeated trigger during a hold. Use the returned data for reverse seeks.
+ * Transactions and gameplay events are deliberately outside this adapter. */
+export function cueOnContact(
+  provider: MotionProvider,
+  response: MotionRequest,
+  markerId: string,
+  targetId: string,
+  current: MotionFrame,
+  previous?: MotionFrame,
+): MotionRequest | undefined {
+  if (previous && previous.time >= current.time) return;
+  const active = (frame: MotionFrame) =>
+    frame.targets.some((target) => target.id === targetId && target.contact);
+  if (!active(current) || (previous && active(previous))) return;
+  return provider.decode({
+    ...response,
+    events: [...(response.events ?? []), { id: markerId, time: current.time }],
+  });
+}

@@ -6,6 +6,7 @@ export { createSurfacePalette } from "./surface-palette";
 export type { LinearRgb, ResolvedSurface, SurfaceColor, SurfaceProfile } from "./surface-palette";
 export { readBundledGlb } from "./bundled-glb";
 export {
+  cueOnContact,
   checkpointMotion,
   restoreMotion,
   MotionBatch,

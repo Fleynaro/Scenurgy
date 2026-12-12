@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { humanMotion } from "@scenurgy/animations-pack";
-import { checkpointMotion, restoreMotion, MotionBatch } from "@scenurgy/asset-runtime";
+import {
+  checkpointMotion,
+  restoreMotion,
+  MotionBatch,
+  cueOnContact,
+} from "@scenurgy/asset-runtime";
 import type { AssetRig, MotionRequest } from "@scenurgy/asset-sdk";
 const rig: AssetRig = {
   joints: [{ id: "hips", parent: -1, at: [0, 1, 0] }],
@@ -115,4 +120,47 @@ it("resamples seeks inside a skipped interval and preserves partner attachments"
   };
   batch.sample([pair]);
   expect(batch.sample([{ ...pair, time: 0.01 }], 1).evaluated).toBe(1);
+});
+
+it("pins an observed contact onset once and replays a synchronized response without the driver", () => {
+  const driver: AssetRig = {
+    ...rig,
+    joints: [
+      ...rig.joints,
+      { id: "leftUpperArm", at: [0.2, 1.5, 0], parent: 0 },
+      { id: "leftForearm", at: [0.2, 1.2, 0], parent: 1 },
+      { id: "leftHand", at: [0.2, 0.9, 0], parent: 2 },
+    ],
+  };
+  const p = humanMotion.compile(driver, {
+    ...score,
+    tracks: [
+      {
+        id: "hand",
+        kind: "reach",
+        joint: "leftHand",
+        target: { space: "prop", id: "wheel", at: [0, 0, 0] },
+        contact: true,
+      },
+    ],
+  });
+  const early = p.sample(0.4);
+  const live = [{ id: "wheel", at: [0.2, 1.3, 0.3], turn: [0, 0, 0] }] as const;
+  const hit = p.sample(0.5, 0, live),
+    hold = p.sample(0.6, 0, live);
+  const response: MotionRequest = {
+    ...score,
+    tracks: [{ id: "answer", sync: "touch", kind: "root", move: [0, 0, 1] }],
+  };
+  const bind = (now: typeof hit, before?: typeof hit) =>
+    cueOnContact(humanMotion, response, "touch", "hand", now, before);
+  expect(bind(early)).toBeUndefined();
+  const marked = bind(hit, early);
+  if (!marked) throw Error("No contact established");
+  expect(bind(hold, hit)).toBeUndefined();
+  expect(bind(hit, hold)).toBeUndefined();
+  const play = humanMotion.compile(rig, marked);
+  expect(play.sample(0.5).positions[0]?.[2]).toBe(1);
+  expect(play.sample(0.49).positions[0]?.[2]).toBe(0);
+  expect(response.events).toEqual(score.events);
 });
