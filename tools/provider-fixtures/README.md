@@ -24,6 +24,7 @@ Use the pinned Node version with `npm ci`. This test-side harness runs existing 
     npm run test:builder -- --provider human
     npm run test:builder -- --provider house
     npm run test:builder -- --provider apartment
+    npm run test:builder -- --provider industrial
     npm run test:builder
 
 Without a selector all **registered** cases run, not all engine tests. The [typed catalog](catalog.ts) identifies each by provider/case, stable seed(s), English oracle description and exact test file/title. These are handle names for reproducible tests, not spatial or semantic rules. `--list` does not start a worker. Unknown, ambiguous, duplicate or conflicting selectors never fall back to the full suite. The starter set includes:
@@ -69,6 +70,8 @@ The [road vehicle tests](../../tests/integration/assets/automobile.test.ts) regi
 Run `npm run test:builder -- --case house/openings` to inspect the [residential provider](../../tests/integration/assets/house.test.ts). The seed 1729 fixture casts opposing rays through indexed window geometry, checks the nearest frame and door, tests independent solid occupancy near the threshold and measures actual buffer sizes at three levels. Closing the entrance must stop both sight and physical probes. Registry and cold-replay checks run separately with the integration file.
 
 Run `npm run test:builder -- --case apartment/openings` to inspect the [apartment entrances and glazing](../../tests/integration/assets/apartment-openings.test.ts). Seed 6521 generates an L-shaped block with two entrances facing perpendicular streets. The [fixture](../../tests/integration/assets/apartment-fixture.ts) installs a pinned Buildings catalog in a fresh district. The test compares required clearances with physical boxes and first triangle hits, checks the floor behind each door, reads glass and frame ownership from both sides of the façade and measures all three geometry levels. Removing the interior must close both entrances. Use a qualified case ID because houses and apartments share the local case name.
+
+Run `npm run test:builder -- --provider industrial` for the five [industrial building cases](../../tests/integration/assets/industrial.test.ts). The [district fixture](../../tests/integration/assets/industrial-fixture.ts) uses the installed Buildings catalog at seed 9197. `industrial/replay` compares cold worker geometry at each level and changes the seed to 9198. `industrial/editions` checks the published Buildings 1.0 through 1.2 digests and reopens their original providers. `industrial/admission` checks rejection and resource limits. The [physical and optical probes](../../tests/integration/assets/industrial-openings.test.ts) cover closed loading bays and missing panes in `industrial/loading`, then the elevated transfer and both shaft openings in `industrial/bridge`.
 
 The [human fixture](../../tests/integration/assets/human.test.ts) registers `human/rig-lods`. The rehearsal setting exercises an independently chosen build, contact and indexed surface evidence, passive recipe restoration, skeleton identity and nonzero facial deltas on all three levels.
 

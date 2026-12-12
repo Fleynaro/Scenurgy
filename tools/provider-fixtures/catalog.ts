@@ -494,6 +494,55 @@ export const builderCases: readonly BuilderCase[] = [
       "Check both entry ports of an L-shaped block against indexed rays and physical contacts. Pick glass from both sides, distinguish sash and concrete, verify support and mesh costs, then close both doors.",
   },
   {
+    provider: "industrial",
+    name: "replay",
+    file: "tests/integration/assets/industrial.test.ts",
+    title:
+      "replays an occupied industrial hall with detached yard and stable contact at three levels",
+    seeds: [9197, 9198],
+    probes:
+      "Reopen a mixed sawtooth factory with silo cells, a tank and a service gallery. Compare indexed buffer digests, exact part coverage, port identities, contact and resource budgets across three worker levels.",
+  },
+  {
+    provider: "industrial",
+    name: "loading",
+    file: "tests/integration/assets/industrial-openings.test.ts",
+    title:
+      "measures industrial loading clearances, sealed shutters and broken glazing at three levels",
+    seeds: [9197],
+    probes:
+      "Sweep the personnel and vehicle openings against solid contacts, compare raised and closed sectional shutters, trace a pane from both sides, remove the glass and repeat the physical and visual probes.",
+  },
+  {
+    provider: "industrial",
+    name: "bridge",
+    file: "tests/integration/assets/industrial-openings.test.ts",
+    title:
+      "sweeps an elevated transfer between staggered industrial halls and through their open wells",
+    seeds: [9197],
+    probes:
+      "Measure support and headroom across an L-shaped pair of buildings. Trace the transfer deck, the upper stair arrivals and the through-holes for both freight shafts at every level.",
+  },
+  {
+    provider: "industrial",
+    name: "editions",
+    file: "tests/integration/assets/industrial.test.ts",
+    title: "retains the three pre-industrial Buildings catalogs without importing newer operations",
+    seeds: [9197],
+    probes:
+      "Check the exact Buildings 1.0, 1.1 and 1.2 manifest digests. Reopen a retained type in each worker and reject the industrial operation against every older lock.",
+  },
+  {
+    provider: "industrial",
+    name: "admission",
+    file: "tests/integration/assets/industrial.test.ts",
+    title:
+      "distinguishes industrial recipe errors, scope rejection, cancellation and budget exhaustion",
+    seeds: [9197],
+    probes:
+      "Separate invalid controls, undersized sites, a large contact inventory, unsupported LOD, cancellation and independently exhausted work, byte and triangle allowances.",
+  },
+  {
     provider: "civil-aircraft",
     file: "tests/integration/assets/aircraft.test.ts",
     seeds: [1729],

@@ -6,6 +6,8 @@ Independent mesh, registry, light-map and authored asset checks. This folder ass
 
 [Apartment buildings](apartment.test.ts) checks catalog selection, restored worker geometry, durable metadata budgets and cancellation. [Street entrances](apartment-openings.test.ts) probes the two perpendicular elevations, the index ranges of the glazing and both clear and closed contacts. They share an [independent district](apartment-fixture.ts). Run `npx vitest run tests/integration/assets/apartment*.test.ts`.
 
+The [industrial district](industrial-fixture.ts) reuses the apartment catalog and gives the hall builder a separate job and operation. [Registry tests](industrial.test.ts) check admission, pinned worker replay, support and LOD costs. [Opening tests](industrial-openings.test.ts) measure the loading gates, damaged panes, an elevated transfer between offset halls and real holes through the upper slabs. Run `npm run test:builder -- --provider industrial`.
+
 **Representative test:** [asset-registry.test.ts](asset-registry.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/assets`.
 
 [Floor placement](floor-placement.test.ts) checks directed relations and exclusion zones against transformed stock, including reversed registration order and partial evidence.
