@@ -18,6 +18,7 @@ import { siteCentre } from "../../site/contact";
 import { siteHistory, type SiteRecord } from "./history";
 import type { SiteInstallation } from "./installation";
 import { ensure, ProjectionFault } from "./survey";
+import { siteFrame } from "./catalog";
 
 export interface RetainedSite {
   readonly record: SiteRecord;
@@ -40,7 +41,9 @@ export function occupiedSite(
   snapshot: GenerationSnapshot,
   journal: WorldJournal,
 ): RetainedSite | undefined {
-  if (!snapshot.head.revision) return;
+  // A nonempty World may still have no survey. Tombstones are included by
+  // byType, so a destroyed or incomplete surface can never masquerade as empty.
+  if (!snapshot.head.revision || !snapshot.view.byType(siteRoot, undefined, 1).length) return;
   try {
     const h = siteHistory(snapshot.view, journal);
     ensure(h, "IncompleteContext");
@@ -84,6 +87,34 @@ export function occupiedSite(
     };
   } catch (error) {
     if (error instanceof ProjectionFault) throw error;
+    throw new ProjectionFault(
+      error instanceof WorldFault && error.code === "BudgetExceeded"
+        ? "BudgetExceeded"
+        : "IncompleteContext",
+    );
+  }
+}
+
+/** @param snapshot - Exact view fenced by the coordinating World action.
+ * @param request - Metric grid of the first surface in this frame.
+ * @returns True when every column claimed by the new terrain is still free.
+ * A survey materializes the entire ground mesh, including cells without stock.
+ * Existing independently owned substrates require a compatible retention witness.
+ * Absence of a surface is insufficient evidence of vacant land. */
+export function availableSurvey(snapshot: GenerationSnapshot, request: SiteRequest): boolean {
+  if (!snapshot.head.revision) return true;
+  try {
+    const footprint = request.size * request.cellSize;
+    const columns = { min: [0, 0], max: [footprint, footprint] } as const;
+    const occupants = snapshot.view.occupancy(siteFrame, 100);
+    return (
+      !occupants.reservations.some((claim) => columnConflict(columns, claim.bounds)) &&
+      !occupants.assets.some((asset) => {
+        const { min, max } = occupiedAssetBounds(asset);
+        return columnConflict(columns, { min: [min[0], min[2]], max: [max[0], max[2]] });
+      })
+    );
+  } catch (error) {
     throw new ProjectionFault(
       error instanceof WorldFault && error.code === "BudgetExceeded"
         ? "BudgetExceeded"

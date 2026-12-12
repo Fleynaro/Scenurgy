@@ -283,9 +283,13 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
   const surface = view.asset(root.id);
   if (!surface || surface.frame !== siteFrame) return;
   const occupancy = view.occupancy(siteFrame, 100);
+  // The first site command may follow unrelated authorized work. Receipts
+  // without events and changes in other frames cannot determine its origin.
+  const origin = journal.birthBatch(root.id);
+  if (!origin || origin.outcome.hash !== surface.recipe.dependencyFingerprint) return;
   const entries: SiteEntry[] = [
     {
-      revision: 1,
+      revision: origin.revision,
       data: surface.recipe.construction as SiteRecord,
       fingerprint: surface.recipe.dependencyFingerprint,
     },
@@ -296,10 +300,10 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
   // Historical carriers remain authoritative even if their physical owner was destroyed.
   // A scan of live occupancy alone would silently rewind the site to an earlier survey.
   for (const batch of batches) {
+    if (batch.revision <= origin.revision) continue;
     const previous = entries.at(-1);
     if (!previous) throw Error("Missing preceding site witness");
     if (
-      batch.revision !== 1 &&
       batch.events.length &&
       batch.events.every((e) => e.kind === "Relation.Add" && e.edge.relation === supportRelation)
     ) {
