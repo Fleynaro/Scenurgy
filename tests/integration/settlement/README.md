@@ -113,6 +113,15 @@ The controls include an old receipt with four desks in three cells, a pinned
 seat pulling one desk across two cells, an impossible aisle, an exhausted
 probe account, and an independently re-digested widening of the area bounds.
 
+[District workroom holdout](site-packed-district.test.ts) starts with a 5 × 3
+clearing, intersects an L-shaped wing with a smaller rectangle, then narrows a
+population's coverage to exactly three of the four eligible cells. The two
+named members take two cells and one cell respectively. The oracle projects
+each indexed worktop triangle onto the survey after cold reopening, testing
+positive overlap at both details. It repeats with transposed axes, a different
+pitch and reversed declarations. Asking for two cells exhausts the search
+without a World revision. These are area checks, not a collision or walk test.
+
 [Wet-country footpaths](site-wet-traverse.test.ts) explicitly link the
 woodland, district and named-crossing providers. A single trip must cross
 both streams. Three cold scenes vary the pitch, relief, reach and outlets.
