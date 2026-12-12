@@ -1,9 +1,16 @@
 import {describe,expect,it} from "vitest";
 import {createCosmosSphere,createCosmosAsteroid} from "../../../asset-packs/cosmos/geometry";
+
+function value(array:ArrayLike<number>,index:number):number {
+ const result=array[index];
+ if(result===undefined)throw new Error("Missing triangle buffer element");
+ return result;
+}
 function firstTriangleDot(mesh:{positions:Float32Array;indices:Uint32Array}):number {
- const [ia,ib,ic]=mesh.indices,ax=mesh.positions[ia*3],ay=mesh.positions[ia*3+1],az=mesh.positions[ia*3+2];
- const ux=mesh.positions[ib*3]-ax,uy=mesh.positions[ib*3+1]-ay,uz=mesh.positions[ib*3+2]-az;
- const vx=mesh.positions[ic*3]-ax,vy=mesh.positions[ic*3+1]-ay,vz=mesh.positions[ic*3+2]-az;
+ const ia=value(mesh.indices,0),ib=value(mesh.indices,1),ic=value(mesh.indices,2);
+ const ax=value(mesh.positions,ia*3),ay=value(mesh.positions,ia*3+1),az=value(mesh.positions,ia*3+2);
+ const ux=value(mesh.positions,ib*3)-ax,uy=value(mesh.positions,ib*3+1)-ay,uz=value(mesh.positions,ib*3+2)-az;
+ const vx=value(mesh.positions,ic*3)-ax,vy=value(mesh.positions,ic*3+1)-ay,vz=value(mesh.positions,ic*3+2)-az;
  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
  return nx*ax+ny*ay+nz*az;
 }
