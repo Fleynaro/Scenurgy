@@ -1,0 +1,177 @@
+import { expect, it } from "vitest";
+import { assemble, types } from "@scenurgy/vehicles-pack/aircraft/foils";
+import { wing, wingPoint } from "@scenurgy/vehicles-pack/aircraft/foils/profile";
+import { parameters, type AircraftParameters } from "@scenurgy/vehicles-pack/aircraft/parameters";
+import { Aircraft, Pen } from "@scenurgy/vehicles-pack/aircraft/mesh";
+
+/** @param input - Sparse authoring controls.
+ * @returns The ordinary production part list before unrelated components. */
+function plan(input: Partial<AircraftParameters>) {
+  const a = new Aircraft(parameters(input));
+  assemble(a);
+  return a;
+}
+
+/** @param a - Resolved assembly.
+ * @param level - Requested representation, near to far.
+ * @returns Component points indexed by semantic owner, measured from the
+ * actual index buffer. Verify exact surfaces, independent of draw ordering. */
+function inspect(a: Aircraft, level: number) {
+  const draws = new Pen(level).render(a.parts);
+  if (!draws) throw Error("No foil geometry");
+  const live = a.parts.filter((b) => b.last >= level);
+  const slots = new Set(live.flatMap((b) => b.paints.map((paint) => b.id + "." + paint)));
+  const points = new Map<string, number[][]>();
+  let triangles = 0,
+    bytes = 0;
+  for (const b of draws) {
+    triangles += b.indices.length / 3;
+    bytes += b.positions.byteLength + b.indices.byteLength + b.normals.byteLength;
+    expect(b.positions.every(Number.isFinite)).toBe(true);
+    expect(b.normals.every(Number.isFinite)).toBe(true);
+    for (const r of b.surfaces) {
+      if (!slots.delete(r.slot)) throw Error("Undeclared or repeated foil surface " + r.slot);
+      const id = r.slot.slice(0, r.slot.lastIndexOf("."));
+      const vertices = points.get(id) ?? [];
+      for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++) {
+        const k = 3 * Number(b.indices[i]);
+        vertices.push([
+          Number(b.positions[k]),
+          Number(b.positions[k + 1]),
+          Number(b.positions[k + 2]),
+        ]);
+      }
+      points.set(id, vertices);
+    }
+  }
+  expect([...slots]).toEqual([]);
+  expect(points.size).toBe(live.length);
+  return { points, triangles, bytes };
+}
+
+it("preserves a common delta trailing station and independent thickness law over 121 sizes and stations", () => {
+  for (let i = 0; i < 11; i++) {
+    const p = parameters({
+      wingShape: "delta",
+      length: 1 + i * 7,
+      span: 2 + i * 9,
+      rootChord: 72 - i,
+      tipChord: 5 + i,
+      wingCamber: 3,
+      wingTwist: 0,
+      wingIncidence: 0,
+    });
+    for (let j = 0; j < 11; j++) {
+      const s = j / 10,
+        q = wing(p, 10, s),
+        top = wingPoint(p, 10, s, 0.3, 1),
+        bottom = wingPoint(p, 10, s, 0.3, -1);
+      // A NACA thickness law reaches its maximum near 30% of the
+      // chord. The mean of the two skins follows the mean line.
+      expect(top[0]).toBeCloseTo((s * p.span) / 2, 9);
+      expect((top[1] - bottom[1]) / q.chord).toBeCloseTo(0.12, 4);
+      expect((top[1] + bottom[1]) / 2 - q.y).toBeCloseTo(q.chord * 0.03 * 4 * 0.3 * 0.7, 9);
+      expect(q.z - q.chord).toBeCloseTo(p.length * (0.5 - (p.wingStation + p.rootChord) / 100), 9);
+    }
+  }
+  expect(() => parameters({ wingShape: "triangular" })).toThrow();
+  expect(() => parameters({ tipChord: 0 })).toThrow();
+});
+
+it("measures the deflected trailing edge and mirror pair directly in all three representations", () => {
+  const controls = {
+    wingShape: "rectangular",
+    sweep: 0,
+    dihedral: 0,
+    wingCamber: 0,
+    wingTwist: 0,
+    wingIncidence: 0,
+    rootChord: 20,
+    length: 20,
+    wingHeight: 0,
+    flapChord: 25,
+  } as const;
+  const idle = plan(controls),
+    lowered = plan({ ...controls, flaps: 30, ailerons: -16 });
+  let previous = Infinity,
+    previousBytes = Infinity;
+  for (const level of [0, 1, 2]) {
+    const neutral = inspect(idle, level),
+      pose = inspect(lowered, level);
+    const low = (points: Map<string, number[][]>, id: string) =>
+      Math.min(...(points.get(id) ?? []).map((v) => Number(v[1])));
+    // A 1 m panel rotated through 30° drops 0.5 m. Account for the tiny
+    // residual thickness of the trailing lip in the measured extremum.
+    for (const side of ["leftwing", "rightwing"]) {
+      expect(low(pose.points, side + ".flap")).toBeCloseTo(lowered.d.cy - 0.5 - 0.00504, 6);
+      expect(pose.points.get(side)).toEqual(neutral.points.get(side));
+      if (level < 2) {
+        // A stowed fairing once pierced a lowered flap. Inspect the most
+        // aft point of its indexed geometry, not just the part transform.
+        const rear = (points: Map<string, number[][]>) =>
+          points.get(side + ".track0")?.reduce((a, b) => (Number(a[2]) < Number(b[2]) ? a : b));
+        const fixed = rear(neutral.points),
+          moving = rear(pose.points);
+        if (!fixed || !moving) throw Error("No flap fairing");
+        expect(Number(moving[1])).toBeLessThan(Number(fixed[1]) - 0.49);
+        expect(Number(moving[2])).toBeGreaterThan(Number(fixed[2]));
+      }
+    }
+    expect(low(pose.points, "leftwing.aileron")).toBeLessThan(
+      low(pose.points, "rightwing.aileron"),
+    );
+    expect(pose.triangles).toBeLessThan(previous);
+    expect(pose.bytes).toBeLessThan(previousBytes);
+    previous = pose.triangles;
+    previousBytes = pose.bytes;
+  }
+});
+
+it("keeps articulated surfaces, braces and attachments independent on a forward-swept triplane", () => {
+  const a = plan({
+    wingLayout: "triplane",
+    wingShape: "cranked",
+    sweep: -31,
+    outerSweep: 10,
+    outerDihedral: 3,
+    wingtip: "split",
+    tailType: "twinBoom",
+    struts: "crossed",
+    rigging: true,
+    canards: true,
+    spoilers: 45,
+  });
+  const count = (type: string) => a.parts.filter((b) => b.type === type).length;
+  expect(count("Wing")).toBe(6);
+  expect(count("Winglet")).toBe(12);
+  expect(count("TailBoom")).toBe(2);
+  expect(count("BracingWire")).toBeGreaterThan(0);
+  expect(count("Canard")).toBe(2);
+  expect(count("TailFin")).toBe(2);
+  expect(a.d.wing(0.38).z).toBeGreaterThan(a.d.wing(0).z);
+  expect(a.d.wing(1).z).toBeLessThan(a.d.wing(0.38).z);
+  expect(new Set(a.parts.map((b) => b.id)).size).toBe(a.parts.length);
+  for (const part of a.parts) expect(types).toContain(part.type);
+  for (const joint of a.joints) expect(Math.hypot(...joint.axis)).toBeCloseTo(1, 10);
+  const levels = [0, 1, 2].map((level) => inspect(a, level));
+  expect(levels.map((b) => b.points.has("leftwing.wire"))).toEqual([false, false, false]);
+  expect(levels.map((b) => b.points.has("leftwing.tier1.wire"))).toEqual([true, false, false]);
+  expect(levels.every((b) => b.points.has("rightwing.tier2.flapouter"))).toBe(true);
+  expect(levels.every((b) => b.points.has("rightwing.spoiler"))).toBe(true);
+});
+
+it("removes unused lifting structures and mixes elevator and rudder on the inclined pair", () => {
+  const bare = plan({ wingLayout: "none", tailType: "none", canards: false });
+  expect(bare.parts).toHaveLength(0);
+  expect(bare.joints).toHaveLength(0);
+  const base = { wingLayout: "none", tailType: "vee" } as const;
+  const before = inspect(plan(base), 1),
+    after = inspect(plan({ ...base, rudder: 9, elevator: 9 }), 1);
+  expect(after.points.has("fin")).toBe(false);
+  expect(after.points.get("lefttail.ruddervator")).toEqual(
+    before.points.get("lefttail.ruddervator"),
+  );
+  expect(after.points.get("righttail.ruddervator")).not.toEqual(
+    before.points.get("righttail.ruddervator"),
+  );
+});
