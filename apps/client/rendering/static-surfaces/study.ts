@@ -81,6 +81,10 @@ const modulation: Readonly<Record<Finish, string>> = {
   float sediment=studyField(slabUV*vec2(3.,9.));
   float pits=studyField(slabUV*78.);
   float wash=studyField(slabUV*1.7);
+  // Separate parallel vertical cut planes by their depth through the stone's
+  // bedding. This stays continuous across coplanar triangles and owners.
+  // No inferred step count, vertical stripes, new edge or changed support.
+  float grain=(1.-smoothstep(.01,.18,reviewAxis.y))*sin(7.4*depth+.28*wash);
   float border=0.;
   if(reviewTop){
     vec2 size=vec2(.65,.42);
@@ -88,7 +92,7 @@ const modulation: Readonly<Record<Finish, string>> = {
     blocks.x+=.5*mod(floor(blocks.y),2.);
     border=studyJoint(blocks,size,.009,px);
   }
-  surfaceAlbedo*=1.+.38*(wash-.5)+nearBand*(.43*(sediment-.5)-.52*border)+.5*fineBand*(pits-.5);
+  surfaceAlbedo*=1.+.38*(wash-.5)+nearBand*(.43*(sediment-.5)-.52*border+.19*grain)+.5*fineBand*(pits-.5);
   `,
   // Dark roof slates are colour only. The real roof and its overhang
   // retain every original edge, including the opening under review.

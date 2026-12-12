@@ -1,11 +1,33 @@
 import { expect, test } from "@playwright/test";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 async function centre(status: Locator) {
   const [x, y, z] = (await status.getAttribute("data-walk-centre"))?.split(",").map(Number) ?? [];
   if (x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite))
     throw Error("Missing ground position");
   return [x, y, z] as const;
+}
+
+function holdKey(page: Page) {
+  // Watch every paint rather than waiting a fixed time. Even on a slow
+  // renderer all motion must come from the same bounded native controller.
+  return async function until(key: "w" | "a" | "s" | "d", axis: 0 | 2, target: number) {
+    await page.keyboard.down(key);
+    try {
+      await page.waitForFunction(
+        ({ axis, target, sign }) => {
+          const coordinate = document
+            .querySelector<HTMLElement>("#status")
+            ?.dataset.walkCentre?.split(",")[axis];
+          return Number(coordinate) * sign >= target * sign;
+        },
+        { axis, target, sign: key === "w" || key === "d" ? 1 : -1 },
+        { polling: "raf", timeout: 23000 },
+      );
+    } finally {
+      await page.keyboard.up(key);
+    }
+  };
 }
 
 /** Exercise the shipped form and exact catalog dispatch. No test pack, generated mesh,
@@ -49,25 +71,7 @@ test("walk the registered stairs into rock and recover at the same eye after a c
   await page.getByRole("button", { name: "Walk on ground" }).click();
   await expect(status).toHaveAttribute("data-walk-mode", "walking");
   const start = await centre(status);
-  // Watch every paint rather than waiting a fixed time. Even on a slow
-  // renderer all motion must come from the same bounded native controller.
-  async function until(key: "w" | "a", axis: 0 | 2, target: number) {
-    await page.keyboard.down(key);
-    try {
-      await page.waitForFunction(
-        ({ axis, target, sign }) => {
-          const coordinate = document
-            .querySelector<HTMLElement>("#status")
-            ?.dataset.walkCentre?.split(",")[axis];
-          return Number(coordinate) * sign >= target * sign;
-        },
-        { axis, target, sign: key === "w" ? 1 : -1 },
-        { polling: "raf", timeout: 23000 },
-      );
-    } finally {
-      await page.keyboard.up(key);
-    }
-  }
+  const until = holdKey(page);
   await until("w", 0, start[0] + 5.3);
   await until("a", 2, start[2] - 3.35);
   await until("w", 0, start[0] + 13.6);
@@ -132,5 +136,117 @@ test("the terrace orbit still opens without a native backend, but walking does n
   await expect(status).toHaveAttribute("data-walk-mode", "unavailable");
   await expect(page.getByRole("button", { name: "Walk on ground" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save checkpoint" })).toBeEnabled();
+  await page.getByRole("button", { name: "Close world" }).click();
+});
+
+/** A different seed, handedness, width and camera aspect. Read only the centre
+ * of actual composited frames, not camera IDs or a procedural material label. */
+test("a portrait walker sees sky before the roof, textured cover inside and the exit behind", async ({
+  page,
+}, info) => {
+  test.setTimeout(135000);
+  await page.setViewportSize({ width: 412, height: 890 });
+  await page.goto("/world.html");
+  await page
+    .getByRole("combobox", { name: "World type" })
+    .selectOption({ label: "Terraced passages" });
+  await page.getByLabel("World seed").fill("42769");
+  await page.getByLabel("Passage access").selectOption("Upper floor (+1.75 m)");
+  await page.getByLabel("Path length (m)").selectOption("6.5");
+  await page.getByLabel("Clear width (m)").selectOption("2.5");
+  await page.getByRole("button", { name: "Generate world" }).click();
+  const status = page.getByRole("status", { name: "World status" });
+  const canvas = page.getByLabel("Generated terraced passages");
+  await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
+  for (const angle of ["Entrance", "Stairs"])
+    await page.getByRole("button", { name: "View " + angle, exact: true }).click();
+  expect((await sample("Stairs", 0.47)).span).toBeGreaterThan(8);
+  await page.getByRole("button", { name: "Walk on ground" }).click();
+  await expect(status).toHaveAttribute("data-walk-mode", "walking");
+  const [x, y, z] = await centre(status),
+    until = holdKey(page);
+  await until("w", 0, x + 5.3);
+  await until("a", 2, z - 3.35);
+  await until("w", 0, x + 13.6);
+  await until("d", 2, z + 1.6);
+  await until("w", 0, x + 22.2);
+  expect((await centre(status))[1]).toBeCloseTo(y + 3, 4);
+  await until("s", 0, x + 20.65);
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  if (!box) throw Error("No visible viewport");
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
+  async function drag(dx: number, dy: number) {
+    await page.mouse.move(cx - dx / 2, cy - dy / 2);
+    await page.mouse.down();
+    await page.mouse.move(cx + dx / 2, cy + dy / 2, { steps: 5 });
+    await page.mouse.up();
+  }
+  async function sample(name: string, upper = 0.38) {
+    const png = await canvas.screenshot({ path: info.outputPath(name + ".png") });
+    return page.evaluate(
+      async ({ data, upper }) => {
+        const image = new Image();
+        image.src = "data:image/png;base64," + data;
+        await image.decode();
+        const patch = document.createElement("canvas");
+        patch.width = patch.height = 64;
+        const context = patch.getContext("2d");
+        if (!context) throw Error("Missing sample context");
+        context.drawImage(
+          image,
+          image.width * 0.42,
+          image.height * upper,
+          image.width * 0.16,
+          image.height * 0.16,
+          0,
+          0,
+          64,
+          64,
+        );
+        const rgba = context.getImageData(0, 0, 64, 64).data;
+        const levels = [];
+        let sky = 0;
+        for (let i = 0; i < rgba.length; i += 4) {
+          const r = Number(rgba[i]),
+            g = Number(rgba[i + 1]),
+            b = Number(rgba[i + 2]);
+          levels.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+          if (b - r > 38 && b > 130) sky++;
+        }
+        levels.sort((a, b) => a - b);
+        return { blue: sky / levels.length, span: Number(levels[3891]) - Number(levels[204]) };
+      },
+      { data: png.toString("base64"), upper },
+    );
+  }
+  async function upward(name: string) {
+    // The grounded observer receives .004 radians per CSS pixel.
+    await drag(0, -310);
+    await page.waitForFunction(
+      () => Number(document.querySelector<HTMLElement>("#status")?.dataset.walkPitch) > 1.2,
+    );
+    const result = await sample(name);
+    await drag(0, 310);
+    await page.waitForFunction(
+      () =>
+        Math.abs(Number(document.querySelector<HTMLElement>("#status")?.dataset.walkPitch)) < 0.02,
+    );
+    return result;
+  }
+  expect((await upward("open-roof")).blue).toBeGreaterThan(0.9);
+  await until("w", 0, x + 26.5);
+  const inside = await centre(status),
+    cover = await upward("closed-roof");
+  expect(cover.blue).toBeLessThan(0.02);
+  // Plain swatches on the same roof gave a 5th–95th percentile span of 1.2.
+  expect(cover.span).toBeGreaterThan(5);
+  for (let i = 0; i < 4; i++) await drag(Math.PI / 0.016, 0);
+  await page.waitForFunction(
+    () => Math.abs(Number(document.querySelector<HTMLElement>("#status")?.dataset.walkYaw)) > 3.1,
+  );
+  expect((await sample("look-out")).span).toBeGreaterThan(45);
+  expect(await centre(status)).toEqual(inside);
   await page.getByRole("button", { name: "Close world" }).click();
 });
