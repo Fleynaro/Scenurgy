@@ -39,7 +39,7 @@ interface Stroke {
  * @returns Shape controls, overlay, cell diagnostics and an optional grid gesture consumer.
  * Staging is explicit: a failed edit never erases the original shape or rebinds an object. */
 export function createVectorTools(ports: DrawingPorts) {
-  const review = createMapReview(),
+  const review = createMapReview(ports.vocabulary.journeyEnds),
     overlay = createOverlay();
   const projection = () => ports.linked.project(ports.read());
   let map = review(projection()),

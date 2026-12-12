@@ -177,3 +177,64 @@ test("draws a two-turn walk from scratch, refuses blocked ground and commits pre
   expect(photo.byteLength).toBeGreaterThan(4000);
   await cold.close();
 });
+
+test("distinguishes a roadside marker from a dormant service without changing the selected route", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/world.html?type=site");
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByLabel("World composer tool").selectOption("Measured walks");
+  await action("Start empty").click();
+  for (const [id, role] of [
+    ["tap", "waterSource"],
+    ["signal", "light"],
+    ["pause", "bench"],
+  ] as const) {
+    await page.getByLabel("Goal or object").selectOption(role);
+    await page.getByLabel("New object name").fill(id);
+    await action("Add to sketch").click();
+  }
+  await action("Draw course").click();
+  await page.getByLabel("Shape name").fill("grove");
+  await page.getByLabel("Course layer").selectOption("road");
+  for (const point of ["3, 4", "7, 4", "7, 9"])
+    await page.getByRole("gridcell", { name: new RegExp("^Cell " + point + " ·", "u") }).click();
+  await action("Save shape").click();
+  await page.getByText("Relationships (0)", { exact: true }).click();
+  for (const target of ["signal", "pause"]) {
+    await page.getByLabel("From object", { exact: true }).selectOption("tap");
+    await page.getByLabel("Relationship", { exact: true }).selectOption("connect");
+    await page.getByLabel("To object", { exact: true }).selectOption(target);
+    await action("Add relationship").click();
+  }
+  const route = page.getByLabel("Walk to constrain");
+  const note = page.getByRole("status", { name: "Road section", exact: true });
+  await route.selectOption("0");
+  await expect(note).toContainText("No measured entrance for signal");
+  await expect(action("Require road section")).toBeDisabled();
+  await expect(page.getByText("Relationships (2)", { exact: true })).toBeVisible();
+  await route.selectOption("1");
+  await page.getByLabel("First vertex").selectOption("1");
+  await expect(note).toContainText("functional use (Rest)");
+  await expect(action("Require road section")).toBeEnabled();
+  await page.locator(".site-journey").evaluate((node) => {
+    node.scrollIntoView({ block: "center" });
+  });
+  await page.screenshot({ path: info.outputPath("journey-use.png") });
+  await page.getByLabel("Selected object", { exact: true }).selectOption("pause");
+  await page.getByText("Object settings", { exact: true }).click();
+  await page.getByText("Functional uses", { exact: true }).click();
+  await page.getByLabel("Request Rest", { exact: true }).check();
+  await action("Apply object settings").click();
+  await expect(note).not.toContainText("functional use");
+  await expect(route).toHaveValue("1");
+  await expect(page.getByLabel("First vertex")).toHaveValue("1");
+  await action("Require road section").click();
+  await expect(note).toContainText("Required: grove · 2 → 3");
+  await action("Undo edit").click();
+  await action("Undo edit").click();
+  await expect(note).toContainText("functional use (Rest)");
+  await expect(page.getByLabel("Request Rest", { exact: true })).not.toBeChecked();
+  expect(page.workers()).toHaveLength(0);
+});

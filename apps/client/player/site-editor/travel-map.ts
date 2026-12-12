@@ -1,3 +1,4 @@
+import { journeyFeedback, type JourneyEnds } from "./endpoints";
 import { siteVectorCells } from "@scenurgy/settlement-pack";
 import type { SiteSketch, SketchCourse, SketchPassage } from "@scenurgy/settlement-pack";
 import type { MapReview } from "./vector-review";
@@ -22,10 +23,11 @@ function stations(s: SiteSketch, road: SketchCourse, p: SketchPassage) {
   return result;
 }
 
-/** @returns A bounded local overlay and conservative conflict check.
+/** @param ends - Installed endpoint eligibility for measured sections only.
+ * @returns A bounded local overlay and conservative conflict check.
  * A possible three-cell start is not a promise of grade, room, deck
  * assignment, direction, geometry or a native walkable path. */
-export function createTravelReview() {
+export function createTravelReview(ends?: JourneyEnds) {
   let previous:
     | { road: SketchCourse; interval: SketchPassage; size: number; step: number; path: number[] }
     | undefined;
@@ -60,6 +62,13 @@ export function createTravelReview() {
       sectionIssue =
         "The required road section revisits a cell. Choose a shorter section or change the course.";
       issues.push(sectionIssue);
+    }
+    if (ends && trip) {
+      const { issue } = journeyFeedback(s, trip, ends);
+      if (issue) {
+        issues.push(issue);
+        sectionIssue ??= issue;
+      }
     }
     for (const deck of s.decks ?? []) {
       const allowed = deck.zones.map((id) => masks.get("zone." + id));

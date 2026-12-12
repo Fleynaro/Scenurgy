@@ -1,5 +1,7 @@
 import type { SiteSketch, SketchLink } from "@scenurgy/settlement-pack";
 import { button, element, labeled } from "./controls";
+import { journeyFeedback } from "./endpoints";
+import type { SketchVocabulary } from "./vocabulary";
 import type { EditPorts } from "./objects";
 
 /** @param link - Field-owned walk. Number the displayed points exactly
@@ -11,9 +13,10 @@ export function tripLabel(link: SketchLink) {
 
 /** @param ports - Current undoable sketch. A journey is a qualifier of a
  * specific existing link. Its two endpoint roles and deck stay authoritative.
+ * @param vocabulary - Data-only endpoint possibilities for the active grant.
  * @returns An editor for one optional exact interval. Clearing the interval
  * keeps both the ordinary route and the coverage drawing intact. */
-export function createJourneyControls({ read, edit }: EditPorts) {
+export function createJourneyControls({ read, edit }: EditPorts, vocabulary: SketchVocabulary) {
   const panel = element("section", undefined, "site-district-panel site-journey");
   const fields = element("div", undefined, "site-fields");
   const link = element("select"),
@@ -52,17 +55,19 @@ export function createJourneyControls({ read, edit }: EditPorts) {
   const describe = () => {
     const selected = active();
     const current = selected?.along;
+    const feedback = journeyFeedback(read(), selected, vocabulary.journeyEnds, vocabulary.uses);
     const issue = !link.value
       ? "Add a walkable route first."
       : read().size > 32
         ? "An exact walk requires at most 32 cells per side."
         : selected?.via && !read().decks?.some((d) => d.id === selected.via)
           ? "This walk uses a shared crossing. Specify a distinct bridge instead."
-          : !road.value
-            ? "Draw a road course, then choose the section to require."
-            : first.value === last.value
-              ? "Choose different start and end vertices."
-              : "";
+          : feedback.issue ||
+            (!road.value
+              ? "Draw a road course, then choose the section to require."
+              : first.value === last.value
+                ? "Choose different start and end vertices."
+                : "");
     save.textContent = current ? "Update road section" : "Require road section";
     save.disabled =
       !!issue ||
@@ -75,9 +80,14 @@ export function createJourneyControls({ read, edit }: EditPorts) {
     release.hidden = !current;
     note.textContent =
       issue ||
-      (current
-        ? "Required: " + tripLabel(selected) + ". Release to switch walks."
-        : "Choose vertices in travel order. The solver connects the entrances to this stretch.");
+      [
+        feedback.hint,
+        current
+          ? "Required: " + tripLabel(selected) + ". Release to switch walks."
+          : "Choose vertices in travel order. The solver connects the entrances to this stretch.",
+      ]
+        .filter(Boolean)
+        .join(" ");
   };
   const refreshPoints = () => {
     const course = read().courses?.find((c) => c.id === road.value && c.layer === "road");
@@ -105,9 +115,14 @@ export function createJourneyControls({ read, edit }: EditPorts) {
       previous.courses === s.courses &&
       previous.decks === s.decks &&
       previous.size === s.size
-    )
+    ) {
+      // Changing a use updates the advisory without resetting unsaved vertices.
+      if (previous.items !== s.items) describe();
+      previous = s;
       return;
-    const prior = link.value ? previous?.links[Number(link.value)] : undefined,
+    }
+    const index = Number(link.value),
+      prior = link.value ? previous?.links[index] : undefined,
       selected = road.value;
     previous = s;
     const current = s.links.find((l) => l.along);
@@ -120,6 +135,18 @@ export function createJourneyControls({ read, edit }: EditPorts) {
     );
     if (current) link.value = String(s.links.indexOf(current));
     else if (prior && s.links.includes(prior)) link.value = String(s.links.indexOf(prior));
+    else if (prior?.along) {
+      // Release and Undo replace the qualified object with its ordinary
+      // counterpart. Never jump the user to a different pair at this slot.
+      const restored = s.links[index];
+      if (
+        restored?.kind === "connect" &&
+        restored.from === prior.from &&
+        restored.to === prior.to &&
+        restored.via === prior.via
+      )
+        link.value = String(index);
+    }
     link.disabled = !!current || !link.value;
     const roads = (s.courses ?? []).filter((c) => c.layer === "road");
     road.replaceChildren(...roads.map((c) => new Option(c.id, c.id)));

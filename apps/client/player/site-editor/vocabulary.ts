@@ -1,3 +1,4 @@
+import { fieldUse, projectJourneyEnds, type JourneyEnds } from "./endpoints";
 import { freezeData } from "@scenurgy/contracts";
 import { siteRoot, siteStock, siteType, siteUses } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
@@ -37,6 +38,7 @@ export interface SketchVocabulary {
   /** Gates come from the exact installed programs, not a caller-supplied operation name. */
   readonly decks?: true;
   readonly journeys?: true;
+  readonly journeyEnds?: JourneyEnds;
 }
 // Established English display names that differ from the built-in catalog spelling.
 // Extensions own their display labels. Their serialized choices keep qualified identities.
@@ -96,7 +98,7 @@ function describe(
   }
   for (const use of uses) {
     if (use.type === siteRoot) continue;
-    const key = use.operation.startsWith("site:use.") ? use.operation.slice(9) : use.operation;
+    const key = fieldUse(use.operation);
     activity[key] = use.operation.startsWith("site:use.")
       ? title(use.type)
       : label(use.operation, "operation");
@@ -149,7 +151,10 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
       : freezeData({
           ...described,
           ...(kit.reaches && { decks: true as const }),
-          ...(kit.promenades && { journeys: true as const }),
+          ...(kit.promenades && {
+            journeys: true as const,
+            journeyEnds: projectJourneyEnds(kit, Object.keys(described.items)),
+          }),
         });
   if (!kit.regional) return base;
   // Only installed dry suppliers with their own approach can take these

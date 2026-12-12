@@ -31,6 +31,8 @@ export function editSketchObject(
       items.push(members.length ? { ...group, include: members } : group);
     } else items.push(item);
   }
+  // A use or style edit leaves the walk identity and unsubmitted vertex choices intact.
+  if (replacement?.id === id) return { ...sketch, items };
   const links = replacement
     ? sketch.links.map((link) => ({
         ...link,
@@ -308,7 +310,7 @@ export function createObjects(
     linkButton,
   );
   const linkSummary = element("summary", "Relationships");
-  const journey = vocabulary.journeys ? createJourneyControls(ports) : undefined;
+  const journey = vocabulary.journeys ? createJourneyControls(ports, vocabulary) : undefined;
   linkPanel.append(linkSummary, linkList, relationFields, ...(journey ? [journey.panel] : []));
   panel.append(title, objectLabel, actions, add, details, linkPanel);
 

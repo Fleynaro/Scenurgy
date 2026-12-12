@@ -36,3 +36,5 @@ checks the one deliberate relationship change, removes the bridge station
 from a fresh road graph, then walks a complete route and returns on
 native support. The [registration tests](site-editions.test.ts) also exercise
 signed districts, exact older readers and refusal of changed grammar.
+
+[Walk entrances](course-entrances.test.ts) keeps an ordinary marker connection valid, observes the measured qualifier refuse it and checks a dormant service before and after a use. A distinct lighting subtype with real reserved access then passes the worker, native measurement and cold read. It does not extend the deployed catalog.

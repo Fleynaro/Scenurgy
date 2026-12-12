@@ -1,3 +1,4 @@
+import type { JourneyEnds } from "./endpoints";
 import { createTravelReview } from "./travel-map";
 import {
   contradictoryCrossing,
@@ -39,11 +40,12 @@ export interface MapReview {
   readonly sectionIssue?: string;
 }
 
-/** @returns A local reviewer with weak shape caches, discarded with this field. One edit
+/** @param ends - Optional grant-specific entrance exclusions.
+ * @returns A local reviewer with weak shape caches, discarded with this field. One edit
  * to a role or sparse datum must not re-rasterize every polygon on a 48² phone survey.
  * A spacing change does invalidate coverage: the specialist projects actual metre values. */
-export function createMapReview() {
-  const travel = createTravelReview();
+export function createMapReview(ends?: JourneyEnds) {
+  const travel = createTravelReview(ends);
   const cache = new WeakMap<Drawing, { size: number; step: number; cells: Set<number> }>();
   return (sketch: SiteSketch): MapReview => {
     const { size, cellSize: step } = sketch;
