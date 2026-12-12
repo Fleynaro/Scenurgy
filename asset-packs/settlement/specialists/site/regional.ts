@@ -72,6 +72,15 @@ export const feederSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** New exterior circulation is a capability of this specific implementation.
+ * It does not loosen earlier dry frontage grants or reinterpret stored roads. */
+export const avenueSitePack: SiteProviderPack = freezeData({
+  namespace: "avenue",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** @param size - Original side, never derived from the distance to a remote zone.
  * @param step - Metres per station. @param zones - Bounded independent additions.
  * @returns Tight envelope, not permission to fill the empty interval between regions. */

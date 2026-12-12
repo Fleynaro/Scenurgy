@@ -1,6 +1,6 @@
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
-import { feederSitePack, regionalSitePack } from "./regional";
+import { avenueSitePack, feederSitePack, regionalSitePack } from "./regional";
 import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
@@ -61,6 +61,8 @@ export interface SiteInstallation {
   readonly regional?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
+  /** Separate capability for bounded transverse streets, never a legacy default. */
+  readonly avenues?: true;
   /** Only the reach edition can interpret independent deck scopes. */
   readonly reaches?: true;
   /** A linked genesis-only host with live course verification, never inferred from an input key. */
@@ -147,6 +149,10 @@ export async function installSiteProviders(
     )
   )
     fault("Measured floor coverage requires the exact installed reader");
+  if (paths.some((p) => p.namespace === avenueSitePack.namespace && p !== avenueSitePack))
+    fault("Avenue authority requires the exact installed reader");
+  const avenues = paths.includes(avenueSitePack);
+  if (avenues && !paths.includes(regionalSitePack)) fault("Avenues require signed land authority");
   const feeders = paths.includes(feederSitePack);
   if (feeders && !paths.includes(regionalSitePack))
     fault("Dry approaches require signed land authority");
@@ -395,6 +401,7 @@ export async function installSiteProviders(
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
+    ...(avenues && { avenues: true as const }),
     ...(paths.includes(strataSitePack) && { strata: true as const }),
     ...(layeredRoads && { layeredRoads: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),

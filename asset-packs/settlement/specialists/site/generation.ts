@@ -342,6 +342,7 @@ export async function siteGeneration(
                 placements: layout.placed.length,
                 ...(layout.districts && { signedPremises: layout.districts.length }),
                 ...(layout.feeders && { signedApproaches: layout.feeders.length }),
+                ...(layout.avenue && { signedStreetStations: layout.avenue.cells.length - 2 }),
                 retainedPlacements: observation?.plan.placed.length ?? 0,
                 streams: layout.rivers.length,
                 basins: layout.lakes.length,

@@ -76,7 +76,7 @@ export interface SignedAvenue {
 
 /** Read-only references to the registered resolver and its actual constructors. */
 export interface RegionKit {
-  readonly metadata: Pick<Catalog, "lock" | "isSubtype">;
+  readonly metadata: Pick<Catalog, "lock" | "isSubtype"> & Partial<Pick<Catalog, "packPin">>;
   readonly stock: SiteStockRegistry;
 }
 

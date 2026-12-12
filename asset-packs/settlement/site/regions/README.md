@@ -199,3 +199,22 @@ cover both signs and bearings, a remote grant with a million-station gap,
 a real through-river on each side of the dry road, changed exclusion and
 alternate route, missing arms and owner/depth tampering. The ordinary
 provider set does not opt into this licence.
+
+### Host-scoped street authority
+
+A new World may explicitly link
+`installSiteProviders([regionalSitePack, avenueSitePack])`. Both are
+required: permission to assign premises is not permission to lay roads.
+The normal installation and earlier saves do not acquire this permission.
+No new Director parameter is needed. A licensed count of abstract
+`site:Shelter` premises can itself expose a shortage on the existing road.
+
+The [binding](binding.ts) accepts a fresh local assignment only. A successful
+assignment carries its ordered `plan.avenue` beside the new district plots,
+never as edits to closed-survey tiles. The [reader](materialization.ts)
+remeasures the network against the **original** ungroomed field before
+applying parcel grades. A different permitted rectangle, missing arm,
+spurious local feeder, or an inherited plan cannot commission a road.
+See the [cold World and worker controls](../../../../tests/integration/assets/site-avenue.test.ts).
+This is an explicit provider contract, not a public edition or a certificate
+of signed street collision coverage.

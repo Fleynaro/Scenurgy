@@ -82,3 +82,12 @@ only the nominated metadata columns rather than retaining original records
 or arrays of ranges, and borrows the exact received numeric streams without
 a second copy. These are encoded-field limits, not an estimate of JS heap
 overhead.
+
+A host that **separately** links the [street authority](../../../../asset-packs/settlement/site/regions/README.md)
+may also transfer one ordered, 5–256 station exterior road. The packet
+reader bounds that data, requires a corresponding signed request and
+rejects a competing feeder or retained layout. It does not authorize a road
+from metadata. The grant, junctions, dry support and receiver assignments
+are checked with the independently installed providers on full admission.
+Injected provider sets intentionally miss compact cache lookups and use a
+full proof for each page. No bundled worker or saved edition is changed.

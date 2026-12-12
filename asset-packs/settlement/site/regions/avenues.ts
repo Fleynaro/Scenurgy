@@ -23,6 +23,8 @@ export type DistrictNetwork =
       readonly kind: "Planned";
       readonly plots: readonly StreetPlot[];
       readonly avenue?: SignedAvenue;
+      /** Additional bounded chart and routing probes, beyond local solve. */
+      readonly streetWork?: number;
     };
 
 /** Independent readback. Neither a generated path nor the dispatcher gets to
@@ -72,6 +74,7 @@ export function planDistrictNetwork(
   zones: readonly FrontageZone[],
   signal?: AbortSignal,
 ): DistrictNetwork {
+  if (context.field.plan.avenue !== undefined) return { kind: "Unresolved", reason: "Authority" };
   if (context.grant.network !== avenueVersion) return planDistricts(context, zones);
   const denied = regionIssue(context, zones);
   if (denied) return { kind: "Unresolved", reason: denied };
@@ -106,7 +109,12 @@ export function planDistrictNetwork(
         continue;
       }
       if (verifyDistrictNetwork(context, zones, result.plots, avenue))
-        return { kind: "Planned", plots: result.plots, avenue: freezeData(avenue) };
+        return {
+          kind: "Planned",
+          plots: result.plots,
+          avenue: freezeData(avenue),
+          streetWork: budget.used,
+        };
     }
     return { kind: "Unresolved", reason: "NoFrontage" };
   } catch (error) {

@@ -107,6 +107,10 @@ export function readAvenue(
   const pair = (v: readonly number[]) => list(v) && v.length === 2;
   if (
     !port ||
+    Object.keys(route).length !== 3 ||
+    !Object.hasOwn(route, "zone") ||
+    !Object.hasOwn(route, "port") ||
+    !Object.hasOwn(route, "cells") ||
     route.zone !== zone.id ||
     !list(path) ||
     path.length < 5 ||

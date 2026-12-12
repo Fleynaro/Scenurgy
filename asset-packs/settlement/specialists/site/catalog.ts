@@ -332,6 +332,6 @@ export {
   riparianSitePack,
   foothillSitePack,
 } from "./habitat";
-export { feederSitePack, regionalSitePack } from "./regional";
+export { avenueSitePack, feederSitePack, regionalSitePack } from "./regional";
 // Worker readers need the exact stock registration, not the World writer.
 export { layeredRoadSitePack } from "./roads";

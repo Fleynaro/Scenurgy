@@ -5,7 +5,7 @@ import {
   type SiteFrontier,
   type FrontierRefusal,
 } from "../frontier";
-import { checkDistricts } from "./binding";
+import { checkedNetwork } from "./binding";
 import type { RegionKit, StreetPlot } from "./contracts";
 import { visitPad, districtBlock } from "./plots";
 
@@ -18,15 +18,19 @@ export function planSiteFrontier(
   request: SiteRequest,
   plan: SitePlan,
   stock?: SiteStockRegistry,
-  kit?: RegionKit & { readonly regional?: true; readonly feeders?: true },
+  kit?: RegionKit & { readonly regional?: true; readonly feeders?: true; readonly avenues?: true },
 ): SiteFrontier | FrontierRefusal {
-  const field = baseBoundary(request, plan, stock);
+  const source = baseBoundary(request, plan, stock);
   if (
-    field.kind !== "Planned" ||
-    (request.frontages === undefined && plan.districts === undefined && plan.feeders === undefined)
+    source.kind !== "Planned" ||
+    (request.frontages === undefined &&
+      plan.districts === undefined &&
+      plan.feeders === undefined &&
+      plan.avenue === undefined)
   )
-    return field;
-  if (!kit || kit.stock !== stock || !plan.districts || !checkDistricts(request, plan, kit))
+    return source;
+  const field = kit && kit.stock === stock ? checkedNetwork(request, source, kit) : undefined;
+  if (!field || !kit || kit.stock !== stock || !plan.districts)
     return {
       kind: "Unresolved",
       reason: "InvalidSource",

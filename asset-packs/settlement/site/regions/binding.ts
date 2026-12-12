@@ -1,5 +1,6 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { feederTrials } from "./feeders";
+import { planDistrictNetwork, verifyDistrictNetwork } from "./avenues";
 import { verifyFeeders } from "./feeder-proof";
 import { planSiteFrontier, type SiteFrontier } from "../frontier";
 import type { SitePlan, SiteRequest, SiteResult } from "../model";
@@ -7,13 +8,14 @@ import {
   planDistricts,
   regionalVersion,
   regionalLimitM,
-  verifyDistricts,
+  avenueVersion,
   type RegionKit,
 } from "./index";
 interface AuthorizedKit extends RegionKit {
   /** Linked by the host, never a flag from the sketch, plan or packet. */
   readonly regional?: true;
   readonly feeders?: true;
+  readonly avenues?: true;
 }
 
 function authorized(kit: AuthorizedKit, field: SiteFrontier) {
@@ -30,6 +32,9 @@ function authorized(kit: AuthorizedKit, field: SiteFrontier) {
     grant: {
       catalog: kit.metadata.lock,
       generation: regionalVersion,
+      // The installer rejects substitutes by identity. Its catalog pin
+      // includes the descriptor hash; a version label alone is not a grant.
+      ...(kit.avenues && kit.metadata.packPin?.("avenue") && ({ network: avenueVersion } as const)),
       min: [-limit, -limit],
       end: [limit, limit],
       excluded: [],
@@ -48,7 +53,14 @@ export function populateDistricts(
   kit: AuthorizedKit,
   work?: { readonly signal: AbortSignal; readonly retained: boolean },
 ): SiteResult {
-  if (proposal.kind !== "Witness" || request.frontages === undefined) return proposal;
+  if (proposal.kind !== "Witness") return proposal;
+  if (proposal.plan.avenue !== undefined || (kit.avenues && request.frontages && work?.retained))
+    return {
+      kind: "Unresolved",
+      reason: "Unsupported",
+      detail: "New street planning requires empty signed land",
+    };
+  if (request.frontages === undefined) return proposal;
   if (!kit.regional || proposal.plan.districts !== undefined || proposal.plan.feeders !== undefined)
     return {
       kind: "Unresolved",
@@ -58,7 +70,7 @@ export function populateDistricts(
   const field = planSiteFrontier(request, proposal.plan, kit.stock);
   if (field.kind !== "Planned")
     return { kind: "Unresolved", reason: "RejectedAssignment", detail: field.detail };
-  const result = planDistricts(authorized(kit, field), request.frontages);
+  const result = planDistrictNetwork(authorized(kit, field), request.frontages, work?.signal);
   if (
     result.kind === "Unresolved" &&
     result.reason === "NoFrontage" &&
@@ -106,7 +118,49 @@ export function populateDistricts(
           : "RejectedAssignment",
       detail: "Signed district: " + result.reason,
     };
-  return { ...proposal, plan: { ...proposal.plan, districts: result.plots } };
+  return {
+    ...proposal,
+    work: proposal.work + (result.streetWork ?? 0),
+    plan: {
+      ...proposal.plan,
+      districts: result.plots,
+      ...(result.avenue && { avenue: result.avenue }),
+    },
+  };
+}
+
+/** Re-read the route directly from the original boundary, independently of
+ * proposal scores or trial order. The returned field has no parcel grading:
+ * a proposed building cannot flatten the site to establish its own validity.
+ * @param request - Immutable signed purposes. @param field - Verified raw field.
+ * @param kit - Independently installed authority. @returns Admitted dry graph
+ * or no authorized projection. */
+export function checkedNetwork(
+  request: SiteRequest,
+  field: SiteFrontier,
+  kit: AuthorizedKit,
+): SiteFrontier | undefined {
+  const { plan } = field;
+  try {
+    if (
+      !kit.regional ||
+      !request.frontages ||
+      !Array.isArray(plan.districts) ||
+      (plan.avenue !== undefined && plan.feeders !== undefined) ||
+      !verifyFeeders(request, field, kit.stock, kit.feeders === true)
+    )
+      return;
+    return verifyDistrictNetwork(
+      authorized(kit, field),
+      request.frontages,
+      plan.districts,
+      plan.avenue,
+    );
+  } catch {
+    // This reader also guards projection requests without a live planner.
+    // A malformed optional arm must not abort a separate resident scene.
+    return;
+  }
 }
 
 /** @param request - Immutable application demands. @param plan - Candidate
@@ -115,15 +169,11 @@ export function populateDistricts(
  * on replay. Unrequested details are rejected even on an enabled installation. */
 export function checkDistricts(request: SiteRequest, plan: SitePlan, kit: AuthorizedKit): boolean {
   if (request.frontages === undefined)
-    return plan.districts === undefined && plan.feeders === undefined;
+    return plan.districts === undefined && plan.feeders === undefined && plan.avenue === undefined;
   if (!kit.regional || !Array.isArray(plan.districts)) return false;
   try {
     const field = planSiteFrontier(request, plan, kit.stock);
-    return (
-      field.kind === "Planned" &&
-      verifyFeeders(request, field, kit.stock, kit.feeders === true) &&
-      verifyDistricts(authorized(kit, field), request.frontages, plan.districts)
-    );
+    return field.kind === "Planned" && !!checkedNetwork(request, field, kit);
   } catch {
     return false;
   }

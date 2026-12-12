@@ -24,7 +24,7 @@ export {
   riparianSitePack,
   foothillSitePack,
 } from "./habitat";
-export { feederSitePack, regionalSitePack } from "./regional";
+export { avenueSitePack, feederSitePack, regionalSitePack } from "./regional";
 export { siteLayoutCapability } from "./recipient";
 
 export { layeredRoadSitePack } from "./roads";

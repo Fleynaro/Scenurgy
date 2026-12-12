@@ -139,6 +139,16 @@ function plan(v: unknown): v is SitePlan {
     finite(v.seed) &&
     finite(v.cellSize) &&
     style(v.style) &&
+    (v.avenue === undefined ||
+      (v.feeders === undefined &&
+        v.districts !== undefined &&
+        record(v.avenue) &&
+        Object.keys(v.avenue).length === 3 &&
+        text(v.avenue.zone) &&
+        text(v.avenue.port) &&
+        array(v.avenue.cells, 256) &&
+        v.avenue.cells.length >= 5 &&
+        v.avenue.cells.every(signedCell))) &&
     (v.feeders === undefined ||
       (array(v.feeders, 4) &&
         v.feeders.length > 0 &&
@@ -232,6 +242,7 @@ export function payload(v: unknown): SitePayload {
     if (
       !record(observed) ||
       !plan(observed.plan) ||
+      observed.plan.avenue !== undefined ||
       !pairedReaches(v.request, observed.plan) ||
       !array(observed.blocked, 2304) ||
       !observed.blocked.every((i): i is number => integer(i, 0, maxCell))
@@ -294,6 +305,7 @@ export function siteReply(v: unknown, expected?: SiteRequest): SiteResult {
     v.kind === "Witness" &&
     plan(v.plan) &&
     pairedReaches(expected, v.plan) &&
+    (!v.plan.avenue || !!expected?.frontages?.length) &&
     integer(v.work, 0, 20000000)
   )
     return { kind: "Witness", plan: v.plan, work: v.work };

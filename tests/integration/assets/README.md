@@ -71,3 +71,11 @@ including the cold open instead of 55. This is a deterministic transport
 check, **not** a wall-clock benchmark. The independent
 [two-axis native run](site-turnaround.test.ts) allows real completion
 order to vary and compares the counter with actual sends.
+
+[Signed avenue readback](site-avenue.test.ts) creates two [new opt-in Worlds](site-avenue-world.ts),
+one west of the survey and one a million stations east. It compares the
+unchanged closed assignment, checkpoints, relinks the providers in reverse
+order, and reads every occupied street or parcel page in both orders through
+the transferred worker protocol. Corrupt or unauthorized witnesses must not
+advance the journal. Run `npm exec -- vitest run tests/integration/assets/site-avenue.test.ts`.
+These are explicit installations, not bundled browser or native checks.
