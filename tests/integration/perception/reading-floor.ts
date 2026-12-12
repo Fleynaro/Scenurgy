@@ -1,7 +1,5 @@
 import { expect } from "vitest";
-import { canonicalHash, parseLocalId } from "@scenurgy/contracts";
-import type { DurableId } from "@scenurgy/contracts";
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { canonicalHash } from "@scenurgy/contracts";
 import { floorPolicy as p } from "@scenurgy/interior-pack";
 import {
   floorContext,
@@ -11,59 +9,15 @@ import {
 } from "@scenurgy/interior-pack/specialists";
 import type { FloorOperations } from "@scenurgy/interior-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
-import { occupiedAssetBounds, WorldJournal } from "@scenurgy/world";
-import {
-  executeFloorWork,
-  isFloorWork,
-  planFloor,
-} from "../../../apps/client/assets/committed/floor-work";
+import { WorldJournal } from "@scenurgy/world";
+import { planFloor } from "../../../apps/client/assets/committed/floor-work";
 import { runStaticAsset } from "../../../apps/client/assets/committed/static-asset-client";
-import { isStaticAssetWork } from "../../../apps/client/assets/committed/static-asset-protocol";
-import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
-import { loadWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
-import { previewByteLimit } from "../../../apps/client/assets/preview/asset-preview-protocol";
-import { ComputePool } from "../../../apps/client/compute/compute-pool";
 import { furnishing } from "../../../apps/client/player/capabilities/furnishing.player";
 import { playerFloorForLock } from "../../../apps/client/player/capabilities/floor-installation";
+import { worker, referenceBuilder } from "./floor-worker";
 import { readingRoom } from "./reading-room";
 
 const signal = new AbortController().signal;
-
-/** @param telemetry - Instrumentation of the in-process worker boundary.
- * @returns Ordinary pool with scheduling replaced, not proposal or measurement. */
-function worker(telemetry: Telemetry) {
-  let receive: (value: unknown) => void = () => {};
-  return new ComputePool(() => ({
-    listen(callback) {
-      receive = callback;
-    },
-    dispose() {
-      receive = () => {};
-    },
-    send(command, transfer) {
-      if (command.kind === "compute.cancel") return;
-      const job: unknown = structuredClone(command.input, { transfer: [...transfer] });
-      const reply = isFloorWork(job)
-        ? executeFloorWork(job, telemetry, signal)
-        : isStaticAssetWork(job)
-          ? executeStaticAsset(job, telemetry, signal)
-          : Promise.reject(new Error("Unexpected floor job"));
-      void reply.then(
-        (output) => {
-          receive({
-            kind: "compute.completed",
-            version: 1,
-            id: command.id,
-            output: structuredClone(output),
-          });
-        },
-        () => {
-          receive({ kind: "compute.failed", version: 1, id: command.id });
-        },
-      );
-    },
-  }));
-}
 
 /**
  * @param variant - Independently authored public floor with no prescribed coordinates.
@@ -84,7 +38,7 @@ export async function readingFloor(variant: Parameters<typeof readingRoom>[0]) {
   const telemetry = new Telemetry("test.reading-floor", false);
   const parent = telemetry.start("test.reading-floor");
   const trace = telemetry.inject(parent);
-  const pool = worker(telemetry);
+  const pool = worker(telemetry, signal);
   let calls = 0;
   const operations: FloorOperations = {
     propose(plan, stop) {
@@ -207,43 +161,7 @@ export async function readingFloor(variant: Parameters<typeof readingRoom>[0]) {
     // triangles through the same worker-local pins and retained recipe as a view;
     // no regeneration, no triangle labels rebuilt from a contact proxy.
     const head = cold.head();
-    const registry = await loadWorkerAssetRegistry(manifests, head.catalog, signal);
-    async function build(owner: DurableId, level: 0 | 1) {
-      const role = roles.find((row) => row.owner === owner);
-      const binding = inventory.asset(owner);
-      if (!role || !binding || binding.frame !== ir?.scope.frame)
-        throw Error("Unbound floor owner");
-      expect(binding).toEqual(journal.read().asset(owner));
-      const prepared = validatePreparedAsset(binding.recipe);
-      const provider = registry.open(role.type, prepared.provider, floorContext);
-      const { world, timeline, revision, writerEpoch } = head;
-      const built = await provider.build(
-        {
-          level,
-          prepared,
-          token: {
-            world,
-            timeline,
-            revision,
-            writerEpoch,
-            session: owner,
-            branch: parseLocalId("optics", ""),
-            job: parseLocalId("level" + String(level), ""),
-          },
-          budget: { bytes: previewByteLimit, triangles: 12000, work: 128 },
-        },
-        { signal },
-      );
-      if (built.kind !== "Witness") throw Error("Missing retained optical geometry");
-      return {
-        id: owner,
-        pose: binding.pose,
-        prepared,
-        built: built.value,
-        thinSheets: [],
-        bounds: occupiedAssetBounds(binding),
-      };
-    }
+    const build = await referenceBuilder(journal, cold, roles, edition, ir, signal);
     const table = await build(station, 0);
     const chairs = [];
     for (const seat of seats) chairs.push(await build(seat, 0));
