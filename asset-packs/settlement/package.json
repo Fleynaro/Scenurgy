@@ -6,7 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
-    "./frontier": "./site/frontier.ts",
+    "./frontier": "./frontier.ts",
     "./specialists": "./specialists/site/index.ts",
     "./specialists/input": "./specialists/site/catalog.ts",
     "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",

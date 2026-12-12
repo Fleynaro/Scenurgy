@@ -1,4 +1,4 @@
-import { sitePathLiftM, type SitePlan, type SiteTile } from "../../site/model";
+import { sitePathLiftM, type Cell, type SitePlan, type SiteTile } from "../../site/model";
 import { roadBed } from "./roadbed";
 import { roadSection, roadSurface } from "../../site/road-profile";
 import { beam, slab } from "./solids";
@@ -81,10 +81,17 @@ export function land(s: Stock, p: SitePlan, begin: number, end: number): void {
 }
 /** Emit semi-natural cover only where density and neighbouring reservations permit it.
  * @param s - Global frame. @param p - Exact cover and protected footprints. @param x - Column.
- * @param z - Row. @param tile - Measured station. */
-function cover(s: Stock, p: SitePlan, x: number, z: number, tile: SiteTile): void {
+ * @param z - Row. @param tile - Measured station. @param keyCell - Optional signed seed address. */
+export function cover(
+  s: Stock,
+  p: SitePlan,
+  x: number,
+  z: number,
+  tile: SiteTile,
+  keyCell: Cell = [x, z],
+): void {
   const cs = p.cellSize,
-    draw = (n: number) => noise(p.seed + n, x, z);
+    draw = (n: number) => noise(p.seed + n, ...keyCell);
   const key = (draw(23) * 0x7fffffff) | 0;
   // Small jitter stays well inside the cell. The reserved crown radius includes it.
   const dx = (draw(11) - 0.5) * 0.2,
@@ -148,26 +155,30 @@ function cover(s: Stock, p: SitePlan, x: number, z: number, tile: SiteTile): voi
 }
 /** One independent materialized road cell, joined on all present cardinal neighbours.
  * Deck planks and railings follow wet arms, with open ends at junctions. @param s - World frame.
- * @param p - Verified plan. @param x - Column. @param z - Row. @param tile - Road and support flags. */
-function road(
+ * @param p - Verified plan. @param x - Column. @param z - Row. @param tile - Road and support flags.
+ * @param frontages - Read-only entrances in this station frame. @param keyCell - Signed seed address.
+ * @param armOnly - Extend one missing rim arm without replacing the immutable hub. */
+export function road(
   s: Stock,
   p: SitePlan,
   x: number,
   z: number,
   tile: SiteTile,
   frontages: ReadonlySet<string>,
+  keyCell: Cell = [x, z],
+  armOnly?: Cell,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
     half = tile.bridge ? deckHalf : pathHalf,
     deck = p.style.period > 0.6 ? "metal" : "wood";
-  const dirt = mix(0xc2aa7a, 0xb6aa8d, noise(p.seed, x, z) * 0.22),
+  const dirt = mix(0xc2aa7a, 0xb6aa8d, noise(p.seed, ...keyCell) * 0.22),
     paved = p.style.period > 0.39;
   const y = roadSurface(tile.y, tile.bridge),
     ground = s.child([metres(x, p), 0, metres(z, p)]);
   const mat = tile.bridge ? deck : paved ? "stone" : "earth",
     tint = tile.bridge ? (deck === "wood" ? 0x98734f : 0x80918c) : paved ? 0x8f9387 : dirt;
-  if (tile.bridge)
+  if (!armOnly && tile.bridge)
     slab(
       ground,
       "bridge-deck",
@@ -179,7 +190,7 @@ function road(
       half * 2,
       half * 0.23,
     );
-  else {
+  else if (!armOnly) {
     ground.face(
       "path",
       mat,
@@ -209,6 +220,7 @@ function road(
     );
   });
   for (const [dx, dz] of dirs) {
+    if (armOnly && (armOnly[0] !== dx || armOnly[1] !== dz)) continue;
     const nx = x + dx,
       nz = z + dz,
       n = p.tiles[nz * p.size + nx];

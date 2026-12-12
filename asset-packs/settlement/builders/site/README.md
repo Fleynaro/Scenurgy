@@ -36,3 +36,20 @@ A provider may declare `serviceCapacity` as an integer number of distinct simult
 [Fabrication](fabrication.ts) connects independent metric providers to the established survey and mesh stream. It accepts right-handed native SDK triangles in metres. The only transform is a quarter turn and a translation into the owner's frame. Normals rotate without translation. Each range keeps the builder's complete local surface slot and World owner. Attribute and budget checks reject unknown substrates, missing swatches, malformed ranges, out-of-bounds indices and unsupported skin or vertex colours. The existing site PBR families share draws; the native palette supplies exact sRGB colour per role. This does not reproduce each standalone per-swatch roughness or coating. Glazing stays transmissive and physically solid. Surface collision is derived from the emitted site mesh, not a second invisible copy of the native collider inventory.
 
 The whole-site detail levels use the native middle and distant schedules. Neither the camera nor distance determines the logical owner, construction assignment, seed or site reservation. The independent site readback measures both levels, verifies the graded envelope and calls the supplying package's contact probe. The native fine schedule is not co-resident in this projection. A large installation remains constrained by the shared solver's work budget, 65,536 faces per stock per tier and the compute pool's 5 MiB mesh pages.
+
+[Signed blocks](frontier.ts) extend [checked boundary ports](../../site/frontier.ts).
+An 8×8 block owns a station hub and the quad whose low-X, low-Z corner is that
+station. It reads a two-station halo for slopes and normals. The frame is centred
+in the block so that even a distant visit uploads small local coordinates. On each
+survey side the retained profile ends half a station beyond the last hub. Split
+the straddling quad on that exact plane, use the original normals and bank field on
+the cut, skip every interior subquad and join the missing outward half-arm without
+redrawing the old road. The same construction code owns the two arm profiles.
+The original survey is not an input to a second placement run.
+
+Ground, bank, shallows, channel, paths, tracks and canopy use the existing construction
+parts and PBR material semantics. Foliage variation uses signed positions rather than
+repeating local seeds. Both LODs retain the same contact-critical roads and banks.
+The physical viewer requires near geometry; far is not a collision receipt. Reproduce
+both transposed cuts and worker transfer checks with
+`npm test -- tests/integration/settlement/site-frontier.test.ts`.

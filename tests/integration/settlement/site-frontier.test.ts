@@ -1,3 +1,12 @@
+import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+import {
+  frontierReply,
+  geometryBytes,
+  packetHash,
+  payload,
+} from "../../../apps/client/compute/site/packet";
+import { Telemetry } from "@scenurgy/telemetry";
+import type { SiteGeometry } from "@scenurgy/settlement-pack";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
@@ -9,7 +18,13 @@ import {
   siteDraft,
   siteGeneration,
 } from "@scenurgy/settlement-pack/specialists";
-import { planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  planSiteFrontier,
+  buildFrontierBlock,
+  insideFrontier,
+  frontierOrigin,
+  siteFrontierVersion,
+} from "@scenurgy/settlement-pack/frontier";
 
 const style = { hue: 70, period: 0.33, richness: 0.73 };
 async function declared(
@@ -150,4 +165,148 @@ describe("signed continuation of a declared and committed survey", () => {
     for (const x of [NaN, Infinity, -Infinity, 0.5, 2 ** 36])
       expect(() => field.sample(x, 0)).toThrow();
   });
+});
+
+/** Exact triangle readback at display X/Z; not the planning lattice. */
+function height(g: SiteGeometry, x: number, z: number, channel: "path" | "water" | "land") {
+  let result = -Infinity;
+  for (const b of g.batches)
+    for (const r of b.parts) {
+      const accepted =
+        channel === "path"
+          ? r.part === "path"
+          : channel === "water"
+            ? r.part === "water" || r.part === "shallows"
+            : r.part === "ground" || r.part === "bank";
+      if (!accepted) continue;
+      for (let j = r.firstFace * 3; j < (r.firstFace + r.faceCount) * 3; j += 3) {
+        const read = (a: number, c: number) =>
+          Number(b.positions[3 * Number(b.indices[j + a]) + c]);
+        const ax = read(0, 0),
+          az = read(0, 2),
+          ux = read(1, 0) - ax,
+          uz = read(1, 2) - az,
+          vx = read(2, 0) - ax,
+          vz = read(2, 2) - az;
+        const den = ux * vz - uz * vx;
+        if (Math.abs(den) < 1e-12) continue;
+        const u = ((x - ax) * vz - (z - az) * vx) / den,
+          v = (ux * (z - az) - uz * (x - ax)) / den;
+        if (Math.min(u, v, 1 - u - v) >= -1e-5)
+          result = Math.max(result, read(0, 1) * (1 - u - v) + read(1, 1) * u + read(2, 1) * v);
+      }
+    }
+  return result;
+}
+
+it.each([false, true])(
+  "meets the old clipped banks and hub without replacing either survey half (rotated %s)",
+  async (rotate) => {
+    const { plan, request } = await declared(351, 2.75, rotate, "brook");
+    const field = planSiteFrontier(request, plan);
+    if (field.kind !== "Planned") throw Error(field.detail);
+    const old = buildSiteGeometry(plan);
+    const n = plan.size,
+      w = plan.cellSize,
+      h = (n * w) / 2;
+    const local = (x: number, z: number): Cell => (rotate ? [z, x] : [x, z]);
+    const edge = [-1, 0, 1].map((i) => {
+      const cell = local(-1, i);
+      const { geometry } = buildFrontierBlock(field, cell);
+      if (!geometry) throw Error("Missing contact mesh");
+      return { geometry, origin: frontierOrigin(plan, cell) };
+    });
+    for (let i = 0; i < n * 8; i++) {
+      const cross = ((i + 0.5) / 8) * w - h;
+      const [x, z] = local(-h, cross);
+      for (const part of ["land", "water"] as const) {
+        const before = height(old, x, z, part);
+        const next = Math.max(
+          ...edge.map(({ geometry, origin: [a, b] }) => height(geometry, x - a, z - b, part)),
+        );
+        if (Number.isFinite(before)) expect(next).toBeCloseTo(before, 4);
+        else expect(next).toBe(-Infinity);
+      }
+    }
+    // Explicitly include the previously missing piece from the old road rim to the
+    // boundary. Neither a centre-only proof nor two adjacent hub squares suffice.
+    for (const [station, part] of [
+      [2, "path"],
+      [7, "water"],
+    ] as const) {
+      const cross = (station + 0.5) * w - h;
+      const reference = height(old, ...local(-h + 0.5 * w, cross), part);
+      expect(Number.isFinite(reference)).toBe(true);
+      for (let i = 0; i <= 120; i++) {
+        const [x, z] = local(-h + (0.5 - i / 60) * w, cross);
+        expect(
+          Math.max(
+            height(old, x, z, part),
+            ...edge.map(({ geometry, origin: [a, b] }) => height(geometry, x - a, z - b, part)),
+          ),
+        ).toBeCloseTo(reference, 5);
+      }
+    }
+  },
+);
+
+it("round trips signed blocks through the production worker, rejects wrong frame, uncovered strips and malformed addresses", async () => {
+  const { plan, request } = await declared(511, 3, false, "ferry");
+  const field = planSiteFrontier(request, plan);
+  if (field.kind !== "Planned") throw Error(field.detail);
+  const telemetry = new Telemetry("test.frontier", false),
+    span = telemetry.start("field");
+  const cell: Cell = [-1, 0],
+    kit = await installedSite();
+  const input = {
+    op: "frontier" as const,
+    request,
+    plan,
+    cell,
+    version: siteFrontierVersion,
+    catalog: kit.metadata.lock,
+  };
+  const packet = new TextEncoder().encode(canonicalJson(input)).buffer;
+  const job = {
+    kind: "site.work" as const,
+    version: 1 as const,
+    packet,
+    hash: await packetHash(packet),
+    trace: telemetry.inject(span),
+  };
+  const result = await executeSiteWork(job, telemetry, new AbortController().signal, kit);
+  const raw: unknown = structuredClone(result.output.value, { transfer: result.transfer });
+  expect(result.transfer.every((t) => t.byteLength === 0)).toBe(true);
+  const block = frontierReply(raw, field, cell);
+  expect(block).toEqual(buildFrontierBlock(field, cell));
+  if (!block.geometry) throw Error("Missing worker geometry");
+  expect(geometryBytes(block.geometry.batches)).toBeLessThan(512 * 1024);
+  expect(() => frontierReply(raw, field, [0, -1])).toThrow();
+  expect(() => frontierReply({ cell }, field, cell)).toThrow();
+  expect(() =>
+    frontierReply({ ...block, geometry: { ...block.geometry, nextSurface: 2 } }, field, cell),
+  ).toThrow();
+  expect(() => frontierReply({ ...block, cell: [0, 0] }, field, [0, 0])).toThrow();
+  for (const bad of [NaN, 2 ** 31, -(2 ** 31), 0.1])
+    expect(() => payload({ ...input, cell: [bad, 0] })).toThrow();
+  expect(() => payload({ ...input, version: "future" })).toThrow();
+  const first = block.geometry.batches[0];
+  if (!first) throw Error("Missing draw");
+  first.positions[0] = 1e7;
+  expect(() => frontierReply(raw, field, cell)).toThrow();
+  telemetry.finish(span, "ok");
+});
+
+it("regenerates a distant signed contact strip without world-sized native coordinates", async () => {
+  const { plan, request } = await declared(687, 5.5, false, "navigation");
+  const field = planSiteFrontier(request, plan);
+  if (field.kind !== "Planned") throw Error(field.detail);
+  const address: Cell = [-160000823, 0];
+  const block = buildFrontierBlock(field, address);
+  expect(block.geometry?.batches.some((b) => b.parts.some((p) => p.part === "path"))).toBe(true);
+  expect(block.geometry?.batches.some((b) => b.material === "water")).toBe(true);
+  expect(frontierReply(block, field, address)).toEqual(block);
+  expect(insideFrontier(field, [0, 0])).toBe(true);
+  expect(buildFrontierBlock(field, [0, 0])).toEqual({ cell: [0, 0] });
+  expect(() => buildFrontierBlock(field, [2 ** 31, 0])).toThrow();
 });

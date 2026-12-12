@@ -1,0 +1,118 @@
+import { address, directions } from "../../site/lattice";
+import type { Cell, SitePlan } from "../../site/model";
+import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { cover, road } from "./landscape";
+import { roadBed } from "./roadbed";
+import { SiteMesh, Stock, type SiteGeometry } from "./stream";
+import { metres, sample, terrainQuad, type GroundSample } from "./terrain-surface";
+
+export interface FrontierBlock {
+  /** Signed survey-block address, deliberately not an index into the retained array. */
+  readonly cell: Cell;
+  /** Omitted for a block entirely occupied by the original display. */
+  readonly geometry?: SiteGeometry;
+}
+
+/** @param plan - Original surveyed reference. @param cell - Signed block index.
+ * @returns Position of this block's local origin in centred display metres.
+ * Keep all GPU coordinates and native vertices small even for distant revisits. */
+export function frontierOrigin(plan: SitePlan, cell: Cell): Cell {
+  const offset = (i: number) => (i * side + side / 2 - plan.size / 2) * plan.cellSize;
+  return [offset(cell[0]), offset(cell[1])];
+}
+
+/** @param frontier - Checked source. @param cell - Signed block.
+ * @returns Whether every owned quad and hub is strictly retained. The last station of
+ * the survey still owns an exterior half quad on the high side. */
+export function insideFrontier(frontier: SiteFrontier, cell: Cell): boolean {
+  return cell.every((v) => v >= 0 && (v + 1) * side < frontier.plan.size);
+}
+
+/**
+ * Emit only new ground, cover and connecting arms. Ownership is by the lower station
+ * of each quad, independently of which neighbouring cells happen to be loaded.
+ * @param frontier - Authority-preserving signed field. @param cell - Signed block.
+ * @param detail - Coarse foliage is independent of the immutable route and bank mesh.
+ * @returns Block-local construction geometry with no replacement stock or repeated walls.
+ */
+export function buildFrontierBlock(
+  frontier: SiteFrontier,
+  cell: Cell,
+  detail: "near" | "far" = "near",
+): FrontierBlock {
+  if (!cell.every((v) => Number.isSafeInteger(v) && Math.abs(v) < 2 ** 31))
+    throw RangeError("Invalid continuation address");
+  if (insideFrontier(frontier, cell)) return { cell };
+  const retained = frontier.plan;
+  // One station for finite differences, and a second for the exterior quad's opposite
+  // corner or the road-bed slope. Halo stations are read only, never duplicate owners.
+  const halo = 2,
+    size = side + 2 * halo;
+  const baseX = cell[0] * side - halo,
+    baseZ = cell[1] * side - halo;
+  const local: SitePlan = {
+    size,
+    cellSize: retained.cellSize,
+    seed: retained.seed,
+    style: retained.style,
+    rivers: [],
+    lakes: [],
+    placed: [],
+    tiles: Array.from({ length: size * size }, (_, i) =>
+      frontier.sample(baseX + (i % size), baseZ + Math.floor(i / size)),
+    ),
+  };
+  const mesh = new SiteMesh(detail),
+    s = new Stock(mesh, null, [0, 0, 0]),
+    none = new Set<string>();
+  const n = retained.size;
+  const inside = (v: number) => v >= -0.5 && v <= n - 0.5;
+  // The committed mesh stops half a pitch beyond its first and last station. Do not
+  // stretch a full cell onto that rim: split the straddling quad on the exact cut.
+  const cuts = (i: number, base: number) =>
+    i + base === -1 || i + base === n - 1 ? [i, i + 0.5, i + 1] : [i, i + 1];
+  function at(x: number, z: number): GroundSample {
+    const gx = x + baseX,
+      gz = z + baseZ;
+    if (!inside(gx) || !inside(gz)) return sample(x, z, local);
+    // Preserve normals and tint from the retained one-sided stencil too. Calling
+    // metres in the small local frame avoids subtracting large Float32 positions.
+    const p = sample(gx, gz, retained);
+    return { ...p, pos: [metres(x, local), p.pos[1], metres(z, local)] };
+  }
+  for (let z = halo; z < halo + side; z++)
+    for (let x = halo; x < halo + side; x++) {
+      const gx = x + baseX,
+        gz = z + baseZ;
+      if (address(gx, gz, n) >= 0 && address(gx + 1, gz + 1, n) >= 0) continue;
+      const xs = cuts(x, baseX),
+        zs = cuts(z, baseZ);
+      const bed = roadBed(local, x, z);
+      for (let j = 1; j < zs.length; j++)
+        for (let i = 1; i < xs.length; i++) {
+          const a = xs[i - 1] ?? x,
+            b = xs[i] ?? x + 1,
+            c = zs[j - 1] ?? z,
+            d = zs[j] ?? z + 1;
+          if (inside(baseX + (a + b) / 2) && inside(baseZ + (c + d) / 2)) continue;
+          terrainQuad(s, at(a, c), at(a, d), at(b, d), at(b, c), bed);
+        }
+      if (address(gx, gz, n) >= 0) continue;
+      const t = local.tiles[z * size + x];
+      if (!t) throw Error("Missing signed station");
+      cover(s, local, x, z, t, [gx, gz]);
+      if (!t.road) continue;
+      road(s, local, x, z, t, none, [gx, gz]);
+      // The old edge hub has no exterior neighbour in the closed plan. The first
+      // station owns *only* that missing half-arm. Both meet at the same width and
+      // exact grade; neither the hub nor its existing wheel tracks are duplicated.
+      for (const [dx, dz] of directions) {
+        const old = retained.tiles[address(gx + dx, gz + dz, n)];
+        if (old?.road) road(s, local, x + dx, z + dz, old, none, [gx + dx, gz + dz], [-dx, -dz]);
+      }
+    }
+  return {
+    cell,
+    geometry: mesh.finish({ size: side, cellSize: retained.cellSize, firstRow: 0, endRow: side }),
+  };
+}

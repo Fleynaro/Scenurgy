@@ -1,7 +1,9 @@
+import { siteFrontierVersion, type SiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
 import { canonicalJson } from "@scenurgy/contracts";
 import type {
+  Cell,
   SiteBounds,
   SiteDetail,
   SiteGeometry,
@@ -13,7 +15,14 @@ import type {
 } from "@scenurgy/settlement-pack";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute-pool";
-import { siteReply, geometryReply, packetHash, siteOutputBytes, type SitePayload } from "./packet";
+import {
+  frontierReply,
+  siteReply,
+  geometryReply,
+  packetHash,
+  siteOutputBytes,
+  type SitePayload,
+} from "./packet";
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
@@ -171,4 +180,30 @@ export async function materializeSite(
   for (let begin = 0; begin < plan.size; begin += rows)
     await build(begin, Math.min(plan.size, begin + rows));
   return join(strips, detail, plan);
+}
+
+/** @param pool - Original World worker, not a second executor per extension.
+ * @param request - Retained admitted requirements. @param frontier - Checked survey source.
+ * @param cell - Signed block. @param telemetry - Diagnostic scope. @param trace - Parent.
+ * @param signal - Per-block lease. @param catalog - Restored installation lock.
+ * @returns Only the geometry not already represented in the original survey. */
+export function materializeFrontier(
+  pool: ComputePool,
+  request: SiteRequest,
+  frontier: SiteFrontier,
+  cell: Cell,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  catalog: string,
+) {
+  return dispatch(
+    pool,
+    { op: "frontier", request, plan: frontier.plan, cell, version: siteFrontierVersion },
+    telemetry,
+    trace,
+    signal,
+    (v) => frontierReply(v, frontier, cell),
+    catalog,
+  );
 }

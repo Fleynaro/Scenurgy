@@ -1,4 +1,12 @@
+import {
+  frontierSide,
+  insideFrontier,
+  siteFrontierVersion,
+  type SiteFrontier,
+  type FrontierBlock,
+} from "@scenurgy/settlement-pack/frontier";
 import type {
+  Cell,
   SiteBatch,
   SiteBounds,
   SiteGeometry,
@@ -12,6 +20,13 @@ import { record } from "./wire";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
 export type SitePayload =
+  | {
+      readonly op: "frontier";
+      readonly request: SiteRequest;
+      readonly plan: SitePlan;
+      readonly version: typeof siteFrontierVersion;
+      readonly cell: Cell;
+    }
   | { readonly op: "plan"; readonly request: SiteRequest; readonly observation?: SiteObservation }
   | {
       readonly op: "geometry";
@@ -121,6 +136,22 @@ export function payload(v: unknown): SitePayload {
       observation: { plan: observed.plan, blocked: observed.blocked },
     };
   }
+  if (
+    v.op === "frontier" &&
+    plan(v.plan) &&
+    v.version === siteFrontierVersion &&
+    Array.isArray(v.cell) &&
+    v.cell.length === 2 &&
+    integer(v.cell[0], -2147483647, 2147483647) &&
+    integer(v.cell[1], -2147483647, 2147483647)
+  )
+    return {
+      op: "frontier",
+      request: v.request,
+      plan: v.plan,
+      version: v.version,
+      cell: [v.cell[0], v.cell[1]],
+    };
   if (
     v.op === "geometry" &&
     plan(v.plan) &&
@@ -280,4 +311,48 @@ export function geometryReply(v: unknown): GeometryReply {
 export async function packetHash(packet: ArrayBuffer): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", packet);
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+/** @param raw - Correlated output. @param frontier - Host-verified signed field.
+ * @param cell - Exact requested block, independent of worker claims.
+ * @returns A position-bounded complete strip or a verified all-retained block. */
+export function frontierReply(raw: unknown, frontier: SiteFrontier, cell: Cell): FrontierBlock {
+  if (
+    !record(raw) ||
+    !Array.isArray(raw.cell) ||
+    raw.cell.length !== 2 ||
+    raw.cell[0] !== cell[0] ||
+    raw.cell[1] !== cell[1]
+  )
+    throw Error("Uncorrelated continuation block");
+  if (insideFrontier(frontier, cell)) {
+    if (raw.geometry !== undefined) throw Error("Unexpected geometry over retained survey");
+    return { cell };
+  }
+  const geometry = geometryReply(raw.geometry);
+  if (
+    geometry === "split" ||
+    geometry.nextSurface !== undefined ||
+    geometry.detail !== "near" ||
+    geometry.coverage.size !== frontierSide ||
+    geometry.coverage.firstRow !== 0 ||
+    geometry.coverage.endRow !== frontierSide ||
+    geometry.coverage.cellSize !== frontier.plan.cellSize ||
+    geometry.owners.length !== 0 ||
+    !geometry.batches.length
+  )
+    throw Error("Incomplete continuation block");
+  // No stock is emitted beyond its authority. One pitch of slack covers the last
+  // half quad, signed collar arms and scatter crowns beyond a station centre.
+  const reach = (frontierSide / 2 + 1) * frontier.plan.cellSize;
+  for (const b of geometry.batches) {
+    if (b.parts.some((p) => p.owner !== null || p.part === "geologic-section"))
+      throw Error("Undeclared continuation owner");
+    for (let i = 0; i < b.positions.length; i++) {
+      const v = b.positions[i] ?? NaN;
+      if (i % 3 === 1 ? v < -64 || v > 256 : Math.abs(v) > reach)
+        throw Error("Continuation exceeds its frame");
+    }
+  }
+  return { cell, geometry };
 }

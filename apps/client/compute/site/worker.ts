@@ -1,3 +1,4 @@
+import { buildFrontierBlock, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
@@ -43,6 +44,20 @@ export async function executeSiteWork(
         ...(input.observation && { observation: input.observation }),
       });
       canonicalJson(value);
+    } else if (input.op === "frontier") {
+      const frontier = planSiteFrontier(input.request, input.plan, kit.stock);
+      if (frontier.kind === "Unresolved") throw Error(frontier.detail);
+      const block = buildFrontierBlock(frontier, input.cell);
+      value = block;
+      if (block.geometry) {
+        if (geometryBytes(block.geometry.batches) > siteOutputBytes)
+          throw Error("Continuation transfer allowance exceeded");
+        for (const b of block.geometry.batches)
+          for (const data of [b.positions, b.normals, b.colors, b.indices]) {
+            if (!(data.buffer instanceof ArrayBuffer)) throw Error("Shared continuation storage");
+            transfer.push(data.buffer);
+          }
+      }
     } else {
       if (!verifySite(input.request, input.plan, kit.stock)) throw Error("Unverified site recipe");
       const geometry = buildSiteGeometry(
