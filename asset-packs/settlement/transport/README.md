@@ -33,3 +33,10 @@ witnesses and reserved lower travel or access space. Exact pier pins are mandato
 unprotected stations are chosen under stable spacing, count and cost rules.
 Every selected footing and deck contact is measured independently. A failed search
 retains no geometry and makes no assertion about terrain outside the survey.
+
+[Supported proposals](supported-proposal.ts) close the loop with the bounded road
+search: a plausible roadway must not survive if a requested raised lane cannot
+find its feet. Each candidate considers the other projected travel volumes,
+including junction clearance, already selected bearing geometry and any separate
+survey restrictions. The physical proof belongs only to the accepted candidate;
+the survey still owns permissions and structural strength is outside this check.
