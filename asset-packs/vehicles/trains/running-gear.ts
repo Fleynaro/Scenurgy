@@ -239,6 +239,14 @@ export function runningGear(t: Car, d: Member) {
           0,
         );
       const out = x + s * 0.207;
+      t.box(
+        wheel + ".yoke",
+        "SideFrame",
+        "gear",
+        [x + s * 0.153, (r + girderY) / 2, z],
+        [0.138, girderY - r + 0.075, 0.22],
+        1,
+      );
       if (p.axleCap === "round")
         t.add(
           wheel + ".bearing",
@@ -279,6 +287,10 @@ export function runningGear(t: Car, d: Member) {
       x = s * (p.gauge / 2 + 0.15);
     t.add(id, "SideFrame", [x, girderY, 0], ["gear"], (m) => {
       m.box("gear", [x, girderY, 0], [0.125, p.sideFrame === "plate" ? 0.33 : 0.165, length]);
+      // Complete the lower chord between both sloping cheeks. Without
+      // this sill the two braces would terminate in mid air under the web.
+      if (m.level < 2 && p.sideFrame !== "plate")
+        m.box("gear", [x, r, 0], [0.14, 0.128, length * 0.5]);
       if (m.level < 2 && p.sideFrame !== "plate")
         for (const sign of sides) {
           const z = sign * length * 0.46;
