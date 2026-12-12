@@ -16,7 +16,7 @@ import type { StaticAssetInput, StaticAssetResult, StaticAssetWork } from "./sta
  * @returns A validated recipe and measured evidence or classified lack of evidence.
  */
 export async function runStaticAsset(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   input: StaticAssetInput,
   telemetry: Telemetry,
   signal: AbortSignal,

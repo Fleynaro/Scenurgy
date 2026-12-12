@@ -28,3 +28,45 @@ export function createBrowserComputePool(): ComputePool {
     };
   });
 }
+
+/** One module realm, one existing admission budget. Only independent stateless
+ * tasks may borrow this worker; a resident index still needs its own owner. */
+let active: { readonly pool: ComputePool; users: number } | undefined;
+
+/**
+ * @param owner - Active view lifetime. An already closed view cannot acquire.
+ * @returns A submit-only port and idempotent release. The first job, not the
+ * loan, starts the worker. The last release retires the whole realm immediately.
+ */
+export function acquireBrowserCompute(owner: AbortSignal) {
+  owner.throwIfAborted();
+  const session = (active ??= { pool: createBrowserComputePool(), users: 0 });
+  session.users++;
+  const lifetime = new AbortController();
+
+  /** Retire just this view. The pool keeps cancelled running work charged
+   * until it hears back or loses the worker, even if a sibling is waiting. */
+  function release() {
+    if (lifetime.signal.aborted) return;
+    owner.removeEventListener("abort", release);
+    lifetime.abort();
+    if (--session.users === 0) {
+      active = undefined;
+      session.pool.dispose();
+    }
+  }
+  owner.addEventListener("abort", release, { once: true });
+  const port: Pick<ComputePool, "submit"> = {
+    /** @param job - Same scheduling and transfer contract as direct submission.
+     * @returns The owner's typed result, or cancellation if either lifetime ends. */
+    submit(job) {
+      if (lifetime.signal.aborted)
+        return Promise.reject(new DOMException("Compute loan released", "AbortError"));
+      // Keep per-attempt cancellation independent of both this view's other
+      // jobs and jobs using the same transport on behalf of another view.
+      const signal = job.signal ? AbortSignal.any([lifetime.signal, job.signal]) : lifetime.signal;
+      return session.pool.submit({ ...job, signal });
+    },
+  };
+  return { port, release };
+}

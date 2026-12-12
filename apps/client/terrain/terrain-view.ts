@@ -159,7 +159,7 @@ export type TerrainWindowSource =
  * the optional local Havok bodies; neither flag is a navigable-area certificate.
  * @param controls - Existing browser probe DOM owners.
  * @param seed - Seed admitted by the host's new-World form.
- * @param compute - One shared worker slot, owned and disposed by the page.
+ * @param compute - Submit-only access to the page's stateless worker budget.
  * @param telemetry - Common OpenTelemetry facade for worker and renderer spans.
  * @param signal - Page lifetime; also fences an in-flight upload or window swap.
  * @param source - A fresh root request, or a journal independently recovered before this call.
@@ -167,7 +167,7 @@ export type TerrainWindowSource =
 export async function openTerrainWindow(
   { canvas, status, step, inspect, trace: reportDecision }: TerrainControls,
   seed: WorldSeed,
-  compute: ComputePool,
+  compute: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   signal: AbortSignal,
   source: TerrainWindowSource = { kind: "fresh" },

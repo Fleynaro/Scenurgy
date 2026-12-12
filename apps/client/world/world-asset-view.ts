@@ -42,7 +42,7 @@ export interface WorldAssetViewDemand {
 export async function materializeWorldAssetView(
   journal: WorldJournal,
   demand: WorldAssetViewDemand,
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   signal: AbortSignal,
   parent?: TraceCarrier,
@@ -124,7 +124,7 @@ export function worldAssetDetail(
   journal: WorldJournal,
   demand: WorldAssetViewDemand,
   binding: AssetBinding,
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   parent: TraceCarrier,
 ): DetailSource<AssetPreviewReply> {

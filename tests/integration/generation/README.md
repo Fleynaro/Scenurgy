@@ -18,6 +18,11 @@ requirement and a soft preference to actual candidate footprint projections. Rea
 
 [Functional furnishing](furnishing.test.ts) checks the public multi-object transaction and actual joinery reference measurements, scoped exceptions, replay without replanning and forged spatial proposals.
 
+[Shared browser compute](shared-compute.test.ts) overlaps a real floor proposal
+and terrain survey through the production broker, with a controlled in-process
+transport. A late cancelled result must hold its reservation without disturbing
+the other client’s indexed terrain transfer. This is not simultaneous menu rendering.
+
 [Sparse town demand](interior-demand.test.ts) joins the [real provider fixture](detail-town.ts), bounded detail leases, a verified room reservation and cold World recovery. It counts actual materializations and measures CPU geometry bytes across 64 exterior shells, a selected room and its independently demanded underground destination.
 
 [Scope and role goals](furnishing-goals.test.ts) exercise a request with zero authored roles through the installed generation gateway. [Provider substitution](furnishing-extension.test.ts) measures a rejected candidate, admits a shorter sibling and checks an opaque same-output provider after recovery. The [floor fixture](floor-fixture.ts) links actual CPU providers, placement and reference verification. [Passage extensions](access-extension.test.ts) exercise a separately pinned span candidate and an invalid surface. Browser transport runs separately in [player examples](../../browser/player-examples.spec.ts).

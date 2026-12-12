@@ -14,7 +14,7 @@ import type { TerrainWork } from "./terrain-work";
  * @returns A single-cell speculative measurement, which may be canceled and never owns a World writer.
  * Three sequential jobs are the largest request the reference execution allows; each reserves 128 KiB. */
 export function terrainWorkerSurvey(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   seed: WorldSeed,
   telemetry: Telemetry,
   trace: TraceCarrier,

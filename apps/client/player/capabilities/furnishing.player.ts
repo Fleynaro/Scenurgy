@@ -164,21 +164,25 @@ export const furnishing: PlayerCapability = {
     return review(context, canonicalJson(await formDraft(context, fields)));
   },
   async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
+    const { acquireBrowserCompute } = await import("../../compute/compute-browser");
+    signal.throwIfAborted();
     const span = telemetry.start("player.furnishing.open"),
       trace = telemetry.inject(span);
     const parent = telemetry.extract(trace);
     const observe = (phase: string) => telemetry.observe(phase, parent);
-    const { createBrowserComputePool } = await import("../../compute/compute-browser");
-    const pool = createBrowserComputePool();
+    const { port: pool, release: releasePool } = acquireBrowserCompute(signal);
     let ready = false;
     const original = step.textContent;
     let release: (() => void) | undefined;
     const dispose = () => {
-      release?.();
-      release = undefined;
-      step.hidden = step.disabled = true;
-      step.textContent = original;
-      pool.dispose();
+      try {
+        release?.();
+        release = undefined;
+        step.hidden = step.disabled = true;
+        step.textContent = original;
+      } finally {
+        releasePool();
+      }
     };
     try {
       const [

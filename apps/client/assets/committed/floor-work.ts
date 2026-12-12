@@ -193,7 +193,7 @@ export function readFloorResult(
  * @param trace - Current generation parent. @param signal - Attempt lifetime.
  * @returns Checked provisional transforms. No nested worker waits are needed. */
 export async function planFloor(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   plan: FloorLayout,
   telemetry: Telemetry,
   trace: TraceCarrier,

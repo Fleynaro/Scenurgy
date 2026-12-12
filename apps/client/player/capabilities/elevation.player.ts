@@ -1,7 +1,7 @@
 import { playerGenesis, PlayerRefusal, requireField } from "./contract";
 import type { PlayerCapability } from "./contract";
 
-/** The installed streamed-elevation adapter owns its worker only from real activation
+/** The streamed-elevation adapter borrows stateless compute on real activation
  * until teardown. Previewing a request, including a bad one, cannot allocate the pool. */
 export const elevation: PlayerCapability = {
   id: "terrain",
@@ -40,16 +40,7 @@ export const elevation: PlayerCapability = {
       import("../../compute/compute-browser"),
       import("../../terrain/terrain-view"),
     ]);
-    signal.throwIfAborted();
-    const pool = compute.createBrowserComputePool();
-    let released = false;
-    const releasePool = () => {
-      if (released) return;
-      released = true;
-      signal.removeEventListener("abort", releasePool);
-      pool.dispose();
-    };
-    signal.addEventListener("abort", releasePool, { once: true });
+    const { port: pool, release: releasePool } = compute.acquireBrowserCompute(signal);
     try {
       const view = await terrain.openTerrainWindow(
         controls,
