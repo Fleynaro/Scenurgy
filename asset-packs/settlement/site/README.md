@@ -149,3 +149,41 @@ current water still follows a visibly quantised station channel and the
 trees still read as coarse silhouettes. This is a separate provider check,
 not a claim about legacy readers, navigation through unmarked cliffs, final
 material quality or physical phone performance.
+
+### Ordered headwaters (optional habitat 1.2)
+
+`headwaterSitePack` is a distinct [installation](../specialists/site/habitat.ts).
+Neither `basinSitePack` (1.0) nor `habitatSitePack` (1.1) changes. The flat
+datum described above still applies to those older releases, impoundments,
+explicit wet paint and transverse bridge seats. Install **one** surface version.
+
+The [channel search](terrain.ts) uses uncut relief at the physical pitch,
+with a soft meander whose deviation eases into each requested contact.
+Dry masks, named footprint witnesses and measured connected crossings
+remain hard. After actual route and stock acceptance, [flow](flow.ts)
+finds the first control along each ordered four-connected reach. Isolated
+wet samples are not streams. A foreign wet neighbour, a shortcut to a later
+bend, a reservation, excluded land, painted level, road or lake stops the
+free reach. A sufficiently long reach can carry a positive grade down to
+datum, spending part of its head across a straight rock step. Dry neighbours
+must stand above the stream; misreported water heights or drowned banks
+fail independent readback. An observed survey is never regraded.
+
+[Construction](../builders/site/terrain-surface.ts) interpolates wet hydraulic
+head separately from dry relief. A turn retreats at its inner bank while
+the opposite crest rounds off. The same bounded shear cuts the rock lip
+and drops the water: its perimeter stays fixed. The indexed `cascade` surface
+is visible to inspection, not a rigid floor. The [frontier](frontier.ts)
+extends an inlet at the retained level, including after signed block eviction.
+Packet validation checks indexed, unowned wet vertices at the actual port
+elevation, not an assumed zero.
+
+Run `npm exec -- vitest run tests/integration/settlement/site-flow.test.ts tests/integration/settlement/site-basin-edition.test.ts`.
+These cover 144 free courses at five pitches, 24 bounded crossings, two
+cold named streams under transposition, direct triangle and native queries,
+forged grades and missing wet geometry. Separate historical receipts freeze
+both complete detail schedules. Local near views of the High country request
+from the sides, above and down at the lip showed a 10.9 m inlet and a
+7.6 m drop; some straights and rock faces remain visibly faceted. This is
+a static, constrained surface profile, not a discharge simulation, connected
+tributary network or proof that every requested channel can support a fall.

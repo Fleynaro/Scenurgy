@@ -11,6 +11,12 @@ export interface GroundSample {
   readonly tint: number;
   /** When present, the connected field's deep-water sRGB substrate. */
   readonly water?: number;
+  /** Hydraulic elevation and barycentric wet mass. Dry ground contributes
+   * no head, even where a high rock dominates the geometric normal. */
+  readonly head?: number;
+  readonly mass?: number;
+  /** Continuous contour tension, absent for both historical surfaces. */
+  readonly erosion?: number;
 }
 /** @param i - Fractional cell index. @param plan - Survey. @returns Centred metre coordinate. */
 export function metres(i: number, plan: SitePlan): number {
@@ -25,6 +31,7 @@ const unit = (x: number, y: number, z: number): SitePoint => {
 /** @param x - Fractional column including edge halo. @param z - Fractional row. @param plan - Survey.
  * @param finish - Optional installed watershed shading and shoreline edition.
  * @param baseX - Signed column of local zero. @param baseZ - Signed row of local zero.
+ * @param drainage - Installed bank silhouette, distinct from the material schedule.
  * @returns Sample with finite-difference shading normals and a slope-dependent material tint. */
 export function sample(
   x: number,
@@ -33,6 +40,7 @@ export function sample(
   finish?: SiteGroundProvider["finish"],
   baseX = 0,
   baseZ = 0,
+  drainage?: SiteGroundProvider["drainage"],
 ): GroundSample {
   const limit = (n: number) => Math.min(plan.size - 1, Math.max(0, Math.round(n))),
     i = limit(x),
@@ -61,13 +69,33 @@ export function sample(
     const tint = mix(stone, 0xd6dada, f.ice * (1 - 0.54 * slope));
     // Keep the already surveyed deck and its two bearing edges unchanged.
     // Elsewhere only the wet *magnitude* varies, never the station or datum.
-    const field = t.water ? -(t.bridge ? 0.985 : f.width) : 1;
+    let field = t.water ? -(t.bridge ? 0.985 : f.width) : 1;
+    let erosion = 0;
+    if (drainage && !t.road) {
+      const l = read(i - 1, j),
+        r = read(i + 1, j),
+        u = read(i, j - 1),
+        d = read(i, j + 1);
+      if (!l.bridge && !r.bridge && !u.bridge && !d.bridge) {
+        // Two perpendicular arms squeeze the outside of a bend while its
+        // inner dry corner recedes. A straight reach instead borrows the
+        // slowly varying soil field for unequal banks. All dry fields stay
+        // above 1/1.85 so a painted dry centre retains its exact elevation.
+        const x = Number(l.water) + Number(r.water),
+          z = Number(u.water) + Number(d.water);
+        if (t.water && x === 1 && z === 1) field *= 0.36;
+        if (!t.water && (x || z)) field = x && z ? 0.5487 : 0.6 + 0.92 * f.patch;
+        erosion = 0.87;
+      }
+    }
     return {
       pos: [metres(x, plan), t.y, metres(z, plan)],
       normal,
       field,
       tint,
       water: mix(0x274854, 0x396256, f.moisture * 0.62 + f.patch * 0.32),
+      ...(t.water && t.y > 0 && { head: t.y, mass: 1 }),
+      ...(drainage && { erosion }),
     };
   }
   const lawn = mix(mix(0x96a66b, 0x688457, 0.18 + 0.65 * t.vegetation), 0xb0a877, 0.29 * high);
@@ -79,30 +107,64 @@ export function sample(
     tint,
   };
 }
+/** A bedrock step is steeper than any free grade. Spend its head in the
+ * centre 13% of the reach so the crest and plunge pool stay distinct.
+ * @param a - Start. @param b - End. @returns Whether this edge contains a fall. */
+function fall(a: GroundSample, b: GroundSample): boolean {
+  return (
+    (a.mass ?? Number(a.field < 0)) > 0 &&
+    (b.mass ?? Number(b.field < 0)) > 0 &&
+    (a.head !== undefined || b.head !== undefined) &&
+    Math.abs((a.head ?? 0) - (b.head ?? 0)) >
+      0.2 * Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2])
+  );
+}
 /** @param a - First sample. @param b - Second sample. @param u - Linear position.
- * @param field - Smoothed water interpolation coordinate. @returns Readback between two centres. */
-function lerp(a: GroundSample, b: GroundSample, u: number, field: number): GroundSample {
+ * @param field - Smoothed water interpolation coordinate. @param flow - Active hydrograph.
+ * @returns Readback between two centres. */
+function lerp(
+  a: GroundSample,
+  b: GroundSample,
+  u: number,
+  field: number,
+  flow = false,
+): GroundSample {
   const v = 1 - u,
     n = a.normal,
     m = b.normal;
+  // The two tensor passes carry unnormalised wet mass through *dry* nodes.
+  // Interpolating elevations alone would pull the river up a mountainside.
+  const elevated = flow || a.head !== undefined || b.head !== undefined;
+  const w = flow && fall(a, b) ? smooth(clamp((u - 0.435) / 0.13)) : u;
+  const wa = (a.mass ?? Number(a.field < 0)) * (1 - w),
+    wb = (b.mass ?? Number(b.field < 0)) * w;
+  const mass = wa + wb;
+  // Zero tangents at every grid line force a staircase. Let the signed
+  // contour keep a nonzero tangent except against a surveyed deck socket.
+  const erosion = (a.erosion ?? 0) * v + (b.erosion ?? 0) * u;
+  const curve = field + erosion * (u - field);
   return {
+    ...(erosion && { erosion }),
+    ...(elevated && { mass, head: mass ? ((a.head ?? 0) * wa + (b.head ?? 0) * wb) / mass : 0 }),
     pos: [a.pos[0] * v + b.pos[0] * u, a.pos[1] * v + b.pos[1] * u, a.pos[2] * v + b.pos[2] * u],
     normal: unit(n[0] * v + m[0] * u, n[1] * v + m[1] * u, n[2] * v + m[2] * u),
-    field: a.field * (1 - field) + b.field * field,
+    field: a.field * (1 - curve) + b.field * curve,
     tint: mix(a.tint, b.tint, u),
     ...(a.water !== undefined && b.water !== undefined && { water: mix(a.water, b.water, u) }),
   };
 }
 /** @param p - Interpolated relief. @returns A wet surface at datum or the limited nearshore slope. */
 function exposed(p: GroundSample): GroundSample {
-  return { ...p, pos: [p.pos[0], p.pos[1] * clamp(p.field * 1.85), p.pos[2]] };
+  const h = p.head ?? 0;
+  return { ...p, pos: [p.pos[0], h + Math.max(0, p.pos[1] - h) * clamp(p.field * 1.85), p.pos[2]] };
 }
 /** @param a - Sample. @param b - Opposite-sign neighbour. @returns Identical zero-level join from either face. */
 function crossing(a: GroundSample, b: GroundSample): GroundSample {
   const t = a.field / (a.field - b.field);
   const p = lerp(a, b, t, t);
-  return { ...p, field: 0, pos: [p.pos[0], 0, p.pos[2]] };
+  return { ...p, field: 0, pos: [p.pos[0], p.head ?? 0, p.pos[2]] };
 }
+const dropCuts = [0, 1 / 3, 0.435, 0.5, 0.565, 2 / 3, 1];
 /** The true side section goes through the same zero field as the water surface.
  * @param a - Edge start. @param b - Endpoint. @returns Closed exterior profile from a to b. */
 export function shoreEdge(
@@ -111,12 +173,17 @@ export function shoreEdge(
   bed?: (point: SitePoint) => SitePoint,
   mixed = false,
 ): readonly GroundSample[] {
-  if (a.field * b.field > 0 && !bed && !mixed) return [a, b];
+  const steep = fall(a, b);
+  if (a.field * b.field > 0 && !bed && !mixed && !steep) return [a, b];
   const clampBed = (v: GroundSample) => (bed ? { ...v, pos: bed(v.pos) } : v);
   const out: GroundSample[] = [clampBed(a)];
   let previous = a;
-  for (const u of mixed || a.field * b.field < 0 ? [1 / 3, 0.5, 2 / 3, 1] : [0.5, 1]) {
-    const p = clampBed(exposed(lerp(a, b, u, smooth(u))));
+  for (const u of steep
+    ? dropCuts.slice(1)
+    : mixed || a.field * b.field < 0
+      ? [1 / 3, 0.5, 2 / 3, 1]
+      : [0.5, 1]) {
+    const p = clampBed(exposed(lerp(a, b, u, smooth(u), steep)));
     if (p.field * previous.field < 0) out.push(crossing(previous, p));
     out.push(p);
     previous = p;
@@ -139,8 +206,20 @@ function triangle(s: Stock, nodes: readonly GroundSample[]): void {
     }
   }
   if (dry.length >= 3) {
+    // Incised cuts expose rock, not a continuation of the horizontal grass
+    // normal. Use the same physical facet as the wall for close witnesses.
+    const cliff = dry.some((p, i) => {
+      const a = dry[(i + 1) % dry.length];
+      return (
+        p.head !== undefined &&
+        a &&
+        Math.abs(p.pos[1] - a.pos[1]) > 1.3 * Math.hypot(p.pos[0] - a.pos[0], p.pos[2] - a.pos[2])
+      );
+    });
     const colors = dry.map((p) =>
-      mix(p.water === undefined ? 0xbeb18b : 0x807456, p.tint, smooth(clamp(p.field * 1.54))),
+      cliff
+        ? mix(0x504c44, 0x817869, clamp(p.field))
+        : mix(p.water === undefined ? 0xbeb18b : 0x807456, p.tint, smooth(clamp(p.field * 1.54))),
     );
     s.mesh.face(
       null,
@@ -148,21 +227,30 @@ function triangle(s: Stock, nodes: readonly GroundSample[]): void {
       "earth",
       0,
       dry.map((p) => p.pos),
-      dry.map((p) => p.normal),
+      cliff ? undefined : dry.map((p) => p.normal),
       colors,
     );
   }
   if (wet.length >= 3) {
-    const colors = wet.map((p) =>
-      mix(
+    // Aeration belongs to the steep *indexed* face, not a transparent
+    // billboard. The material remains observable but is never a floor.
+    const cascade = wet.some((p, i) => {
+      const a = wet[(i + 1) % wet.length];
+      return (
+        a && Math.abs(p.pos[1] - a.pos[1]) > Math.hypot(p.pos[0] - a.pos[0], p.pos[2] - a.pos[2])
+      );
+    });
+    const colors = wet.map((p) => {
+      const base = mix(
         p.water === undefined ? 0x7db6aa : 0x638079,
         p.water ?? 0x337f84,
         smooth(clamp(-p.field)),
-      ),
-    );
+      );
+      return cascade ? mix(base, 0xb9d1c6, 0.44 + 0.27 * clamp(-p.field)) : base;
+    });
     s.mesh.face(
       null,
-      dry.length ? "shallows" : "water",
+      cascade ? "cascade" : dry.length ? "shallows" : "water",
       "water",
       0,
       wet.map((p) => p.pos),
@@ -185,7 +273,10 @@ export function terrainQuad(
 ): void {
   // A change in width within open water must not subdivide an entire lake.
   const uniform = [b, c, d].every((p) => p.field * a.field > 0);
-  if (uniform && !bed) {
+  const flow = [a, b, c, d].some((p) => p.head !== undefined);
+  const sx = flow && (fall(a, d) || fall(b, c)),
+    sz = flow && (fall(a, b) || fall(d, c));
+  if (uniform && !bed && !sx && !sz) {
     triangle(s, [a, b, c]);
     triangle(s, [a, c, d]);
     return;
@@ -194,20 +285,32 @@ export function terrainQuad(
   // across this quad. Split there before capping; neighbouring faces share
   // their section coordinates, including mixed shorelines and untouched banks.
   const cuts = uniform ? [0, 0.5, 1] : [0, 1 / 3, 0.5, 2 / 3, 1];
+  // Refine only the fall axis. The other two edges must continue to use
+  // exactly the ordinary bank cuts shared by their upstream/downstream faces.
+  const xCuts = sx ? dropCuts : cuts,
+    zCuts = sz ? dropCuts : cuts;
   const at = (u: number, v: number) => {
     const f = smooth(u);
-    const q = lerp(lerp(a, d, u, f), lerp(b, c, u, f), v, smooth(v));
+    const q = lerp(lerp(a, d, u, f, flow), lerp(b, c, u, f, flow), v, smooth(v), flow);
     const y =
       u <= v
         ? a.pos[1] * (1 - v) + b.pos[1] * (v - u) + c.pos[1] * u
         : a.pos[1] * (1 - u) + c.pos[1] * v + d.pos[1] * (u - v);
-    const sample = exposed({ ...q, pos: [q.pos[0], y, q.pos[2]] });
+    // Let an eroded rock lip project farther on one bank. This shear is
+    // zero on all four shared edges and its axial derivative has magnitude
+    // <= 4 * .14, so it cannot turn the crest inside out. No support or
+    // deck quad is warped. Water and the cut wall share the same operation.
+    const lip = (along: number, cross: number) =>
+      4 * along * (1 - along) * cross * (1 - cross) * (1 - 2 * cross) * 1.4;
+    const x = sx && !sz && !bed ? q.pos[0] + lip(u, v) * (d.pos[0] - a.pos[0]) : q.pos[0];
+    const z = sz && !sx && !bed ? q.pos[2] + lip(v, u) * (b.pos[2] - a.pos[2]) : q.pos[2];
+    const sample = exposed({ ...q, pos: [x, y, z] });
     return bed ? { ...sample, pos: bed(sample.pos) } : sample;
   };
-  const grid = cuts.flatMap((v) => cuts.map((u) => at(u, v)));
-  const count = cuts.length;
+  const grid = zCuts.flatMap((v) => xCuts.map((u) => at(u, v)));
+  const count = xCuts.length;
   for (let i = 0; i < count - 1; i++)
-    for (let j = 0; j < count - 1; j++) {
+    for (let j = 0; j < zCuts.length - 1; j++) {
       const k = j * count + i,
         A = grid[k],
         B = grid[k + count],

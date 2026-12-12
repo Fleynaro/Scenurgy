@@ -4,6 +4,7 @@ import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
 import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
+import { checkFlow } from "./flow";
 import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import { centreRoundoff, checkStations, siteCentre } from "./contact";
@@ -285,7 +286,7 @@ function measure(
       !Number.isFinite(t.y) ||
       t.y < 0 ||
       t.y > r.relief + eps ||
-      (t.water && t.y !== 0) ||
+      (t.water && t.y !== 0 && !registry.landscape?.drainage) ||
       ![t.vegetation, t.rock].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ||
       // Both noise fields are convex combinations of unit values. Even at
       // their maximum unpainted stations stay within the density and relief gains.
@@ -513,5 +514,7 @@ function measure(
       }
     }
   }
-  return verifyFeatures(r, plan, overhangs);
+  return (
+    verifyFeatures(r, plan, overhangs) && (!registry.landscape?.drainage || checkFlow(r, plan))
+  );
 }

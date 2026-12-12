@@ -30,3 +30,16 @@ export const habitatSitePack: SiteProviderPack = {
     finish: "woodland/v1",
   },
 };
+
+/** Ordered through-stream grades. Neither old field is silently re-issued. */
+export const headwaterSitePack: SiteProviderPack = {
+  ...habitatSitePack,
+  version: "1.2.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.2.0",
+    sample: habitatStation,
+    finish: "woodland/v1",
+    drainage: "headwaters/v1",
+  },
+};

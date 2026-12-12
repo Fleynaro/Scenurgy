@@ -83,10 +83,11 @@ export function buildFrontierBlock(
   function at(x: number, z: number): GroundSample {
     const gx = x + baseX,
       gz = z + baseZ;
-    if (!inside(gx) || !inside(gz)) return sample(x, z, local, frontier.finish, baseX, baseZ);
+    if (!inside(gx) || !inside(gz))
+      return sample(x, z, local, frontier.finish, baseX, baseZ, frontier.drainage);
     // Preserve normals and tint from the retained one-sided stencil too. Calling
     // metres in the small local frame avoids subtracting large Float32 positions.
-    const p = sample(gx, gz, retained, frontier.finish);
+    const p = sample(gx, gz, retained, frontier.finish, 0, 0, frontier.drainage);
     return { ...p, pos: [metres(x, local), p.pos[1], metres(z, local)] };
   }
   for (let z = halo; z < halo + side; z++)

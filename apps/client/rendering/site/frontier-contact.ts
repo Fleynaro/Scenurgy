@@ -313,7 +313,7 @@ export function frontierContacts(
             // Subtract integer origins before multiplying to retain sub-metre precision.
             const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch,
               z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch;
-            probe(x, z, t.road ? roadSurface(t.y, false) : 0, t.road ? owner : undefined);
+            probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
           }
       }
       // The two approach halves meet one half-pitch from the old hub. Each
@@ -330,7 +330,7 @@ export function frontierContacts(
         const x = (p.at[0] + 0.5 - (centre[0] + 0.5) * side) * pitch,
           z = (p.at[1] + 0.5 - (centre[1] + 0.5) * side) * pitch;
         const dry = p.kind === "road",
-          y = dry ? roadSurface(p.y, false) : 0;
+          y = dry ? roadSurface(p.y, false) : p.y;
         // The old hub remains on the survey. The block containing the first
         // exterior station owns BOTH missing half-arms, even on a negative
         // boundary. A neighbouring piece at the same height cannot lend them.

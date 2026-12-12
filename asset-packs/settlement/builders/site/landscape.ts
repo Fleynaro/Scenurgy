@@ -119,10 +119,11 @@ export function land(
         z0 = Math.max(-0.5, z),
         x1 = Math.min(p.size - 0.5, x + 1),
         z1 = Math.min(p.size - 0.5, z + 1);
-      const a = sample(x0, z0, p, finish),
-        b = sample(x0, z1, p, finish),
-        c = sample(x1, z1, p, finish),
-        d = sample(x1, z0, p, finish);
+      const drainage = registry.landscape?.drainage;
+      const a = sample(x0, z0, p, finish, 0, 0, drainage),
+        b = sample(x0, z1, p, finish, 0, 0, drainage),
+        c = sample(x1, z1, p, finish, 0, 0, drainage),
+        d = sample(x1, z0, p, finish, 0, 0, drainage);
       const seed = (noise(p.seed, x, z) * 0x7fffffff) | 0;
       const bed = roadBed(p, x, z);
       terrainQuad(s, a, b, c, d, bed);

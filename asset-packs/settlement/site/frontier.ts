@@ -3,6 +3,7 @@ import type { SiteStockRegistry } from "../builders/site/stock";
 import { address, directions, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
 import { roadRise } from "./road-profile";
+import { freeboard } from "./flow";
 import { fieldProposal } from "./terrain";
 import type { SiteGroundProvider } from "./relief";
 import { verifySite } from "./verify";
@@ -39,6 +40,8 @@ export interface SiteFrontier {
   /** Surface palette and station cover are bound to the same signed installation
    * as the relief, not decided by the host or the current camera range. */
   readonly finish?: SiteGroundProvider["finish"];
+  /** Use the same channel and shore interpolation on both sides of the retained rim. */
+  readonly drainage?: SiteGroundProvider["drainage"];
   /** Previously admitted caps must include new exterior offers. */
   readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
@@ -121,7 +124,7 @@ export function planSiteFrontier(
         ...(feature !== undefined && { feature }),
         at,
         out,
-        y: 0,
+        y: tile(...at).y,
         swing: 0,
       });
     }
@@ -192,6 +195,7 @@ export function planSiteFrontier(
     plan,
     ports,
     ...(stock?.landscape?.finish && { finish: stock.landscape.finish }),
+    ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
     ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (
@@ -211,14 +215,20 @@ export function planSiteFrontier(
       const cross = a === x ? x : z;
       let port: FrontierPort | undefined,
         shore = Infinity,
+        highBank = 0,
         roadLow = -Infinity,
         roadHigh = Infinity;
       for (const p of sides[side] ?? []) {
         const [lo, hi] = frontierLane(p, depth, seed);
         const distance = Math.max(lo - cross, cross - hi, 0);
         if (distance === 0) port = p;
-        if (p.kind === "river") shore = Math.min(shore, distance);
-        else if (stock?.landscape) {
+        if (p.kind === "river") {
+          shore = Math.min(shore, distance);
+          // Prolong the measured inlet stage at every signed depth; a bend
+          // must not empty onto a lower patch of a newly generated bank.
+          if (p.y > 0 && distance <= 1)
+            highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
+        } else if (stock?.landscape) {
           // Continue the retained cut/fill on both sides of a road arm.
           // Never authorize a replacement bearing or an invented crossing.
           const rise = distance * cellSize * 0.87;
@@ -251,7 +261,7 @@ export function planSiteFrontier(
       );
       return {
         ...(port && { port: port.id }),
-        y: water ? 0 : (port?.y ?? y),
+        y: water ? (port?.y ?? original.y) : (port?.y ?? Math.max(highBank, y)),
         water,
         road,
         bridge: false,

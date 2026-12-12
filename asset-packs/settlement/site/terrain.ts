@@ -130,6 +130,7 @@ export function fieldProposal(
  * @param count - Number of streams. @param dry - Certified forbidden water cells.
  * @param anchors - Candidate contacts with pinned stock, ordered along the flow below.
  * @param prior - Previously owned stream stations. @param budget - Shared work.
+ * @param relief - Uncut ground, as fractions of the maximum elevation.
  * @returns A new non-overlapping channel or an unresolved variant. */
 function channel(
   size: number,
@@ -140,6 +141,7 @@ function channel(
   prior: Uint8Array,
   anchors: number[],
   budget: SpatialBudget,
+  relief?: Float64Array,
 ): number[] | undefined {
   const across = noise(seed ^ 998) < 0.5,
     phase = noise(seed + ordinal * 907) * 2 * Math.PI,
@@ -153,7 +155,8 @@ function channel(
         size - 2,
         anchor +
           (Math.sin(phase + (u / size) * Math.PI * 2.4) * size * 0.11) / (1 + count * 0.25) +
-          Math.sin(phase * 2 + (u / size) * Math.PI * 4) * size * 0.037,
+          Math.sin(phase * 2 + (u / size) * Math.PI * 4) * size * 0.037 +
+          (relief ? Math.sin(phase * 1.7 + (u / size) * Math.PI * 5.2) * size * 0.052 : 0),
       ),
     );
   const sources: number[] = [];
@@ -175,6 +178,12 @@ function channel(
     for (const target of [...stops, undefined]) {
       if (target !== undefined && used.has(target)) continue;
       const last = path.at(-1) ?? start;
+      // A pinned contact should attract the entire reach, not append a long
+      // right-angle spur. Carry the offset of the previous pin away gradually.
+      const begin = along(last),
+        end = target === undefined ? size - 1 : along(target);
+      const left = cross(last) - guide(begin);
+      const right = target === undefined ? 0 : cross(target) - guide(end);
       const route = latticePath(
         { width: size, height: size },
         [last],
@@ -185,8 +194,17 @@ function channel(
             const j = address(x + dx, z + dz, size);
             if (j < 0 || dry[j] || prior[j] || used.has(j) || (along(j) === 0 && j !== target))
               continue;
-            const d = cross(j) - guide(along(j));
-            visit(j, 1 + Math.min(size * size, d * d) * 0.65);
+            const t =
+              end > begin ? Math.min(1, Math.max(0, (along(j) - begin) / (end - begin))) : 0;
+            const d = cross(j) - guide(along(j)) - (relief ? left * (1 - t) + right * t : 0);
+            // Prefer depressions in the *actual* pre-erosion field. The
+            // guide remains soft: no height can overrule a dry mask or pin.
+            visit(
+              j,
+              relief
+                ? 1 + 0.45 * d * d + 1.8 * Number(relief[j])
+                : 1 + Math.min(size * size, d * d) * 0.65,
+            );
           }
         },
         budget,
@@ -363,6 +381,16 @@ export function makeTerrain(
   );
   const rivers: Cell[][] = [],
     lakes: Cell[][] = [];
+  let relief: Float64Array | undefined;
+  if (landscape?.drainage && r.rivers && r.relief) {
+    // One immutable elevation buffer shared by all candidate reaches.
+    budget.spend(9 * count);
+    relief = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      const [x, z] = cell(i, size);
+      relief[i] = readGround(landscape, r, seed, x, z, Infinity).y / r.relief;
+    }
+  }
   for (let k = 0; k < r.rivers; k++) {
     const river = r.features?.filter((f) => f.kind === "river")[k];
     const anchors = contactAnchors(r, river?.id, trial, (i) => !dry[i] && !streams[i], budget);
@@ -391,7 +419,7 @@ export function makeTerrain(
         anchors.push(pick);
       }
     }
-    const path = channel(size, seed, k, r.rivers, dry, streams, anchors, budget);
+    const path = channel(size, seed, k, r.rivers, dry, streams, anchors, budget, relief);
     if (!path) return;
     path.forEach((i) => {
       streams[i] = 1;

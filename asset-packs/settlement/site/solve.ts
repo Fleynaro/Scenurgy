@@ -32,6 +32,7 @@ import type {
   SiteResult,
 } from "./model";
 import { featherEarthwork } from "./relief";
+import { gradeChannels } from "./flow";
 import { routeSite } from "./roads";
 import { riverBanks, contradictoryCrossing } from "./crossings";
 import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
@@ -445,6 +446,7 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
+    if (registry.landscape?.drainage && !observation) gradeChannels(r, plan, tiles, budget);
     try {
       return verifySite(r, plan, registry, budget) &&
         (!observation || preservesSite(r, plan, observation, registry, budget))
