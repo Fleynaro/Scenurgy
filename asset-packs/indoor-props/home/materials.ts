@@ -18,7 +18,7 @@ type Surface = readonly [
   paint: Palette,
   roughness: number,
   metal: number,
-  detail?: "weave" | "grain" | "fibres" | undefined,
+  detail?: "weave" | "grain" | undefined,
   opacity?: number,
 ];
 const finishes = {
@@ -43,20 +43,24 @@ const finishes = {
   handle: ["wood", "accent", 0.55, 0.01, "grain"],
   inlay: ["wood", "trim", 0.44, 0.01, "grain"],
   cork: ["cork", 0xb9804e, 0.78, 0.01, "grain"],
-  wick: ["cotton", 0x4b382d, 0.89, 0, "fibres"],
+  // Woven and grained substrate detail is evaluated in asset metres. The
+  // hair-specific fibre shader requires a per-vertex growth chart and is not
+  // applicable to these rigid objects or to cut-cell foam.
+  wick: ["cotton", 0x4b382d, 0.89, 0, "weave"],
   wax: ["wax", "accent", 0.52, 0],
   cloth: ["cotton", "body", 0.87, 0, "weave"],
   lining: ["cotton", "accent", 0.85, 0, "weave"],
   seam: ["cotton", "trim", 0.73, 0, "weave"],
-  cord: ["hemp", 0xc6a472, 0.9, 0, "fibres"],
-  straw: ["straw", "body", 0.83, 0, "fibres"],
-  fibre: ["bristle", "accent", 0.8, 0, "fibres"],
-  foam: ["cellulose", "body", 0.87, 0, "fibres"],
+  cord: ["hemp", 0xc6a472, 0.9, 0, "weave"],
+  straw: ["straw", "body", 0.83, 0, "grain"],
+  fibre: ["bristle", "accent", 0.8, 0, "grain"],
+  foam: ["cellulose", "body", 0.87, 0],
+  pore: ["cellulose", "trim", 0.93, 0],
   soil: ["soil", 0x493426, 0.94, 0],
   leaf: ["foliage", "accent", 0.59, 0],
   petal: ["foliage", "trim", 0.56, 0],
   sand: ["sand", "accent", 0.85, 0],
-  paper: ["paper", "accent", 0.87, 0, "fibres"],
+  paper: ["paper", "accent", 0.87, 0, "weave"],
 } as const satisfies Record<string, Surface>;
 export type Finish = keyof typeof finishes;
 export const response = (kind: Finish): Surface => finishes[kind];

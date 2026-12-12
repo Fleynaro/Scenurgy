@@ -13,3 +13,5 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 ## Additional categories
 
 [Tableware](tableware/README.md) · [Electronics](electronics/README.md) · [Workshop](workshop/README.md) · [Appliances](appliances/README.md)
+
+[Housekeeping](housekeeping/README.md) · [Bathroom](bath/README.md)
