@@ -30,3 +30,48 @@ Front banks open onto the central aisle. Rear banks face narrow public lanes out
 Automatic layouts provide two front banks for offices, malls, museums and libraries, one for shops, banks and stations, and four for laboratories. Hotels and civic buildings reserve the street level for reception and have four banks above. Markets, exhibition halls and theatres keep a continuous public floor. Any explicit plan overrides the default. No fixture identity or seed selects the circulation geometry.
 
 Run `npx vitest run tests/unit/commercial-interior.test.ts` for [reservation tests](../../../../tests/unit/commercial-interior.test.ts), including a mirrored, twisting lens, opposite shell winding, a deliberately short room bank, a single storey and a wider hall with a court but no lift.
+
+## Occupied floor construction
+
+[The Near pass](index.ts) appends all floor assemblies to the caller's transient draft. The caller still owns the foundation, floor plate boundaries, tower transforms and roof. The same shaft rectangles drive the occupied geometry and the cuts in horizontal contact. [Closed lift leaves, guide rails, switching flights, posts and handrails](../../apartments/interior/core.ts) retain their shared Buildings identities. Each shaft has its own outer partition next to a public path. A 1.1 m guard lines every upper edge of the court. Its recessed 40 mm infill stands on a 120 mm curb below a 70 mm cap. Exposed glass still blocks walking.
+
+A hallway owns addressable rooms. Each room owns its transverse wall and [framed opening](../../apartments/interior/partitions.ts), including the separate jambs and lintel. A pair of adjacent doors shares one pier. Durable room numbering starts beside the cross aisle, even when the wall sweep runs in the opposite direction. A seed may vary the timber casing of an entire bank. It cannot move the opening. No door leaf closes a room. The only closed leaves lead into the empty lift shaft.
+
+In the [static clearance test](../../../../tests/unit/commercial-interior.test.ts), the 0.6 × 1.8 m walker traverses actual floor contacts with 2.2 m headroom over each tread and landing. The test sweeps the full room opening to 2.1 m, both public approaches to 2.25 m and a circuit around each upper opening. It checks the empty lift shaft and the full court for through-floor obstructions. A 100-building matrix varies shape, twist, stair direction, thickness, floor spacing and occupancy. Separate negative controls insert plugs into the door, flight, court and hoistway, then remove a tread or a whole floor. The probe covers the interior and horizontal contacts. Public threshold joins between towers need separate evidence at the site level.
+
+### Local measurements and visual inspection
+
+Use the following [decoder](../parameters.ts) assignments with local draft seed 711. Build each of the three floors with a clockwise rectangle from (−11, 9) to (11, −9) in XZ, one storey owner `f0`, `f1` or `f2` per level and the default minimum core. This fixture isolates the upper galleries, switchback, closed landing and room openings.
+
+```json
+{
+  "width": 22,
+  "depth": 18,
+  "floors": 3,
+  "plan": "suites",
+  "atrium": true,
+  "atriumSize": 0.5,
+  "technology": 0.76,
+  "modern": 0.8,
+  "glassOpacity": 0.35
+}
+```
+
+The isolated occupied stock measured 292 boxes, 58 groups, 289 solid contacts and 3,504 triangles in seven [finish batches](../../houses/mesh.ts). Positions, normals and indices together occupied 189,216 bytes. These numbers exclude slabs, semantic descriptors, exterior stock and device allocation. The upper count and variation test guards against accidental stock multiplication. A whole building remains subject to the parent asset budget. There is no promise of admitting the largest combinations of floors, rooms and towers.
+
+For inspection, add the three slab surfaces after the occupied stock. Use a right-handed Babylon scene at 680 × 460 in Chromium WebGL2, vertical field of view 1.14 radians, near plane 0.05 m. Diagnostic StandardMaterial colours use the [commercial palette](../materials.ts), with a hemispheric light towards (0.3, 1, 0.6) at 0.85 and a directional light along (0.5, −1, −0.6) at 0.42. Orthographic views look at (0, 5, 0) from each of the four cardinal directions at 38 m with a 27.2 × 18.4 m frame. The shell and roof are deliberately omitted to expose circulation. Gamepad enumeration was disabled in the headless capture. These views evaluate geometry and leave full PBR, whole-building LOD and device performance to the parent review.
+
+| View           | Eye in tower metres  | Target in tower metres |
+| -------------- | -------------------- | ---------------------- |
+| Upper approach | (0, 5.5, 7)          | (0, 5.15, −4)          |
+| Court edge     | (0, 5.45, 0)         | (4, 4.7, −6)           |
+| First flight   | (−4.2, 1.58, 0.4)    | (−4.2, 1.55, −4)       |
+| Half landing   | (−5.22, 3.43, −5.24) | (−5.55, 3.85, −2)      |
+| Lift           | (6.45, 1.65, 0)      | (5.3, 1.4, −2.8)       |
+| Vertical court | (0, 1.65, −5.8)      | (0, 6, 0)              |
+| Empty room     | (0, 5.35, 4.05)      | (3.5, 5.04, 3.65)      |
+| Overview       | (8, 21, 15)          | (0, 3, 0)              |
+
+The first two rows follow the camera table. The final row looks from +Z, +X, −Z and −X.
+
+![Commercial stair, atrium, lift and room details and four orthographic sides](circulation.jpg)
