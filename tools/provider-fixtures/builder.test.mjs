@@ -153,6 +153,15 @@ test("qualified case IDs and provider-local names select exactly the same existi
     kind: "run",
     cases: house.cases,
   });
+  const apartment = selectBuilderCases(["--list", "--provider", "apartment"]);
+  assert.equal(apartment.kind, "list");
+  assert.deepEqual(apartment.cases.map(caseId), ["apartment/openings"]);
+  // A bare opening selector now has two independent residential geometries.
+  assert.equal(selectBuilderCases(["--case", "openings"]).kind, "invalid");
+  assert.deepEqual(selectBuilderCases(["--case", "apartment/openings"]), {
+    kind: "run",
+    cases: apartment.cases,
+  });
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

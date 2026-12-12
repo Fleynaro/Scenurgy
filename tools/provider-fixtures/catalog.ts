@@ -476,6 +476,15 @@ export const builderCases: readonly BuilderCase[] = [
       "Read indexed window and door hits in both directions, compare open and shut contact boxes, and measure foundation support, retained ports and actual mesh costs.",
   },
   {
+    provider: "apartment",
+    name: "openings",
+    file: "tests/integration/assets/apartment-openings.test.ts",
+    title: "picks apartment glazing and clears perpendicular entrances at three levels",
+    seeds: [6521],
+    probes:
+      "Check both entry ports of an L-shaped block against indexed rays and physical contacts. Pick glass from both sides, distinguish sash and concrete, verify support and mesh costs, then close both doors.",
+  },
+  {
     provider: "modular-truck",
     file: "tests/integration/assets/truck.test.ts",
     seeds: [1729],
