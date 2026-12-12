@@ -9,6 +9,14 @@ door-to-door trips in each orientation use the assigned deck in both directions.
 Controls move just one deck, split the only legal channel, share a legacy route,
 swap compact choices, or widen a valid mask under an unchanged typed receipt.
 
+[Grouped fork controls](site-fork.test.ts) give two homes a common road gate
+and require two different bridges to a shop and a depot. Both masks also cover
+a walkable third span on another river. After cold recovery at three rotated
+survey pitches, independent dry-road floods assign each trip and a Havok
+capsule makes each return journey over its assigned deck. Controls permute
+declarations, expand the group by hand, change valid deck and user pairs
+under the original receipt, and distinguish two hard conflicts from low work.
+
 Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs. The two-bank crossing has a separate folder; it is not required to validate the cottage.
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.
