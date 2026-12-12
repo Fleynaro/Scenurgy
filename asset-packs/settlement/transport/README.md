@@ -59,3 +59,8 @@ whole original faces overlapping the exact footing in each stream independently.
 bounded broad phase does not sample heights, flatten a slope or attest placement.
 Ownership/authority remains a host duty and the full bearing verifier must still measure
 contact before a proposed corridor can use the result.
+
+Existing ground can also serve directly as a [road bed](road-bed.ts). This proof matches
+the entire visible and native deck underside against an independently registered substrate
+in both streams, including exact longitudinal grade and shoulders. A missing strip or actual
+inclination mismatch does not become a foundation based on sampled centreline height.

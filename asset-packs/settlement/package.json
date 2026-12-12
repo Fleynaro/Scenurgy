@@ -27,6 +27,7 @@
     "./transport/bearing": "./transport/bearing.ts",
     "./transport/bearing-chain": "./transport/bearing-chain.ts",
     "./transport/bearing-source": "./transport/bearing-source.ts",
+    "./transport/road-bed": "./transport/road-bed.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./transport/supported-proposal": "./transport/supported-proposal.ts",
