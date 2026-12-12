@@ -50,6 +50,8 @@ export interface AtmosphereLease {
   readonly frame: SkyFrame;
   /** @param changes - Sparse atomic overrides. Invalid edits preserve the previous field. */
   edit(changes: Partial<Atmosphere>): void;
+  /** Restore the mounted profile and clock, including both cloud offsets. */
+  reset(): void;
   /** Release resources, camera observer and projection; idempotent. */
   dispose(): void;
 }
@@ -102,7 +104,9 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
   try {
     if (scene.isDisposed || !scene.useRightHandedSystem || engine.useReverseDepthBuffer)
       throw new Error("Sky requires a live right-handed standard-depth viewport");
-    let field = daylight.prepare(options.settings);
+    // Hold the admitted snapshot, not the caller's mutable options object.
+    const installed = daylight.prepare(options.settings);
+    let field = installed;
     let frame = field.sample(0);
     const asset = new CanopyBuilder().build(options.seed, level);
     // Only the borrowed noise needs to stay readable for the light probe,
@@ -141,7 +145,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     material.fogEnabled = false;
     material.setTexture("lattice", texture);
     const budget = new CloudBudget(asset.octaves, options.level === undefined);
-    const bind = opticalUniforms(material, asset.size, asset.noise[0] ?? 0);
+    const uniforms = opticalUniforms(material, asset.size, asset.noise[0] ?? 0);
     const mesh = new Mesh("atmosphere:sky", scene);
     release.push(() => {
       mesh.dispose();
@@ -211,7 +215,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       const origin = options.origin?.();
       const altitude = (eye?.y ?? 0) + (origin?.[1] ?? 0);
       const visibility = observerVisibility(p, altitude);
-      const deck = bind(p, frame, {
+      const deck = uniforms.apply(p, frame, {
         visibility,
         position: [
           (eye?.x ?? 0) + (origin?.[0] ?? 0),
@@ -268,6 +272,28 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       scene.onBeforeCameraRenderObservable.remove(paint);
       scene.onDisposeObservable.remove(end);
     });
+    /** @param changes - Ordinary input preserves advection even if the user
+     * manually restores every original setting.
+     * @param rewind - Only an explicit reset restarts both cloud layers. */
+    function revise(changes: Partial<Atmosphere>, rewind = false): void {
+      if (disposed) throw new Error("Sky already retired");
+      const edited = observation(options, "renderer.atmosphere.edit");
+      try {
+        if (rewind) {
+          field = installed;
+          uniforms.rewind();
+        } else {
+          field = daylight.prepare({ ...field.parameters, hour: frame.hour, ...changes });
+        }
+        solarSeconds = 0;
+        frame = field.sample(0);
+        update(false);
+        edited("ok", level);
+      } catch (error) {
+        edited("error", level);
+        throw error;
+      }
+    }
     finish("ok", level);
     return {
       level,
@@ -283,18 +309,10 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
         return frame;
       },
       edit(changes) {
-        if (disposed) throw new Error("Sky already retired");
-        const edited = observation(options, "renderer.atmosphere.edit");
-        try {
-          field = daylight.prepare({ ...field.parameters, hour: frame.hour, ...changes });
-          solarSeconds = 0;
-          frame = field.sample(0);
-          update(false);
-          edited("ok", level);
-        } catch (error) {
-          edited("error", level);
-          throw error;
-        }
+        revise(changes);
+      },
+      reset() {
+        revise({}, true);
       },
     };
   } catch (error) {

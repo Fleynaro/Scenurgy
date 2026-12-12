@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cloudTypes, daylight, skyRanges } from "@scenurgy/atmosphere-pack";
+import { cloudTypes, skyRanges } from "@scenurgy/atmosphere-pack";
 import type { Atmosphere } from "@scenurgy/atmosphere-pack";
 import type { SkyControls } from "../rendering/atmosphere/controls";
 import "./sky-panel.css";
@@ -41,7 +41,7 @@ export default function SkyPanel({
     };
   }, [sky, open]);
 
-  /** @param change - A single editing gesture or atomic reset to pack defaults. */
+  /** @param change - A single editing gesture; resetting the entire lease is separate. */
   function change(change: Partial<Atmosphere>): void {
     sky.edit(change);
     refresh(sky.settings);
@@ -176,7 +176,8 @@ export default function SkyPanel({
             <button
               type="button"
               onClick={() => {
-                change(daylight.prepare().parameters);
+                sky.reset();
+                refresh(sky.settings);
               }}
             >
               Reset sky

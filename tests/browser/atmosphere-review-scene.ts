@@ -314,7 +314,17 @@ function openReview() {
     wind() {
       if (!sky) throw new Error("Missing active sky");
       camera.setTarget(new Vector3(0, 15.5, -1));
-      sky.edit({ hour: 12, daySeconds: 0, wind: 80, bearing: 75, cover: 0.5, clouds: "mixed" });
+      const look = {
+        hour: 12,
+        daySeconds: 0,
+        wind: 80,
+        bearing: 75,
+        cover: 0.5,
+        clouds: "mixed",
+        visibility: 4200,
+      } as const;
+      sky.reset();
+      sky.edit(look);
       const capture = () => {
         scene.render();
         return photometry().signature;
@@ -332,7 +342,17 @@ function openReview() {
         sky.edit({ wind: 0 });
         const still = capture();
         sky.edit({ wind: 107 });
-        return { initial, advected, still, gust: capture(), error: gl.getError() };
+        const gust = capture();
+        // Restoring the same numeric settings leaves the bank in place.
+        // The explicit reset should instead clear both motion integrals.
+        sky.edit(look);
+        const ordinary = capture();
+        sky.edit({ bearing: -41, cloudScale: 917, cloudResponse: 1 });
+        sky.reset();
+        const restored = sky.settings;
+        sky.edit(look);
+        const replay = capture();
+        return { initial, advected, still, gust, ordinary, restored, replay, error: gl.getError() };
       } finally {
         engine.getDeltaTime = original;
       }

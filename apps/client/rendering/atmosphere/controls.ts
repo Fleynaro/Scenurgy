@@ -1,7 +1,7 @@
 import type { AtmosphereLease } from "./index";
 
 /** React receives presentation controls only, never native lights or World handles. */
-export type SkyControls = Pick<AtmosphereLease, "edit" | "settings" | "level">;
+export type SkyControls = Pick<AtmosphereLease, "edit" | "reset" | "settings" | "level">;
 
 /** Scope by owned camera lease, not document, scene label or currently visible route.
  * Typed-only dependencies keep the cold player shell free of Babylon. */

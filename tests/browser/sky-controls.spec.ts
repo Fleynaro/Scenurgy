@@ -33,7 +33,13 @@ for (const title of ["Upland traverse", "Two roofs"]) {
     await sky.click();
     const night = await viewport.screenshot({ path: info.outputPath("midnight.png") });
     await sky.click();
+    await page.getByText("Light and mist", { exact: true }).click();
+    const response = page.getByRole("slider", { name: "Passing cloud shade" });
+    await response.press("End");
+    await expect(response).toHaveValue("1");
     await page.getByRole("button", { name: "Reset sky" }).click();
+    await expect(response).toHaveValue("0");
+    await expect(page.getByLabel("Clouds", { exact: true })).toHaveValue("mixed");
     await page.getByLabel("Day length").selectOption("0");
     await sky.click();
     const day = await viewport.screenshot({ path: info.outputPath("day.png") });

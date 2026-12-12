@@ -231,6 +231,11 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   expect(wind.advected).not.toBe(wind.initial);
   expect(wind.still).toBe(wind.advected);
   expect(wind.gust).toBe(wind.advected);
+  expect(wind.ordinary).toBe(wind.advected);
+  // This lease was installed with the dense visibility override, not
+  // the generic pack value. Restore the admitted profile and actual sky.
+  expect(wind.restored).toMatchObject({ visibility: 80, daySeconds: 0, cloudResponse: 0 });
+  expect(wind.replay).toBe(wind.initial);
   const workload = await page.evaluate(() => window.skyReview.adapt());
   expect(workload.first.bands).toBe(4);
   expect(workload.slow.bands).toBe(2);

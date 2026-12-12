@@ -23,7 +23,7 @@ export interface OpticalView {
 /** @param material - Per-lease shader, not shared with a different scene.
  * @param size - Noise texture period, in lattice cells.
  * @param phase - Stable seeded shift of the stellar pattern.
- * @returns One binding function that reuses Babylon uniform objects on every draw. */
+ * @returns A per-lease binding that reuses Babylon uniform objects on every draw. */
 export function opticalUniforms(material: ShaderMaterial, size: number, phase: number) {
   const molecular = new Vector3(),
     sun = new Vector3(),
@@ -53,12 +53,12 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     .setVector4("detail", detail)
     .setVector3("streak", streak);
   const degree = Math.PI / 180;
-  const motion = cloudMotion(size);
+  let motion = cloudMotion(size);
 
   /** @param p - Admitted projection profile. @param frame - Current illumination.
    * @param view - Actual camera measurement.
    * @returns Borrowed projection for this frame, including integrated wind. */
-  return (p: Atmosphere, frame: SkyFrame, view: OpticalView) => {
+  const apply = (p: Atmosphere, frame: SkyFrame, view: OpticalView) => {
     molecular.set(...frame.molecular);
     sun.set(...frame.sun);
     moon.set(...frame.moon);
@@ -86,5 +86,14 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     );
     detail.set(p.clouds === "stratus" ? 1 : 0, view.visibility, view.pixel, phase);
     return deck;
+  };
+  return {
+    apply,
+    // An intentional reset starts from the seed's absolute lattice, even
+    // after anchoring scale changes around a distant observer. Discard the
+    // tiny CPU integrator only; all GPU resources remain live.
+    rewind() {
+      motion = cloudMotion(size);
+    },
   };
 }

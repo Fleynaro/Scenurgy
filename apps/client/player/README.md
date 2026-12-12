@@ -18,7 +18,7 @@ The linked city capture is historical. To inspect the current stock, choose **Ci
 
 ## Daylight and weather
 
-Open **Sky** in an outdoor terrain or survey view, either before or during free flight. Scrub **Solar time** to freeze sunrise or midnight, or set **Day length** to resume. Select a cloud family and adjust coverage and visibility. Expand the lower sections for scattering, exposure, wind, cloud altitude, geographic orientation and celestial controls. **Reset sky** restores pack defaults. Closing the panel while flying returns input to the canvas.
+Open **Sky** in an outdoor terrain or survey view, either before or during free flight. Scrub **Solar time** to freeze sunrise or midnight, or set **Day length** to resume. Select a cloud family and adjust coverage and visibility. Expand the lower sections for scattering, exposure, wind, cloud altitude, geographic orientation and celestial controls. **Reset sky** restores the opening sky settings and rewinds the moving cloud pattern without moving the camera. Closing the panel while flying returns input to the canvas.
 
 These are view-only edits: they do not regenerate the World or write weather to its checkpoint. The [control surface](SkyPanel.tsx) belongs to the open viewport and goes away with its [daylight lease](../rendering/atmosphere/README.md). The [player test](../../../tests/browser/sky-controls.spec.ts) goes through the real example picker and checks both renderers, including narrow fullscreen and disposal.
 
