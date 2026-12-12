@@ -119,6 +119,12 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       attributes: ["position"],
       uniforms: ["view", "projection"],
       samplers: ["lattice"],
+      // Babylon sorts opaque geometry by material id. A sky allocated before
+      // the terrain would shade the entire screen, even behind solid ground.
+      // Select the subsequent cutout queue without actually discarding pixels:
+      // early depth rejection stays possible, blending stays off, and glass,
+      // sprites and particles still render over the already-lit background.
+      needAlphaTesting: true,
     });
     release.push(() => {
       material.dispose();

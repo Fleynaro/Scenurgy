@@ -3,6 +3,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { parseWorldSeed } from "@scenurgy/contracts";
@@ -30,9 +31,19 @@ function openReview() {
   if (!gl) throw new Error("WebGL2 required for review");
   let sky: ReturnType<typeof mountAtmosphere> | undefined;
   const draws: number[] = [];
+  let witness: { depth: boolean; write: boolean; blend: boolean } | null = null;
   const native = gl.drawElements.bind(gl);
   gl.drawElements = (mode, count, type, offset) => {
     if (mode === gl.TRIANGLES) draws.push(count);
+    if (mode === gl.TRIANGLES && count === 864) {
+      // Read only the uniquely indexed LOD 1 canopy, not the matte ground
+      // or either of the two diagnostic panels installed later.
+      witness = {
+        depth: gl.isEnabled(gl.DEPTH_TEST),
+        write: Boolean(gl.getParameter(gl.DEPTH_WRITEMASK)),
+        blend: gl.isEnabled(gl.BLEND),
+      };
+    }
     native(mode, count, type, offset);
   };
   return {
@@ -126,6 +137,70 @@ function openReview() {
       sky.edit({ hour: 12 });
       scene.render();
       return { rejected, night, noon: sky.sun.intensity, meshes: scene.meshes.length };
+    },
+    /** @returns Actual draw order and front surface samples with new geometry
+     * streamed into a viewport that already has its sky installed. */
+    async queue() {
+      if (!sky) throw new Error("Missing active sky");
+      sky.edit({ cover: 0, visibility: 4200 });
+      // This witness uses the final LOD 1 shot looking above the horizon.
+      // A matte green wall covers the left sample, a half-red glass pane
+      // covers the centre and the right sample remains in clear air.
+      /** @param x - Camera-relative offset. @param divisions - Distinct draw identifier.
+       * @param colour - Unlit primary colour. @param alpha - Opacity of the test pane.
+       * @returns A local test surface at four metres. */
+      const pane = (x: number, divisions: number, colour: Color3, alpha: number) => {
+        const mesh = CreateGround(
+          "test panel",
+          { width: 2, height: 2, subdivisions: divisions },
+          scene,
+        );
+        mesh.parent = camera;
+        mesh.position.set(x, 0, -4);
+        mesh.rotation.x = Math.PI / 2;
+        const material = new StandardMaterial("test finish", scene);
+        material.backFaceCulling = false;
+        material.disableLighting = true;
+        material.fogEnabled = false;
+        material.emissiveColor = colour;
+        material.alpha = alpha;
+        mesh.material = material;
+        return mesh;
+      };
+      const wall = pane(-1.3, 3, Color3.Green(), 1);
+      const glass = pane(0.85, 2, Color3.Red(), 0.5);
+      try {
+        await scene.whenReadyAsync();
+        draws.length = 0;
+        witness = null;
+        scene.render();
+        /** @param fraction - Horizontal viewport position.
+         * @returns One actual RGBA measurement on the optical axis row. */
+        const sample = (fraction: number) => {
+          const pixels = new Uint8Array(4);
+          gl.readPixels(
+            Math.floor(fraction * gl.drawingBufferWidth),
+            Math.floor(0.5 * gl.drawingBufferHeight),
+            1,
+            1,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            pixels,
+          );
+          return Array.from(pixels);
+        };
+        return {
+          draws: [...draws],
+          witness,
+          wall: sample(0.3),
+          glass: sample(0.5),
+          air: sample(0.85),
+          error: gl.getError(),
+        };
+      } finally {
+        wall.dispose(false, true);
+        glass.dispose(false, true);
+      }
     },
     /** @returns Remaining resources after explicit lease release and then full shutdown. */
     close() {

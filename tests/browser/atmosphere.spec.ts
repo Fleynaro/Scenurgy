@@ -111,6 +111,16 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   expect(edit.night).toBe(0);
   expect(edit.noon).toBeGreaterThan(0);
   expect(edit.meshes).toBe(2);
+  const order = await page.evaluate(() => window.skyReview.queue());
+  // The ground and late wall fill depth first. A clear far plane can now
+  // reject hidden sky fragments before expensive cloud/lunar shading.
+  expect(order.error).toBe(0);
+  expect(order.draws).toEqual([6, 54, 864, 24]);
+  expect(order.witness).toEqual({ depth: true, write: false, blend: false });
+  expect(order.wall).toEqual([0, 255, 0, 255]);
+  expect(order.glass[0]).toBeGreaterThan(120);
+  expect(order.glass[2]).toBeLessThan(150);
+  expect(order.air[2]).toBeGreaterThan(160);
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,
