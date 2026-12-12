@@ -11,3 +11,11 @@
 [Fresh world prompts](world-prompt.test.ts) compare admitted requests with the manual authoring path across installed types, including exact numeric input, a full catalog follow-up and a painted site with more expanded samples than raw wire entries. [Local host integration](vite-host.test.ts) creates temporary operator settings and sends Chat Completions requests to an ephemeral responder through real Vite dev and preview servers. It checks credential isolation and the upstream request format. No vendor connection is needed.
 
 [World prompt regressions](world-prompt.test.ts) also distinguish an exact two-house requirement from a density interval. They require the compact site form to disclose named features and all aggregate measures, and the second-stage catalog to expose their corresponding operations. Hourly traffic analysis is a negative control.
+
+### One river, three authoring paths
+
+The [estuary test](estuary.test.ts) submits [three independent descriptions](estuary.ts) of a 23 × 23 survey. A manual form contains four rock samples and a complete local palette. A scripted compact reply uses one fill and a hue override. The Director reply specifies edges, road centres and a signed volume in metres. Each offer must remain editable and produce the identical admitted hash as a manual request **on the same address**. Different addresses are compared by decoded editable intent, not by reusing their command identities.
+
+Each path commits to a fresh journal, reopens it, and transfers the near surface and both signed housing blocks through the ordinary site worker. The tests compare the entire recovered request, layout and indexed output, walk from market to shelter and back across the named deck with a native controller, and inspect both northern lots. Stopping the bent road one cell short must leave neither district committed. The [transport](../../assets/site-transport.ts) controls scheduling in process. This is not a browser scheduling benchmark or evidence of a live language model.
+
+Run `npx vitest run tests/integration/generation/director-translation/estuary.test.ts`.
