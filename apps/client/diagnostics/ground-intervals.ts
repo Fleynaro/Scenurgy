@@ -85,6 +85,14 @@ export function groundIntervals(profile: Rehearsal) {
     longestHoldMs = 0,
     refusedFrames = 0,
     firstHold: { atMs: number; centre: Vec3; reason: string; support: string } | undefined;
+  // Holds include key release and delay to the first legal step. Account
+  // for which fence was actually visible during each held wall interval.
+  const waits = { preparing: 0, awaitContinue: 0, window: 0, noInput: 0, other: 0 };
+  let waiting: keyof typeof waits = "other",
+    previous: GroundFrame | undefined;
+  let rebases = 0,
+    maxCarryHeightM = 0;
+  const crossings: { from: string; to: string; centre: Vec3; tick: number }[] = [];
   const visitsMs: number[] = [];
   let issue: string | undefined;
   const fail = (why: string) => {
@@ -108,6 +116,40 @@ export function groundIntervals(profile: Rehearsal) {
       opened ??= at;
       first ??= s.centre;
       position ??= first;
+      if (
+        !s.local.every(Number.isFinite) ||
+        !s.origin.every(Number.isFinite) ||
+        !s.frame ||
+        !Number.isSafeInteger(s.epoch) ||
+        s.epoch < 1
+      )
+        fail("invalid projection");
+      const [u, v, w] = s.local;
+      if (u + s.origin[0] !== s.centre[0] || w + s.origin[1] !== s.centre[2] || v !== s.centre[1])
+        fail("wrong origin");
+      if (s.eye[0] !== u || s.eye[2] !== w || s.eye[1] !== v + 0.62) fail("detached camera");
+      let support = previous?.support ?? s.support;
+      if (previous) {
+        const prior = previous;
+        if (s.frame !== prior.frame || s.epoch !== prior.epoch) {
+          rebases++;
+          // Independently reconstruct the actual order of binary64
+          // translations: -21.5 may read back as -21.499999999999996.
+          // Do NOT tolerate an arbitrary horizontal epsilon, or credit
+          // this round trip as distance travelled. Verify the stationary
+          // native height against its existing 10 micrometre budget.
+          const a = s.attempts[0];
+          const y = a?.result === "Moved" ? position[1] : (a?.centre[1] ?? s.centre[1]);
+          maxCarryHeightM = Math.max(maxCarryHeightM, Math.abs(position[1] - y));
+          if (maxCarryHeightM > 1e-5) fail("vertical displacement on rebase");
+          position = [
+            prior.local[0] + (prior.origin[0] - s.origin[0]) + s.origin[0],
+            y,
+            prior.local[2] + (prior.origin[1] - s.origin[1]) + s.origin[1],
+          ];
+        } else if (s.origin[0] !== prior.origin[0] || s.origin[1] !== prior.origin[1])
+          fail("unstamped rebase");
+      }
       if (command !== 0) started ??= at;
       let refused = false;
       for (const step of s.attempts) {
@@ -132,6 +174,13 @@ export function groundIntervals(profile: Rehearsal) {
             longestHoldMs = Math.max(longestHoldMs, wait);
             heldSince = undefined;
           }
+          if (support !== step.support && crossings.length < 8)
+            crossings.push({
+              from: support,
+              to: step.support,
+              centre: step.centre,
+              tick: step.tick,
+            });
           distanceM += increment;
           progressM = (x - first[0]) * dx + (z - first[2]) * dz;
           furthestM = Math.max(progressM, furthestM);
@@ -142,7 +191,13 @@ export function groundIntervals(profile: Rehearsal) {
             visitsMs.push(at);
           }
         } else {
-          if (increment !== 0 || step.result === "Placed") fail("unverified movement");
+          if (
+            increment !== 0 ||
+            step.result === "Placed" ||
+            step.centre[1] !== position[1] ||
+            step.support !== support
+          )
+            fail("unverified movement");
           if (step.result === "Blocked" || step.result === "Incomplete") {
             refused = true;
             heldSince ??= at;
@@ -155,14 +210,17 @@ export function groundIntervals(profile: Rehearsal) {
           }
         }
         position = step.centre;
+        support = step.support;
       }
       if (refused) refusedFrames++;
-      if (s.centre.some((v, i) => v !== position?.[i])) fail("unobserved displacement");
+      if (s.support !== support || s.centre.some((v, i) => v !== position?.[i]))
+        fail("unobserved displacement");
       // The interval ending in a refusal counts against the preceding
       // phase; a stall ends only on a measured legal step, never on keyup.
       if (last !== undefined) {
         whole.add(at - last);
         phases[phase].add(at - last);
+        if (phase === "hold") waits[waiting] += at - last;
       }
       phase =
         heldSince !== undefined
@@ -172,6 +230,17 @@ export function groundIntervals(profile: Rehearsal) {
             : command === -1
               ? "return"
               : "idle";
+      waiting =
+        s.phase === "preparing"
+          ? "preparing"
+          : s.phase === "ready"
+            ? "awaitContinue"
+            : s.phase === "waiting"
+              ? "window"
+              : command === 0
+                ? "noInput"
+                : "other";
+      previous = s;
       tick = s.tick;
       last = at;
     },
@@ -197,6 +266,10 @@ export function groundIntervals(profile: Rehearsal) {
         refusedFrames,
         held: heldSince !== undefined,
         totalHoldMs: totalHoldMs + pending,
+        handoffs: [...crossings],
+        rebases,
+        maxCarryHeightM,
+        heldPhaseMs: { ...waits },
         longestHoldMs: Math.max(longestHoldMs, pending),
         intervals: {
           whole: whole.snapshot(),

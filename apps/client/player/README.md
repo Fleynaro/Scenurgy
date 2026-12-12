@@ -78,3 +78,20 @@ edits leave the current draft available.
 ### Furniture detail under zoom
 
 The physical wheel or pinch gesture changes the inspection distance. The [camera detail path](../rendering/README.md#adaptive-provider-levels) replaces individual owner meshes through the same persistent worker. In the [browser scenario](../../../tests/browser/player-detail.spec.ts) at seed 41001 the [closest view](furniture-near.png) shows the tabletop bevel and grain. The [most distant view](furniture-far.png) exercises the opposite limit. Its tabletop is intentionally tiny, and the inspection ground extends beyond the viewport. Both images are actual Chromium production captures at a 1440 × 1000 page viewport. The object totals changed from 37,632 triangles to 768. Independent picks after the return still reported all four seats. These fixed-case samples do not certify phone performance.
+
+### Continue on foot
+
+On a survey with a dry road at the rim, choose **Walk on ground** and
+**Prepare road**. The rim only nominates a request. **Continue on foot**
+is disabled until the entire candidate display and native support are
+verified. You can cancel instead. The same grounded eye remains in place;
+use the usual keys or walking pad. A held direction cannot skip a pending
+stretch. While walking beyond the survey, come back on the supported road,
+then select **Return to survey** before using orbit or free flight. Leaving
+from an unsupported outside pose does not reset you to the starting point.
+
+The [reopen test](../../../tests/browser/site-ground-window.spec.ts) saves
+the **World** and repeats the trip in a new page. This is an inspection
+camera, not a persistent actor; no walker is reconstructed from a spectator
+bookmark. The [unextended control](../../../tests/browser/site-ground-rehearsal.spec.ts)
+stays stopped on the original bounded road without this opt-in.

@@ -7,6 +7,12 @@ const idle = (at: number, tick = 0, x = 0): GroundFrame => ({
   submittedMs: at,
   tick,
   centre: [x, 1, 0],
+  frame: "survey",
+  epoch: 1,
+  local: [x, 1, 0],
+  eye: [x, 1.62, 0],
+  origin: [0, 0],
+  phase: "survey",
   support: "survey:land",
   covered: true,
   attempts: [],
@@ -101,4 +107,50 @@ it("caps tracked checkpoints and rejects a fourth hidden substep", () => {
     1,
   );
   expect(run.snapshot()).toMatchObject({ complete: false, issue: "invalid cadence" });
+});
+
+it("reconstructs only an exact signed rebase, and verifies the actual eye", () => {
+  const x = -21.5,
+    ox = 4.5 * 4.3;
+  const rebase = (lift = 0, slide = 0): GroundFrame => {
+    const local = x - ox + slide;
+    return {
+      ...idle(10, 1, local + ox),
+      frame: "site:continuation",
+      origin: [ox, 0],
+      centre: [local + ox, 1 + lift, 0],
+      local: [local, 1 + lift, 0],
+      eye: [local, 1 + lift + 0.62, 0],
+    };
+  };
+  const check = (target: GroundFrame) => {
+    const run = groundIntervals(route);
+    run.observe(idle(0, 0, x), true, 0);
+    run.observe(target, true, 0);
+    return run.snapshot();
+  };
+  expect(rebase().centre[0]).not.toBe(x);
+  expect(check(rebase())).toMatchObject({ rebases: 1, distanceM: 0, progressM: 0 });
+  expect(check(rebase()).issue).toBeUndefined();
+  // One representable horizontal step is still a fault. No general
+  // floating-point slack is available for sideways movement.
+  expect(check(rebase(0, 2 ** -47)).issue).toBe("unobserved displacement");
+  expect(check(rebase(0.000011)).issue).toBe("vertical displacement on rebase");
+  expect(check({ ...rebase(), frame: "survey" }).issue).toBe("unstamped rebase");
+  expect(check({ ...rebase(), support: "frontier:-1:0" }).issue).toBe("unobserved displacement");
+  expect(check({ ...rebase(), eye: [x - ox, 1.62, 0.001] }).issue).toBe("detached camera");
+});
+it("partitions an input hold between worker, explicit consent and idle intervals", () => {
+  const run = groundIntervals(route);
+  run.observe(idle(0), true, 0);
+  run.observe({ ...step(10, 1, 0, true), phase: "preparing" }, true, 1);
+  run.observe({ ...idle(20, 2), phase: "ready" }, true, 0);
+  run.observe({ ...step(32, 3, 0, true), phase: "waiting" }, true, 1);
+  run.observe({ ...idle(76, 4), phase: "walking" }, true, 0);
+  run.observe({ ...step(90, 5, 0.125), phase: "walking" }, true, 1);
+  expect(run.snapshot()).toMatchObject({
+    totalHoldMs: 80,
+    heldPhaseMs: { preparing: 10, awaitContinue: 12, window: 44, noInput: 14, other: 0 },
+  });
+  expect(run.snapshot().issue).toBeUndefined();
 });

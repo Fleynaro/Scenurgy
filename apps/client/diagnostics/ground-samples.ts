@@ -1,4 +1,5 @@
 import type { GroundPose, TraversalResult } from "../physics/traversal";
+import type { RoadPhase } from "../rendering/site/walk-window";
 import type { Vec2, Vec3 } from "@scenurgy/contracts";
 
 /** A copy at the end of one real native attempt. No reference to an
@@ -11,7 +12,15 @@ export interface GroundAttempt {
   readonly centre: Vec3;
   readonly support: string;
 }
-export interface GroundFrame {
+export interface GroundProjection {
+  readonly origin: Vec2;
+  readonly local: Vec3;
+  readonly eye: Vec3;
+  readonly phase: RoadPhase;
+}
+export interface GroundFrame extends GroundProjection {
+  readonly frame: string;
+  readonly epoch: number;
   /** Foreground CPU submission time, not a GPU fence or display scan-out. */
   readonly submittedMs: number;
   readonly tick: number;
@@ -42,7 +51,12 @@ export function groundSamples(canvas: HTMLCanvasElement) {
         support: pose.support,
       });
     },
-    submit(tick: number, pose: GroundPose | undefined, covered: boolean) {
+    submit(
+      tick: number,
+      pose: GroundPose | undefined,
+      covered: boolean,
+      projection: GroundProjection,
+    ) {
       const attempts = steps;
       steps = [];
       if (!pose) return;
@@ -52,6 +66,12 @@ export function groundSamples(canvas: HTMLCanvasElement) {
             submittedMs: performance.now(),
             tick,
             attempts,
+            frame: pose.frame,
+            epoch: pose.epoch,
+            origin: [...projection.origin],
+            local: [...projection.local],
+            eye: [...projection.eye],
+            phase: projection.phase,
             centre: [...pose.centre],
             support: pose.support,
             covered,

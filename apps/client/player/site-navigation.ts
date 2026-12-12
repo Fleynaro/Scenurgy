@@ -38,6 +38,9 @@ export function siteNavigation(
   const walk = action("Walk on ground"),
     inspect = action("Inspect ahead"),
     focus = action("Frame selected object");
+  const prepareRoad = action("Prepare road"),
+    cancelRoad = action("Cancel extension");
+  prepareRoad.hidden = cancelRoad.hidden = true;
   focus.hidden = inspect.hidden = true;
   const target = document.createElement("select");
   target.setAttribute("aria-label", "Camera target");
@@ -136,7 +139,16 @@ export function siteNavigation(
     reasons.append(row);
   }
   if (reasons.childElementCount) details.append(reasons);
-  panel.append(walk, inspect, targetLabel, focus, selected, details);
+  const road = display.road;
+  panel.append(
+    walk,
+    ...(road ? [prepareRoad, cancelRoad] : []),
+    inspect,
+    targetLabel,
+    focus,
+    selected,
+    details,
+  );
   step.parentElement?.append(panel);
   let walking = false,
     busy = false,
@@ -150,7 +162,14 @@ export function siteNavigation(
     step.disabled = busy || walking;
     step.textContent = "View " + next();
     target.disabled = busy || walking;
-    walk.disabled = busy;
+    const phase = road?.phase() ?? "survey";
+    const live = phase === "walking" || phase === "waiting" || phase === "limited";
+    prepareRoad.hidden = !road || !walking;
+    prepareRoad.disabled = busy || phase === "preparing" || phase === "refused";
+    prepareRoad.textContent =
+      phase === "survey" ? "Prepare road" : live ? "Return to survey" : "Continue on foot";
+    cancelRoad.hidden = !walking || phase === "survey" || live;
+    walk.disabled = busy || phase !== "survey";
     walk.textContent = walking ? "Return to orbit" : "Walk on ground";
     inspect.hidden = !walking;
     focus.hidden = walking || !owner;
@@ -209,11 +228,53 @@ export function siteNavigation(
     },
     { signal },
   );
+  if (road) {
+    const leave = () => {
+      if (!road.leave()) {
+        selected.value = "Walk back inside the survey before returning.";
+        canvas.focus({ preventScroll: true });
+      }
+    };
+    cancelRoad.addEventListener("click", leave, { signal });
+    prepareRoad.addEventListener(
+      "click",
+      () => {
+        if (!walking || busy || disposed) return;
+        const state = road.phase();
+        if (state === "ready") {
+          if (!road.depart()) selected.value = "The road is no longer ready.";
+        } else if (state === "survey") {
+          if (
+            !road.prepare((next, reason) => {
+              if (disposed || signal.aborted) return;
+              const message = {
+                survey: "Back on the surveyed ground.",
+                preparing: "Checking the road ahead. Your position is held.",
+                ready: "Road ready. Continue on foot or cancel.",
+                walking:
+                  "Walking beyond the map. Return on the same road before switching cameras.",
+                waiting: "Checking the next stretch. Your position is held.",
+                limited: "The next stretch is unavailable. You can walk back.",
+                refused: reason ?? "No verified connection. Cancel to stay on the survey.",
+              };
+              status.dataset.roadWalk = next;
+              selected.value = message[next];
+              refresh();
+            })
+          )
+            selected.value = "No current ground contact to extend.";
+        } else if (state !== "preparing" && state !== "refused") leave();
+      },
+      { signal },
+    );
+  }
   walk.addEventListener(
     "click",
     () => {
       if (busy || disposed) return;
       if (walking) {
+        if (road && road.phase() !== "survey") return;
+        Reflect.deleteProperty(status.dataset, "roadWalk");
         display.exitWalk();
         status.dataset.collisionReady = "false";
         walking = false;
@@ -257,6 +318,7 @@ export function siteNavigation(
     dispose() {
       if (disposed) return;
       disposed = true;
+      Reflect.deleteProperty(status.dataset, "roadWalk");
       panel.remove();
       step.disabled = step.hidden = true;
       step.textContent = original;

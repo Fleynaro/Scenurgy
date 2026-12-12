@@ -150,3 +150,10 @@ The [two-axis carrier](../../../../tests/integration/assets/cross-on-foot.ts)
 runs in the [real turnaround harness](../../../../tests/integration/assets/site-turnaround.test.ts),
 including 124 pending ticks per wait, an independent spectator bookmark,
 cancelled preparation and a late return from a different measured pose.
+
+The [walking camera](traversal.ts) keeps an exclusive signed window
+until the user cancels preparation or returns to certified survey support.
+Completion of preparation alone never moves the observer. The explicit
+[resident sight query](resident-sight.ts) checks current, enabled transformed
+batches only; a nearer non-opaque mark must not hide an opaque owner behind
+it. See the [rebase/occlusion control](../../../../tests/unit/resident-sight.test.ts).

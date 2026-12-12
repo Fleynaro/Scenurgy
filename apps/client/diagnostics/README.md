@@ -31,3 +31,15 @@ past 4,095 ms has no numeric percentile estimate. See the
 continuous-stall and invalid-observation cases. This run neither presents
 a completed signed walk nor measures GPU delivery, phone throughput,
 save/restore continuity, thermal behavior or physical-device G24.
+
+For the [signed positive control](../../../tests/browser/site-ground-window.spec.ts),
+the observer also cross-checks the rendered camera against the real local
+capsule, the first eight measured support changes and the physical projection
+stamp. A changed origin must reproduce **exactly** by subtracting the two
+origins before translating the prior native X/Z, then unwrapping the new
+local position. This can differ by one binary64 unit from the old logical
+number but earns no travel. There is no horizontal drift budget. A stationary
+remeasurement must stay within the controller’s existing 10 µm height budget.
+The phase breakdown separates initial preparation and window holds from
+waiting for explicit consent, no-input intervals and other refusals. Durations
+are CPU submission wall intervals, not isolated worker timings.

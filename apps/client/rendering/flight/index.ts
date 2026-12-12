@@ -94,6 +94,8 @@ interface FlightOptions<T> {
   readonly canvas: HTMLCanvasElement;
   /** Positive measured scene extent in metres, used for travel speed and clipping. */
   readonly span: number;
+  /** @returns False if the current camera has exclusive regional ownership. */
+  readonly mayEnter?: () => boolean;
   /** @param eye - Logical camera at explicit activation. @returns Scoped demand owner. */
   readonly expand?: (eye: FlightEye) => FlightRange;
   /** Optional renderer-parented diagnostics for handoffs and completed selections. */
@@ -165,6 +167,7 @@ export function createFlightView<T>(
   /** @param onPick - Listener bound to this entry only. @returns The new camera lease. */
   function enter(onPick: (value: T | null) => void): FlightSession {
     if (disposed || scene.isDisposed) throw new Error("Flight viewport released");
+    if (options.mayEnter?.() === false) throw Error("Active pedestrian window");
     current?.exit();
     const previous = scene.activeCamera;
     if (!previous) throw new Error("Flight needs an active viewport camera");

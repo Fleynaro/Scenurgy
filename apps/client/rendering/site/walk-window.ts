@@ -40,7 +40,7 @@ export function walkWindow(survey: SiteGround, range: ResidentWindow) {
     const logical: GroundPose = active
       ? { ...pose, centre: [x + active.origin[0], y, z + active.origin[1]] }
       : pose;
-    return { ground, local: pose.centre, logical };
+    return { ground, local: pose.centre, logical, origin: active?.origin ?? ([0, 0] as const) };
   };
   const stage = (): RoadPhase => {
     if (closed) return "survey";
@@ -62,7 +62,7 @@ export function walkWindow(survey: SiteGround, range: ResidentWindow) {
     /** @returns Current camera projection and unwrapped physical evidence. */
     sample() {
       const held = current();
-      return held ? { local: held.local, logical: held.logical } : undefined;
+      return held ? { local: held.local, logical: held.logical, origin: held.origin } : undefined;
     },
     /** @returns Whether a complete, active floor now permits input. */
     depart() {

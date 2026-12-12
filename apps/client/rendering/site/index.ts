@@ -4,6 +4,7 @@ import { shouldPresent } from "../presentation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
+import { inspectResident } from "./resident-sight";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { publishSkyControls } from "../atmosphere/controls";
@@ -43,7 +44,7 @@ import { surveyFraming } from "./framing";
 import { framingRadius } from "../../assets/preview/framing";
 import { StoneDetail } from "../stone-detail";
 import { FinishFrame } from "../finish-frame";
-import { mountSiteTraversal } from "./traversal";
+import { mountSiteTraversal, type RoadWalking } from "./traversal";
 import { SiteSurfaceDetail } from "./surface-detail";
 import { createFlightView } from "../flight";
 import type { FlightObserver, FlightView } from "../flight";
@@ -52,6 +53,7 @@ import { siteInspector } from "./inspection";
 
 export type SiteViewAngle = "perspective" | "front" | "right" | "back" | "left" | "top";
 export interface SiteView {
+  readonly road?: RoadWalking;
   /** @returns Optional signed observer position, never actor authority. */
   viewpoint?(): GroundViewpoint | undefined;
   readonly flight: FlightView<PlayerInspection>;
@@ -427,13 +429,15 @@ export async function openSiteView(
       // set. While stopped, avoid starving transfer callbacks with redundant draws
       // on a saturated GPU. A key press, touch tap, drag or handoff bypasses this
       // idle throttle immediately; weather still gets a periodic refresh.
-      if (disposed || extension?.preparing || !shouldPresent(canvas)) return;
+      // Walking is different: the supported observer must keep receiving
+      // fixed input and real hold frames even while worker jobs are pending.
+      const pedestrian = walk?.road && walk.road.phase() !== "survey";
+      if (disposed || (extension?.preparing && !pedestrian) || !shouldPresent(canvas)) return;
       const now = performance.now();
-      if (extension?.staging && !flight?.hasInput && now - submitted < 750) return;
+      if (extension?.staging && !pedestrian && !flight?.hasInput && now - submitted < 750) return;
       submitted = now;
       world.render();
     });
-    if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
     if (options.frontier && options.plan && options.stock) {
       const retained = [...batches.keys()];
       const presentShadows = signedShadows(world, sun, shadows, volume, full.size, batches);
@@ -468,7 +472,30 @@ export async function openSiteView(
       });
       signal?.throwIfAborted();
     }
+    if (options.plan) {
+      const n = options.plan.size;
+      const edge = options.plan.tiles.some(
+        (t, i) =>
+          t.road && !t.water && (i % n === 0 || i % n === n - 1 || i < n || i >= n * (n - 1)),
+      );
+      walk = mountSiteTraversal(
+        world,
+        geometry,
+        options.plan,
+        camera,
+        canvas,
+        extension && edge
+          ? {
+              walk: (local, yaw, pitch) => extension.walk(local, yaw, pitch),
+              inspect(eye, look, limit) {
+                return inspectResident(batches, eye, look, limit);
+              },
+            }
+          : undefined,
+      );
+    }
     flight = createFlightView({
+      mayEnter: () => !walk?.road || walk.road.phase() === "survey",
       ...(extension && { expand: extension.expand }),
       scene: world,
       canvas,
@@ -486,6 +513,7 @@ export async function openSiteView(
     world.onDisposeObservable.addOnce(publishSkyControls(flight, atmosphere));
     return {
       flight,
+      ...(walk?.road && { road: walk.road }),
       ...(extension && { viewpoint: extension.viewpoint }),
       stats: { draws: batches.size, triangles },
       dispose,
