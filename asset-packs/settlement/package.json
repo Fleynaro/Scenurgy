@@ -37,6 +37,7 @@
     "./transport/terminal-joins": "./transport/terminal-joins.ts",
     "./transport/joined-district": "./transport/joined-district.ts",
     "./transport/literal-seam": "./transport/literal-seam.ts",
+    "./transport/literal-transition": "./transport/literal-transition.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./transport/supported-proposal": "./transport/supported-proposal.ts",

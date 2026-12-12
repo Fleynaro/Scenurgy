@@ -119,6 +119,23 @@ an old street to the new road lattice. Both visible and physical openings must c
 same proposed rim in a shared frame. Camber, turns or differing levels need another verified
 adapter. This does not create stock or assert that the old junction is vacant or authorized.
 
+A [literal grade transition](literal-transition.ts) can instead mate an
+actual **free** flat cardinal end to a separately owned 125 mm station in
+the same frame. The short connector keeps the literal old height, grades only
+the new surface and has a fully supported horizontal underside. It checks
+both real endpoint collars, native and visible soil, and the complete closed
+connector facet incidence. A private finer dyadic measure is exact at all
+admitted points; insufficient precision remains Unknown and the ordinary
+stock lattice is unchanged. An interior cut between two existing arms is
+occupied, not a free terminal. Offset centre lines, unproven support and
+ambiguous enclosed volumes are outside this witness. No writer authority,
+multi-page layout or verified curved/offset approach follows.
+
+[Transition checks](../../../tests/integration/spatial/literal-transition.test.ts)
+recover actual unrounded, separately oriented Site pavement, refuse its live
+internal mouth, and corrupt only one native stream as a negative. Old stock
+remains unchanged when the detached candidate is built or checked.
+
 [Cold road choices](road-choice.ts) capture the chosen pins and topology after a
 grounded proposal, not the candidate search space or the mesh buffers. Recovery
 requires a trusted digest, the original admitted instruction and the same survey

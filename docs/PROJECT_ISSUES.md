@@ -866,6 +866,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Literal road transitions, 2026-12-12.** A [bounded transport adapter](../asset-packs/settlement/transport/README.md) joins an independently measured free terminal at its unchanged height to a supported stock-grid landing. [Tests](../tests/integration/spatial/literal-transition.test.ts) refuse an occupied through-seam, a one-stream gap and unsupported substrate. This is detached construction and verification, not a new World writer.
+
 **Road outlet review in Composer, 2026-12-12.** A [restored exact survey](../apps/client/player/README.md) now measures signed road access and exposes the reviewed request in a read-only panel. The [Chromium case](../tests/browser/road-outlet-review.spec.ts) verifies the grade, changed input, no write, and the absence of the panel on a survey without an outlet. Committed crossing display and ordinary authoring remain separate.
 
 **Reviewed upper road crossings, 2026-12-12.** One [exact host](../apps/client/composition/transport/README.md) can publish and recover an independently measured upper span from a signed outlet and a reviewed grade limit. [World tests](../tests/integration/spatial/reviewed-road-crossing.test.ts) exercise two restored surveys and refuse stale or unsupported writes. This scope does not connect the upper span to the original road or enable the ordinary editor writer.
