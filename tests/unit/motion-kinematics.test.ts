@@ -437,3 +437,91 @@ describe("motion clearance", () => {
     expect(obstacle.diagnostics.some((d) => d.code === "collision")).toBe(false);
   });
 });
+
+describe("continuity through support and twist boundaries", () => {
+  it("transfers weight before the second sole locks without snapping the pelvis", () => {
+    const solver = new Kinematics(fixture());
+    const sample = (d: number) =>
+      solver.solve({
+        time: 0.5 + d,
+        tracks: [
+          {
+            id: "base",
+            kind: "reach",
+            joint: "rightFoot",
+            target: { space: "world", at: [-0.16, 0.075, -0.01] },
+            contact: true,
+          },
+          {
+            id: "next",
+            kind: "reach",
+            joint: "leftFoot",
+            target: { space: "world", at: [0.14, 0.075 + Math.max(0, -d), 0.04] },
+            contact: d >= 0,
+          },
+        ],
+      });
+    const a = sample(-0.0001),
+      b = sample(0);
+    expect(a.support).toHaveLength(4);
+    expect(b.support.length).toBeGreaterThan(4);
+    expect(distance(a.positions[0] ?? [1, 1, 1], b.positions[0] ?? [0, 0, 0])).toBeLessThan(0.0005);
+  });
+
+  it("bounds near-extension knee speeds over swings and tread changes at high sample rates", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const route = compileGait(2, () => ({
+      cadence: 1.5,
+      speed: 0.525,
+      stepDepth: 0.35,
+      stepHeight: 0.12,
+      lift: 0.15,
+    }));
+    let worst = 0;
+    const index = rig.joints.findIndex((j) => j.id === "leftShin");
+    let previous;
+    for (let i = 0; i <= 480; i++) {
+      const time = i / 240;
+      const q = solver.solve({ time, tracks: [{ kind: "gait", id: "route", gait: route(time) }] })
+        .rotations[index];
+      if (!q) throw Error("Missing knee");
+      if (previous) {
+        const p = previous;
+        const d = q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3];
+        worst = Math.max(worst, 2 * Math.acos(Math.min(1, Math.abs(d))) * 240);
+      }
+      previous = q;
+    }
+    // A previous hard height clamp yielded peaks of ~35 rad/s at 240 Hz.
+    expect(worst).toBeLessThan(18);
+  });
+
+  it("retains the tool orientation through a world-space full turn without a forearm twist flip", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const index = rig.joints.findIndex((j) => j.id === "rightForearm");
+    let previous;
+    for (let i = 0; i <= 360; i++) {
+      const q = solver.solve({
+        time: i / 60,
+        tracks: [
+          {
+            kind: "reach",
+            id: "roll",
+            joint: "rightHand",
+            target: { space: "world", at: [-0.24, 1.15, 0.25] },
+            turn: [0, (i * Math.PI) / 180, 0],
+          },
+        ],
+      }).rotations[index];
+      if (!q) throw Error("No forearm");
+      if (previous) {
+        const p = previous;
+        const d = q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3];
+        expect(Math.abs(d)).toBeGreaterThan(0.99);
+      }
+      previous = q;
+    }
+  });
+});

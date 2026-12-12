@@ -1,5 +1,5 @@
 import type { MotionQuat as Q, MotionVec as V } from "@scenurgy/asset-sdk";
-import { axis, clamp, inverse, multiply, rest, unit } from "./geometry";
+import { axis, ease, inverse, multiply, rest, unit } from "./geometry";
 import type { Skeleton } from "./skeleton";
 
 /** @param q - Local XYZW rotation. @param n - Unit bind axis.
@@ -10,7 +10,11 @@ function twist(q: Q, n: V) {
   const s = q[0] * n[0] + q[1] * n[1] + q[2] * n[2];
   if (Math.abs(s) + Math.abs(q[3]) < 1e-9) return 0;
   const sign = q[3] < 0 ? -1 : 1;
-  return 2 * Math.atan2(sign * s, sign * q[3]);
+  const theta = 2 * Math.atan2(sign * s, sign * q[3]);
+  // At a half-turn the two shortest paths exchange sign. The auxiliary
+  // distribution is optional, so fade that redistribution to zero *before*
+  // the ambiguity instead of flipping the entire shaft in one frame.
+  return theta * ease((Math.PI - Math.abs(theta)) / 1.25) * ease(Math.hypot(s, q[3]) / 0.25);
 }
 
 /** @param body - Solved hierarchy before its final FK traversal.
@@ -26,7 +30,7 @@ export function distributeTwist(body: Skeleton) {
       const n = unit(hand.offset, [0, -1, 0]);
       // Reserve up to ~80° per side for pronation and supination. Reusing
       // the same axis on both sides avoids a bind-pose Euler approximation.
-      const spin = axis(n, clamp(twist(hand.local, n), -1.4, 1.4));
+      const spin = axis(n, 1.4 * Math.tanh(twist(hand.local, n) / 1.4));
       hand.parent.local = multiply(hand.parent.local, spin);
       hand.local = multiply(inverse(spin), hand.local);
     }

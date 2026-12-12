@@ -1,5 +1,5 @@
 import { applyPose, type MotionVec as V } from "@scenurgy/asset-sdk";
-import { add, clamp, dot, length, scale, sub } from "./geometry";
+import { add, clamp, dot, ease, length, mix, scale, sub } from "./geometry";
 import type { Goal } from "./solver";
 import type { Joint, Skeleton } from "./skeleton";
 
@@ -83,6 +83,17 @@ export function supportOffset(center: V, polygon: readonly V[]): V {
   return outside ? nearest : [0, 0, 0];
 }
 
+/** @param body - Current frame. @param polygon - Foot support hull.
+ * @returns Applicability of static, foot-only balance. A low pelvis admits
+ * other supports (seat, back, hands or knees). Taper smoothly over 70–90%
+ * of standing pelvis height to avoid a correction step when rising. */
+export function standing(body: Skeleton, polygon: readonly V[]) {
+  if (!polygon.length) return 0;
+  const floor = polygon.reduce((s, p) => s + p[1], 0) / polygon.length;
+  const ratio = (body.root.position[1] - floor) / Math.max(0.01, body.root.bind.at[1]);
+  return ease((ratio - 0.7) / 0.2);
+}
+
 /** @param body - Current posture before IK. @param goals - Active constraints.
  * Apply a bounded quasi-static centre-of-mass correction when standing on
  * authored supports. Do not force moving bodies to balance statically during a
@@ -94,7 +105,26 @@ export function transfer(body: Skeleton, goals: ReadonlyMap<Joint, Goal>) {
     if (g.end.role === "Foot" && g.contact) weight = Math.max(weight, g.source.weight ?? 1);
   }
   if (!weight) return;
-  const correction = supportOffset(body.center(), support(body, goals, true));
+  const polygon = support(body, goals, true);
+  weight *= standing(body, polygon);
+  if (!weight) return;
+  let correction = supportOffset(body.center(), polygon);
+  // During a landing the next foot can become load bearing on the exact
+  // frame the contact flag changes. Anticipate that transfer from continuous
+  // sole height so the balance target does not jump between the two hulls.
+  // Keep the displayed support strictly limited to confirmed contacts.
+  const landing = Array.from(goals.values()).find((g) => g.end.role === "Foot" && !g.contact);
+  if (landing) {
+    const floor = polygon.reduce((s, p) => s + p[1], 0) / polygon.length;
+    const clearance = Math.abs(landing.at[1] - landing.end.bind.at[1] - floor);
+    const approach = ease(1 - clearance / (0.07 * body.height));
+    if (approach) {
+      const enlarged = new Map(goals);
+      enlarged.set(landing.end, { ...landing, contact: true });
+      const double = supportOffset(body.center(), support(body, enlarged, true));
+      correction = mix(correction, double, approach);
+    }
+  }
   const d = length(correction);
   if (!d) return;
   // The hands and feet will move less than the root. A 15% overcorrection

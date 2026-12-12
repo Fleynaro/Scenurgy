@@ -8,7 +8,7 @@ import {
   type MotionQuat as Q,
   type MotionVec as V,
 } from "@scenurgy/asset-sdk";
-import { support, supportOffset, transfer } from "./balance";
+import { standing, support, supportOffset, transfer } from "./balance";
 import { distributeTwist } from "./twist";
 import { footfall, stride } from "./gait";
 import {
@@ -144,11 +144,18 @@ function compensate(refs: References, goals: readonly Goal[], fixedRoot: boolean
       start = hinge?.parent;
     if (!hinge || !start || g.end.role !== "Foot") continue;
     const [x, y, z] = sub(start.position, g.at);
-    // A small 2 mm reserve avoids alternating between zero and nonzero knee
-    // bend at extension. Do not chase a far-away target through the floor.
-    const reach = length(hinge.offset) + length(g.end.offset) - 0.002;
+    // A nearly straight limb has very high angular gain. Round the maximum
+    // of the two stance corrections with a compact quadratic shoulder. Its
+    // value stays above both inputs, preserving feasibility and C1 velocity.
+    // Scale the transition by leg length and keep a modest walking reserve.
+    const full = length(hinge.offset) + length(g.end.offset);
+    const gait = g.source.kind === "gait";
+    const reach = full - (gait ? 0.012 * full : 0.002);
     const ceiling = Math.sqrt(Math.max(0, reach * reach - x * x - z * z));
-    drop = Math.max(drop, (y - ceiling) * (g.source.weight ?? 1));
+    const required = (y - ceiling) * (g.source.weight ?? 1);
+    const radius = (gait ? 0.085 : 0.012) * full;
+    const u = clamp(1 - Math.abs(required - drop) / radius);
+    drop = Math.max(drop, required) + (radius * u * u) / 4;
   }
   if (drop > 0 && !fixedRoot) {
     body.root.move = add(body.root.move, [0, -Math.min(drop, 0.14 * body.height), 0]);
@@ -377,7 +384,7 @@ export class Kinematics {
     const center = body.center();
     // Running and walking use a phase lead. The static hull test would
     // incorrectly flag each single-support transition as a fall.
-    if (polygon.length && !tracks.some((t) => t.kind === "gait")) {
+    if (standing(body, polygon) > 0.95 && !tracks.some((t) => t.kind === "gait")) {
       const residual = length(supportOffset(center, polygon));
       if (residual > 0.02)
         diagnostics.push({
