@@ -21,6 +21,43 @@ function noise3(x:number,y:number,z:number,seed:number,frequency:number):number 
  const x00=mix(h(0,0,0),h(1,0,0),sx),x10=mix(h(0,1,0),h(1,1,0),sx),x01=mix(h(0,0,1),h(1,0,1),sx),x11=mix(h(0,1,1),h(1,1,1),sx);
  return mix(mix(x00,x10,sy),mix(x01,x11,sy),sz);
 }
+/** Derive area-weighted normals from actual displaced triangles, then weld UV seams and poles. */
+function deriveNormals(positions:Float32Array,indices:Uint32Array,segments:number,rows:number):Float32Array {
+ const normals=new Float32Array(positions.length);
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
+  const ux=positions[b]-positions[a],uy=positions[b+1]-positions[a+1],uz=positions[b+2]-positions[a+2];
+  const vx=positions[c]-positions[a],vy=positions[c+1]-positions[a+1],vz=positions[c+2]-positions[a+2];
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  for(const offset of [a,b,c]){normals[offset]+=nx;normals[offset+1]+=ny;normals[offset+2]+=nz;}
+ }
+ const normalize=(offset:number)=>{
+  const length=Math.hypot(normals[offset],normals[offset+1],normals[offset+2]);
+  if(length>1e-12){normals[offset]/=length;normals[offset+1]/=length;normals[offset+2]/=length;}
+  else {const x=positions[offset],y=positions[offset+1],z=positions[offset+2],r=Math.hypot(x,y,z)||1;normals[offset]=x/r;normals[offset+1]=y/r;normals[offset+2]=z/r;}
+ };
+ // UV seam vertices describe the same physical points but have distinct indices.
+ for(let y=0;y<=rows;y++){
+  const left=(y*(segments+1))*3,right=(y*(segments+1)+segments)*3;
+  for(let axis=0;axis<3;axis++){const mean=(normals[left+axis]+normals[right+axis])*0.5;normals[left+axis]=mean;normals[right+axis]=mean;}
+ }
+ // Every longitude at a pole shares one position; average their incident face normals.
+ for(const row of [0,rows]){
+  const sum=[0,0,0];
+  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)sum[axis]+=normals[offset+axis];}
+  const length=Math.hypot(sum[0],sum[1],sum[2])||1;
+  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)normals[offset+axis]=sum[axis]/length;}
+ }
+ for(let i=0;i<normals.length;i+=3)normalize(i);
+ return normals;
+}
+
+/** Validate seed identity before it participates in deterministic feature addressing. */
+function validateSeed(seed:number):number {
+ if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw new RangeError("cosmos seed must be an unsigned 32-bit integer");
+ return seed;
+}
+
 /** Five octave ridged relief; each octave halves amplitude and doubles frequency. */
 export function cosmosRelief(d:CosmosVec3,seed:number,amplitude:number,frequency:number):number {
  let total=0,weight=0,scale=1,f=frequency;
@@ -30,18 +67,20 @@ export function cosmosRelief(d:CosmosVec3,seed:number,amplitude:number,frequency
 /** Indexed displaced sphere with direction-space relief and bounded tessellation. */
 export function createCosmosSphere(o:{segments:number;seed:number;relief:number;frequency:number}):CosmosMesh {
  const s=assertCosmosCount("segments",o.segments,8,512),rows=Math.max(4,Math.floor(s/2)),count=(s+1)*(rows+1);
+ validateSeed(o.seed);assertCosmosRange("relief",o.relief,0,0.35);assertCosmosRange("frequency",o.frequency,0.01,512);
  const positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6);let p=0,t=0;
  for(let y=0;y<=rows;y++){const lat=Math.PI*(0.5-y/rows),cl=Math.cos(lat);for(let x=0;x<=s;x++){
   const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],r=1+cosmosRelief(d,o.seed,o.relief,o.frequency);
   positions[p]=d[0]*r;positions[p+1]=d[1]*r;positions[p+2]=d[2]*r;normals[p]=d[0];normals[p+1]=d[1];normals[p+2]=d[2];uvs[t]=x/s;uvs[t+1]=y/rows;p+=3;t+=2;
  }}
  let k=0;for(let y=0;y<rows;y++)for(let x=0;x<s;x++){const a=y*(s+1)+x,b=a+s+1;indices[k++]=a;indices[k++]=a+1;indices[k++]=b;indices[k++]=a+1;indices[k++]=b+1;indices[k++]=b;}
- return {positions,normals,uvs,indices};
+ return {positions,normals:deriveNormals(positions,indices,s,rows),uvs,indices};
 }
 /** Annular ribbon in XZ plane; ring radii are multiples of the primary radius. */
 export function createCosmosRing(o:{innerRadius:number;outerRadius:number;segments:number;bands:number;seed:number;thickness:number}):CosmosMesh {
  const inner=assertCosmosRange("ring inner radius",o.innerRadius,1.001,8),outer=assertCosmosRange("ring outer radius",o.outerRadius,inner+0.001,12);
  const s=assertCosmosCount("ring segments",o.segments,16,1024),bands=assertCosmosCount("ring bands",o.bands,1,128),count=(s+1)*(bands+1);
+ validateSeed(o.seed);assertCosmosRange("ring thickness",o.thickness,0,0.2);
  const positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*bands*6);let p=0,t=0;
  for(let r=0;r<=bands;r++)for(let a=0;a<=s;a++){const radius=inner+(outer-inner)*r/bands,angle=TAU*a/s,ripple=(cosmosHash(o.seed,r,a)-0.5)*o.thickness*0.015;
   positions[p]=Math.cos(angle)*(radius+ripple);positions[p+1]=ripple;positions[p+2]=Math.sin(angle)*(radius+ripple);normals[p+1]=1;uvs[t]=a/s;uvs[t+1]=r/bands;p+=3;t+=2;}
@@ -51,6 +90,8 @@ export function createCosmosRing(o:{innerRadius:number;outerRadius:number;segmen
 /** Ellipsoidal asteroid with multi-scale roughness and a crater-like scalar field. */
 export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity:number;elongation:CosmosVec3;craterDensity:number;lod:0|1|2}):CosmosMesh {
  const s=assertCosmosCount("asteroid segments",o.segments,8,384),rough=assertCosmosRange("irregularity",o.irregularity,0,0.45),craters=assertCosmosRange("crater density",o.craterDensity,0,1);
+ validateSeed(o.seed);for(const [axis,value] of o.elongation.entries())assertCosmosRange("elongation "+axis,value,0.1,10);
+ if(o.lod!==0&&o.lod!==1&&o.lod!==2)throw new RangeError("asteroid LOD must be 0, 1 or 2");
  const rows=Math.floor(s/2),count=(s+1)*(rows+1),positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6),lod=[1,0.62,0.3][o.lod];let p=0,t=0;
  for(let y=0;y<=rows;y++){const lat=Math.PI*(0.5-y/rows),cl=Math.cos(lat);for(let x=0;x<=s;x++){
   const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],n=cosmosRelief(d,o.seed,rough*lod,3.5);
@@ -64,6 +105,7 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
 /** Seeded spiral galaxy population; radius/thickness share caller-selected units (ly or pc). */
 export function createCosmosGalaxy(o:{count:number;seed:number;radius:number;thickness:number;arms:number;tightness:number;bulge:number;dust:number}):CosmosPointCloud {
  const count=assertCosmosCount("galaxy population",o.count,1,250_000),arms=assertCosmosCount("galaxy arms",o.arms,1,12),radius=assertCosmosRange("galaxy radius",o.radius,0.01,1_000_000),thickness=assertCosmosRange("galaxy thickness",o.thickness,0.0001,radius),tight=assertCosmosRange("arm tightness",o.tightness,0,1),bulge=assertCosmosRange("bulge",o.bulge,0,1),dust=assertCosmosRange("dust",o.dust,0,1);
+ validateSeed(o.seed);
  const positions=new Float32Array(count*3),sizes=new Float32Array(count),colours=new Float32Array(count*3);
  for(let i=0;i<count;i++){const u=cosmosHash(o.seed,i,1),v=cosmosHash(o.seed,i,2),w=cosmosHash(o.seed,i,3),disk=Math.sqrt(u)*radius,core=Math.pow(u,1.8)*radius*bulge,r=disk*(1-bulge*0.65)+core,arm=Math.floor(v*arms),angle=arm/arms*TAU+r/radius*(1.2+tight*7.5)+(w-0.5)*(0.35+dust);
   positions[i*3]=Math.cos(angle)*r;positions[i*3+1]=(cosmosHash(o.seed,i,5)-0.5)*thickness*(1-r/radius*0.35);positions[i*3+2]=Math.sin(angle)*r;sizes[i]=0.15+Math.pow(cosmosHash(o.seed,i,6),5)*1.8;
