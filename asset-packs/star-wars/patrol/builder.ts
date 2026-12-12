@@ -9,6 +9,7 @@ import {
   type WearableFitContext,
 } from "@scenurgy/asset-sdk";
 import { amount, paint, toggle, value, Finishes } from "./finish";
+import { crestHelmet } from "./crest";
 import { helmet, cuirass, belt } from "./shells";
 import { bindBoots, boots, gloves, plates } from "./limbs";
 
@@ -29,7 +30,7 @@ function lining(ctx: WearableFitContext, regions: readonly string[], p: Finishes
 
 /** Descriptor for a detachable panel family. Missing an item never makes a
  * sibling draw it implicitly. All defaults are part of the saved definition. */
-export interface Cut {
+interface CutDetails {
   /** Stable suffix after the pack prefix. */ readonly key: string;
   /** Inspector title. */ readonly title: string;
   /** Belts sit on top of the sealed lower garment. */ readonly layer?: "armor" | "accessory";
@@ -42,6 +43,20 @@ export interface Cut {
   /** Additional channels specific to this shape. */ readonly fields: readonly GalleryField[];
   /** Complete fine controls. */ readonly defaults: GalleryValues;
   /** Counted scratches are meaningful only on sufficiently large planar panels. */ readonly scratched?: boolean;
+}
+
+/** Connected shell with disjoint material ranges. It cannot also emit loose
+ * rigid trim or invent a replacement knit behind the visible face. */
+interface Membrane extends CutDetails {
+  /** A closed membrane must actually enclose the unmodified anatomy. */
+  readonly mask: readonly [];
+  /** @param ctx - Measured wearer. @param mesh - Admitted LOD.
+   * @param p - Paint set. @returns Complete, indexed skin batches. */
+  partition(ctx: WearableFitContext, mesh: WearableMesh, p: Finishes): readonly GalleryMesh[];
+}
+
+/** Detachable rigid panels on a shared fitted knit. */
+export interface Cut extends CutDetails {
   /** @param ctx - Measured body. @param mesh - Trim writer. @param p - Finishes.
    * @param regions - Paired limb cuts. @returns Nothing; appends to the local writer. */
   draw(ctx: WearableFitContext, mesh: WearableMesh, p: Finishes, regions: readonly string[]): void;
@@ -57,7 +72,7 @@ export interface Cut {
 export class PatrolPiece implements WearableBuilder {
   readonly category = "armor";
   readonly layer: "armor" | "accessory";
-  readonly maxCompression = 0.999;
+  readonly maxCompression;
   readonly name;
   readonly id;
   readonly slots;
@@ -77,7 +92,7 @@ export class PatrolPiece implements WearableBuilder {
    * @param series - Optional collection identity and its own default finish.
    * A collection must not change the pins or defaults of an older outfit. */
   constructor(
-    private readonly cut: Cut,
+    private readonly cut: Cut | Membrane,
     series?: {
       readonly prefix: string;
       readonly title: string;
@@ -85,6 +100,9 @@ export class PatrolPiece implements WearableBuilder {
       readonly finish: GalleryValues;
     },
   ) {
+    // Fitted knit may compress locally to preserve folds; the independent
+    // rigid membrane uses full nominal depth at every support instead.
+    this.maxCompression = "partition" in cut ? 0 : 0.999;
     this.id = (series?.prefix ?? "star-wars.patrol.") + cut.key;
     this.name = (series?.title ?? "Patrol") + " • " + cut.title;
     this.description =
@@ -146,6 +164,7 @@ export class PatrolPiece implements WearableBuilder {
   build(ctx: WearableFitContext) {
     const p = new Finishes(ctx.values, ctx.body.level),
       mesh = new WearableMesh(ctx.body.level);
+    if ("partition" in this.cut) return this.cut.partition(ctx, mesh, p);
     this.cut.draw(ctx, mesh, p, this.anchors);
     const draws = mesh.build();
     this.cut.bind?.(ctx, draws);
@@ -331,3 +350,22 @@ export const patrol: readonly WearableBuilder[] = [
   new Undersuit(),
   ...patrolCuts.map((cut) => new PatrolPiece(cut)),
 ];
+
+/** Not part of the default cut list: this replacement must be explicitly
+ * selected and must never change the historical Polar or Classic sets. */
+export const crestCarrier = new PatrolPiece({
+  key: "crest",
+  title: "crest-fit helmet",
+  slots: ["body:headwear", "body:eyewear"],
+  regions: ["head"],
+  anchors: ["head", "leftEye", "rightEye"],
+  mask: [],
+  partition: crestHelmet,
+  fields: [
+    paint("visor", "Visor tint"),
+    amount("visorRise", "Visor height", 73, 122),
+    amount("visorArc", "Visor sweep", 90, 164, "°"),
+    amount("relief", "Crest clearance", 2, 14, "mm"),
+  ],
+  defaults: { visor: 0x132637, visorRise: 100, visorArc: 132, relief: 6 },
+});

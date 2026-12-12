@@ -1,10 +1,10 @@
 import { defineWearable, type OutfitPreset, type WearableProvider } from "@scenurgy/asset-sdk";
-import { patrol } from "./patrol/builder";
+import { patrol, crestCarrier } from "./patrol/builder";
 import { classic } from "./classic/builder";
 
 /** Independent of the ship catalog, character anatomy and renderer. */
-const providers: readonly WearableProvider[] = [...patrol, ...classic].map((builder) =>
-  defineWearable(builder, ["humanoid"]),
+const providers: readonly WearableProvider[] = [...patrol, ...classic, crestCarrier].map(
+  (builder) => defineWearable(builder, ["humanoid"]),
 );
 export default providers;
 
@@ -21,4 +21,8 @@ export const outfits: readonly OutfitPreset[] = [
     ],
   },
   { name: "Classic stormtrooper", providers: classic.map(({ id }) => id) },
+  {
+    name: "Patrol • crest carrier",
+    providers: patrol.map(({ id }) => (id === "star-wars.patrol.helmet" ? crestCarrier.id : id)),
+  },
 ];
