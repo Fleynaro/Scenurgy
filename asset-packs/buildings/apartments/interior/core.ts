@@ -3,8 +3,15 @@ import type { Apartment } from "../parameters";
 import { partition, head } from "./partitions";
 import { deck, going, halfRises, type Well } from "./plan";
 
+/** Structural input shared by the pack's fixed switchback and lift. A floor
+ * planner reserves each well independently and owns the outer closing wall. */
+type CoreDimensions = Pick<
+  Apartment,
+  "storeyHeight" | "floors" | "partitionThickness" | "stairWidth" | "stairFinish"
+>;
+
 /**
- * Complete the three-sided shell of a vertical opening. The apartment on the
+ * Complete the three-sided shell of a vertical opening. The caller on the
  * outside owns the third wall, so only the inner wall and back need new stock.
  * @param d - Current wing's near draft.
  * @param p - Resolved dimensions.
@@ -12,7 +19,7 @@ import { deck, going, halfRises, type Well } from "./plan";
  * @param y - Finished elevation of the lower deck.
  * @param well - Exact contact lines of the slab aperture.
  */
-function enclose(d: Draft, p: Apartment, parent: string, y: number, well: Well): void {
+function enclose(d: Draft, p: CoreDimensions, parent: string, y: number, well: Well): void {
   const { x0, x1, z0, z1 } = well;
   const t = p.partitionThickness;
   // The central passage runs between the two wells. For a negative-X well
@@ -31,7 +38,13 @@ function enclose(d: Draft, p: Apartment, parent: string, y: number, well: Well):
  * @param level - Storey of the closed landing doors.
  * @param well - Actual hole reserved for this shaft.
  */
-export function elevator(d: Draft, p: Apartment, parent: string, level: number, well: Well): void {
+export function elevator(
+  d: Draft,
+  p: CoreDimensions,
+  parent: string,
+  level: number,
+  well: Well,
+): void {
   const y = level * p.storeyHeight;
   const id = parent + ".lift";
   const { x0, x1, z0, z1 } = well;
@@ -90,7 +103,7 @@ export function elevator(d: Draft, p: Apartment, parent: string, level: number, 
  */
 function flight(
   d: Draft,
-  p: Apartment,
+  p: CoreDimensions,
   parent: string,
   well: Well,
   y: number,
@@ -173,7 +186,13 @@ function flight(
  * @param level - Departure floor index, or highest arrival index.
  * @param well - Shared slab void in wing coordinates.
  */
-export function staircase(d: Draft, p: Apartment, parent: string, level: number, well: Well): void {
+export function staircase(
+  d: Draft,
+  p: CoreDimensions,
+  parent: string,
+  level: number,
+  well: Well,
+): void {
   const id = parent + ".stairs";
   const y = level * p.storeyHeight;
   const { x0, x1, z0, z1 } = well;

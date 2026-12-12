@@ -54,9 +54,9 @@ export const reveal = 0.014;
 /** Horizontal step depth, within the Stage 1 reference profile of 250–320 mm. */
 export const going = 0.27;
 
-/** @param height - Finished floor spacing, 2.8 to 4 m.
+/** @param height - Finished floor spacing, 2.8 to 5 m across building families.
  * @returns Number of rises per equal half-flight. Rounding up limits the rise to
- * 190 mm. Eight to eleven rises per half keep it above 150 mm in the admitted range. */
+ * 190 mm. Eight to fourteen rises per half keep it above 150 mm in the admitted range. */
 export function halfRises(height: number): number {
   return Math.ceil(height / (2 * 0.19));
 }
@@ -70,7 +70,7 @@ export function halfRises(height: number): number {
  * @param sign - Direction along the varying axis.
  * @returns Signed station on the requested side. Rejects lines missing the outline.
  */
-function reach(outline: readonly Point[], axis: 0 | 1, fixed: number, sign: number): number {
+export function reach(outline: readonly Point[], axis: 0 | 1, fixed: number, sign: number): number {
   let a = outline.at(-1);
   if (!a) throw new RangeError("Missing apartment perimeter");
   const other = axis === 0 ? 1 : 0;

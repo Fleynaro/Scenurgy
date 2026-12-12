@@ -33,7 +33,7 @@ interface Opening {
  */
 export function partition(
   d: Draft,
-  p: Apartment,
+  p: Pick<Apartment, "storeyHeight" | "partitionThickness">,
   parent: string,
   name: string,
   y: number,

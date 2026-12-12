@@ -103,7 +103,7 @@ function bounds(ring: readonly Point[]) {
  * by strips at most 0.65 m deep, cut AFTER the openings so no proxy can bridge a well. */
 export function slab(
   d: Draft,
-  p: Apartment,
+  p: Pick<Apartment, "floors" | "storeyHeight" | "interior" | "fins" | "bands">,
   parent: string,
   floor: number,
   ring: readonly Point[],

@@ -22,6 +22,10 @@ Run `npx vitest run tests/unit/apartment-interior.test.ts` from the repository r
 
 Each storey owns its interior. The corridor contains a lobby with a staircase and optional elevator shaft. Each apartment contains a hallway and separately addressable rooms. Individual walls, jambs, lintels, stair treads, posts, guides and leaves have their own surface keys. The parent builder resolves the finish roles, optical slots and fracture policy, and transforms stock and contacts together. Detailed contact remains part of the building's physical recipe at lower visual levels.
 
+## Reuse within Buildings
+
+The [commercial planner](../../commercial/interior/README.md) can supply its own floor reservations to the same stair, lift, partition and [slab](../slab.ts) functions. These helpers read only the dimensions and finishes each operation needs. The calling planner supplies the outer wall of each well and leaves the +Z side open to the lobby. Slab apertures must occupy disjoint X intervals. The cardinal ray intersection in [plan.ts](plan.ts) also accepts other convex shells. These are internal pack operations. The apartment recipe, call order and public provider remain unchanged.
+
 ## Measured checks
 
 The test sweeps a 0.6 × 1.8 m profile against emitted stock and the [production slab](../slab.ts) contact strips. It measures support area under each horizontal route, full doorway width, headroom above both runs and their turn, and a continuous clear column inside the lift shaft. A 100-case dimension matrix and a spiralling oval exercise different layouts. Negative controls block a door, a landing and the shaft, then remove a tread or a floor. The test caught a narrow corridor where casing projected into a full-depth flat's public approach. Reserving the casing width corrected that case.
