@@ -45,13 +45,10 @@ import { terrainShadows } from "./rendering/tree-shadows";
 import { installTreeTile } from "./rendering/tree-lease";
 import type { TreeTileLease } from "./rendering/tree-lease";
 import { installWaterLayer } from "./rendering/terrain-water-view";
-import { registerTerrainContact } from "./physics/terrain-contact-profile";
-import {
-  enableTerrainPhysics,
-  installWindowContact,
-  sampleWindowContacts,
-} from "./physics/terrain-native-window";
-import { decodeTerrainTile, decodeTerrainContactBytes } from "./generation/terrain-work";
+import { terrainContactResidency } from "./physics/terrain-contact-residency";
+import type { ContactDemand } from "./physics/terrain-contact-residency";
+import { enableTerrainPhysics, sampleWindowContacts } from "./physics/terrain-native-window";
+import { decodeTerrainTile } from "./generation/terrain-work";
 import type { TerrainWork, ViewTile } from "./generation/terrain-work";
 
 /** Bound the orchestration wait even when the browser starts hiding frames. */
@@ -263,7 +260,19 @@ export async function openTerrainWindow(
     const forests: TreeTileLease[] = [];
     const inspection = terrainInspector(forests),
       domain = terrainDomain();
-    const landscape = await prepareFlightLandscape(a);
+    let disposed = false;
+    const [landscape, physical] = await Promise.all([
+      prepareFlightLandscape(a),
+      terrainContactResidency({
+        scene,
+        authority: a,
+        compute,
+        trace,
+        current: () => !disposed && !signal.aborted && terrainCurrent(journal, a),
+        paint: nextPaint,
+        observe: (phase) => telemetry.observe(phase, parent),
+      }),
+    ]);
     signal.throwIfAborted();
     status.dataset.flightStreaming = "false";
     const range = terrainRange({
@@ -366,7 +375,6 @@ export async function openTerrainWindow(
     });
     resize.observe(canvas);
     let active: Mesh[] = [],
-      disposed = false,
       displayed: TerrainWindowX = -1,
       busy = false,
       presented = false,
@@ -395,16 +403,20 @@ export async function openTerrainWindow(
         orbitWindow = undefined;
       }
     });
-    const contacts: Awaited<ReturnType<typeof installWindowContact>>[] = [];
-    const register = registerTerrainContact(a);
+    let contacts: ContactDemand | undefined;
     const backend = enableTerrainPhysics(scene, () => !disposed && !signal.aborted);
     let contactHits = 0;
-    const clearContacts = () => {
-      for (const lease of contacts.splice(0)) lease.dispose();
+    const resetContactEvidence = () => {
       contactHits = 0;
       status.dataset.collisionReady = "false";
       status.dataset.residentBodies = "0";
       status.dataset.contactRayHits = "0";
+    };
+    const clearContacts = () => {
+      const owned = contacts;
+      contacts = undefined;
+      owned?.release();
+      resetContactEvidence();
     };
     const mark = (text: string) => {
       status.textContent = text;
@@ -429,7 +441,7 @@ export async function openTerrainWindow(
       recipe: a.pin,
       visualReady: !disposed && presented && active.length === 2,
       collisionReady: !disposed && !busy && contactHits === 2,
-      residentBodies: contacts.length,
+      residentBodies: contacts?.read()?.length ?? 0,
       contactRayHits: contactHits,
     });
     const dispose = () => {
@@ -446,6 +458,7 @@ export async function openTerrainWindow(
       resize.disconnect();
       engine.stopRenderLoop();
       clearContacts();
+      void physical.close();
       for (const m of active) m.dispose();
       active = [];
       for (const water of waters.splice(0)) water.dispose();
@@ -570,8 +583,10 @@ export async function openTerrainWindow(
           await nextPaint(runSignal);
         }
         if (!current()) throw new Error("Retired terrain activation");
-        // Old physical leases are invalid before publishing the replacement visual window.
-        clearContacts();
+        // The middle cell keeps its exact native lease even when its visual
+        // LOD changes. Withdraw old-only coverage before exposing the new view.
+        if (contacts) contacts = physical.replace(list.cells, runSignal, contacts);
+        resetContactEvidence();
         for (const m of staged) m.setEnabled(true);
         for (const m of stagedWater) m.setEnabled(true);
         for (const f of stagedForests) f.setEnabled(true);
@@ -609,47 +624,11 @@ export async function openTerrainWindow(
         // collision flag false until both *current* leases pass independent rays.
         if ((await backend) && current()) {
           try {
-            for (const c of list.cells) {
-              await nextPaint(runSignal);
-              if (!current()) throw new Error("Retired terrain contact request");
-              const trusted = await register(c);
-              if (!current()) throw new Error("Retired terrain contact registration");
-              const input: TerrainWork = {
-                kind: "terrain.tile",
-                version: 1,
-                seed: a.seed,
-                catalog: a.catalog,
-                pin: a.pin,
-                cell: c,
-                detail: 8,
-                resource: "contact-v1",
-                trace: telemetry.inject(span),
-              };
-              const bytes = await compute.submit({
-                key: "terrain/contact/" + String(c.x),
-                priority: 10,
-                input,
-                signal: runSignal,
-                reserveBytes: 128 * 1024,
-                decode: (v) => decodeTerrainContactBytes(v, input),
-                observe: () => telemetry.observe("terrain.contact.resolve", ctx),
-              });
-              if (!current()) throw new Error("Retired terrain contact resource");
-              const lease = await installWindowContact(
-                scene,
-                c.x,
-                trusted,
-                bytes,
-                current,
-                telemetry.observe("terrain.contact.activate", ctx),
-              );
-              if (!current()) {
-                lease.dispose();
-                throw new Error("Retired terrain contact lease");
-              }
-              contacts.push(lease);
-            }
-            contactHits = sampleWindowContacts(scene, contacts);
+            const demand = (contacts ??= physical.acquire(list.cells, runSignal));
+            const ready = demand && (await demand.ready) === "Ready";
+            const members = ready && demand.read();
+            if (!members || !current()) throw new Error("Retired terrain contact window");
+            contactHits = sampleWindowContacts(scene, members);
             if (contactHits !== 2) throw new Error("Incomplete native terrain contact");
           } catch {
             clearContacts();
@@ -657,10 +636,11 @@ export async function openTerrainWindow(
           }
         }
         if (!current()) throw new Error("Retired terrain window");
+        const residentBodies = contacts?.read()?.length ?? 0;
         status.dataset.collisionReady = String(contactHits === 2);
-        status.dataset.residentBodies = String(contacts.length);
+        status.dataset.residentBodies = String(residentBodies);
         status.dataset.contactRayHits = String(contactHits);
-        span.setAttribute("scenurgy.terrain.contact_bodies", contacts.length);
+        span.setAttribute("scenurgy.terrain.contact_bodies", residentBodies);
         step.textContent = x === -1 ? "View eastern terrain" : "View western terrain";
         step.hidden = false;
         telemetry.log("debug", "terrain.viewer.window-ready", span);
