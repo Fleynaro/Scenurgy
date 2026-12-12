@@ -13,6 +13,10 @@ authorize land grading, structural supports, an approach or a junction. Check th
 actual deck against the common road clearance verifier, then verify independently
 authorized landings and support before attempting World publication.
 
+[Registered road bearings](bearing.md) fit a column or retaining abutment to a measured
+underside and a separate surveyed pad. Both visible and collision meshes must close
+the load path, and the installed support must respect reserved volumes.
+
 [Road proposal](proposal.ts) negotiates a local topology over finite station and junction
 centre domains supplied by a surveyed area. Fixed positions are singleton domains.
 Given a centre, the planner derives cardinal junction ports rather than requiring

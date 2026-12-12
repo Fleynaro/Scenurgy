@@ -24,6 +24,7 @@
     "./entry-apron": "./infrastructure/entry-apron.ts",
     "./hall-shell": "./hall-shell/index.ts",
     "./hall-stair": "./hall-stair/index.ts",
+    "./transport/bearing": "./transport/bearing.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./specialists/circulation/storey-route": "./specialists/circulation/storey-route.ts",
