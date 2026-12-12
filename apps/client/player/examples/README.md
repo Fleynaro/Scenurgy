@@ -14,6 +14,10 @@ To add an input, export a checked player draft, add the exact JSON and its displ
 
 The [reviewed two-station view](workshop.png) comes from the production browser test at seed 41031. It shows the two timber families, four assigned seats and one independently parked spare. The visible slot alone does not establish an assignment. Select the tables to query their published lists.
 
+## Connected interiors
+
+The five [Levels](../capabilities/levels/README.md) inputs are real World drafts, not links to Models. Try [Meridian observatory](level-1.json), [Keel to bridge](level-2.json), [Green tide](level-3.json), [Vault chain](level-4.json) or [White spindle](level-5.json). Their human-readable [intent documents](../../../../asset-packs/levels/examples.ts) carry no layout-specific execution code. Re-export a changed draft through the player rather than editing a retained hash.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

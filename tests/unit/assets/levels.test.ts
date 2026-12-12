@@ -58,6 +58,25 @@ describe("level ports", () => {
       );
     }
   });
+  it("counts distinct deck elevations after, not in addition to, exact and generated climbs", () => {
+    for (const rise of [-5, 3.63, 5])
+      for (const decks of [2, 3, 4]) {
+        const layout = planLevel(
+          {
+            count: 6,
+            decks,
+            rooms: [{ id: "north" }, { id: "south" }],
+            links: [{ id: "fixed", from: "north", to: "south", run: 15, rise, stairs: true }],
+          },
+          59,
+        );
+        const edge = layout.links.find((p) => p.id === "fixed");
+        if (!edge) throw Error("Explicit link disappeared");
+        expect(edge.b.at[1] - edge.a.at[1]).toBeCloseTo(rise);
+        expect(new Set(layout.rooms.map((r) => r.at[1].toFixed(5))).size).toBe(decks);
+      }
+    expect(() => planLevel({ ...elbow, decks: 1 })).toThrow();
+  });
   it("grows sparse demand into a bounded, connected multideck graph", () => {
     for (const seed of [0, 1, 2, 7, 21, 98, 1337, 0xffffffff]) {
       const result = planLevel(

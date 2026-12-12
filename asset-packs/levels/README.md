@@ -20,6 +20,10 @@ Example: request two floors and a circular hall, leaving destinations unspecifie
 
 Explicit geometry: `{"rooms":[{"id":"a"},{"id":"b"}],"links":[{"id":"elbow","from":"a","to":"b","bearing":27,"turn":-65,"profile":"square","endProfile":"round","rise":3.8,"stairs":true}]}`. Director JSON must be admitted with [decodeLevel](plan/spec.ts). No arbitrary expression or external resource names are resolved. The [unit checks](../../tests/unit/assets/levels.test.ts) exercise both population expansion and constrained cuts. Follow the [test plan](../../docs/TESTING_PLAN.md); passing these analytic checks does not certify an emitted visual surface, a live actor or a device performance gate.
 
+## Generate a complete World
+
+Choose **World → Ready-made examples → Meridian observatory → Generate world**, or choose **World type → Levels** and edit the graph directly. [Actual restored interiors, controls and a custom design](../../apps/client/player/capabilities/levels/README.md) · [Publication, limits and read-only recovery](world/README.md). Models and World share their compiler but only World publishes and saves an assembly.
+
 ## Explore real geometry
 
 ![Compiled interiors: research bend, radial hub, abandoned stair and engineering passage](interiors.jpg)

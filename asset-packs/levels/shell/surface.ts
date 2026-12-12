@@ -23,7 +23,7 @@ type Group = {
   p: number[];
   n: number[];
   i: number[];
-  surfaces: (SurfaceRange & { part: string })[];
+  surfaces: (SurfaceRange & { part: string; contactOffset?: number })[];
 };
 export const up: Vec3 = [0, 1, 0];
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -131,12 +131,21 @@ export class Skin {
       this.groups.set(paint, group);
     }
     const prev = group.surfaces.at(-1);
-    if (prev?.part === part)
+    if (
+      prev?.part === part &&
+      (solid
+        ? prev.contactOffset !== undefined &&
+          prev.contactOffset + prev.indexCount * 3 === this.contact.length
+        : prev.contactOffset === undefined)
+    )
       group.surfaces[group.surfaces.length - 1] = { ...prev, indexCount: prev.indexCount + 3 };
     else
       group.surfaces.push({
         part,
         slot: parseLocalId(part + "." + paint, ""),
+        // Reconstruct structural triangles from the transferred indexed
+        // draws without shipping a second full set of positions.
+        ...(solid ? { contactOffset: this.contact.length } : {}),
         firstIndex: group.i.length,
         indexCount: 3,
       });

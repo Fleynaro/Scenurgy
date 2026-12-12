@@ -250,8 +250,11 @@ export function planLevel(request: LevelIntent, worldSeed = 0, budget = 1536): L
   if (!initial) throw new RangeError("Invalid initial room");
   let trials = 0;
   function visit(state: Search, remaining: readonly Passage[]): Search | undefined {
+    // Count measured floor elevations, never flight count. A hand-authored
+    // rise can already fulfil one or more requested deck transitions.
+    const ys = new Set(Array.from(state.cells.values(), (c) => Math.round(c.at[1] * 1e5)));
+    if (req.decks !== undefined && ys.size > req.decks) return;
     if (!remaining.length) {
-      const ys = new Set(Array.from(state.cells.values(), (c) => Math.round(c.at[1] * 1e5)));
       if (req.decks !== undefined && ys.size !== req.decks) return;
       return state;
     }
@@ -300,17 +303,57 @@ export function planLevel(request: LevelIntent, worldSeed = 0, budget = 1536): L
         candidates.push(((k + 4 * phase) * tau) / 16);
       }
     }
-    for (const angle of candidates) {
-      if (++trials > budget) throw new RangeError("Level search budget exhausted");
-      const next = fit(state, p, a, b, req, angle, turn, A, B, seed);
-      if (next) {
-        const solved = visit(
-          next,
-          remaining.filter((x) => x !== p),
+    let choices: Passage[] = [p];
+    if (extra.has(p.id) && req.decks !== undefined) {
+      // Only generated obligations can change. A pinned pair determines
+      // its own elevation, while a free edge may stay on the current floor
+      // or create the missing one. Prefer advancing on the schedule supplied
+      // by expand(), but backtrack between elevation and bearing together.
+      const horizontal: Passage = {
+        id: p.id,
+        from: p.from,
+        to: p.to,
+        ...(p.turn === undefined ? {} : { turn: p.turn }),
+      };
+      choices = [horizontal];
+      const debt = req.decks - ys.size;
+      if (debt > 0 && (!A || !B)) {
+        const step = req.storey ?? 5;
+        const floor = A?.[1] ?? B?.[1] ?? 0;
+        const heights = [
+          step,
+          -step,
+          ...Array.from(ys, (y) => y / 1e5 + step - floor),
+          ...Array.from(ys, (y) => y / 1e5 - step - floor),
+        ];
+        const change = heights.find(
+          (d) => Math.abs(d) <= 24 && !ys.has(Math.round((floor + d) * 1e5)),
         );
-        if (solved) return solved;
+        if (change !== undefined) {
+          const climb = { ...horizontal, rise: A ? change : -change, stairs: true };
+          // If every remaining edge must introduce a new deck, staying
+          // horizontal can only consume trials and lead to a dead end.
+          choices =
+            debt === remaining.length
+              ? [climb]
+              : p.stairs
+                ? [climb, horizontal]
+                : [horizontal, climb];
+        }
       }
     }
+    for (const angle of candidates)
+      for (const choice of choices) {
+        if (++trials > budget) throw new RangeError("Level search budget exhausted");
+        const next = fit(state, choice, a, b, req, angle, turn, A, B, seed);
+        if (next) {
+          const solved = visit(
+            next,
+            remaining.filter((x) => x !== p),
+          );
+          if (solved) return solved;
+        }
+      }
     return undefined;
   }
   const result = visit({ cells: new Map([[v.id, initial]]), runs: [], solids: [] }, links);
