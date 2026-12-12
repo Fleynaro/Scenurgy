@@ -1,3 +1,4 @@
+import { shipsManifest } from "./ships/catalog";
 import { trainsManifest } from "./trains/catalog";
 import { busesManifest } from "./buses/catalog";
 import { aircraftManifest } from "./aircraft/catalog";
@@ -15,6 +16,7 @@ export default {
   // Each additional family has an independent namespace. In particular, adding it
   // must never change the catalog bytes of an existing automobile save.
   families: [
+    { manifest: shipsManifest, link: async (pin) => [(await import("./ships")).linkShip(pin)] },
     { manifest: trainsManifest, link: async (pin) => [(await import("./trains")).linkTrain(pin)] },
     { manifest: busesManifest, link: async (pin) => [(await import("./buses")).linkBus(pin)] },
     {

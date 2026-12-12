@@ -12,6 +12,8 @@ Open **Vehicles → Passenger bus** for [48 bus presets](buses/thumbnails.jpg). 
 
 Open **Vehicles → Modular train** for [48 editable examples](trains/thumbnails.jpg). The [rail guide](trains/README.md) shows how to place 29 types of stock, customize individual cars, follow a shared path, stream separate LODs and inspect real renders and batch costs.
 
+See [Ships](ships/README.md) for marine hull lines, deckhouse access and rig controls.
+
 ## Adding a vehicle family
 
 Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.

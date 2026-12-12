@@ -8,6 +8,7 @@
     "./site": "./site.ts",
     "./gallery": "./gallery.ts",
     "./manifest": "./manifest.ts",
+    "./ships": "./ships/index.ts",
     "./buses": "./buses/index.ts",
     "./buses/platform": "./buses/platform.ts",
     "./buses/layout": "./buses/layout.ts",
