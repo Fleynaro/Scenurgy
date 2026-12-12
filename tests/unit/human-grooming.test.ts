@@ -140,3 +140,48 @@ it("builds distinguishable scalp silhouettes from the same skull and swatch", as
   }
   expect(peaks.size).toBe(3);
 }, 10000);
+
+it("keeps the independent upper lip and jaw visible only when selected", async () => {
+  const cases = [
+    ["none", "pencil", false, true],
+    ["full", "none", true, false],
+    ["chinstrap", "auto", true, false],
+    ["goatee", "auto", true, true],
+    ["moustache", "auto", false, true],
+    ["boxed", "horseshoe", true, true],
+    ["pointed", "walrus", true, true],
+    ["none", "none", false, false],
+  ] as const;
+  for (const [beard, moustache, chin, lip] of cases) {
+    const model = await figure({
+      beard,
+      moustache,
+      hair: "bald",
+      mouthWidth: 1,
+      mouthHeight: 0,
+      beardLength: 1,
+    });
+    const shapes = extents(model);
+    expect(shapes.has("beard")).toBe(chin);
+    expect(shapes.has("moustache")).toBe(lip);
+  }
+  expect(() => parameters({ moustache: "unknown" })).toThrow();
+}, 15000);
+
+it("preserves a separately pigmented handlebar and its animation on a stubbled jaw", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const figureWithHair = await figure({
+      lod,
+      hair: "bald",
+      beard: "stubble",
+      moustache: "handlebar",
+      mouthWidth: 0,
+    });
+    const jaw = figureWithHair.meshes.find((x) => x.part === "beard");
+    const lip = figureWithHair.meshes.find((x) => x.part === "moustache");
+    expect(jaw?.material).toBe("characters:finish.stubble");
+    expect(lip?.material).toBe("characters:finish.hair");
+    expect(jaw?.skin?.morphs.some((x) => x.channel === "jawOpen")).toBe(true);
+    expect(lip?.skin?.morphs.some((x) => x.channel === "mouthSmileRight")).toBe(true);
+  }
+}, 10000);

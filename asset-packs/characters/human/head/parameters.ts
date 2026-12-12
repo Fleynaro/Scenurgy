@@ -88,6 +88,9 @@ export const headDefaults = {
   hairWave: 0.28,
   hairPart: 0.32,
   beard: "none",
+  // Existing recipes carry their original pairing until deliberately
+  // overridden. An explicit "none" always suppresses the upper lip.
+  moustache: "auto",
   beardLength: 0.5,
   hairColor: 0x4d3024,
   browColor: 0x402821,
@@ -112,7 +115,7 @@ function colour(group: string, key: keyof typeof headDefaults, label: string): G
  * @returns A select field with the same IDs used in the geometry recipe.
  */
 function style(
-  key: "hair" | "beard" | "headwear",
+  key: "hair" | "beard" | "moustache" | "headwear",
   label: string,
   values: readonly string[],
 ): GalleryField {
@@ -147,7 +150,25 @@ export const headFields: readonly GalleryField[] = [
     "bun",
     "curly",
   ]),
-  style("beard", "Facial hair", ["none", "stubble", "goatee", "full", "moustache"]),
+  style("beard", "Beard", [
+    "none",
+    "stubble",
+    "goatee",
+    "boxed",
+    "full",
+    "pointed",
+    "chinstrap",
+    "moustache",
+  ]),
+  style("moustache", "Moustache", [
+    "auto",
+    "none",
+    "pencil",
+    "chevron",
+    "walrus",
+    "handlebar",
+    "horseshoe",
+  ]),
   colour("Hair", "hairColor", "Hair colour"),
   style("headwear", "Hat", ["none", "cap", "beanie", "fedora", "bucket"]),
   colour("Headwear", "headwearColor", "Hat colour"),
