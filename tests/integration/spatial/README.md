@@ -9,3 +9,13 @@ Run `npm exec -- vitest run tests/integration/spatial/access-survey.test.ts` fro
 [Independent overpass evidence](interchange-evidence.test.ts) installs both deck owners in one Havok scene, first from visible triangles and then from contacts. The translated and quarter-turned controls cast 1,560 support rays and sweep 48 slim probes on both levels. They check a measured underside and an independent crossing, not a turn, a ramp or vehicle dynamics. Moving one pier 125 mm into the envelope leaves the centreline clear; transferring a 125 mm pavement slice to the wrong owner leaves the physical union seamless. Both must fail the [static crossing check](../../../packages/generation/spatial/routes/overpass.ts). Run `npm exec vitest run tests/integration/spatial/interchange-evidence.test.ts`.
 
 [Incline and landing tests](ramp-travel.test.ts) put five separately owned [closed road solids](road-volumes.ts) in one Havok scene. They check each direction of a 96 m, 46.875‰ ascent, both flat approaches and all four handoffs in two survey frames. The [directed route proof](../../../packages/generation/spatial/routes/road-network.ts) must reject a missing collision shoulder and a short landing even though the visible route is intact. These are static contact and support checks, not a vehicle simulation. Run `npm exec vitest run tests/integration/spatial/ramp-travel.test.ts`.
+
+[Signed terrain bearings](frontier-bearing.test.ts) rotate three real dry
+road mouths around the survey rim and read the shifted ground owner from
+[generated blocks](../../../asset-packs/settlement/builders/site/frontier.ts).
+A level bed and two opposite 1:24 slopes have the same height at a pier
+centre. Only the level bed supports the 1 m shoe. The
+[excerpt](../../../asset-packs/settlement/transport/bearing-source.ts) must
+keep the original indexed triangles in each stream, and the pinned local
+topology may not silently move its supports. The test checks a physical
+proposal, not permission to join terminal roads or write a World.
