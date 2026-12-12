@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Signed street installation](site-avenue-installation.test.ts) links measured
+courses, named crossings, regional fields and signed street planning in either
+registration order. The chamber and branching passage variants add distinct
+locked stock. Each test opens an empty, exact World recipient without a
+request; it checks no combined solve, native passage or new player deployment.
+
 [Installed regional fields](site-strata.test.ts) binds the same live polygon through the typed coordinator, real worker transfers, geometry and cold journal. The tests isolate a direct point, a coarse mark, a forbidden roadway, conflicting shoulders, old catalogs and a wider but physically valid altered recipe.
 
 [Sampled field specificity](zone-fields.test.ts) compares a separate set-inclusion oracle on 192 arrangements at non-integral pitches. Concave, moved, equal and partly overlapping polygons exercise per-channel direct exceptions and deterministic conflict ownership. This checks projection, not an installed planner.
