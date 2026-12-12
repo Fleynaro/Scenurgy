@@ -128,3 +128,40 @@ it("retains the hand rig and joins each exposed fingertip to its own glove finge
     previous = triangles;
   }
 }, 15000);
+
+it("keeps the knee continuous and restores garment cuffs to each shoe opening", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human card");
+  const frame = {
+    top: "tee",
+    height: 1.49,
+    legLength: 0.02,
+    thighSize: 0.7,
+    calfSize: 0.76,
+    footSize: 0.95,
+  };
+  const shorts = await card.build({ ...frame, bottom: "shorts", shoes: "none", lod: "near" });
+  const knee = joint(shorts, "leftShin")[1],
+    ankle = joint(shorts, "leftFoot")[1];
+  const above = cut(shorts, "leftThigh", knee + 0.005);
+  const below = cut(shorts, "leftShin", knee - 0.005);
+  expect(Math.abs(above.width - below.width)).toBeLessThan(0.005);
+  const calf = cut(shorts, "leftShin", knee * 0.68 + ankle * 0.32);
+  expect(calf.width).toBeGreaterThan(below.width);
+  expect(calf.min).toBeGreaterThan(0);
+  let narrow = Infinity,
+    broad = 0;
+  for (const bottom of ["jeans", "slacks"]) {
+    const model = await card.build({ ...frame, bottom, shoes: "oxfords", lod: "mid" });
+    expect(model.rig?.joints).toEqual(shorts.rig?.joints);
+    const edge = seam(model, "leftTrouserLeg.hem");
+    const shoe = seam(model, "leftFoot.shoe");
+    // The full 24-sample ring shares skin weights across the ankle.
+    expect(Array.from(edge).filter((v) => shoe.has(v))).toHaveLength(24);
+    const ankleWidth = cut(model, "leftTrouserLeg", ankle + (knee - ankle) * 0.14).width;
+    if (bottom === "jeans") narrow = ankleWidth;
+    else broad = ankleWidth;
+  }
+  // A pressed leg hangs away from the ankle even on short shins.
+  expect(broad).toBeGreaterThan(narrow + 0.01);
+}, 15000);
