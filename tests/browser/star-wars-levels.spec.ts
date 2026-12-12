@@ -78,3 +78,49 @@ for (const { id, category, alternate } of models)
       expect(await capture(page, info, "theed-power-core-levels-join.png", "top")).not.toBe(scene);
     }
   });
+
+const nabooModels = [
+  { id: "theed-palace-hangar", category: "Levels" },
+  { id: "naboo-royal-starship", category: "Vehicles" },
+  { id: "naboo-n1-starfighter", category: "Vehicles" },
+] as const;
+
+for (const { id, category } of nabooModels)
+  test(`Naboo ${id}: opens from its own card and saves a real preview`, async ({ page }, info) => {
+    await page.addInitScript({
+      path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+    });
+    await page.goto("/models.html");
+    await page.getByLabel("Asset pack").selectOption("star-wars");
+    await page
+      .getByRole("group", { name: "Categories" })
+      .getByRole("button", { name: category, exact: true })
+      .click();
+    if (category === "Levels")
+      for (const component of ["vault-bay", "docking-alcove", "service-deck", "boarding-stair"])
+        await expect(
+          page.locator(`a[href="/models.html?model=star-wars%2Ftheed-${component}"]`),
+        ).toHaveCount(1);
+    const href = "/models.html?model=star-wars%2F" + id;
+    const card = page.locator(`a[href="${href}"]`);
+    await expect(card).toHaveCount(1);
+    await card.click();
+    await expect(page).toHaveURL((url) => url.pathname + url.search === href);
+    await resident(page);
+    const open = await capture(page, info, id + "-perspective.png", "perspective");
+    if (id === "theed-palace-hangar") {
+      const live = page.getByLabel("Live update");
+      if (await live.isChecked()) await live.uncheck();
+      await page.getByLabel("Close aircraft opening").check();
+      await expect(
+        page.getByRole("region", { name: "Model preview" }).getByRole("status"),
+      ).toHaveText("Draft not applied");
+      await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+      await resident(page);
+      await page.getByRole("button", { name: "Inspect", exact: true }).click();
+      await expect(
+        page.locator(".model-details dl > div").filter({ hasText: "Flight opening" }).locator("dd"),
+      ).toHaveText("Sealed");
+      expect(await capture(page, info, id + "-sealed.png", "back")).not.toBe(open);
+    }
+  });

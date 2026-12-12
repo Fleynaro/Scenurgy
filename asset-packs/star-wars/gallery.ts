@@ -1,4 +1,7 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { nabooHangarCards } from "./levels/naboo-hangar";
+import { nabooN1Gallery } from "./spacecraft/ships/naboo-n1-starfighter";
+import nabooRoyalStarship from "./spacecraft/ships/naboo-royal-starship/gallery";
 import { powerHallGallery } from "./levels/theed-power-core";
 import walkway from "./levels/walkway/gallery";
 import { consoleGallery } from "./props/console";
@@ -23,6 +26,9 @@ export default [
   munificent,
   imperial,
   powerHallGallery,
+  ...nabooHangarCards,
+  nabooRoyalStarship,
+  nabooN1Gallery,
   walkway,
   consoleGallery(starWarsManifest),
 ] satisfies readonly GalleryBuilder[];

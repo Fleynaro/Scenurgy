@@ -50,6 +50,7 @@ export {
   starWarsManifest1_5,
   starWarsManifest1_6,
   starWarsManifest1_7,
+  starWarsManifest1_8,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -192,3 +193,6 @@ export type { ImperialParameters } from "./spacecraft/ships/star-destroyer/param
 
 export { linkWalkway } from "./levels/walkway";
 export { linkConsole } from "./props/console";
+
+export { linkNabooRoyalStarship } from "./spacecraft/ships/naboo-royal-starship";
+export { linkNabooN1 } from "./spacecraft/ships/naboo-n1-starfighter";

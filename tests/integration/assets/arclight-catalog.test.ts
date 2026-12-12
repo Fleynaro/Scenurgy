@@ -150,7 +150,7 @@ it("discovers four cruiser designs and the named Invisible Hand within their set
 
 it("binds the Imperial class to the cruiser operation and rejects a Venator pin", async () => {
   const { catalog, registry } = await install(atlasManifest, starWarsManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.8.0");
+  expect(catalog.packPin("star-wars")?.version).toBe("1.9.0");
   expect(imperialDesign).toBe("star-wars:imperial-v1");
   expect(imperialProvider).toBe("star-wars:imperialCruiser");
   for (const name of ["Imperial Star Destroyer", "imperial-star-destroyer", imperialDesign]) {
@@ -350,7 +350,7 @@ it("discovers the LAAT/i design and opens its gunship operation in the Star Wars
 
 it("offers a repeatable Munificent class only for frigates in the Star Wars setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.8.0");
+  expect(catalog.packPin("star-wars")?.version).toBe("1.9.0");
   const type = "star-wars:Frigate";
   expect(catalog.resolve("frigate", "type", scope, "").id).toBe(type);
   expect(munificentDesign).toBe("star-wars:munificent-v1");

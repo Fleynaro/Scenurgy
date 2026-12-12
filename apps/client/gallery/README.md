@@ -98,3 +98,6 @@ Choose **Models → Star Wars** or open a card directly:
 - `/models.html?model=star-wars%2Fconsole`: [standalone console](../../../asset-packs/star-wars/props/console/README.md), separate from the hall and its corridor.
 
 These workbench previews use the real builders without opening or writing a World.
+
+- `/models.html?model=star-wars%2Ftheed-palace-hangar`: [Theed Palace hangar](../../../asset-packs/star-wars/levels/naboo-hangar/README.md), with an editable empty or occupied flight deck and compatible corridor.
+- `/models.html?model=star-wars%2Fnaboo-royal-starship` and `/models.html?model=star-wars%2Fnaboo-n1-starfighter`: the [Royal Starship](../../../asset-packs/star-wars/spacecraft/ships/naboo-royal-starship/README.md) and [N-1](../../../asset-packs/star-wars/spacecraft/ships/naboo-n1-starfighter/README.md) each have their own geometry and preset controls.

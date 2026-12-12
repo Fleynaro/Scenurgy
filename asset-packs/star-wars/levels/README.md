@@ -8,3 +8,7 @@ The hall's corridor fixture uses the normal Levels passage compiler and its nati
 
 - [Theed Palace Power Core](../../../apps/client/gallery/README.md#star-wars-architectural-modules)
 - Models links: `/models.html?model=star-wars%2Ftheed-power-core` and `/models.html?model=star-wars%2Fwalkway`
+
+## Theed Palace hangar
+
+The [Theed Palace hangar](naboo-hangar/README.md) uses a vault bay, docking alcove, service deck and boarding stair, all available as their own editable Models cards. The [Royal Starship](../spacecraft/ships/naboo-royal-starship/README.md) and the [N-1](../spacecraft/ships/naboo-n1-starfighter/README.md) are separate spacecraft providers. The architectural shell does not depend on a particular fleet preset. The pedestrian opening uses a native Levels adapter; the much larger flight aperture is an independent interface.

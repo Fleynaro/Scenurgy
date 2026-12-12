@@ -1,6 +1,9 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { nabooArchitectureSymbols } from "./levels/naboo-hangar/identity";
+import { nabooN1Symbols } from "./spacecraft/ships/naboo-n1-starfighter/identity";
+import { royalSymbols } from "./spacecraft/ships/naboo-royal-starship/identity";
 import { hallSymbols } from "./levels/theed-power-core/identity";
 import { walkwaySymbols } from "./levels/walkway/identity";
 import { consoleSymbols } from "./props/console/identity";
@@ -271,10 +274,22 @@ export const starWarsManifest1_7 = {
  * The complete power-hall preview composes those parts with the Levels
  * passage kernel; it is not a new World-generation provider.
  */
-export const starWarsManifest = {
+export const starWarsManifest1_8 = {
   ...starWarsManifest1_7,
   version: "1.8.0",
   symbols: [...starWarsManifest1_7.symbols, ...walkwaySymbols, ...consoleSymbols, ...hallSymbols],
+} as const;
+
+/** Add the canonical Theed docked fleet without changing any earlier installation. */
+export const starWarsManifest = {
+  ...starWarsManifest1_8,
+  version: "1.9.0",
+  symbols: [
+    ...starWarsManifest1_8.symbols,
+    ...royalSymbols,
+    ...nabooN1Symbols,
+    ...nabooArchitectureSymbols,
+  ],
 } as const;
 
 /** @param pin - Exact installation approved by the worker, including its manifest digest.
@@ -293,6 +308,16 @@ function operations1_6(pin: PackPin, pack: typeof Providers) {
   ];
 }
 
+/** Shared executable operations for the isolated Power Core and original fleet edition. */
+function operations1_8(pin: PackPin, pack: typeof Providers) {
+  return [
+    ...operations1_6(pin, pack),
+    pack.linkImperial(pin),
+    pack.linkWalkway(pin),
+    pack.linkConsole(pin),
+  ];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -300,15 +325,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [
-        ...operations1_6(pin, pack),
-        pack.linkImperial(pin),
-        pack.linkWalkway(pin),
-        pack.linkConsole(pin),
-      ];
+      return [...operations1_8(pin, pack), pack.linkNabooRoyalStarship(pin), pack.linkNabooN1(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_8,
+      link: async (pin) => operations1_8(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_7,
       link: async (pin) => {
