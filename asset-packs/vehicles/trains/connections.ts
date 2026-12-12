@@ -132,8 +132,39 @@ export function connections(t: Car, d: Member) {
       z * (1 - f) + f * far[2],
     ];
   }
+  // A narrow sliding lip seats inside the footplate edge. Its outboard
+  // edge must follow each fold independently, even on the outside bend.
+  const footHalf = half * 0.965;
   t.add(id + ".bridge", "Footplate", point(0.5, 0, 0), ["steel"], (m) => {
-    m.beam("steel", point(0, 0, -0.04), point(1, 0, -0.04), half * 1.93, 0.08);
+    // A square-ended beam would seat its centreline but leave a wedge
+    // of daylight at the inside corner of a bend. Cut both mouths in
+    // their own beam planes. The 3.5% side relief leaves the weather seal
+    // room to flex. The top is flush at both thresholds even when the
+    // next car has a different deck. Preserve the 80 mm vertical depth.
+    const w = footHalf;
+    const depth = -0.08;
+    for (const s of ends) {
+      const h = s === 1 ? 0 : depth;
+      m.face("steel", [0, s, 0], point(0, -w, h), point(0, w, h), point(1, w, h), point(1, -w, h));
+      const x = s * w;
+      m.face(
+        "steel",
+        [-rear * s, 0, 0],
+        point(0, x, depth),
+        point(1, x, depth),
+        point(1, x, 0),
+        point(0, x, 0),
+      );
+      const f = s === 1 ? 1 : 0;
+      m.face(
+        "steel",
+        [0, 0, rear * s],
+        point(f, -w, depth),
+        point(f, w, depth),
+        point(f, w, 0),
+        point(f, -w, 0),
+      );
+    }
   });
   if (form === "open") return;
   const height = form === "articulated" ? Math.min(d.height, 2.66) : 2.08;
@@ -148,7 +179,7 @@ export function connections(t: Car, d: Member) {
       const u = half - (i % 2) * depth,
         v = half - ((i + 1) % 2) * depth;
       const paint = i % 2 ? "black" : "rubber";
-      for (const x of ends)
+      for (const x of ends) {
         m.face(
           paint,
           [-rear * x, 0, 0],
@@ -157,6 +188,19 @@ export function connections(t: Car, d: Member) {
           point(hi, x * v, height),
           point(lo, x * u, height),
         );
+        // From below, a straight rectangular floor leaves triangular
+        // windows under the folds. Wrap the seal 45 mm under the sill,
+        // ending inside both the most compressed pleat and the floor.
+        const lip = x * (Math.min(footHalf, half - depth) - 0.012);
+        m.face(
+          "rubber",
+          [0, -1, 0],
+          point(lo, x * u, 0),
+          point(hi, x * v, 0),
+          point(hi, lip, -0.045),
+          point(lo, lip, -0.045),
+        );
+      }
       m.face(
         paint,
         [0, 1, 0],

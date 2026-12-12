@@ -1,3 +1,4 @@
+import { Pen, fabricate } from "@scenurgy/vehicles-pack/trains";
 import { expect, it } from "vitest";
 import { planTrain } from "@scenurgy/vehicles-pack/trains/formation";
 import { place } from "@scenurgy/vehicles-pack/trains/track";
@@ -63,4 +64,50 @@ it("derives steam tenders, centres cars and fits dense axle groups without cross
       },
     }),
   ).toThrow();
+});
+
+it("seats all four footplate corners on turning, reversed cars with unequal floors", () => {
+  // Test against each car's actual beam plane, independently of the
+  // connection frame. A beam between centres alone misses both corners.
+  for (const reverse of [true, false]) {
+    const [a, b] = planTrain({
+      alignment: reverse ? "right" : "left",
+      curveRadius: 65,
+      gangway: "bellows",
+      gangwayWidth: 1.4,
+      groups: [
+        {
+          cars: [
+            { kind: "coach", reverse, overrides: { length: 18, deck: 1.45 } },
+            { kind: "sleeper", reverse: !reverse, overrides: { length: 21, deck: 1.2 } },
+          ],
+        },
+      ],
+    });
+    if (!a || !b) throw Error("Missing join");
+    const name = a.id + (reverse ? ".front" : ".back") + ".bridge.";
+    for (const level of [0, 1, 2]) {
+      const points: number[][] = [];
+      for (const draw of new Pen(level).render(fabricate(a)) ?? []) {
+        for (const range of draw.surfaces) {
+          if (!range.slot.startsWith(name)) continue;
+          for (const idx of draw.indices.subarray(
+            range.firstIndex,
+            range.firstIndex + range.indexCount,
+          ))
+            points.push(Array.from(draw.positions.subarray(idx * 3, idx * 3 + 3)));
+        }
+      }
+      for (const car of [a, b])
+        for (const s of [-1, 1]) {
+          const [x, y, z] = place(car, [
+            s * 0.7 * 0.965,
+            car.deck,
+            ((reverse ? 1 : -1) * car.length) / 2,
+          ]);
+          const errors = points.map(([u = 0, v = 0, w = 0]) => Math.hypot(u - x, v - y, w - z));
+          expect(Math.min(...errors)).toBeLessThan(0.00001);
+        }
+    }
+  }
 });

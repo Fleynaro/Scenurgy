@@ -183,6 +183,42 @@ const painted = [...coaches, ...engines];
 const cabOrSaloon = painted.filter((k) => k !== "tender");
 const nonSteam = [{ kind: kinds.filter((k) => k !== "steam") }];
 const multiple = [...following, { heads: [2, 3, 4] }, { kind: ["steam"], tender: [true] }];
+// These predicates already refer to specific positions. In particular,
+// two passenger cars separated by a tank do not share a vestibule.
+// Empty slots are skipped just as they are when expanding the formation.
+const slots = ["kind", "groupA", "groupB", "groupC", "tail"] as const;
+const repeated = Array.from({ length: 15 }, (_, i) => i + 2);
+/** @returns An OR of adjacent, nonempty passenger pairs in the editor.
+ * The repeated block can join its last occupied slot back to its first.
+ * A single role can also occupy both sides when its own count exceeds one. */
+function enclosedPairs(): When {
+  const pairs: Record<string, readonly (string | number)[]>[] = [];
+  for (const [i, left] of slots.entries()) {
+    const count = ["heads", "countA", "countB", "countC"][i];
+    if (count) pairs.push({ [left]: coaches, [count]: i ? repeated : [2, 3, 4] });
+    for (const [j, right] of slots.entries()) {
+      // Ascending pairs are within one block. Descending and equal
+      // positions straddle the repeat seam, never the head or tail.
+      const wrap = i >= j;
+      if (wrap && (i === 0 || j === 0 || i === 4 || j === 4)) continue;
+      const pair: Record<string, readonly (string | number)[]> = {
+        [left]: coaches,
+        [right]: coaches,
+      };
+      if (wrap) pair.repeats = repeated;
+      for (const [k, slot] of slots.entries()) {
+        if (wrap ? k > 0 && k < 4 && (k > i || k < j) : k > i && k < j) pair[slot] = ["none"];
+      }
+      pairs.push(pair);
+    }
+  }
+  return pairs;
+}
+const automaticJoins = enclosedPairs().map((q) => ({ ...q, gangway: ["auto"] }));
+const bellows = [
+  ...automaticJoins,
+  ...multiple.map((q) => ({ ...q, gangway: ["bellows", "articulated"] })),
+];
 const conditions: Partial<Record<keyof TrainParameters, When>> = {
   ...powerVisible,
   ...passengerVisible,
@@ -211,9 +247,12 @@ const conditions: Partial<Record<keyof TrainParameters, When>> = {
   liftPods: [{ kind: ["maglev"] }],
   bufferRadius: [{ buffers: [true] }],
   gangway: multiple,
-  folds: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "articulated"] })),
-  gangwaySeal: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "articulated"] })),
-  gangwayWidth: following.map((q) => ({ ...q, gangway: ["auto", "bellows", "open"] })),
+  folds: bellows,
+  gangwaySeal: bellows,
+  gangwayWidth: [
+    ...automaticJoins,
+    ...multiple.map((q) => ({ ...q, gangway: ["bellows", "open"] })),
+  ],
   route: [{ kind: motor }],
   serial: [{ numbering: [true] }],
   temperature: [{ powered: [true] }],
@@ -245,10 +284,14 @@ function visible(name: keyof TrainParameters, group: string): When | undefined {
         ? engines
         : undefined;
   const clauses = conditions[name] ?? (fallback ? [{ kind: fallback }] : undefined);
+  // Expanding a predicate that already names positions would allow a
+  // dormant tender switch to act on a steam car inside a repeating block.
+  if (["tender", "gap", "gangway", "folds", "gangwaySeal", "gangwayWidth"].includes(name))
+    return clauses;
   return clauses?.flatMap((clause): When => {
     const { kind, ...rest } = clause;
-    if (!kind || name === "tender") return [clause];
-    const alternatives: When = ["kind", "groupA", "groupB", "groupC", "tail"].map((slot) => ({
+    if (!kind) return [clause];
+    const alternatives: When = slots.map((slot) => ({
       ...rest,
       [slot]: kind,
     }));

@@ -40,3 +40,15 @@ it("keeps mixed-service controls scoped to present roles, including implicit ten
   expect(shown("tankSkin", { kind: "maglev", tail: "tank" })).toBe(true);
   expect(shown("tankSkin", { kind: "emu", groupA: "baggage" })).toBe(false);
 });
+it("offers automatic gangway edits only for actually neighbouring passenger vehicles", () => {
+  expect(shown("folds", { kind: "coach", heads: 2 })).toBe(true);
+  expect(shown("gangwaySeal", { kind: "coach", groupA: "tank", tail: "sleeper" })).toBe(false);
+  expect(shown("gangwayWidth", { kind: "coach", groupC: "sleeper" })).toBe(true);
+  const mix = { kind: "diesel", groupA: "coach", groupB: "tank", groupC: "sleeper" };
+  expect(shown("folds", mix)).toBe(false);
+  expect(shown("folds", { ...mix, repeats: 2 })).toBe(true);
+  expect(shown("folds", { ...mix, gangway: "articulated" })).toBe(true);
+  expect(shown("gangwayWidth", { ...mix, gangway: "articulated" })).toBe(false);
+  expect(shown("folds", { kind: "diesel", groupA: "coach", countA: 2 })).toBe(true);
+  expect(shown("folds", { kind: "tank", heads: 2 })).toBe(false);
+});
