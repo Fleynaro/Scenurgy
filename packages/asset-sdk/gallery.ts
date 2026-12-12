@@ -1,3 +1,4 @@
+import type { EquipmentBody } from "./equipment/contract";
 import type { AssetRig, AssetSkin } from "./rig";
 import type { SurfaceRange } from "./geometry";
 
@@ -40,6 +41,12 @@ export interface GalleryPreset {
   readonly values: GalleryValues;
 }
 export interface GalleryBuilder {
+  /** Optional worker-local body adapter. Only advertise support in serialized metadata. */
+  readonly equipmentBody?: (values: GalleryValues) => EquipmentBody | Promise<EquipmentBody>;
+  /** Legacy appearance controls left dormant while composing external layers. */
+  readonly equipmentOmitFields?: readonly string[];
+  /** Optional installed selections offered by this body when entering the outfit editor. */
+  readonly equipmentDefaults?: readonly string[];
   /** Unique within a pack. Use lowercase letters, digits and hyphens. */
   readonly id: string;
   /** Former full pack/builder keys for reading bookmarks, favorites and settings.
@@ -84,6 +91,8 @@ export interface GalleryDetail {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Optional fully fitted body region. Enables exact lower-layer masking by an opaque outer shell. */
+  readonly fitRegion?: string;
   /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
   readonly participantTint?: boolean;
   /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;

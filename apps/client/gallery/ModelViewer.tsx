@@ -1,8 +1,10 @@
-import { lazy, Suspense, useRef, useState, useLayoutEffect, useEffect } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, useLayoutEffect, useEffect } from "react";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Icon } from "../ui/Icon";
-import type { Card } from "./catalog";
-import { checkedValues, packName, readSettings } from "./catalog";
+import { OutfitPanel } from "./OutfitPanel";
+import { initialLook, isGarment, readLook, sameLook, saveLook, type Look } from "./wardrobe";
+import type { Card, Catalog } from "./catalog";
+import { checkedValues, packName } from "./catalog";
 import { Details } from "./Details";
 import { ModelPrompt } from "./ModelPrompt";
 import type { Output } from "./jobs";
@@ -36,10 +38,10 @@ const defaultView: ViewOptions = {
   intensity: 1,
 };
 type Displayed = Extract<Output, { kind: "build" }> & {
-  values: GalleryValues;
+  look: Look;
   player: RigPlayer | undefined;
 };
-type Edit = { values: GalleryValues; before: GalleryValues[]; after: GalleryValues[] };
+type Edit = { look: Look; before: Look[]; after: Look[] };
 const titleCase = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
 function save(blob: Blob, name: string) {
   const link = document.createElement("a"),
@@ -56,31 +58,44 @@ function save(blob: Blob, name: string) {
  * @returns A retained Babylon stage. Parameter changes replace geometry, not the canvas.
  * Displayed values and draft values differ while editing, on errors and during generation. */
 export default function ModelViewer({
-  item,
+  item: entry,
+  catalog,
   motion,
   session,
   favorite,
   star,
 }: {
   readonly item: Card;
+  readonly catalog: Catalog;
   readonly motion: boolean;
   readonly session: GallerySession;
   readonly favorite: boolean;
   readonly star: () => void;
 }) {
-  const first = item.presets[0]?.values ?? {};
-  const [edit, setEdit] = useState<Edit>({ values: first, before: [], after: [] });
+  const cards = useMemo(
+    () => new Map(catalog.items.filter(isGarment).map((card) => [card.wearable.id, card])),
+    [catalog],
+  );
+  const [edit, setEdit] = useState<Edit>(() => ({
+    look: initialLook(catalog, entry),
+    before: [],
+    after: [],
+  }));
+  const { look } = edit;
+  const item = catalog.items.find((card) => card.key === look.key) ?? entry;
+  const [focus, select] = useState("");
+  const selected = look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
   const [inputRevision, markInput] = useState(0);
-  const [target, submit] = useState({ values: first });
-  const [auto, setAuto] = useState(!item.heavy);
+  const [target, submit] = useState(look);
+  const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
   const [displayed, display] = useState<Displayed>();
   const [options, configure] = useState(defaultView);
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
     [message, say] = useState("");
   const [index, highlight] = useState<number | null>(null);
-  const [tab, open] = useState<"parameters" | "animation" | "motion" | "details">(
-    motion ? "motion" : "parameters",
+  const [tab, open] = useState<"parameters" | "outfit" | "animation" | "motion" | "details">(
+    motion ? "motion" : entry.wearable ? "outfit" : "parameters",
   );
   const saved = useRef<{ draft: Draft; time: number } | null>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -94,49 +109,59 @@ export default function ModelViewer({
   const scroll = useRef<HTMLDivElement>(null);
   const lastEdit = useRef({ key: "", time: 0 });
   const original = useRef(true);
-  /** @param values - A complete worker request or displayed result.
-   * @returns Whether the current draft describes that exact appearance.
-   * Reverting a style selector creates a new record even when every scalar
-   * matches. Include hidden values so restoring a layer cannot lose its dye.
-   * The identity fast path avoids scanning a clean draft during playback. */
-  function matchesDraft(values: GalleryValues): boolean {
-    return (
-      values === edit.values || item.fields.every(({ key }) => values[key] === edit.values[key])
-    );
-  }
-  const pending = !matchesDraft(target.values);
-  const dirty = !displayed || !matchesDraft(displayed.values);
+  const pending = !sameLook(target, look);
+  const dirty = !displayed || !sameLook(displayed.look, look);
+  const worn = tab === "outfit" && selected ? cards.get(selected.provider) : undefined;
+  const editor = worn ?? item;
+  const controls = worn && selected ? selected.values : look.values;
+  const canDress = item.acceptsEquipment && cards.size > 0;
 
-  /** @param next - Complete values admitted by the shared gallery validator.
-   * @param regenerate - A submitted prompt explicitly requests geometry even in manual mode.
-   * Treat its batch as one undo step, independently of a nearby manual slider movement. */
-  function editChecked(next: GalleryValues, regenerate = false) {
-    const diff = item.fields.filter((f) => next[f.key] !== edit.values[f.key]);
-    if (regenerate) submit({ values: diff.length ? next : edit.values });
-    if (!diff.length) return;
-    const key = !regenerate && diff.length === 1 && diff[0]?.kind === "range" ? diff[0].key : "";
+  /** @param next - The complete recipe, never independent mutable body and garment drafts.
+   * @param regenerate - Explicit equip, remove and prompt actions build even in manual mode.
+   * @param key - Only coalesce consecutive drags on the very same builder and field. */
+  function changeLook(next: Look, regenerate: boolean, key = "") {
+    if (regenerate) submit({ ...next });
+    if (sameLook(next, look)) return;
     const now = performance.now();
     const merge = key && lastEdit.current.key === key && now - lastEdit.current.time < 450;
     lastEdit.current = { key, time: now };
     setEdit({
-      values: next,
-      before: merge ? edit.before : [...edit.before.slice(-39), edit.values],
+      look: next,
+      before: merge ? edit.before : [...edit.before.slice(-39), look],
       after: [],
     });
     fail("");
     say("");
   }
+  /** @param next - A complete body or piece parameter set. @param regenerate - Explicit request. */
+  function editChecked(next: GalleryValues, regenerate = false) {
+    const diff = editor.fields.filter((f) => next[f.key] !== controls[f.key]);
+    const key =
+      !regenerate && diff.length === 1 && diff[0]?.kind === "range"
+        ? editor.key + "/" + diff[0].key
+        : "";
+    changeLook(
+      worn
+        ? { ...look, outfit: look.outfit.map((p) => (p === selected ? { ...p, values: next } : p)) }
+        : { ...look, values: next },
+      regenerate,
+      key,
+    );
+  }
   function apply(values: GalleryValues) {
-    editChecked(checkedValues(item, values));
+    editChecked(checkedValues(editor, values));
   }
   function move(direction: "before" | "after") {
     const previous = edit[direction].at(-1);
     if (!previous) return;
     lastEdit.current.key = "";
+    if (tab === "outfit" || previous.key !== look.key) submit(previous);
+    fail("");
+    say("");
     setEdit({
-      values: previous,
-      before: direction === "before" ? edit.before.slice(0, -1) : [...edit.before, edit.values],
-      after: direction === "after" ? edit.after.slice(0, -1) : [...edit.after, edit.values],
+      look: previous,
+      before: direction === "before" ? edit.before.slice(0, -1) : [...edit.before, look],
+      after: direction === "after" ? edit.after.slice(0, -1) : [...edit.after, look],
     });
   }
   function choose(next: number | null) {
@@ -165,19 +190,19 @@ export default function ModelViewer({
     if (!auto || !pending) return;
     const timer = window.setTimeout(
       () => {
-        submit({ values: edit.values });
+        submit({ ...look });
       },
       item.heavy ? 480 : 180,
     );
     return () => {
       window.clearTimeout(timer);
     };
-  }, [pending, auto, edit.values, item.heavy]);
+  }, [pending, auto, look, item.heavy]);
   useEffect(() => {
     if (!engine.current) return;
     wait(true);
     fail("");
-    return session.request({ kind: "build", key: item.key, values: target.values }, (r) => {
+    return session.request({ kind: "build", ...target }, (r) => {
       wait(false);
       if (r.kind === "error") {
         fail(r.error);
@@ -193,12 +218,12 @@ export default function ModelViewer({
         original.current = false;
         highlight(null);
         configure((o) => (o.isolate ? { ...o, isolate: false } : o));
-        display({ ...r, values: target.values, player });
+        display({ ...r, look: target, player });
       } catch {
         fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [item.key, session, target]);
+  }, [session, target]);
   useEffect(() => {
     engine.current?.setOptions(options);
   }, [options]);
@@ -282,9 +307,9 @@ export default function ModelViewer({
     try {
       if (f.size > 65536) throw Error("Settings file exceeds 64 KiB.");
       const data: unknown = JSON.parse(await f.text());
-      const values = readSettings(item, data);
-      editChecked(values);
-      open("parameters");
+      const next = readLook(catalog, item, data);
+      changeLook(next, !!next.outfit.length || !!look.outfit.length || next.key !== look.key);
+      open(next.outfit.length ? "outfit" : "parameters");
       say("Settings loaded.");
     } catch (e) {
       say(e instanceof Error ? e.message : "Invalid settings.");
@@ -294,7 +319,9 @@ export default function ModelViewer({
     <main
       className={"model-viewer gallery" + (full ? " expanded" : "")}
       ref={root}
-      data-model={item.key}
+      data-model={entry.key}
+      data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
+      data-equipped={displayed?.look.outfit.map((p) => p.provider).join(" ")}
       data-motion={tab === "motion"}
       data-capture={capture}
     >
@@ -308,7 +335,7 @@ export default function ModelViewer({
         <button
           className="compact-btn"
           title="Favorite"
-          aria-label={"Favorite " + item.name}
+          aria-label={"Favorite " + entry.name}
           aria-pressed={favorite}
           onClick={star}
         >
@@ -440,7 +467,13 @@ export default function ModelViewer({
           </span>
         </section>
         <aside className="model-inspector" aria-label="Model inspector">
-          <div className={"inspector-tabs" + (displayed?.player ? " with-rig" : "")}>
+          <div
+            className={
+              "inspector-tabs" +
+              (displayed?.player ? " with-rig" : "") +
+              (canDress ? " with-outfit" : "")
+            }
+          >
             <button
               aria-pressed={tab === "parameters"}
               onClick={() => {
@@ -451,6 +484,18 @@ export default function ModelViewer({
               <Icon name="sliders" size={17} />
               Parameters
             </button>
+            {canDress && (
+              <button
+                aria-pressed={tab === "outfit"}
+                onClick={() => {
+                  choose(null);
+                  open("outfit");
+                  scroll.current?.scrollTo(0, 0);
+                }}
+              >
+                Outfit
+              </button>
+            )}
             {displayed?.player && (
               <button
                 aria-pressed={tab === "animation"}
@@ -467,6 +512,7 @@ export default function ModelViewer({
             {displayed?.player && (
               <button
                 aria-pressed={tab === "motion"}
+                disabled={displayed.look.key !== item.key}
                 onClick={() => {
                   choose(null);
                   open("motion");
@@ -489,64 +535,86 @@ export default function ModelViewer({
             </button>
           </div>
           <div className="inspector-scroll" ref={scroll}>
-            {tab === "motion" && displayed?.player && engine.current && dock.current && (
-              <Suspense fallback={<p>Loading animation providers…</p>}>
-                <MotionEditor
-                  player={displayed.player}
-                  viewer={engine.current}
-                  session={session}
-                  item={item}
-                  values={displayed.values}
-                  choose={(values) => {
-                    editChecked(values, true);
-                  }}
-                  saved={saved}
-                  capture={capture}
-                  dock={dock.current}
-                  save={save}
-                  parameters={() => {
-                    open("parameters");
-                    scroll.current?.scrollTo(0, 0);
-                  }}
-                />
-              </Suspense>
-            )}
+            {tab === "motion" &&
+              displayed?.player &&
+              displayed.look.key === item.key &&
+              engine.current &&
+              dock.current && (
+                <Suspense fallback={<p>Loading animation providers…</p>}>
+                  <MotionEditor
+                    player={displayed.player}
+                    viewer={engine.current}
+                    session={session}
+                    item={item}
+                    values={displayed.look.values}
+                    choose={(values) => {
+                      editChecked(values, true);
+                    }}
+                    saved={saved}
+                    capture={capture}
+                    dock={dock.current}
+                    save={save}
+                    parameters={() => {
+                      open("parameters");
+                      scroll.current?.scrollTo(0, 0);
+                    }}
+                  />
+                </Suspense>
+              )}
             {tab === "animation" && displayed?.player && (
               <RigInspector player={displayed.player} camera={camera} />
             )}
-            {tab === "parameters" && (
+            {tab === "outfit" && (
+              <OutfitPanel
+                catalog={catalog}
+                cards={cards}
+                look={look}
+                active={selected?.provider ?? ""}
+                select={select}
+                apply={(next) => {
+                  changeLook(next, true);
+                }}
+              />
+            )}
+            {(tab === "parameters" || tab === "outfit") && (
               <>
-                <ModelPrompt
-                  item={item}
-                  values={edit.values}
-                  inputRevision={inputRevision}
-                  session={session}
-                  generate={(values) => {
-                    editChecked(values, true);
-                  }}
-                />
-                <Parameters
-                  item={item}
-                  values={edit.values}
-                  apply={apply}
-                  onInput={() => {
-                    markInput((revision) => revision + 1);
-                  }}
-                />
+                {tab === "parameters" && (
+                  <ModelPrompt
+                    key={item.key}
+                    item={item}
+                    values={look.values}
+                    inputRevision={inputRevision}
+                    session={session}
+                    generate={(values) => {
+                      editChecked(values, true);
+                    }}
+                  />
+                )}
+                {tab === "parameters" && !!look.outfit.length && (
+                  <p className="outfit-notice">
+                    Editing the body under your outfit. Clear the outfit to restore built-in
+                    clothing controls.
+                  </p>
+                )}
+                {(tab === "parameters" || worn) && (
+                  <Parameters
+                    key={editor.key}
+                    item={editor}
+                    values={controls}
+                    omit={look.outfit.length ? editor.equipmentOmitFields : undefined}
+                    apply={apply}
+                    onInput={() => {
+                      markInput((revision) => revision + 1);
+                    }}
+                  />
+                )}
                 <div className="config-io">
                   <button
                     onClick={() => {
                       save(
-                        new Blob(
-                          [
-                            JSON.stringify(
-                              { version: 1, builder: item.key, values: edit.values },
-                              null,
-                              2,
-                            ),
-                          ],
-                          { type: "application/json" },
-                        ),
+                        new Blob([JSON.stringify(saveLook(look), null, 2)], {
+                          type: "application/json",
+                        }),
                         item.id + ".json",
                       );
                     }}
@@ -591,9 +659,10 @@ export default function ModelViewer({
               {error || message}
             </div>
           )}
-          {tab === "parameters" && (
+          {(tab === "parameters" || tab === "outfit") && (
             <div className="apply-model">
               <DraftTools
+                noControls={tab === "outfit" && !worn}
                 undo={
                   edit.before.length
                     ? () => {
@@ -609,10 +678,10 @@ export default function ModelViewer({
                     : undefined
                 }
                 randomize={() => {
-                  apply(variation(item));
+                  apply(variation(editor));
                 }}
                 reset={() => {
-                  apply(first);
+                  apply(editor.presets[0]?.values ?? {});
                 }}
               />
               <div>
@@ -630,7 +699,7 @@ export default function ModelViewer({
                   className="build-model"
                   disabled={busy && !pending}
                   onClick={() => {
-                    submit({ values: edit.values });
+                    submit({ ...look });
                   }}
                 >
                   {busy ? "Building…" : "Regenerate"}

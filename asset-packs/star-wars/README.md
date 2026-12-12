@@ -2,6 +2,8 @@
 
 [First-party asset packs](../README.md) · [Setting content](../../docs/adr/0002-setting-content-and-first-generator.md)
 
+[Polar patrol](patrol/README.md) adds independently fitted cosmetic pieces through the [wearable provider entry point](wearables.ts), separate from the ship catalog.
+
 Choose **Model library → Star Wars → Imperial Star Destroyer** or open `/models.html?model=star-wars%2Fstar-destroyer`. **Imperial fleet** starts with the 1,600 m hull and fully open hangar. Compare **Sealed hangar** from underneath, then turn to the stern and choose **Silent running** to see the unlit drives. The [three presets](star-destroyer/gallery.ts) share the same seed so the panel layout stays fixed. [Length, door travel, panel density and lighting](star-destroyer/parameters.ts)
 
 Within `star-wars:galaxy` the pack provides four capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship`, a repeatable `star-wars:Frigate` design and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](exterior.ts) · [Manifest and retained editions](worker-assets.ts)

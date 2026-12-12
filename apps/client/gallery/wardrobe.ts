@@ -1,0 +1,204 @@
+import { wearableConflict } from "@scenurgy/asset-sdk";
+import type { GalleryValues, WearableProvider } from "@scenurgy/asset-sdk";
+import { acceptsKey, checkedValues, readSettings } from "./catalog";
+import type { Card, Catalog } from "./catalog";
+
+/** Catalog names and field schemas can cross threads. Never transfer a provider's code. */
+export type Wearable = Pick<
+  WearableProvider,
+  | "id"
+  | "slots"
+  | "layer"
+  | "exclusiveSlots"
+  | "exclusiveGroups"
+  | "providerVersion"
+  | "parameterSchema"
+>;
+export type Garment = Card & { readonly wearable: Wearable };
+export interface Piece {
+  /** Pin the exact provider, not a display name or a filtered row index. */
+  readonly provider: string;
+  readonly providerVersion: string;
+  readonly parameterSchema: string;
+  /** The editor always uses all parameters, even when a control is currently hidden. */
+  readonly values: GalleryValues;
+}
+export interface Look {
+  /** Real builder key. A wearable deep link resolves to a body and one initial piece. */
+  readonly key: string;
+  readonly values: GalleryValues;
+  readonly outfit: readonly Piece[];
+}
+
+/** @param item - One installed preview. @returns Whether it is an editable wearable. */
+export function isGarment(item: Card): item is Garment {
+  return !!item.wearable;
+}
+
+/** @param card - Installed item. @returns A fresh occurrence using its first complete preset. */
+export function piece(card: Garment): Piece {
+  return {
+    provider: card.wearable.id,
+    providerVersion: card.wearable.providerVersion,
+    parameterSchema: card.wearable.parameterSchema,
+    values: card.presets[0]?.values ?? {},
+  };
+}
+
+/** @param catalog - Complete cloneable metadata.
+ * @param entry - Trusted initial card or worker thumbnail target.
+ * @returns The same real body and settings for a card's cover, spin and first live view. */
+export function initialLook(catalog: Catalog, entry: Card): Look {
+  const body = entry.wearable ? catalog.items.find((c) => c.acceptsEquipment) : entry;
+  if (!body) throw Error("Install a compatible character builder first.");
+  return {
+    key: body.key,
+    values: body.presets[0]?.values ?? {},
+    outfit: isGarment(entry)
+      ? fitting(
+          new Map(catalog.items.filter(isGarment).map((c) => [c.wearable.id, c])),
+          [],
+          [entry],
+          body.equipmentDefaults,
+        ).outfit
+      : [],
+  };
+}
+
+/** @param a - Pinned selection. @param b - Proposed additional item.
+ * @returns Whether the explicit equip action must replace an occupied channel.
+ * Physical fit is still checked independently by the composer on the worker. */
+export function occupied(a: Wearable, b: Wearable): boolean {
+  return (
+    a.id === b.id ||
+    wearableConflict(a, b) !== undefined ||
+    a.exclusiveGroups.some((group) => b.exclusiveGroups.includes(group))
+  );
+}
+
+/** @param cards - Current installation indexed by exact provider key.
+ * @param current - Existing draft; never mutated.
+ * @param additions - One item or a prechecked set. Keep custom colours of existing members.
+ * @param defaults - Optional, visible body-supplied layers only on the first equip.
+ * @returns Replacement names for confirmation and an atomic new outfit, preserving other layers. */
+export function fitting(
+  cards: ReadonlyMap<string, Garment>,
+  current: readonly Piece[],
+  additions: readonly Garment[],
+  defaults: readonly string[] = [],
+) {
+  const removed: string[] = [];
+  // Never resurrect an explicitly removed starter item while editing a populated outfit.
+  const starter =
+    current.length || !additions.length
+      ? []
+      : defaults.flatMap((id) => {
+          const card = cards.get(id);
+          if (!card) throw Error("Starter item unavailable: " + id);
+          return additions.some((a) => occupied(a.wearable, card.wearable)) ? [] : [piece(card)];
+        });
+  const keep = [...starter, ...current].filter(({ provider }) => {
+    const before = cards.get(provider);
+    if (!before) throw Error("Wearable unavailable: " + provider);
+    if (
+      additions.some((a) => a.wearable.id !== provider && occupied(a.wearable, before.wearable))
+    ) {
+      removed.push(before.name);
+      return false;
+    }
+    return true;
+  });
+  return {
+    removed,
+    outfit: [
+      ...keep,
+      ...additions.filter((a) => !keep.some((p) => p.provider === a.wearable.id)).map(piece),
+    ],
+  };
+}
+
+/** @param a - Last explicitly submitted or rendered recipe. @param b - Current draft.
+ * @returns True even after returning a selector or slider to its original value.
+ * No serialization in the render loop; unedited items share references across history. */
+export function sameLook(a: Look, b: Look): boolean {
+  const same = (x: GalleryValues, y: GalleryValues) =>
+    x === y || Object.keys(x).every((key) => x[key] === y[key]);
+  return (
+    a === b ||
+    (a.key === b.key &&
+      same(a.values, b.values) &&
+      (a.outfit === b.outfit ||
+        (a.outfit.length === b.outfit.length &&
+          a.outfit.every((p, i) => {
+            const other = b.outfit[i];
+            return other?.provider === p.provider && same(p.values, other.values);
+          }))))
+  );
+}
+
+/** @param look - Complete local recipe. @returns The original envelope for standalone models,
+ * a versioned composition for a dressed body. Never persist mesh buffers or code. */
+export function saveLook(look: Look) {
+  return {
+    builder: look.key,
+    values: look.values,
+    ...(look.outfit.length ? { version: 2, outfit: look.outfit } : { version: 1 }),
+  };
+}
+
+/** @param catalog - Local installation only. @param item - Current real body or ordinary model.
+ * @param data - Parsed settings. @returns A complete history entry, never a partial import.
+ * Accept a different body only within the equipment workbench. Never silently drop missing clothes. */
+export function readLook(catalog: Catalog, item: Card, data: unknown): Look {
+  if (!item.acceptsEquipment || !data || typeof data !== "object" || !("builder" in data)) {
+    return { key: item.key, values: readSettings(item, data), outfit: [] };
+  }
+  const body = catalog.items.find((c) => c.acceptsEquipment && acceptsKey(c, data.builder));
+  if (!body) throw Error("Character builder is not installed.");
+  if (!("version" in data) || data.version !== 2)
+    return { key: body.key, values: readSettings(body, data), outfit: [] };
+  const pieces = catalog.items.filter(isGarment);
+  if (
+    !("values" in data) ||
+    !("outfit" in data) ||
+    Object.keys(data).length !== 4 ||
+    !Array.isArray(data.outfit) ||
+    !data.outfit.length ||
+    data.outfit.length > pieces.length
+  )
+    throw Error("Invalid outfit settings.");
+  const selected: Garment[] = [];
+  const outfit = data.outfit.map((p: unknown) => {
+    if (
+      !p ||
+      typeof p !== "object" ||
+      !("provider" in p) ||
+      !("values" in p) ||
+      !("providerVersion" in p) ||
+      !("parameterSchema" in p) ||
+      Object.keys(p).length !== 4
+    )
+      throw Error("Invalid wearable settings.");
+    const card = pieces.find((c) => c.wearable.id === p.provider);
+    if (!card) throw Error("A wearable in this outfit is not installed.");
+    if (
+      p.providerVersion !== card.wearable.providerVersion ||
+      p.parameterSchema !== card.wearable.parameterSchema
+    )
+      throw Error("This outfit requires a different edition of " + card.name);
+    if (selected.some((c) => occupied(c.wearable, card.wearable)))
+      throw Error("Conflicting outfit slots.");
+    selected.push(card);
+    return {
+      provider: card.wearable.id,
+      providerVersion: card.wearable.providerVersion,
+      parameterSchema: card.wearable.parameterSchema,
+      values: checkedValues(card, p.values),
+    };
+  });
+  return {
+    key: body.key,
+    values: readSettings(body, { version: 1, builder: body.key, values: data.values }),
+    outfit,
+  };
+}

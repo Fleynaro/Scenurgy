@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
+
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
 
 [Species mixing](species.spec.ts) loads the [36 portraits](../../asset-packs/characters/species/portraits.jpg), edits two weights, changes to a suit with gloves, then verifies the walk phase and smile on a far mesh and checks the narrow viewport. Run `npm run test:browser -- species.spec.ts`. Inspect `species-picker.png` and `hybrid-smile.png` for both module delivery paths.

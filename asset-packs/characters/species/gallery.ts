@@ -1,3 +1,4 @@
+import { equipmentDefaults, equipmentOmitFields } from "../equipment/controls";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import type { Human } from "../human/parameters";
 import { mixFields, speciesDefaults, type Species } from "./parameters";
@@ -200,6 +201,13 @@ function example(name: string, description: string, patch: Partial<Species>): Ga
 export function speciesCard(humanFields: readonly GalleryField[]): GalleryBuilder {
   return {
     id: "species",
+    equipmentOmitFields,
+    equipmentDefaults,
+    /** @param values - Character draft. @returns A lazily built neutral body
+     * for independent equipment, without changing standalone presets. */
+    async equipmentBody(values) {
+      return (await import("../equipment")).buildEquipmentBody("species", values);
+    },
     name: "Alien & fantasy species",
     category: "Characters",
     heavy: true,

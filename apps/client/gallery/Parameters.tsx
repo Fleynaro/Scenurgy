@@ -134,7 +134,9 @@ export function Parameters({
   values,
   apply,
   onInput,
+  omit,
 }: {
+  readonly omit?: readonly string[] | undefined;
   readonly item: Card;
   readonly values: GalleryValues;
   readonly apply: (values: GalleryValues) => void;
@@ -151,13 +153,14 @@ export function Parameters({
   // preset or undo can remove the entire selected group in a single update.
   const active = item.fields.filter(
     (f) =>
-      !f.visibleWhen ||
-      f.visibleWhen.some((clause) =>
-        Object.entries(clause).every(([key, allowed]) => {
-          const value = values[key];
-          return value !== undefined && allowed.includes(value);
-        }),
-      ),
+      !omit?.includes(f.key) &&
+      (!f.visibleWhen ||
+        f.visibleWhen.some((clause) =>
+          Object.entries(clause).every(([key, allowed]) => {
+            const value = values[key];
+            return value !== undefined && allowed.includes(value);
+          }),
+        )),
   );
   const groups = Array.from(new Set(active.flatMap((f) => (f.group ? [f.group] : []))));
   const selected = groups.length >= 6 && groups.includes(group) ? group : "";
@@ -321,7 +324,9 @@ export function DraftTools({
   redo,
   reset,
   randomize,
+  noControls,
 }: {
+  readonly noControls?: boolean;
   readonly undo: (() => void) | undefined;
   readonly redo: (() => void) | undefined;
   readonly reset: () => void;
@@ -335,8 +340,10 @@ export function DraftTools({
       <button title="Redo" aria-label="Redo" disabled={!redo} onClick={redo}>
         <Icon name="redo" size={16} />
       </button>
-      <button onClick={reset}>Reset</button>
-      <button onClick={randomize}>
+      <button disabled={noControls} onClick={reset}>
+        Reset
+      </button>
+      <button disabled={noControls} onClick={randomize}>
         <Icon name="seed" size={16} />
         Randomize
       </button>
