@@ -1,6 +1,12 @@
 import { expect } from "vitest";
 import { canonicalJson, decodeStrictJson, type WorldSeed } from "@scenurgy/contracts";
-import type { Cell, SitePlan, SiteRequest, SiteSketch } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SitePlan,
+  SiteRequest,
+  SiteResult,
+  SiteSketch,
+} from "@scenurgy/settlement-pack";
 import {
   installSiteProviders,
   siteGeneration,
@@ -80,15 +86,22 @@ export type Inspect = (
   walk: (path: Cell[], channel: Cell) => Promise<number>,
   evidence: { initial: SitePlan; detail: unknown },
 ) => Promise<void>;
+/** A post-admission refusal must reach an actual planning worker. Do not
+ * confuse this with an intent rejected before a single packet is sent. */
+export interface WorkerRejection {
+  readonly reason: "RejectedAssignment" | "SearchExhausted";
+  readonly inspect: (request: SiteRequest, detail: string) => void;
+}
 /** @param sketch - Exact marked field. @param seed - Unchanged across each matched control.
- * @param text - Local scripted prompt. @param check - Cold physical test or expected refusal.
+ * @param text - Local scripted prompt. @param expected - Cold physical test or an exact refusal stage.
  * @param fault - Deliberately omit the grant or return a different job, never a scripted success.
  * @returns All ordinary assignment attempts, never a fabricated World recipe. */
 export async function mixedSurvey(
   sketch: SiteSketch,
   seed: WorldSeed,
   text: string,
-  check:
+  expected:
+    | WorkerRejection
     | Inspect
     | "SearchExhausted"
     | "RejectedAssignment"
@@ -97,6 +110,8 @@ export async function mixedSurvey(
     | "Cancelled",
   fault?: "missing" | "foreign",
 ) {
+  const check = typeof expected === "object" ? expected.reason : expected;
+  const observations: { request: SiteRequest; result: SiteResult }[] = [];
   const { kit, manual, root } = await review(sketch, seed, text);
   const journal = new WorldJournal(root),
     before = journal.snapshot();
@@ -134,6 +149,7 @@ export async function mixedSurvey(
             async (r, s, o) => {
               const result = await planSite(worker.pool, r, log, trace, s, o, root.catalog);
               if (result.kind === "Witness") plans.push(result.plan);
+              if (typeof expected === "object") observations.push({ request: r, result });
               return result;
             },
             {
@@ -180,7 +196,18 @@ export async function mixedSurvey(
               expect(debits).toEqual([]);
               expect(challenges.size).toBe(0);
             }
-            if (check === "RejectedAssignment") expect(worker.sent).toHaveLength(0);
+            if (typeof expected === "object") {
+              // Assert outside the scheduler: an assertion thrown in a
+              // worker callback must never count as the expected refusal.
+              expect(observations.length).toBeGreaterThan(0);
+              expect(worker.sent).toHaveLength(observations.length);
+              expect(plans).toHaveLength(0);
+              for (const { request, result } of observations) {
+                if (result.kind !== "Unresolved") throw Error("Unexpected worker witness");
+                expect(result.reason).toBe(expected.reason);
+                expected.inspect(request, result.detail);
+              }
+            } else if (check === "RejectedAssignment") expect(worker.sent).toHaveLength(0);
           } else {
             const result = await pending;
             if (result.kind !== "Committed") throw Error(canonicalJson(result));

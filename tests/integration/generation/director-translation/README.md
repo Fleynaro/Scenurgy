@@ -76,3 +76,30 @@ Sample byte measurements for this exact deployment (full / without the single us
 | Scoped follow-up                            |  24,203 / 23,537 |        17,501 / 16,835 |          19,075 / 18,409 |
 
 The original automatic envelope exceeded the earlier 10,000-byte short-prompt sample target. [The form-table regression](broad-forms.test.ts) keeps that short sample unchanged and checks the complete, losslessly compressed long request against the same target. This is not a guarantee for arbitrary descriptions. Neither envelope is a token count or a complete provider HTTP request. The raw relay has a different 65,536-byte limit.
+
+### A shared crossing is not a pair of named decks
+
+[Two fixed surveys](deck-options.ts) keep the well, bench, service approaches and
+channel alignment unchanged. In one, a bridge could cross at Z = 3 or 11; in
+the transposed case, at X = 2 or 9. Neither map supplies a positive road or bridge mark.
+
+[The comparison](deck-options.test.ts) uses the same private grant as the mixed
+survey above. It reads the admitted operations before relying on a generated
+route. Each named control requires a single deck in one narrow band. The
+river-only command instead has one shared crossing and **no** deck names.
+Both sites must support each band independently. Closing either station to
+roads must leave the other usable by the shared request. After cold restoration
+the test removes all wet roads from a disposable graph to rule out a dry
+bypass. It then walks both banks and the actual deck in both directions, with
+two downward surface checks per trip. It does not pin the choice
+when both bands are open.
+
+The six negative cases inspect the outgoing survey and the returning worker
+result, not just a rejection in the form. Barring a named deck leaves another
+physically usable station outside its permitted band: the worker reports
+`SearchExhausted` and must not substitute that station. Barring both for a
+shared crossing cuts the road graph and gives `RejectedAssignment`. Both must
+leave the original journal untouched. These results concern these particular
+cuts; a search failure alone does not prove an impossible brief.
+
+Run `npm exec vitest run -- deck-options mixed-survey --maxWorkers=1 --minWorkers=1`.
