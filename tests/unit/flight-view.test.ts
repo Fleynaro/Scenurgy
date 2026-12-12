@@ -203,6 +203,7 @@ it("isolates physical keys, preserves alias holds and bounds elapsed time after 
   });
   const session = flight.enter(() => {}),
     origin = original.position.asArray();
+  expect(flight.hasInput).toBe(false);
   expect(element.key("keydown", "KeyW", true)).toBe(true);
   frame();
   expect(session.position()).toEqual(origin);
@@ -218,8 +219,10 @@ it("isolates physical keys, preserves alias holds and bounds elapsed time after 
   session.reset();
   element.key("keydown", "KeyQ");
   element.key("keyup", "KeyQ");
+  expect(flight.hasInput).toBe(true);
   time.mockReturnValue(10000);
   frame();
+  expect(flight.hasInput).toBe(false);
   frame();
   expect(session.position()[1]).toBeCloseTo(-0.7);
   element.key("keydown", "KeyC");
@@ -228,10 +231,12 @@ it("isolates physical keys, preserves alias holds and bounds elapsed time after 
   frame();
   expect(session.position()[1]).toBeCloseTo(-0.7);
   session.hold("up", true);
+  expect(flight.hasInput).toBe(true);
   element.dispatchEvent(new Event("blur"));
   frame();
   expect(session.position()[1]).toBeCloseTo(-0.7);
   session.exit();
+  expect(flight.hasInput).toBe(false);
   expect(element.key("keydown", "Space")).toBe(true);
 });
 

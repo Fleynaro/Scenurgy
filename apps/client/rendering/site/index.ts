@@ -153,7 +153,7 @@ export async function openSiteView(
   signal?.throwIfAborted();
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
   let walk: ReturnType<typeof mountSiteTraversal> | undefined;
-  let flight: FlightView<PlayerInspection> | undefined;
+  let flight: ReturnType<typeof createFlightView<PlayerInspection>> | undefined;
   let scene: Scene | undefined,
     observer: ResizeObserver | undefined,
     disposed = false,
@@ -374,11 +374,19 @@ export async function openSiteView(
     }
     signal?.throwIfAborted();
     world.render();
+    let submitted = performance.now();
     engine.runRenderLoop(() => {
       // The initial signed neighbourhood deliberately holds its entry pose. Keep the
       // preserved frame instead of paying for identical shadows while the worker and
-      // native validator prepare it. Later travel always renders the prior active set.
-      if (!disposed && !extension?.preparing && shouldPresent(canvas)) world.render();
+      // native validator prepare it. Later motion always renders the prior complete
+      // set. While stopped, avoid starving transfer callbacks with redundant draws
+      // on a saturated GPU. A key press, touch tap, drag or handoff bypasses this
+      // idle throttle immediately; weather still gets a periodic refresh.
+      if (disposed || extension?.preparing || !shouldPresent(canvas)) return;
+      const now = performance.now();
+      if (extension?.staging && !flight?.hasInput && now - submitted < 750) return;
+      submitted = now;
+      world.render();
     });
     if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
     if (options.frontier && options.plan && options.stock) {

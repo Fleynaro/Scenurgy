@@ -35,6 +35,7 @@ export function bindFlightInput(
   const pad = new Set<FlightAction>();
   const taps = new Set<FlightAction>();
   const actions = new Set<FlightAction>();
+  let pointerChange = false;
   let pointer:
     | { id: number; startX: number; startY: number; x: number; y: number; dragged: boolean }
     | undefined;
@@ -54,6 +55,7 @@ export function bindFlightInput(
 
   /** Focus loss drops pending taps as well as held keys so resuming cannot jump the camera. */
   function clear(): void {
+    pointerChange = false;
     keys.clear();
     pad.clear();
     taps.clear();
@@ -112,6 +114,7 @@ export function bindFlightInput(
       )
         return;
       pointer.dragged = true;
+      pointerChange = true;
       look(event.clientX - pointer.x, event.clientY - pointer.y);
       pointer.x = event.clientX;
       pointer.y = event.clientY;
@@ -127,6 +130,7 @@ export function bindFlightInput(
         !pointer.dragged &&
         Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 5;
       releasePointer();
+      pointerChange = true;
       if (tap) pick(event.clientX, event.clientY);
     },
     capture,
@@ -147,6 +151,11 @@ export function bindFlightInput(
   document.addEventListener("visibilitychange", clear, { signal: lifetime.signal });
   canvas.focus({ preventScroll: true });
   return {
+    // Reading this flag must not consume a completed tap. A busy renderer can
+    // skip idle repaints while still reacting on the next tick to every input.
+    get pending() {
+      return pointerChange || keys.size > 0 || pad.size > 0 || taps.size > 0;
+    },
     /** @param action - Movement pad action. @param down - True on press, false on release. */
     hold(action: FlightAction, down: boolean): void {
       if (down && !pad.has(action)) {
@@ -156,6 +165,7 @@ export function bindFlightInput(
     },
     /** @returns Current actions, valid until the next paint. A short completed tap survives one frame. */
     sample(): ReadonlySet<FlightAction> {
+      pointerChange = false;
       actions.clear();
       for (const action of keys.values()) actions.add(action);
       for (const action of pad) actions.add(action);

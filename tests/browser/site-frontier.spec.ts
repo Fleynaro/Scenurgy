@@ -80,10 +80,21 @@ test("Composer continues a required road and named river, then cold-reopens the 
   await expect(status).toHaveAttribute("data-frontier-signature", /^[a-f0-9]{64}$/);
   await page.screenshot({ path: info.outputPath("site-extension.png") });
   const start = Number(await status.getAttribute("data-frontier-x"));
+  // Turn west, stay above the committed bank, then sight the signed river
+  // and its companion road. Both angular changes use the public pointer gesture.
+  const look = async (dx: number, dy: number) => {
+    const v = await page.locator("#viewport").boundingBox();
+    if (!v) throw Error("Inactive flight viewport");
+    const x = v.x + v.width / 2,
+      y = v.y + v.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 3 });
+    await page.mouse.up();
+  };
+  await look(-145, -122);
   await page.keyboard.down("Shift");
-  await page.keyboard.down("a");
   await page.keyboard.down("w");
-
   try {
     // Aim for a physical waypoint rather than holding the key while the worker
     // proves coverage. Otherwise a faster machine would miss the authored seam.
@@ -97,14 +108,13 @@ test("Composer continues a required road and named river, then cold-reopens the 
       )
       .toBeLessThan(-18);
   } finally {
-    await page.keyboard.up("a");
     await page.keyboard.up("w");
-
     await page.keyboard.up("Shift");
   }
   await expect(g).toHaveAttribute("data-expansion", "streaming", { timeout: 60000 });
   expect(Number(await status.getAttribute("data-frontier-x"))).toBeLessThan(start - 1);
   await expect(status).toHaveAttribute("data-frontier-signature", /^[a-f0-9]{64}$/);
+  await look(210, 143);
   await page.screenshot({ path: info.outputPath("site-extension-next.png") });
   const attributes = await status.evaluate((n) => Object.fromEntries(Object.entries(n.dataset)));
   const position = await page.locator("[data-position]").getAttribute("data-position");

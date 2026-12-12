@@ -82,10 +82,13 @@ function pauseNativeInputs(camera: { readonly inputs?: Camera["inputs"] }): () =
  * simulation and World writes remain with the renderer and its host.
  * @param options - Measured scale, attached viewport and projection-specific picking callbacks.
  * @returns Reusable capability with one active camera and at most one highlight. */
-export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
+export function createFlightView<T>(
+  options: FlightOptions<T>,
+): FlightView<T> & { readonly hasInput: boolean } {
   const { scene, canvas, span } = options;
   if (!Number.isFinite(span) || span <= 0) throw new RangeError("Invalid flight extent");
   let current: FlightSession | undefined;
+  let controls: ReturnType<typeof bindFlightInput> | undefined;
   let disposed = false;
   const sceneEnd = scene.onDisposeObservable.addOnce(() => {
     disposed = true;
@@ -218,6 +221,7 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
         );
       },
     );
+    controls = input;
     const engine = scene.getEngine();
     const velocity = Vector3.Zero();
     let range: FlightRange | undefined;
@@ -319,6 +323,7 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
           () => {
             exited = true;
             current = undefined;
+            controls = undefined;
             stop(true);
             input.dispose();
             scene.onBeforeRenderObservable.remove(update);
@@ -342,6 +347,9 @@ export function createFlightView<T>(options: FlightOptions<T>): FlightView<T> {
     return current;
   }
   return {
+    get hasInput() {
+      return controls?.pending ?? false;
+    },
     get active() {
       return current !== undefined;
     },

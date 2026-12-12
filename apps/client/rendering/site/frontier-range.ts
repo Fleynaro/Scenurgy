@@ -222,7 +222,8 @@ export async function openFrontier(host: DisplayHost) {
   let saved = validated(host.saved);
   let origin: Cell | undefined;
   let session = 0;
-  let preparing = false;
+  let preparing = false,
+    staging = false;
   function expand(entry: FlightEye): FlightRange {
     const version = ++session;
     preparing = true;
@@ -246,7 +247,7 @@ export async function openFrontier(host: DisplayHost) {
     native.useRightHandedSystem = true;
     const prior = status.dataset.collisionReady;
     const report = (reason: string, detail: string) => {
-      preparing = false;
+      preparing = staging = false;
       problem = detail;
       status.dataset.frontierRefusal = reason;
       status.dataset.frontierDetail = detail;
@@ -258,9 +259,11 @@ export async function openFrontier(host: DisplayHost) {
         ticket = ++request;
       if (same(visible, target)) {
         stream.retire();
+        staging = false;
         status.dataset.frontierStage = "active";
         return;
       }
+      staging = true;
       Object.assign(status.dataset, {
         frontierStage: "window",
         frontierTarget: [target.x, target.z].join(","),
@@ -355,7 +358,7 @@ export async function openFrontier(host: DisplayHost) {
           show(centre, tiles) {
             const checked = contacts.ready;
             if (!checked) throw Error("Lost verified regional contact");
-            preparing = false;
+            preparing = staging = false;
             status.dataset.frontierStage = "active";
             origin = checked.origin;
             visible = centre;
@@ -442,7 +445,7 @@ export async function openFrontier(host: DisplayHost) {
             yaw: Math.atan2(Math.sin(bookmark.yaw), Math.cos(bookmark.yaw)),
             pitch: bookmark.pitch,
           });
-        preparing = false;
+        preparing = staging = false;
         life.abort();
         ++request;
         physical?.dispose();
@@ -472,6 +475,9 @@ export async function openFrontier(host: DisplayHost) {
     viewpoint: () => saved,
     get origin() {
       return origin ?? noOrigin;
+    },
+    get staging() {
+      return staging;
     },
     get preparing() {
       return preparing;
