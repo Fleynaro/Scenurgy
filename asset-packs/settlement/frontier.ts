@@ -14,3 +14,8 @@ export {
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";
+export {
+  planDistrictNetwork,
+  verifyDistrictNetwork,
+  type DistrictNetwork,
+} from "./site/regions/avenues";

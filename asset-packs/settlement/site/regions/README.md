@@ -153,3 +153,49 @@ not the legal zoning of a flush object. Readiness does not imply an open
 door, a navigable interior or a new simulation actor. [Worker and Havok
 tests](../../../../tests/integration/settlement/site-regional-packet.test.ts)
 exercise independent replay on disjoint near and distant windows.
+
+## Optional transverse street planning
+
+The [network planner](avenues.ts) accepts the same signed service, count and
+storey constraints as the ordinary planner. It adds no coordinates to the
+author input. An independent host must grant `network: avenueVersion` **in
+addition to** the original placement grant. This is a pure, dry, single-level
+planning API. A planner result does not itself authorize publication, motion,
+new bridges or new native support.
+
+The decision to add a street is intentionally conservative. For every original
+dry frontage we count even _impossible_ foundation centres one to three
+stations away, using the maximum permitted odd depth and one plot per detail
+block. The number of distinct candidate blocks is an upper bound on the old
+capacity. Only a hard minimum **above** that bound permits construction. A
+normal feasible allocation retains its existing search and IDs. An unresolved
+style or stock choice alone does not authorize a road.
+
+[Search](avenue-search.ts) scans only that signed area. It picks candidate
+sites away from the existing lane, with a margin for construction, then runs
+two shortest-path waves on the permitted dry graph. The second wave avoids
+the first arm and its incident edges, except at their common root. It must
+reach a different junction on the original road. Thus a loop can enter a
+second signed axis, bend around a reservation and return without modifying
+any original road or river station. Gaps between regions receive no new
+reservations. The search is bounded and intentionally incomplete: one new
+street, at most 256 stations including both junctions, at most eight route
+proposals and 360,000 chart/search work units. The existing independent
+parcel, footprint and surface budgets still apply to each proposal.
+
+[Readback](avenue-reading.ts) checks a continuous segment of the original
+route between the junctions. Each new station must have precisely two road
+neighbours. The eight incident soil samples and each new centre must all be
+dry, outside the original halo, inside the same licensed area, free of vetoes
+and within the smaller of 3 m or 0.8 pitch of the old road grade. Only the
+road is graded; adjacent shoulder cover is cleared. All receivers are
+remeasured and at least one must face the new `avenue:<zone>`. The test
+builds from the original boundary again rather than accepting the new road
+as evidence of its own need.
+
+Run `npm exec -- vitest run tests/integration/settlement/site-avenue.test.ts`.
+The [controls](../../../../tests/integration/settlement/site-avenue.test.ts)
+cover both signs and bearings, a remote grant with a million-station gap,
+a real through-river on each side of the dry road, changed exclusion and
+alternate route, missing arms and owner/depth tampering. The ordinary
+provider set does not opt into this licence.

@@ -6,6 +6,8 @@ import type { SiteFrontier } from "../frontier";
 /** Increment the additive regional edition when placement, budgets or readback
  * semantics change. Historical closed surveys do not acquire a new default. */
 export const regionalVersion = "site:regional/v1";
+/** The original placement licence alone never authorizes new signed streets. */
+export const avenueVersion = "site:avenue/v1";
 /** Physical authoring grant, independent of free-flight addressing. */
 export const regionalLimitM = 2 ** 24;
 
@@ -18,6 +20,8 @@ export interface StationBox {
 
 /** The host, not the submitted zoning data, provides this independent envelope. */
 export interface RegionalGrant extends StationBox {
+  /** Separate permission for dry, two-ended streets inside a requested zone. */
+  readonly network?: typeof avenueVersion;
   /** Pinned semantic installation, independently linked on host and worker. */
   readonly catalog: string;
   /** Active signed detail generation algorithm. */
@@ -57,6 +61,17 @@ export interface StreetPlot {
 export interface DryFeeder {
   readonly port: string;
   readonly cells: readonly number[];
+}
+
+/** One explicitly scoped exterior street. Endpoints are distinct unchanged
+ * junctions on the original measured road. Every intervening station is new. */
+export interface SignedAvenue {
+  /** Requested parcel district containing this entire link and its shoulders. */
+  readonly zone: string;
+  /** Parent road, not an identity assigned by display order. */
+  readonly port: string;
+  /** Whole signed station addresses in travel order, both junctions included. */
+  readonly cells: readonly Cell[];
 }
 
 /** Read-only references to the registered resolver and its actual constructors. */
