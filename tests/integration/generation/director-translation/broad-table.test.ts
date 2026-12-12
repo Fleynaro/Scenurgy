@@ -1,14 +1,7 @@
 import { expect, it } from "vitest";
 import { exportDirectorSchema } from "@scenurgy/contracts";
-import { siteBuildings } from "@scenurgy/buildings-pack/site";
-import { siteVehicles } from "@scenurgy/vehicles-pack/site";
 import {
   installSiteProviders,
-  strataSitePack,
-  cavernSitePack,
-  traverseSitePack,
-  regionalSitePack,
-  riparianSitePack,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists/input";
 import { site, siteAuthoring } from "../../../../apps/client/player/capabilities/site.player";
@@ -23,21 +16,8 @@ import {
   validateWorldRequest,
   worldMessages,
 } from "../../../../apps/world-host/director-translation/world-prompt";
-import { packs } from "../../settlement/promenade-session";
+import { suppliers, brief, bytes } from "./broad-survey";
 
-const bytes = (s: string) => new TextEncoder().encode(s).length;
-const brief =
-  "Проложи дорогу от родника до убежища через дальний мост. На полуострове посади рощу, оставь точечное исключение.";
-const suppliers = [
-  ...packs,
-  strataSitePack,
-  siteBuildings,
-  siteVehicles,
-  cavernSitePack,
-  traverseSitePack,
-  riparianSitePack,
-  regionalSitePack,
-];
 interface Projection {
   readonly rows: Record<string, unknown[][]>;
   readonly common?: Record<string, Record<string, unknown>>;

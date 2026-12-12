@@ -28,3 +28,9 @@ installation. No player grant or paid provider is used. On the same discovered
 symbols, the compact legend must reconstruct every ordinary row and usage note.
 A second case varies field bounds, effect protection, an ordered signature and
 localized labels. The three deployed Composer catalogs retain their existing tables.
+
+The [form check](broad-forms.test.ts) uses the [same private composition](broad-survey.ts).
+The active tools must receive their original prompt text. The large combined form
+must decode to the original fields, control types, option arrays, hints and
+extension names after passing the stricter serialized UTF-8 gate. An unfamiliar
+field or numeric default must not silently lose data to the short form.

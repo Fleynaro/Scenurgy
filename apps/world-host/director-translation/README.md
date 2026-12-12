@@ -118,3 +118,18 @@ expands the actual messages and compares every declaration with the ordinary
 additive table. Its 21,000-byte check covers joined system and user content for
 that request, not a guarantee for every possible extension, description or
 4 KiB prompt. It does not raise the 64 KiB input limit or register a new catalog.
+
+A multi-form discovery over 8 KiB of UTF-8 **form metadata** can use a separate
+[form table](form-table.ts). The host describes each form as title, hint, fields
+and optional extension labels. A scalar keeps its label, string default and all
+options (omitting options for numeric inputs); a required compound keeps its
+entire object guide. The reply is still ordinary keyed JSON. A single form,
+unrecognized descriptor, additional qualifier or numeric source outside that
+grammar retains the full input **without reserialization**. The host checks
+that the shorter format saves space even after the extra JSON string escapes.
+
+The [compact regression](../../../tests/integration/generation/director-translation/broad-forms.test.ts)
+checks this particular multi-tool request against 10,000 UTF-8 bytes of serialized
+provider messages, counting both messages, the notation guide and escaped input.
+This is separate from the detailed table's joined content and from the unchanged
+64 KiB wire contract.
