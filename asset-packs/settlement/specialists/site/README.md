@@ -110,3 +110,13 @@ not a request to reinterpret a historical `site:Cave`. The exact installation
 seals the `replace-graded-pad/v1` descriptor with the metric reservation. A
 new cap, service or construction implementation requires a new edition.
 See [the joint and measured readback](../../builders/site/README.md#graded-excavation).
+
+## Optional connected field
+
+[habitatSitePack](habitat.ts) registers a `habitat:basin` provider of the
+existing `site:Surface` output. At most one package may own the connected
+terrain proposal. The installer validates the declaration, captures its
+version and seals the executable link outside the serialized catalog.
+When installed, both [planning](planning.ts) and [cold recipe binding](history.ts)
+use its real provider and package digest. Historical installations still
+select their original surface. See [the grading contract](../../site/README.md#watershed-provider).

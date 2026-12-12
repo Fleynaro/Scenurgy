@@ -34,3 +34,8 @@ downward support rays. The [native walk](gallery-walk.ts) additionally
 follows the stock player's actual support/transition checks from the allotted
 exterior road or ground station into each passage and back. The caller uses
 no substitute ground collider.
+
+[Watershed relief](site-habitat.test.ts) checks 96 held-out wet landscapes
+and their signed continuations, independent cold binding to the installed
+surface, transposed narrow passages with exact pinned cover, actual native
+pedestrian traversal in both directions and opposite steep-ledge refusals.

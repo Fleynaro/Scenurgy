@@ -114,3 +114,38 @@ A [resolved feature](model.ts) can carry one sorted row-major mask. Dry [patch g
 A hard crossing is a search over supported spans, not a pin or a synonym for connectivity. [Routing](roads.ts) proposes whole straight spans on the requested stream, constrained to the mask including both dry bearings. The [bank classifier](crossings.ts) removes **only that channel**, labels the two outer banks with a bounded flood, and rejects ambiguous banks and trapped pockets. An anonymous lake cannot turn a longitudinal walk on the same bank into a crossing. Paint, stock, contact footprints and the graph-wide pedestrian rise check remain in force. The independent reader starts from dry road ends, follows the actual contiguous wet deck and finds an ordered crossing witness. It cannot trust a solver-supplied bridge flag alone. The ordinary builder emits the physical deck and path.
 
 **What if?** [Adversarial tests](../../../tests/integration/settlement/site-regions.test.ts) swap rivers, remove a support, crop the deck, inject invalid masks and exclude every valid approach. Positive checks include 64 independent channel seeds, exact replay, isolated stock and extension locks, and full commands with an unpinned population near a river, a finish exception, regional woodland and a nearby exploration entrance. Independent vertical probes into the near and far indexed meshes locate a solid deck 0.12 m above the named channel. Run `npx vitest run tests/integration/settlement/site-regions.test.ts`. This finite survey is a cell-centre contract for a pedestrian crossing, not road traffic, navigable clearance, a guaranteed link to every dwelling or a general multi-level overpass.
+
+## Watershed provider
+
+[Relief negotiation](relief.ts) separates the slope required of an **actual
+access route** from the slopes of mountains around it. Historical releases
+keep the original whole-basin bridge approach ceiling. In the separately
+installed [habitat](../specialists/site/habitat.ts) release the signed
+[terrain proposal](terrain.ts) reads the distance to accepted wet stations.
+Unbound connected endpoints prefer a common landing datum. Painted levels,
+observed heights and actual supports take priority, including when incompatible.
+The ordinary solver still grades and verifies every selected road and bridge.
+
+Only after a route succeeds, a forward and reverse Manhattan transform of
+the cut and fill limits feathers its shoulders into unowned land. At most
+two floating-point arrays of one entry per station are added. The shoulder's
+0.87 m/m is a shaping preference, not an admissible walking grade. Competing
+falloff cones can compromise only at unbound samples. Paint, water, occupied
+aprons, roads and prior observations are never overwritten. The signed
+[frontier](frontier.ts) prolongs the same field and the grade next to actual
+road ports, retaining the original edge and first exterior station. A sampled
+ridge cannot silently promote a dry endpoint to a new deck.
+
+For the [regression matrix](../../../tests/integration/settlement/site-habitat.test.ts)
+run `npm exec -- vitest run tests/integration/settlement/site-habitat.test.ts`.
+The provisional High country request at seed 50103 (31 stations at 4 m,
+32 m relief, one lake and stream, requesting underground exploration)
+originally reached only 4.746 m because the maximum pedestrian approach
+slope capped every free dry station. The new field reached 28.701 m with
+the same water and public constraints. A local 840 × 470 Babylon inspection
+of the restored near stream from both diagonals, above, and low over the
+shore revealed distinct intervening ridges and a visible low camp. The
+current water still follows a visibly quantised station channel and the
+trees still read as coarse silhouettes. This is a separate provider check,
+not a claim about legacy readers, navigation through unmarked cliffs, final
+material quality or physical phone performance.

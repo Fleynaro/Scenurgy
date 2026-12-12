@@ -103,3 +103,19 @@ desktop checks, not mobile acceptance, full visual realism or navigability.
 [Dry gallery patches](caves/README.md) use the emitted bank itself, not a portal shell.
 The caller must own the survey, apply the actual face cut and clear coincident vegetation.
 The sampler stays immutable; existing height queries do not see through an installed patch.
+
+## Author-constrained basins
+
+[habitatStation](habitat.ts) is the nonvisual field for a surveyed basin.
+It receives the **actual** distance to admitted water in cells, including
+painted water, rather than replacing a solved channel with a second river.
+Nine constant-cost four-corner bands combine a regional mass, warped ridges,
+spurs, outcrops, climate and local woodland propensity. Frequencies use
+physical pitch and original survey extent, never the size of a mesh page
+or streamed block. The upper range rolls off smoothly before the requested
+maximum instead of clipping crests into a high horizontal plane.
+
+The [receiving site contract](../../settlement/site/README.md#watershed-provider)
+owns grading and all hard requirements. The same scalar proposal is used on
+the signed continuation. This is a terrain candidate, not an assertion that
+a generated station is reachable or that a particular tree exists.

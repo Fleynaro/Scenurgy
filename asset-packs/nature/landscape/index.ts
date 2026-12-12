@@ -9,3 +9,5 @@ export type { TerrainCave, CaveOptions } from "./caves/builder";
 export { caveCandidate, caveVersion, inMouth, footprint as caveFootprint } from "./caves/survey";
 export type { CaveField, CaveProtection, CaveSite, CaveSurvey } from "./caves/survey";
 export { readTerrainCave } from "./caves/readback";
+export { habitatStation } from "./habitat";
+export type { HabitatQuery, HabitatStation } from "./habitat";

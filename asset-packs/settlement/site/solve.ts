@@ -31,6 +31,7 @@ import type {
   SiteRequest,
   SiteResult,
 } from "./model";
+import { featherEarthwork } from "./relief";
 import { routeSite } from "./roads";
 import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
 import { verifySite } from "./verify";
@@ -249,8 +250,13 @@ function assign(
     // A connected foundation can be graded. Match its external path
     // station to avoid doubling the slope at a single-cell approach.
     const levelAt = connected.has(item.id) && port >= 0 ? port : z * size + x;
+    const landing = connected.has(item.id) ? terrain.landing : undefined;
     const y =
-      item.support === "water" ? 0 : Number.isNaN(fixed) ? (terrain.tiles[levelAt]?.y ?? 0) : fixed;
+      item.support === "water"
+        ? 0
+        : Number.isNaN(fixed)
+          ? (landing ?? terrain.tiles[levelAt]?.y ?? 0)
+          : fixed;
     let pocket: number[] = [];
     if (prepare) {
       // A constructed berth has an actual wetted backing beyond the hull, while its
@@ -405,6 +411,7 @@ function assign(
       )
     )
       return;
+    if (registry.landscape && !observation) featherEarthwork(r, tiles, locks, budget);
     const plan = {
       size,
       cellSize: r.cellSize,
@@ -651,7 +658,7 @@ export function solveSite(
       (trial) =>
         observed
           ? observedTerrain(observed.plan)
-          : makeTerrain(request, paint, trial, budget, extents),
+          : makeTerrain(request, paint, trial, budget, extents, registry.landscape),
       (field, trial, until) =>
         assign(
           request,

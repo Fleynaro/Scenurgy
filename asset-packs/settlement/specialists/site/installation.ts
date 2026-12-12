@@ -12,6 +12,8 @@ import {
 import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { defaultSiteStock, siteStockRegistry } from "../../builders/site/stock";
 import type { SiteStockRecipe, SiteStockRegistry } from "../../builders/site/stock";
+import type { SiteGroundProvider } from "../../site/relief";
+import { siteRoot } from "../../semantics/site-stock";
 import { sitePedestrian } from "../../site/model";
 import { usePorts } from "../../site/contact";
 import { siteStock, siteUses } from "../../semantics/site-stock";
@@ -30,6 +32,9 @@ export interface SiteProviderPack {
   readonly version: string;
   readonly symbols: readonly SymbolDefinition[];
   readonly recipes: readonly SiteProviderLink[];
+  /** Optional terrain implementation. Exactly one extension can own the
+   * connected field for a release; omitted in all historical packs. */
+  readonly landscape?: SiteGroundProvider;
   /** A use binds a public unary operation to the interface that physically realizes it. */
   readonly uses?: readonly SiteUse[];
   /** Directed capabilities. Two compatible owners may also require a measured use port. */
@@ -118,6 +123,7 @@ export async function installSiteProviders(
         contacts: p.contacts ?? [],
         dependencies: p.dependencies ?? [],
       }),
+      landscape: p.landscape && Object.freeze({ ...p.landscape }),
       assessments: [...(p.assessments ?? [])].sort((a, b) =>
         a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
       ),
@@ -129,12 +135,27 @@ export async function installSiteProviders(
         }),
       ),
     }));
+  const fields = extensions.flatMap((p) => (p.landscape ? [p.landscape] : []));
+  if (fields.length > 1) fault("Conflicting survey terrain owners");
   const core = await (base ??= foundation());
   const artifacts = [core];
   const recipes: SiteStockRecipe[] = [...defaultSiteStock.rows];
   const usage: Record<string, string> = { ...siteUsage };
   for (const p of extensions) {
     const ns = p.namespace + ":";
+    if (p.landscape) {
+      const { version, provider, sample } = p.landscape;
+      const declared = p.symbols.find((s) => s.kind === "provider" && s.id === provider);
+      if (
+        !provider.startsWith(ns) ||
+        !version.trim() ||
+        typeof sample !== "function" ||
+        declared?.outputs?.length !== 1 ||
+        declared.outputs[0] !== siteRoot ||
+        p.recipes.some((r) => r.provider === provider)
+      )
+        fault("Invalid site terrain contract");
+    }
     for (const key of Object.keys(p.usage))
       if (!p.symbols.some((s) => s.id === key)) fault("Unregistered site usage metadata");
     Object.assign(usage, p.usage);
@@ -184,6 +205,9 @@ export async function installSiteProviders(
       "-" +
       (await canonicalHash({
         recipes: descriptors,
+        ...(p.landscape && {
+          landscape: { provider: p.landscape.provider, version: p.landscape.version },
+        }),
         usage: p.usage,
         ...(p.uses.length && { uses: p.uses }),
         ...(p.contacts.length && { contacts: p.contacts }),
@@ -231,6 +255,7 @@ export async function installSiteProviders(
     }
     for (const provider of p.symbols.filter((s) => s.kind === "provider"))
       if (
+        provider.id !== p.landscape?.provider &&
         !provider.outputs?.every((type) =>
           p.recipes.some((r) => r.provider === provider.id && r.type === type),
         )
@@ -308,6 +333,7 @@ export async function installSiteProviders(
       recipes,
       extensions.flatMap((p) => p.assessments),
       freezeData({ rules, uses, contacts }),
+      fields[0],
     ),
   });
 }

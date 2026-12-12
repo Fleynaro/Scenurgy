@@ -100,7 +100,7 @@ async function bind(
   const transform = piece && sitePose(piece, step);
   const recipe = piece && stock.form(form);
   if (piece && !recipe) throw Error("Unlinked site recipe");
-  const provider = recipe?.provider ?? siteBuilder("surface");
+  const provider = recipe?.provider ?? stock.landscape?.provider ?? siteBuilder("surface");
   const pin = metadata.packPin(provider.split(":")[0] ?? "");
   if (!pin) throw Error("Missing site package");
   const raw = {

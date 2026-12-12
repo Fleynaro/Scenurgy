@@ -251,7 +251,11 @@ function prepare(
       if (limits.some((l) => l.max === 0 && catalog.isSubtype(offer.type, l.type))) continue;
       if (![...(demanded.get(e.id) ?? [])].every((t) => catalog.isSubtype(offer.type, t))) continue;
       if (e === ground) {
-        if (e.design || offer.provider !== "site:build.surface" || offer.type !== siteRoot)
+        if (
+          e.design ||
+          offer.provider !== (stock.landscape?.provider ?? "site:build.surface") ||
+          offer.type !== siteRoot
+        )
           continue;
         rows.push({ ...offer, role: e.id, cost: 0 });
         continue;

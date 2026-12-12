@@ -2,7 +2,7 @@ import type { SiteStockRegistry } from "../builders/site/stock";
 import { address, directions, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
 import { roadRise } from "./road-profile";
-import { siteFields } from "./terrain";
+import { fieldProposal } from "./terrain";
 import { verifySite } from "./verify";
 
 /** Change when a regenerated, source-bound continuation would have different facts. */
@@ -199,12 +199,21 @@ export function planSiteFrontier(
       const side = a === x ? (z > b ? 0 : 2) : b === z ? (x > a ? 1 : 3) : -1;
       const cross = a === x ? x : z;
       let port: FrontierPort | undefined,
-        shore = Infinity;
+        shore = Infinity,
+        roadLow = -Infinity,
+        roadHigh = Infinity;
       for (const p of sides[side] ?? []) {
         const [lo, hi] = frontierLane(p, depth, seed);
         const distance = Math.max(lo - cross, cross - hi, 0);
         if (distance === 0) port = p;
         if (p.kind === "river") shore = Math.min(shore, distance);
+        else if (stock?.landscape) {
+          // Continue the retained cut/fill on both sides of a road arm.
+          // Never authorize a replacement bearing or an invented crossing.
+          const rise = distance * cellSize * 0.87;
+          roadLow = Math.max(roadLow, p.y - rise);
+          roadHigh = Math.min(roadHigh, p.y + rise);
+        }
       }
       const road = port?.kind === "road";
       const water = port?.kind === "river" || (!road && depth === 1 && original.water);
@@ -213,9 +222,22 @@ export function planSiteFrontier(
       // relief and forest densities, not new draws local to the requesting tile.
       const q = clamp((depth - 1) / 6),
         mix = q * q * (3 - 2 * q);
-      const f = siteFields(x, z, n, seed);
+      const field = fieldProposal(
+        stock?.landscape,
+        request,
+        seed,
+        x,
+        z,
+        shore,
+        (shore * dryRise) / 2,
+      );
       const blend = (v: number, t: number) => v + mix * (t - v);
-      const y = blend(original.y, Math.min(request.relief * f.n * f.n, (shore * dryRise) / 2));
+      const y = blend(
+        original.y,
+        roadHigh < roadLow
+          ? (roadHigh + roadLow) / 2
+          : Math.min(roadHigh, Math.max(roadLow, field.y)),
+      );
       return {
         ...(port && { port: port.id }),
         y: water ? 0 : (port?.y ?? y),
@@ -223,14 +245,8 @@ export function planSiteFrontier(
         road,
         bridge: false,
         excluded: false,
-        vegetation:
-          water || road
-            ? 0
-            : blend(original.vegetation, clamp((f.canopy - 1 + request.vegetation) * 2.3)),
-        rock:
-          water || road
-            ? 0
-            : blend(original.rock, clamp((f.crags - 0.64) * 3.3) * Math.min(1, request.relief / 9)),
+        vegetation: water || road ? 0 : blend(original.vegetation, field.vegetation),
+        rock: water || road ? 0 : blend(original.rock, field.rock),
       };
     },
   };

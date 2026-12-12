@@ -1,4 +1,5 @@
 import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
+import { readGround, freeLanding, type SiteGroundProvider } from "./relief";
 import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors";
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { roadRise } from "./road-profile";
@@ -10,6 +11,8 @@ export type Paint = Partial<Record<SiteLayer, number>>;
 export type Tile = { -readonly [K in keyof SiteTile]: SiteTile[K] };
 export interface Terrain {
   tiles: Tile[];
+  /** Common proposal for unbound access elevations. */
+  landing?: number;
   rivers: Cell[][];
   lakes: Cell[][];
 }
@@ -80,7 +83,7 @@ function field(x: number, z: number, scale: number, seed: number): number {
  * @returns The same correlated channels for a survey trial or its unbounded continuation.
  * A border collar carries any local pin or later trial that displaced the free field.
  */
-export function siteFields(x: number, z: number, size: number, seed: number) {
+function siteFields(x: number, z: number, size: number, seed: number) {
   const n =
     field(x, z, Math.max(3, size * 0.24), seed ^ 1771) * 0.72 +
     field(x, z, Math.max(2, size * 0.105), seed ^ 911) * 0.28;
@@ -89,6 +92,36 @@ export function siteFields(x: number, z: number, size: number, seed: number) {
     field(x, z, 2.15, seed ^ 7601) * 0.18;
   const crags = field(x, z, 3.62, seed ^ 1987) * 0.68 + n * 0.32;
   return { n, canopy, crags };
+}
+
+/** @param terrain - Pinned proposal implementation, absent for historical worlds.
+ * @param r - Admitted survey. @param seed - Deterministic trial word.
+ * @param x - Signed station column. @param z - Signed station row.
+ * @param shore - Measured cell distance to nearest channel or impoundment.
+ * @param ceiling - Exact legacy grading bound; never clips an installed landscape.
+ * @returns Proposal and cover weights. Both home and continuation use the same
+ * elevation and density computation; the host still owns its shore measurement. */
+export function fieldProposal(
+  terrain: SiteGroundProvider | undefined,
+  r: SiteRequest,
+  seed: number,
+  x: number,
+  z: number,
+  shore: number,
+  ceiling: number,
+) {
+  if (terrain) {
+    const p = readGround(terrain, r, seed, x, z, shore);
+    return { ...p, canopy: p.vegetation, crags: p.rock };
+  }
+  const { n, canopy, crags } = siteFields(x, z, r.size, seed);
+  return {
+    y: Math.min(r.relief * n * n, ceiling),
+    canopy,
+    crags,
+    vegetation: Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3)),
+    rock: Math.max(0, Math.min(1, (crags - 0.64) * 3.3)) * Math.min(1, r.relief / 9),
+  };
 }
 
 /** Find a flowing D4 centreline across two opposing boundaries. The soft sinuous guide can
@@ -254,6 +287,7 @@ function basin(
 
 /** @param r - Resolved terrain quantities and bound stock. @param paint - Authoritative per-cell data.
  * @param trial - Deterministic alternative index. @param budget - Shared charge.
+ * @param extents - Measured physical stock. @param landscape - Optional signed field.
  * @returns Owned height, density and wet coverage plus independently readable topology. */
 export function makeTerrain(
   r: SiteRequest,
@@ -261,6 +295,7 @@ export function makeTerrain(
   trial: number,
   budget: SpatialBudget,
   extents?: PreparedExtents,
+  landscape?: SiteGroundProvider,
 ): Terrain | undefined {
   const { size } = r,
     count = size * size,
@@ -419,7 +454,7 @@ export function makeTerrain(
       }
     }
   }
-  // Leave space for the deck approach on either bank. A dry bearing
+  // Historical shelf: leave space for the deck approach on either bank. A dry bearing
   // and a level hub leave a shorter rim-to-rim run. Let free heights
   // rise by half that admissible step per inland station. Explicit
   // elevation samples remain exact even when they make a route infeasible.
@@ -428,21 +463,28 @@ export function makeTerrain(
     hasShore
       ? siteBridgeLiftM - sitePathLiftM + Math.max(0, (coast[i] ?? 0) - 1) * (inlandRise / 2)
       : Infinity;
+  // Nine four-corner relief and weather bands. Charge in one bounded
+  // batch before visiting any station, never inside an unbounded callback.
+  if (landscape) budget.spend(9 * count);
   const tiles: Tile[] = [];
   for (let i = 0; i < count; i++) {
     const [x, z] = cell(i, size),
       p = paint[i] ?? {},
       water = !!wet[i],
       clear = water || (p.clear ?? 0) > 0;
-    const { n, canopy, crags } = siteFields(x, z, size, seed);
-    const y =
-      p.height === undefined ? Math.min(r.relief * n * n, shoreCeiling(i)) : r.relief * p.height;
-    let vegetation = clear
-      ? 0
-      : (p.forest ?? Math.max(0, Math.min(1, (canopy - 1 + r.vegetation) * 2.3)));
-    let rock = clear
-      ? 0
-      : (p.rock ?? Math.max(0, Math.min(1, (crags - 0.64) * 3.3)) * Math.min(1, r.relief / 9));
+    const natural = fieldProposal(
+      landscape,
+      r,
+      seed,
+      x,
+      z,
+      hasShore ? Number(coast[i]) : Infinity,
+      shoreCeiling(i),
+    );
+    const { canopy, crags } = natural;
+    const y = p.height === undefined ? natural.y : r.relief * p.height;
+    let vegetation = clear ? 0 : (p.forest ?? natural.vegetation);
+    let rock = clear ? 0 : (p.rock ?? natural.rock);
     if (p.clear === 0 && vegetation === 0 && rock === 0) {
       // Only fill an unpainted channel. Prefer the local field with the greater density
       // available from the landscape parameters. Hard cover can also mark a bare landscape.
@@ -466,5 +508,5 @@ export function makeTerrain(
       rock,
     });
   }
-  return { tiles, rivers, lakes };
+  return { tiles, rivers, lakes, ...(landscape && { landing: freeLanding(r, hasShore) }) };
 }

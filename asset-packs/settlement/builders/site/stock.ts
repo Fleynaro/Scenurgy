@@ -1,3 +1,4 @@
+import type { SiteGroundProvider } from "../../site/relief";
 import type { SiteParcel } from "../../site/parcel";
 import { standardServices, type ServicePolicy } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -116,11 +117,13 @@ export interface SiteStockRecipe {
  * @param recipes - Ordered physical offers; earlier equal-cost offers are preferred.
  * @param assessments - Whole-survey physical proof algorithms under the same installation lock.
  * @param policy - Pinned use, mating and constructive declarations shared by planning and readback.
+ * @param landscape - Optional single installed replacement for the connected site field.
  * @returns Read-only lookup by wire key and exact catalog offer. */
 export function siteStockRegistry(
   recipes: readonly SiteStockRecipe[],
   assessments: readonly SiteSurveySpecialist[] = [],
   policy: ServicePolicy = standardServices,
+  landscape?: SiteGroundProvider,
 ) {
   const forms = new Map<string, SiteStockRecipe>();
   const offers = new Map<string, SiteStockRecipe>();
@@ -133,6 +136,7 @@ export function siteStockRegistry(
   }
   return Object.freeze({
     policy,
+    landscape: landscape && Object.freeze({ ...landscape }),
     ports: Object.freeze(
       policy.contacts.flatMap(({ parent, dependency, port }) =>
         port ? [Object.freeze({ ...port, source: parent, target: dependency })] : [],
