@@ -13,6 +13,7 @@
     "./houses/facade": "./houses/facade/index.ts",
     "./houses/roof": "./houses/roof/index.ts",
     "./houses/parameters": "./houses/parameters.ts",
+    "./apartments": "./apartments/index.ts",
     "./apartments/parameters": "./apartments/parameters.ts",
     "./apartments/examples": "./apartments/examples.ts",
     "./apartments/materials": "./apartments/materials.ts",

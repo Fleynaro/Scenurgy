@@ -7,7 +7,7 @@ The workspace `@scenurgy/buildings-pack` groups procedural building families. Ea
 ## Families
 
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
-- [Apartment buildings](apartments/README.md) — planned multi-unit housing.
+- [Apartment buildings](apartments/README.md) builds multi-unit housing from street blocks to twisting towers.
 - [Commercial buildings](commercial/README.md) — planned offices, retail and public buildings.
 - [Industrial buildings](industrial/README.md) — planned industrial and technical facilities.
 
@@ -15,6 +15,8 @@ The workspace `@scenurgy/buildings-pack` groups procedural building families. Ea
 
 The client discovers the [installation](manifest.ts) and the [gallery](gallery.ts) once per pack. The [worker manifest](worker-assets.ts) links each exact catalog pin to its providers. The [package root](index.ts) exports the current catalog and named operations. Family-specific imports use a subpath such as `@scenurgy/buildings-pack/houses/parameters`.
 
-New requests use the type `buildings:House` and operation `buildings:houses`. The [edition mapping](houses/symbols.ts) retains the original `houses:residential` operation for worlds pinned to the Houses 1.0 and 1.1 catalogs. The variation key remains stable. The [gallery card](houses/gallery.ts) accepts the previous `houses/residential` key for bookmarks, favorites and settings. New exports use `buildings/houses`.
+Housing uses the type `buildings:House` and operation `buildings:houses`. The [edition mapping](houses/symbols.ts) retains the original `houses:residential` operation for worlds pinned to the Houses 1.0 and 1.1 catalogs. The variation key remains stable. The [gallery card](houses/gallery.ts) accepts the previous `houses/residential` key for bookmarks, favorites and settings. New exports use `buildings/houses`.
 
 Run `npm run test:builder -- --provider house` for entrance and glazing probes. The [integration suite](../../tests/integration/assets/house.test.ts) checks exact catalog digests, worker discovery, cold replay, geometry and resource rejection. The [browser suite](../../tests/browser/house.spec.ts) exercises the picker, cutaways and migration of saved settings.
+
+Buildings 1.1 adds `buildings:ApartmentBuilding` with `buildings:apartments`. The unchanged 1.0 catalog remains installed for replay and does not expose the new provider. Both use the same Houses operation and variation key. The [apartment design controls](apartments/parameters.ts) live in this pack, independently of World planning.

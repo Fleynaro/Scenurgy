@@ -18,7 +18,7 @@ export const legacyHouses = vocabulary("houses", "residential");
 /** @param pin - Catalog pin checked by the registry. @returns The exact supported construction
  * algorithm. Version 1.0 of the old pack predates frontage relief, unlike Buildings 1.0. */
 export function houseEdition(pin: Pick<PackPin, "namespace" | "version">) {
-  if (pin.namespace === houses.namespace && pin.version === "1.0.0")
+  if (pin.namespace === houses.namespace && (pin.version === "1.0.0" || pin.version === "1.1.0"))
     return { symbols: houses, extended: true };
   if (
     pin.namespace === legacyHouses.namespace &&

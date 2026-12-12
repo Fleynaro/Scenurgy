@@ -1,6 +1,14 @@
 export { HousesBuilder, decodeHouse, linkHouse, type HouseRecipe, type House } from "./houses";
 export {
   buildingsManifest,
+  legacyBuildingsManifest1_0,
   legacyHousesManifest1_0,
   legacyHousesManifest1_1,
 } from "./worker-assets";
+export {
+  ApartmentsBuilder,
+  decodeApartment,
+  linkApartment,
+  type Apartment,
+  type ApartmentRecipe,
+} from "./apartments";

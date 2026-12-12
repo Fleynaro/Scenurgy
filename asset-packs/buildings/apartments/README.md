@@ -25,3 +25,7 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 [Roofs](crown.ts) join offset rings on the displaced top profile. The auto rule selects one structural profile while the weights independently influence eaves, rise, tiers, exposed ridge, collector banks and lantern. The [roof tests](../../../tests/unit/apartment-crown.test.ts) exercise rotated and curved tops.
 
 [Survey](survey.ts) builds the selected level in section-local metres, then rotates the entire schedule into site space. The same rigid transform applies to directed sheets, normals, semantic datums, oriented solids and access ports. Adjacent sections blank the overlapping facade interval. [Variation](variation.ts) derives independent feature noise from the scoped seed.
+
+## Worker
+
+[The entry point](index.ts) links the stateless [ApartmentsBuilder](builder.ts) to the installed catalog. [Preparation](construction.ts) pins the reference contact inventory, all surviving surface identifiers and the three measured geometry budgets. Calling build materializes exactly one level. A new demand has no authority to remove a roof, stairs or an entrance from a resident building. The operation requires a level support site, carries one required entry per accessible main section and declares static, non-fracturing construction. All part positions are relative to their owner. Contact orientations use the same rotation as the visual stock. Scope failure returns a rejected assignment. Unknown detail levels, resource exhaustion and cancellation stay distinct.
