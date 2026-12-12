@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,10 @@
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",
     "./levels/naboo-hangar": "./levels/naboo-hangar/index.ts",
+    "./levels/theed-palace": "./levels/theed-palace/index.ts",
+    "./levels/theed-palace-interiors": "./levels/theed-palace-interiors/index.ts",
+    "./levels/theed-palace-interiors/materials": "./levels/theed-palace-interiors/kit/materials.ts",
+    "./props/theed-palace": "./props/theed-palace/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",
     "./spacecraft/naboo-n1-starfighter": "./spacecraft/ships/naboo-n1-starfighter/index.ts"
   },

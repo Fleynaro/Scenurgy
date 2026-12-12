@@ -1,6 +1,10 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
+import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { palaceInteriorSymbols } from "./levels/theed-palace-interiors/identity";
+import { terminalSymbols } from "./levels/theed-palace/terminal-identity";
+import { palaceSymbols } from "./props/theed-palace/identity";
 import { nabooArchitectureSymbols } from "./levels/naboo-hangar/identity";
 import { nabooN1Symbols } from "./spacecraft/ships/naboo-n1-starfighter/identity";
 import { royalSymbols } from "./spacecraft/ships/naboo-royal-starship/identity";
@@ -281,7 +285,7 @@ export const starWarsManifest1_8 = {
 } as const;
 
 /** Add the canonical Theed docked fleet without changing any earlier installation. */
-export const starWarsManifest = {
+export const starWarsManifest1_9 = {
   ...starWarsManifest1_8,
   version: "1.9.0",
   symbols: [
@@ -289,6 +293,24 @@ export const starWarsManifest = {
     ...royalSymbols,
     ...nabooN1Symbols,
     ...nabooArchitectureSymbols,
+  ],
+} as const;
+
+/** Furnish and assemble Theed without changing the fixtures in retained Star Wars editions. */
+export const starWarsManifest = {
+  ...starWarsManifest1_9,
+  version: "1.10.0",
+  symbols: [
+    ...starWarsManifest1_9.symbols,
+    ...palaceInteriorSymbols,
+    ...terminalSymbols,
+    {
+      id: parseSymbol("star-wars:palace.resident", ""),
+      kind: "value",
+      label: "Theed Palace assembly audit",
+      settings,
+    },
+    ...palaceSymbols,
   ],
 } as const;
 
@@ -318,6 +340,11 @@ function operations1_8(pin: PackPin, pack: typeof Providers) {
   ];
 }
 
+/** Retained fleet and control systems of the complete Naboo hangar edition. */
+function operations1_9(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_8(pin, pack), pack.linkNabooRoyalStarship(pin), pack.linkNabooN1(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -325,10 +352,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_8(pin, pack), pack.linkNabooRoyalStarship(pin), pack.linkNabooN1(pin)];
+      return [...operations1_9(pin, pack), ...pack.linkPalaceProps(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_9,
+      link: async (pin) => operations1_9(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_8,
       link: async (pin) => operations1_8(pin, await import("./index")),

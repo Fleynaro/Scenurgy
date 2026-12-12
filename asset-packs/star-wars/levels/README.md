@@ -12,3 +12,7 @@ The hall's corridor fixture uses the normal Levels passage compiler and its nati
 ## Theed Palace hangar
 
 The [Theed Palace hangar](naboo-hangar/README.md) uses a vault bay, docking alcove, service deck and boarding stair, all available as their own editable Models cards. The [Royal Starship](../spacecraft/ships/naboo-royal-starship/README.md) and the [N-1](../spacecraft/ships/naboo-n1-starfighter/README.md) are separate spacecraft providers. The architectural shell does not depend on a particular fleet preset. The pedestrian opening uses a native Levels adapter; the much larger flight aperture is an independent interface.
+
+## Theed Royal Palace
+
+[Theed Royal Palace](theed-palace/README.md) links the hangar, Core and four palace interiors by real Levels passages. Use the complete preview to inspect the routes or edit the room graph. Unused pedestrian mouths and the flight opening are sealed by explicit doors in the assembled example; individual component cards keep their original editable ports. The [interiors](theed-palace-interiors/README.md) and [palace furniture](../props/theed-palace/README.md) can be built without constructing the entire palace.

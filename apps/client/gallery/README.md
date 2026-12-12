@@ -97,7 +97,10 @@ Choose **Models → Star Wars** or open a card directly:
 - `/models.html?model=star-wars%2Fwalkway`: [walkway builder](../../../asset-packs/star-wars/levels/walkway/README.md), also used by the hall.
 - `/models.html?model=star-wars%2Fconsole`: [standalone console](../../../asset-packs/star-wars/props/console/README.md), separate from the hall and its corridor.
 
-These workbench previews use the real builders without opening or writing a World.
-
 - `/models.html?model=star-wars%2Ftheed-palace-hangar`: [Theed Palace hangar](../../../asset-packs/star-wars/levels/naboo-hangar/README.md), with an editable empty or occupied flight deck and compatible corridor.
 - `/models.html?model=star-wars%2Fnaboo-royal-starship` and `/models.html?model=star-wars%2Fnaboo-n1-starfighter`: the [Royal Starship](../../../asset-packs/star-wars/spacecraft/ships/naboo-royal-starship/README.md) and [N-1](../../../asset-packs/star-wars/spacecraft/ships/naboo-n1-starfighter/README.md) each have their own geometry and preset controls.
+
+- `/models.html?model=star-wars%2Ftheed-palace-interiors`: [four palace interior references](../../../asset-packs/star-wars/levels/theed-palace-interiors/README.md) modeled through one editable architectural kit.
+- `/models.html?model=star-wars%2Ftheed-palace`: [Theed Royal Palace](../../../asset-packs/star-wars/levels/theed-palace/README.md) joins all six rooms and seals unused exterior openings. Use the room and prop cards to inspect any one module separately.
+
+These workbench previews use the real builders without opening or writing a World.

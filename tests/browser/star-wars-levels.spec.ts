@@ -124,3 +124,57 @@ for (const { id, category } of nabooModels)
       expect(await capture(page, info, id + "-sealed.png", "back")).not.toBe(open);
     }
   });
+
+test("Theed Royal Palace: joined rooms, real closed exterior and separately editable modules", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html");
+  await page.getByLabel("Asset pack").selectOption("star-wars");
+  const categories = page.getByRole("group", { name: "Categories" });
+  await categories.getByRole("button", { name: "Props", exact: true }).click();
+  for (const id of ["throne", "high-back-chair", "council-desk", "urn", "statue", "sconce"])
+    await expect(page.locator(`a[href="/models.html?model=star-wars%2Ftheed-${id}"]`)).toHaveCount(
+      1,
+    );
+  await categories.getByRole("button", { name: "Levels", exact: true }).click();
+  for (const id of [
+    "theed-palace-interiors",
+    "theed-palace-bay",
+    "theed-palace-column",
+    "theed-palace-stairs",
+  ])
+    await expect(page.locator(`a[href="/models.html?model=star-wars%2F${id}"]`)).toHaveCount(1);
+  await page.locator('a[href="/models.html?model=star-wars%2Ftheed-palace"]').click();
+  await expect(
+    page.getByRole("heading", { name: "Theed Royal Palace", exact: true }),
+  ).toBeVisible();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  const value = (fact: string) =>
+    page.locator(".model-details dl > div").filter({ hasText: fact }).locator("dd");
+  await expect(value("Connected rooms")).toHaveText("6");
+  await expect(value("Passages")).toHaveText("5");
+  await expect(value("Open outside exits")).toHaveText("0");
+  const closed = await value("Closed outside exits").innerText();
+  expect(Number(closed)).toBeGreaterThan(0);
+  const cutaway = await capture(page, info, "theed-royal-palace.png", "perspective");
+
+  // Cutaway must affect only the inspection projection. A full rebuild with
+  // the roof present should not change the native exterior-door witness.
+  await page.getByRole("button", { name: "Parameters", exact: true }).click();
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page.getByLabel("Survey cutaway").uncheck();
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(value("Open outside exits")).toHaveText("0");
+  await expect(value("Closed outside exits")).toHaveText(closed);
+  await expect(value("Inspection")).toHaveText("Intact");
+  expect(await capture(page, info, "theed-royal-palace-intact.png", "perspective")).not.toBe(
+    cutaway,
+  );
+});

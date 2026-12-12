@@ -1,4 +1,7 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { theedPalaceGallery } from "./levels/theed-palace";
+import palaceInteriors, { palaceComponentCards } from "./levels/theed-palace-interiors";
+import { palaceGallery } from "./props/theed-palace";
 import { nabooHangarCards } from "./levels/naboo-hangar";
 import { nabooN1Gallery } from "./spacecraft/ships/naboo-n1-starfighter";
 import nabooRoyalStarship from "./spacecraft/ships/naboo-royal-starship/gallery";
@@ -26,6 +29,10 @@ export default [
   munificent,
   imperial,
   powerHallGallery,
+  theedPalaceGallery,
+  palaceInteriors,
+  ...palaceComponentCards,
+  ...palaceGallery(starWarsManifest),
   ...nabooHangarCards,
   nabooRoyalStarship,
   nabooN1Gallery,
