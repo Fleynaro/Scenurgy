@@ -2,7 +2,7 @@ import { canonicalJson } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "../access/index-tree";
 import { WorldFault } from "./model";
-import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord, RelationScope, ScopeCompleteness, ScopeEvidence } from "./model";
+import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord, RelationScope, ScopeCompleteness, ScopeEvidence, ConstraintWitness } from "./model";
 import { ReservationIndex } from "./reservations";
 import type { PlanarReservation } from "./reservations";
 import type { AssetBinding } from "../history/asset-binding";
@@ -21,17 +21,25 @@ export class WorldView {
    * @param incoming - Reverse relation edges. @param closed - Logical membership witnesses.
    * @param reservations - Immutable planar resources promised in this projection.
    * @param assets - Exact original construction bound by logical owner.
+   * @param constraints - Last witness per owner and language. Earlier entries stay in the journal.
    * @param placed - Live bindings indexed by frame and owner for bounded construction surveys.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
-    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>) { Object.freeze(this); }
+    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>,
+    private readonly constraints:PersistentIndex<ConstraintWitness>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
   public reservation(id:DurableId):PlanarReservation|undefined { return this.reservations.get(id); }
+  /** @param owner - Exact subject. @param type - Installed constraint language.
+   * @returns The last immutable appendix. Other events can add facts independently,
+   * so callers still need the relevant history to verify a complete scope. */
+  public lastConstraint(owner:DurableId,type:string):ConstraintWitness|undefined {
+    return this.constraints.get(canonicalJson([owner,type]));
+  }
   /** @param owner - Logical entity identity. @returns Historical initial asset binding if assigned, including for tombstones. */
   public asset(owner:DurableId):AssetBinding|undefined { return this.assets.get(owner); }
   /** @param frame - Coordinate frame granted to the calling specialist. @param limit - Maximum
@@ -99,6 +107,8 @@ export class WorldView {
    */
   public reduce(events:readonly WorldEvent[]):WorldView {
     let entities=this.entities,subjects=this.subjects,types=this.types,outgoing=this.outgoing,incoming=this.incoming,closed=this.closed,assets=this.assets,placed=this.placed;
+    let constraints=this.constraints;
+    const supplements:ConstraintWitness[]=[];
     const claims:PlanarReservation[]=[];
     const bindings:AssetBinding[]=[];
     for(const event of events) {
@@ -120,6 +130,14 @@ export class WorldView {
         entities=entities.set(event.entity,Object.freeze({...previous,status:"destroyed"}));
         const binding=assets.get(event.entity);
         if(binding)placed=placed.delete(binding.frame+"\0"+binding.owner);
+      } else if(event.kind==="Constraint.Append") {
+        // A planner may record evidence about a retained subject. The operation cannot
+        // grant itself a subject via a genesis or silently replace a sibling witness.
+        const c=event.constraint, key=canonicalJson([c.owner,c.type]);
+        if(this.entity(c.owner)?.status!=="live"||(constraints.get(key)?.revision??0)>=c.revision)
+          throw new WorldFault("InvalidProposal","Expected live prior subject and one advancing constraint");
+        constraints=constraints.set(key,c);
+        supplements.push(c);
       } else if(event.kind==="Scope.Close") {
         if(entities.get(event.evidence.scope.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Closure requires live scope owner");
         const evidence=Object.freeze({...event.evidence,scope:Object.freeze({...event.evidence.scope})});
@@ -151,6 +169,9 @@ export class WorldView {
     }
     // Validate ownership against the entire post-state so a newly generated
     // facade can own reservations in its own atomic creation batch.
+    for(const c of supplements) {
+      if(entities.get(c.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Constraint owner retired in same transaction");
+    }
     for(const claim of claims) {
       if(entities.get(claim.owner)?.status!=="live")throw new WorldFault("InvalidProposal","Reservation requires live owner in accepted post-state");
     }
@@ -162,6 +183,6 @@ export class WorldView {
       assets=assets.set(binding.owner,binding);
       placed=placed.set(binding.frame+"\0"+binding.owner,binding);
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets,placed);
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets,placed,constraints);
   }
 }

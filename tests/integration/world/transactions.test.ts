@@ -442,3 +442,67 @@ it("checks each alternative as an indivisible grant before a verifier can run",a
   },()=>true);
   expect(journal.commit(candidate).bindings).toEqual(bindings);
 });
+
+it("keeps authorized constraint appendices immutable through projection, replay and redelivery",async()=>{
+  const journal=new WorldJournal(head), owner=id("ship:keel"), type="atlas:cargo";
+  const creation=begin(journal,await intent("cmd:keel"));
+  journal.commit(await journal.prepare(creation,proposal(owner),()=>true));
+  const before=journal.read(), command=await intent("cmd:load",1);
+  const data={volumes:[{maximum:7}]};
+  const constraint={schemaVersion:1 as const,owner,type,catalog:head.catalog,revision:2,
+    intent:command.hash,digest:await canonicalHash(data),data};
+  const scope={...grant,genesisTypes:[],constraintWrites:[{owner,type}]};
+  const event={kind:"Constraint.Append" as const,constraint};
+  const answer={events:[event],bindings:{ship:owner}};
+  const active=begin(journal,command,scope);
+  const prepared=await journal.prepare(active,answer,({after})=>after.lastConstraint(owner,type)?.digest===constraint.digest);
+  // Changing the planner's copy after validation cannot change the published proof.
+  data.volumes.splice(0,1,{maximum:80});
+  const outcome=journal.commit(prepared);
+  expect(before.lastConstraint(owner,type)).toBeUndefined();
+  expect(journal.read().asset(owner)).toBeUndefined();
+  expect(journal.read().lastConstraint(owner,type)?.data).toEqual({volumes:[{maximum:7}]});
+  const saved=journal.captureRootCheckpoint(),cold=WorldJournal.recover(head,structuredClone(saved));
+  expect(cold.read().lastConstraint(owner,type)).toEqual(journal.read().lastConstraint(owner,type));
+  expect(cold.begin(command,scope)).toEqual({kind:"Duplicate",outcome});
+  expect(cold.head().revision).toBe(2);
+  // Replay cannot borrow a proof from a different command at the same revision.
+  const corrupt={...saved,batches:saved.batches.map(b=>b.revision!==2?b:{...b,events:[
+    {...event,constraint:{...constraint,intent:"c".repeat(64)}},
+  ]})};
+  expect(()=>WorldJournal.recover(head,corrupt)).toThrow("command head");
+});
+
+it("requires exact subject and language grants, a single live owner, a valid body and a fenced command",async()=>{
+  const journal=new WorldJournal(head), owner=id("ship:keel"),type="atlas:cargo";
+  journal.commit(await journal.prepare(begin(journal,await intent("cmd:keel")),proposal(owner),()=>true));
+  const data={maximum:7}, digest=await canonicalHash(data);
+  const allowed={owner,type};
+  let index=0;
+  for(const [change,reason] of [
+    [{owner:id("ship:other")},"outside grant"],[{type:"atlas:crew"},"outside grant"],
+    [{revision:3},"command head"],[{catalog:"d".repeat(64)},"command head"],
+    [{intent:"e".repeat(64)},"command head"],[{data:{maximum:8}},"digest mismatch"],
+    [{schemaVersion:2},"Invalid constraint"],[{data:[]},"Invalid constraint"],
+    [{extra:1},"Unexpected proposal fields"],
+  ] as const){
+    const cmd=await intent("cmd:bad"+String(index++),1);
+    const active=begin(journal,cmd,{...grant,constraintWrites:[allowed]});
+    const invalid={...allowed,schemaVersion:1,revision:2,intent:cmd.hash,catalog:head.catalog,data,digest,...change};
+    const candidate={events:[{kind:"Constraint.Append",constraint:invalid}],bindings:{ship:owner}};
+    await expect(journal.prepare(active,candidate as Proposal,()=>true)).rejects.toThrow(reason);
+  }
+  for(const variant of ["duplicate","retired","absent","denied","rejected"]){
+    const cmd=await intent("cmd:"+variant,1);
+    const subject=variant==="absent"?id("ship:missing"):owner;
+    const active=begin(journal,cmd,{...grant,destroyIds:[owner],constraintWrites:variant==="denied"?[]:[{owner:subject,type}]});
+    const event={kind:"Constraint.Append" as const,constraint:{schemaVersion:1 as const,owner:subject,type,
+      catalog:head.catalog,revision:2,intent:cmd.hash,data,digest}};
+    const events=variant==="duplicate"?[event,event]:variant==="retired"?[event,{kind:"Entity.Destroy" as const,entity:owner}]:[event];
+    await expect(journal.prepare(active,{events,bindings:{ship:owner}},()=>variant!=="rejected")).rejects.toThrow(
+      variant==="retired"?"retired":variant==="denied"?"outside grant":variant==="rejected"?"verifier rejected":"live prior subject");
+  }
+  expect(journal.read().lastConstraint(owner,type)).toBeUndefined();
+  expect(journal.read().entity(owner)?.status).toBe("live");
+  expect(journal.head().revision).toBe(1);
+});

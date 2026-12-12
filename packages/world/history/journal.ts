@@ -52,6 +52,8 @@ export interface MutationGrant {
   readonly planarClaims?: readonly PlanarReservationGrant[];
   /** Scoped permission to publish an initial asset, separate from genesis or type authority. */
   readonly assetBindings?: readonly AssetBindingGrant[];
+  /** Permission for an installed verifier to append one subject-specific proof language. */
+  readonly constraintWrites?: readonly {readonly owner:DurableId; readonly type:string}[];
   readonly roles:readonly string[];
   /** Additional complete authorizations on this same fenced root. A candidate must
    * satisfy ONE whole grant. Neither role sets nor write permissions are unioned. */
@@ -483,6 +485,10 @@ export class WorldJournal {
         }
       } else if(event.kind==="Entity.Destroy") {
         if(!grant.destroyIds.includes(event.entity))throw new WorldFault("Unauthorized","Destruction outside grant");
+      } else if(event.kind==="Constraint.Append") {
+        const {owner,type}=event.constraint;
+        if(!grant.constraintWrites?.some(scope=>scope.owner===owner&&scope.type===type))
+          throw new WorldFault("Unauthorized","Constraint write outside grant");
       } else if(event.kind==="Scope.Close") {
         const scope=event.evidence.scope;
         if(grant.closeScopes?.some(item=>item.owner===scope.owner&&item.relation===scope.relation&&item.direction===scope.direction)!==true)throw new WorldFault("Unauthorized","Scope closure outside grant");
@@ -551,7 +557,7 @@ export class WorldJournal {
     const snapshot=decodeProposal(proposal);
     const before=this.state.view;
     const selected=this.selectGrant(snapshot,state.grant);
-    const resultingCatalog=catalogAfter(attempt.head,snapshot);
+    const resultingCatalog=catalogAfter(attempt.head,snapshot,attempt.intent.hash);
     // A receipt-only result and an isolated catalog update both preserve the
     // projection. The latter still advances the exact revision at publication.
     const claims=snapshot.events.filter(event=>event.kind==="Reservation.Claim").length;
@@ -570,6 +576,12 @@ export class WorldJournal {
       const actual=await hashAssetRecipe(data);
       this.active(attempt);
       if (actual!==expected) throw new WorldFault("InvalidProposal","Asset recipe digest mismatch");
+    }
+    for(const event of snapshot.events) {
+      if(event.kind!=="Constraint.Append")continue;
+      const actual=await canonicalHash(event.constraint.data);
+      this.active(attempt);
+      if(actual!==event.constraint.digest)throw new WorldFault("InvalidProposal","Constraint digest mismatch");
     }
     // Separate receipt order is not a dependency of a domain certificate.
     const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=attempt.head;
