@@ -132,7 +132,10 @@ export function resolveSpecies(p: Species) {
   const traits = vector(channels, 0);
   for (const k of channels) {
     const inherited = parents.reduce((sum, [row, w]) => sum + w * (row.traits[k] ?? 0), 0);
-    traits[k] = adjust(Math.min(1, inherited), 2 * p[k] - 1);
+    // Let an artist keep a precisely chosen human reach and shoulder fit
+    // while retaining the creature's muzzle, ears and other appendages.
+    const frame = k === "longArms" || k === "longNeck" || k === "broadFrame";
+    traits[k] = adjust(Math.min(1, inherited) * (frame ? p.bodyBlend : 1), 2 * p[k] - 1);
   }
   // Copy just the base fields. In particular, "tail" on the raw input is
   // a trim, whereas the same key on the resolved vector is physical growth.

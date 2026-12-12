@@ -29,6 +29,9 @@ export const traitLabels = {
   tailFin: "Tail fin",
   dorsal: "Dorsal fin",
   claws: "Claws",
+  longNeck: "Extra neck length",
+  longArms: "Extra arm reach",
+  broadFrame: "Extra frame breadth",
 } as const;
 
 /** Unit coefficients after ancestry blending and individual adjustments. */

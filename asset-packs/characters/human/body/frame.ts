@@ -1,5 +1,6 @@
 import { headHeight, type Human } from "../parameters";
 import type { Draft, Mesh, Skin, V } from "../mesh";
+import { traitsOf } from "../../species/traits";
 
 /** Asset +X is the character's left. All limb equations use positive local X
  * outwards. Reflect only at the last conversion, including the winding. */
@@ -47,17 +48,26 @@ export const along = (a: V, b: V, t: number): V => [
  * @returns Job-local landmarks with a single conversion to asset metres. */
 export function frame(p: Human) {
   const { fat: f, muscle: m, femininity: w } = p;
+  const traits = traitsOf(p);
+  const longNeck = traits?.longNeck ?? 0;
+  const longArms = traits?.longArms ?? 0;
+  const breadth = traits?.broadFrame ?? 0;
   const scale = p.height / 1760;
   /** @param xyz - Reference mm, X positive away from the trunk.
    * @param s - Side, or +1 for an axial point. @returns Asset-space metres. */
   const point = ([x, y, z]: V, s: Side = 1): V => [s * x * scale, y * scale, z * scale];
   // 100 mm of inseam travel changes the remaining trunk length by the
-  // opposite amount. Keep the base of the neck 52 mm below the chin.
+  // opposite amount. The chin stays fixed as the neck lengthens.
   const chin = 1760 - headHeight(p) / scale;
   // The saddle descends a further 26 mm below this station. Placing the
   // nominal fork at 825 leaves an 799 mm inseam at the reference length.
   const crotch = 825 + 100 * (p.legLength - 0.5);
-  const rise = (chin - 52 - crotch) / 680;
+  // Spend up to 120 mm of trunk height on additional exposed neck,
+  // beyond the usual 52 mm chin-to-neck-root distance. Even the highest
+  // fork (875) and largest head (255.2) leave 457.8 mm for the trunk.
+  // One affine map keeps the garment seams, shoulder sockets and spine
+  // joints aligned, including the inverse map used for sleeve clearance.
+  const rise = (chin - 52 - 120 * longNeck - crotch) / 680;
   /** @param t - Trunk station, from the fork (0) to neck (680).
    * @returns Vertical coordinate in reference millimetres. */
   const y = (t: number) => crotch + t * rise;
@@ -67,30 +77,43 @@ export function frame(p: Human) {
   // Soft tissue fills the waist more than the hips. Muscle broadens the
   // rib cage appreciably more than the waist. A larger chest-size slider
   // affects the front contour in trunkPoint more than the transverse span.
-  const hip = 146 + 20 * w + 46 * f + 12 * m + 38 * (p.hipWidth - 0.5);
-  const waist = 121 - 20 * w + 75 * f + 10 * m + 42 * (p.waistWidth - 0.5);
+  // A broad frame has 20% additional span at the shoulder and ribs.
+  // Decrease the expansion to 16% at the waist and 12% at the pelvis
+  // for a stronger shoulder taper without widening every limb equally.
+  const span = 1 + 0.2 * breadth;
+  const hip = (146 + 20 * w + 46 * f + 12 * m + 38 * (p.hipWidth - 0.5)) * (1 + 0.12 * breadth);
+  const waist = (121 - 20 * w + 75 * f + 10 * m + 42 * (p.waistWidth - 0.5)) * (1 + 0.16 * breadth);
   const chest =
-    148 - 18 * w + 35 * f + 24 * m + 17 * (p.chestSize - 0.5) + 24 * (p.shoulderWidth - 0.5);
+    (148 - 18 * w + 35 * f + 24 * m + 17 * (p.chestSize - 0.5) + 24 * (p.shoulderWidth - 0.5)) *
+    span;
   // The neck is comparatively insensitive to the fat blend. The centre
   // of the humeral head sits about 18 mm beyond the lean rib cage at the
   // neutral shoulder pin. Deltoid relief is added by the arm chart once.
-  const neck = 46 - 7 * w + 11 * m + 8 * f;
-  const shoulder = 168 - 21 * w + 26 * f + 20 * m + 44 * (p.shoulderWidth - 0.5);
+  // An elongated neck narrows by at most a tenth, leaving room under
+  // the unchanged jaw even with a very broad shoulder span.
+  const neck = (46 - 7 * w + 11 * m + 8 * f) * (1 - 0.1 * longNeck);
+  const shoulder = (168 - 21 * w + 26 * f + 20 * m + 44 * (p.shoulderWidth - 0.5)) * span;
   // Transverse radii, without the anterior muscle relief. A neutral local
   // pin gives a lean 58–68 mm upper arm. Each build slider can add 28 mm
   // to its diameter. Reserve more soft-tissue volume for the thigh than
   // the calf, and vary the extremities by ±12% around their frame size.
-  const biceps = 34 - 5 * w + 14 * m + 14 * f + 12 * (p.armSize - 0.5);
-  const thigh = 67 + 6 * w + 17 * m + 25 * f + 20 * (p.thighSize - 0.5);
-  const calf = 45 - 2 * w + 12 * m + 10 * f + 16 * (p.calfSize - 0.5);
+  // Preserve the separate hand and foot controls. Muscular radii follow
+  // half the rib-cage expansion, so a broad chest can retain slim limbs.
+  const girth = 1 + 0.1 * breadth;
+  const biceps = (34 - 5 * w + 14 * m + 14 * f + 12 * (p.armSize - 0.5)) * girth;
+  const thigh = (67 + 6 * w + 17 * m + 25 * f + 20 * (p.thighSize - 0.5)) * girth;
+  const calf = (45 - 2 * w + 12 * m + 10 * f + 16 * (p.calfSize - 0.5)) * girth;
   const hand = 1 - 0.085 * w + 0.24 * (p.handSize - 0.5);
   const foot = 1 - 0.08 * w + 0.24 * (p.footSize - 0.5);
   // Shoulder-to-wrist reach is 567 mm with ±10% variation. Solve the
   // lateral offset from the envelope of this body, independent of garment
   // choice. This keeps the bind joints and every clip stable when changing
   // outfits. The 9 mm reserve keeps the socket outside a wide rib cage.
-  const upper = 313 + 64 * (p.armLength - 0.5);
-  const lower = 254 + 52 * (p.armLength - 0.5);
+  // Multiply both segments before solving their downward projection.
+  // The extra fifth of reach preserves the upper-to-lower length ratio.
+  const reach = 1 + 0.2 * longArms;
+  const upper = (313 + 64 * (p.armLength - 0.5)) * reach;
+  const lower = (254 + 52 * (p.armLength - 0.5)) * reach;
   const armX = Math.max(shoulder, chest + 9);
   const armRoot: V = [armX, y(600), -4];
   // A narrow trunk needs only ~5° of abduction. The elbow must clear the
@@ -98,9 +121,16 @@ export function frame(p: Human) {
   // arm passes the lower ribs around 60% of its length. Allow it to nestle
   // against the rib cage but keep the biceps outside its lateral surface.
   const rib = mix(waist, chest, 0.7);
+  // Long arms or a short torso can lower the elbow past the waist.
+  // Project the whole upper arm vertically to bound the lowest possible
+  // elbow station. Follow the same 48–253 pelvic flare as the trunk and
+  // blend in only additional clearance, preserving the neutral arm pose.
+  const lowElbow = 600 - upper / rise;
+  const flare = Math.max(0, hip - waist) * smooth(253, 48, lowElbow);
+  const clearance = waist + Math.max(longArms, longNeck) * flare;
   const elbowX = Math.max(
     armX + 0.087 * upper,
-    waist + biceps + 22,
+    clearance + biceps + 22,
     // A broad pelvis under a narrow waist needs the turn to start at
     // the elbow. Keep the centre a quarter muscle radius beyond the hip.
     hip + 0.25 * biceps,
@@ -142,7 +172,7 @@ export function frame(p: Human) {
   // the midline and bring it inwards by 5 mm on the wider pelvic frame.
   // A small 17 mm outward drift to each ankle avoids a rigid parallel pose.
   const hipJoint: V = [Math.max(hip * 0.54, thigh * 0.95), y(104), -12];
-  const knee: V = [Math.max(71 - 5 * w, thigh * 0.84), 82 + (crotch - 82) * 0.525, 18];
+  const knee: V = [Math.max((71 - 5 * w) * girth, thigh * 0.84), 82 + (crotch - 82) * 0.525, 18];
   const ankle: V = [knee[0] + 17, 77 * foot, -6];
   const ball: V = [ankle[0] + 13 * foot, 27 * foot, ankle[2] + 120 * foot];
   return {

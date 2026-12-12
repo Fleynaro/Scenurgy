@@ -208,6 +208,18 @@ Mirrored, oblique bands and intersecting waves form stripes, flecks and
 scale pigmentation. Explicit facial tints and cloth dyes retain their own
 streams. Vertex sampling softens fine markings at distance.
 
+The common [frame](frame.ts) applies three independent proportions before
+creating garment anchors and solving the joints. At full strength,
+`longNeck` lowers the neck root by 120 reference mm while keeping the chin
+and inseam fixed. Its radius decreases by a tenth. The shoulder line and
+the clothing follow the same affine trunk map. `longArms` adds a fifth to
+both arm segments, preserving their ratio. Where the lowered elbow now
+passes the hip, its lateral clearance accounts for the pelvic flare.
+`broadFrame` expands the shoulder and rib span by 20%, waist by 16%,
+pelvis by 12% and limb radii by 10%. Knee spacing follows the limb change.
+Hand and foot sizes remain independent. Setting all three responses to
+zero recovers the original landmarks.
+
 [Closed, bowed sections](../../species/body-growth.ts) form claw tips, tufts,
 scutes and fin details. Fingernails follow individual terminal phalanges,
 including exposed tips under fingerless gloves. Toe claws share the toe
@@ -232,9 +244,12 @@ angular and axial intervals. The dorsal web keeps its outline at all
 levels, with individual rays through the middle level. A test with all
 body traits at one, cropped tank, shorts, bare feet and uncovered hands
 added 7,064 / 2,620 / 844 triangles over those same human body charts.
-The body and rig alone occupied 1,071,780 / 576,772 / 286,236 buffer bytes
+The body and rig alone occupied 1,071,780 / 577,780 / 286,908 buffer bytes
 in that fixture, excluding the head. An independent run of 102 chart and
 rig variants passed SDK geometry checks, including the 0.005 boundary.
+An endpoint sweep across 16 dimensions (65,536 combinations) also checked
+the sum of the two arm segment lengths, joint order, wrist clearance
+beyond the hip and the prescribed distance from chin to neck root.
 Twelve control builds (four wardrobes at three levels) matched the
 pre-change human body and motion buffers. These measurements describe
 local CPU output and do not establish mobile frame time.

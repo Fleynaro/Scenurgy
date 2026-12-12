@@ -87,6 +87,7 @@ export const profiles = {
       complexion: -0.9,
     },
     traits: {
+      longNeck: 0.3,
       muzzle: 1,
       reptile: 1,
       scales: 1,
@@ -119,6 +120,7 @@ export const profiles = {
       complexion: -0.65,
     },
     traits: {
+      longArms: 0.13,
       catEars: 1,
       muzzle: 0.68,
       feline: 1,
@@ -148,7 +150,7 @@ export const profiles = {
       noseLength: 0.56,
       earSize: 0.41,
     },
-    traits: { pointedEars: 1, largeEyes: 0.13, brow: 0.28 },
+    traits: { longNeck: 0.18, pointedEars: 1, largeEyes: 0.13, brow: 0.28 },
   },
   ashElf: {
     label: "Ash elf",
@@ -207,7 +209,14 @@ export const profiles = {
       eyeOpening: -0.49,
       mouthWidth: 0.73,
     },
-    traits: { tusks: 0.98, brow: 1, pointedEars: 0.58, muzzle: 0.22 },
+    traits: {
+      broadFrame: 0.69,
+      longArms: 0.35,
+      tusks: 0.98,
+      brow: 1,
+      pointedEars: 0.58,
+      muzzle: 0.22,
+    },
   },
   tideborn: {
     label: "Tideborn",
@@ -226,7 +235,7 @@ export const profiles = {
       eyeOpening: 0.21,
       complexion: -0.59,
     },
-    traits: { tendrils: 1, spots: 0.68, largeEyes: 0.19, cranium: 0.22 },
+    traits: { longNeck: 0.23, tendrils: 1, spots: 0.68, largeEyes: 0.19, cranium: 0.22 },
   },
   suncrest: {
     label: "Suncrest",
@@ -281,7 +290,7 @@ export const profiles = {
       eyeOpening: -0.31,
       earAngle: -0.44,
     },
-    traits: { spikes: 1, stripes: 1, brow: 0.9, slit: 0.54, claws: 0.35 },
+    traits: { broadFrame: 0.34, spikes: 1, stripes: 1, brow: 0.9, slit: 0.54, claws: 0.35 },
   },
   emberkin: {
     label: "Emberkin",
@@ -316,6 +325,7 @@ export const profiles = {
       noseBridge: -0.48,
     },
     traits: {
+      longArms: 0.24,
       tail: 1,
       tailFin: 1,
       dorsal: 1,
@@ -343,6 +353,8 @@ export const profiles = {
       complexion: -1,
     },
     traits: {
+      longArms: 0.57,
+      longNeck: 0.44,
       barbels: 1,
       cranium: 0.85,
       finEars: 0.88,
@@ -373,7 +385,7 @@ export const profiles = {
       mouthWidth: -0.78,
       complexion: -1,
     },
-    traits: { largeEyes: 1, cranium: 1, spots: 0.18 },
+    traits: { longArms: 0.83, longNeck: 0.37, largeEyes: 1, cranium: 1, spots: 0.18 },
   },
   mantid: {
     label: "Mantid",
@@ -393,6 +405,8 @@ export const profiles = {
       cheeks: -0.5,
     },
     traits: {
+      longArms: 0.95,
+      longNeck: 0.61,
       antennae: 1,
       largeEyes: 1,
       cranium: 0.5,
@@ -424,7 +438,7 @@ export const profiles = {
       chinWidth: 0.8,
       complexion: -0.45,
     },
-    traits: { brow: 1, tusks: 0.55, spikes: 0.5, fur: 0.54 },
+    traits: { broadFrame: 1, longArms: 0.32, brow: 1, tusks: 0.55, spikes: 0.5, fur: 0.54 },
   },
   stonekin: {
     label: "Stonekin",
@@ -446,7 +460,7 @@ export const profiles = {
       chinWidth: 0.84,
       chinProjection: 0.79,
     },
-    traits: { brow: 0.89, pointedEars: 0.14 },
+    traits: { broadFrame: 0.86, brow: 0.89, pointedEars: 0.14 },
   },
   mossling: {
     label: "Mossling",
@@ -466,7 +480,15 @@ export const profiles = {
       irisSize: 0.88,
       noseLength: -0.68,
     },
-    traits: { pointedEars: 1, largeEyes: 0.75, cranium: 0.41, spots: 0.48, claws: 0.6 },
+    traits: {
+      longArms: 0.46,
+      broadFrame: 0.23,
+      pointedEars: 1,
+      largeEyes: 0.75,
+      cranium: 0.41,
+      spots: 0.48,
+      claws: 0.6,
+    },
   },
   tundra: {
     label: "Tundra pelt",
@@ -487,6 +509,8 @@ export const profiles = {
       eyeOpening: -0.36,
     },
     traits: {
+      longArms: 1,
+      broadFrame: 0.71,
       fur: 1,
       muzzle: 0.84,
       feline: 0.5,
@@ -542,6 +566,8 @@ export const profiles = {
       complexion: -1,
     },
     traits: {
+      broadFrame: 0.53,
+      longNeck: 0.32,
       muzzle: 0.96,
       reptile: 1,
       brow: 1,
@@ -574,6 +600,7 @@ export const profiles = {
       complexion: -1,
     },
     traits: {
+      longNeck: 0.89,
       reptile: 1,
       muzzle: 0.72,
       brow: 0.69,
@@ -601,6 +628,7 @@ export const profiles = {
       lipVolume: 0.59,
     },
     traits: {
+      longNeck: 0.25,
       antennae: 0.94,
       spots: 0.98,
       finEars: 0.84,
@@ -627,6 +655,7 @@ export const profiles = {
       complexion: -0.5,
     },
     traits: {
+      broadFrame: 0.46,
       largeEyes: 0.95,
       finEars: 0.58,
       cranium: 0.43,
@@ -656,7 +685,14 @@ export const profiles = {
       earSize: -0.8,
       complexion: -0.95,
     },
-    traits: { cranium: 1, largeEyes: 0.78, antennae: 0.66, tendrils: 0.74 },
+    traits: {
+      longNeck: 1,
+      longArms: 0.83,
+      cranium: 1,
+      largeEyes: 0.78,
+      antennae: 0.66,
+      tendrils: 0.74,
+    },
   },
   boar: {
     label: "Briar boar",
@@ -678,6 +714,7 @@ export const profiles = {
       chinWidth: 0.79,
     },
     traits: {
+      broadFrame: 0.96,
       muzzle: 0.83,
       tusks: 1,
       brow: 0.93,
@@ -705,6 +742,7 @@ export const profiles = {
       complexion: -0.82,
     },
     traits: {
+      longArms: 0.18,
       catEars: 0.86,
       feline: 1,
       muzzle: 0.76,
@@ -735,6 +773,7 @@ export const profiles = {
       complexion: -0.9,
     },
     traits: {
+      longNeck: 0.62,
       spikes: 0.85,
       barbels: 0.95,
       finEars: 0.66,
@@ -762,6 +801,7 @@ export const profiles = {
       complexion: -0.73,
     },
     traits: {
+      longArms: 0.91,
       pointedEars: 0.91,
       finEars: 0.91,
       brow: 0.86,
@@ -790,6 +830,8 @@ export const profiles = {
       complexion: -0.81,
     },
     traits: {
+      longNeck: 0.53,
+      longArms: 0.58,
       tendrils: 1,
       barbels: 0.63,
       antennae: 0.66,
