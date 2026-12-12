@@ -185,6 +185,7 @@ const prop = z
     target,
     turn: turn.optional(),
     solid: boolean,
+    end: target.optional(),
     opacity: norm.optional(),
     emission: signal(0, 4).optional(),
   })
@@ -281,6 +282,12 @@ function check(score: MotionRequest) {
   for (const p of props) {
     if ((p.solid || p.shape === "actor") && (p.opacity !== undefined || p.emission !== undefined))
       throw Error("Stage effects require a non-solid proxy");
+    // Endpoints are display consumers sampled after FK. They cannot
+    // move the frame used by an IK target or introduce a solver cycle.
+    if (p.end && (p.shape !== "cylinder" || p.solid || p.turn))
+      throw Error("A span needs a non-solid cylinder without an authored rotation");
+    if (p.end?.space === "prop" && !lookup.has(p.end.id ?? ""))
+      throw Error("Unknown span endpoint");
     const start = p.start ?? 0;
     if (start >= score.duration || start + (p.duration ?? 0) > score.duration + 1e-7)
       throw Error("Invalid prop window " + p.id);

@@ -11,7 +11,8 @@ import type {
 export type Target = Omit<MotionTarget, "at"> & { at: MotionVec };
 
 /** Resolved appearance proxy. Euler XYZ radians are applied in the target frame. */
-export type Prop = Omit<MotionProp, "target" | "turn" | "opacity" | "emission"> & {
+export type Prop = Omit<MotionProp, "target" | "turn" | "opacity" | "emission" | "end"> & {
+  end?: Target;
   opacity?: number;
   emission?: number;
   target: Target;

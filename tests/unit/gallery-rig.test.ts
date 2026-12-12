@@ -417,6 +417,45 @@ describe("procedural scene projections", () => {
     expect(scene.meshes).toHaveLength(original);
   });
 
+  it("stretches the native cylinder between moving endpoints including antipodal and collapsed spans", () => {
+    const { scene, player } = preview();
+    const props = createProps(
+      scene,
+      { addShadowCaster: vi.fn(), removeShadowCaster: vi.fn() },
+      player.rig,
+      [],
+      [
+        {
+          id: "cord",
+          shape: "cylinder",
+          size: [0.03, 0.5, 0.03],
+          color: "#ffcc66",
+          target: { space: "world", at: [0, 0, 0] },
+          end: { space: "world", at: [0, 1, 0] },
+        },
+      ],
+    );
+    const cord = scene.getMeshByName("cord");
+    if (!cord) throw Error("missing cord");
+    for (const target of [
+      [1, 2, 3],
+      [1, -2, 3],
+      [4, 6, 7],
+      [1, 2, 3],
+      [1, 7, 3],
+    ] as const) {
+      props.update([{ id: "cord", at: [1, 2, 3], rotation: [0, 0, 0, 1], end: target }]);
+      expect(cord.isEnabled()).toBe(target[1] !== 2);
+      if (!cord.isEnabled()) continue;
+      const matrix = cord.computeWorldMatrix(true);
+      for (const sign of [-1, 1]) {
+        const endpoint = Vector3.TransformCoordinates(new Vector3(0, sign * 0.25, 0), matrix);
+        const expected = sign === 1 ? new Vector3(...target) : new Vector3(1, 2, 3);
+        expect(Vector3.Distance(endpoint, expected)).toBeLessThan(1e-5);
+      }
+    }
+    props.dispose();
+  });
   it("tracks horizontal displacement without following a vertical jump or framing distant scenery", () => {
     const frame = (x: number, y: number): MotionFrame => ({
       time: 0,

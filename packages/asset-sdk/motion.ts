@@ -118,6 +118,9 @@ export interface MotionProp {
   target: MotionTarget;
   turn?: MotionPath;
   solid?: boolean;
+  /** Stretch a non-solid cylinder from target to this second anchor.
+   * Only the visual spans the interval. The reference stays at target. */
+  end?: MotionTarget;
   /** Non-solid stage effects only. Unit coverage and linear colour gain
    * share the transform clock, including clamps before/after its window. */
   opacity?: MotionValue;
@@ -160,6 +163,7 @@ export interface MotionFrame {
     id: string;
     at: MotionVec;
     rotation: MotionQuat;
+    end?: MotionVec;
     opacity?: number;
     emission?: number;
     /** A partner owns a separate namespace of local attachments. */

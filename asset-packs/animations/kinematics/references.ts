@@ -74,12 +74,14 @@ export class References {
     return Array.from(this.props.keys()).flatMap((id) => {
       const p = this.prop(id);
       const spec = this.props.get(id);
-      if (p)
+      const end = spec?.end ? this.target(spec.end) : undefined;
+      if (p && (!spec?.end || end))
         return [
           {
             id,
             at: p.position,
             rotation: p.rotation,
+            ...(end && { end: end.position }),
             ...(spec?.opacity !== undefined && { opacity: spec.opacity }),
             ...(spec?.emission !== undefined && { emission: spec.emission }),
           },

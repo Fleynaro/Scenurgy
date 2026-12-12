@@ -1,7 +1,7 @@
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
@@ -88,6 +88,10 @@ export function createProps(
   const finishes = new Map<string, PBRMaterial>();
   const children = new Map<string, ReturnType<typeof createProps>>();
   const effects = new Map<string, PBRMaterial>();
+  // Work in the current stage, which can itself be a rotated partner.
+  // Reuse the vector across spans. Cylinder meshes point along +Y.
+  const lengths = new Map<string, number>(),
+    direction = Vector3.Zero();
   const owned: Mesh[] = [];
   /** Drop dependencies in reverse order. A parent disposal also releases its child meshes. */
   function dispose() {
@@ -100,6 +104,7 @@ export function createProps(
   try {
     for (const prop of descriptors) {
       const root = new TransformNode(prop.id, scene);
+      if (prop.end) lengths.set(prop.id, prop.size[1]);
       roots.set(prop.id, root);
       if (parent) root.parent = parent;
       const effect = prop.opacity !== undefined || prop.emission !== undefined;
@@ -193,6 +198,24 @@ export function createProps(
           children.get(id)?.update(pose.actorPose?.props ?? []);
           root.position.set(...pose.at);
           root.rotationQuaternion?.set(...pose.rotation);
+          const size = lengths.get(id);
+          if (pose.end && size && root.rotationQuaternion) {
+            direction.set(...pose.end).subtractInPlace(root.position);
+            const span = direction.length();
+            // A closed interval has no orientation. Avoid dividing by zero
+            // or leaving the last visible length behind on a backward seek.
+            if (span < 1e-7) {
+              root.setEnabled(false);
+              continue;
+            }
+            root.position.addInPlaceFromFloats(direction.x / 2, direction.y / 2, direction.z / 2);
+            root.scaling.y = span / size;
+            Quaternion.FromUnitVectorsToRef(
+              Vector3.UpReadOnly,
+              direction.scaleInPlace(1 / span),
+              root.rotationQuaternion,
+            );
+          }
           const partner = partners.get(id);
           if (partner) {
             if (pose.actorPose) partner.solve(pose.actorPose);

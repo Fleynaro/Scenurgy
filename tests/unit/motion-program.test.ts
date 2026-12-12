@@ -242,3 +242,26 @@ it("keeps partner props local and opposite fades independent under seeking and l
   for (const fields of [{ solid: true }, { shape: "actor" }, { emission: 4.01 }, { opacity: -0.1 }])
     expect(() => humanMotion.decode({ ...request, props: [{ ...lamp, ...fields }] })).toThrow();
 });
+
+it("joins a moving observation to a solved bone without feeding the span back into FK", () => {
+  const p = request.props?.[0];
+  if (!p) throw Error("missing source");
+  const tether = {
+    ...p,
+    id: "elastic",
+    shape: "cylinder",
+    target: { space: "prop", id: p.id, at: [0, 0.1, 0] },
+    end: { space: "joint", id: "leftHand", at: [0, 0, 0] },
+  };
+  const program = humanMotion.compile(rig, humanMotion.decode({ ...request, props: [tether, p] }));
+  const frame = program.sample(1, 0, [{ id: p.id, at: [0.32, 1.23, 0.36], turn: [0, 0, 0] }]);
+  expect(frame.props[0]?.end).toEqual(frame.positions[3]);
+  expect(frame.props[0]?.at[1]).toBeCloseTo(1.33);
+  for (const bad of [
+    { shape: "ring" },
+    { turn: [0, 0, 0] },
+    { solid: true },
+    { end: { space: "prop", id: "unknown", at: [0, 0, 0] } },
+  ])
+    expect(() => humanMotion.decode({ ...request, props: [{ ...tether, ...bad }, p] })).toThrow();
+});
