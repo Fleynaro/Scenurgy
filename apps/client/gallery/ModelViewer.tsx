@@ -584,7 +584,7 @@ export default function ModelViewer({
               <>
                 {tab === "parameters" && (
                   <ModelPrompt
-                    key={item.key}
+                    key={"prompt:" + item.key}
                     item={item}
                     values={look.values}
                     inputRevision={inputRevision}
@@ -602,7 +602,7 @@ export default function ModelViewer({
                 )}
                 {(tab === "parameters" || worn) && (
                   <Parameters
-                    key={editor.key}
+                    key={"controls:" + editor.key}
                     item={editor}
                     values={controls}
                     omit={look.outfit.length ? editor.equipmentOmitFields : undefined}

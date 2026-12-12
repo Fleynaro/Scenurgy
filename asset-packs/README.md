@@ -37,3 +37,4 @@ The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable 
 The [Animations pack](animations/README.md) owns procedural movement. Its examples use the Asset Browser and the current actor rig. A motion provider can be installed independently of any specific geometry builder.
 
 - [Animals](animals/README.md): procedural skinned anatomy, local clothing and rigged Gallery studies.
+[Levels](levels/README.md) owns multistorey shell layout: authored port relationships and aggregate room demand share one metre-based spatial search.

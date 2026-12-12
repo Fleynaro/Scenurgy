@@ -1,3 +1,9 @@
+import { levelExamples } from "@scenurgy/levels-pack/examples";
+import level1 from "./level-1.json?raw";
+import level2 from "./level-2.json?raw";
+import level3 from "./level-3.json?raw";
+import level4 from "./level-4.json?raw";
+import level5 from "./level-5.json?raw";
 import roofs from "./roofs.json?raw";
 import current from "./current.json?raw";
 import cove from "./cove.json?raw";
@@ -252,4 +258,15 @@ export const examples: readonly PlayerExample[] = [
       "Follow the moving terrain window over two-metre relief with native contact checks.",
     source: upland,
   },
+  ...[level1, level2, level3, level4, level5].map((source, index) => {
+    const example = levelExamples[index];
+    if (!example) throw Error("Missing level metadata");
+    return {
+      id: "level-" + String(index + 1),
+      version: 1,
+      title: example.title,
+      description: example.description,
+      source,
+    };
+  }),
 ];
