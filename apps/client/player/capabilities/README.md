@@ -65,3 +65,30 @@ compare individual contact and viewport hashes through a cold fork. The
 normal menu and walking controls through the off-centre upper doorway,
 then continues from inside the passage in a fresh page. A second launch
 with the native backend unavailable must retain inspection only.
+
+### Bound sheet residency
+
+The [terrace receiver](terrace-detail.ts) can authenticate one stationary,
+single-part, single-material cut against the actual indexed Babylon upload
+and the committed render/contact envelope. The [visual lease](../sheet-residency.ts)
+binds world, timeline, revision, epoch, owner, frame, part, slot, lattice,
+recipe and source. No lease crosses a save or a fork. An unsupported
+projection remains static. These are **two tessellations of one presentation**,
+not extra SDK levels or another physical representation.
+
+Only the old and proposed visual resources may coexist. Each costs at most
+216 KiB in numeric streams, plus a separate bounded source of at most
+216 KiB; these are not driver or total process memory figures. A disabled
+staging mesh must pass upload, boundary and current-demand checks. One
+synchronous handoff on the original mesh replaces the entire draw range.
+Reusing Babylon's shorter submesh on expansion would omit the rear wall
+even though all indices were in memory. No transitions touch a body, actor,
+survey or material.
+
+The [native exercise](../../../../tests/integration/physics/terrace-walking.test.ts)
+runs all projected surfaces and real Havok contacts in the same scene,
+including opposite landings and a level entrance. It compares object
+identity, physical rays, Babylon triangle picks and grounded movement during
+publication, retreat and cancellation. A sealed visual with open contacts
+and a missing contact triangle with intact visuals fail independently.
+These checks do not measure pixels, semantic vision or mobile performance.

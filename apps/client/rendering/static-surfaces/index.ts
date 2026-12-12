@@ -16,7 +16,7 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { uploadSurface } from "./upload";
 import { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
@@ -248,25 +248,13 @@ export async function openStaticSurfaceView(
         };
         materials.set(key, material);
       }
-      const mesh = new Mesh(surface.id, viewport),
-        data = new VertexData(),
-        raw = surface.geometry;
+      const mesh = new Mesh(surface.id, viewport);
       mesh.position.set(...(surface.originMetres ?? zero));
       mesh.material = material;
       // The SDK supplies outward CCW faces; Babylon's default in a right-handed scene is the
       // opposite orientation. Keep culling enabled and preserve the accepted index stream.
       mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-      // Keep this lease independent of the host reclaiming/transferring a worker result.
-      // These are bounded presentation copies, never collision streams or persistent state.
-      data.positions = raw.positions.slice();
-      data.normals = raw.normals.slice();
-      data.indices = raw.indices.slice();
-      data.applyToMesh(mesh, false);
-      if (
-        mesh.getTotalVertices() !== raw.positions.length / 3 ||
-        mesh.getTotalIndices() !== raw.indices.length
-      )
-        throw new Error("Static geometry upload mismatch");
+      uploadSurface(mesh, surface.geometry);
       mesh.receiveShadows = true;
       shadows.addShadowCaster(mesh, false);
       mesh.freezeWorldMatrix();
