@@ -51,6 +51,18 @@ the authored road. The rail and lorry are stationary access destinations,
 not a train simulation or a claim of drivable road capacity. Reducing the
 freight limit to one must not create even a partial durable district.
 
+The original inputs and full return walks run under their released `abaeac00`
+catalog. On a different terrain implementation, a road through the survey
+and three connections among freight roles need not touch. In the `5d986077`
+edition, seed 1794011393 had all three trips and the entire 35-step service
+course, but neither end reached a role. The active tests use the **same**
+seeds and bends, adding a terminal light at either end with one permitted
+approach each. Hard connections bind those terminals to the rail stop and
+cavern. The return walk checks every surveyed road station in order and
+sees both real lamp shafts. Submerging a terminal must leave the World
+unchanged. This expresses access with existing predicates; there is no
+general obligation to use a named painted course by default.
+
 [Wet-country footpaths](site-wet-traverse.test.ts) explicitly link the
 woodland, district and named-crossing providers. A single trip must cross
 both streams. Three cold scenes vary the pitch, relief, reach and outlets.
