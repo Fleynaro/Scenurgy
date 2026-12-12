@@ -440,6 +440,31 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     const light = [centre, quarter, corner].map(energy);
     expect(Math.max(...light) / Math.min(...light)).toBeLessThan(1.6);
   }
+  const compass = await page.evaluate(() => window.skyReview.compass());
+  await info.attach("stellar-compass.json", {
+    body: JSON.stringify(compass),
+    contentType: "application/json",
+  });
+  expect(compass).toHaveLength(7);
+  expect(compass.filter((r) => r.marker)).toHaveLength(1);
+  expect(compass.filter((r) => r.zenith)).toHaveLength(1);
+  for (const { marker, poses } of compass) {
+    const initial = poses[0];
+    if (!initial) throw Error("Missing reference compass pose");
+    expect(poses).toHaveLength(6);
+    expect(poses.at(-1)).toEqual(initial);
+    // A geographic coordinate change must not shift the catalogue relative
+    // to the moon. Test both signs and the equivalent ±180° endpoints.
+    for (const { peak, dark } of poses) {
+      expect(peak - dark.centre).toBeGreaterThan(90);
+      expect(Math.abs(peak - initial.peak)).toBeLessThanOrEqual(3);
+      if (marker) {
+        expect(dark.area).toBeGreaterThan(120);
+        expect(Math.hypot(dark.x, dark.y)).toBeGreaterThan(12);
+        expect(Math.hypot(dark.x - initial.dark.x, dark.y - initial.dark.y)).toBeLessThan(0.2);
+      }
+    }
+  }
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

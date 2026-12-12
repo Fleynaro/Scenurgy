@@ -97,3 +97,121 @@ export async function stellarReview(
     camera.rotation.copyFrom(rotation);
   }
 }
+
+// Seed, catalogue vector, latitude, signed test bearing, LOD, zenith.
+// The last sightline deliberately samples the true zenith, not the pole.
+// Keep the first three aperture witnesses and three independent holdouts.
+const compass = [
+  [...stars[0], 90, 131, 0, false],
+  [...stars[1], 90, 131, 1, false],
+  [...stars[2], 90, 131, 2, false],
+  [617, -24.389716796875, 89.57833251953124, 99.61095703125, -48, -72.75, 0, false],
+  [185130705, -93.3961181640625, 96.52206787109375, -22.388369140625, 70, 64.25, 1, false],
+  [1, 31.609370727539062, 78.5892401123047, 106.61049377441407, -90, 97.5, 2, false],
+  [...stars[0], 0, 56.25, 0, true],
+] as const;
+
+/** @param scene - Existing review scene, with its previous optical lease retired.
+ * @param camera - Observer turned with geographic north.
+ * @param gl - Context for native aperture and nearby lunar landmark samples.
+ * @param ready - Shader compilation and scene-readiness fence.
+ * @returns Star on/off pairs for each compass orientation. */
+export async function compassReview(
+  scene: Scene,
+  camera: TargetCamera,
+  gl: WebGL2RenderingContext,
+  ready: () => Promise<unknown>,
+) {
+  const engine = scene.getEngine();
+  const width = engine.getRenderWidth(),
+    height = engine.getRenderHeight(),
+    fov = camera.fov;
+  const start = camera.position.clone(),
+    rotation = camera.rotation.clone();
+  const pixels = new Uint8Array(61 * 61 * 4),
+    records = [];
+  try {
+    engine.setSize(161, 241, true);
+    camera.position.set(0, 14, 0);
+    camera.fov = 0.4;
+    for (const [seed, x, y, z, lat, turn, level, zenith] of compass) {
+      const radius = Math.hypot(x, y, z);
+      // At midnight the stellar rotation is a half turn, independently
+      // invertible by reflecting the direction through the meridian pole.
+      // For an overhead star, z/(radius-y) = -tan(latitude); solving its
+      // east and up components then gives the required hour angle.
+      const phi = zenith ? Math.atan2(-z, radius - y) : (lat * Math.PI) / 180;
+      const s = Math.sin(phi),
+        c = Math.cos(phi);
+      const d = 2 * (y * s - z * c);
+      const hour = zenith
+        ? 12 + (12 * Math.atan2(x / (radius * c), 1 - (radius - y) / (radius * c * c))) / Math.PI
+        : 0;
+      const yaw = zenith ? 0.48 : Math.atan2(-x, z + c * d);
+      // The zenith projects exactly two rows above centre, so camera
+      // construction has a finite horizontal heading even at this ray.
+      const elevation = zenith
+        ? Math.PI / 2 - Math.atan((4 * Math.tan(camera.fov / 2)) / 241)
+        : Math.atan2(s * d - y, Math.hypot(x, z + c * d));
+      // Put the lunar centre about 1.8 degrees from one stellar witness.
+      // Moon-only captures independently verify camera and sky registration.
+      const marker = seed === 9217;
+      const sky = mountAtmosphere(scene, {
+        seed: parseWorldSeed(seed),
+        level,
+        settings: {
+          latitude: zenith ? (phi * 180) / Math.PI : lat,
+          hour,
+          cover: 0,
+          daySeconds: 0,
+          moonDiameter: 1.5,
+          phase: marker ? 0.42658 : 0,
+          declination: marker ? -54.448 : phi < 0 ? 25 : -25,
+        },
+      });
+      try {
+        await ready();
+        const poses = [];
+        for (const north of [0, turn, -turn, 180, -180, 0]) {
+          const a = yaw + (north * Math.PI) / 180;
+          camera.setTarget(new Vector3(Math.sin(a), 14 + Math.tan(elevation), -Math.cos(a)));
+          const read = (strength: number) => {
+            sky.edit({ north, stars: strength });
+            scene.render();
+            gl.readPixels(50, 90, 61, 61, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            if (gl.drawingBufferWidth !== 161 || gl.drawingBufferHeight !== 241 || gl.getError())
+              throw Error("Missing compass frame");
+            const centre = Number(pixels[((zenith ? 32 : 30) * 61 + 30) * 4 + 1]);
+            let area = 0,
+              mass = 0,
+              u = 0,
+              v = 0;
+            // Green threshold separates the lit lunar terrain from the
+            // halo. Only the no-star capture can be used as a landmark.
+            if (marker && strength === 0)
+              for (let k = 0; k < 61 * 61; k++) {
+                const value = Number(pixels[k * 4 + 1]);
+                if (value <= 115) continue;
+                area++;
+                mass += value;
+                u += ((k % 61) - 30) * value;
+                v += (Math.floor(k / 61) - 30) * value;
+              }
+            return { centre, area, x: mass ? u / mass : 0, y: mass ? v / mass : 0 };
+          };
+          const dark = read(0);
+          poses.push({ north, dark, peak: read(1).centre });
+        }
+        records.push({ seed, marker, level, zenith, poses });
+      } finally {
+        sky.dispose();
+      }
+    }
+    return records;
+  } finally {
+    engine.setSize(width, height, true);
+    camera.fov = fov;
+    camera.position.copyFrom(start);
+    camera.rotation.copyFrom(rotation);
+  }
+}

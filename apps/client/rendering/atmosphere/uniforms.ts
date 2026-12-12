@@ -67,7 +67,10 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     lunarPole.set(...frame.lunarPole);
     beam.set(...frame.sunColour);
     horizon.set(...frame.horizon);
-    rotation.set(...frame.pole, frame.angle);
+    // The pole is due north in local coordinates, so its east component
+    // is zero. Use that slot for the bearing itself: extracting longitude
+    // from a World-space pole would become singular at either geographic pole.
+    rotation.set(p.north * degree, frame.pole[1], -Math.cos(p.latitude * degree), frame.angle);
     light.set(frame.daylight, frame.twilight, p.exposure, frame.aerosol);
     // The chord of half the angular diameter is 2sin(diameter/4).
     bodies.set(

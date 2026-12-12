@@ -9,7 +9,7 @@ precision highp float;
 attribute vec3 position;
 uniform mat4 view, projection;
 uniform vec3 molecular;
-uniform vec4 sidereal;
+uniform vec4 sidereal; // North bearing, local pole Y/Z, hour angle (radians)
 varying vec3 ray, scatter, starsRay;
 void main() {
   // Right-handed Babylon cameras look down local -Z. The perspective
@@ -24,11 +24,20 @@ void main() {
   float column = 2.001256 / (sqrt(h*h + 0.002513) + h);
   scatter = vec3(1.0) - exp(-molecular * column);
 
-  // Rodrigues' inverse Earth rotation. Rotate the unnormalised rays so
-  // perspective interpolation cannot bend lines between screen triangles.
+  // North is a change of coordinates, not a new stellar catalogue.
+  // Undo the horizontal bearing first: moving the pole alone would
+  // rotate every star relative to a co-rotated Moon. Keep the ordinary
+  // zero-bearing path free of extra trigonometry or rounding.
+  vec3 localRay = ray;
+  if (sidereal.x != 0.0) {
+    float sn = sin(sidereal.x), cn = cos(sidereal.x);
+    localRay.xz = vec2(cn*ray.x + sn*ray.z, cn*ray.z - sn*ray.x);
+  }
+  // Rodrigues' inverse Earth rotation about the local, not World, pole.
+  // Rotate unnormalised rays to preserve linear interpolation across facets.
   float s = sin(sidereal.w), c = cos(sidereal.w);
-  vec3 pole = sidereal.xyz;
-  starsRay = c*ray + s*cross(pole, ray) + (1.0-c)*dot(pole,ray)*pole;
+  vec3 pole = vec3(0.0,sidereal.yz);
+  starsRay = c*localRay + s*cross(pole,localRay) + (1.0-c)*dot(pole,localRay)*pole;
   gl_Position = vec4(position.xy, 1.0, 1.0);
 }
 `;
