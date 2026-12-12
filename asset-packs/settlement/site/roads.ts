@@ -1,5 +1,5 @@
 import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
-import type { SiteRequest } from "./model";
+import type { SitePlan, SiteRequest } from "./model";
 import { address, cell, directions } from "./lattice";
 import { requiresCover, type Paint, type Tile } from "./terrain";
 
@@ -89,7 +89,8 @@ function grade(
  * @param r - Resolved links. @param tiles - Detached reversible terrain trial.
  * @param paint - Hard samples. @param occupied - Stock interiors, unavailable to transport.
  * @param locked - Foundation, entrance and paint heights. @param ports - Selected frontages.
- * @param budget - Shared work. @returns An independently inspectable union of roads and spans. */
+ * @param budget - Shared work. @param retained - Immutable survey when extending an existing network.
+ * @returns An independently inspectable union of roads and spans. */
 export function routeSite(
   r: SiteRequest,
   tiles: Tile[],
@@ -98,6 +99,7 @@ export function routeSite(
   locked: Float64Array,
   ports: ReadonlyMap<string, number>,
   budget: SpatialBudget,
+  retained?: SitePlan,
 ): boolean {
   const { size } = r;
   const allows = (i: number) => {
@@ -154,7 +156,9 @@ export function routeSite(
   // can rule out the shorter span even when its two endpoints are locally feasible.
   const wetPaint: { at: number; choices: number[][] }[] = [];
   for (let i = 0; i < tiles.length; i++) {
-    if ((paint[i]?.road ?? 0) <= 0) continue;
+    // An observed span already has its real bearings. Re-solving that paint from
+    // scratch might select the other axis and manufacture an unrequested road.
+    if (retained?.tiles[i]?.road || (paint[i]?.road ?? 0) <= 0) continue;
     if (!allows(i)) return false;
     if (!tiles[i]?.water) {
       lay(i);
@@ -175,8 +179,12 @@ export function routeSite(
     if (!choices.length) return false;
     wetPaint.push({ at: i, choices: choices.sort((a, b) => a.length - b.length) });
   }
+  // Historical pairs have passed connectivity on this exact road graph. Routing
+  // them again could buy a shortcut at the expense of untouched ground. The final
+  // independent component check still includes every retained pair.
+  const known = new Set(retained?.placed.map((p) => p.id));
   const connections = r.links
-    .filter((l) => l.kind === "connect")
+    .filter((l) => l.kind === "connect" && (!known.has(l.from) || !known.has(l.to)))
     .map((l) => [l.from, l.to].sort())
     .sort(
       (a, b) =>

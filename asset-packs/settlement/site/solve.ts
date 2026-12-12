@@ -391,7 +391,8 @@ function assign(
         }
       }
     }
-    if (!routeSite(r, tiles, paint, occupied, locks.slice(), ports, budget)) return;
+    if (!routeSite(r, tiles, paint, occupied, locks.slice(), ports, budget, observation?.plan))
+      return;
     const plan = {
       size,
       cellSize: r.cellSize,
@@ -406,7 +407,7 @@ function assign(
     };
     try {
       return verifySite(r, plan, registry, budget) &&
-        (!observation || preservesSite(r, plan, observation, registry))
+        (!observation || preservesSite(r, plan, observation, registry, budget))
         ? plan
         : undefined;
     } catch (error) {
@@ -595,7 +596,7 @@ export function solveSite(
       (observed.plan.seed !== request.seed ||
         observed.plan.size !== request.size ||
         observed.plan.cellSize !== request.cellSize ||
-        !lockObservedPaint(paint, observed.plan))
+        !lockObservedPaint(paint, observed, request))
     )
       return {
         kind: "Unresolved",
@@ -655,7 +656,7 @@ export function solveSite(
         ),
       (plan) =>
         verifySite(request, plan, registry) &&
-        (!observed || preservesSite(request, plan, observed, registry)),
+        (!observed || preservesSite(request, plan, observed, registry, budget)),
       observed ? 1 : 6,
       options.trace,
     );

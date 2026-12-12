@@ -336,3 +336,159 @@ it.each([33, 679])(
     ).toBe("GenerationFinalized");
   },
 );
+
+it.each([23, 163, 509])(
+  "extends a recovered network only along authorized corridors and refuses a forged spur, seed %i",
+  async (seed) => {
+    const kit = await installedSite();
+    const root = {
+      world: parseDurableId("network:world", ""),
+      timeline: parseDurableId("network:timeline", ""),
+      revision: 0,
+      nextSequence: 1,
+      writerEpoch: 1,
+      catalog: kit.metadata.lock,
+      seed: parseWorldSeed(seed),
+    };
+    const survey = {
+      size: 18,
+      cellSize: 2,
+      style,
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+      samples: [],
+      links: [],
+    };
+    const start = siteDraft(root, {
+      ...survey,
+      items: [{ id: "first", form: "house", pin: [3, 6] }],
+    });
+    const journal = new WorldJournal(root);
+    const one = await (await siteGeneration(journal)).handle(canonicalJson(start), stop);
+    if (one.kind !== "Committed") throw Error(canonicalJson(one));
+    const before = await restoreSite(journal);
+    const retained = journal.read().asset(parseDurableId("site:first", ""));
+    const second = siteDraft(root, {
+      ...survey,
+      items: [{ id: "next", form: "house", pin: [14, 9] }],
+    });
+    const add = canonicalJson({
+      ...second,
+      commandId: "network:extend",
+      entities: [
+        ...second.entities,
+        { id: "home", type: "site:House", reuse: "existing-only", worldRef: "site:first" },
+      ],
+      constraints: [
+        ...second.constraints,
+        author.require("join", "site:connect", author.ref("home"), author.ref("next"), 1),
+      ],
+    });
+    const live = WorldJournal.recover(root, journal.captureRootCheckpoint());
+    const result = await (await siteGeneration(live)).handle(add, stop);
+    if (result.kind !== "Committed") throw Error(canonicalJson(result));
+    const recovered = WorldJournal.recover(root, live.captureRootCheckpoint());
+    const { request, plan } = await restoreSite(recovered);
+    expect(recovered.read().asset(parseDurableId("site:first", ""))).toEqual(retained);
+    expect(recovered.batches(undefined, 5)).toHaveLength(2);
+    expect(await (await siteGeneration(recovered)).handle(add, stop)).toMatchObject({
+      kind: "GenerationFinalized",
+      receipt: { kind: "Committed", outcome: result.outcome },
+    });
+    expect(recovered.batches(undefined, 5)).toHaveLength(2);
+    const observation = { plan: before.plan, blocked: [] };
+    expect(plan.placed).toHaveLength(2);
+    expect(plan.tiles.filter((t) => t.road).length).toBeGreaterThan(5);
+    expect(plan.tiles.map((t) => ({ ...t, road: false }))).toEqual(before.plan.tiles);
+    expect(preservesSite(request, plan, observation, kit.stock)).toBe(true);
+    const path = plan.tiles.findIndex((t, i) => t.road && i % survey.size === 8);
+    expect(path).toBeGreaterThan(0);
+    const blocked = { ...observation, blocked: [path] };
+    expect(preservesSite(request, plan, blocked, kit.stock)).toBe(false);
+    const detour = solveSite(request, { observation: blocked, stock: kit.stock });
+    if (detour.kind !== "Witness") throw Error(detour.detail);
+    expect(detour.plan.tiles[path]?.road).toBe(false);
+    const cut = {
+      ...observation,
+      blocked: Array.from({ length: survey.size }, (_, z) => z * survey.size + 8),
+    };
+    expect(solveSite(request, { observation: cut, stock: kit.stock }).kind).toBe("Unresolved");
+    const extra = plan.tiles.findIndex(
+      (t, i) =>
+        !t.road &&
+        i % survey.size === 8 &&
+        [i + 1, i - 1, i + survey.size, i - survey.size].some((j) => plan.tiles[j]?.road),
+    );
+    expect(extra).toBeGreaterThan(0);
+    const forged = {
+      ...plan,
+      tiles: plan.tiles.map((t, i) => (i === extra ? { ...t, road: true } : t)),
+    };
+    // Mere connectivity would wrongly accept a connected side branch.
+    expect(verifySite(request, forged, kit.stock)).toBe(true);
+    expect(preservesSite(request, forged, observation, kit.stock)).toBe(false);
+  },
+);
+
+it.each([37, 427])(
+  "reuses the measured banks when a later route crosses an occupied watercourse, seed %i",
+  (seed) => {
+    const size = 17;
+    const base: SiteRequest = {
+      size,
+      cellSize: 2,
+      seed,
+      style,
+      relief: 0,
+      vegetation: 0,
+      rivers: 0,
+      lakes: 0,
+      samples: Array.from({ length: size }, (_, z) => ({ layer: "water", at: [8, z], value: 1 })),
+      items: [{ ...stock("west", "tent", 3, 4), entrance: true }],
+      links: [],
+    };
+    const field = solveSite(base);
+    if (field.kind !== "Witness") throw Error(field.detail);
+    const request: SiteRequest = {
+      ...base,
+      items: [...base.items, { ...stock("east", "tent", 13, 11), entrance: true }],
+      links: [{ kind: "connect", from: "west", to: "east", distance: 1 }],
+    };
+    const observation = { plan: field.plan, blocked: [] };
+    const crossing = solveSite(request, { observation });
+    if (crossing.kind !== "Witness") throw Error(crossing.detail);
+    expect(crossing.plan.tiles.filter((t) => t.bridge)).toHaveLength(1);
+    expect(crossing.plan.tiles.map((t) => ({ ...t, road: false, bridge: false }))).toEqual(
+      field.plan.tiles,
+    );
+    const next: SiteRequest = {
+      ...request,
+      items: [...request.items, { ...stock("annex", "tent", 4, 12), entrance: true }],
+      links: [...request.links, { kind: "connect", from: "annex", to: "west", distance: 1 }],
+    };
+    const earlier = { plan: crossing.plan, blocked: [] };
+    const fork = solveSite(next, { observation: earlier });
+    if (fork.kind !== "Witness") throw Error(fork.detail);
+    expect(fork.plan.tiles.filter((t) => t.bridge)).toHaveLength(1);
+    expect(crossing.plan.tiles.every((t, i) => !t.road || fork.plan.tiles[i]?.road)).toBe(true);
+    const deck = crossing.plan.tiles.findIndex((t) => t.bridge);
+    expect(preservesSite(next, fork.plan, { ...earlier, blocked: [deck] }, defaultSiteStock)).toBe(
+      false,
+    );
+    expect(
+      preservesSite(
+        next,
+        {
+          ...fork.plan,
+          tiles: fork.plan.tiles.map((t, i) =>
+            i === deck ? { ...t, bridge: false, road: false } : t,
+          ),
+        },
+        earlier,
+        defaultSiteStock,
+      ),
+    ).toBe(false);
+  },
+);
