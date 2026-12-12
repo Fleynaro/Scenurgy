@@ -926,6 +926,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Current physical composition evidence.** The [shared walk query and upper route](GOAL_DRIVEN_MIGRATION.md#separate-physical-providers-now-share-an-exact-joint-check) check distinct owners and both materializations. [Current editor and worker evidence](STAGE_1_IMPLEMENTATION_STATUS.md#integrated-editor-and-world-expansion-checkpoint--2026-12-12) does not replace a coherent cross-domain publication or an independent visual and physical-device release audit. P20 remains `IN_PROGRESS`.
 
+**Metropolitan transport follow-up.** The [Stage 1 road contract](STAGE_1_WORLD_GENERATOR_PLAN.md#roads-cities-and-parcels) now explicitly requires composed districts, bridges and complex interchanges, including grade-separated roads and actual ramp connections. The existing site road graph has a single road flag per cell. Its measured ground junctions and bridges are useful, but this representation cannot yet distinguish two separately owned roads above one XZ cell. The new acceptance case remains open.
+
 ### P20-deps
 
 **Locked dependency audit findings**
