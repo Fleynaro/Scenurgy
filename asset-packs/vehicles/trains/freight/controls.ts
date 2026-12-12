@@ -198,6 +198,7 @@ export const freightTypes = [
   "Latch",
   "Hinge",
   "Marking",
+  "NumberBoard",
   "Ladder",
   "Rung",
   "Cooler",
