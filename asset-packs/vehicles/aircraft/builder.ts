@@ -22,7 +22,7 @@ const type = key("Aircraft");
 /** @param p - Validated assignment. @param variation - Stable cosmetic draw.
  * @returns Worker-only part declarations. Only the requested level ever invokes
  * their geometry closures. */
-function assembly(p: AircraftParameters, variation: number) {
+export function assembly(p: AircraftParameters, variation: number) {
   const craft = new Aircraft(p, variation);
   hull(craft);
   foils(craft);

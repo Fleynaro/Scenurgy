@@ -26,7 +26,7 @@ const type = key("Bus");
 /** @param p - Validated assignment. @param variation - Stable cosmetic draw.
  * @returns Worker-only part declarations. Only the requested level ever invokes
  * their geometry closures. End modules own exposed faces only. */
-function assembly(p: BusParameters, variation: number) {
+export function assembly(p: BusParameters, variation: number) {
   const units = layout(p).map((d) => new Bus(p, d, variation));
   for (const [i, unit] of units.entries()) {
     running(unit);

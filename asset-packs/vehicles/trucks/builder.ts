@@ -23,7 +23,7 @@ const type = key("Truck");
 /** @param p - Validated assignment. @param variation - Stable cosmetic draw.
  * @returns Worker-only part declarations. Only the requested level ever invokes
  * their geometry closures. A trailer always uses the same body fabricator. */
-function assembly(p: TruckParameters, variation: number) {
+export function assembly(p: TruckParameters, variation: number) {
   const units = layout(p).map((d) => new Truck(p, d, variation));
   for (const [i, unit] of units.entries()) {
     chassis(unit);

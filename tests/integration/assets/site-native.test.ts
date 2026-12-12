@@ -12,6 +12,7 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import { siteBuildings } from "@scenurgy/buildings-pack/site";
+import { siteVehicles } from "@scenurgy/vehicles-pack/site";
 import { geometryReply, packetHash, siteReply } from "../../../apps/client/compute/site/packet";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
 import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
@@ -179,6 +180,94 @@ it("projects each native building on a fine metric grid and rejects an impossibl
   const bad = await generate(kit, [
     { id: "constrained", form: "built:Housing", uses: ["built:use.MultiFamily"], floors: 1 },
   ]);
+  expect(bad.result.kind).not.toBe("Committed");
+  expect(bad.journal.head().revision).toBe(0);
+}, 30000);
+
+it("selects passenger and goods vehicles by use in a connected working district", async () => {
+  const kit = await installSiteProviders([siteBuildings, siteVehicles]);
+  const { root, journal, result } = await generate(
+    kit,
+    [
+      { id: "warehouse", form: "built:Industry", uses: ["built:use.Warehouse"], pin: [6, 7] },
+      { id: "delivery", form: "move:Freight", uses: ["move:use.Road"], pin: [15, 10] },
+      { id: "commute", form: "move:Transit", uses: ["move:use.Road"], pin: [21, 16] },
+    ],
+    {
+      links: [
+        { from: "warehouse", to: "delivery", kind: "connect", distance: 1 },
+        { from: "delivery", to: "commute", kind: "connect", distance: 1 },
+      ],
+    },
+  );
+  expect(result).toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  const { plan, request } = await restoreSite(cold, undefined, kit);
+  expect(plan.placed.map((p) => p.form).sort()).toEqual(["built:Depot", "move:Bus", "move:Lorry"]);
+  expect(plan.tiles.filter((t) => t.road).length).toBeGreaterThan(7);
+  for (const p of plan.placed.filter((item) => item.form.startsWith("move:"))) {
+    expect(cold.read().asset(parseDurableId("site:" + p.id, ""))?.recipe).toMatchObject({
+      outputType: p.form,
+      packageDigest: kit.metadata.packPin("move")?.digest,
+    });
+    const totals: number[] = [];
+    for (const detail of ["near", "far"] as const) {
+      let firstSurface = 0,
+        faces = 0;
+      const parts = new Set<string>();
+      for (;;) {
+        const mesh = geometryReply(
+          await work(kit, {
+            op: "geometry",
+            request,
+            plan,
+            detail,
+            begin: p.at[1],
+            end: p.at[1] + 1,
+            firstSurface,
+          }),
+        );
+        if (mesh === "split") throw Error("Unpageable vehicle");
+        for (const batch of mesh.batches)
+          for (const slice of batch.parts) {
+            if (slice.owner !== p.id) continue;
+            parts.add(slice.part);
+            faces += slice.faceCount;
+          }
+        if (mesh.nextSurface === undefined) break;
+        expect(mesh.nextSurface).toBeGreaterThan(firstSurface);
+        firstSurface = mesh.nextSurface;
+      }
+      expect(parts.has("bay.paving")).toBe(true);
+      expect(
+        [...parts].filter((part) => part.endsWith(".tyre.tread.tyre")).length,
+      ).toBeGreaterThanOrEqual(4);
+      totals.push(faces);
+    }
+    const [near = 0, far = 0] = totals;
+    expect(near).toBeGreaterThan(far);
+    expect(far).toBeGreaterThan(500);
+  }
+}, 30000);
+
+it("measures every parked transport against its own ground datum and refuses incompatible services", async () => {
+  const kit = await installSiteProviders([siteVehicles]);
+  for (const recipe of siteVehicles.recipes) {
+    for (const period of [0, 1]) {
+      const item = {
+        id: "probe",
+        form: recipe.form,
+        ...parcelCells(recipe, 1),
+        floors: 1,
+        entrance: true,
+        style: { ...style, period },
+        support: "land" as const,
+      };
+      const envelope = stockExtents(item, 1, 307, undefined, kit.stock);
+      expect(envelope?.max[1], recipe.form).toBeGreaterThan(1.05);
+    }
+  }
+  const bad = await generate(kit, [{ id: "notrail", form: "move:Rail", uses: ["move:use.Air"] }]);
   expect(bad.result.kind).not.toBe("Committed");
   expect(bad.journal.head().revision).toBe(0);
 }, 30000);

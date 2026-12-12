@@ -17,6 +17,8 @@ export interface SiteFabrication {
   readonly palette: Readonly<Record<string, { readonly rgb: number }>>;
   /** Namespace and separator preceding a batch ID in that palette. */
   readonly finishPrefix: string;
+  /** Registration of the native datum relative to the level parcel centre. */
+  readonly offset?: SitePoint;
 }
 
 /** Each independent supplier owns the geometry, its applicability and its probes.
@@ -35,6 +37,9 @@ export interface SiteAssetOffer {
   /** Default and maximum independent floor controls. Single-deck stock omits them. */
   readonly floors?: number;
   readonly maxFloors?: number;
+  /** A load-bearing interface such as a rail bed or parking apron, charged
+   * to the same owner and verified with the same independently measured mesh. */
+  readonly support?: (frame: Stock) => void;
   /** Build a single distance tier using the pack's own numerical algorithms. */
   readonly survey: (
     style: SiteStyle,
@@ -53,6 +58,7 @@ function finish(name: string): SiteMaterial {
   switch (name.toLowerCase()) {
     case "glass":
       return "glass";
+    case "brass":
     case "steel":
     case "alloy":
     case "metal":
@@ -60,6 +66,8 @@ function finish(name: string): SiteMaterial {
     case "wood":
     case "weatheredstock":
       return "wood";
+    case "vinyl":
+    case "paper":
     case "fabric":
     case "leather":
       return "cloth";
@@ -68,6 +76,10 @@ function finish(name: string): SiteMaterial {
       return "light";
     case "ceramic":
       return "roof";
+    case "soil":
+    case "carbon":
+    case "sealant":
+    case "oxide":
     case "rubber":
     case "polymer":
     case "composite":
@@ -99,6 +111,7 @@ function point(stream: Float32Array, index: number): SitePoint {
  * Each triangle is charged to the existing site budget, including when paginating.
  * No vertex or feature can silently migrate to another owner, slot or material. */
 export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
+  const origin = result.offset ? frame.child(result.offset) : frame;
   for (const batch of result.geometry) {
     const { id, positions, normals, indices, surfaces } = batch;
     const swatch = result.palette[result.finishPrefix + id],
@@ -150,9 +163,9 @@ export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
           material,
           swatch.rgb,
           [
-            frame.point(point(positions, a)),
-            frame.point(point(positions, b)),
-            frame.point(point(positions, c)),
+            origin.point(point(positions, a)),
+            origin.point(point(positions, b)),
+            origin.point(point(positions, c)),
           ],
           [normal(a), normal(b), normal(c)],
         );
@@ -216,6 +229,7 @@ export function siteAssetPack(
       build(frame, item, _width, _depth, seed) {
         // The whole-site tiers use the native middle and distant meshes. LOD0
         // with fine interiors remains independently resident in the native pack.
+        offer.support?.(frame);
         projectSiteAsset(frame, survey(item.style, item.floors, seed, frame.fine ? 1 : 2));
       },
       verify(item, mesh) {

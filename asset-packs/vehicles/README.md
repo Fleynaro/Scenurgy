@@ -19,3 +19,24 @@ Create a sibling directory of [automobiles](automobiles/README.md). Keep its bui
 The client discovers the pack once through its [manifest](manifest.ts). Register the family's editor entries in the [gallery](gallery.ts) and its runtime providers in [worker assets](worker-assets.ts). Keep the [public exports](index.ts) unambiguous and load construction code only when the worker links the provider.
 
 The installation ID and gallery prefix are `vehicles`. The [original car catalog](automobiles/catalog.ts) keeps its `automobiles` namespace and the same version and symbols so saved records still resolve to the same digest. When extending the catalog, retain the pinned edition for replay.
+
+## Semantic site supply
+
+The [site module](site.ts) offers six stationary transport roles through the
+settlement provider contract. An abstract `move:Freight` role with
+`move:use.Road` selects a rigid lorry; with `move:use.Rail` it selects a
+boxcar. `move:Transit` permits a public bus or tram, and private passenger
+transport spans cars and aircraft. The joint solver chooses among eligible
+offers with the local style, dry available area, exclusions, front approach
+and relations. It must reserve the full berth, even for an aircraft painted
+into a single coarse map cell. A constrained use may fail rather than
+silently substituting a different mode.
+
+[Ground contacts](site-support.ts) use the actual indexed native tyre, landing
+gear or rail-wheel surfaces at both resident levels. The visible stand and its
+markings or physical gauge and sleepers share the vehicle's owner. The site
+worker preserves family feature slots, native paint, glass and rigid collision
+faces; its near/far tiers use native LOD1/LOD2, not the dashboard-rich gallery
+LOD0. A passenger path to a stand does not certify a continuous railway,
+taxiway, scheduled service or moving traffic. The [World integration tests](../../tests/integration/assets/site-native.test.ts)
+exercise committed roles, replay, worker transfer and incompatible demands.

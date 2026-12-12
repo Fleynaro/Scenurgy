@@ -67,7 +67,7 @@ export function decodeTrainRecipe(record: PreparedAsset): TrainRecipe {
 /** @param p - Full order. @param variation - Paint chip phase.
  * @returns One section of the formation. Rebuild the layout on restore
  * rather than trusting a caller-supplied transform or collider. */
-function assembly(p: Assignment, variation: number) {
+export function assembly(p: Assignment, variation: number) {
   const { member: index, ...request } = p;
   const member = planTrain(request)[index];
   if (!member) reject("member");

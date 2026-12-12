@@ -150,3 +150,4 @@ export {
   type SiteAssetOffer,
   type SiteFabrication,
 } from "./builders/site/fabrication";
+export { slab as siteSlab } from "./builders/site/solids";

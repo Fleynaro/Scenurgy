@@ -53,7 +53,7 @@ function relative(at: V, parent: V): LocalPose {
 /** @param p - Complete assignment. @param variation - Stable registration draw.
  * @returns The common fabrication plan. Creating part declarations allocates
  * neither vertices nor triangles. Only Pen.render invokes their closures. */
-function assembly(p: CarParameters, variation: number): Car {
+export function assembly(p: CarParameters, variation: number): Car {
   const car = new Car(p, variation);
   body(car);
   cabin(car);
