@@ -27,6 +27,7 @@
     "./hall-stair": "./hall-stair/index.ts",
     "./transport/bearing": "./transport/bearing.ts",
     "./transport/bearing-chain": "./transport/bearing-chain.ts",
+    "./transport/bearing-positions": "./transport/bearing-positions.ts",
     "./transport/bearing-source": "./transport/bearing-source.ts",
     "./transport/road-bed": "./transport/road-bed.ts",
     "./transport/grounded-district": "./transport/grounded-district.ts",

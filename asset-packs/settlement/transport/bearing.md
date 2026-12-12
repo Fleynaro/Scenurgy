@@ -119,3 +119,15 @@ read two signed worlds in different orientations. They omit the elevation,
 recover the original levels from both physical streams and refuse a collision
 plane that has moved. Stack limits classify excess work separately from
 a missing seat.
+
+[Footprint alternatives](bearing-positions.ts) give a planner bounded positions
+for an unspecified bearing. The existing deck underside and admissible span
+windows constrain the whole contact length; gaps remain forbidden. The
+candidate congruence is evaluated on the integer eighth-metre stock lattice.
+The engine may choose a feasible length in this edition, but never rounds a
+director-specified length. Budget truncation is reported explicitly and no
+candidate has foundation or clearance authority until independently verified.
+
+The [independent enumeration oracle](../../../tests/integration/spatial/road-bearing-positions.test.ts)
+checks signed origins, both travel axes and signs, rising, level and falling
+corridors, truncated domains and forbidden gaps.
