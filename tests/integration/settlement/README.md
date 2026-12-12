@@ -223,3 +223,15 @@ users, overlap at only a dry landing and unsolicited identities are negatives.
 Two native round trips use the [shared pedestrian harness](site-footpath.ts)
 to inspect each real residential apron and the visible and physical deck.
 Run `npx vitest run tests/integration/settlement/site-reaches.test.ts`.
+
+[Old Weir](site-weir-audit.test.ts) is an independent positive control for
+[the older Twin Cut edition](../spatial/twin-cut-baseline.test.ts). Its
+[frozen input](weir-fixture.ts) (seed 40581763; SHA-256
+`d753698a1b605f33f7b7eaeedc72411e92ecf27ffe2657ac1d4ecd3c2e1735a2` before
+formatting) asks for two signed districts and a named crossing between local
+roles, **not** a hard all-premises service obligation. After worker transfer
+and a cold open with reversed provider order, dry floods check both inferred
+outlets, four different signed pages and both optional members. A single
+named span joins the two sides. The audit cuts the two rims, both dry
+bearings and the wet hop separately. This measures station connectivity,
+not a new authorization, exterior branch, native walk or player deployment.
