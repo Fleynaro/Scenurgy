@@ -56,3 +56,32 @@ to its lattice, dimensions, role identity or candidate policy must link a new
 version and preserve this reader; do not reinterpret earlier approved receipts.
 A supported ramp, turn or traversal between levels needs its own jointly
 admitted topology and independently measured endpoints, not this read path.
+
+## Read an approved literal approach prefix
+
+[Indexed terminal review](literal-site.ts) is a host-only entry for the
+existing exact grade v2 installation. It proposes a small supported landing
+and literal splice at a free **interior** end of an already retained dry road.
+No raw rim, world-space geometry or footing pose is accepted from the
+director. A fixed cell is optional when exactly one nominal terminal fits; two plausible
+ends, a junction or a signed boundary through-mouth refuse. The supported
+initial profile uses one flat 125 mm bedding lattice and cardinal alignment.
+Unknown site coverage or slope cannot become pavement.
+
+The short `site-free/1` aperture token records only the signed station,
+orientation and normalized width/headroom/landing profile. The normal
+[World literal coordinator](../../../../asset-packs/settlement/transport/literal-world/README.md)
+checks the actual two new owners and the unmodified indexed source at review
+and again before its unified F11 publication. Projection, prior receipts and
+an unverified token grant nothing. Only the exact explicitly approved root
+review can run the installed write. A separate Continue read of the two exact
+owners re-derives the same local profile and both physical streams; it cannot
+apply a review. Historical opaque aperture names still use their original
+readers and no old save or catalog is reinterpreted. This is a supported
+prefix, not ordinary grade approval, a new Composer control or a connection
+to a road at another height.
+
+The [indexed prefix tests](../../../../tests/integration/spatial/indexed-literal-prefix.test.ts)
+exercise two real signed Worlds, native and visible geometry for both owners,
+exact cold readback, no copied authority, and through-mouth, junction and
+ambiguous declines. No visual or device performance result is claimed.

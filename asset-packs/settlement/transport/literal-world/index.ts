@@ -40,6 +40,12 @@ import { readLiftAppend, type LiftAppend } from "./lift-history";
 export { installLiteralRoads, literalRoadDraft, literalRoadMembers } from "./catalog";
 export type { LiteralRoadSelection } from "./catalog";
 export type { LiteralRoadObservation } from "./stock";
+export {
+  decodeIndexedLiteralSiteAperture,
+  nominateIndexedLiteralSiteAperture,
+  projectIndexedLiteralSiteAperture,
+  type LiteralTerminalRequirement,
+} from "./site-terminal";
 
 /** The indexed World type of the actual retained free-end connector. */
 export const literalTransitionType = ids.wedge.type;
@@ -207,6 +213,40 @@ async function remeasure(
       return;
     throw error;
   }
+}
+
+/** @param journal - Exact current root. @param kit - Installed literal provider.
+ * @param command - Original normalized-review input. @param ports - Trusted source
+ * read; this function never asks for its grant. @param signal - Review lifetime.
+ * @returns The common pinned approval baseline only after checking the actual
+ * proposed connector and landing. No claim, World mutation or reusable mesh. */
+export async function probeLiteralRoad(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  command: string,
+  ports: LiteralRoadPorts,
+  signal: AbortSignal,
+) {
+  const snapshot = journal.snapshot();
+  const { head } = snapshot;
+  const pin = literalPin(kit);
+  signal.throwIfAborted();
+  if (!pin || head.parent || head.catalog !== kit.metadata.lock) return;
+  const result = await new GenerationGateway(kit.metadata, literalAuthority(head)).admit(command);
+  if (result.kind !== "Admitted" || result.ir.expectedRevision !== head.revision) return;
+  const selection = readLiteralSelection(result.ir);
+  const original = selection && origin(journal, snapshot, selection.source);
+  if (!selection || !original || !current(journal, original)) return;
+  const proof = await remeasure(
+    pin.digest,
+    result.hash,
+    selection,
+    original,
+    journal,
+    ports,
+    signal,
+  );
+  return proof ? Object.freeze({ ...snapshot, hash: result.hash }) : undefined;
 }
 
 /** @param kit - Exact explicitly linked non-cell edition.

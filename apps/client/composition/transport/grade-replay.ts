@@ -58,6 +58,38 @@ export async function readIndexedGradeView(
   }
 }
 
+/** @param journal - Original verified Site World. @param kit - Exact linked stock.
+ * @param current - The enclosing operation's head, view and lifetime fence.
+ * @param signal - Shared read cancellation. @returns One complete index-based
+ * Site read for both terminal and grade proof, never a permission or an
+ * inferred empty inventory. Caller authenticates original owner and occupancy. */
+export async function readIndexedRoadSite(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  current: () => boolean,
+  signal: AbortSignal,
+) {
+  if (!current()) return;
+  const { plan } = await restoreSite(journal, undefined, kit);
+  if (!current() || plan.placed.length) return;
+  const near = buildSiteGeometry(
+    plan,
+    "near",
+    0,
+    plan.size,
+    { firstSurface: 0, maxBytes: siteOutputBytes },
+    kit.stock,
+  );
+  if (near.nextSurface !== undefined || near.owners.length) return;
+  const surfaces = await readSiteSurfaces(near, plan, signal, undefined, siteOutputBytes);
+  const [body, other] = surfaces?.contacts ?? [];
+  if (!surfaces || !body || other || body.owner !== null || !current()) return;
+  const obstructions = observeRoadObstructions(near, surfaces.contacts, signal);
+  const sheets = splitRoadSheets(near, body);
+  if (!sheets || !obstructions || typeof obstructions === "string") return;
+  return { plan, near, obstructions, sheets };
+}
+
 /** Resolve one finite exact world frame, not an opaque review name. Both F11 and cold
  * recovery use this registered provider to derive land, road and footing data from
  * the same independently retained Site. This does not issue any mutation grant. */
@@ -94,23 +126,9 @@ export const indexedGradeReader: FixedGradeReader = Object.freeze<FixedGradeRead
     )
       return;
 
-    const { plan } = await restoreSite(journal, undefined, kit);
-    if (!current() || plan.placed.length) return;
-    const near = buildSiteGeometry(
-      plan,
-      "near",
-      0,
-      plan.size,
-      { firstSurface: 0, maxBytes: siteOutputBytes },
-      kit.stock,
-    );
-    if (near.nextSurface !== undefined || near.owners.length) return;
-    const surfaces = await readSiteSurfaces(near, plan, signal, undefined, siteOutputBytes);
-    const [body, other] = surfaces?.contacts ?? [];
-    if (!surfaces || !body || other || body.owner !== null || !current()) return;
-    const obstructions = observeRoadObstructions(near, surfaces.contacts, signal);
-    const sheets = splitRoadSheets(near, body);
-    if (!sheets || !obstructions || typeof obstructions === "string") return;
+    const verified = await readIndexedRoadSite(journal, kit, current, signal);
+    if (!verified) return;
+    const { plan, near, obstructions, sheets } = verified;
     const origin = fixed.literal;
     const soil = { id: fixed.source, frame, kind: "soil" as const, ...sheets.ground };
 

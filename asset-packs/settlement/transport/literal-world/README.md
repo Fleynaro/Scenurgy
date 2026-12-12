@@ -82,3 +82,13 @@ recorded contact reader needs only the journal and retained owner, not the
 original host's callbacks. The legacy v1 reader and ordinary signed-road
 catalog are unchanged. The v2 backend and native handoff do not add an
 authoring menu, automatic approval or new navigation control.
+
+[Signed terminal projection](site-terminal.ts) defines one explicit
+`site-free/1` nomination language for original closed Sites. It accepts
+a unique nominal interior degree-one road hub or a compatible pinned
+station, then projects a finite cardinal apron on the 125 mm stock grid.
+The retained rim remains in its original Float32 frame; the candidate
+requires the bedding elevation on that lattice, measured before publication.
+It does not interpret historical aperture names or authorize anything.
+The [client host](../../../../apps/client/composition/transport/README.md)
+uses this nomination with independent indexed evidence for review and replay.
