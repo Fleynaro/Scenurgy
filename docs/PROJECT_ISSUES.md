@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Measured crossing alternatives, 2026-12-12.** The [transport provider](../asset-packs/settlement/transport/README.md) derives straight or single-bend proposals from bounded surveyed endpoints rather than receiving a finished road graph. [Focused checks](../tests/integration/spatial/crossing-search.test.ts) exercise an obstructed preferred turn, exact recovery and an exhausted allowance. This is a bounded proposal provider, not an ordinary Composer writer.
+
 **Measured road clearance, 2026-12-12.** The [signed outlet reader](../apps/client/rendering/site/transport/README.md) measures both visible and native surfaces to guard existing pavement, obstacle and terrain clearance, without trusting a supplied obstacle box alone. [World tests](../tests/integration/spatial/layered-road-publication.test.ts) exercise two signed bearings. The ordinary editor still has no layered-crossing writer.
 
 **Connected districts, 2026-12-12.** An [opt-in Composer edition](../apps/client/player/site-editor/README.md#connected-districts) connects groups of unpinned roles without a director-authored edge list. [Physical World tests](../tests/integration/player/walk-network.test.ts) exercise a rural bridge, a moved urban corridor, exact replay and a fully blocked cut. This is a bounded pedestrian network, not an autonomous metropolitan interchange.

@@ -55,6 +55,27 @@ Placement and topology budgets are shared over the whole search.
 This is a local geometric component. It does not grant World actions, infer arbitrary
 city-wide surveys, generate traffic, or claim civil strength.
 
+[Crossing synthesis](crossing-search.ts) takes permitted endpoint stations,
+optional facing, and a physical profile, without requiring a list of corridors,
+turns or ramps. It derives a direct cardinal grade or either single level
+elbow, chooses which arm changes height, and introduces a separately grounded
+turn. It uses the existing grounded district verifier for each whole
+alternative; scoped authority, bearings and independently prepared soil are
+still the host's responsibility. The same explicit traffic policy becomes a
+required trip and, for one-way crossings, a forbidden reverse trip.
+
+All alternatives share one topology and placement allowance. A known physical
+failure can lead to a lower-ranked alternative; missing evidence on a better
+candidate is Unknown, not an invented obstruction. The returned fixed request
+and choice can use the normal cold seal. This subset does not infer arbitrary
+city topology, curved approaches, multi-page cuts or a new World writer.
+
+[Crossing tests](../../../tests/integration/spatial/crossing-search.test.ts)
+use varied opposing frames, trap the cheaper junction on its real native
+shoulder, check actual bed and route evidence and cold reopen the exact result.
+A direct grade independently uses actual paving and two surveyed piers on an
+already published signed site without changing its World.
+
 For larger registered land meshes, [bearing source excerpts](bearing-source.ts) copy the
 whole original faces overlapping the exact footing in each stream independently. The
 bounded broad phase does not sample heights, flatten a slope or attest placement.
