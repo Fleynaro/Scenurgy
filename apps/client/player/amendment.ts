@@ -1,3 +1,4 @@
+import { PlayerRefusal } from "@scenurgy/player-sdk";
 import type {
   PlayerAmendment,
   PlayerDelivery,
@@ -92,13 +93,17 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
         preview.textContent = request.command;
         preview.hidden = apply.hidden = false;
         message.textContent =
+          port.describeReview?.(request) ??
           "Review this request before applying it. Save first if you want to keep this version.";
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (signal.aborted || started !== epoch) return;
-        message.textContent = port.subject
-          ? "The selected " + subject + " could not be reviewed. No changes made."
-          : "Check the parcel and both coordinates. No changes made.";
+        message.textContent =
+          error instanceof PlayerRefusal
+            ? error.message
+            : port.subject
+              ? "The selected " + subject + " could not be reviewed. No changes made."
+              : "Check the parcel and both coordinates. No changes made.";
         review.disabled = false;
       });
   };

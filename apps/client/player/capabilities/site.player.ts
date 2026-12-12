@@ -27,6 +27,7 @@ import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { CommittedRoadDisplay } from "../../rendering/site/transport/committed-display";
 import type { WorldJournal } from "@scenurgy/world";
+import type { TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
 import type { openSpringSource } from "../../compute/site";
 import { siteNavigation } from "../site-navigation";
@@ -176,12 +177,24 @@ export function siteAuthoring(
     author: compile(),
   };
 }
-/** The common Site viewport may receive read-only, independently recovered stock
- * from a retained capability. This private argument is not a new Player grant. */
+/** This adapter can only borrow the current viewport's worker queue. Closing
+ * that viewport retires its approvals and every in-flight preparation. */
+type LiveSiteAmendment = (
+  journal: WorldJournal,
+  worker: Pick<ComputePool, "submit">,
+  trace: TraceCarrier,
+) => Promise<PlayerAmendment | undefined>;
+
+/** The common Site viewport receives either independently recovered optical
+ * stock or a live amendment factory. Neither private argument is a Player grant. */
 const sitePresentation: {
   open(
     this: PlayerCapability,
-    ...args: [...Parameters<PlayerCapability["open"]>, committedRoad?: CommittedRoadDisplay]
+    ...args: [
+      ...Parameters<PlayerCapability["open"]>,
+      committedRoad?: CommittedRoadDisplay,
+      liveAmendment?: LiveSiteAmendment,
+    ]
   ): ReturnType<PlayerCapability["open"]>;
 } = {
   async open(
@@ -190,6 +203,7 @@ const sitePresentation: {
     telemetry,
     signal,
     committedRoad,
+    liveAmendment,
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -359,15 +373,19 @@ const sitePresentation: {
         recovered.readback,
       );
       const amendment =
-        gateway && kit.metadata.lock === (await bundledSite()).metadata.lock
-          ? (await import("../site-editor/addition")).siteAddition(
-              journal,
-              kit,
-              request,
-              plan,
-              gateway,
-              signal,
-            )
+        gateway && !committedRoad
+          ? liveAmendment
+            ? await liveAmendment(journal, owner, trace)
+            : kit.metadata.lock === (await bundledSite()).metadata.lock
+              ? (await import("../site-editor/addition")).siteAddition(
+                  journal,
+                  kit,
+                  request,
+                  plan,
+                  gateway,
+                  signal,
+                )
+              : undefined
           : undefined;
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
@@ -615,6 +633,24 @@ const roadSurvey: PlayerCapability = {
           telemetry.finish(read, lifetime.aborted ? "cancelled" : checked ? "ok" : "error");
         }
       }
+      const parent = controls.step.parentElement;
+      const liveAmendment: LiveSiteAmendment | undefined =
+        !cold && !committedRoad && parent
+          ? async (journal, worker, trace) => {
+              const [{ workerRoadSeats }, { roadCrossingAmendment }] = await Promise.all([
+                import("../../compute/road-seats"),
+                import("../road-crossing-authoring"),
+              ]);
+              lifetime.throwIfAborted();
+              return roadCrossingAmendment(
+                journal,
+                signal,
+                lifetime,
+                telemetry,
+                workerRoadSeats(worker, telemetry, trace),
+              );
+            }
+          : undefined;
       base = await sitePresentation.open.call(
         roadSurvey,
         source,
@@ -622,24 +658,17 @@ const roadSurvey: PlayerCapability = {
         telemetry,
         lifetime,
         committedRoad,
+        liveAmendment,
       );
       const { journal } = base;
       if (source.kind === "fresh") liveRoadSurveys.set(journal, signal);
-      const parent = controls.step.parentElement;
-      let amendment: PlayerAmendment | undefined;
-      if (!committedRoad && parent) {
-        if (cold) {
-          const { bindRoadOutletReview } = await import("../road-outlet-review");
-          await bindRoadOutletReview(journal, parent, lifetime);
-        } else {
-          const { roadCrossingAmendment } = await import("../road-crossing-authoring");
-          amendment = await roadCrossingAmendment(journal, signal, lifetime, telemetry);
-        }
+      if (cold && !committedRoad && parent) {
+        const { bindRoadOutletReview } = await import("../road-outlet-review");
+        await bindRoadOutletReview(journal, parent, lifetime);
       }
       lifetime.throwIfAborted();
       return {
         ...base,
-        ...(amendment && { amendment }),
         dispose() {
           attempt.abort();
           base?.dispose();

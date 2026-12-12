@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { archive } from "./player-checkpoint";
 
-test("authors one reviewed upper crossing, saves it, and refuses an unavailable crossing without geometry", async ({
+test("selects and saves a verified outlet or keeps the exact pinned crossing unresolved", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(140_000);
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.context().addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -49,6 +49,17 @@ test("authors one reviewed upper crossing, saves it, and refuses an unavailable 
       await page.locator("#site-cell-" + String(x) + "-" + String(z)).click();
     await button("Save shape").click();
 
+    if (!east) {
+      // Both roads yield genuine signed outlets. The canonical first is
+      // tight against its signed page's lateral margin; no complete deck
+      // with two legal seats fits there. The north outlet remains viable.
+      await button("Draw course").click();
+      await field("Shape name").fill("edgebound");
+      await field("Course layer").selectOption("road");
+      await page.locator("#site-cell-0-7").click();
+      await page.locator("#site-cell-7-7").click();
+      await button("Save shape").click();
+    }
     if (east) {
       // Exercise a precise Director input below the form's 0.01 m increment.
       // Preserve the editor-issued world and all authoring permissions.
@@ -84,6 +95,7 @@ test("authors one reviewed upper crossing, saves it, and refuses an unavailable 
     const raw = await page.locator(".world-amendment pre").innerText();
     expect(raw).toContain('"roads:crossing"');
     expect(raw).toContain("," + grade + "]");
+    return raw;
   };
   const save = async (name: "Save checkpoint" | "Replace checkpoint") => {
     await button(name).click();
@@ -96,11 +108,27 @@ test("authors one reviewed upper crossing, saves it, and refuses an unavailable 
 
   await survey(false);
   const original = await save("Save checkpoint");
-  await review("35");
+  const reviewStatus = page.getByRole("status", { name: "Crossing status" });
+  const outlet = field("Road outlet");
+  await expect(outlet).toHaveValue("automatic");
+  await expect(outlet.locator("option")).toHaveText([
+    "Choose a verified outlet automatically",
+    "West · station 0, 7",
+    "North · station 11, 0",
+  ]);
+  // A pin is never silently replaced by the better outlet.
+  await outlet.selectOption("road:0:7:-1:0");
+  await button("Review crossing").click();
+  await expect(reviewStatus).toContainText("could not be reviewed");
+  await expect(button("Apply reviewed crossing")).toBeHidden();
+  await outlet.selectOption("automatic");
+  expect(await review("35")).toContain('"args":["road:11:0:0:-1",35]');
+  await expect(reviewStatus).toContainText("Verified option: North · station 11, 0");
   await field("Maximum grade (‰)").fill("44");
   await expect(button("Apply reviewed crossing")).toBeHidden();
   await expect(status).toHaveAttribute("data-world-revision", "1");
-  await review("44");
+  expect(await review("44")).toContain('"args":["road:11:0:0:-1",44]');
+  await expect(reviewStatus).toContainText("Verified option: North · station 11, 0");
   expect((await archive(page)).slot).toEqual(original.slot);
   await button("Apply reviewed crossing").click();
   await expect(status).toHaveAttribute("data-committed-road", "visible", { timeout: 45_000 });
@@ -135,7 +163,17 @@ test("authors one reviewed upper crossing, saves it, and refuses an unavailable 
   await button("Close world").click();
 
   await survey(true);
-  await review("52");
+  await field("Maximum grade (‰)").fill("52");
+  await button("Review crossing").click();
+  await expect(reviewStatus).toContainText("This bounded review did not rule out a crossing.");
+  await expect(button("Apply reviewed crossing")).toBeHidden();
+  await expect(status).toHaveAttribute("data-world-revision", "1");
+  expect((await archive(page)).slot).toEqual(crossed.slot);
+  // The explicit pin still admits its exact request and gets the ordinary
+  // independent terminal refusal when the user chooses to try it regardless.
+  await outlet.selectOption("road:18:10:1:0");
+  expect(await review("52")).toContain('"args":["road:18:10:1:0",52]');
+  await expect(reviewStatus).toContainText("Pinned outlet: East · station 18, 10");
   await button("Apply reviewed crossing").click();
   await expect(status).toContainText("No verified crossing was found within the search bounds.", {
     timeout: 45_000,

@@ -162,6 +162,9 @@ export interface PlayerAmendment {
   /** @param fields - Requested changes. @param signal - Current review until edited or delivered.
    * @returns Strictly admitted, inert data for review. */
   review(fields: PlayerFields, signal?: AbortSignal): Promise<ReviewedPlayerRequest>;
+  /** @param request - Exact current review. @returns A bounded human-readable selection,
+   * shown alongside the original command bytes without changing their meaning. */
+  describeReview?(request: ReviewedPlayerRequest): string | undefined;
   /** @param request - Only the current review object, consumed synchronously.
    * @param signal - Retire this attempt only. @returns One exact next step. */
   submit(request: ReviewedPlayerRequest, signal: AbortSignal): Promise<PlayerDelivery>;

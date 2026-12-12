@@ -1,12 +1,19 @@
 import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
+import { PlayerRefusal } from "@scenurgy/player-sdk";
 import type { PlayerAmendment, PlayerDelivery, ReviewedPlayerRequest } from "@scenurgy/player-sdk";
 import type { Telemetry } from "@scenurgy/telemetry";
 import type { WorldHead, WorldJournal } from "@scenurgy/world";
-import { discoverInstalledRoadOutlets, openInstalledRoadOutlet } from "../composition/road-sources";
+import type { PrepareRoadSeats } from "../compute/road-seats";
+import {
+  discoverInstalledRoadOutlets,
+  openInstalledRoadOutlet,
+  type InstalledRoadOutlet,
+} from "../composition/road-sources";
 import { roadPageCatalog } from "../composition/site-installation";
 import {
   applyReviewedLayeredRoadCrossing,
+  probeReviewedLayeredRoadCrossing,
   reviewLayeredRoadCrossing,
   roadCrossingDraft,
   type ReviewedLayeredRoadCrossing,
@@ -14,6 +21,15 @@ import {
 import { choices, element, labeled, numberInput } from "./site-editor/controls";
 
 const stale = { kind: "Stale" } as const;
+// Outlet discovery is sorted by the stable port ID. This is a total review
+// budget, not a claim that any skipped or unmeasurable port cannot work.
+const maxAutomaticOutlets = 4;
+const automatic = "automatic";
+function outletLabel(row: InstalledRoadOutlet): string {
+  const [x, z] = row.out;
+  const direction = x < 0 ? "West" : x > 0 ? "East" : z < 0 ? "North" : "South";
+  return direction + " · station " + row.at.join(", ");
+}
 const refusalText: Readonly<Record<string, string>> = {
   SearchExhausted: "No verified crossing was found within the search bounds.",
   IncompleteContext: "The selected outlet or page is unavailable.",
@@ -39,6 +55,7 @@ function sameWriter(a: WorldHead, b: WorldHead): boolean {
  * @param session - The outer new-World route; may activate a replacement view.
  * @param lifetime - The exact displayed survey; retiring it destroys every approval it issued.
  * @param telemetry - Same bounded Player instrumentation, handed into the installed coordinator.
+ * @param prepareSeats - Pure footing preparation using the active view's existing queue.
  * @returns A deliberate one-shot amendment only when there is an actual signed option.
  * The only writer is the installed transport host. This adapter has no mutation grant. */
 export async function roadCrossingAmendment(
@@ -46,6 +63,7 @@ export async function roadCrossingAmendment(
   session: AbortSignal,
   lifetime: AbortSignal,
   telemetry: Telemetry,
+  prepareSeats: PrepareRoadSeats,
 ): Promise<PlayerAmendment | undefined> {
   const { head, view } = journal.snapshot();
   if (head.parent || head.catalog !== roadPageCatalog || head.revision < 1) return;
@@ -61,28 +79,38 @@ export async function roadCrossingAmendment(
           readonly request: ReviewedPlayerRequest;
           readonly review: ReviewedLayeredRoadCrossing;
           readonly commandId: DurableId;
+          readonly outlet: InstalledRoadOutlet;
+          readonly automatic: boolean;
         }
       | undefined;
+
+  /** Admit one potential exact request without assigning authority or a
+   * World revision. Only the selected review is exposed to the Player. */
+  async function admit(selected: InstalledRoadOutlet, grade: number, signal: AbortSignal) {
+    const commandId = parseDurableId("player:crossing-" + crypto.randomUUID(), "");
+    const draft = roadCrossingDraft(journal, selected, commandId, grade);
+    if (!draft) return;
+    const review = await reviewLayeredRoadCrossing(journal, selected, canonicalJson(draft), signal);
+    if (review.kind !== "Reviewed") return;
+    return { review, commandId, outlet: selected };
+  }
 
   return {
     title: "Plan an upper road crossing",
     subject: "crossing",
     controls(container) {
       const outlet = choices(
-        Object.fromEntries(
-          found.outlets.map((row) => {
-            const [x, z] = row.out;
-            const direction = x < 0 ? "West" : x > 0 ? "East" : z < 0 ? "North" : "South";
-            return [row.port, direction + " · station " + row.at.join(", ")];
-          }),
-        ),
+        Object.fromEntries<string>([
+          [automatic, "Choose a verified outlet automatically"],
+          ...found.outlets.map((row) => [row.port, outletLabel(row)] as const),
+        ]),
       );
       const grade = numberInput(1, 1000, 1, 40);
       container.append(
         element(
           "p",
-          "Select a signed boundary road. Review the exact request, then apply once. " +
-            "The solver checks the clearance and support. This is a visual span, not a route between levels.",
+          "Leave the outlet automatic or pin one boundary road. Review the exact selected outlet, then apply once. " +
+            "This is a visual span, not a route between levels.",
         ),
         labeled("Road outlet", outlet),
         labeled("Maximum grade (‰)", grade),
@@ -93,48 +121,94 @@ export async function roadCrossingAmendment(
           ["grade", grade.value],
         ]);
     },
+    describeReview(request) {
+      if (issued?.request !== request) return;
+      return (
+        (issued.automatic ? "Verified option: " : "Pinned outlet: ") +
+        outletLabel(issued.outlet) +
+        ". Review the exact request before applying. No change made."
+      );
+    },
     async review(fields, signal) {
       if (!live() || consumed) throw Error("Retired signed survey");
       const id = ++generation;
       issued = undefined;
-      const selected = outlets.get(fields.get("outlet") ?? "");
+      const option = fields.get("outlet") ?? automatic;
       const value = fields.get("grade") ?? "";
       const grade = Number(value);
-      if (!selected || !/^[1-9][0-9]{0,3}$/u.test(value) || grade > 1000)
+      if (!/^[1-9][0-9]{0,3}$/u.test(value) || grade > 1000)
         throw Error("Invalid crossing request");
-      const reading = new AbortController();
       const reviewLife = signal ? AbortSignal.any([signal, lifetime]) : lifetime;
-      try {
-        const pavement = await openInstalledRoadOutlet(
-          journal,
-          selected,
-          AbortSignal.any([reviewLife, reading.signal]),
-        );
-        if (pavement.kind !== "Ready") throw Error("Unavailable signed pavement");
-      } finally {
-        reading.abort();
+      const current = () => {
+        reviewLife.throwIfAborted();
+        if (id !== generation || !live()) throw Error("Retired crossing review");
+      };
+      let approval: Awaited<ReturnType<typeof admit>>;
+      if (option === automatic) {
+        const options = found.outlets.slice(0, maxAutomaticOutlets);
+        for (const candidate of options) {
+          current();
+          const trial = new AbortController();
+          const trialLife = AbortSignal.any([reviewLife, trial.signal]);
+          let chosen = false;
+          try {
+            const admitted = await admit(candidate, grade, trialLife);
+            current();
+            if (!admitted) continue;
+            const measured = await probeReviewedLayeredRoadCrossing(
+              journal,
+              admitted.review,
+              trialLife,
+              prepareSeats,
+            );
+            current();
+            if (measured.kind === "Feasible") {
+              approval = admitted;
+              chosen = true;
+              break;
+            }
+            if (measured.reason === "Stale") throw Error("Expired transport measurement");
+          } finally {
+            // Every rejected option loses its private review before the next one
+            // is considered. The winner remains valid only for this exact review.
+            if (!chosen) trial.abort();
+          }
+        }
+        if (!approval) {
+          throw new PlayerRefusal(
+            "No crossing was verified after checking " +
+              (options.length === 1
+                ? "one signed outlet"
+                : String(options.length) + " signed outlets") +
+              ". This bounded review did not rule out a crossing.",
+          );
+        }
+      } else {
+        const selected = outlets.get(option);
+        if (!selected) throw Error("Unknown crossing outlet");
+        const reading = new AbortController();
+        try {
+          const pavement = await openInstalledRoadOutlet(
+            journal,
+            selected,
+            AbortSignal.any([reviewLife, reading.signal]),
+          );
+          if (pavement.kind !== "Ready") throw Error("Unavailable signed pavement");
+        } finally {
+          reading.abort();
+        }
+        current();
+        approval = await admit(selected, grade, reviewLife);
+        if (!approval) throw Error("Crossing admission refused");
       }
-      if (id !== generation || !live() || reviewLife.aborted)
-        throw Error("Retired crossing review");
-      const commandId = parseDurableId("player:crossing-" + crypto.randomUUID(), "");
-      const draft = roadCrossingDraft(journal, selected, commandId, grade);
-      if (!draft) throw Error("Missing exact crossing draft");
-      const review = await reviewLayeredRoadCrossing(
-        journal,
-        selected,
-        canonicalJson(draft),
-        reviewLife,
-      );
-      reviewLife.throwIfAborted();
-      if (review.kind !== "Reviewed" || id !== generation || !live())
-        throw Error("Crossing admission refused");
+      current();
       const request = Object.freeze({
         seed: head.seed,
         identity: Object.freeze({ world: head.world, timeline: head.timeline }),
-        command: review.command,
-        hash: review.hash,
+        command: approval.review.command,
+        hash: approval.review.hash,
       });
-      issued = { request, review, commandId };
+      issued = { ...approval, request, automatic: option === automatic };
       return request;
     },
     async submit(request, signal): Promise<PlayerDelivery> {
@@ -150,6 +224,7 @@ export async function roadCrossingAmendment(
           AbortSignal.any([signal, lifetime]),
           {
             observe: (name) => telemetry.observe(name),
+            prepareSeats,
           },
         );
         if (result.kind === "Unresolved") {
