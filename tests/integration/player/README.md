@@ -26,6 +26,8 @@ and atomic rejection of dangling references through the production gateway.
 
 [Spatial sketch recovery](site-sketch.test.ts) reconstructs fields under a rebound command identity and rechecks complete intent hashes. Advanced preconditions, named obligations and soft preferences outside the basic form stay in the exact Director draft.
 
+[Issued Site review](site-issued-review.test.ts) admits and commits an independent 43 × 43 typed survey, then reopens its exact linked volume without repeating the original admission. A no-edit body keeps the whole hash and World plan, while a real palette edit preserves the volume, scoped inventory and pin after cold recovery. Clones, foreign authors and wrong addresses must still admit independently.
+
 [Large preview delta](site-preview-delta.test.ts) reuses the ordered shape census of a real Standard request for paint, invalidates it on scope order/size/pitch changes, and compares against an independent cold projection. A moved exclusion reports the existing conflicting pin and Undo restores the original result. Normal generation and cold recovery separately verify the exact paint, population counts and unchanged pin.
 
 [Independent region populations](regional-populations.test.ts) runs two unequal-area density scopes through the normal installed gateway. Ordinary compact input produces the same request and committed plan as explicitly declaring both groups; changing only one polygon changes its member count. The old one-group intersection still refuses disjoint polygons. Invalid, duplicate or unavailable names and ambiguous shared pins or memberships fail at input, not after stock has been placed.

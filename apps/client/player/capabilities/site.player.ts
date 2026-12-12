@@ -15,6 +15,7 @@ import { installation } from "../../composition/installed-packs";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
+import type { GenerationIR } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
@@ -23,6 +24,7 @@ import type {
   PlayerCapability,
   PlayerDraftContext,
   PlayerRegistration,
+  ReviewedPlayerRequest,
 } from "./contract";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
@@ -36,6 +38,13 @@ import { siteNavigation } from "../site-navigation";
 import { linkedScopes } from "../site-editor/linked-scopes";
 import { createSiteParameter } from "../site-editor";
 import { sketchVocabulary } from "../site-editor/vocabulary";
+
+/** A read-only receipt for this author, not a World writer ticket. The admission gate
+ * retains its exact immutable catalog and genesis authority for the next comparison. */
+interface SiteReview {
+  readonly gate: GenerationGateway;
+  readonly request: ReviewedPlayerRequest & { readonly ir: GenerationIR };
+}
 
 /** @param load - Trusted, immutable stock link selected before reading authored data.
  * @returns A complete authoring recipient. Form recovery, advanced edits and the prompt
@@ -70,13 +79,50 @@ export function siteAuthoring(
       authority: siteAuthority(playerGenesis(context, metadata.lock), kit),
     };
   }
-  /** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
-   * creation command. A similarly shaped query, different lock or foreign root fails here. */
+  const issued = new WeakMap<ReviewedPlayerRequest, SiteReview>();
+  /** @param context - Host grant. @param command - Exact submitted bytes.
+   * @returns A detached proof bound to the snapshot, not the caller's object.
+   * Freeze the nested address before the first await. The gateway already
+   * deeply freezes the admitted IR, so an editor cannot change this receipt. */
+  async function admitSource(
+    context: PlayerDraftContext,
+    command: string,
+  ): Promise<SiteReview | undefined> {
+    const snapshot = {
+      seed: context.seed,
+      identity: Object.freeze({
+        world: context.identity.world,
+        timeline: context.identity.timeline,
+      }),
+    };
+    const { metadata, authority } = await admission(snapshot);
+    const gate = new GenerationGateway(metadata, authority);
+    const accepted = await gate.admit(command);
+    if (accepted.kind !== "Admitted") return;
+    return Object.freeze({
+      gate,
+      request: Object.freeze({ ...snapshot, command, hash: accepted.hash, ir: accepted.ir }),
+    });
+  }
+
+  /** @param context - Host grant. @param command - Exact submitted bytes.
+   * @returns The one immutable admission this author may reuse for field recovery. */
   async function review(context: PlayerDraftContext, command: string) {
-    const { metadata, authority } = await admission(context);
-    const accepted = await new GenerationGateway(metadata, authority).admit(command);
-    if (accepted.kind !== "Admitted") throw Error("Expected World.Generate");
-    return { ...context, command, hash: accepted.hash, ir: accepted.ir };
+    const admitted = await admitSource(context, command);
+    if (!admitted) throw Error("Expected World.Generate");
+    issued.set(admitted.request, admitted);
+    return admitted.request;
+  }
+
+  /** @param source - Possibly copied, imported, foreign or edited data. @returns Its
+   * checked original. Only the very object issued by this immutable edition can
+   * reuse the receipt. A caller's hash or IR never authenticates a copy. */
+  async function reviewedSource(source: ReviewedPlayerRequest) {
+    const local = issued.get(source);
+    if (local) return local;
+    const hash = source.hash;
+    const detached = await admitSource(source, source.command);
+    return detached?.request.hash === hash ? detached : undefined;
   }
 
   /** @param join - A previously verified set of extra field-independent clauses.
@@ -113,27 +159,31 @@ export function siteAuthoring(
     editFields: {
       label: "Edit spatial sketch",
       async link(request) {
-        const [{ sketchCandidate }, { siteDraft }, { linkRequirements }, grant, vocabulary] =
-          await Promise.all([
-            import("../site-editor/from-command"),
-            import("@scenurgy/settlement-pack/specialists/input"),
-            import("@scenurgy/world-host/requirement-editor"),
-            admission(request),
-            vocabularyForEdition(),
-          ]);
-        const gate = new GenerationGateway(grant.metadata, grant.authority);
-        const original = await gate.admit(request.command);
-        if (original.kind !== "Admitted" || original.hash !== request.hash) return;
-        const head = await genesis(request);
+        const [
+          { sketchCandidate },
+          { siteDraft },
+          { linkRequirements },
+          checkedSource,
+          vocabulary,
+        ] = await Promise.all([
+          import("../site-editor/from-command"),
+          import("@scenurgy/settlement-pack/specialists/input"),
+          import("@scenurgy/world-host/requirement-editor"),
+          reviewedSource(request),
+          vocabularyForEdition(),
+        ]);
+        if (!checkedSource) return;
+        const { gate, request: original } = checkedSource;
+        const head = await genesis(original);
         // Identify candidate ownership by asking the actual compiler, never by guessing
         // constraint ID prefixes. Even an extra supported operation can have its own ID.
         // Only this ownership probe may leave non-sketch geometry in the
         // raw layer. Rejoin and admit the entire original before activating fields.
-        const first = sketchCandidate(request.command, vocabulary, "linkable-geometry");
+        const first = sketchCandidate(original.command, vocabulary, "linkable-geometry");
         if (!first) return;
         const candidate = siteDraft(head, first);
         const layer = linkRequirements(
-          request.command,
+          original.command,
           new Set(candidate.constraints.map((c) => c.id)),
           new Set(Object.keys(candidate.shapes ?? {})),
         );
@@ -154,21 +204,20 @@ export function siteAuthoring(
         };
       },
       async recover(request) {
-        const [{ sketchCandidate }, { siteDraft }, grant, vocabulary] = await Promise.all([
+        const [{ sketchCandidate }, { siteDraft }, checkedSource, vocabulary] = await Promise.all([
           import("../site-editor/from-command"),
           import("@scenurgy/settlement-pack/specialists/input"),
-          admission(request),
+          reviewedSource(request),
           vocabularyForEdition(),
         ]);
-        const gate = new GenerationGateway(grant.metadata, grant.authority);
-        const original = await gate.admit(request.command);
-        if (original.kind !== "Admitted" || original.hash !== request.hash) return undefined;
-        const sketch = sketchCandidate(request.command, vocabulary);
+        if (!checkedSource) return undefined;
+        const { gate, request: original } = checkedSource;
+        const sketch = sketchCandidate(original.command, vocabulary);
         if (!sketch) return undefined;
         // The imported command ID belongs to the current authoring session. Match it solely
         // for this semantic comparison; generating from recovered fields allocates a fresh one.
         const roundtrip = await gate.admitDraft({
-          ...siteDraft(await genesis(request), sketch),
+          ...siteDraft(await genesis(original), sketch),
           commandId: original.ir.commandId,
         });
         if (roundtrip.kind !== "Admitted" || roundtrip.hash !== original.hash) return undefined;
