@@ -22,3 +22,5 @@ External references inform proportion and structure only. The generator uses no 
 - [Abu Dhabi, Al Bahr Towers](https://facademap.cbe.berkeley.edu/building/al-bahr-towers/) for geometric sun screens. The model uses static shading.
 - [Shanghai Tower](https://www.gensler.com/projects/shanghai-tower) for varying section, taper and rotation about a fixed core.
 - [Singapore, Marina Bay Sands](https://www.arup.com/projects/marina-bay-sands-integrated-resort/) for shared facilities and elevated connections between separate towers.
+
+[Massing](massing.ts) builds a row of convex sections. An L adds a deep return at one end, a U at both ends, and a comb at alternate bays. Compound forms join at grade. Each floor can rotate, translate, flare, pinch, step or oscillate independently of the vertical circulation zone. The hull includes the fixed 22 × 18 m core when occupied and straight docking faces on selected bridge landings. The clearance between towers is measured after deformation. [The profile tests](../../../tests/unit/commercial-massing.test.ts) check 140 combinations against the edge half-spaces.
