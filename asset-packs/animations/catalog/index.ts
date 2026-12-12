@@ -1,3 +1,4 @@
+import { recovery } from "./recovery";
 import { rhythm } from "./rhythm";
 import { controls } from "./controls";
 import { handwork } from "./handwork";
@@ -12,4 +13,5 @@ export const presets: readonly MotionPreset[] = [
   ...handwork,
   ...controls,
   ...rhythm,
+  ...recovery,
 ];
