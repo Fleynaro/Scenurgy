@@ -1,9 +1,10 @@
 import { isSurfaceIndex, surfaceCellMetres } from "@scenurgy/contracts";
+import { isCoverLedger } from "@scenurgy/nature-pack/landscape";
 import type { SurfaceCell, WorldSeed } from "@scenurgy/contracts";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import { decodeTerrainCave } from "./landscape-cave";
-import { decodeSurfaceGeometry } from "./terrain-work";
+import { decodeSurfaceGeometry, viewCell } from "./terrain-work";
 
 /** A new, separate visual resource. Widening the finite survey or native-contact protocol
  * would accidentally give old authorisations meaning across the whole signed grid. */
@@ -111,9 +112,11 @@ function decodeWater(value: unknown) {
 }
 
 /** @param value - Single-cell result from a worker. @param job - Original host request.
+ * @param coverRecipe - Independently pinned fourth edition. Omit to reject
+ * all ground-cover payloads, including unexpected additions to a v2 or v3 cell.
  * @returns Checked transfer views with no retained foreign buffers. The separate tree decoder
  * must verify the forest against independently reconstructed recipe and ground digests. */
-export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
+export function decodeLandscapeTile(value: unknown, job: LandscapeWork, coverRecipe?: string) {
   if (
     !record(value) ||
     value.kind !== "terrain.landscape-result" ||
@@ -138,6 +141,11 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
     throw Error("Invalid landscape albedo");
   const water = value.water !== undefined ? decodeWater(value.water) : undefined;
   const growth = value.growth;
+  const cover = value.cover;
+  if (
+    job.recipe === coverRecipe && !viewCell(job.cell) ? !isCoverLedger(cover) : cover !== undefined
+  )
+    throw Error("Invalid ground cover payload");
   if (
     growth !== undefined &&
     (!(growth instanceof Uint8Array) ||
@@ -154,6 +162,7 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
     cell: { x: job.cell.x, z: job.cell.z },
     forest: value.forest,
     ...(growth !== undefined && { growth }),
+    ...(isCoverLedger(cover) && { cover }),
     ...(water && { water }),
   };
 }

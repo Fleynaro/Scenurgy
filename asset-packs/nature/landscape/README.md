@@ -126,3 +126,19 @@ The [receiving site contract](../../settlement/site/README.md#watershed-provider
 owns grading and all hard requirements. The same scalar proposal is used on
 the signed continuation. This is a terrain candidate, not an assertion that
 a generated station is reachable or that a particular tree exists.
+
+## Signed understory survey
+
+[Ground stations](ground-stations.ts) propose two of the four micro-quads
+in each eight-metre square. The jitter is binary-exact even at the signed
+limit. A 0.75 m inset exceeds the largest scaled tip radius (0.731 m), so
+candidate footprints cannot collide across owner boundaries. The climate
+and two overlapping noise wavelengths vary density separately from species
+choice; neither the camera nor resident neighbours participate.
+
+[The survey](ground-cover.ts) works against actual final triangles. It
+rejects water-footprint overlap, entrance aprons, tree clearances and
+unsupported grades, then stores each root on its measured face to the
+nearest millimetre. A barren owner is valid. These are visual planting
+reservations, not a collision grant or a guarantee that every moving leaf
+would clear every slope.

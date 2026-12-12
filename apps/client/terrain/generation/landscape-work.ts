@@ -10,6 +10,9 @@ import {
 import {
   LandscapeSampler,
   canopyVersion,
+  coverLedger,
+  coverSurveyVersion,
+  coverVersion,
   caveVersion,
   landscapeLayers,
   prepareLandscapeVegetation,
@@ -47,6 +50,7 @@ async function prepare({ seed, catalog, pin }: Parent) {
     legacy?.expected(domain.min) ?? null,
     16,
   ]);
+  const canopyRecipe = await canonicalHash(["client:flight-range/v3", recipe, canopyVersion]);
   const retained = ({ x, z }: SurfaceCell) =>
     x >= domain.min.x &&
     x < domain.maxExclusive.x &&
@@ -55,7 +59,13 @@ async function prepare({ seed, catalog, pin }: Parent) {
   return {
     recipe,
     // Keep the exact v2 digest and projection available to recovered cameras.
-    canopyRecipe: await canonicalHash(["client:flight-range/v3", recipe, canopyVersion]),
+    canopyRecipe,
+    coverRecipe: await canonicalHash([
+      "client:flight-range/v4",
+      canopyRecipe,
+      coverVersion,
+      coverSurveyVersion,
+    ]),
     landscape,
     core,
     retained,
@@ -101,7 +111,8 @@ export async function runLandscapeWork(
   try {
     signal.throwIfAborted();
     const context = await prepareFlightLandscape(input);
-    const stock = context.canopyRecipe === input.recipe;
+    const understorey = context.coverRecipe === input.recipe;
+    const stock = understorey || context.canopyRecipe === input.recipe;
     if (!stock && context.recipe !== input.recipe) throw Error("Landscape recipe was superseded");
     signal.throwIfAborted();
     const observe = (name: string) => telemetry.observe(name, parent);
@@ -147,12 +158,30 @@ export async function runLandscapeWork(
     });
     signal.throwIfAborted();
     const growth = stock && !retained(cell) && forest ? encodeGrowth(landscape, forest) : undefined;
+    if (understorey && !retained(cell) && !forest) throw Error("Missing signed forest");
+    const cover =
+      understorey && !retained(cell) && forest
+        ? coverLedger(
+            landscape,
+            {
+              cell,
+              positions,
+              indices,
+              forest,
+              ...(cave && { cave }),
+              ...(water && { water }),
+            },
+            observe,
+          )
+        : undefined;
+    signal.throwIfAborted();
     const transfer = [
       positions,
       normals,
       indices,
       layers.colors,
       ...(growth ? [growth] : []),
+      ...(cover ? [cover] : []),
       ...buffers,
       ...(water ? [water.positions, water.normals, water.indices] : []),
     ].map((a) => {
@@ -182,6 +211,7 @@ export async function runLandscapeWork(
         cave,
         forest,
         ...(growth && { growth }),
+        ...(cover && { cover }),
       },
       transfer,
     };

@@ -96,3 +96,21 @@ two omitted trees, a mixed warm stand and a distant signed cell, including
 after a cache change. They also probe cancellation, padding, stale recipes,
 wrong labels, reversed winding and cross-branch indices. These tests alone
 do not establish shader, visual or native execution.
+
+## Optional ground-cover transport
+
+The v4 flight digest binds the unchanged v3 projection to the
+[ground survey](../../../../asset-packs/nature/landscape/ground-cover.ts)
+and its geometry edition. Only signed owners outside the original survey
+receive a ledger. The 1,552-byte allocation includes the owner, a stream
+word, and 128 fixed slots. Each occupied row binds appearance, height and
+the three vertex indices of the supporting face; zero slots are explicit
+absences. A receiver must validate the declared edition and independently
+read the ledger against decoded terrain, water, cave and retained trees.
+Merely checking the buffer shape does not admit a site.
+
+`npm exec -- vitest run tests/integration/nature/ground-worker.test.ts`
+measures clipped wet-triangle distances, root height, signed limits, cold
+replay in reverse order, omission, injection and stale editions. Existing
+v2 and v3 transfers do not include this channel. Surveying a site neither
+spawns an entity nor changes the World journal.
