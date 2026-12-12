@@ -21,6 +21,7 @@ import {
   restoreSite,
   installSiteProviders,
   habitatSitePack,
+  type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   buildFrontierBlock,
@@ -83,9 +84,14 @@ function layout(yaw: number) {
  * in metres. Preserve its centre height and the whole retained street.
  * @param street - Top of the existing road in metres, including its actual lift.
  * @returns Real, committed survey. The optional road decision remains external. */
-export async function retain(profile: Sample, tilt = 0, street = 0.125) {
+export async function retain(
+  profile: Sample,
+  tilt = 0,
+  street = 0.125,
+  installation?: SiteInstallation,
+) {
   const { grid } = layout(profile.yaw);
-  const kit = await installSiteProviders([habitatSitePack]);
+  const kit = installation ?? (await installSiteProviders([habitatSitePack]));
   const head = {
     world: id("works"),
     timeline: id("day"),
@@ -120,7 +126,12 @@ export async function retain(profile: Sample, tilt = 0, street = 0.125) {
   const result = await host.handle(canonicalJson(siteDraft(head, sketch)), signal);
   if (result.kind !== "Committed") throw Error(canonicalJson(result));
   const saved = journal.captureRootCheckpoint();
-  return { journal, saved, cold: () => WorldJournal.recover(head, structuredClone(saved)) };
+  return {
+    journal,
+    saved,
+    genesis: head,
+    cold: () => WorldJournal.recover(head, structuredClone(saved)),
+  };
 }
 
 /** @param source - Survey or signed page. @param shift - Exact page offset,
@@ -148,9 +159,14 @@ function visible(source: SiteGeometry, shift: Cell = [0, 0]): RouteMesh {
  * @param s - Explicit placement frame. @param street - Expected old road altitude in metres.
  * @returns A newly rebuilt survey, including
  * both actual old surfaces, the independent signed page and literal mating rim. */
-export async function read(journal: WorldJournal, s: Sample, street = 0.125) {
+export async function read(
+  journal: WorldJournal,
+  s: Sample,
+  street = 0.125,
+  installation?: SiteInstallation,
+) {
   const { cell, grid, mm, at } = layout(s.yaw);
-  const kit = await installSiteProviders([habitatSitePack]);
+  const kit = installation ?? (await installSiteProviders([habitatSitePack]));
   const { request, plan } = await restoreSite(journal, undefined, kit);
   expect(verifySite(request, plan, kit.stock)).toBe(true);
   const field = planSiteFrontier(request, plan, kit.stock, kit);

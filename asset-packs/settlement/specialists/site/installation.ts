@@ -1,3 +1,4 @@
+import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
 import { feederSitePack, regionalSitePack } from "./regional";
 import { packedVenueSitePack } from "./venue";
@@ -54,6 +55,8 @@ export interface SiteProviderPack {
   readonly dependencies?: readonly PackPin[];
 }
 export interface SiteInstallation {
+  /** Explicit separate measured transport execution, not a Site cell recipe. */
+  readonly layeredRoads?: true;
   /** Only the explicitly installed extension grants signed stock placement. */
   readonly regional?: true;
   /** Independently installed access derivation, only in a new survey. */
@@ -130,6 +133,9 @@ export async function installSiteProviders(
       "/site/installation",
       "Site package or offer limit exceeded",
     );
+  const layeredRoads = paths.includes(layeredRoadSitePack);
+  if (paths.some((p) => p.namespace === layeredRoadSitePack.namespace && p !== layeredRoadSitePack))
+    fault("Road stock requires the exact measured execution edition");
   if (paths.some((p) => p.namespace === strataSitePack.namespace && p !== strataSitePack))
     fault("Region field semantics require the exact installed reader");
   if (paths.some((p) => p.namespace === promenadeSitePack.namespace && p !== promenadeSitePack))
@@ -310,6 +316,9 @@ export async function installSiteProviders(
     }
     for (const provider of p.symbols.filter((s) => s.kind === "provider"))
       if (
+        // These declarations are only constructed by the pinned
+        // measured stock projection, never by the planar Site solver.
+        !(layeredRoads && p.namespace === layeredRoadSitePack.namespace) &&
         provider.id !== p.landscape?.provider &&
         !provider.outputs?.every((type) =>
           p.recipes.some((r) => r.provider === provider.id && r.type === type),
@@ -387,6 +396,7 @@ export async function installSiteProviders(
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(paths.includes(strataSitePack) && { strata: true as const }),
+    ...(layeredRoads && { layeredRoads: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),
     ...(paths.includes(promenadeSitePack) && { promenades: true as const }),
     ...(paths.includes(packedVenueSitePack) && { packedFloors: true as const }),

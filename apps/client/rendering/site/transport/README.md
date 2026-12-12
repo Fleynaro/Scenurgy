@@ -88,3 +88,28 @@ ignore new occupancy or reuse an ancestor's live lease. The [lineage
 tests](../../../../../tests/integration/spatial/road-source-lineage.test.ts)
 cover two rotated surveys, late receipts, nested recovery, independent sibling
 reissue and refusal to generate a new Site on a continuation.
+
+## Publishing one measured local crossing
+
+[Layered road execution](execute.ts) connects a host-linked transport plan to
+the ordinary World coordinator. The separately installed road edition has
+exact measured stock providers, not flat Site cell recipes. Do not infer an
+executable layout from the catalog name alone. The runner needs a real
+installed plan projector and survey/clearance port for the chosen region.
+
+Before planning, the host grants complete finite member assignments for one
+retained Site, page and package. It cannot combine the roles of separate
+alternatives. The candidate binds distinct lane and support assets and a
+single compact appendix on the original terrain owner. That record preserves
+the typed command, original survey authority, selected topology and per-owner
+recipe digests. Geometry arrays are not written into World history. At the
+publication barrier a fresh source lease must reproduce the exact selection
+and resulting bindings. A candidate with a missing footing cannot advance
+the World revision.
+
+The [publication checks](../../../../../tests/integration/spatial/layered-road-publication.test.ts)
+use two real signed surveys and ordinary World admission/commit. They verify
+logical recovery of separate owners and terrain after a checkpoint. This is an
+opt-in execution port, not a full city layout strategy or a player command.
+The fresh-placement reader still refuses an occupied page; cold geometric
+activation of newly committed members requires a separate exact group reader.
