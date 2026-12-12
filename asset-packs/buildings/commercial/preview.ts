@@ -26,6 +26,22 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
     variation = await variationKey(parseWorldSeed(seed), "buildings:commercial");
   const cut = p.interior && !level ? Math.min(p.floors, cutaway) : 0;
   const { d, entries } = survey(p, variation, level, cut);
+  if (cut) {
+    // A plan view looks directly down through lintels. Hide only the
+    // transoms on the exposed storey of this preview so openings remain
+    // readable. A real construction always has the complete header.
+    const band = ".f" + String(cut - 1) + ".inside.";
+    let count = 0;
+    for (const shape of d.shapes) {
+      if (
+        shape.id.includes(band) &&
+        (shape.type === "DoorLintel" || (shape.type === "Partition" && shape.id.endsWith(".above")))
+      )
+        continue;
+      d.shapes[count++] = shape;
+    }
+    d.shapes.length = count;
+  }
   const finishes = palette(p),
     owners = new Map(d.shapes.map((s) => [slot(s), s]));
   const meshes = mesh(d).map((batch): GalleryMesh => {
@@ -40,7 +56,13 @@ export async function preview(values: GalleryValues): Promise<GalleryModel> {
     const material = houses.paint(role),
       appearance = finishes[material];
     if (!appearance) throw Error("Missing architectural finish");
-    const { rgb, ...settings } = appearance;
+    // Suppress the glare from polished floors under an overhead work light.
+    // This is a cutaway inspection override only. Normal views and physics
+    // always retain the chosen floor finish and the original surface roles.
+    const { rgb, ...settings } =
+      cut && (role === "floor" || role === "stone")
+        ? { ...appearance, rgb: 0x827b70, roughness: 0.93 }
+        : appearance;
     return {
       ...settings,
       part: role,
