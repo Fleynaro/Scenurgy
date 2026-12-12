@@ -131,3 +131,10 @@ candidate has foundation or clearance authority until independently verified.
 The [independent enumeration oracle](../../../tests/integration/spatial/road-bearing-positions.test.ts)
 checks signed origins, both travel axes and signs, rising, level and falling
 corridors, truncated domains and forbidden gaps.
+
+[`measureBearingOffers`](bearing-offers.ts) combines the bounded seat lattice
+with the original render and collision terrain patches. It supplies candidates
+with an independently measured foundation height; omitted or truncated candidates
+are not proof that a route is impossible. The caller still authenticates terrain
+ownership and separately verifies deck contact, stock and traffic clearance before
+installation. This path neither builds substitute ground nor admits a page.

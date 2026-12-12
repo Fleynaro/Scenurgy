@@ -56,6 +56,10 @@ interface Prefix {
   readonly prior: number;
 }
 
+/** The candidate issuer and selector must share the same bounded cost domain. */
+export const validBearingCost = (cost: number): boolean =>
+  Number.isSafeInteger(cost) && cost >= 0 && cost <= 1_000_000;
+
 const exact = (mm: number) => Number.isSafeInteger(mm * 2) && Math.abs(mm) <= 64000;
 const byStation = (a: Option, b: Option) =>
   a.first - b.first || a.last - b.last || (a.request.id < b.request.id ? -1 : 1);
@@ -84,10 +88,7 @@ export function selectSupportedSpan(
     !Number.isSafeInteger(maxGapMm) ||
     maxGapMm <= 0 ||
     new Set(candidates.map(({ request }) => request.id)).size !== candidates.length ||
-    candidates.some(
-      ({ cost, request }) =>
-        !request.id || !Number.isSafeInteger(cost) || cost < 0 || cost > 1000000,
-    )
+    candidates.some(({ cost, request }) => !request.id || !validBearingCost(cost))
   )
     return { kind: "Unresolved", reason: "Profile" };
   const sign = Math.sign(b[axis] - a[axis]);
