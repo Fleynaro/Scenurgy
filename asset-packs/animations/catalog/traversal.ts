@@ -16,6 +16,7 @@ import {
   reach,
   voice,
   world,
+  wrap,
 } from "./authoring";
 
 // At 1.5 steps/s each 350 mm run gives a travel speed of 0.525 m/s.
@@ -267,21 +268,7 @@ export const traversal = group("Traversal", [
         lift: 0.15,
         load: 0.66,
       },
-      ...(["left", "right"] as const).flatMap((side, i) => [
-        // Wrist-to-handle reach scales with finger length while handle
-        // geometry stays in metres. Keep the thumb opposed to the fingers.
-        reach(
-          side + "Grip",
-          side + "Hand",
-          fit(local(side + "Rail", (1 - 2 * i) * 0.0385, 0, -0.0455)),
-          {
-            contact: true,
-            turn: forward,
-            hard: true,
-          },
-        ),
-        grip(side, 0.84, { fingers: { Thumb: 0.24, Index: 0.87, Ring: 0.77, Little: 0.71 } }),
-      ]),
+      ...(["left", "right"] as const).flatMap((side) => wrap(side, side + "Grip", side + "Rail")),
       { kind: "breath", id: "effort", rate: 21, depth: 0.42, blink: 0.53 },
       gaze(actor(0.19, 0.6, 1.16), { head: 0.42 }),
     ],

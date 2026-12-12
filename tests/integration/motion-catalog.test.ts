@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import {
   applyPose,
   composePoses,
+  rotateVector,
   type AssetRig,
   type GalleryMesh,
   type LocalPose,
@@ -498,19 +499,24 @@ const handParts = (side: string) =>
 
 /** @param frame - Pose with evaluated prop frames.
  * @param request - Authored dimensions.
- * @param id - Axis-aligned box landmark to probe.
+ * @param id - Oriented box landmark to probe.
  * @returns Signed distance to the nearest face plane, positive outside. */
 function boxClearance(frame: MotionFrame, request: MotionRequest, id: string) {
   const p = frame.props.find((x) => x.id === id);
   const shape = request.props?.find((x) => x.id === id);
-  if (!p || shape?.shape !== "box" || Math.abs(p.rotation[3]) < 1 - 1e-8)
-    throw Error("Expected an axis-aligned box " + id);
-  return (v: MotionVec) =>
-    Math.max(
-      Math.abs(v[0] - p.at[0]) - shape.size[0] / 2,
-      Math.abs(v[1] - p.at[1]) - shape.size[1] / 2,
-      Math.abs(v[2] - p.at[2]) - shape.size[2] / 2,
+  if (!p || shape?.shape !== "box") throw Error("Missing box " + id);
+  const [a, b, c, d] = p.rotation;
+  return (v: MotionVec) => {
+    const [x, y, z] = rotateVector(
+      [v[0] - p.at[0], v[1] - p.at[1], v[2] - p.at[2]],
+      [-a, -b, -c, d],
     );
+    return Math.max(
+      Math.abs(x) - shape.size[0] / 2,
+      Math.abs(y) - shape.size[1] / 2,
+      Math.abs(z) - shape.size[2] / 2,
+    );
+  };
 }
 
 it("clears each riser during swing and wraps both hands around the moving grips", () => {
@@ -534,22 +540,76 @@ it("clears each riser during swing and wraps both hands around the moving grips"
     if (i % 12) continue;
     const crate = boxClearance(frame, request, "crate");
     for (const side of ["left", "right"]) {
-      const rail = frame.props.find((p) => p.id === side + "Rail");
-      const shape = request.props?.find((p) => p.id === rail?.id);
-      if (!rail || shape?.shape !== "cylinder") throw Error("Missing vertical handle");
-      for (const [part, points] of skinPoints(frame, handParts(side))) {
+      for (const [part, points] of skinPoints(frame, handParts(side)))
         expect(Math.min(...points.map(crate)), part).toBeGreaterThan(0);
-        const gap = Math.min(
-          ...points.map(([x, y, z]) =>
-            Math.max(
-              Math.hypot(x - rail.at[0], z - rail.at[2]) - shape.size[0] / 2,
-              Math.abs(y - rail.at[1]) - shape.size[1] / 2,
-            ),
-          ),
-        );
-        expect(Math.abs(gap), part).toBeLessThan(0.004);
+    }
+  }
+});
+
+it.each(["staircase", "pedal", "pump", "row", "cart"])(
+  "%s keeps both palms and all fingertips on the cylindrical grips",
+  (id) => {
+    const request = humanMotion.presets.find((p) => p.id === id)?.request;
+    if (!request) throw Error("Missing grip study");
+    const program = humanMotion.compile(rig, request);
+    for (let i = 0; i <= 8; i++) {
+      const frame = program.sample((i * request.duration) / 8);
+      for (const side of ["left", "right"]) {
+        const rail = frame.props.find((p) => p.id === side + "Rail");
+        const shape = request.props?.find((p) => p.id === rail?.id);
+        if (!rail || shape?.shape !== "cylinder") throw Error("Missing grip");
+        const [a, b, c, d] = rail.rotation;
+        for (const [part, points] of skinPoints(frame, handParts(side))) {
+          // Undo the complete rail orientation so a vertical carrying
+          // handle and a moving horizontal bar have the same probe.
+          const gap = Math.min(
+            ...points.map(([x, y, z]) => {
+              const [u, v, w] = rotateVector(
+                [x - rail.at[0], y - rail.at[1], z - rail.at[2]],
+                [-a, -b, -c, d],
+              );
+              return Math.max(
+                Math.hypot(u, w) - shape.size[0] / 2,
+                Math.abs(v) - shape.size[1] / 2,
+              );
+            }),
+          );
+          expect(Math.abs(gap), part).toBeLessThan(0.004);
+        }
       }
     }
+  },
+);
+
+it.each(["row", "pedal"])("supports both feet and the seated performer throughout %s", (id) => {
+  const request = humanMotion.presets.find((p) => p.id === id)?.request;
+  if (!request) throw Error("Missing cycle study");
+  const program = humanMotion.compile(rig, request);
+  for (let i = 0; i <= 48; i++) {
+    const frame = program.sample((i * request.duration) / 48);
+    const saddle = boxClearance(frame, request, id === "row" ? "seat" : "saddle");
+    const surfaces = skinPoints(frame, [
+      "bottom",
+      "leftTrouserLeg",
+      "rightTrouserLeg",
+      "leftFoot.sole",
+      "rightFoot.sole",
+    ]);
+    let gap = Infinity;
+    for (const [part, points] of surfaces) {
+      if (part.endsWith(".sole")) {
+        const pedal = boxClearance(
+          frame,
+          request,
+          id === "row" ? "brace" : part.startsWith("left") ? "leftPedal" : "rightPedal",
+        );
+        expect(Math.abs(Math.min(...points.map(pedal))), part).toBeLessThan(0.002);
+      } else {
+        gap = Math.min(gap, ...points.map(saddle));
+      }
+    }
+    expect(gap).toBeGreaterThan(-0.004);
+    expect(gap).toBeLessThan(0.011);
   }
 });
 

@@ -1,7 +1,11 @@
+import type { MotionTarget } from "@scenurgy/asset-sdk";
 import {
   actor,
   arc,
   face,
+  fit,
+  flow,
+  fractions,
   forward,
   gaze,
   grip,
@@ -11,8 +15,10 @@ import {
   paint,
   prop,
   reach,
+  sleeves,
   voice,
   world,
+  wrap,
 } from "./authoring";
 
 // Vertical hand-wheel and crank motions share the same local-point rule.
@@ -28,6 +34,27 @@ const seat = [
   prop("back", "box", [0.49, 0.714, 0.112], paint.steel, world(0, 0.761, -0.356), [-0.13, 0, 0]),
   prop("base", "box", [0.294, 0.35, 0.301], paint.ink, world(0, 0.175, -0.103)),
 ];
+
+/** @param id - Stable link label.
+ * @param start - First attachment frame.
+ * @param end - Opposite attachment, which can follow an adjustable support.
+ * @param diameter - Tube diameter in metres.
+ * @param color - Preview material colour, sRGB hex.
+ * @returns A unit cylinder stretched to the two anchors by the viewer. */
+function tube(id: string, start: MotionTarget, end: MotionTarget, diameter: number, color: string) {
+  return { ...prop(id, "cylinder", [diameter, 1, diameter], color, start), end };
+}
+
+const rearAxle = local("wheel0", 0, 0, 0);
+const hub = local("crank", 0, 0, 0);
+const seatJoint = world(0, 0.54, -0.078);
+const headset = world(0, 0.946, 0.59);
+
+// Rotate the board's rear face normal onto the foot's local up axis.
+// The ankle sits 75.5 mm above the sole. The board centre projects
+// 64 mm forward of the ankle so both the heel and the toe are supported.
+const shoePitch = -0.59;
+const slide = arc([0, 0.046], [0.48, -0.178], [1, 0.046]);
 
 export const controls = group("Controls", [
   {
@@ -306,58 +333,49 @@ export const controls = group("Controls", [
           0,
         ]),
       ),
-      // Join the visible back wheel to the crank and seat tube. Midpoints
-      // bisect the axle-to-crank and axle-to-seat spans in the YZ plane.
-      prop("chainstay", "cylinder", [0.032, 0.562, 0.032], paint.teal, world(0, 0.313, -0.1135), [
-        Math.atan2(0.561, 0.018),
-        0,
-        0,
-      ]),
-      prop("seatstay", "cylinder", [0.03, 0.52, 0.03], paint.teal, world(0, 0.491, -0.215), [
-        Math.atan2(0.358, 0.374),
-        0,
-        0,
-      ]),
-      prop("saddle", "box", [0.169, 0.057, 0.236], paint.wood, world(0, 0.714, -0.042)),
-      prop(
-        "post",
-        "cylinder",
-        [0.045, 0.417, 0.045],
-        paint.steel,
-        world(0, 0.515, 0.017),
-        [-0.35, 0, 0],
+      // Each diameter bridges two points inside the tyre in its local
+      // XY plane. Four diameters give eight spokes per stationary wheel.
+      ...["wheel0", "wheel1"].flatMap((wheelId) =>
+        Array.from({ length: 4 }, (_, i) => {
+          const x = 0.28 * Math.cos((i * Math.PI) / 4),
+            y = 0.28 * Math.sin((i * Math.PI) / 4);
+          return tube(
+            wheelId + "Spokes" + String(i),
+            local(wheelId, x, y, 0),
+            local(wheelId, -x, -y, 0),
+            0.005,
+            paint.steel,
+          );
+        }),
       ),
-      prop(
-        "frame",
-        "cylinder",
-        [0.05, 0.748, 0.05],
-        paint.teal,
-        world(0, 0.588, 0.359),
-        [0.76, 0, 0],
-      ),
-      prop(
-        "fork",
-        "cylinder",
-        [0.043, 0.665, 0.043],
-        paint.teal,
-        world(0, 0.635, 0.63),
-        [-0.12, 0, 0],
-      ),
-      prop(
-        "stem",
-        "cylinder",
-        [0.035, 0.126, 0.035],
-        paint.steel,
-        world(0, 1.002, 0.574),
-        [-0.4, 0, 0],
-      ),
-      prop("bar", "box", [0.562, 0.029, 0.039], paint.ink, world(0, 1.033, 0.56)),
+      // The post follows the adjustable saddle while both wheel hubs
+      // remain stage-fixed. All frame members meet at shared endpoints.
+      tube("chainstay", rearAxle, hub, 0.032, paint.teal),
+      tube("seatstay", rearAxle, seatJoint, 0.03, paint.teal),
+      tube("seatTube", hub, seatJoint, 0.045, paint.teal),
+      prop("saddle", "box", [0.166, 0.043, 0.132], paint.wood, fit(world(0, 0.673, -0.123))),
+      tube("post", seatJoint, local("saddle", 0, -0.01, 0.042), 0.027, paint.steel),
+      tube("frame", hub, headset, 0.05, paint.teal),
+      tube("fork", local("wheel1", 0, 0, 0), headset, 0.043, paint.teal),
+      tube("stem", headset, local("bar", 0, 0, 0), 0.035, paint.steel),
+      prop("bar", "box", [0.352, 0.023, 0.023], paint.steel, world(0, 1.033, 0.56)),
+      ...sleeves("bar", 0.22, paint.ink),
       prop("crank", "box", [0.045, 0.304, 0.026], paint.coral, world(0, 0.322, 0.167), [
         crank,
         0,
         0,
       ]),
-      ...(["left", "right"] as const).map((s, i) =>
+      ...(["left", "right"] as const).flatMap((s, i) => [
+        // The spindle turns with the crank. The platform is free to
+        // counter-rotate around it so the sole can remain level.
+        prop(
+          s + "Spindle",
+          "cylinder",
+          [0.019, 0.059, 0.019],
+          paint.steel,
+          local("crank", (1 - 2 * i) * 0.043, (1 - 2 * i) * 0.152, 0),
+          [0, 0, Math.PI / 2],
+        ),
         prop(
           s + "Pedal",
           "box",
@@ -366,14 +384,18 @@ export const controls = group("Controls", [
           local("crank", 0.117 - i * 0.234, 0.152 - i * 0.304, 0),
           [level, 0, 0],
         ),
-      ),
+      ]),
     ],
     tracks: [
-      { kind: "root", id: "rider", move: [0, -0.094, -0.037] },
+      { kind: "root", id: "rider", move: fractions([0, -0.094, -0.037]), relative: true },
       {
         kind: "pose",
         id: "lean",
-        rotations: { spine: [0.407, 0, 0], chest: [0.132, 0, 0], neck: [-0.35, 0, 0] },
+        rotations: {
+          spine: [flow([0, 0.407], [0.43, 0.443], [0.82, 0.386], [1, 0.407]), 0, 0],
+          chest: [0.132, 0, 0],
+          neck: [-0.35, 0, 0],
+        },
       },
       {
         kind: "cycle",
@@ -382,18 +404,19 @@ export const controls = group("Controls", [
         frequency: 2 / 3,
         amplitude: [0.03, 0.054, 0.056],
       },
-      ...(["left", "right"] as const).flatMap((s, i) => [
-        reach(s + "Sole", s + "Foot", local(s + "Pedal", 0, 0.088, -0.083), {
+      ...(["left", "right"] as const).flatMap((s) => [
+        reach(s + "Sole", s + "Foot", fit(local(s + "Pedal", 0, 0.0895, -0.083)), {
           contact: true,
           hard: true,
           turn: [0, 0, 0],
         }),
-        reach(s + "Grip", s + "Hand", local("bar", 0.236 - i * 0.472, 0.034, -0.069), {
-          contact: true,
-          turn: [-1.18, 0, 0],
-        }),
-        grip(s, 0.67),
+        ...wrap(s, s + "Grip", s + "Rail"),
       ]),
+      // Head steadies above the hands while the rider checks the road.
+      gaze(
+        fit(actor(flow([0, 0], [0.26, 0.06], [0.48, -0.48], [0.74, -0.34], [1, 0]), 1.35, 2.4)),
+        { head: 0.53 },
+      ),
       { kind: "breath", id: "cardio", rate: 27, depth: 0.75 },
     ],
   },
@@ -409,36 +432,32 @@ export const controls = group("Controls", [
     duration: 3.2,
     seed: 414,
     props: [
-      prop("runner", "box", [0.121, 0.128, 1.31], paint.ink, world(0, 0.12, 0.145)),
-      prop(
-        "seat",
-        "box",
-        [0.39, 0.11, 0.283],
-        paint.wood,
-        world(0, 0.336, arc([0, 0.046], [0.48, -0.178], [1, 0.046])),
+      prop("runner", "box", [0.096, 0.128, 1.04], paint.ink, world(0, 0.12, 0.025)),
+      ...[-0.39, 0.438].map((z, i) =>
+        prop("stand" + String(i), "box", [0.45, 0.065, 0.083], paint.steel, world(0, 0.0325, z)),
       ),
+      prop("carriage", "box", [0.133, 0.103, 0.174], paint.steel, world(0, 0.227, slide)),
+      prop("seat", "box", [0.39, 0.11, 0.283], paint.wood, world(0, 0.319, slide)),
       prop(
         "bar",
         "box",
-        [0.53, 0.044, 0.044],
+        [0.302, 0.023, 0.023],
         paint.teal,
         world(0, arc([0, 0.91], [0.5, 0.849], [0.77, 0.977], [1, 0.91]), pull),
       ),
-      prop(
-        "brace",
-        "box",
-        [0.445, 0.238, 0.046],
-        paint.steel,
-        world(0, 0.21, 0.655),
-        [-0.49, 0, 0],
-      ),
+      ...sleeves("bar", 0.2, paint.ink),
+      prop("brace", "box", [0.445, 0.321, 0.046], paint.steel, world(0, 0.1287, 0.611), [
+        Math.PI / 2 + shoePitch,
+        0,
+        0,
+      ]),
     ],
     tracks: [
       {
         kind: "root",
         id: "slide",
         hard: true,
-        move: [0, -0.439, arc([0, 0.046], [0.48, -0.178], [1, 0.046])],
+        move: [0, arc([0, -0.451], [0.48, -0.437], [1, -0.451]), slide],
       },
       {
         kind: "pose",
@@ -447,14 +466,10 @@ export const controls = group("Controls", [
       },
       ...(["left", "right"] as const).flatMap((s, i) => [
         reach(s + "Heel", s + "Foot", world(0.12 - 0.24 * i, 0.175, 0.503), {
-          turn: [-0.41, 0, 0],
+          turn: [shoePitch, 0, 0],
           contact: true,
         }),
-        reach(s + "End", s + "Hand", local("bar", 0.2 - 0.4 * i, 0.018, -0.067), {
-          turn: forward,
-          contact: true,
-        }),
-        grip(s, 0.69),
+        ...wrap(s, s + "End", s + "Rail"),
       ]),
       face({ jawOpen: arc([0, 0.04], [0.45, 0.32], [1, 0.04]), browDownRight: 0.49 }),
     ],
@@ -473,7 +488,8 @@ export const controls = group("Controls", [
     props: [
       prop("base", "box", [0.319, 0.044, 0.175], paint.ink, world(0, 0.022, 0.311)),
       prop("barrel", "cylinder", [0.089, 0.726, 0.089], paint.sea, world(0, 0.404, 0.311)),
-      prop("grip", "box", [0.451, 0.038, 0.041], paint.coral, world(0, stroke, 0.311)),
+      prop("grip", "box", [0.22, 0.023, 0.023], paint.coral, world(0, stroke, 0.311)),
+      ...sleeves("grip", 0.159, paint.ink),
       prop("rod", "cylinder", [0.034, 0.415, 0.034], paint.steel, local("grip", 0, -0.211, 0)),
     ],
     tracks: [
@@ -494,11 +510,7 @@ export const controls = group("Controls", [
       },
       ...(["left", "right"] as const).flatMap((s, i) => [
         reach(s + "Footing", s + "Foot", world(0.157 - 0.314 * i, 0.076, 0), { contact: true }),
-        reach(s + "Pressure", s + "Hand", local("grip", 0.159 - 0.318 * i, 0.035, -0.065), {
-          turn: [-1.18, 0, 0],
-          contact: true,
-        }),
-        grip(s, 0.68),
+        ...wrap(s, s + "Pressure", s + "Rail"),
       ]),
       gaze(world(0, 0.97, 0.45), { head: 0.61 }),
     ],

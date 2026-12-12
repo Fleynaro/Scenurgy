@@ -16,7 +16,9 @@ import {
   reach,
   stance,
   voice,
+  sleeves,
   world,
+  wrap,
 } from "./authoring";
 
 // Descent starts behind the heels. The pelvis finishes 10 cm above the
@@ -532,11 +534,8 @@ export const recovery = group("Effort and recovery", [
     props: [
       prop("tray", "box", [0.574, 0.119, 0.602], paint.teal, actor(0, 0.334, 0.781)),
       prop("cargo", "box", [0.424, 0.374, 0.514], paint.wood, local("tray", 0, 0.249, 0.018)),
-      prop("bar", "cylinder", [0.041, 0.548, 0.041], paint.ink, local("tray", 0, 0.726, -0.355), [
-        0,
-        0,
-        Math.PI / 2,
-      ]),
+      prop("bar", "box", [0.464, 0.019, 0.019], paint.steel, local("tray", 0, 0.726, -0.355)),
+      ...sleeves("bar", 0.184, paint.ink),
       ...[-1, 1].flatMap((s, i) => [
         prop(
           "upright" + String(i),
@@ -561,14 +560,7 @@ export const recovery = group("Effort and recovery", [
     tracks: [
       { kind: "gait", id: "push", speed: 0.6, cadence: 1.661, lift: 0.091, load: 0.742 },
       { kind: "pose", id: "lean", rotations: { chest: [0.084, 0, 0] }, additive: true },
-      ...(["left", "right"] as const).flatMap((s, i) => [
-        reach(s + "Push", s + "Hand", local("bar", 0.023, -0.184 + i * 0.368, -0.063), {
-          turn: [-1.417, 0, -Math.PI / 2],
-          hard: true,
-          contact: true,
-        }),
-        grip(s, 0.647),
-      ]),
+      ...(["left", "right"] as const).flatMap((side) => wrap(side, side + "Push", side + "Rail")),
       gaze(actor(arc([0, 0], [0.44, 0.981], [0.79, 0.147], [1, 0]), 1.445, 1.34)),
       { kind: "breath", id: "pace", rate: 22, depth: 0.562 },
     ],

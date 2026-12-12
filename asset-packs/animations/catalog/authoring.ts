@@ -188,6 +188,43 @@ export function stance(z = -0.006, width = 0.18): MotionTrack[] {
 /** Hand reference points down in bind pose. A negative quarter turn
  * about X makes the fingers point forward along the local +Z axis. */
 export const forward: MotionVec = [-Math.PI / 2, 0, 0];
+/** @param side - Hand closing around the rail.
+ * @param track - Stable reach identifier used for contact inspection.
+ * @param rail - A 31 mm diameter grip whose long axis is local Y.
+ * @returns An opposed thumb, four curved fingers and a fixed wrist
+ * constraint. The palm is 38.5 mm laterally from the axis and the wrist
+ * trails it by 45.5 mm at reference stature. Rotate the grip frame, e.g.
+ * a quarter turn for an overhand grasp, to carry these offsets with it. */
+export function wrap(side: MotionSide, track: string, rail: string): MotionTrack[] {
+  return [
+    reach(track, side + "Hand", fit(local(rail, side === "left" ? 0.0385 : -0.0385, 0, -0.0455)), {
+      contact: true,
+      turn: forward,
+      hard: true,
+    }),
+    grip(side, 0.84, { fingers: { Thumb: 0.24, Index: 0.87, Ring: 0.77, Little: 0.71 } }),
+  ];
+}
+
+/** @param frame - Parent frame centred on a bar running along local X.
+ * @param halfSpan - Distance in metres from the centre to either palm.
+ * @param color - Rubber finish, sRGB hex.
+ * @returns Two 120 mm sleeves. Mirroring the quarter turns puts both
+ * palms on top and the thumbs on the inside of a transverse bar. */
+export function sleeves(frame: string, halfSpan: number, color: string): MotionProp[] {
+  return (["left", "right"] as const).map((side, i) => {
+    const sign = 1 - i * 2;
+    return prop(
+      side + "Rail",
+      "cylinder",
+      [0.031, 0.12, 0.031],
+      color,
+      local(frame, halfSpan * sign, 0, 0),
+      [0, 0, (sign * Math.PI) / 2],
+    );
+  });
+}
+
 /** Axes and palettes are deliberately independent of prop identity. Use
  * bright accents on moving handles, quieter finishes on static supports. */
 export const paint = {
