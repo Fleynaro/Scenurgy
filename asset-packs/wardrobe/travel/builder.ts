@@ -23,7 +23,27 @@ export class Backpack implements WearableBuilder {
   readonly strategy = "landmark";
   readonly layer = "accessory";
   readonly coverage = ["chest"];
-  readonly incompatibleRegions = ["dorsalFin"];
+  // The hold and all its fittings are rigid unless explicitly sewn to
+  // the harness. A rear mount may compress its foam seat by at most 1 mm.
+  readonly occupied = {
+    region: "chest",
+    required: ["hold", "lid"],
+    mount: { axis: 2, sign: -1, reserve: ["dorsalFin"], seating: 0.001 },
+    roles: {
+      "carrier.pad": "seat",
+      ...Object.fromEntries(
+        ["left", "right"].flatMap((side) =>
+          [
+            "pad",
+            "yoke",
+            "side",
+            "return",
+            ...Array.from({ length: 7 }, (_, i) => "strap." + String(i + 1)),
+          ].map((suffix) => [side + "." + suffix, "webbing"] as const),
+        ),
+      ),
+    },
+  } as const;
   readonly anchors = ["chest", "leftShoulder", "rightShoulder"];
   readonly clearance = 0.002;
   readonly thickness = 0.005;
@@ -86,11 +106,15 @@ export class Backpack implements WearableBuilder {
     const w = (b.width * num(v, "width")) / 100,
       h = (b.height * num(v, "height")) / 100,
       d = num(v, "depth") / 1000;
-    // Attachment plane is behind the backmost skin, never at the character
-    // origin. Positive lift moves all rear accessories and their anchors.
+    // Retain the layered cloth allowance as a lower bound. The actual rear
+    // support can project much further: a 2 mm clearance with 1 mm in
+    // reserve for quantisation, or 9 mm for the rigid adapter's webbing.
+    if (!ctx.mount) throw Error("Missing rear load support");
+    const { plane, support } = ctx.mount;
+    const front = Math.min(b.back - gap, plane - (support ? 0.009 : this.clearance + 0.001));
     const x = b.x,
       y = b.top - h * 0.54 + num(v, "rise") / 1000,
-      z = b.back - gap - d / 2;
+      z = front - d / 2;
     const rear = z - d / 2,
       strap = num(v, "strap") / 1000;
     const stock = textile(v, "canvas", num(v, "roughness") / 100, mesh.level);
@@ -142,6 +166,26 @@ export class Backpack implements WearableBuilder {
           [pocket * 0.95, h * 0.101, 0.17 * d],
         );
     }
+    // A rigid host takes a quick-release carrier rather than shoulder
+    // straps routed through its plates. The support is a measured vertex:
+    // put the centre of the soft seat there and embed just 0.75 mm. The
+    // opposite end overlaps the straps by more than their half-thickness.
+    if (support) {
+      const end = plane + 0.00075,
+        start = front - 0.009;
+      mesh.panel(
+        "carrier.pad",
+        tape,
+        joint,
+        [support[0], support[1], (start + end) / 2],
+        [strap * 1.25, h * 0.105, end - start],
+        0.46,
+      );
+    }
+    const fin =
+      !support && ctx.body.regions.dorsalFin?.length
+        ? wearableBounds(ctx.meshes("dorsalFin"))
+        : undefined;
     for (const side of ["left", "right"]) {
       const dir = side === "left" ? 1 : -1;
       const sx = x + dir * w * 0.26;
@@ -161,14 +205,47 @@ export class Backpack implements WearableBuilder {
           [w * 0.122, 0.075 * h, 0.012],
         );
       }
+      if (support) {
+        // Crossed tapes share the load joint. Insert each tip 14 mm
+        // inside the hold, past the faceted far-LOD side bevel. At the
+        // seat end allow up to 6 mm for half-thickness and strip overlap.
+        const seat: WearablePoint = [support[0], support[1], front + 0.002];
+        strip(
+          mesh,
+          side + ".yoke",
+          tape,
+          joint,
+          seat,
+          [sx, y + h * 0.16, front - 0.014],
+          strap,
+          0.008,
+        );
+        strip(
+          mesh,
+          side + ".return",
+          tape,
+          joint,
+          seat,
+          [sx, y - h * 0.26, front - 0.014],
+          strap,
+          0.008,
+        );
+        continue;
+      }
+      // The two lateral spacers leave the midline free. A growth wider
+      // than this aisle needs another carrier rather than a hidden mesh.
+      if (fin && (dir > 0 ? fin.right >= sx - w * 0.09 : fin.left <= sx + w * 0.09))
+        throw Error("No room beside dorsal growth for backpack webbing");
+      const padBack = front - 0.019,
+        padFront = b.back - gap + 0.023;
       // Spacer pads bridge the flat bag and the curved back on either side
       // of the spine; attach them to the same joint as the load.
       mesh.panel(
         side + ".pad",
         tape,
         joint,
-        [sx, y + h * 0.025, z + d * 0.52],
-        [w * 0.18, h * 0.68, 0.042],
+        [sx, y + h * 0.025, (padBack + padFront) / 2],
+        [w * 0.18, h * 0.68, padFront - padBack],
         0.76,
       );
       const shoulder = ctx.anchor(side + "Shoulder");

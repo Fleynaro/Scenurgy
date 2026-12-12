@@ -49,6 +49,13 @@ export interface WearableFitContext {
   readonly body: EquipmentBody;
   /** Complete admitted controls, including defaults for unspecified values. */
   readonly values: GalleryValues;
+  /** Only for a declared rigid mount: outermost bind coordinate on the
+   * chosen axis, including reserved anatomy. A supporting hard shell also
+   * supplies its actual extremal vertex, never an invented box corner. */
+  readonly mount?: {
+    readonly plane: number;
+    readonly support?: RigJoint["at"];
+  };
   /** @param region - Declared coverage. @returns Nominal outer offset from
    * the original skin, including prior layers, own clearance and thickness, in metres. */
   offset(region: string): number;
@@ -79,6 +86,26 @@ export interface WearableBuilder
     | "hiddenRegions"
     | "incompatibleRegions"
   > {
+  /** Optional, data-only rigid contact contract. One region names the
+   * physical owners shared with independent mounts. All indexed ranges
+   * default to solid. Required local part IDs must provide solid evidence.
+   * Detail has no physical extent; webbing may conform to bare anatomy,
+   * but must also clear a hard support. Only a seat may compress into it.
+   * Omit mount to supply a load-bearing barrier instead of attaching to it. */
+  readonly occupied?: {
+    readonly region: string;
+    readonly required: readonly string[];
+    readonly roles?: Readonly<Record<string, "seat" | "webbing" | "detail">>;
+    readonly mount?: {
+      /** Bind axis 0/1/2 = X/Y/Z; sign points outwards from the body. */
+      readonly axis: 0 | 1 | 2;
+      readonly sign: -1 | 1;
+      /** Additional measured anatomy when present, such as a crest. */
+      readonly reserve?: readonly string[];
+      /** Maximum normal embedment of explicitly named seats in metres. */
+      readonly seating?: number;
+    };
+  };
   /** Geometry algorithm used for this cut. */
   readonly strategy?: WearableFitProfile["strategy"];
   /** Fraction of nominal radial depth that may be lost to avoid a local
@@ -211,6 +238,7 @@ export function defineWearable(
     replacesRegions: [],
     exclusiveSlots: exclusiveSlots ?? [],
     ...(description !== undefined ? { description } : {}),
+    ...(builder.occupied ? { occupied: builder.occupied } : {}),
     ...(presets ? { presets } : {}),
     build: (context) => builder.build(context),
   };

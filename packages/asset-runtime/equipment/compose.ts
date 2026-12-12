@@ -14,6 +14,7 @@ import {
 import { ContractFault } from "@scenurgy/contracts";
 import { indexSurfaces, maskBody } from "./surfaces";
 import { inspectOutfit, isTriple } from "./inspect";
+import { rigidMounts } from "./occupied";
 
 /** @param body - Current materialized geometry and socket witnesses.
  * @returns Lookup by stable joint/attachment ID, checked against this body
@@ -178,9 +179,12 @@ export function composeOutfit(
     hidden.flatMap((id) => (Object.hasOwn(body.regions, id) ? (body.regions[id] ?? []) : [])),
   );
   const result = body.model.meshes.flatMap((mesh) => maskBody(mesh, covered));
+  const fit = rigidMounts(body, prepared, meshes);
   for (const { provider, id, values, offsets, order } of prepared) {
     signal?.throwIfAborted();
+    const rigid = fit(provider, id);
     const built = provider.build({
+      ...rigid?.context,
       body,
       values,
       joint,
@@ -203,11 +207,13 @@ export function composeOutfit(
     });
     signal?.throwIfAborted();
     inspect(built, id);
-    for (const mesh of built) {
-      if (mesh.fitRegion !== undefined) {
-        if (!offsets.has(mesh.fitRegion)) throw Error("Undeclared fitted region " + mesh.fitRegion);
-        if ((masks.get(mesh.fitRegion) ?? -1) > order) continue;
-      }
+    const visible = built.filter((mesh) => {
+      if (mesh.fitRegion === undefined) return true;
+      if (!offsets.has(mesh.fitRegion)) throw Error("Undeclared fitted region " + mesh.fitRegion);
+      return (masks.get(mesh.fitRegion) ?? -1) <= order;
+    });
+    rigid?.verify(visible);
+    for (const mesh of visible) {
       // Slots remain local to one item. Part keys qualify exact pick owners
       // and draw groups alike, even when independently authored names match.
       const prefix = id + "/";

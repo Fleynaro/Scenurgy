@@ -1,5 +1,13 @@
 # Outfit materialisation
 
+## Directional hard mounts
+
+[Directional placement](occupied.ts) is opt-in through `WearableBuilder.occupied`. A host names its support region and mandatory solid parts. An attaching provider also declares an outward signed axis and optional anatomy to reserve. Owners of actual surface ranges connect the two contracts, not pack names. In physical order, the latest outward extremum gives a bind-space plane and the exact supporting vertex. After building and masking, every referenced solid load vertex must lie at least the declared clearance beyond the plane. Linearity then separates the entire triangle and any enclosed volume. Missing witnesses, ambiguous hosts or a barrier ordered after its load refuse composition. This is conservative: a recessed pocket may need a different mounting contract.
+
+Named optical detail is not load-bearing. Explicit seats can compress up to the declared depth (at most 5 mm). Webbing is an intentional contact on bare anatomy but must stay outside a hard support. No extra geometry is scanned for non-participating items. The total budget is 384,000 indexed references (128,000 triangle visits), eight optional reserved regions per mount, 64 mandatory local solid IDs per participant and one directional mount per shared set of physical owners. This is not a global self-collision or moving-rig guarantee. Run `npx vitest run tests/integration/assets/equipment-clearance.test.ts` for [cross-pack, alternate-axis and containment checks](../../../tests/integration/assets/equipment-clearance.test.ts).
+
+## Composition and shell fitting
+
 [Asset runtime](../README.md) · [Wearable SDK](../../asset-sdk/equipment/README.md) · [Admission](../../asset-sdk/wearable.ts) · [Tests](../../../tests/unit/wearable-fit.test.ts)
 
 Call `composeOutfit(body, providers, [{ provider: selectedId, values: edits }], signal)` inside one worker. This is a CPU materialiser for explicit selections and a specific body LOD, not a second generation planner. [Composition](compose.ts) normalizes sparse edits using the same [field admission](../../asset-sdk/gallery-values.ts) as the editor, converts them to equipped instances, then calls the SDK's single priority/alias/capacity/compatibility planner. Any rejected pin refuses the whole preview. No fallback, World write, GPU activation, durable recipe or mutated input is produced. Repeat with a new body for an independent instance; removal is recomposition without that selection.

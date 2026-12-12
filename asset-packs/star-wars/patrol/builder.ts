@@ -34,6 +34,8 @@ interface Cut {
   /** Belts sit on top of the sealed lower garment. */ readonly layer?: "armor" | "accessory";
   /** Canonical attachment channels. */ readonly slots: readonly string[];
   /** Anatomical fits. */ readonly regions: readonly string[];
+  /** Hard surface for independent mounted accessories, if any. */
+  readonly occupied?: WearableBuilder["occupied"];
   /** Explicit required attachments; limb plates default to the region socket. */ readonly anchors?: readonly string[];
   /** Opaque hidden regions when no corresponding replacement knit is needed. */ readonly mask?: readonly string[];
   /** Additional channels specific to this shape. */ readonly fields: readonly GalleryField[];
@@ -55,6 +57,7 @@ class PatrolPiece implements WearableBuilder {
   readonly id;
   readonly slots;
   readonly coverage;
+  readonly occupied?: NonNullable<WearableBuilder["occupied"]>;
   readonly anchors;
   readonly hiddenRegions;
   readonly exclusiveSlots;
@@ -73,6 +76,7 @@ class PatrolPiece implements WearableBuilder {
     this.slots = cut.slots;
     this.layer = cut.layer ?? "armor";
     this.coverage = cut.regions;
+    if (cut.occupied) this.occupied = cut.occupied;
     this.anchors = cut.anchors ?? cut.regions;
     this.exclusiveSlots = cut.slots.includes("body:eyewear") ? cut.slots : [];
     this.hiddenRegions = cut.mask ?? cut.regions;
@@ -216,6 +220,15 @@ export const patrol: readonly WearableBuilder[] = [
         regions: ["chest", "abdomen"],
         anchors: ["chest", "spine", "lumbar"],
         draw: cuirass,
+        // The actual torso, ribs and any rear relief form one barrier. Paint
+        // scuffs are optical decoration, not physical mounting points.
+        occupied: {
+          region: "chest",
+          required: ["carapace"],
+          roles: Object.fromEntries(
+            Array.from({ length: 15 }, (_, i) => ["scuff." + String(i), "detail"] as const),
+          ),
+        },
         scratched: true,
         fields: [
           amount("bands", "Rib count", 2, 6, ""),
