@@ -314,7 +314,11 @@ function measure(
           return false;
       }
   }
-  if (r.features?.some((f) => f.crossing)) {
+  if (
+    r.crossings !== undefined ||
+    plan.crossings !== undefined ||
+    r.features?.some((f) => f.crossing)
+  ) {
     // A requested span is itself a transport obligation. Only measured decks may
     // seed a road component, never arbitrary painted water or an unverified hint.
     const crossings = observeRiverSpans(r, plan);

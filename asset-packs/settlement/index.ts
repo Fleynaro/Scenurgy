@@ -91,6 +91,8 @@ export type {
   SiteItem,
   SiteLink,
   SiteRequest,
+  SiteCrossing,
+  SiteCrossingChoice,
   SitePlacement,
   SiteTile,
   SitePlan,

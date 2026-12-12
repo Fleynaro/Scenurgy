@@ -1,5 +1,6 @@
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import type { Cell, SitePlan, SiteRequest, SiteLink } from "./model";
+import { crossingScopes, validReaches } from "./reaches";
 import { address, cell, directions } from "./lattice";
 
 /** @param path - A single observed boundary-to-boundary named water course.
@@ -50,15 +51,22 @@ export function riverBanks(path: readonly Cell[], n: number, budget?: SpatialBud
  * one entrance onto both banks of the same river. A bipartite graph alone never
  * proves a fit: a subsequent placement still has to provide the real approaches. */
 export function contradictoryCrossing(
-  request: { readonly links: readonly Pick<SiteLink, "from" | "to" | "via">[] },
+  request: {
+    readonly links: readonly Pick<SiteLink, "from" | "to" | "via">[];
+    readonly crossings?: readonly { readonly id: string; readonly river: string }[];
+  },
   budget?: SpatialBudget,
 ): string | undefined {
+  // Parity is about a physical bank, not a deck. Traversing three different
+  // named bridges over one channel cannot make an odd access cycle possible.
+  const courses = new Map(request.crossings?.map((c) => [c.id, c.river]));
   const graphs = new Map<string, Map<string, string[]>>();
   for (const { via, from, to } of request.links) {
     if (via === undefined) continue;
     budget?.spend();
-    const graph = graphs.get(via) ?? new Map<string, string[]>();
-    graphs.set(via, graph);
+    const river = courses.get(via) ?? via;
+    const graph = graphs.get(river) ?? new Map<string, string[]>();
+    graphs.set(river, graph);
     for (const [a, b] of [
       [from, to],
       [to, from],
@@ -91,8 +99,10 @@ export function contradictoryCrossing(
   return;
 }
 
-/** Reconstructed proof, not a solver hint or a new mutable bridge identity. */
+/** Measured proof, not the solver's chosen support nomination. */
 export interface SiteRiverSpan {
+  /** Named watercourse when the map is keyed by distinct crossing identities. */
+  readonly river?: string;
   /** First dry support, wet deck in travel order, second dry support. */
   readonly stations: readonly Cell[];
   /** Actual member of this named river traversed by the wet deck. */
@@ -146,7 +156,7 @@ function dryComponents(stream: ReadonlySet<number>, plan: SitePlan) {
 /** @param name - Feature identity, unrelated to the identities of its users.
  * @param request - Exact directed pairs committed for this survey.
  * @param plan - Observed geometry from which the two door stations are reconstructed.
- * @param stream - The actual course, not a union of anonymous water.
+ * @param components - Lazy approach labels shared by all users of one actual course.
  * @returns A cheap predicate over deck bearings. All expanded pairs must share the
  * same two approach components, in either orientation. Reject paths that reach a
  * nearby deck by crossing the named stream somewhere else first. */
@@ -154,11 +164,11 @@ function approaches(
   name: string,
   request: SiteRequest,
   plan: SitePlan,
-  stream: ReadonlySet<number>,
+  components: () => Uint16Array,
 ) {
   const routes = request.links.filter((l) => l.via === name);
   if (!routes.length) return { count: 0, accepts: () => true };
-  const labels = dryComponents(stream, plan);
+  const labels = components();
   const entrances = new Map<string, number>();
   for (const item of plan.placed) {
     const dir = directions[item.turn];
@@ -186,7 +196,7 @@ function approaches(
   };
 }
 
-/** @param request - Validated named courses with one optional regional crossing each.
+/** @param request - Validated named courses and independently scoped spans.
  * @param plan - Decoded terrain whose grade, tiles and channel topology are checked
  * separately by verifySite. @returns Measured spans, or no proof if any demand fails.
  *
@@ -198,18 +208,56 @@ export function observeRiverSpans(
 ): ReadonlyMap<string, SiteRiverSpan> | undefined {
   const result = new Map<string, SiteRiverSpan>();
   const n = request.size;
-  let ordinal = 0;
-  for (const feature of request.features ?? []) {
-    if (feature.kind !== "river") continue;
-    const path = plan.rivers[ordinal++];
-    if (!feature.crossing) continue;
-    if (!path || !feature.allowedCells) return;
-    const banks = riverBanks(path, n);
+  if (!validReaches(request)) return;
+  const scopes = crossingScopes(request);
+  const receipts = plan.crossings;
+  if (
+    request.crossings
+      ? !Array.isArray(receipts) || receipts.length !== scopes.length
+      : receipts !== undefined
+  )
+    return;
+  const claimed = new Set<number>();
+  const inGrid = (p: readonly number[]) =>
+    Array.isArray(p) && p.length === 2 && p.every((i) => Number.isInteger(i) && i >= 0 && i < n);
+  // Course order groups siblings. Drop the label tables when the next
+  // course begins; multiple named decks do not multiply flood-fill cost.
+  let previous = -1;
+  let banks = new Uint8Array(0),
+    stream = new Set<number>();
+  let labels: Uint16Array | undefined;
+  for (const [ordinal, feature] of scopes.entries()) {
+    const path = plan.rivers[feature.ordinal];
+    if (!path || !feature.allowedCells.length) return;
+    const selected = receipts?.[ordinal];
+    if (
+      receipts &&
+      (!selected ||
+        selected.id !== feature.id ||
+        selected.river !== feature.river ||
+        !inGrid(selected.start) ||
+        !inGrid(selected.end))
+    )
+      return;
+    if (feature.ordinal !== previous) {
+      previous = feature.ordinal;
+      banks = riverBanks(path, n);
+      stream = new Set(path.map(([x, z]) => z * n + x));
+      labels = undefined;
+    }
     const allowed = new Set(feature.allowedCells);
-    const stream = new Set(path.map(([x, z]) => z * n + x));
-    const users = approaches(feature.id, request, plan, stream);
+    const users = approaches(
+      feature.id,
+      request,
+      plan,
+      () => (labels ??= dryComponents(stream, plan)),
+    );
     if (!users) return;
-    outer: for (const start of allowed) {
+    // Historical receipts have no chosen supports. The optional distinct
+    // contract must instead reproduce exactly these two *dry* endpoints:
+    // finding another valid deck in the same region cannot discharge it.
+    outer: for (const start of selected ? [address(...selected.start, n)] : allowed) {
+      if (!allowed.has(start)) return;
       const entry = plan.tiles[start];
       if (!entry?.road || entry.water || !banks[start]) continue;
       const [x, z] = cell(start, n);
@@ -230,9 +278,18 @@ export function observeRiverSpans(
               channel &&
               banks[index] &&
               banks[index] !== banks[start] &&
-              users.accepts(start, index)
+              users.accepts(start, index) &&
+              (!selected || index === address(...selected.end, n))
             ) {
+              if (selected) {
+                for (const station of stations) {
+                  const at = address(...station, n);
+                  if (claimed.has(at)) return;
+                  claimed.add(at);
+                }
+              }
               result.set(feature.id, {
+                ...(selected && { river: feature.river }),
                 stations,
                 channel,
                 ...(users.count && { routes: users.count }),

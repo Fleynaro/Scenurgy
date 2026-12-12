@@ -33,6 +33,7 @@ import type {
 } from "./model";
 import { featherEarthwork } from "./relief";
 import { gradeChannels } from "./flow";
+import { crossingScopes } from "./reaches";
 import { routeSite } from "./roads";
 import { riverBanks, contradictoryCrossing } from "./crossings";
 import { makeTerrain, readPaint, requiresCover, type Paint, type Terrain } from "./terrain";
@@ -146,11 +147,14 @@ function assign(
   // Do not infer bank from the centre: a supported water role can reach either shore.
   const viaBanks = new Map<string, Uint8Array>();
   if (r.links.some((l) => l.via !== undefined)) {
-    let river = 0;
-    for (const feature of r.features ?? []) {
-      if (feature.kind !== "river") continue;
-      const path = terrain.rivers[river++];
-      if (path && feature.crossing) viaBanks.set(feature.id, riverBanks(path, size, budget));
+    // Each river partitions the terrain once, regardless of how many crossings use it.
+    const labels = new Map<number, Uint8Array>();
+    for (const { id, ordinal } of crossingScopes(r)) {
+      const path = terrain.rivers[ordinal];
+      if (!path) return;
+      const banks = labels.get(ordinal) ?? riverBanks(path, size, budget);
+      labels.set(ordinal, banks);
+      viaBanks.set(id, banks);
     }
   }
   const looksClear = (i: number) => {
@@ -419,20 +423,18 @@ function assign(
         }
       }
     }
-    if (
-      !routeSite(
-        r,
-        tiles,
-        paint,
-        occupied,
-        locks.slice(),
-        ports,
-        budget,
-        observation?.plan,
-        terrain.rivers,
-      )
-    )
-      return;
+    const transport = routeSite(
+      r,
+      tiles,
+      paint,
+      occupied,
+      locks.slice(),
+      ports,
+      budget,
+      observation?.plan,
+      terrain.rivers,
+    );
+    if (!transport) return;
     if (registry.landscape && !observation) featherEarthwork(r, tiles, locks, budget);
     const plan = {
       size,
@@ -443,6 +445,7 @@ function assign(
       placed,
       ...(preparedWater.length ? { preparedWater } : {}),
       ...(selections?.patches.length && { patches: selections.patches }),
+      ...transport,
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };

@@ -151,6 +151,7 @@ export function preservesSite(
     result.tiles.length !== old.tiles.length ||
     canonicalJson(result.rivers) !== canonicalJson(old.rivers) ||
     canonicalJson(result.lakes) !== canonicalJson(old.lakes) ||
+    canonicalJson(result.crossings ?? []) !== canonicalJson(old.crossings ?? []) ||
     canonicalJson(result.patches ?? []) !== canonicalJson(old.patches ?? []) ||
     canonicalJson(result.preparedWater ?? []) !== canonicalJson(old.preparedWater ?? [])
   )

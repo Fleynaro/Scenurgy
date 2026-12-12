@@ -4,7 +4,8 @@ import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { roadRise } from "./road-profile";
 import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
-import { address, cell, directions, noise } from "./lattice";
+import { crossingScopes } from "./reaches";
+import { address, cell, directions, noise, itemKey } from "./lattice";
 
 /** Painted controls remain separate from generated guesses throughout backtracking. */
 export type Paint = Partial<Record<SiteLayer, number>>;
@@ -391,18 +392,31 @@ export function makeTerrain(
       relief[i] = readGround(landscape, r, seed, x, z, Infinity).y / r.relief;
     }
   }
+  // Each transport scope contributes a waypoint to the same watercourse.
+  // These are search hints only: actual transverse landings are proved later.
+  const reaches = r.crossings ? crossingScopes(r) : [];
   for (let k = 0; k < r.rivers; k++) {
     const river = r.features?.filter((f) => f.kind === "river")[k];
     const anchors = contactAnchors(r, river?.id, trial, (i) => !dry[i] && !streams[i], budget);
-    if (river?.allowedCells) {
-      const scope = new Set(river.allowedCells);
+    const guides = reaches
+      .filter((c) => c.ordinal === k && c.id !== river?.id)
+      .map(({ id, allowedCells }) => ({ allowedCells, crossing: true, lane: itemKey(id, seed) }));
+    // Preserve both the exact old random lane and its order relative to pinned contacts.
+    if (river?.allowedCells)
+      guides.unshift({
+        allowedCells: river.allowedCells,
+        crossing: !!river.crossing,
+        lane: seed ^ Math.imul(k + 1, 0x9751),
+      });
+    for (const { allowedCells, crossing, lane } of guides) {
+      const scope = new Set(allowedCells);
       budget.spend(scope.size);
       // Guide the actual routed stream, rather than painting disconnected blue cells.
       // A span needs room on both sides. Do not force a particular bank height or seat
       // here; grade and bearing checks still belong to the reversible road search.
-      const candidates = river.allowedCells.filter((i) => {
+      const candidates = allowedCells.filter((i) => {
         if (dry[i] || streams[i]) return false;
-        if (!river.crossing) return true;
+        if (!crossing) return true;
         const p = paint[i];
         if (p?.exclude || p?.road === 0) return false;
         const [x, z] = cell(i, size);
@@ -413,8 +427,7 @@ export function makeTerrain(
       });
       if (!candidates.length) return;
       if (!anchors.some((i) => scope.has(i))) {
-        const pick =
-          candidates[Math.floor(noise(seed ^ Math.imul(k + 1, 0x9751)) * candidates.length)];
+        const pick = candidates[Math.floor(noise(lane) * candidates.length)];
         if (pick === undefined) return;
         anchors.push(pick);
       }

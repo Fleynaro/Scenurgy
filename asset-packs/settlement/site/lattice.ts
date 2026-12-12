@@ -1,4 +1,5 @@
 import type { SiteStockRegistry } from "../builders/site/stock";
+import { validMask, validReaches } from "./reaches";
 import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
 import type { Cell, SiteRequest, SiteStyle } from "./model";
@@ -126,7 +127,8 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
       return "Invalid surveyed footprint mask";
     ids.add(item.id);
   }
-  if (!validSelections(r, ids)) return "Invalid terrain selection or population";
+  if (!validSelections(r, ids) || !validReaches(r))
+    return "Invalid terrain selection or population";
   for (const s of r.samples)
     if (
       !point(s.at) ||
@@ -147,7 +149,8 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
         (l.kind !== "connect" ||
           l.from === l.to ||
           typeof l.via !== "string" ||
-          !r.features?.some((f) => f.id === l.via && f.kind === "river" && f.crossing))) ||
+          (!r.features?.some((f) => f.id === l.via && f.kind === "river" && f.crossing) &&
+            !r.crossings?.some((c) => c.id === l.via)))) ||
       l.distance < 0
     )
       return "Invalid spatial relation";
@@ -191,15 +194,7 @@ function validSelections(r: SiteRequest, ids: ReadonlySet<string>) {
     const marker: unknown = f.crossing;
     if (marker !== undefined && (marker !== true || f.kind !== "river" || !f.allowedCells))
       return false;
-    if (f.allowedCells !== undefined) {
-      const cells = f.allowedCells;
-      if (!list(cells) || !cells.length || cells.length > r.size * r.size) return false;
-      let previous = -1;
-      for (const i of cells) {
-        if (!Number.isInteger(i) || i <= previous || i >= r.size * r.size) return false;
-        previous = i;
-      }
-    }
+    if (f.allowedCells !== undefined && !validMask(f.allowedCells, r.size * r.size)) return false;
     if (
       f.area !== undefined &&
       (f.kind === "river" ||

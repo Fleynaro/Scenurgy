@@ -66,12 +66,34 @@ export interface SiteLink {
   readonly to: string;
   readonly kind: "near" | "apart" | "connect" | "west" | "north";
   readonly distance: number;
-  /** On a connect link only. Require a walk over one certified crossing of
-   * this named river, reaching its bearings from the two different banks. */
+  /** On a connect link only. Name the required crossing, not a terrain shortcut.
+   * The historical shared crossing uses the river name as its own name. */
   readonly via?: string;
+}
+/** A distinct crossing consumes one whole transverse span including both dry landings.
+ * Multiple obligations can share a hydrological course but not a single physical station. */
+export interface SiteCrossing {
+  /** Local crossing name, disjoint from all feature names. */
+  readonly id: string;
+  /** Identity of the existing through-river. Never creates another channel. */
+  readonly river: string;
+  /** Whole allowed footprint in ascending row-major survey indices. */
+  readonly allowedCells: readonly number[];
+}
+/** Small routing receipt. These nominations are NOT proof: the independent reader must
+ * reconstruct every station from observed roads, water, bank labels and actual entrances. */
+export interface SiteCrossingChoice {
+  readonly id: string;
+  readonly river: string;
+  /** First dry bearing in canonical west-to-east or north-to-south order. */
+  readonly start: Cell;
+  /** Last dry bearing in the same survey frame. */
+  readonly end: Cell;
 }
 /** Resolved, bounded spatial subproblem. A plan carries no renderer or World handles. */
 export interface SiteRequest {
+  /** Additional independent crossings, each allowed its own region and route users. */
+  readonly crossings?: readonly SiteCrossing[];
   /** Additional street-front premises outside the closed local role domain. */
   readonly frontages?: readonly FrontageZone[];
   readonly size: number;
@@ -110,6 +132,9 @@ export interface SiteTile {
   readonly excluded: boolean;
 }
 export interface SitePlan {
+  /** Only for requests with distinct crossings: includes any coexisting shared crossing.
+   * Legacy requests deliberately have no such field, even when a deck was required. */
+  readonly crossings?: readonly SiteCrossingChoice[];
   /** Signed recipes persisted on the surface, never disguised as local placements. */
   readonly districts?: readonly StreetPlot[];
   readonly size: number;

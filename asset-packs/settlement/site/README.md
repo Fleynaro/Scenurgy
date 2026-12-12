@@ -238,3 +238,31 @@ and 4.713 m on seed 3741354, retaining the same surveyed and signed
 the surrounding hillside. The compared signed neighbourhood kept 5,956
 near and 4,916 far triangles. These are measurements on one request, not
 universal budgets. Water and exposed rock can still look faceted up close.
+
+## Distinct pedestrian crossings on a shared river
+
+A [resolved survey](model.ts) may supply 1–16 additional `crossings`, each
+`{id, river, allowedCells}`. A connect link's `via` names the required crossing.
+A crossing consumes no hydrology slot: its `river` must identify one existing
+named course. Its unique local ID cannot alias a terrain feature. The optional
+feature-level `crossing: true` keeps the historical shared deck named after the
+river, and absence of the new list preserves the previous recipe bytes. This
+increment is a spatial contract, not a new installed Director or GUI vocabulary.
+
+[Regions](reaches.ts) may overlap. [Terrain](terrain.ts) samples guidance for
+the one course; [transport search](roads.ts) tries transverse spans, reserves
+**all** stations from dry bearing through wet deck to dry bearing for each name,
+and releases them on backtrack. An existing painted road can satisfy a span
+but does not make it reusable by another name. Several trips over that same
+name share its bearings. Parity and dry approach components are evaluated per
+physical river; a different bridge on the river cannot get the traveller to
+the correct approach. Road search, placement and alternative channels share
+one work limit. Failure to find a layout is not proof of impossibility.
+
+Only in this opt-in mode, the plan records the two canonical dry endpoints of
+each demand in course order, historical name first then lexical ID. The
+[independent reader](crossings.ts) remeasures straight runs, membership, both
+banks, disjointness and each entrance pair. Retained surveys lock previous
+choices. This is a cell contract, not an assertion that arbitrary meshes support
+a vehicle: [physical controls](../../../tests/integration/settlement/site-reaches.test.ts)
+separately follow actual collision and optical surfaces from four building aprons.

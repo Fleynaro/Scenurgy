@@ -4,6 +4,7 @@ import { address, cell, directions } from "./lattice";
 import { requiresCover, type Paint, type Tile } from "./terrain";
 
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
+import { crossingScopes } from "./reaches";
 import { riverBanks } from "./crossings";
 import { roadRise } from "./road-profile";
 
@@ -92,7 +93,8 @@ function grade(
  * @param locked - Foundation, entrance and paint heights. @param ports - Selected frontages.
  * @param budget - Shared work. @param retained - Immutable survey when extending an existing network.
  * @param rivers - Actual provisional stream witnesses, in named order before anonymous flows.
- * @returns An independently inspectable union of roads and spans. */
+ * @returns False on failure. Success modifies only the detached tiles and returns any
+ * required span identities for independent readback, absent for historical requests. */
 export function routeSite(
   r: SiteRequest,
   tiles: Tile[],
@@ -103,7 +105,7 @@ export function routeSite(
   budget: SpatialBudget,
   retained?: SitePlan,
   rivers: SitePlan["rivers"] = retained?.rivers ?? [],
-): boolean {
+): false | Pick<SitePlan, "crossings"> {
   const { size } = r;
   const allows = (i: number) => {
     const t = tiles[i],
@@ -160,6 +162,7 @@ export function routeSite(
   // can rule out the shorter span even when its two endpoints are locally feasible.
   interface Travel {
     readonly name: string;
+    readonly river: string;
     readonly banks: Uint8Array;
     readonly channel: ReadonlySet<number>;
   }
@@ -192,14 +195,15 @@ export function routeSite(
   // A regional bridge is a disjunction of measured transverse spans, not a pin.
   // Try shared decks and shorter choices first. Stock, cover, dry grades, other
   // routes and other rivers may require another position or a different terrain trial.
-  let ordinal = 0;
-  for (const feature of r.features ?? []) {
-    if (feature.kind !== "river") continue;
-    const path = rivers[ordinal++];
-    if (!feature.crossing) continue;
-    if (!path || !feature.allowedCells) return false;
+  const labels = new Map<number, Uint8Array>();
+  for (const feature of crossingScopes(r)) {
+    const path = rivers[feature.ordinal];
+    if (!path) return false;
     const scope = new Set(feature.allowedCells);
-    const banks = riverBanks(path, size, budget);
+    const banks = labels.get(feature.ordinal) ?? riverBanks(path, size, budget);
+    labels.set(feature.ordinal, banks);
+    const prior = retained?.crossings?.find((span) => span.id === feature.id);
+    if (r.crossings) budget.spend(path.length + scope.size + r.links.length);
     const choices: number[][] = [];
     const seen = new Set<number>();
     for (const [x, z] of path) {
@@ -223,6 +227,10 @@ export function routeSite(
           !scope.has(b)
         )
           continue;
+        // Retained broad scopes leave the old choice fixed. A new road on the
+        // same river may not silently move an existing crossing to a cheaper site.
+        if (prior && (a !== address(...prior.start, size) || b !== address(...prior.end, size)))
+          continue;
         const key = 2 * a + dx;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -233,7 +241,7 @@ export function routeSite(
     }
     if (!choices.length) return false;
     const users = r.links.filter((l) => l.via === feature.id);
-    if (!users.length) {
+    if (!users.length && !r.crossings) {
       if (choices.some((span) => span.every((i) => tiles[i]?.road))) continue;
       // Unlike paint there is no one station that, once reached, proves this goal.
       // A negative index never aliases a tile and forces selection of a complete span.
@@ -276,6 +284,7 @@ export function routeSite(
       choices: ranked.sort((a, b) => a.cost - b.cost).map(({ span }) => span),
       users: {
         name: feature.id,
+        river: feature.river,
         banks,
         channel: new Set(path.map(([x, z]) => address(x, z, size))),
       },
@@ -365,6 +374,10 @@ export function routeSite(
     }
     return grade(r, tiles, locked, budget);
   };
+  // A road-paint demand can share a bridge; two distinct deck identities cannot.
+  // Reserve both dry supports too, otherwise orthogonal runs could claim a common
+  // footing. Already painted spans still compete for this independent reservation.
+  const claimed = r.crossings ? new Uint8Array(tiles.length) : undefined;
   const choose = (index: number): boolean => {
     while (index < wetPaint.length && tiles[wetPaint[index]?.at ?? -1]?.bridge) index++;
     const paint = wetPaint[index];
@@ -377,11 +390,18 @@ export function routeSite(
       return choose(index + 1);
     for (const span of paint.choices) {
       budget.spend(span.length);
+      if (claimed && paint.users) {
+        if (span.some((i) => claimed[i])) continue;
+        for (const i of span) claimed[i] = 1;
+      }
       const mark = added.length;
       span.forEach(lay);
       if (paint.users) selected.set(paint.users.name, { relation: paint.users, span });
       if (choose(index + 1)) return true;
-      if (paint.users) selected.delete(paint.users.name);
+      if (paint.users) {
+        selected.delete(paint.users.name);
+        if (claimed) for (const i of span) claimed[i] = 0;
+      }
       undo(mark);
     }
     return false;
@@ -394,5 +414,13 @@ export function routeSite(
       t.rock = 0;
     }
   }
-  return true;
+  if (!r.crossings) return {};
+  const crossings = [];
+  for (const [id, { relation, span }] of selected) {
+    const a = span[0],
+      b = span.at(-1);
+    if (a === undefined || b === undefined) return false;
+    crossings.push({ id, river: relation.river, start: cell(a, size), end: cell(b, size) });
+  }
+  return { crossings };
 }

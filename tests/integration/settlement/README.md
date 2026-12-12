@@ -85,3 +85,12 @@ a claim of one continuous pedestrian path to the remote district.
 [Partial failures](site-joint-survey.test.ts) check the older survey grant,
 a working compact control and four mutations. No unresolved case may publish
 a partial map. Exhaustion of bounded search is not proof of infeasibility.
+
+[Named river reaches](site-reaches.test.ts) splits two trips with hard road
+exclusions while both cross one actual watercourse. It replays transposed
+surveys, changes only one reach and exercises a painted deck that the flexible
+demand must release for a constrained sibling. Missing bearings, exchanged
+users, overlap at only a dry landing and unsolicited identities are negatives.
+Two native round trips use the [shared pedestrian harness](site-footpath.ts)
+to inspect each real residential apron and the visible and physical deck.
+Run `npx vitest run tests/integration/settlement/site-reaches.test.ts`.

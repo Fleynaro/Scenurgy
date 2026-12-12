@@ -7,7 +7,7 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { expect } from "vitest";
-import type { SitePlan, SitePlacement, Cell } from "@scenurgy/settlement-pack";
+import type { SitePlan, SitePlacement, Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { installSiteGround, siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import type { GroundPose, TraversalResult } from "../../../apps/client/physics/traversal";
@@ -65,6 +65,28 @@ export function route(plan: SitePlan, from: Cell, to: Cell) {
     }
   }
   throw Error("No continuous path " + JSON.stringify({ from, to }));
+}
+
+/** @param mesh - Actual indexed near geometry of the whole route.
+ * @param id - The expected supplier, not a neighbouring owner at the same elevation.
+ * @returns Interior point of its trapezoid between the door or bay rim and the
+ * street. Follow actual geometry; the average of a parcel and a station can lie
+ * inside the building, or outside the supporting slab on an asymmetric apron. */
+export function pavedFront(mesh: SiteGeometry, id: string): Cell {
+  const xs: number[] = [],
+    zs: number[] = [];
+  for (const b of mesh.batches)
+    for (const p of b.parts) {
+      if (p.owner !== id || p.part !== "frontage.walk") continue;
+      for (let k = 3 * p.firstFace; k < 3 * (p.firstFace + p.faceCount); k++) {
+        const vi = 3 * Number(b.indices[k]);
+        xs.push(Number(b.positions[vi]));
+        zs.push(Number(b.positions[vi + 2]));
+      }
+    }
+  expect(xs).toHaveLength(6);
+  const mid = (v: number[]) => (Math.max(...v) + Math.min(...v)) / 2;
+  return [mid(xs), mid(zs)];
 }
 
 interface Footsteps {
