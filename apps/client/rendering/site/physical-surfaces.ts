@@ -29,6 +29,23 @@ export interface SiteSurfaces {
   inspect(from: SitePoint, direction: SitePoint, range: number): SitePartRange | null;
 }
 
+// A scene crossing is stricter than ordinary inspection. Preserve the
+// issuing pair by identity, not a caller-controlled claim on the receipt.
+const fromSurvey = new WeakMap<
+  SiteSurfaces,
+  { geometry: SiteGeometry; plan: Pick<SitePlan, "placed" | "size" | "cellSize"> }
+>();
+/** @param surfaces - Read-back lease. @param plan - Exact owner. @param geometry -
+ * Actual retained packet. @returns Whether this particular receipt served both. */
+export function sameSurvey(
+  surfaces: SiteSurfaces,
+  plan: SitePlan,
+  geometry: SiteGeometry,
+): boolean {
+  const proof = fromSurvey.get(surfaces);
+  return proof?.geometry === geometry && proof.plan === plan;
+}
+
 /** Extract only explicitly nominated rigid/opaque construction faces. A near/far discrepancy
  * cannot silently change mechanics; only the exact near representation authorizes this viewer.
  * Rendering indices and owner bounds do not by themselves assert solidity or survey coverage.
@@ -145,7 +162,7 @@ export async function readSiteSurfaces(
     indices:
       g.positions.length / 3 > 65535 ? Uint32Array.from(g.indices) : Uint16Array.from(g.indices),
   }));
-  return {
+  const surfaces: SiteSurfaces = {
     contacts,
     inspect(from, direction, range) {
       if (
@@ -199,4 +216,6 @@ export async function readSiteSurfaces(
       return winner;
     },
   };
+  fromSurvey.set(surfaces, { geometry, plan });
+  return surfaces;
 }

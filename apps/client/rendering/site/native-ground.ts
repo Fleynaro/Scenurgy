@@ -8,11 +8,11 @@ import { PhysicsShapeMesh } from "@babylonjs/core/Physics/v2/physicsShape";
 import type { Scene } from "@babylonjs/core/scene";
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
-import { sitePedestrian, type SitePlan } from "@scenurgy/settlement-pack";
+import { sitePedestrian, type SiteGeometry, type SitePlan } from "@scenurgy/settlement-pack";
 import { createGroundedTraversal } from "../../physics/traversal";
 import type { GroundedTraversal } from "../../physics/traversal";
 import type { SolidRayDomain } from "../../physics/physical-ray";
-import type { SiteContactSource, SiteSurfaces } from "./physical-surfaces";
+import { sameSurvey, type SiteContactSource, type SiteSurfaces } from "./physical-surfaces";
 
 export const siteWalker = Object.freeze({
   radius: sitePedestrian.radius,
@@ -28,6 +28,21 @@ export interface SiteGround {
   /** @returns Current local physics stamp and certified survey coverage. */ current(): SolidRayDomain;
   /** Advance one input tick. */ advance(): void;
   /** Dispose every owned native solid and the query capsule, leaving the caller's scene intact. */ dispose(): void;
+}
+
+const surveyGround = new WeakMap<SiteGround, { plan: SitePlan; surfaces: SiteSurfaces }>();
+/** @param lease - Live, local controller. @param plan - Exact retained layout.
+ * @param geometry - Same near-detail packet used for signed contacts.
+ * @returns Whether this lease, not a clone of the same road, can transfer. */
+export function belongsToSurvey(
+  lease: SiteGround,
+  plan: SitePlan,
+  geometry: SiteGeometry,
+): boolean {
+  const proof = surveyGround.get(lease);
+  return (
+    proof?.plan === plan && sameSurvey(proof.surfaces, plan, geometry) && !!lease.current().covered
+  );
 }
 
 /** Activate the complete recipe's explicitly solid faces. This is a runtime realization of a
@@ -115,7 +130,7 @@ export async function installSiteGround(
       return;
     }
     controller = createGroundedTraversal(scene, current, siteWalker);
-    return {
+    const lease: SiteGround = {
       controller,
       current,
       advance() {
@@ -123,6 +138,8 @@ export async function installSiteGround(
       },
       dispose,
     };
+    surveyGround.set(lease, { plan, surfaces });
+    return Object.freeze(lease);
   } catch (error) {
     dispose();
     throw error;

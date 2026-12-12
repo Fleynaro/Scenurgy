@@ -17,7 +17,7 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { createSolidRayQuery, type SolidRayDomain } from "../../physics/physical-ray";
 import { createGroundedTraversal } from "../../physics/traversal";
-import { bakeSiteShape, siteWalker, type SiteGround } from "./native-ground";
+import { bakeSiteShape, belongsToSurvey, siteWalker, type SiteGround } from "./native-ground";
 import { readSiteSurfaces, type SiteContactSource } from "./physical-surfaces";
 
 import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-basis";
@@ -55,6 +55,7 @@ const cooked = new WeakMap<
     engine: ReturnType<Scene["getPhysicsEngine"]>;
     field: SiteFrontier;
     basis?: FrontierBasis;
+    original?: SiteGeometry;
   }
 >();
 
@@ -142,7 +143,13 @@ export async function prepareFrontierSolids(
       armsCovered,
       dispose,
     });
-    cooked.set(lease, { scene, engine: scene.getPhysicsEngine(), field, ...(basis && { basis }) });
+    cooked.set(lease, {
+      scene,
+      engine: scene.getPhysicsEngine(),
+      field,
+      ...(!cell && geometry && { original: geometry }),
+      ...(basis && { basis }),
+    });
     return lease;
   } catch (error) {
     dispose();
@@ -166,9 +173,37 @@ export interface FrontierReady {
   readonly districtOwners: readonly { readonly id: string; readonly measured: boolean }[];
 }
 
+interface Carry {
+  readonly centre: Vec3;
+  readonly origin: Cell;
+  readonly support: DurableId;
+  readonly tick: number;
+}
+
+// Only live controllers can nominate a crossing. There is no restore
+// from a DOM position, raw actor pose, checkpoint's camera or role hint.
+function capture(ground: SiteGround, origin: Cell): Carry | undefined {
+  const s = ground.current(),
+    p = ground.controller.snapshot();
+  if (!p || !s.covered || p.frame !== s.frame || p.epoch !== s.epoch || p.tick > s.tick) return;
+  return { centre: p.centre, support: p.support, tick: s.tick, origin };
+}
+
+function accept(ground: SiteGround, origin: Cell, anchor: Carry): boolean {
+  const s = ground.current();
+  if (!s.covered) return false;
+  // Subtract origins before translating the small offset, keeping the
+  // signed traveller's sub-metre progress even far from the first survey.
+  const [x, y, z] = anchor.centre;
+  const centre: Vec3 = [x + (anchor.origin[0] - origin[0]), y, z + (anchor.origin[1] - origin[1])];
+  return ground.controller.adopt(s, { centre, support: anchor.support }).kind === "Placed";
+}
+
 /** @param scene - One dedicated private, static, right-handed query scene.
  * @param field - Verified retained layout, independent of generated triangle tags.
  * @param base - Original contacts once. @param current - Exact World/session authority.
+ * @param local - Optional exact survey walker. Revalidate it on initial entry,
+ * every subsequent rebase, a rollback and an explicit return to the survey.
  * @returns A synchronous physical handoff: bind, measure and only then publish. Failed
  * candidates are unbound and the previous contacts are re-admitted before returning.
  * The scene is never shared with the orbit walker, so no query can observe staging. */
@@ -177,6 +212,7 @@ export function frontierContacts(
   field: SiteFrontier,
   base: FrontierSolids,
   current: () => boolean,
+  local?: SiteGround,
 ) {
   const backend = scene.getPhysicsEngine();
   if (!(backend instanceof PhysicsEngine)) throw Error("Missing Havok V2 scene");
@@ -195,13 +231,17 @@ export function frontierContacts(
   const radius = 2,
     extent = ((radius + 0.5) * side - 1) * pitch;
   const frame = parseDurableId("site:continuation", "");
+  const original = cooked.get(base)?.original;
+  const authority = () =>
+    current() && (!local || (!!original && belongsToSurvey(local, field.plan, original)));
+  if (local && !authority()) throw Error("Foreign survey walker");
   let rejection: string | undefined;
   let epoch = 0,
     closed = false;
   let active: { ready: FrontierReady; blocks: readonly FrontierSolids[] } | undefined;
-  function bind(centre: Cell, blocks: readonly FrontierSolids[]): FrontierReady {
+  function bind(centre: Cell, blocks: readonly FrontierSolids[], carry?: Carry): FrontierReady {
     if (
-      !current() ||
+      !authority() ||
       closed ||
       scene.isDisposed ||
       scene.getPhysicsEngine() !== physics ||
@@ -247,14 +287,14 @@ export function frontierContacts(
       shapes: Solid["shape"][] = [],
       owners = new Map<PhysicsBody, DurableId>();
     let retired = false,
-      tick = 0,
+      tick = carry?.tick ?? 0,
       controller: SiteGround["controller"] | undefined;
     const now = (): SolidRayDomain => {
       const valid =
         !retired &&
         !closed &&
         epoch === version &&
-        current() &&
+        authority() &&
         !scene.isDisposed &&
         scene.getPhysicsEngine() === physics &&
         physics.getBodies().length === bodies.length &&
@@ -424,6 +464,7 @@ export function frontierContacts(
         },
         dispose,
       };
+      if (carry && !accept(ground, origin, carry)) throw Error("Unverified carried support");
       districtOwners.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return {
         ground,
@@ -442,26 +483,46 @@ export function frontierContacts(
       throw error;
     }
   }
+  const release = () => {
+    closed = true;
+    active?.ready.ground.dispose();
+    active = undefined;
+  };
   return {
     admit(centre: Cell, blocks: readonly FrontierSolids[]): boolean {
-      if (closed || !current()) return false;
+      if (closed || !authority()) return false;
       const old = active;
+      const carry = local && capture(old?.ready.ground ?? local, old?.ready.origin ?? [0, 0]);
+      if (local && !carry) {
+        rejection = "No live supported traveller";
+        return false;
+      }
       active = undefined;
       old?.ready.ground.dispose();
       try {
-        active = { ready: bind(centre, blocks), blocks };
+        active = { ready: bind(centre, blocks, carry), blocks };
         rejection = undefined;
         return true;
       } catch (error) {
         rejection = error instanceof Error ? error.message : "Unverified regional contacts";
-        if (old && current())
+        if (old && authority())
           try {
-            active = { ready: bind(old.ready.centre, old.blocks), blocks: old.blocks };
+            active = { ready: bind(old.ready.centre, old.blocks, carry), blocks: old.blocks };
           } catch {
             closed = true;
           }
         return false;
       }
+    },
+    /** @returns Whether the reverse transfer to the original bounded
+     * lease has been remeasured. On success retire this window immediately.
+     * An unavailable floor leaves both controllers at their prior poses. */
+    returnToSurvey(): boolean {
+      if (!local || !active || closed || !authority()) return false;
+      const anchor = capture(active.ready.ground, active.ready.origin);
+      if (!anchor || !accept(local, [0, 0], anchor)) return false;
+      release();
+      return true;
     },
     get rejection() {
       return rejection;
@@ -469,11 +530,7 @@ export function frontierContacts(
     get ready() {
       return active?.ready.ground.current().covered ? active.ready : undefined;
     },
-    dispose() {
-      closed = true;
-      active?.ready.ground.dispose();
-      active = undefined;
-    },
+    dispose: release,
   };
 }
 

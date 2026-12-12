@@ -22,6 +22,10 @@ export interface GroundedTraversal {
   reset(stamp: PhysicalStamp, proposedCentre: Vec3): TraversalResult;
   /** Rebind a prior pose only within its original frame; all support and clearance are checked again at the new stamp. */
   restore(stamp: PhysicalStamp, saved: Pick<GroundPose, "frame" | "centre">): TraversalResult;
+  /** Re-measure an exact support after a host-approved frame change. Unlike
+   * spawning, a lower storey or different floor owner is never accepted.
+   * The host, not this controller, must authorize the coordinate transform. */
+  adopt(stamp: PhysicalStamp, expected: Pick<GroundPose, "centre" | "support">): TraversalResult;
   /** Consume one bounded fixed input tick; diagonal input cannot increase speed. Refusals never partially move. */
   step(stamp: PhysicalStamp, axes: readonly [number, number]): TraversalResult;
   /** Last accepted pose. Not a claim that its frame is still resident or that the current tick is ready. */
@@ -102,7 +106,11 @@ export function createGroundedTraversal(
       ? { kind: "Blocked", reason: "obstacle", owner: r.owner }
       : undefined;
   }
-  function place(stamp: PhysicalStamp, proposed: Vec3): TraversalResult {
+  function place(
+    stamp: PhysicalStamp,
+    proposed: Vec3,
+    carried?: Pick<GroundPose, "support">,
+  ): TraversalResult {
     open();
     if (!sized(proposed, 3) || !proposed.every(Number.isFinite))
       throw new ContractFault(
@@ -115,6 +123,14 @@ export function createGroundedTraversal(
     const probeY = proposed[1];
     const standing = groundUnder(ray, stamp, proposed, p);
     if ("kind" in standing) return hold(standing);
+    // Rebinding cannot borrow reset's gravity search to snap down onto
+    // something else. Reject before replacing either the pose or its probe.
+    if (
+      carried &&
+      (standing.support !== carried.support ||
+        Math.abs(standing.centre[1] - proposed[1]) > p.endpointError)
+    )
+      return hold({ kind: "Blocked", reason: "transition", owner: standing.support });
     // This is a restore, NOT an upward depenetration/teleport through an obstacle. The real
     // capsule must traverse the full descent plus half of its stand-off. The last extra bit
     // also certifies non-overlap on exact-height restores without a fabricated zero-length ray.
@@ -133,7 +149,8 @@ export function createGroundedTraversal(
     return { kind: "Placed", pose };
   }
   return {
-    reset: place,
+    reset: (stamp, centre) => place(stamp, centre),
+    adopt: (stamp, expected) => place(stamp, expected.centre, expected),
     restore(stamp, saved) {
       open();
       return saved.frame === stamp.frame

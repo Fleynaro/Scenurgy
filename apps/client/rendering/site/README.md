@@ -123,3 +123,17 @@ is bounded by 51. `frontierParkedBytes` is a subset of `frontierBytes`, not
 extra allocation. These are source/resource accounting bounds, not an estimate
 of all driver or Wasm heap overhead. `frontierTurns` counts successful reversals
 and `frontierReused` counts the displaced blocks reactivated by those reversals.
+
+### Native walker handoff
+
+An optional source controller in [frontier contacts](frontier-contact.ts) must
+come from the exact retained layout and packet, not a serialized camera or
+equivalent geometry. Entry, rollback and every new window remeasure native
+support at the current centre translated between origins. An unavailable
+cover, changed owner, changed height outside the existing endpoint budget,
+or obstructed capsule rejects the transfer. Returning to the bounded survey
+requires a separate native readmission; being outside cannot reset to spawn.
+The [cold two-axis control](../../../../tests/integration/assets/site-carry.test.ts)
+checks ordinary forward/backward steps, a cut while standing on the signed
+road, rebase, cancellation and a refused long jump. This capability neither
+opts the ordinary walker in automatically nor changes spectator flight.

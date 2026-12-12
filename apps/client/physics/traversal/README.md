@@ -48,3 +48,10 @@ transfer credit to the next stride.
 exercise both directions, an independently rotated installation, no opt-in,
 a physical cap, a lowered flight, owner changes and interrupted input.
 These discrete stances are not animated feet or a general navigation mesh.
+
+For a host-approved change of projection, `adopt` requires the nominated
+centre and existing support owner to match a fresh native observation
+**before** mutating the controller. It never accepts the full downward spawn
+search as a valid rebase. The host must establish both source and translation;
+see [site carry](../../rendering/site/frontier-contact.ts) and the
+[paired-scene regression](../../../../tests/integration/assets/site-carry.test.ts).
