@@ -126,7 +126,7 @@ const balconies = {
   balconyGlass: range("Glass parapets", 0.18),
   railDensity: range("Railing density", 0.42),
   bayWindows: range("Bay window frequency", 0.07),
-  bayDepth: range("Bay projection", 0.65, 0.25, 1.2, 0.05, "m"),
+  bayDepth: range("Bay projection", 0.65, 0.25, 1.2, 0.01, "m"),
 };
 const roof = {
   roof: choice("Crown", "auto", "hip", "flat", "mansard", "spire", "pavilion", "sawtooth"),
