@@ -56,3 +56,20 @@ additional LOD or an interchange generator.
 [World/physical tests](../../../../tests/integration/spatial/literal-approach.test.ts)
 check both surveyed bearings, exact inherited replay and whole-batch refusal
 when either the retained rim or a new footing loses independent native evidence.
+
+## Reading the fixed v2 grade edition
+
+The separate v2 installation records the exact normalized stations, support
+requirements, traffic policy and selected footing prescriptions alongside a
+scoped literal contact nomination. These coordinates are requests for fresh
+measurements, not terrain truth. Both F11 and clean cold recovery resolve the
+original full Site body through the checked-in indexed source provider,
+reject incomplete obstruction coverage, crop each selected footing from the
+original soil, and independently reproduce all stock. Neither a changed
+candidate nor a different valid support can replace the recorded choice.
+
+The client loads this contract through the exact Site edition lock; the
+recorded contact reader needs only the journal and retained owner, not the
+original host's callbacks. The legacy v1 reader and ordinary signed-road
+catalog are unchanged. The v2 backend and native handoff do not add an
+authoring menu, automatic approval or new navigation control.

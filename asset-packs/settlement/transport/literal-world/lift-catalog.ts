@@ -4,6 +4,7 @@ import type { WorldGenesis } from "@scenurgy/world";
 import type { SiteInstallation, SiteProviderPack } from "../../specialists/site/installation";
 import { layeredRoadSitePack } from "../../specialists/site/roads";
 import { installLiteralRoads, literalDemandDraft, readLiteralSelection } from "./catalog";
+import type { FixedGradeReader } from "./replay-plan";
 
 const namespace = "gradejoin";
 export const liftOperation = {
@@ -28,21 +29,50 @@ const liftPack: SiteProviderPack = freezeData({
     },
   ],
 });
-const issued = new WeakSet<SiteInstallation>();
+const fixedWitness = namespace + ":Approach.v2";
+const fixedPack: SiteProviderPack = freezeData({
+  ...liftPack,
+  version: "2.0.0",
+  usage: {
+    [liftOperation.operation]:
+      "Exact fixed Site grade approach; signed source provider site-indexed-grade/v2.",
+  },
+});
+const issued = new WeakMap<SiteInstallation, FixedGradeReader | null>();
 export const liftLimit = 12;
 export const digest = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{64}$/u.test(value);
 
-/** Install the explicit combined edition. Standalone literal and road catalogs never change. */
-export async function installLiteralElevation(packages: readonly SiteProviderPack[]) {
+async function installElevation(
+  packages: readonly SiteProviderPack[],
+  reader: FixedGradeReader | null,
+) {
+  const pack = reader ? fixedPack : liftPack;
   const kit = await installLiteralRoads(
     packages.includes(layeredRoadSitePack)
-      ? [...packages, liftPack]
-      : [...packages, layeredRoadSitePack, liftPack],
+      ? [...packages, pack]
+      : [...packages, layeredRoadSitePack, pack],
   );
-  issued.add(kit);
+  issued.set(kit, reader);
   return kit;
 }
+
+/** Legacy explicitly linked edition; no change to its catalog or receipt language. */
+export function installLiteralElevation(packages: readonly SiteProviderPack[]) {
+  return installElevation(packages, null);
+}
+
+/** Separately version-pinned edition, linked to a trusted installed source reader. */
+export function installReplayableLiteralElevation(
+  packages: readonly SiteProviderPack[],
+  reader: FixedGradeReader,
+) {
+  return installElevation(packages, Object.freeze({ ...reader }));
+}
+
+export const fixedGradeReader = (kit: SiteInstallation) => issued.get(kit) ?? undefined;
+export const witnessForGrade = (kit: SiteInstallation) =>
+  fixedGradeReader(kit) ? fixedWitness : liftWitness;
 
 /** Package pin for actual new stock (the grade operator and its bounds use their own lock). */
 export const liftStockPin = (kit: SiteInstallation) =>

@@ -4,11 +4,18 @@ import type { GenerationSnapshot } from "@scenurgy/generation";
 import type { WorldJournal } from "@scenurgy/world";
 import type { SiteInstallation } from "../../specialists/site/installation";
 import { frame } from "./catalog";
-import { digest, liftRoles, liftStockPin, liftWitness, literalLiftMembers } from "./lift-catalog";
+import {
+  digest,
+  fixedGradeReader,
+  liftRoles,
+  liftStockPin,
+  literalLiftMembers,
+  witnessForGrade,
+} from "./lift-catalog";
 import type { LiteralLiftRole, LiteralLiftSelection } from "./lift-catalog";
+import { exactRecordedPlan, type FixedGradePlan } from "./replay-plan";
 
-export interface LiftRecord {
-  readonly version: 1;
+interface LiftBase {
   readonly selection: LiteralLiftSelection;
   readonly roles: readonly LiteralLiftRole[];
   /** Compound origin, wedge and landing recipe pins from the immediately prior batch. */
@@ -16,6 +23,9 @@ export interface LiftRecord {
   /** Complete grounded, directed and independently remeasured stock choice. */
   readonly choice: string;
 }
+
+export type LiftRecord = LiftBase &
+  ({ readonly version: 1 } | { readonly version: 2; readonly replay: FixedGradePlan });
 
 const object = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,7 +41,7 @@ export async function readLiftAppend(
   owner: DurableId,
 ) {
   const { head, view } = snapshot;
-  const envelope = view.lastConstraint(owner, liftWitness);
+  const envelope = view.lastConstraint(owner, witnessForGrade(kit));
   const origin = journal.birthBatch(owner);
   const pin = liftStockPin(kit);
   if (
@@ -73,9 +83,11 @@ export async function readLiftAppend(
 
   const raw = envelope.data;
   const { version, selection, roles, prefix, choice } = raw;
+  const fixed = fixedGradeReader(kit);
+  const replay = fixed && exactRecordedPlan(raw.replay);
   if (
-    Object.keys(raw).length !== 5 ||
-    version !== 1 ||
+    Object.keys(raw).length !== (fixed ? 6 : 5) ||
+    (fixed ? version !== 2 || !replay : version !== 1) ||
     !digest(prefix) ||
     !digest(choice) ||
     !object(selection) ||
@@ -136,13 +148,13 @@ export async function readLiftAppend(
       return;
   }
   if (journal.head() !== head || journal.read() !== view) return;
-  const record: LiftRecord = {
-    version,
+  const shared = {
     selection: { wedge: owner, review, gradePermille },
     roles: approved,
     prefix,
     choice,
   };
+  const record: LiftRecord = replay ? { ...shared, version: 2, replay } : { ...shared, version: 1 };
   return { record, batch, slots, envelope, snapshot };
 }
 

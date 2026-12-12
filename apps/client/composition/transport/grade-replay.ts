@@ -1,0 +1,141 @@
+import { buildSiteGeometry, siteRoot } from "@scenurgy/settlement-pack";
+import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { buildRoadBearing, measureBearingSeat } from "@scenurgy/settlement-pack/transport/bearing";
+import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
+import { extractBearingSource } from "@scenurgy/settlement-pack/transport/bearing-source";
+import type { FixedGradeReader } from "@scenurgy/settlement-pack/transport/literal-elevation";
+import { siteOutputBytes } from "../../compute/site/packet";
+import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
+import { observeRoadObstructions } from "../../rendering/site/transport/clearance";
+import { splitRoadSheets } from "../../rendering/site/transport/streams";
+
+/** Resolve one finite exact world frame, not an opaque review name. Both F11 and cold
+ * recovery use this registered provider to derive land, road and footing data from
+ * the same independently retained Site. This does not issue any mutation grant. */
+export const indexedGradeReader: FixedGradeReader = Object.freeze<FixedGradeReader>({
+  version: "site-indexed-grade/v2",
+  async read(journal, kit, captured, fixed, prior, lifted, signal) {
+    const { head, view } = captured;
+    const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+    if (!current()) return;
+    const [terrain, extra] = view.byType(siteRoot, undefined, 2);
+    const carrier = view.asset(fixed.source);
+    if (
+      !terrain ||
+      extra ||
+      terrain.id !== fixed.source ||
+      terrain.status !== "live" ||
+      !carrier ||
+      carrier.recipe.catalog !== head.catalog
+    )
+      return;
+    const frame = carrier.frame;
+    const append = new Set(lifted);
+    const allowed = new Set(prior);
+    const occupied = view.occupancy(frame, 15);
+    const completePrior = occupied.assets.length === allowed.size;
+    const completeAppended = occupied.assets.length === allowed.size + append.size;
+    if (
+      occupied.reservations.length ||
+      !(completePrior || completeAppended) ||
+      occupied.assets.some(
+        ({ owner }) => !allowed.has(owner) && !(completeAppended && append.has(owner)),
+      ) ||
+      prior.some((id) => !occupied.assets.some(({ owner }) => owner === id))
+    )
+      return;
+
+    const { plan } = await restoreSite(journal, undefined, kit);
+    if (!current() || plan.placed.length) return;
+    const near = buildSiteGeometry(
+      plan,
+      "near",
+      0,
+      plan.size,
+      { firstSurface: 0, maxBytes: siteOutputBytes },
+      kit.stock,
+    );
+    if (near.nextSurface !== undefined || near.owners.length) return;
+    const surfaces = await readSiteSurfaces(near, plan, signal, undefined, siteOutputBytes);
+    const [body, other] = surfaces?.contacts ?? [];
+    if (!surfaces || !body || other || body.owner !== null || !current()) return;
+    const obstructions = observeRoadObstructions(near, surfaces.contacts, signal);
+    const sheets = splitRoadSheets(near, body);
+    if (!sheets || !obstructions || typeof obstructions === "string") return;
+    const origin = fixed.literal;
+    const soil = { id: fixed.source, frame, kind: "soil" as const, ...sheets.ground };
+
+    // Observe the complete corridor plus both end collars and all requested
+    // support bodies. Only independently measured disjointness lets a full
+    // obstruction census become an empty list for the exact physical proof.
+    // A broad projected obstacle is not silently dropped by making it height-only.
+    let left = Infinity,
+      right = -Infinity,
+      rear = Infinity,
+      front = -Infinity;
+    const bounds = (x: number, z: number, radius: number) => {
+      left = Math.min(left, x - radius);
+      right = Math.max(right, x + radius);
+      rear = Math.min(rear, z - radius);
+      front = Math.max(front, z + radius);
+    };
+    // Literal endpoint collars are one eighth of a metre before/after the stations.
+    const width = 0.125 + fixed.profile.widthMm / 2000;
+    bounds(origin.fromM[0], origin.fromM[2], width);
+    bounds(origin.toMm[0] / 1000, origin.toMm[2] / 1000, width);
+    bounds(origin.landingEndMm[0] / 1000, origin.landingEndMm[2] / 1000, width);
+    for (const {
+      atMm: [x, , z],
+    } of fixed.stations)
+      bounds(x / 1000, z / 1000, width);
+
+    const byLane = new Map<string, BearingCandidate[]>();
+    for (const foot of fixed.feet) {
+      signal.throwIfAborted();
+      const stock = buildRoadBearing(foot);
+      for (const mesh of [stock.geometry, stock.collision])
+        for (const index of mesh.indices) {
+          const x = mesh.positions[3 * index],
+            z = mesh.positions[3 * index + 2];
+          if (x === undefined || z === undefined) return;
+          bounds(x, z, 0);
+        }
+      const crop = extractBearingSource(foot, soil);
+      if (crop.kind !== "Patch") return;
+      const measured = measureBearingSeat(foot, crop.foundation, signal);
+      if (measured.kind !== "Measured" || measured.request.groundMm !== foot.groundMm) return;
+      const registered = byLane.get(foot.deckId) ?? [];
+      registered.push({ request: foot, foundation: crop.foundation, cost: 0, pinned: true });
+      byLane.set(foot.deckId, registered);
+    }
+    const radius = (plan.size * plan.cellSize) / 2;
+    if (
+      !current() ||
+      left < -radius ||
+      right > radius ||
+      rear < -radius ||
+      front > radius ||
+      obstructions.some(
+        ({ span }) =>
+          span.min[0] <= right &&
+          span.max[0] >= left &&
+          span.min[2] <= front &&
+          span.max[2] >= rear,
+      )
+    )
+      return;
+    return {
+      source: {
+        ...origin,
+        pavement: { id: fixed.source, frame, ...sheets.path },
+        soil,
+        obstacles: [],
+      },
+      survey: {
+        admits: () => current(),
+        beds: () => [],
+        candidates: (lane) => byLane.get(lane.id) ?? [],
+      },
+    };
+  },
+});

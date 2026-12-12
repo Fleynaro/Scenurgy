@@ -36,19 +36,28 @@ import {
   type LiteralRoadPorts,
 } from "./index";
 import {
+  fixedGradeReader,
   installLiteralElevation,
+  installReplayableLiteralElevation,
   liftLimit,
   liftRoles,
   liftStockPin,
-  liftWitness,
+  witnessForGrade,
   literalLiftDraft,
   literalLiftMembers,
   readLiftSelection,
 } from "./lift-catalog";
 import type { LiteralLiftRole, LiteralLiftSelection } from "./lift-catalog";
-import type { LiftRecord } from "./lift-history";
+import { readLiftAppend, type LiftRecord } from "./lift-history";
+import { captureFixedGradePlan, fixedGradeDistrict, type FixedGradePlan } from "./replay-plan";
 
-export { installLiteralElevation, literalLiftDraft, literalLiftMembers };
+export {
+  installLiteralElevation,
+  installReplayableLiteralElevation,
+  literalLiftDraft,
+  literalLiftMembers,
+};
+export type { FixedGradeReader, FixedGradePlan } from "./replay-plan";
 export type { LiteralLiftRole, LiteralLiftSelection };
 
 type Confirmed = NonNullable<Awaited<ReturnType<typeof retainedLiteralForElevation>>>;
@@ -106,7 +115,7 @@ function priorAt(
     !pin ||
     snapshot.head.revision >= siteHistoryPageSize ||
     snapshot.head.revision !== birth.revision ||
-    snapshot.view.lastConstraint(owner, liftWitness)
+    snapshot.view.lastConstraint(owner, witnessForGrade(kit))
   )
     return;
   const names = literalRoadMembers(birth.outcome.hash);
@@ -276,12 +285,18 @@ async function prepareLift(
     if (bounds.min.some((n) => n < -64) || bounds.max.some((n) => n > 64)) return;
     bindings.push(binding);
   }
-  const record: LiftRecord = { version: 1, selection, roles, prefix, choice: locked.digest };
+  const common = { selection, roles, prefix, choice: locked.digest };
+  const fixed = fixedGradeReader(kit);
+  const replay =
+    fixed &&
+    captureFixedGradePlan(source.owner, observed, exit, destination, district, found.district);
+  if (fixed && !replay) return;
+  const record: LiftRecord = replay ? { ...common, version: 2, replay } : { ...common, version: 1 };
   const events: WorldEvent[] = bindings.map((b) => ({
     kind: "Entity.Genesis",
     entity: { id: b.owner, types: [b.recipe.outputType ?? ""], design: b.recipe.provider },
   }));
-  const type = liftWitness;
+  const type = witnessForGrade(kit);
   events.push({
     kind: "Constraint.Append",
     constraint: {
@@ -318,6 +333,10 @@ export function literalElevationCapability(
       GenerationTicket,
       { selection: LiteralLiftSelection; roles: readonly LiteralLiftRole[]; old: Retained }
     >();
+    // Capture only the exact normalized nomination chosen by solve. In v2
+    // F11 does not call the live review provider a second time; it must measure
+    // against the independently installed source program and current World.
+    const recordedPlan = new WeakMap<GenerationTicket, FixedGradePlan>();
     const candidate = async ({
       ticket,
       snapshot,
@@ -371,7 +390,7 @@ export function literalElevationCapability(
           roles: owners.map(({ role }) => role),
           subjectGenesis: [],
           destroyIds: [],
-          constraintWrites: [{ owner: selection.wedge, type: liftWitness }],
+          constraintWrites: [{ owner: selection.wedge, type: witnessForGrade(kit) }],
           assetBindings: owners.map(({ owner, provider }) => ({
             owner,
             provider,
@@ -382,6 +401,7 @@ export function literalElevationCapability(
       },
       async solve(context) {
         const fresh = await candidate(context);
+        if (fresh?.record.version === 2) recordedPlan.set(context.ticket, fresh.record.replay);
         return fresh
           ? { kind: "Candidate", proposal: fresh.proposal }
           : {
@@ -401,9 +421,50 @@ export function literalElevationCapability(
           )
         )
           return false;
-        const fresh = await candidate(context);
+        if (!fixedGradeReader(kit)) {
+          const fresh = await candidate(context);
+          return !!fresh && canonicalJson(fresh.proposal) === canonicalJson(checked.proposal);
+        }
+
+        // A callback (or an old receipt) saying "no obstacles" cannot publish
+        // by itself. Gated v2 publication always reruns the independent
+        // footprint and seat checks before the World barrier.
+        const { ticket, snapshot, signal } = context;
+        const fixed = recordedPlan.get(ticket);
+        if (!fixed) return false;
+        const replayed = await fixedPorts(
+          journal,
+          kit,
+          snapshot,
+          grant.selection,
+          grant.roles,
+          ticket.intent.hash,
+          fixed,
+          signal,
+        );
+        if (!replayed) return false;
+        const prior = await retainedLiteralForElevation(
+          journal,
+          kit,
+          grant.selection.wedge,
+          replayed.literal,
+          signal,
+          "exclusive",
+        );
+        if (!prior || !current(journal, snapshot)) return false;
+        const independent = await prepareLift(
+          journal,
+          kit,
+          replayed,
+          prior,
+          grant.selection,
+          grant.roles,
+          ticket.intent.hash,
+          snapshot.head.revision + 1,
+          signal,
+        );
         return (
-          fresh !== undefined && canonicalJson(fresh.proposal) === canonicalJson(checked.proposal)
+          !!independent && canonicalJson(independent.proposal) === canonicalJson(checked.proposal)
         );
       },
     };
@@ -411,15 +472,109 @@ export function literalElevationCapability(
   });
 }
 
-/** Reopen only the exact inherited approach and original immutable supported append. No grant. */
-export async function restoreLiteralElevation(
+/** Bind only the installed program to the retained normalized plan. Neither mode
+ * grants stock: the surrounding coordinator or archived receipt owns exact membership. */
+async function fixedPorts(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  snapshot: GenerationSnapshot,
+  selection: LiteralLiftSelection,
+  roles: readonly LiteralLiftRole[],
+  intent: string,
+  plan: FixedGradePlan,
+  signal: AbortSignal,
+): Promise<LiteralLiftPorts | undefined> {
+  const provider = fixedGradeReader(kit);
+  const birth = journal.birthBatch(selection.wedge);
+  if (!provider || !birth || !current(journal, snapshot)) return;
+  const members = literalRoadMembers(birth.outcome.hash);
+  if (members.wedge !== selection.wedge) return;
+  const prior = [plan.source, members.wedge, members.landing];
+  const suffix = literalLiftMembers(intent, roles).map(({ owner }) => owner);
+  const source = await provider.read(journal, kit, snapshot, plan, prior, suffix, signal);
+  if (!source || !current(journal, snapshot)) return;
+  return {
+    literal: {
+      permit: () => false,
+      observe: (selected, origin) =>
+        Promise.resolve(
+          selected.source === plan.source &&
+            origin.snapshot.head === snapshot.head &&
+            origin.snapshot.view === snapshot.view &&
+            current(journal, snapshot)
+            ? structuredClone(source.source)
+            : undefined,
+        ),
+    },
+    permit: () => undefined,
+    observe: (selected, origin) =>
+      Promise.resolve(
+        canonicalJson(selected) === canonicalJson(selection) &&
+          origin.snapshot.head === snapshot.head &&
+          origin.snapshot.view === snapshot.view &&
+          current(journal, snapshot)
+          ? {
+              exit: plan.exit,
+              destination: plan.destination,
+              district: fixedGradeDistrict(plan),
+              survey: source.survey,
+            }
+          : undefined,
+      ),
+  };
+}
+
+/** Legacy explicit host callback reader. The separately pinned v2 cannot use this path. */
+export function restoreLiteralElevation(
   journal: WorldJournal,
   kit: SiteInstallation,
   wedge: DurableId,
   ports: LiteralLiftPorts,
   signal: AbortSignal,
 ) {
+  return fixedGradeReader(kit)
+    ? Promise.resolve(undefined)
+    : restoreLift(journal, kit, wedge, signal, ports);
+}
+
+/** The exact installed v2 receipt resolver. No out-of-band geometry, planner or author grant. */
+export function restoreRecordedLiteralElevation(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  wedge: DurableId,
+  signal: AbortSignal,
+) {
+  return fixedGradeReader(kit)
+    ? restoreLift(journal, kit, wedge, signal)
+    : Promise.resolve(undefined);
+}
+
+async function restoreLift(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  wedge: DurableId,
+  signal: AbortSignal,
+  legacy?: LiteralLiftPorts,
+) {
+  signal.throwIfAborted();
   try {
+    const snapshot = journal.snapshot();
+    const envelope = legacy ? undefined : await readLiftAppend(journal, snapshot, kit, wedge);
+    const ports =
+      legacy ??
+      (envelope?.record.version === 2
+        ? await fixedPorts(
+            journal,
+            kit,
+            snapshot,
+            envelope.record.selection,
+            envelope.record.roles,
+            envelope.batch.outcome.hash,
+            envelope.record.replay,
+            signal,
+          )
+        : undefined);
+    if (!ports) return undefined;
     const prior = await retainedLiteralForElevation(
       journal,
       kit,
@@ -430,7 +585,7 @@ export async function restoreLiteralElevation(
     );
     const appended = prior?.extension;
     if (!prior || !appended) return;
-    const { snapshot, batch, record } = appended;
+    const { batch, record } = appended;
     const basis = {
       ...snapshot.head,
       timeline: batch.timeline,
@@ -465,6 +620,7 @@ export async function restoreLiteralElevation(
     return {
       prior: prior.stock,
       stock: result.stock,
+      observation: prior.observed,
       path: result.path,
       choice: result.record.choice,
     };

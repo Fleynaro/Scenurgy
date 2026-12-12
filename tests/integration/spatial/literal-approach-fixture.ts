@@ -238,8 +238,12 @@ export const liftRoles = [
   })),
 ] satisfies readonly LiteralLiftRole[];
 
-export async function mounted(p: Sample) {
-  const kit = await installLiteralElevation([habitatSitePack, layeredRoadSitePack]);
+export async function mounted(
+  p: Sample,
+  installation?: Awaited<ReturnType<typeof installLiteralElevation>>,
+) {
+  const kit =
+    installation ?? (await installLiteralElevation([habitatSitePack, layeredRoadSitePack]));
   const a = await district(p, kit);
   const selection = {
     wedge: a.members.wedge,

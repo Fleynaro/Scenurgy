@@ -14,6 +14,7 @@ import { buildSiteGeometry, siteRoot } from "@scenurgy/settlement-pack";
 import { restoreSite, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import {
   restoreLiteralElevation,
+  restoreRecordedLiteralElevation,
   type LiteralLiftPorts,
 } from "@scenurgy/settlement-pack/transport/literal-elevation";
 import {
@@ -21,6 +22,8 @@ import {
   type RoadStockMember,
 } from "@scenurgy/settlement-pack/transport/road-stock";
 import { WorldFault, type AssetBinding, type WorldJournal } from "@scenurgy/world";
+import { installedSiteReader } from "../../../composition/site-installation";
+import { gradeReplayCatalog } from "../../../composition/site/grade-replay.edition";
 import type {
   StaticContactGrant,
   StaticContactPayload,
@@ -158,12 +161,40 @@ async function projectedStock(
  * or missing owners cannot become free space. The consumer still rehashes every supplied
  * detached collision buffer before touching a live Havok scene.
  */
-export async function readLiteralGradeContacts(
+export function readLiteralGradeContacts(
   journal: WorldJournal,
   kit: SiteInstallation,
   wedge: DurableId,
   ports: LiteralLiftPorts,
   signal: AbortSignal,
+) {
+  return contactsForGrade(journal, kit, wedge, signal, () =>
+    restoreLiteralElevation(journal, kit, wedge, ports, signal),
+  );
+}
+
+/** Exact cold v2 activation input, reusing the same complete native handoff. */
+export async function readRecordedGradeContacts(
+  journal: WorldJournal,
+  wedge: DurableId,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const { head, view } = journal.snapshot();
+  if (head.catalog !== gradeReplayCatalog) return;
+  const kit = await installedSiteReader(head.catalog);
+  if (!kit || journal.head() !== head || journal.read() !== view) return;
+  return contactsForGrade(journal, kit, wedge, signal, () =>
+    restoreRecordedLiteralElevation(journal, kit, wedge, signal),
+  );
+}
+
+async function contactsForGrade(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  wedge: DurableId,
+  signal: AbortSignal,
+  recover: () => ReturnType<typeof restoreLiteralElevation>,
 ): Promise<LiteralGradeContacts | undefined> {
   signal.throwIfAborted();
   try {
@@ -173,33 +204,17 @@ export async function readLiteralGradeContacts(
     const original = ground && view.asset(ground.id);
     if (!ground || extra || !original || ground.status !== "live") return;
     const { owner: source, frame } = original;
-    let observed: Awaited<ReturnType<typeof originalSheets>> | undefined;
-    const restored = await restoreLiteralElevation(
-      journal,
-      kit,
-      wedge,
-      {
-        ...ports,
-        literal: {
-          ...ports.literal,
-          async observe(...args) {
-            const receipt = await ports.literal.observe(...args);
-            if (
-              !receipt ||
-              receipt.pavement.id !== source ||
-              receipt.soil.id !== source ||
-              receipt.pavement.frame !== frame ||
-              receipt.soil.frame !== frame
-            )
-              return undefined;
-            observed = await originalSheets(receipt.pavement, receipt.soil);
-            return receipt;
-          },
-        },
-      },
-      signal,
-    );
-    if (!restored || !observed || !current()) return;
+    const restored = await recover();
+    if (!restored || !current()) return;
+    const { pavement, soil } = restored.observation;
+    if (
+      pavement.id !== source ||
+      soil.id !== source ||
+      pavement.frame !== frame ||
+      soil.frame !== frame
+    )
+      return;
+    const observed = await originalSheets(pavement, soil);
     const occupancy = view.occupancy(frame, staticContactLimits.bodies);
     if (
       occupancy.reservations.length ||
