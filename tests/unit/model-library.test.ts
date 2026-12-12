@@ -188,3 +188,48 @@ describe("builder browser", () => {
     expect(cache.read("large")).toBeUndefined();
   });
 });
+
+it("filters dependent controls after worker transfer without discarding dormant values", async () => {
+  const fields = [
+    ...sample.fields,
+    {
+      kind: "toggle" as const,
+      key: "rim",
+      label: "Paint rim",
+      visibleWhen: [{ gloss: [true], diameter: [0.3, 0.5] }, { diameter: [0.7] }],
+    },
+  ];
+  const draft = { diameter: 0.3, gloss: false, rim: true };
+  const builder = {
+    ...sample,
+    fields,
+    presets: [{ name: "Rim", description: "Colour", values: draft }],
+  };
+  const { catalog } = await discover({ "craft/gallery.ts": load(builder) });
+  const item = structuredClone(catalog.items[0]);
+  if (!item) throw Error("Missing conditional builder");
+  const render = (diameter: number, gloss: boolean) =>
+    renderToStaticMarkup(
+      createElement(Parameters, {
+        item,
+        values: checkedValues(item, { ...draft, diameter, gloss }),
+        onInput: () => {},
+        apply: () => {},
+      }),
+    );
+  expect(render(0.3, false)).not.toContain("Paint rim");
+  expect(render(0.5, true)).toContain("Paint rim");
+  expect(render(0.7, false)).toContain("Paint rim");
+  expect(checkedValues(item, draft)).toEqual(draft);
+  expect(() => checkedValues(item, { diameter: 0.3, gloss: false })).toThrow();
+  const bad = await discover({
+    "craft/gallery.ts": load({
+      ...builder,
+      fields: [
+        ...sample.fields,
+        { key: "rim", label: "Paint", kind: "toggle", visibleWhen: [{ absent: [true] }] },
+      ],
+    }),
+  });
+  expect(bad.catalog.items).toHaveLength(0);
+});

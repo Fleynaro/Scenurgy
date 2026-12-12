@@ -107,6 +107,12 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
             throw Error("Invalid field name");
           names.add(field.key);
         }
+        for (const field of builder.fields) {
+          for (const clause of field.visibleWhen ?? []) {
+            if (Object.keys(clause).some((k) => !names.has(k) || !clause[k]?.length))
+              throw Error("Unknown or empty visibility condition for " + field.key);
+          }
+        }
         for (const preset of builder.presets) {
           if (!preset.name || !preset.description) throw Error("Incomplete example");
           checkedValues(builder, preset.values);

@@ -147,8 +147,21 @@ export function Parameters({
   const [group, filter] = useState("");
   const [browsing, browse] = useState(false);
   const sheet = item.presetSheet;
-  const groups = Array.from(new Set(item.fields.flatMap((f) => (f.group ? [f.group] : []))));
-  const visible = group ? item.fields.filter((f) => f.group === group) : item.fields;
+  // Evaluate the pack's serializable clauses against the complete draft. A
+  // preset or undo can remove the entire selected group in a single update.
+  const active = item.fields.filter(
+    (f) =>
+      !f.visibleWhen ||
+      f.visibleWhen.some((clause) =>
+        Object.entries(clause).every(([key, allowed]) => {
+          const value = values[key];
+          return value !== undefined && allowed.includes(value);
+        }),
+      ),
+  );
+  const groups = Array.from(new Set(active.flatMap((f) => (f.group ? [f.group] : []))));
+  const selected = groups.length >= 6 && groups.includes(group) ? group : "";
+  const visible = selected ? active.filter((f) => f.group === selected) : active;
   const index = item.presets.findIndex((p) =>
     item.fields.every((f) => p.values[f.key] === values[f.key]),
   );
@@ -226,7 +239,7 @@ export function Parameters({
           Group
           <select
             aria-label="Parameter group"
-            value={group}
+            value={selected}
             onChange={(e) => {
               filter(e.currentTarget.value);
             }}
@@ -248,7 +261,7 @@ export function Parameters({
           };
           return (
             <div className="parameter-field" key={field.key}>
-              {!group && field.group && field.group !== visible[i - 1]?.group && (
+              {!selected && field.group && field.group !== visible[i - 1]?.group && (
                 <h3>{field.group}</h3>
               )}
               {field.kind === "range" ? (
