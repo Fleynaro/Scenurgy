@@ -1,3 +1,4 @@
+import { examples } from "@scenurgy/buildings-pack/apartments/examples";
 import { describe, expect, it } from "vitest";
 import { palette, substances } from "@scenurgy/buildings-pack/apartments/materials";
 import {
@@ -91,4 +92,27 @@ describe("apartment finishes", () => {
       }
     }
   });
+});
+
+it("opens complete distinct exterior recipes covering every style, plan family and roof shape", () => {
+  expect(examples.length).toBeGreaterThanOrEqual(36);
+  expect(new Set(examples.map((e) => e.name)).size).toBe(examples.length);
+  const recipes = examples.map(({ values }) => {
+    const { seed, lod, cutaway, ...recipe } = values;
+    expect(lod).toBe("near");
+    expect(cutaway).toBe(0);
+    expect(Number.isSafeInteger(seed)).toBe(true);
+    const p = decodeApartment(recipe);
+    expect(recipe).toEqual(p);
+    return p;
+  });
+  expect(new Set(recipes.map((p) => JSON.stringify(p))).size).toBe(recipes.length);
+  for (const field of apartmentFields) {
+    const values = examples.map((e) => e.values[field.key]);
+    if (field.group === "Style mix")
+      expect(values.some((v) => typeof v === "number" && v > 0)).toBe(true);
+    if (field.kind === "select" && ["footprint", "roof"].includes(field.key))
+      for (const opt of field.options)
+        if (opt.value !== "auto") expect(values).toContain(opt.value);
+  }
 });

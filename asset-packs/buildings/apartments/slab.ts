@@ -164,7 +164,8 @@ export function slab(
         [a[0], top, a[1]],
       ],
       options,
-    ); };
+    );
+  };
   for (const [a, b] of edges(ring)) side(a, b);
   // Inner rims wind the other way, facing the light inside the stairwell.
   for (const { x0, x1, z0, z1 } of holes)
