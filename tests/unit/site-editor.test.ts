@@ -1,3 +1,8 @@
+import {
+  changeDrawing,
+  createMapReview,
+  toggleRegion,
+} from "../../apps/client/player/site-editor/vector-review";
 import { describe, expect, it } from "vitest";
 import {
   addItems,
@@ -102,5 +107,112 @@ describe("site sketch authoring data", () => {
     expect(() =>
       readSiteSketch(JSON.stringify(blank).replace('"size":25', '"size":24,"size":25')),
     ).toThrow(/Duplicate/);
+  });
+});
+
+describe("map review and scoped authoring", () => {
+  const outer = {
+    id: "outer",
+    vertices: [
+      [0, 0],
+      [12, 0],
+      [12, 6],
+      [4, 6],
+      [4, 12],
+      [0, 12],
+    ],
+  } as const;
+  const right = {
+    id: "right",
+    vertices: [
+      [5, 7],
+      [10, 7],
+      [10, 11],
+      [5, 11],
+    ],
+  } as const;
+  const course = {
+    id: "outer",
+    layer: "road",
+    vertices: [
+      [0, 1],
+      [3, 1],
+      [3, 6],
+    ],
+  } as const;
+  const base: SiteSketch = {
+    ...initialSketch(),
+    size: 12,
+    zones: [outer, right],
+    courses: [course],
+    items: [{ id: "request", form: "shelter", zones: ["outer"] }],
+    links: [],
+    samples: [],
+  };
+  it("checks 120 independent polygon/line projections against cell oracles at multiple spacings", () => {
+    const review = createMapReview();
+    for (let i = 0; i < 120; i++) {
+      const size = 12 + (i % 30),
+        cellSize = 1 + (i % 9) * 0.97,
+        reverse = i % 2 === 0;
+      const sketch = {
+        ...base,
+        size,
+        cellSize,
+        zones: [{ ...outer, vertices: reverse ? [...outer.vertices].reverse() : outer.vertices }],
+      };
+      const { cells, at } = review(sketch);
+      const zone = new Set<number>(),
+        road = new Set<number>();
+      for (let z = 0; z < size; z++)
+        for (let x = 0; x < size; x++) {
+          if (x < 12 && z < 12 && (x < 4 || z < 6)) zone.add(z * size + x);
+          if ((x <= 3 && z === 1) || (x === 3 && z >= 1 && z <= 6)) road.add(z * size + x);
+        }
+      expect(cells.get("zone.outer")).toEqual(zone);
+      expect(cells.get("course.outer")).toEqual(road);
+      expect(at.get(3 + size)).toEqual(["zone.outer", "course.outer"]);
+    }
+    expect(() => resizeSketch(base, 11)).toThrow(/outside/);
+    expect(() => resizeSketch({ ...base, zones: [] }, 6)).toThrow(/outside/);
+  });
+
+  it("retains all hard memberships across a rename; protects assigned regions from deletion", () => {
+    const review = createMapReview();
+    const nested = toggleRegion(base, "request", "right");
+    expect(review(nested).empty).toEqual(["request"]);
+    const renamed = changeDrawing(nested, "zone.outer", { ...outer, id: "renamed" });
+    expect(renamed.items[0]?.zones).toEqual(["renamed", "right"]);
+    expect(() => changeDrawing(renamed, "zone.renamed")).toThrow(/Release request/);
+    expect(() => changeDrawing(renamed, "course.outer", outer)).toThrow(/kinds/);
+    const released = toggleRegion(renamed, "request", "renamed");
+    expect(review(released).empty).toEqual([]);
+    expect(changeDrawing(released, "zone.renamed").courses).toEqual([course]);
+    expect(toggleRegion(released, "request", "right").items[0]).not.toHaveProperty("zones");
+    expect(base.items[0]?.zones).toEqual(["outer"]);
+  });
+
+  it("distinguishes an absent sample from an explicit zero and diagnoses incompatible layers", () => {
+    const review = createMapReview();
+    expect(review(base).warnings.size).toBe(0);
+    const marked: SiteSketch = {
+      ...base,
+      samples: [
+        { at: [1, 1], layer: "road", value: 0 },
+        { at: [3, 5], layer: "exclude", value: 1 },
+        { at: [2, 3], layer: "height", value: 0.2 },
+        { at: [2, 3], layer: "water", value: 1 },
+        { at: [6, 9], layer: "forest", value: 0.7 },
+        { at: [6, 9], layer: "clear", value: 1 },
+      ],
+    };
+    const problems = review(marked).warnings;
+    expect(problems.size).toBe(4);
+    expect(problems.get(13)).toMatch(/Conflicting road/);
+    expect(problems.get(63)).toMatch(/reservation/);
+    expect(problems.get(38)).toMatch(/elevation/);
+    expect(problems.get(114)).toMatch(/vegetation/);
+    expect(review({ ...marked, relief: 0 }).warnings.size).toBe(3);
+    expect(review(base).warnings.size).toBe(0);
   });
 });

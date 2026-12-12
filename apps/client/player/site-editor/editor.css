@@ -190,6 +190,7 @@
 }
 .site-editor .site-ruler output {
   flex: 1 1 12rem;
+  overflow-wrap: anywhere;
 }
 .site-editor .site-grid {
   aspect-ratio: 1;
@@ -408,4 +409,90 @@
 }
 .site-navigation details li {
   margin-top: 0.45rem;
+}
+
+.site-editor .site-vectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.site-editor .site-vectors :is(polyline, polygon) {
+  fill: none;
+  stroke: #dcbd90;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.site-editor .site-vectors polygon {
+  stroke: #86cebb;
+  fill: rgb(97 200 179 / 11%);
+}
+.site-editor .site-vectors .assigned {
+  stroke-dasharray: 6 3;
+}
+.site-editor .site-vectors .highlighted {
+  stroke-width: 3.5;
+}
+.site-editor .site-vectors polygon.highlighted {
+  stroke: #cfef8d;
+  fill: rgb(195 236 152 / 14%);
+}
+.site-editor .site-vectors .line-water {
+  stroke: #66ccff;
+}
+.site-editor .site-vectors .line-clear {
+  stroke: #c0e499;
+}
+.site-editor .site-vectors .line-exclude {
+  stroke: #ff9892;
+}
+.site-editor .site-vectors .preview {
+  stroke: #fff0c4;
+  stroke-dasharray: 5 3;
+}
+.site-editor .site-vectors circle {
+  fill: #fff0c4;
+}
+.site-editor .site-vector-panel {
+  border-top: 1px solid var(--edge);
+  padding: 0.65rem 0 0.2rem;
+}
+.site-editor .site-vector-manage,
+.site-editor .site-vector-stage,
+.site-editor .site-conflicts {
+  padding: 0.7rem;
+  border: 1px solid var(--edge);
+  background: #12201e;
+  border-radius: 0.5rem;
+  margin-top: 0.6rem;
+}
+#world-parameters .site-editor :is(.site-vector-panel, .site-conflicts) p {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin: 0.45rem 0;
+  overflow-wrap: anywhere;
+}
+#world-parameters .site-editor .site-vector-stage p[role="status"],
+.site-editor .site-conflicts {
+  color: #ffb6a2;
+}
+.site-editor .site-conflicts button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.site-editor .site-cell[data-conflict] {
+  box-shadow: inset 0 0 0 2px #ff927b;
+  background: repeating-linear-gradient(135deg, #8e3934 0 4px, #ea7258 4px 7px);
+  color: white;
+}
+.site-editor .site-vector-panel [hidden],
+.site-editor .site-fields [hidden] {
+  display: none !important;
 }

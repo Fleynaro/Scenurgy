@@ -86,6 +86,8 @@ export function createObjects(
   id.placeholder = "Automatic name";
   id.maxLength = 128;
   const quantity = numberInput(1, 80, 1, 1);
+  const scope = element("select");
+  const scopeField = labeled("Add within", scope);
   const addFields = element("div", undefined, "site-fields");
   const addButton = button("Add to sketch", () => {
     ports.edit((sketch) => {
@@ -97,13 +99,22 @@ export function createObjects(
       );
       desiredSelection = updated.items[sketch.items.length]?.id;
       id.value = "";
-      return updated;
+      if (!scope.value) return updated;
+      // A regional goal goes through the exact same general object/population controls.
+      // Only the fresh identities inherit this explicit scope; old siblings stay untouched.
+      return {
+        ...updated,
+        items: updated.items.map((item, i) =>
+          i < sketch.items.length ? item : { ...item, zones: [scope.value] },
+        ),
+      };
     });
   });
   addFields.append(
     labeled("Goal or object", form),
     labeled("Quantity", quantity),
     labeled("New object name", id),
+    scopeField,
     addButton,
   );
   add.append(element("summary", "Add objects"), addFields);
@@ -273,6 +284,7 @@ export function createObjects(
   panel.append(title, objectLabel, actions, add, details, linkPanel);
 
   let desiredSelection: string | undefined;
+  let previousZones: SiteSketch["zones"];
   let previousItems: SiteSketch["items"] | undefined,
     previousLinks: SiteSketch["links"] | undefined,
     previousStyle: SiteSketch["style"] | undefined,
@@ -308,6 +320,16 @@ export function createObjects(
   });
   const refresh = (): void => {
     const sketch = ports.read();
+    scopeField.hidden = !sketch.zones?.length;
+    if (sketch.zones !== previousZones) {
+      const prior = scope.value;
+      scope.replaceChildren(
+        new Option("Whole survey", ""),
+        ...(sketch.zones ?? []).map((d) => new Option(d.id, d.id)),
+      );
+      if (sketch.zones?.some((d) => d.id === prior)) scope.value = prior;
+      previousZones = sketch.zones;
+    }
     if (sketch.items !== previousItems) {
       for (const control of [selected, from, to]) {
         const prior = (control === selected && desiredSelection) || control.value;

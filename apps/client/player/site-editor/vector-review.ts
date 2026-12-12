@@ -1,0 +1,143 @@
+import { sitePaintConflict, siteVectorCells } from "@scenurgy/settlement-pack";
+import type {
+  Cell,
+  SiteLayer,
+  SiteSketch,
+  SketchZone,
+  SketchCourse,
+} from "@scenurgy/settlement-pack";
+
+/** Names displayed by the inspector are text, never selectors. Keep the geometry kind
+ * separate in the identity: a river course and a woodland parcel may have the same name. */
+export type Drawing = SketchZone | SketchCourse;
+/** @param sketch - One checked form snapshot. @returns Stable stacking order for map picking. */
+export const drawings = (sketch: SiteSketch): readonly Drawing[] => [
+  ...(sketch.zones ?? []),
+  ...(sketch.courses ?? []),
+];
+/** @param drawing - A checked vector; only coverage paths carry a terrain layer. */
+export const isCourse = (drawing: Drawing): drawing is SketchCourse => "layer" in drawing;
+export const drawingKey = (d: Drawing) => ("layer" in d ? "course." : "zone.") + d.id;
+
+/** Local readout only: placement, route feasibility, service assignment and final coverage
+ * still belong to the planner. One fast check can never prove the whole request feasible. */
+export interface MapReview {
+  readonly cells: ReadonlyMap<string, ReadonlySet<number>>;
+  readonly at: ReadonlyMap<number, readonly string[]>;
+  readonly warnings: ReadonlyMap<number, string>;
+  readonly empty: readonly string[];
+}
+
+/** @returns A local reviewer with weak shape caches, discarded with this field. One edit
+ * to a role or sparse datum must not re-rasterize every polygon on a 48² phone survey.
+ * A spacing change does invalidate coverage: the specialist projects actual metre values. */
+export function createMapReview() {
+  const cache = new WeakMap<Drawing, { size: number; step: number; cells: Set<number> }>();
+  return (sketch: SiteSketch): MapReview => {
+    const { size, cellSize: step } = sketch;
+    const cells = new Map<string, Set<number>>(),
+      at = new Map<number, string[]>();
+    const warnings = new Map<number, string>(),
+      empty: string[] = [];
+    const address = ([x, z]: Cell) => z * size + x;
+    const paint = new Map<number, Partial<Record<SiteLayer, number>>>();
+    const put = (i: number, layer: SiteLayer, value: number) => {
+      const mark = paint.get(i) ?? {};
+      if (mark[layer] !== undefined && mark[layer] !== value)
+        warnings.set(i, "Conflicting " + layer + " requirements.");
+      mark[layer] = value;
+      paint.set(i, mark);
+    };
+    for (const s of sketch.samples) put(address(s.at), s.layer, s.value);
+    for (const d of drawings(sketch)) {
+      let cached = cache.get(d);
+      if (!cached || cached.size !== size || cached.step !== step) {
+        cached = { size, step, cells: new Set(siteVectorCells(sketch, d)) };
+        cache.set(d, cached);
+      }
+      const key = drawingKey(d);
+      cells.set(key, cached.cells);
+      for (const i of cached.cells) {
+        const labels = at.get(i) ?? [];
+        labels.push(key);
+        at.set(i, labels);
+        if ("layer" in d) put(i, d.layer, 1);
+      }
+    }
+    for (const [i, p] of paint) {
+      const conflict = sitePaintConflict(p, sketch.relief);
+      if (conflict && !warnings.has(i)) warnings.set(i, conflict);
+    }
+    for (const item of sketch.items) {
+      const masks = (item.zones ?? []).map((id) => cells.get("zone." + id));
+      const [x, z, u, v] = item.region ?? [0, 0, size - 1, size - 1];
+      const permitted = (i: number) =>
+        i % size >= x &&
+        i % size <= u &&
+        Math.floor(i / size) >= z &&
+        Math.floor(i / size) <= v &&
+        masks.every((m) => m?.has(i));
+      if (item.pin) {
+        const i = address(item.pin);
+        if (!permitted(i)) warnings.set(i, item.id + " is pinned outside its required region.");
+        else if (paint.get(i)?.exclude) warnings.set(i, item.id + " is pinned in an exclusion.");
+      } else if (masks.length) {
+        // An empty intersection is a sound conflict. Never predict the still-unknown
+        // width, orientation or capacity of a functional supplier from its UI label.
+        let found = false;
+        for (const i of masks[0] ?? [])
+          if (permitted(i)) {
+            found = true;
+            break;
+          }
+        if (!found) empty.push(item.id);
+      }
+    }
+    return { cells, at, warnings, empty };
+  };
+}
+
+/** @param sketch - Current draft. @param key - Original drawing key, absent for a new shape.
+ * @param next - Replacement or explicit deletion. @returns A single undoable change;
+ * renaming carries every assignment, deletion never drops a hard requirement implicitly. */
+export function changeDrawing(
+  sketch: SiteSketch,
+  key: string | undefined,
+  next?: Drawing,
+): SiteSketch {
+  const original = drawings(sketch).find((d) => drawingKey(d) === key);
+  if (key && !original) throw Error("This shape is no longer in the draft.");
+  if (!original && !next) return sketch;
+  const course = original ? isCourse(original) : next && isCourse(next);
+  if (next && course !== isCourse(next)) throw Error("Shape kinds cannot change.");
+  if (course) {
+    const courses = (sketch.courses ?? []).filter((d) => drawingKey(d) !== key);
+    if (next && "layer" in next) courses.push(next);
+    return { ...sketch, courses };
+  }
+  const zones = (sketch.zones ?? []).filter((d) => drawingKey(d) !== key);
+  if (next) zones.push(next);
+  if (!original || original.id === next?.id) return { ...sketch, zones };
+  const items = sketch.items.map((item) => {
+    if (!item.zones?.includes(original.id)) return item;
+    if (!next) throw Error("Release " + item.id + " from this region before deleting it.");
+    return { ...item, zones: item.zones.map((id) => (id === original.id ? next.id : id)) };
+  });
+  return { ...sketch, zones, items };
+}
+
+/** @param sketch - Current draft. @param owner - Named role or population.
+ * @param zone - Named envelope. @returns An intersection with an extra polygon
+ * or a deliberate release of just this one predicate. Sibling assignments survive. */
+export function toggleRegion(sketch: SiteSketch, owner: string, zone: string): SiteSketch {
+  if (!sketch.zones?.some((d) => d.id === zone)) throw Error("Choose a region.");
+  return {
+    ...sketch,
+    items: sketch.items.map((item) => {
+      if (item.id !== owner) return item;
+      const { zones = [], ...rest } = item;
+      const next = zones.includes(zone) ? zones.filter((id) => id !== zone) : [...zones, zone];
+      return next.length ? { ...rest, zones: next } : rest;
+    }),
+  };
+}

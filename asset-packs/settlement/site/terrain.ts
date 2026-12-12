@@ -20,6 +20,22 @@ export function requiresCover(p: Paint): boolean {
   return p.clear === 0 || (p.forest ?? 0) > 0 || (p.rock ?? 0) > 0;
 }
 
+/** @param p - Explicit, compatible channel samples at a single station.
+ * @param relief - Site relief in metres, used to distinguish a height mark from elevation.
+ * @returns A direct contradiction or no known conflict. This same local check serves the
+ * authoring map and the actual terrain solver; success is not placement evidence. */
+export function sitePaintConflict(p: Readonly<Paint>, relief: number): string | undefined {
+  if (p.clear === 0 && p.forest === 0 && p.rock === 0)
+    return "A non-clearing requires positive vegetation or rock density";
+  if (requiresCover(p) && ((p.clear ?? 0) > 0 || (p.water ?? 0) > 0 || (p.road ?? 0) > 0))
+    return "Required vegetation or rock cover conflicts with clear, wet or road coverage";
+  if ((p.water ?? 0) > 0 && (p.height ?? 0) * relief > 0)
+    return "Painted water and painted elevation disagree";
+  if ((p.road ?? 0) > 0 && (p.exclude ?? 0) > 0)
+    return "A painted reservation forbids the painted route";
+  return undefined;
+}
+
 /** @param r - Bounded survey. @returns Immutable per-cell constraints or a direct conflict. */
 export function readPaint(r: SiteRequest): Paint[] | string {
   const paint: Paint[] = Array.from({ length: r.size * r.size }, () => ({}));
@@ -35,14 +51,8 @@ export function readPaint(r: SiteRequest): Paint[] | string {
     p[layer] = value;
   }
   for (const p of paint) {
-    if (p.clear === 0 && p.forest === 0 && p.rock === 0)
-      return "A non-clearing requires positive vegetation or rock density";
-    if (requiresCover(p) && ((p.clear ?? 0) > 0 || (p.water ?? 0) > 0 || (p.road ?? 0) > 0))
-      return "Required vegetation or rock cover conflicts with clear, wet or road coverage";
-    if ((p.water ?? 0) > 0 && (p.height ?? 0) * r.relief > 0)
-      return "Painted water and painted elevation disagree";
-    if ((p.road ?? 0) > 0 && (p.exclude ?? 0) > 0)
-      return "A painted reservation forbids the painted route";
+    const issue = sitePaintConflict(p, r.relief);
+    if (issue) return issue;
   }
   return paint;
 }

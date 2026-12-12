@@ -4,6 +4,14 @@ import { cellBounds, cellKey, layers, lineCells } from "./sketch";
 import type { Brush } from "./sketch";
 
 interface GridPorts {
+  /** Optional gesture consumer. The same focus target handles painting and vectors. */
+  readonly vectors: () => {
+    mode: () => "zone" | "course" | "pick" | undefined;
+    at: (index: number) => readonly string[] | undefined;
+    warning: (index: number) => string | undefined;
+    visit: (at: Cell) => void;
+    cancel: () => void;
+  };
   readonly read: () => SiteSketch;
   readonly brush: () => Brush;
   readonly value: () => number;
@@ -92,8 +100,17 @@ export function createSiteGrid(ports: GridPorts) {
     const marks = Object.entries(data).map(
       ([layer, value]) => layers[layer as SiteLayer] + " " + String(value),
     );
+    const index = at[1] * size + at[0],
+      vectors = ports.vectors();
+    const warning = vectors.warning(index);
     const description =
-      [...marks, ...(pinLabel ? ["Pin " + pinLabel] : [])].join(" · ") || "Unpainted";
+      [
+        ...marks,
+        ...(pinLabel ? ["Pin " + pinLabel] : []),
+        ...(vectors.at(index) ?? []),
+        ...(warning ? ["Conflict: " + warning] : []),
+      ].join(" · ") || "Unpainted";
+    node.toggleAttribute("data-conflict", Boolean(warning));
     const label = "Cell " + at.join(", ") + " · " + description;
     if (cellKey(active) === key) coordinates.value = label;
     const marker =
@@ -203,6 +220,23 @@ export function createSiteGrid(ports: GridPorts) {
     if (!event.isPrimary || event.button !== 0 || !at || stroke) return;
     event.preventDefault();
     grid.focus({ preventScroll: true });
+    const vectors = ports.vectors(),
+      mode = vectors.mode();
+    if (mode) {
+      cursor(at);
+      // Regions use grid corners, including the far boundary. Lines use the containing
+      // station. Do not feed either through freehand interpolation or paint a stray pixel.
+      const r = grid.getBoundingClientRect();
+      vectors.visit(
+        mode === "zone"
+          ? [
+              Math.round(((event.clientX - r.left) * size) / r.width),
+              Math.round(((event.clientY - r.top) * size) / r.height),
+            ]
+          : at,
+      );
+      return;
+    }
     grid.setPointerCapture(event.pointerId);
     stroke = {
       start: at,
@@ -244,6 +278,10 @@ export function createSiteGrid(ports: GridPorts) {
     ports.apply(cells, brush, value);
   });
   const applyCursor = () => {
+    if (ports.vectors().mode()) {
+      ports.vectors().visit(active);
+      return;
+    }
     if (ports.brush() === "region" && !anchor) {
       anchor = active;
       refreshRegion();
@@ -282,6 +320,7 @@ export function createSiteGrid(ports: GridPorts) {
         applyCursor();
         break;
       case "Escape":
+        if (ports.vectors().mode()) ports.vectors().cancel();
         cancel();
         break;
       default:
@@ -297,5 +336,15 @@ export function createSiteGrid(ports: GridPorts) {
     cursor([index % size, Math.floor(index / size)]);
     applyCursor();
   });
-  return { panel, grid, refresh, cancel };
+  return {
+    panel,
+    grid,
+    refresh,
+    cancel,
+    surface,
+    locate: (at: Cell) => {
+      cursor(at);
+      grid.focus();
+    },
+  };
 }

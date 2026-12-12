@@ -3,6 +3,7 @@ import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import type { PlayerParameter } from "../capabilities/contract";
 import { button, element, labeled, numberInput } from "./controls";
 import { createSiteGrid } from "./grid";
+import { createVectorTools } from "./vectors";
 import { createObjects } from "./objects";
 import type { EditPorts } from "./objects";
 import { readSiteSketch } from "./read";
@@ -125,6 +126,7 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
   }
   const setBrush = (value: Brush) => {
     grid.cancel();
+    if (vectors.mode()) vectors.cancel();
     brush = value;
     for (const [key, control] of buttons)
       control.setAttribute("aria-pressed", String(brush === key));
@@ -165,57 +167,89 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
     () => {
       composition.refresh();
       grid.cancel();
+      vectors.update();
     },
     vocabulary,
   );
   const composition = createComposition({ read, edit }, objects.selected, vocabulary);
   const landscape = createLandscape({ read, edit });
+  const apply = (cells: ReadonlyMap<string, Cell>, tool: Brush, strength: number) => {
+    edit((sketch) => {
+      if (tool === "region") {
+        const corners = [...cells.values()],
+          first = corners[0],
+          last = corners.at(-1),
+          owner = objects.selected();
+        if (!first || !last || !owner) throw Error("Select an object for this footprint area.");
+        const region = cellBounds(first, last);
+        return {
+          ...sketch,
+          items: sketch.items.map((item) => (item.id === owner ? { ...item, region } : item)),
+        };
+      }
+      if (tool === "pin") {
+        const at: Cell | undefined = [...cells.values()].at(-1);
+        if (!at || !objects.selected()) throw Error("Add or select an object first.");
+        return {
+          ...sketch,
+          items: sketch.items.map((item) =>
+            item.id === objects.selected() ? { ...item, pin: at } : item,
+          ),
+        };
+      }
+      if (
+        tool !== "erase" &&
+        (!Number.isFinite(strength) ||
+          strength < 0 ||
+          strength > 1 ||
+          (binary.has(tool) && !Number.isInteger(strength)))
+      )
+        throw Error(
+          binary.has(tool)
+            ? "Use 1 for present or 0 for absent on this layer."
+            : "Choose a brush value between 0 and 1.",
+        );
+      return paintSketch(sketch, cells, tool, strength);
+    });
+  };
+  const vectors = createVectorTools({
+    read,
+    edit,
+    vocabulary,
+    owner: objects.selected,
+    stage: (busy) => {
+      grid.cancel();
+      for (const section of [
+        tools,
+        palette,
+        brushLabel,
+        objects.panel,
+        composition.panel,
+        landscape.panel,
+      ])
+        section.inert = busy;
+    },
+    locate: (at) => {
+      grid.locate(at);
+    },
+    fill: (cells) => {
+      if (brush === "region" || brush === "pin") {
+        status.textContent = "Choose a paint layer or Eraser to fill a region.";
+        return;
+      }
+      apply(cells, brush, weight.valueAsNumber);
+    },
+  });
   const grid = createSiteGrid({
     read,
     brush: () => brush,
     value: () => weight.valueAsNumber,
     pin: objects.selected,
-    apply: (cells, tool, strength) => {
-      edit((sketch) => {
-        if (tool === "region") {
-          const corners = [...cells.values()],
-            first = corners[0],
-            last = corners.at(-1),
-            owner = objects.selected();
-          if (!first || !last || !owner) throw Error("Select an object for this footprint area.");
-          const region = cellBounds(first, last);
-          return {
-            ...sketch,
-            items: sketch.items.map((item) => (item.id === owner ? { ...item, region } : item)),
-          };
-        }
-        if (tool === "pin") {
-          const at: Cell | undefined = [...cells.values()].at(-1);
-          if (!at || !objects.selected()) throw Error("Add or select an object first.");
-          return {
-            ...sketch,
-            items: sketch.items.map((item) =>
-              item.id === objects.selected() ? { ...item, pin: at } : item,
-            ),
-          };
-        }
-        if (
-          tool !== "erase" &&
-          (!Number.isFinite(strength) ||
-            strength < 0 ||
-            strength > 1 ||
-            (binary.has(tool) && !Number.isInteger(strength)))
-        )
-          throw Error(
-            binary.has(tool)
-              ? "Use 1 for present or 0 for absent on this layer."
-              : "Choose a brush value between 0 and 1.",
-          );
-        return paintSketch(sketch, cells, tool, strength);
-      });
-    },
+    vectors: () => vectors,
+    apply,
   });
-  left.append(brushLabel, palette, grid.panel);
+  grid.surface.append(vectors.overlay);
+  left.append(brushLabel, palette, vectors.panel, grid.panel, vectors.warnings);
   columns.append(left, objects.panel);
   root.append(heading, hint, columns, landscape.panel, composition.panel, status);
 
@@ -239,6 +273,7 @@ function mount(root: HTMLElement, initial: string, vocabulary: SketchVocabulary)
     objects.refresh();
     composition.refresh();
     landscape.refresh();
+    vectors.refresh();
     grid.refresh();
   };
   function changed(message: string): void {

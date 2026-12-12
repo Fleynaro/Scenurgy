@@ -1,5 +1,6 @@
 import type { RequestShape, Vec2 } from "@scenurgy/contracts";
-import { siteLayers } from "@scenurgy/settlement-pack";
+import { siteLayers } from "../../semantics/site-stock";
+import type { SiteSketch, SketchZone, SketchCourse } from "../../site/sketch";
 import type { Cell, SiteLayer, SiteSample } from "@scenurgy/settlement-pack";
 import type { GenerationUnresolved } from "@scenurgy/generation";
 
@@ -175,4 +176,32 @@ export class Survey {
     this.shared?.regions.set(shape, { size: this.size, step: this.step, cells: result });
     return result;
   }
+}
+
+/** @param drawing - Grid-corner region or cell-centred course.
+ * @param step - Admitted metre spacing. @returns The same geometry for authoring previews and
+ * actual compiler output. In particular, never round a fractional spacing just for the UI. */
+export function siteVectorShape(drawing: SketchZone | SketchCourse, step: number): RequestShape {
+  return "layer" in drawing
+    ? {
+        kind: "path",
+        vertices: drawing.vertices.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+      }
+    : { kind: "region", vertices: drawing.vertices.map(([x, z]) => [x * step, z * step]) };
+}
+
+/** @param sketch - Validated, bounded survey dimensions.
+ * @param drawing - One immutable authoring shape (up to 64 edges).
+ * @returns Unique, zero-based packed cell addresses for selection and local diagnostics.
+ * Uses the actual independent projection per shape, not a CSS or canvas rasterization.
+ * This result grants no authority: workers still check the admitted command and budgets. */
+export function siteVectorCells(
+  sketch: Pick<SiteSketch, "size" | "cellSize">,
+  drawing: SketchZone | SketchCourse,
+): readonly number[] {
+  const survey = new Survey(sketch.size, sketch.cellSize),
+    geometry = siteVectorShape(drawing, sketch.cellSize);
+  if (!("layer" in drawing)) return survey.region(geometry);
+  survey.course(geometry, drawing.layer);
+  return Array.from(survey.samples.values(), ({ at: [x, z] }) => z * sketch.size + x);
 }

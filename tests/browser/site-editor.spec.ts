@@ -355,3 +355,155 @@ test("site sketch preserves a named use across JSON and equips only the active t
     timeout: 45000,
   });
 });
+
+test("site sketch draws nested scopes, edits a course, explains conflicts and reopens one combined draft", async ({
+  page,
+}, info) => {
+  await page.goto("/world.html?type=site");
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  await action("Start empty").click();
+  const draw = async (name: string, points: readonly (readonly [number, number])[]) => {
+    await action("Draw region").click();
+    await page.getByLabel("Shape name").fill(name);
+    for (const [x, z] of points) await cell(page, x, z).click({ position: { x: 2, y: 2 } });
+    await action("Save shape").click();
+  };
+  await draw("ward", [
+    [2, 2],
+    [16, 2],
+    [16, 7],
+    [10, 7],
+    [10, 16],
+    [2, 16],
+  ]);
+  await draw("garden", [
+    [4, 4],
+    [12, 4],
+    [12, 12],
+    [4, 12],
+  ]);
+  await page.getByLabel("Goal or object").selectOption("light");
+  await page.getByLabel("Add within").selectOption("garden");
+  await page.getByLabel("New object name").fill("beacon");
+  await action("Add to sketch").click();
+  const selected = page.getByLabel("Selected shape", { exact: true });
+  await selected.selectOption("zone.ward");
+  await action("Require inside").click();
+  await action("Edit shape").click();
+  await page.getByLabel("Shape name").fill("block");
+  await action("Save shape").click();
+  await expect(action("Release from region")).toBeVisible();
+  await action("Delete shape").click();
+  await expect(page.getByRole("status", { name: "Sketch status" })).toContainText("Release beacon");
+  await action("Place pin").click();
+  await cell(page, 11, 10).click();
+  const warnings = page.getByRole("status", { name: "Map conflicts" });
+  await expect(warnings).toContainText("beacon is pinned outside");
+  await expect(cell(page, 11, 10)).toHaveAccessibleName(/Conflict: beacon/);
+  await cell(page, 7, 9).click();
+  await expect(warnings).toBeHidden();
+  await action("Draw course").click();
+  await page.getByLabel("Shape name").fill("canal");
+  await page.getByLabel("Course layer").selectOption("water");
+  for (const [x, z] of [
+    [18, 1],
+    [18, 10],
+    [21, 10],
+    [21, 23],
+  ] as const)
+    await cell(page, x, z).click();
+  await action("Save shape").click();
+  await action("Edit shape").click();
+  await page.getByLabel("Vertex to edit").selectOption("1");
+  await cell(page, 17, 10).click();
+  await action("Save shape").click();
+  await action("Water").click();
+  await page.getByLabel("Brush value").fill("0");
+  await cell(page, 19, 10).click();
+  await expect(warnings).toContainText("Conflicting water");
+  await page.locator("#sketch").screenshot({ path: info.outputPath("vector-conflict.png") });
+  await action("Undo edit").click();
+  await expect(warnings).toBeHidden();
+  await action("Select on map").click();
+  await cell(page, 7, 9).click();
+  await expect(selected).toHaveValue("zone.garden");
+  await cell(page, 7, 9).click();
+  await expect(selected).toHaveValue("zone.block");
+  await page.getByRole("grid", { name: "Site grid" }).press("Escape");
+  await action("Clearing").click();
+  await page.getByLabel("Brush value").fill("1");
+  await action("Fill with brush").click();
+  await expect(cell(page, 7, 9)).toHaveAccessibleName(/Clearing 1/);
+  await expect(cell(page, 11, 10)).not.toHaveAccessibleName(/Clearing/);
+  await page.getByText("Director JSON", { exact: true }).click();
+  await action("Build JSON draft").click();
+  const input = page.getByLabel("World.Generate JSON");
+  await expect(input).toBeEnabled();
+  const command = await input.inputValue();
+  expect(JSON.parse(command)).toMatchObject({
+    shapes: {
+      "zone.block": {
+        kind: "region",
+        vertices: [
+          [8, 8],
+          [64, 8],
+          [64, 28],
+          [40, 28],
+          [40, 64],
+          [8, 64],
+        ],
+      },
+      "course.canal": {
+        kind: "path",
+        vertices: [
+          [74, 6],
+          [70, 42],
+          [86, 42],
+          [86, 94],
+        ],
+      },
+    },
+    constraints: expect.arrayContaining([
+      { id: "inside.0.0", op: "site:inside", args: [{ ref: "beacon" }, { shape: "zone.garden" }] },
+      { id: "inside.0.1", op: "site:inside", args: [{ ref: "beacon" }, { shape: "zone.block" }] },
+    ]),
+  });
+  await input.fill(command + " ");
+  await reopenSketch(page);
+  await expect(cell(page, 7, 9)).toHaveAccessibleName(/Pin beacon.*zone.block.*zone.garden/);
+  await expect(cell(page, 19, 10)).toHaveAccessibleName(/course.canal/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.locator("#sketch").screenshot({ path: info.outputPath("vector-phone.png") });
+  expect(page.workers()).toHaveLength(0);
+});
+
+test("site sketch keyboard drawing rejects a self-intersection and never publishes a cancelled shape", async ({
+  page,
+}) => {
+  await page.goto("/world.html?type=site");
+  const grid = page.getByRole("grid", { name: "Site grid" });
+  await page.getByRole("button", { name: "Draw region" }).click();
+  await page.getByLabel("Shape name").fill("crossed");
+  for (const key of [
+    "Space",
+    "ArrowRight",
+    "ArrowDown",
+    "Space",
+    "ArrowUp",
+    "Space",
+    "ArrowLeft",
+    "ArrowDown",
+    "Space",
+  ])
+    await grid.press(key);
+  await page.getByRole("button", { name: "Save shape" }).click();
+  await expect(page.locator(".site-vector-stage")).toContainText("Self-intersecting");
+  await grid.press("Escape");
+  await expect(page.getByLabel("Selected shape")).toBeHidden();
+  await page.getByText("Director JSON", { exact: true }).click();
+  await page.getByRole("button", { name: "Build JSON draft" }).click();
+  const editor = page.getByLabel("World.Generate JSON");
+  await expect(editor).toBeEnabled();
+  expect(await editor.inputValue()).not.toContain("zone.crossed");
+});

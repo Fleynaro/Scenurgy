@@ -7,6 +7,7 @@ import type {
 } from "@scenurgy/contracts";
 import { siteLayers, siteNeed, siteType, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
+import { siteVectorShape } from "./survey";
 import type { WorldGenesis } from "@scenurgy/world";
 
 export const siteContext = freezeData({
@@ -54,17 +55,14 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
   for (const zone of sketch.zones ?? []) {
     const key = "zone." + zone.id;
     if (Object.hasOwn(shapes, key)) throw RangeError("Duplicate zone name");
-    shapes[key] = { kind: "region", vertices: zone.vertices.map(([x, z]) => [x * step, z * step]) };
+    shapes[key] = siteVectorShape(zone, step);
   }
   for (const course of sketch.courses ?? []) {
     const key = "course." + course.id;
     if (Object.hasOwn(shapes, key)) throw RangeError("Duplicate course name");
     // The site specialist traverses cell boundaries from the first to the last station.
     // Do not flatten this to anonymous samples: editing a bend must retain the path.
-    shapes[key] = {
-      kind: "path",
-      vertices: course.vertices.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
-    };
+    shapes[key] = siteVectorShape(course, step);
     constraints.push(author.require(key, "site:course", author.shape(key), course.layer));
   }
   if (sketch.samples.some((sample) => !siteLayers.includes(sample.layer)))
