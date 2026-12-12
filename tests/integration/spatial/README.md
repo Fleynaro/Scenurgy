@@ -37,3 +37,11 @@ must keep the original. Moving that footing, raising the retained street,
 tilting the original soil about the shoe centre or reducing permitted grade
 cannot reuse the same decision. This is a local geometry and fixed-choice
 test, not permission to build, an automatic road connection or a load rating.
+
+[Production source probes](road-source.test.ts) exercise the [read-only
+transport host](../../../apps/client/rendering/site/transport/README.md)
+against both original surveys above, without passing test geometry to the
+reader. Compare actual triangle membership, owner frames, a tilted bearing,
+a third no-road World, a one-corner native change, stale leases and bounded
+copy/search budgets. A cold issue retains the birth revision after an unrelated
+commit but never confers authority to write roads.

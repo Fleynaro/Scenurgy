@@ -1,5 +1,7 @@
 # Survey viewport
 
+[Layered street source](transport/README.md) reads measured road and ground triangles from one retained Site and one authorized exterior port without modifying the journal or player.
+
 [Rendering](../README.md) · [Construction stock](../../../../asset-packs/settlement/builders/site/README.md) · [Worker projection](../../compute/site/README.md)
 
 The player uploads completed material batches through [openSiteView](index.ts). Each Babylon mesh retains its source triangle table, and picking looks up the actual hit's owner and local part. The [daylight projection](../atmosphere/README.md) supplies the sun, moon and hemispheric fill. Shadows are cached between significant solar rotations. Lamp finishes brighten through dusk without inferring an electrical state or adding a light per lamp. The backdrop only receives shadows. Metre-space [surface detail](surface-detail.ts) adds filtered grain to exposed soil, timber and water. All finishes, native buffers, input listeners, resize observation and render loop belong to the returned lease.
