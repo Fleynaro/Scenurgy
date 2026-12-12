@@ -1,6 +1,6 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
-import { roles } from "./construction/assembly";
+import { roles, street11Roles } from "./construction/assembly";
 import { key } from "./construction/frame";
 import { stock } from "./construction/surface";
 import fence from "./fence";
@@ -8,10 +8,15 @@ import streetLight from "./street-light";
 import planter from "./planter";
 import bollard from "./bollard";
 import shelter from "./shelter";
+import waitingSeats from "./waiting-seats";
+import cycleRack from "./cycle-rack";
+import litterBin from "./litter-bin";
+import directionPost from "./direction-post";
 export { curbMount, type StreetFrame } from "./construction/frame";
 
 /** Discovery is data only: no worker starts, materials or meshes until demand. */
-export const fixtures = [fence, streetLight, planter, bollard, shelter];
+const street11 = [fence, streetLight, planter, bollard, shelter];
+export const fixtures = [...street11, waitingSeats, cycleRack, litterBin, directionPost];
 /** @param version - SDK edition, not a branch or mutable lock.
  * @param members - Installed providers. @param vocabulary - Exact stable
  * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
@@ -44,10 +49,10 @@ function edition(version: string, members: typeof fixtures, vocabulary: readonly
   } satisfies AssetProviderPack["current"];
   return entry;
 }
-/** Hosts control installation, residency and world placement. The earlier
- * edition contains only fence operations, never an alias to new builders. */
+/** Hosts control installation, residency and world placement. Each retained
+ * edition links its original operations, never an alias to a newer catalog. */
 export const streetscape = {
-  current: edition("1.1.0", fixtures, roles),
+  current: edition("1.2.0", fixtures, roles),
   retained: [
     edition(
       "1.0.0",
@@ -73,6 +78,7 @@ export const streetscape = {
         "band",
       ],
     ),
+    edition("1.1.0", street11, street11Roles),
   ],
 } satisfies AssetProviderPack;
 export const streetscapeManifest = streetscape.current.manifest;

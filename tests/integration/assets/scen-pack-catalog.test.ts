@@ -12,10 +12,19 @@ it("discovers route families and independent streetscape through the regular Mod
   expect(catalog.warnings).toEqual([]);
   for (const key of [
     "routes/roadway",
+    "routes/interchange",
     "routes/bridges",
     "routes/rail",
     "routes/pedestrian",
     "streetscape/fence",
+    "streetscape/street-light",
+    "streetscape/planter",
+    "streetscape/bollard",
+    "streetscape/shelter",
+    "streetscape/waiting-seats",
+    "streetscape/cycle-rack",
+    "streetscape/litter-bin",
+    "streetscape/direction-post",
   ]) {
     const builder = builders.get(key);
     if (!builder) throw Error("Missing asset " + key);

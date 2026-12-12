@@ -44,13 +44,20 @@ function inspect(model: GalleryModel) {
   return { hash: digest.digest("hex"), owners, triangles, bytes };
 }
 /** @param m - Visible mesh. @param x - Asset X. @param y - Asset height.
- * @returns Closest triangle owner along -Z, independent of proxy and labels.
- * Project each triangle in XY; barycentric depth excludes occluded geometry. */
-function front(m: GalleryModel, x: number, y: number) {
+ * @param axes - Horizontal, vertical and depth axes for an orthogonal view.
+ * @returns Closest triangle owner, independent of proxy and labels.
+ * Barycentric depth excludes occluded geometry in the selected projection. */
+function front(
+  m: GalleryModel,
+  x: number,
+  y: number,
+  axes: readonly [number, number, number] = [0, 1, 2],
+) {
   let depth = -Infinity,
     owner = "";
   for (const mesh of m.meshes) {
-    const v = (i: number, j: number) => mesh.positions[3 * (mesh.indices[i] ?? NaN) + j] ?? NaN;
+    const v = (i: number, j: 0 | 1 | 2) =>
+      mesh.positions[3 * (mesh.indices[i] ?? NaN) + axes[j]] ?? NaN;
     for (let i = 0; i < mesh.indices.length; i += 3) {
       const a = v(i, 0),
         b = v(i, 1),
@@ -343,4 +350,86 @@ it("keeps sagged links on isolated post rows without phantom neighbours", async 
   expect([...inspect(row).owners].filter((k) => k.includes(".cable."))).toHaveLength(4 * 3 * 8);
   expect([...inspect(solo).owners].some((k) => k.includes(".cable."))).toBe(false);
   expect(solo.facts?.Supports).toEqual(1);
+});
+it("does not add new fixtures or roles to the first transit release", async () => {
+  const prev = streetscape.retained[1];
+  if (!prev) throw Error("Missing transit edition");
+  const digest = await canonicalHash(prev.manifest);
+  expect(digest).toBe("37ee739683848761c437bd344f207589c87951b5b6eeb0ea360476fe89c2cc0a");
+  expect(
+    prev.link({ namespace: "streetscape", version: "1.1.0", digest }).map((p) => p.id),
+  ).toEqual(
+    ["fence", "street-light", "planter", "bollard", "shelter"].map(
+      (id) => "streetscape:make." + id,
+    ),
+  );
+});
+it("keeps the supporting rail, not a phantom chair, at an empty socket", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const params = { places: 5, slats: 1, armStep: 0, lod };
+    const full = await gallery("waiting-seats", params),
+      missing = await gallery("waiting-seats", { ...params, vacancy: 3 });
+    expect(front(full, 0.012, 0.61)).toBe("chair.2.back.0");
+    expect(front(missing, 0.012, 0.61)).toBe("");
+    expect(front(missing, 0.012, 0.31)).toBe("bank.rail.spine");
+    expect(Number(full.facts?.Attachments) - Number(missing.facts?.Attachments)).toBe(1);
+    expect(full.facts?.Supports).toEqual(missing.facts?.Supports);
+  }
+});
+it("casts through a rack from the side and meets only the requested locking rail", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const p = { hoops: 1, stripe: 0, radius: 1, height: 1.04, depth: 0.8, anchorHeight: 0.04, lod };
+    const plain = await gallery("cycle-rack", { ...p, tie: 0 }),
+      lock = await gallery("cycle-rack", { ...p, tie: 0.5 });
+    expect(front(plain, 0.013, 0.34, [2, 1, 0])).toBe("");
+    expect(front(lock, 0.013, 0.34, [2, 1, 0])).toBe("hoop.0.rail.lock");
+    expect(front(plain, 0.4, 0.34, [2, 1, 0])).toBe("hoop.0.post.front");
+    expect(plain.facts?.Supports).toEqual(2);
+    expect(lock.facts?.Attachments).toEqual(2);
+  }
+});
+it("contains real openings, floors and hoods rather than dark false caps", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const p = { walls: 9, liner: false, wallStock: "stone", lod };
+    const open = await gallery("litter-bin", { ...p, hood: false }),
+      closed = await gallery("litter-bin", p);
+    expect(front(open, 0.02, 0.012, [0, 2, 1])).toBe("basket.0.floor.pan");
+    expect(front(closed, 0.02, 0.012, [0, 2, 1])).toBe("basket.0.hood.cap");
+    expect(front(closed, 0.02, 0.93)).toBe("");
+    expect(front(open, 0.02, 0.82)).toBe("basket.0.rim.0");
+  }
+  const max = await gallery("litter-bin", {
+    walls: 24,
+    rings: 4,
+    units: 4,
+    liner: true,
+    hood: true,
+  });
+  expect(inspect(max).triangles).toBeLessThan(50000);
+});
+it("respects independently clocked fingers and rejects invalid explicit route records", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const p = { routes: "[[0,1,88],[180,1.35,3]]", height: 0.22, clearance: 1.05, gap: 0.03, lod };
+    const sign = await gallery("direction-post", p);
+    expect(front(sign, 0.99, 1.16)).toBe("blade.0.pointer.tip");
+    expect(front(sign, -0.73, 1.16)).toBe("");
+    expect(front(sign, -0.73, 1.41)).toBe("blade.1.shield.face");
+    expect(sign.facts?.Attachments).toBe(2);
+    expect([...inspect(sign).owners].filter((k) => k.startsWith("blade.0.glyph."))).toHaveLength(
+      lod === "far" ? 0 : 28,
+    );
+    expect(
+      inspect(await gallery("direction-post", { ...p, arms: 1, number: 9, length: 0.7 })).hash,
+    ).toBe(inspect(sign).hash);
+  }
+  for (const routes of [
+    "[[0,1,100]]",
+    "[[22,1,3.5]]",
+    "[[0,1,-2]]",
+    "[[360,1,3]]",
+    "[[5,0.4,1]]",
+    "[[1,0.7]]",
+    "{}",
+  ])
+    await expect(gallery("direction-post", { routes })).rejects.toThrow();
 });

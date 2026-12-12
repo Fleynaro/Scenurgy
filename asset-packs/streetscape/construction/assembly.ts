@@ -12,7 +12,7 @@ import { cost, SweepBatch, type Sweep } from "./sweep";
 
 /** Semantic vocabulary, not occurrence IDs. A role may appear in several
  * assemblies or substrates without losing either identity or finish. */
-export const roles = [
+export const street11Roles = [
   "assembly",
   "post",
   "base",
@@ -46,6 +46,22 @@ export const roles = [
   "roof",
   "pane",
   "mullion",
+] as const;
+/** Additive vocabulary only. A retained manifest uses the earlier array. */
+export const roles = [
+  ...street11Roles,
+  "seat",
+  "back",
+  "saddle",
+  "armrest",
+  "loop",
+  "sleeve",
+  "stave",
+  "floor",
+  "liner",
+  "shield",
+  "pointer",
+  "glyph",
 ] as const;
 type Role = (typeof roles)[number];
 /** Each part is an addressable member of one physical assembly. */

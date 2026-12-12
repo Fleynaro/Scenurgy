@@ -11,6 +11,10 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 - [Planters](planter/README.md) — low raised edging, lined troughs and seeded flowers.
 - [Bollards](bollard/README.md) — single markers, illuminated rings and suspended links.
 - [Shelters](shelter/README.md) — modular open-front roofs with independent glazing, screens and leaning rails.
+- [Waiting seats](waiting-seats/README.md) — rail-mounted shells, back profiles, shared armrests and missing sockets.
+- [Cycle racks](cycle-rack/README.md) — individual bent hoops, staggered mounts, lower rails and locks’ attachment datums.
+- [Litter bins](litter-bin/README.md) — open mouths, lined polygonal baskets and optional rain hoods.
+- [Route posts](direction-post/README.md) — clocked pointers carrying two-sided route digits.
 - [Construction](construction/README.md) — validated inputs, static physics, supports, damage policy, material batching and LOD.
 
 ## Placement

@@ -1,6 +1,7 @@
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
-import { buildRoadway } from "./index";
+import { buildInterchange, buildRoadway, diamond, market, orbital, readNetwork } from "./index";
+import { decodeStrictJson } from "@scenurgy/contracts";
 import { courses, roadFields, roadSettings } from "./section";
 import type { RoadEdits } from "./section";
 
@@ -257,4 +258,77 @@ export const roadway: GalleryBuilder = {
     };
   },
 };
-export default [roadway];
+
+/** Whole-network control. Each example is ordinary bounded director JSON;
+ * editing nodes or sections never selects any code path by preset name. */
+const documents = [
+  [
+    "Four-ramp diamond",
+    "The express span crosses a lower street. Four climbing arms connect four hubs, not the crossing.",
+    diamond,
+    { reflectorPitch: 8, crackDensity: 0, laneWidth: 3.2 },
+  ],
+  [
+    "Five-way market",
+    "Different widths, walking strips and weathered approaches join a shared surface.",
+    market,
+    { course: "concrete", pavement: 0x887f70, lineColor: 0xffefbf, wear: 0.55, reflectorPitch: 0 },
+  ],
+  [
+    "Hillside orbital",
+    "Four curved spans form a closed ring with two exits and unequal elevations.",
+    orbital,
+    {
+      walkLeft: 1.4,
+      walkRight: 1.4,
+      emission: 0.8,
+      lineColor: 0x66dbff,
+      medianColor: 0xfaa347,
+      metallic: 0.3,
+    },
+  ],
+] as const;
+const networkFields: GalleryField[] = [
+  detail,
+  {
+    kind: "json",
+    key: "graph",
+    maxBytes: 32768,
+    label: "Nodes, road links and bridge spans",
+    group: "Director graph",
+  },
+  ...sectionFields,
+];
+export const interchange: GalleryBuilder = {
+  id: "interchange",
+  name: "Junctions & interchanges",
+  category: "Routes",
+  heavy: true,
+  featured: true,
+  description:
+    "Edit one XYZ network: clipped junctions, walking strips, curves, slopes, support and grade separation.",
+  tags: ["junction", "interchange", "roundabout", "flyover", "ramps", "street", "network"],
+  fields: networkFields,
+  presets: documents.map(([name, description, graph, edits]) => ({
+    name,
+    description,
+    values: { lod: 0, ...roadSettings(), ...edits, graph: JSON.stringify(graph, null, 2) },
+  })),
+  async build(input) {
+    const v = checkedGalleryValues({ fields: networkFields }, input);
+    const graph = readNetwork(decodeStrictJson(String(v.graph)));
+    const out = await buildInterchange(graph, readSection(v), Number(v.lod) as 0 | 1 | 2);
+    return {
+      meshes: out.meshes,
+      facts: {
+        LOD: Number(v.lod),
+        Links: out.plan.spans.length,
+        "Measured joins": out.joins,
+        Ports: out.ports.length,
+        "Grade separations": out.gaps.length,
+        Triangles: out.stats.triangles,
+      },
+    };
+  },
+};
+export default [roadway, interchange];

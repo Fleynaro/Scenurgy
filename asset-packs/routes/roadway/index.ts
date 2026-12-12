@@ -39,3 +39,6 @@ export async function buildRoadway(
   const out = await skin.build(ports, { path, p }, signal);
   return { ...out, ports, damaged };
 }
+export { buildInterchange, planNetwork, readNetwork, measuredWidth } from "./interchange";
+export type { RoadNetwork, RoadNode, RoadLink } from "./interchange";
+export { diamond, market, orbital } from "./interchange/examples";
