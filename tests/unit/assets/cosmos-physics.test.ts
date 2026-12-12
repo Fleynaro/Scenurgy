@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {blackbodyLuminositySolar,equilibriumTemperatureK,escapeVelocityMS,habitableZoneAU,keplerPeriodSeconds,mainSequenceLuminositySolar,schwarzschildRadiusM,surfaceGravityMS2,visVivaSpeedMS,wienPeakMetres} from "../../../asset-packs/cosmos/physics";
+import {binaryBarycentricPositions,blackbodyLuminositySolar,equilibriumTemperatureK,escapeVelocityMS,habitableZoneAU,keplerOrbitState,keplerPeriodSeconds,mainSequenceLuminositySolar,schwarzschildRadiusM,solveKeplerEquation,surfaceGravityMS2,visVivaSpeedMS,wienPeakMetres} from "../../../asset-packs/cosmos/physics";
 
 describe("cosmos physical approximations",()=>{
  it("recovers one Earth year for a solar-mass body at one AU",()=>{
@@ -21,6 +21,20 @@ describe("cosmos physical approximations",()=>{
   expect(schwarzschildRadiusM(1)).toBeGreaterThan(2_900);
   expect(schwarzschildRadiusM(1)).toBeLessThan(3_000);
   expect(blackbodyLuminositySolar(1,5772)).toBeCloseTo(1,5);
+ });
+ it("solves eccentric Kepler orbits and rotates the orbital frame",()=>{
+  const eccentric=solveKeplerEquation(1.2,0.6);
+  expect(eccentric-0.6*Math.sin(eccentric)).toBeCloseTo(1.2,10);
+  const state=keplerOrbitState({semiMajorAxisM:149_597_870_700,eccentricity:0,meanAnomalyRad:Math.PI/2,inclinationRad:0,ascendingNodeRad:0,argumentOfPeriapsisRad:0,centralMassKg:1.98847e30});
+  expect(state.radiusM).toBeCloseTo(149_597_870_700,0);
+  expect(state.positionM[1]).toBeCloseTo(149_597_870_700,0);
+  expect(Math.hypot(...state.velocityMS)).toBeGreaterThan(29_000);
+ });
+ it("keeps binary components around their common barycentre",()=>{
+  const positions=binaryBarycentricPositions(2e30,1e30,1e10,0.7);
+  const x=2e30*positions.one[0]+1e30*positions.two[0];
+  const z=2e30*positions.one[2]+1e30*positions.two[2];
+  expect(x).toBeCloseTo(0,10);expect(z).toBeCloseTo(0,10);
  });
  it("uses vis-viva speed at periapsis and apoapsis",()=>{
   const mu=1.32712440018e20,a=149_597_870_700,e=0.2;
