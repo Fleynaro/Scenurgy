@@ -344,6 +344,23 @@ describe("procedural scene projections", () => {
       (["sphere", "cylinder", "cup", "ring", "box", "actor"] as const).map((shape) => ({
         id: shape,
         shape,
+        ...(shape === "actor" && {
+          actor: {
+            version: 1 as const,
+            duration: 2,
+            seed: 0,
+            tracks: [],
+            props: ["hot", "cold"].map((id) => ({
+              id,
+              shape: "sphere" as const,
+              color: "#ca804f",
+              size: [0.1, 0.1, 0.1] as const,
+              target: { space: "world" as const, at: [0, 0, 0] as const },
+              emission: 1,
+              opacity: 1,
+            })),
+          },
+        }),
         size: [0.3, 0.4, 0.5],
         color: "#ca804f",
         target: { space: "world", at: [0, 0, 0] },
@@ -369,9 +386,19 @@ describe("procedural scene projections", () => {
             [0, 0, 0],
           ],
           face: { bend: 1 },
+          props: [
+            { id: "hot", at: [0.5, 1, 1], rotation: [0, 0, 0, 1], opacity: 0.4, emission: 2 },
+            { id: "cold", at: [0, 0, 0], rotation: [0, 0, 0, 1], opacity: 0 },
+          ],
         },
       },
     ]);
+    const light = scene.getMeshByName("hot");
+    expect(light?.computeWorldMatrix(true).getTranslation().asArray()).toEqual([0.5, 1, 2]);
+    expect(light?.material?.alpha).toBe(0.4);
+    expect(scene.getMeshByName("cold")?.isEnabled()).toBe(false);
+    expect(light?.material).not.toBe(scene.getMeshByName("cold")?.material);
+    expect(addShadowCaster.mock.calls.some(([mesh]) => mesh === light)).toBe(false);
     expect(point(partner)).toEqual([5, 3, 1]);
     expect(point(plate.mesh)).toEqual([3, 3, 0]);
     props.update([{ id: "box", at: [0, 0, 3], rotation: [0, 0, 1, 0] }]);
