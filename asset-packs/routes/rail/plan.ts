@@ -96,6 +96,7 @@ function alignments(position: RailPlacement, p: RailParameters, d: Section) {
   }
   // A flat switch plate makes all intersecting heads share one height.
   // Never flatten a specified gradient to make a junction appear feasible.
+  if (p.trestle) throw new RangeError("Build a separate bridge span between junctions");
   if (bend || rise || bank)
     throw new RangeError("Use a level straight junction between graded spans");
   add("main", straight, ends);
