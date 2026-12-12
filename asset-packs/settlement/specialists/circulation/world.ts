@@ -13,6 +13,7 @@ import type { WorldJournal, WorldView, RelationRecord, Proposal } from "@scenurg
 import { circulationRules, circulationUses, q } from "../../semantics/rules/circulation.rules";
 import {
   circulationContext,
+  circulationAuthority,
   circulationScope,
   installedCirculation,
   type CirculationInstallation,
@@ -134,18 +135,9 @@ export async function circulationGeneration(
   const installation = kit ?? (await installedCirculation()),
     head = journal.head(),
     metadata = installation.metadata;
-  if (head.catalog !== metadata.lock) throw Error("Unavailable circulation edition");
   const protocol = new WorldProtocol(journal, metadata, {
     canGenerate: true,
-    generation: {
-      world: head.world,
-      timeline: head.timeline,
-      seed: head.seed,
-      catalogId: metadata.lock,
-      context: circulationContext,
-      scope: circulationScope,
-      allowPartial: false,
-    },
+    generation: circulationAuthority(head, installation),
     read: {
       world: head.world,
       timeline: head.timeline,

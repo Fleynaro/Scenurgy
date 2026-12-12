@@ -23,14 +23,16 @@ export default {
       siteModule.load(),
       circulationModule.load(),
     ]);
-    const [previous, current, survey] = await Promise.all([
+    const [previous, current, survey, ordinary, terrace] = await Promise.all([
       access.installedAccess(),
       access.installedGoalAccess(),
       site.installedSite(),
+      circulation.installedCirculation(),
+      circulation.installedTerraceCirculation(),
     ]);
     return [
       ...[previous, current].map(access.accessLayoutCapability),
-      circulation.circulationCapability(await circulation.installedCirculation()),
+      ...[ordinary, terrace].map(circulation.circulationCapability),
       {
         catalog: survey.metadata.lock,
         open: (journal, tracing) =>

@@ -107,3 +107,24 @@ replay receipts, a retained three-owner assembly extended at a later
 revision, a competing claimant, missing stair, incorrect ledge elevation
 and a foreign blocker through either upper leg on either stream. This is
 static evidence for the finite terrace, not a general cave or stair solver.
+
+### Two independently installed recipients
+
+The [settlement manifest](../../manifest.ts) registers both the original
+`installedCirculation()` and the optional [terrace edition](terraces.ts)
+returned by `installedTerraceCirculation()`. They share the original policy
+pin, not their complete catalog locks. Pass the chosen installation to
+`circulationAuthority(head, kit)` for review and `restoreCirculation(journal,
+signal, kit)` for recovery. The ordinary installation remains the default
+reader. Neither the command nor an archive can attach suppliers.
+
+`ridgeworks` supplies upper outlets at signed facade offsets of +1.75 m
+and −4.50 m. `terraces` supplies both an elevated `CoveredRun` and a
+street-grade `LevelRun`. A designer can specify a compatible type or pin an
+exact design. Unrelated goals can still select any stock supply. A linked
+provider is an alternative, not a declaration that any two ports fit.
+The [installed-path tests](../../../../tests/integration/generation/terrace-deployment.test.ts)
+exercise both offsets, a street-level joint without a stair, a stock-only
+shelter, mismatched grants and exact recovery **without** test registration.
+The [native journey](../../../../tests/integration/generation/circulation-rock-native.test.ts)
+also tests independent alternate suppliers and sealed-rock counterexamples.

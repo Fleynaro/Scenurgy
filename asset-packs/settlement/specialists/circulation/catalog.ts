@@ -5,7 +5,12 @@ import {
   loadCatalog,
   parseDurableId,
 } from "@scenurgy/contracts";
-import type { GenerationDraft, OperandSchema, SymbolDefinition } from "@scenurgy/contracts";
+import type {
+  GenerationAuthority,
+  GenerationDraft,
+  OperandSchema,
+  SymbolDefinition,
+} from "@scenurgy/contracts";
 import type { WorldGenesis } from "@scenurgy/world";
 import {
   circulationRules,
@@ -163,6 +168,25 @@ export async function installCirculation(
 let installed: ReturnType<typeof installCirculation> | undefined;
 export const installedCirculation = () => (installed ??= installCirculation());
 export type CirculationInstallation = Awaited<ReturnType<typeof installCirculation>>;
+
+/** @param head - Independently allocated root, never inferred from request bytes.
+ * @param kit - Trusted registry recipient. @returns The same bounded authorization
+ * for read-only review and for the coordinator's final admission. */
+export function circulationAuthority(
+  head: WorldGenesis,
+  kit: CirculationInstallation,
+): GenerationAuthority {
+  if (head.catalog !== kit.metadata.lock) throw Error("Unavailable circulation edition");
+  return {
+    world: head.world,
+    timeline: head.timeline,
+    seed: head.seed,
+    catalogId: kit.metadata.lock,
+    context: circulationContext,
+    scope: circulationScope,
+    allowPartial: false,
+  };
+}
 
 /** Common empty authoring envelope. The caller may add goals, explicit roles, spatial pins
  * and any supported combination of directed joins using ordinary World.Generate operands. */
