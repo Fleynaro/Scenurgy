@@ -10,6 +10,7 @@
     "./routes/coverage": "./spatial/routes/coverage.ts",
     "./routes/strip": "./spatial/routes/strip.ts",
     "./routes/joint": "./spatial/routes/joint.ts",
+    "./routes/overpass": "./spatial/routes/overpass.ts",
     "./installation": "./planning/installation.ts"
   },
   "dependencies": {

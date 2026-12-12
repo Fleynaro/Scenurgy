@@ -19,6 +19,9 @@ an entity, changes a World, runs physics, rounds a coordinate or accepts a build
 - [Walk-joint survey](joint.ts) pairs two independently prepared mouths in one frame. A complete
   supporting half and a shared obstruction-free envelope are required on both indexed streams.
   A half-width offset, foreign frame, non-facing mouth or missing part cannot supply a join.
+- [Grade-separated road survey](overpass.ts) checks both actual deck strips and vehicle
+  clearance in one frame. Their XZ overlap creates no turn; an independently supported
+  ramp or junction must supply any requested connection.
 
 The [hall route](../../../../apps/client/hall/route.ts) supplies its own treads, turns and clearance policy. Other
 compositions may choose different planes or volumes without importing any hall-specific design.
