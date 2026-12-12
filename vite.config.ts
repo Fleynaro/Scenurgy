@@ -86,6 +86,11 @@ export default defineConfig({
       "react-dom/client",
       // The isolated viewer is loaded only after selecting a card.
       "@babylonjs/core/Cameras/arcRotateCamera",
+      "@babylonjs/core/Animations/animation",
+      "@babylonjs/core/Animations/animationGroup",
+      "@babylonjs/core/Bones/bone",
+      "@babylonjs/core/Bones/skeleton",
+      "@babylonjs/core/Buffers/buffer",
       "@babylonjs/core/Engines/engine",
       "@babylonjs/core/Lights/directionalLight",
       "@babylonjs/core/Lights/hemisphericLight",

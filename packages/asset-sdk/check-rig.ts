@@ -74,6 +74,7 @@ export function rigBuffers(
     }
     for (const clip of rig.clips) {
       positive(clip.duration, path);
+      if (!clip.tracks.length) invalid(path, "Motion clip has no tracks");
       charge(clip.tracks.length);
       const seen = new Set<number>();
       for (const { joint, rotations, translations } of clip.tracks) {

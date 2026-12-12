@@ -416,3 +416,15 @@ it("charges articulated streams and rejects invalid bind references, weights and
     stream[index] = previous;
   }
 });
+
+it("rejects a motion advertised without any sampled tracks", () => {
+  const { prepared, built } = fixture();
+  const rig = {
+    joints: [{ id: "pivot", parent: -1, at: [0, 0, 0] as const }],
+    focus: { at: [0, 0, 0] as const, radius: 1 },
+    expressions: [],
+    channels: [],
+    clips: [{ id: "empty", label: "Empty", duration: 1, tracks: [] }],
+  };
+  expect(() => validateBuiltAsset(prepared, { ...built, rig })).toThrow(/no tracks/u);
+});
