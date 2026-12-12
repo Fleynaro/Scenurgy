@@ -11,6 +11,7 @@ surface and construction tools. The animation pack consumes only SDK bind
 skeletons and SDK motion requests, not these shapes or species names.
 
 - [Dogs](dogs/README.md): digitigrade limbs, optional integrated clothing and a shaped face.
+- [Horses](horses/README.md): equine anatomy, mane, tail, hooves, saddle and bridle.
 
 Use the ordinary models page and select **Animals**, then **Motion** for
 layered scores, or **Animate** for a short clip and independent face controls.

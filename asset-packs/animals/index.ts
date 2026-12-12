@@ -1,12 +1,14 @@
+import { horses } from "./horses";
+export { HorseBuilder, horse } from "./horses";
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { key, materials, finish } from "./anatomy/shape";
 import { dogs } from "./dogs";
 export { DogBuilder, dog } from "./dogs";
-export const families = [dogs];
+export const families = [horses, dogs];
 /** Part meanings are independent of the spelling of left/right occurrences. */
 const types =
-  "body trunk neck head cheek muzzle jaw lip tooth tongue nose nostril eye iris pupil eyelid eyebrow ear pinna foreleg hindleg upper lower ankle paw digit claw tail tuft collar harness coat buckle patch".split(
+  "body trunk neck head cheek muzzle jaw lip tooth tongue nose nostril eye iris pupil eyelid eyebrow ear pinna foreleg hindleg upper lower ankle paw digit claw tail tuft collar harness coat buckle patch mane saddle stirrup bridle".split(
     " ",
   );
 export const animalsManifest = {
