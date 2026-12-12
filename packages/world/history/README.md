@@ -2,6 +2,8 @@
 
 [Parent module and public entry](../README.md)
 
+When a host explicitly passes a reviewed head to `begin` and `commit`, its identity must still match after instrumentation starts and before the synchronous writer operation runs. This narrows a reviewed command without changing the ordinary writer grant or serialized intent. See [generation execution](../../generation/execution/README.md).
+
 Owns exact-revision transaction publication, deduplicated receipts, replay and pin checks. The same journal receives authorized proposals from any installed provider.
 
 **Start here:** [journal.ts](journal.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.

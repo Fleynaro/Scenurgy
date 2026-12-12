@@ -2,6 +2,8 @@
 
 [Integration suite map](../README.md)
 
+[Reviewed occupied additions](site-amendment.test.ts) use the installed worker, retained survey and exact writer fences. They separate a retryable, stopped attempt from display-only recovery, including a foreign projection and a cold fork.
+
 Cross-package catalog/rule, role binding, coordinator, capability dispatch, canonical evidence and publication fences. Tests call the real public generation boundaries.
 
 **Representative test:** [generation-coordinator.test.ts](generation-coordinator.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/generation`.

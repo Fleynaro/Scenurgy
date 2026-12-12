@@ -10,6 +10,12 @@ Choose **World composer** under World type. The [requirements form](form.ts) sta
 
 Switching tools parks the previous field controls, undo history and any linked requirements for this editing session. The drafts share the visible seed, but only the active one submits. Nothing is copied between incompatible catalogs. A new file, prompt handoff or world type replaces the session. Historical imports reopen on their original grant without a migration selector. For new prompts the [selection](capabilities/registry.ts) replaces only the chosen type's grammar; other world types keep their normal entry. A prompt proposal still needs explicit handoff.
 
+## Adding to an open survey
+
+On an eligible fresh **Standard** survey, open **Add a connected parcel**, choose an existing entrance and a new building type, and optionally specify both cell coordinates. Review the actual request before applying it. The [owner](amendment.ts) can submit this approval once. Changing a field discards it. A failed or stopped attempt can retry only the original request; saving stays disabled while its command is outstanding. Save before applying if you need the old version.
+
+A successful command changes the same World and timeline. The player disposes the old projection and verifies the new one before exposing flight, reporting the new owners or enabling a save against the original slot. **Retry display only** never runs generation. **Continue** opens a read-only fork with both owners, not a new editing grant. This first operation does not extend the survey boundary, rezone terrain or chain additional edits.
+
 ## Free flight and selection
 
 Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor. If **Extend terrain** is present, press **G** or tap the button to request adjoining terrain as you fly.

@@ -9,6 +9,7 @@ import type * as Checkpoint from "./checkpoint";
 import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
 import { bindTextReview } from "./text-review";
+import { bindAmendment } from "./amendment";
 import { bindCapabilityForm } from "./form";
 import { PlayerPlanningFault, PlayerRefusal, renewPlayerDraft } from "./capabilities/contract";
 import type {
@@ -41,6 +42,8 @@ interface Attempt {
   /** Kept under the attempt fence so a late worker cannot replace the next report. */
   report?: InspectionRun;
   saving: boolean;
+  /** A live or retired command claim is not representable in a checkpoint. */
+  amending?: boolean;
 }
 
 /** Review is pure admission. Neither the form nor Director JSON may import a renderer or
@@ -165,6 +168,7 @@ export function wirePlayer(
     status.dataset.visualReady = "false";
     status.dataset.collisionReady = "false";
     if (state.telemetry) void state.telemetry.shutdown();
+    canvas.style.removeProperty("visibility");
     canvas.hidden = hint.hidden = step.hidden = save.hidden = stop.hidden = true;
     step.disabled = save.disabled = stop.disabled = true;
     form.hidden = false;
@@ -279,6 +283,7 @@ export function wirePlayer(
       const inspect = (value: GenerationEvidence) => {
         if (active === state && !signal.aborted) evidence = value;
       };
+      const telemetry = state.telemetry;
       const view = await capability.open(
         source,
         {
@@ -322,6 +327,79 @@ export function wirePlayer(
         save.hidden = false;
         save.disabled = false;
         save.textContent = state.base === null ? "Save checkpoint" : "Replace checkpoint";
+      }
+      if (intent.kind === "new" && view.amendment && step.parentElement) {
+        const { journal } = view;
+        let readback: GenerationEvidence | undefined;
+        bindAmendment(view.amendment, {
+          parent: step.parentElement,
+          signal,
+          reserve() {
+            if (active !== state || state.saving || state.amending || state.view !== view)
+              return false;
+            state.amending = true;
+            save.disabled = true;
+            storageStatus.textContent = "";
+            decisions.length = 0;
+            delete state.report;
+            publish(undefined);
+            expose(undefined);
+            return true;
+          },
+          retire() {
+            // The old flight, signed observer and navigation are pinned to their original
+            // revision. Never point them at the new head, even while a shader is loading.
+            delete state.view;
+            view.dispose();
+            for (const key of status.getAttributeNames())
+              if (key.startsWith("data-")) status.removeAttribute(key);
+            status.dataset.visualReady = status.dataset.collisionReady = "false";
+            status.textContent = "View unavailable until the updated World is verified.";
+            canvas.style.visibility = "hidden";
+            hint.hidden = true;
+          },
+          project() {
+            // Reuse the same read-only recovery path as Continue, but NOT the archive
+            // opener: that would fork a new timeline and lose this slot's write grant.
+            readback = undefined;
+            return capability.open(
+              { kind: "restored", journal },
+              {
+                canvas,
+                status,
+                step,
+                inspect: (value) => {
+                  if (active === state && !signal.aborted) readback = value;
+                },
+              },
+              telemetry,
+              signal,
+            );
+          },
+          install(next, request) {
+            const updated = journal.head();
+            state.view = next;
+            status.dataset.worldSource = "amended";
+            status.dataset.requestHash = request.hash;
+            canvas.style.removeProperty("visibility");
+            hint.hidden = false;
+            state.report = {
+              installation: capability.id,
+              title: capability.title,
+              phase: "Committed",
+              trace: decisions.slice(),
+              seed: updated.seed,
+              revision: updated.revision,
+              lock: updated.catalog,
+              request,
+              evidence: readEvidence(journal, readback, false),
+            };
+            state.amending = false;
+            publish(state.report);
+            expose(next.flight);
+            save.disabled = state.base === undefined;
+          },
+        });
       }
     } catch (error) {
       if (active !== state) return;
@@ -627,7 +705,14 @@ export function wirePlayer(
   });
   save.addEventListener("click", () => {
     const state = active;
-    if (!state?.view || !state.storage || state.base === undefined || state.saving) return;
+    if (
+      !state?.view ||
+      !state.storage ||
+      state.base === undefined ||
+      state.saving ||
+      state.amending
+    )
+      return;
     const { journal } = state.view,
       expected = state.base;
     const instrument = state.telemetry;

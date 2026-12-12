@@ -24,6 +24,12 @@ export interface GenerationSnapshot {
   readonly view: WorldView;
 }
 
+/** A trusted host may *narrow* a delivery to the immutable snapshot and canonical
+ * hash it showed. Not part of the wire format or a substitute for authorization. */
+export interface GenerationReview extends GenerationSnapshot {
+  readonly hash: string;
+}
+
 /** Host-local execution context. The view and attempt handle never cross RPC. */
 export interface GenerationAttemptContext {
   /** Transient branch diagnostics. No events are reconstructed on receipt replay. */
@@ -145,9 +151,16 @@ export class GenerationCoordinator {
    * so its caller cannot change the intent while asynchronous work runs.
    * @param input - Draft or original wire JSON.
    * @param signal - Delivery lifetime. Aborting retires work; only host-authorized terminal cancellation writes a receipt.
+   * @param review - Optional exact host-side approval, never silently renewed on a new base.
    * @returns Public facts, command progress, final committed outcome or classified unresolved evidence.
    */
-  public async handle(input: unknown, signal: AbortSignal): Promise<GenerationResult> {
+  public async handle(
+    input: unknown,
+    signal: AbortSignal,
+    review?: GenerationReview,
+  ): Promise<GenerationResult> {
+    const pin =
+      review && Object.freeze({ head: review.head, view: review.view, hash: review.hash });
     let span: OperationObservation | undefined;
     try {
       span = this.options.observe?.("generation.execute");
@@ -179,7 +192,7 @@ export class GenerationCoordinator {
         let roundOutcome: "ok" | "error" = "error";
         let roundReason = "InternalError";
         try {
-          const result = await this.execute(ticket, signal, delivery, round, trace);
+          const result = await this.execute(ticket, signal, delivery, round, trace, pin);
           if (result.kind === "Committed")
             trace?.({ specialist, phase: "resolution", outcome: "accepted" });
           if (result.kind === "Unresolved")
@@ -198,7 +211,7 @@ export class GenerationCoordinator {
           if (error instanceof WorldFault) roundReason = error.code;
           // An exact client revision cannot be silently replaced. A writer
           // or observation refresh at the same revision remains eligible.
-          const retrying = canRefresh(error, ticket);
+          const retrying = !pin && canRefresh(error, ticket);
           trace?.(
             {
               specialist,
@@ -253,6 +266,7 @@ export class GenerationCoordinator {
    * @param delivery - Lifetime key for work budgets shared across stale retries.
    * @param trace - Bounded reporter shared by stale attempts.
    * @param span - Parent generation observation.
+   * @param review - Exact approval retained through admission and asynchronous verification.
    * @returns Receipt, active duplicate or result of planning and checked publication.
    */
   private async execute(
@@ -261,14 +275,23 @@ export class GenerationCoordinator {
     delivery: object,
     span: OperationObservation | undefined,
     trace: GenerationAttemptContext["trace"],
+    review?: GenerationReview,
   ): Promise<GenerationResult> {
     const snapshot = this.journal.snapshot();
+    if (
+      review &&
+      (ticket.intent.hash !== review.hash ||
+        ticket.intent.expectedRevision !== review.head.revision ||
+        snapshot.head !== review.head ||
+        snapshot.view !== review.view)
+    )
+      return { kind: "Unresolved", reason: "Stale" };
     requireSameBase(ticket.head, snapshot.head);
     const grant = this.execution.authorize(ticket, snapshot, delivery);
     if (grant === undefined)
       throw new WorldFault("Unauthorized", "No grant for generation execution");
     signal.throwIfAborted();
-    const begun = this.journal.begin(ticket.intent, grant);
+    const begun = this.journal.begin(ticket.intent, grant, review?.head);
     if (begun.kind === "Active") return begun;
     if (begun.kind !== "Attempt") {
       const receipt = this.journal.receipt(ticket.intent.commandId);
@@ -308,7 +331,7 @@ export class GenerationCoordinator {
         return verified;
       });
       signal.throwIfAborted();
-      const outcome = this.journal.commit(checked);
+      const outcome = this.journal.commit(checked, review?.head);
       try {
         const reported = this.execution.committed?.(outcome, context);
         if (reported)

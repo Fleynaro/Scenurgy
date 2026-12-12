@@ -2,6 +2,8 @@
 
 [Parent module and public entry](../README.md)
 
+A host can restrict [installed dispatch](installed-layouts.ts) to a reviewed snapshot, explicit revision and normalized command hash. The coordinator rechecks the exact read root after admission, disables automatic refresh for this delivery and passes the approved head to both synchronous journal barriers. This does not expand generation authority or change unpinned retry behavior. [Occupied-survey tests](../../../tests/integration/generation/site-amendment.test.ts) turn the writer during opening, claim and commit.
+
 Runs checked admission and retries, dispatches exact catalog capabilities and assembles candidate deltas. The World journal still owns atomic publication.
 
 **Start here:** [coordinator.ts](coordinator.ts). The parent guide links the public contracts and the relevant tests; external callers should use the package’s existing exports.

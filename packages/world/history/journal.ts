@@ -354,10 +354,14 @@ export class WorldJournal {
    * Check identity and authorization before dedup, then check dedup before stale
    * revision. This lets a retry after lost reply return its original outcome.
    * @param intent - Gateway-derived command identity. @param grant - Host-issued scope.
+   * @param reviewed - Optional immutable head retained by the host during approval.
    * @returns Historical outcome, active progress or a new fenced owner.
    */
-  public begin(intent:CommandIntent,grant:MutationGrant):BeginResult {
-    return observeCommand(this.instrumentation,"world.command.claim",()=>this.claim(intent,grant),result=>result.kind,
+  public begin(intent:CommandIntent,grant:MutationGrant,reviewed?:WorldHead):BeginResult {
+    return observeCommand(this.instrumentation,"world.command.claim",()=>{
+      this.checkReview(reviewed);
+      return this.claim(intent,grant);
+    },result=>result.kind,
       ()=>({"scenurgy.world.active_claims":this.state.claimCount}));
   }
 
@@ -601,13 +605,25 @@ export class WorldJournal {
    * check live cancellation, then install new view, batch and dedup result
    * together. No network, worker, renderer or verifier is awaited here.
    * @param handle - Journal-issued prepared candidate.
+   * @param reviewed - Optional exact host review baseline, not a wire precondition.
    * @returns Stored outcome, including idempotent retry.
    */
-  public commit(handle:Prepared):CommandOutcome {
+  public commit(handle:Prepared,reviewed?:WorldHead):CommandOutcome {
     const previousCatalog=this.state.head.catalog;
-    return observeCommand(this.instrumentation,"world.command.commit",()=>this.publish(handle),
+    return observeCommand(this.instrumentation,"world.command.commit",()=>{
+      this.checkReview(reviewed);
+      return this.publish(handle);
+    },
       ()=>previousCatalog===this.state.head.catalog?"Committed":"CatalogUpdated",
       ()=>({"scenurgy.world.command_cursor":this.state.head.commandCursor,"scenurgy.world.revision":this.state.head.revision}));
+  }
+
+  /** @param reviewed - When supplied, compare the exact host snapshot inside the synchronous
+   * barrier, after even a re-entrant diagnostic callback. This only restricts an existing grant.
+   * No ordinary delivery depends on the separate receipt cursor. */
+  private checkReview(reviewed:WorldHead|undefined):void {
+    if(reviewed && reviewed!==this.state.head)
+      throw new WorldFault("StaleRevision","Reviewed World head changed");
   }
 
   /**

@@ -128,7 +128,38 @@ export interface PlayerControls {
   readonly canvas: HTMLCanvasElement;
   readonly step: HTMLButtonElement;
 }
+/** Terminal publication and transient retry are intentionally different capabilities.
+ * A failed display is not a new authorization to execute World.Generate. */
+export type PlayerDelivery =
+  | { readonly kind: "Stale" }
+  | {
+      readonly kind: "Unresolved";
+      readonly reason: string;
+      /** @param signal - One explicitly requested retry of the same bytes. */
+      retry(signal: AbortSignal): Promise<PlayerDelivery>;
+    }
+  | {
+      readonly kind: "Committed";
+      /** @param open - Project the committed journal without writer access.
+       * @returns A verified replacement, or reject so only display can be retried. */
+      display(open: () => Promise<PlayerView>): Promise<PlayerView>;
+    };
+
+/** Optional owner of a single in-place edit. The host obtains it from a live view,
+ * never a preset, a restored checkpoint, an inspected request or proposal data. */
+export interface PlayerAmendment {
+  readonly title: string;
+  /** @param container - Session-local form. @returns A reader of its current choices. */
+  controls(container: HTMLElement): () => PlayerFields;
+  /** @param fields - Requested changes. @returns Strictly admitted, inert data for review. */
+  review(fields: PlayerFields): Promise<ReviewedPlayerRequest>;
+  /** @param request - Only the current review object, consumed synchronously.
+   * @param signal - Retire this attempt only. @returns One exact next step. */
+  submit(request: ReviewedPlayerRequest, signal: AbortSignal): Promise<PlayerDelivery>;
+}
+
 export interface PlayerView {
+  readonly amendment?: PlayerAmendment;
   /** Optional free camera over the same rendered World, independent of its saveable observer. */
   readonly flight?: FlightView<PlayerInspection>;
   /** @returns The active grounded observer bookmark at the save barrier, if applicable. */

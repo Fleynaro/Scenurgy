@@ -486,3 +486,50 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.world-amendment {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.world-amendment summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.world-amendment fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0.9rem 0;
+  display: grid;
+  gap: 0.7rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.world-amendment :is(p, pre) {
+  grid-column: 1 / -1;
+  margin: 0.65rem 0;
+  overflow-wrap: anywhere;
+}
+.world-amendment pre {
+  box-sizing: border-box;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 0.7rem;
+  border-left: 3px solid var(--accent);
+  font-size: 0.84rem;
+}
+.world-amendment label {
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.world-amendment :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}

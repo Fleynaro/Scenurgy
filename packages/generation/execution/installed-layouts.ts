@@ -6,6 +6,7 @@ import type {
   GenerationCoordinator,
   GenerationCoordinatorOptions,
   GenerationResult,
+  GenerationReview,
 } from "./coordinator";
 
 /** Execution wiring for one immutable edition, supplied by the trusted application host.
@@ -77,6 +78,7 @@ export class InstalledLayoutRegistry {
    * @param journal - Live host endpoint. Only its current lock can select an executable capability.
    * @param input - Typed command or original wire JSON; neither contributes execution authority.
    * @param signal - Lifetime of this delivery, including asynchronous opening and subsequent execution.
+   * @param review - Optional host-only restriction to the exact approved request and issuing snapshot.
    * @returns The ordinary coordinator result, Unsupported if the host has no executable link, or Stale
    * if the lock moved during opening. Malformed commands and verification failures are not downgraded.
    */
@@ -84,7 +86,10 @@ export class InstalledLayoutRegistry {
     journal: WorldJournal,
     input: unknown,
     signal: AbortSignal,
+    review?: GenerationReview,
   ): Promise<GenerationResult> {
+    const pin =
+      review && Object.freeze({ head: review.head, view: review.view, hash: review.hash });
     const head = journal.head();
     let span: OperationObservation | undefined;
     try {
@@ -95,7 +100,7 @@ export class InstalledLayoutRegistry {
     let outcome: "ok" | "error" = "error",
       reason = "DispatchFailed";
     try {
-      const result = await this.dispatch(journal, head.catalog, input, signal, span);
+      const result = await this.dispatch(journal, head.catalog, input, signal, span, pin);
       outcome = "ok";
       reason = result.kind === "Unresolved" ? result.reason : result.kind;
       return result;
@@ -123,6 +128,7 @@ export class InstalledLayoutRegistry {
    * @param input - Mutable authoring data or original, lossless wire text.
    * @param signal - Cancellation of this particular delivery.
    * @param span - Optional dispatch observation forwarded to the existing coordinator.
+   * @param review - The host restriction must survive asynchronous opening and admission.
    * @returns Ordinary coordinator result, or the bounded dispatch refusal before opening a World attempt.
    */
   private async dispatch(
@@ -131,6 +137,7 @@ export class InstalledLayoutRegistry {
     input: unknown,
     signal: AbortSignal,
     span?: OperationObservation,
+    review?: GenerationReview,
   ): Promise<GenerationResult> {
     signal.throwIfAborted();
     const open = this.#openers.get(catalog);
@@ -156,6 +163,6 @@ export class InstalledLayoutRegistry {
     if (journal.head().catalog !== catalog) return { kind: "Unresolved", reason: "Stale" };
     // Authority, receipt reconciliation, bounded retries, independent checks and F11 still belong
     // to the selected public coordinator. In particular, this registry never invokes the solver directly.
-    return coordinator.handle(source, signal);
+    return coordinator.handle(source, signal, review);
   }
 }

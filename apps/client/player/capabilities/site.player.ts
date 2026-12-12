@@ -11,6 +11,7 @@ import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
+import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
 import type { PlayerCapability, PlayerDraftContext, PlayerRegistration } from "./contract";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
@@ -187,10 +188,15 @@ export const site: PlayerCapability = {
     let pool: ComputePool | undefined;
     let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
+    // An approved amendment retires one display, not the whole route. Remove listeners
+    // on the shared canvas and step button before a replacement takes possession.
+    const controls = new AbortController();
+    let gateway: SessionRegistry | undefined;
     const dispose = () => {
       if (released) return;
       released = true;
       signal.removeEventListener("abort", dispose);
+      controls.abort();
       spring?.dispose();
       navigation?.dispose();
       view?.dispose();
@@ -253,6 +259,14 @@ export const site: PlayerCapability = {
         const link = host.siteLayoutCapability(
           kit,
           async (request, stop, observation) => {
+            // This host's only occupied action authorizes one additional parcel.
+            // Never quietly grant several fresh companions for the price of one review.
+            if (observation && request.items.length !== observation.plan.placed.length + 1)
+              return {
+                kind: "Unresolved",
+                reason: "Unsupported",
+                detail: "The addition would need more than one new parcel.",
+              };
             const result = await worker.planSite(
               owner,
               request,
@@ -271,7 +285,7 @@ export const site: PlayerCapability = {
             ...(collect && { inspect: collect }),
           },
         );
-        const gateway = new InstalledLayoutRegistry([link], {
+        gateway = new InstalledLayoutRegistry([link], {
           observe,
           ...(reportDecision && { trace: reportDecision }),
         });
@@ -325,6 +339,17 @@ export const site: PlayerCapability = {
         spring?.receiver,
         recovered.readback,
       );
+      const amendment =
+        gateway && kit.metadata.lock === (await bundledSite()).metadata.lock
+          ? (await import("../site-editor/addition")).siteAddition(
+              journal,
+              kit,
+              request,
+              plan,
+              gateway,
+              signal,
+            )
+          : undefined;
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
       const bound = journal.head();
@@ -374,7 +399,7 @@ export const site: PlayerCapability = {
         display,
         { status, step, canvas },
         plan,
-        signal,
+        controls.signal,
         decisions,
         edges,
         request,
@@ -420,6 +445,7 @@ export const site: PlayerCapability = {
       ready = true;
       return {
         journal,
+        ...(amendment && { amendment }),
         flight: display.flight,
         dispose,
         viewpoint: () => display.viewpoint?.(),

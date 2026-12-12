@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[Live survey amendment](site-amendment.spec.ts) changes a reviewed pin, applies the corrected request and checks the old and new rendered identities against their actual saved construction recipes. It then reopens both in a fresh page via **Continue**. Inspect `parcel-pair.png` for the retained building, new parcel and their connecting road. Run `npm run test:browser -- site-amendment.spec.ts`.
+
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
 
 [Species mixing](species.spec.ts) loads the [36 portraits](../../asset-packs/characters/species/portraits.jpg), edits two weights, changes to a suit with gloves, then verifies the walk phase and smile on a far mesh and checks the narrow viewport. Run `npm run test:browser -- species.spec.ts`. Inspect `species-picker.png` and `hybrid-smile.png` for both module delivery paths.
