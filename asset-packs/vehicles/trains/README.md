@@ -7,3 +7,9 @@ This directory owns the rail asset algorithms. It has no authority over traffic,
 [Track fitting](track.ts) consumes the engine’s planar path shape. It solves the fixed distance between truck pivots as a chord, aligns trucks to axle-span secants and reserves the inside corners before seating the following vehicle. Additional pivots can slide laterally within the frame allowance. It rejects repeated vertices, insufficient length, extreme articulation and self-intersection of the occupied rectangles. No terrain following, vertical curves or dynamic force solver are implied. Use a local frame within 10 km and at most 4096 samples. Bisection and clearance iterations have fixed caps. The final crossing test is quadratic in cars, limited to 64.
 
 Run `npx vitest run tests/unit/rail-track.test.ts` for signed frame, reversal, curve clearance and failure cases. This is a pack-local geometry operation, independent of a particular World scenario, preset or renderer.
+
+## Authoring
+
+[The control schema](parameters.ts) is the source of truth for units, selector IDs and numeric domains. Each group defines its defaults, allowed grid, display labels and dependent visibility. The inspector expands role predicates across the head, ordered repeated A/B/C block, tail and implicit tender. Sparse API values are validated against exactly the same controls. Hidden values remain in the assignment so that changing stock and changing back preserves the design. A disabled role never causes a new car to be built.
+
+The three sets of stock controls belong to [traction](power/README.md), [passenger services](passenger/README.md) and [freight](freight/README.md). The gallery edits one positional exception. The programmatic layout accepts multiple independent exceptions.
