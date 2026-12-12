@@ -1,6 +1,6 @@
 # Technical interior props
 
-[Electronics](../electronics/README.md)
+[Electronics](../electronics/README.md) · [Workshop](../workshop/README.md)
 
 Each article in [the catalogue](gallery.ts) owns its dimensions, assembly and examples.
 A named example is data. The [factory](builder.ts) never receives its name when

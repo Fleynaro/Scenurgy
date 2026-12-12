@@ -14,7 +14,7 @@ export default article({
     cupDepth: [15, 56, 28, 1, "mm", "Depth of each driver cup."],
     pad: [4, 19, 12, 1, "mm", "Ear cushion thickness before fit."],
     arch: [73, 206, 148, 1, "mm", "Height from ear centres to the headband crown."],
-    band: [5, 17, 11, 1, "mm", "Radius of headband padding."],
+    band: [5, 17, 11, 1, "mm", "Padding radius before fitting to headband curvature."],
     boom: [0, 154, 0, 1, "mm", "Forward microphone reach. Zero omits the microphone."],
     rings: [0, 3, 1, 1, "", "Trim lines on the exterior of each ear."],
   },
@@ -55,10 +55,13 @@ export default article({
     ],
   ],
   make(g, p) {
-    const { gap, radius: r, cupDepth: d, pad, arch, band, boom, rings } = p;
+    const { gap, radius: r, cupDepth: d, pad, arch, boom, rings } = p;
     const t = Math.min(r * 0.38, pad),
       x = gap / 2 + 2 * t,
       a = x + d * 0.48;
+    // Ellipse curvature is tightest at the axis with the largest radius.
+    // Limit broad padding to 80% of that bend radius to keep the inner arc regular.
+    const band = Math.min(p.band, (0.8 * Math.min(a, arch) ** 2) / Math.max(a, arch));
     // The arch endpoints intersect the two driver axes, regardless of the independent head width.
     g.path(
       "band.bridge",

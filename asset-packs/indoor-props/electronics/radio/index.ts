@@ -95,11 +95,16 @@ export default article({
         1,
       );
     }
+    // A shallow ellipse would fold its tube at the feet when the requested rise
+    // tends to zero. Below that limit keep a constant X derivative with a parabola.
     if (handle)
       g.path(
         "carry.arch",
         "rubber",
-        (t) => [-w * 0.31 * Math.cos(t * Math.PI), h + handle * Math.sin(t * Math.PI), 0],
+        (t) =>
+          handle * handle < w * 0.31 * 8
+            ? [w * 0.62 * (t - 0.5), h + 4 * handle * t * (1 - t), 0]
+            : [-w * 0.31 * Math.cos(t * Math.PI), h + handle * Math.sin(t * Math.PI), 0],
         6,
       );
     if (aerial)

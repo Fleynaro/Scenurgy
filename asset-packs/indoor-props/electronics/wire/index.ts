@@ -17,7 +17,14 @@ export default article({
     tail: [20, 158, 72, 1, "mm", "Tangent length of each lead."],
     strip: [0, 32, 13, 1, "mm", "Exposed copper at either end. Zero leaves both ends insulated."],
     sleeve: [0, 18, 8, 1, "mm", "Length of the terminal sleeve."],
-    flatten: [0.6, 1, 0.86, 0.01, "", "Depth-to-width ratio of the winding."],
+    flatten: [
+      0.6,
+      1,
+      0.86,
+      0.01,
+      "",
+      "Depth-to-width ratio, fitted to the minimum jacket bend radius.",
+    ],
   },
   examples: [
     [
@@ -37,7 +44,10 @@ export default article({
     ],
   ],
   make(g, p) {
-    const { radius: r, turns, gauge, gap, tail, strip, sleeve, flatten } = p;
+    const { radius: r, turns, gauge, gap, tail, strip, sleeve } = p;
+    // At the tight end of an ellipse the curvature radius is b²/a. Keep 45% bend
+    // margin over the jacket radius even on the coarse ten-chord winding.
+    const flatten = Math.max(p.flatten, Math.sqrt((1.45 * gauge) / r));
     const rise = turns * (2 * gauge + gap);
     // Pitch never falls below a full jacket diameter. The two tangent extensions emerge
     // from opposite ends of one helix; the coil does not contain disconnected rings.

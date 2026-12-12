@@ -25,7 +25,7 @@ Right-handed millimetres before uniform scaling; +Y up, +Z front. Choose a prese
 | `tail`     | 20 … 158 mm  |    1 |        72 | Tangent length of each lead.                                                         |
 | `strip`    | 0 … 32 mm    |    1 |        13 | Exposed copper at either end. Zero leaves both ends insulated.                       |
 | `sleeve`   | 0 … 18 mm    |    1 |         8 | Length of the terminal sleeve.                                                       |
-| `flatten`  | 0.6 … 1      | 0.01 |      0.86 | Depth-to-width ratio of the winding.                                                 |
+| `flatten`  | 0.6 … 1      | 0.01 |      0.86 | Depth-to-width ratio, fitted to the minimum jacket bend radius.                      |
 | `size`     | 0.5 … 2 ×    | 0.01 |         1 | Uniform scale around the support plane. Local dimensions are in nominal millimetres. |
 | `paint`    | 0 … 16777215 |    1 | `#156a88` | Main coating, packed sRGB8.                                                          |
 | `trim`     | 0 … 16777215 |    1 | `#ec8e4c` | Independent insert or control colour, packed sRGB8.                                  |

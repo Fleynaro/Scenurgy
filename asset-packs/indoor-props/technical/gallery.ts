@@ -11,6 +11,16 @@ import buildMouse from "../electronics/mouse";
 import buildRadio from "../electronics/radio";
 import buildSmartphone from "../electronics/smartphone";
 import buildWire from "../electronics/wire";
+import buildBenchVise from "../workshop/bench-vise";
+import buildHammer from "../workshop/hammer";
+import buildHandDrill from "../workshop/hand-drill";
+import buildPaintbrush from "../workshop/paintbrush";
+import buildPliers from "../workshop/pliers";
+import buildScrewdriver from "../workshop/screwdriver";
+import buildSpiritLevel from "../workshop/spirit-level";
+import buildTapeMeasure from "../workshop/tape-measure";
+import buildToolCase from "../workshop/tool-case";
+import buildWrench from "../workshop/wrench";
 
 /** Category entries are independent factories, not aliases of one selected model. */
 export const articles = [
@@ -26,5 +36,15 @@ export const articles = [
   buildRadio,
   buildSmartphone,
   buildWire,
+  buildBenchVise,
+  buildHammer,
+  buildHandDrill,
+  buildPaintbrush,
+  buildPliers,
+  buildScrewdriver,
+  buildSpiritLevel,
+  buildTapeMeasure,
+  buildToolCase,
+  buildWrench,
 ] as const;
 export default articles satisfies readonly GalleryBuilder[];
