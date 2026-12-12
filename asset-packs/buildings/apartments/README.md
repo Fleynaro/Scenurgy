@@ -21,3 +21,5 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 [The 36 editable recipes](examples.ts) span different heights, eras, wing combinations, exposures and conditions. The [material and preset tests](../../../tests/unit/apartment-materials.test.ts) check their domains.
 
 [Extensions](annex.ts) place a studio, winter garden or arcaded walk on the west flank. When a curved wall or a side entrance would break that connection, an independent fourth wall closes the extension across an access lane. The [entry probes](../../../tests/unit/apartment-annex.test.ts) check both configurations.
+
+[Roofs](crown.ts) join offset rings on the displaced top profile. The auto rule selects one structural profile while the weights independently influence eaves, rise, tiers, exposed ridge, collector banks and lantern. The [roof tests](../../../tests/unit/apartment-crown.test.ts) exercise rotated and curved tops.

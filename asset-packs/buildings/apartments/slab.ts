@@ -114,7 +114,14 @@ export function slab(
     base = top - deck;
   const id = parent + ".slab",
     type = "FloorSlab",
-    finish = floor === p.floors ? "roof" : floor === 0 ? "stone" : "trim";
+    finish =
+      floor === p.floors
+        ? "roof"
+        : floor === 0
+          ? "stone"
+          : p.fins > 0.55 && p.bands < 0.5
+            ? "panel"
+            : "trim";
   const options = { parent };
   const stock = ({ x0, x1, z0, z1 }: Well): Bearing => ({
     id,
