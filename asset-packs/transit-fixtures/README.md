@@ -1,0 +1,26 @@
+# Transit fixtures
+
+[Asset packs](../README.md) · [Rules](AGENTS.md) · [SDK contract](../../packages/asset-sdk/README.md) · [Controls and drawing](construction/README.md) · [Integration matrix](../../tests/integration/assets/transit-fixtures.test.ts)
+
+Eight independent builders, 32 editable examples. No facility graph, station, pier, route, terrain, floor cut, vehicle, automation or World placement. The stair hood surrounds an empty aperture. The platform is a single piece; the screen and access gate are separate fixtures with measured, static opening poses. The mooring cleat and rubber fender each stand alone. No pack is installed through a central generator.
+
+## Objects
+
+| Family    | Builder                                            | Controls excluding LOD | Default triangles near / mid / far |
+| --------- | -------------------------------------------------- | ---------------------- | ---------------------------------- |
+| Passenger | [Stair entrance hood](stair-hood/README.md)        | 26                     | 6984 / 2832 / 860                  |
+| Passenger | [Platform edge unit](platform-edge/README.md)      | 23                     | 4060 / 2016 / 240                  |
+| Passenger | [Swing fare gate](fare-gate/README.md)             | 24                     | 5616 / 2448 / 304                  |
+| Passenger | [Ticket dispenser](ticket-machine/README.md)       | 25                     | 3404 / 1332 / 168                  |
+| Passenger | [Platform screen doors](platform-screen/README.md) | 23                     | 3020 / 1164 / 408                  |
+| Parking   | [Parking wheel stop](wheel-stop/README.md)         | 20                     | 584 / 328 / 168                    |
+| Harbour   | [Quay fender](dock-fender/README.md)               | 17                     | 2904 / 1176 / 536                  |
+| Harbour   | [Mooring cleat](mooring-cleat/README.md)           | 17                     | 2124 / 924 / 300                   |
+
+## Entry points
+
+The [public package](package.json) exports [transitFixtures](index.ts) and the [Models cards](gallery.ts). Each card calls its versioned Asset SDK provider with the editor values. The manifest describes available operations; an application still decides whether to install them. The public Base bevel primitive is reused without importing other packs' private helpers. No network, worker creation or mutable global state belongs to a fixture.
+
+Use `npm run dev` and open **Asset Browser → Transit Fixtures**, for example `/models.html?model=transit-fixtures%2Fplatform-screen`. Start with **Open platform** and vary leaf retraction independently of the glass, warning stripes or outer frame. To reproduce the tests, run `npx vitest run tests/integration/assets/transit-fixtures.test.ts`. The local matrix exercises each preset and independent domain edges over three real LODs, sparse input, cancellation, geometry budgets, deterministic replay, corrupt receipts and surface probes for openings and controls. Per-builder pages include measured resident geometry costs, presets, parameter domains and native Models camera captures.
+
+Not verified on phones. All mechanisms are **static**; geometry does not certify passenger safety, structural support, watertightness, payment processing or marine performance. Compare [Routes](../routes/README.md) for network alignments and [Streetscape](../streetscape/README.md) for public seating, shelters and fences.

@@ -1,0 +1,202 @@
+import {
+  count,
+  dial,
+  finish,
+  flag,
+  glazing,
+  lighting,
+  m,
+  markings,
+  paint,
+  rubber,
+  type Assignment,
+} from "../construction/controls";
+import { fixture } from "../construction/provider";
+import { turn, up, type Survey } from "../construction/survey";
+
+const schema = {
+  opening: m("Inside aisle width", 0.88, 0.56, 1.55),
+  height: m("Reader pedestal height", 1, 0.86, 1.33),
+  depth: m("Pedestal length", 1.02, 0.6, 1.6),
+  width: m("Pedestal width", 0.22, 0.16, 0.4),
+  bevel: m("Housing corner radius", 0.042, 0.005, 0.07, 0.001),
+  drop: m("Paddle bottom clearance", 0.24, 0.1, 0.32),
+  cover: dial("Paddle height / remaining space", 0.87, 0.5, 1),
+  action: dial("Paddle swing", 0, -90, 90, 1, "°", "Fittings"),
+  glazed: flag("Transparent leaves"),
+  reader: flag("Ticket readers"),
+  ports: count("End intake slots", 4, 0, 7),
+  rim: m("Top cap height", 0.11, 0.06, 0.15),
+  rubber,
+  display: paint("Reader enamel", 0x13212c),
+  ...finish,
+  ...glazing,
+  ...markings,
+  ...lighting,
+};
+/** Bilateral static swing gate. A leaf may swing toward or away from the
+ * user; no runtime interaction, crowd planning or access decision is implied. */
+class FareGate {
+  /** @param w - One gate. @param p - Aisle, panels, swing and equipment. */
+  readonly draw = (w: Survey, p: Assignment<typeof schema>) => {
+    const h = p.height,
+      x = p.opening / 2,
+      b = p.width,
+      d = p.depth,
+      z = d / 2,
+      a = (p.action * Math.PI) / 180,
+      leaf = x - 0.04,
+      height = (h - p.drop - 0.1) * p.cover,
+      y = p.drop + height / 2;
+    for (const side of [-1, 1]) {
+      const group = side === -1 ? "west" : "east",
+        cx = side * (x + b / 2),
+        pivot = side * (x - 0.031);
+      for (const t of [-1, 1]) w.port(group + "." + String(t), [cx, 0, t * d * 0.31], "bearing");
+      w.piece(`${group}.foot.base`, "rubber", [cx, 0.038, 0], [b * 0.91, 0.076, d * 0.94], {
+        bevel: 0.017,
+      });
+      w.piece(
+        `${group}.housing.body`,
+        "steel",
+        [cx, (h - p.rim + 0.076) / 2, 0],
+        [b, h - p.rim - 0.076, d],
+        { bevel: p.bevel },
+      );
+      w.piece(`${group}.cap.crown`, "alloy", [cx, h - p.rim / 2, 0], [b, p.rim, d], {
+        bevel: p.bevel,
+      });
+      for (const end of [-1, 1]) {
+        const groupEnd = group + (end === 1 ? "Front" : "Back");
+        w.piece(
+          `${groupEnd}.lamp.band`,
+          "lamp",
+          [cx, h - p.rim - 0.074, end * (z + 0.003)],
+          [b * 0.53, 0.038, 0.012],
+          { bevel: 0.004, solid: false },
+        );
+        for (let i = 0; i < p.ports; i++)
+          w.piece(
+            `${groupEnd}.vent.${String(i)}`,
+            "rubber",
+            [cx, 0.16 + 0.031 * i, end * (z + 0.0015)],
+            [b * 0.57, 0.014, 0.005],
+            { last: 0 },
+          );
+        if (p.reader) {
+          const rz = end * d * 0.305;
+          w.piece(
+            `${groupEnd}.reader.pad`,
+            "display",
+            [cx, h + 0.008, rz],
+            [b * 0.75, 0.021, d * 0.24],
+            { bevel: 0.009, solid: false },
+          );
+          const size = Math.min(0.112, b * 0.57, d * 0.15);
+          w.piece(
+            `${groupEnd}.lamp.halo`,
+            "lamp",
+            [cx, h + 0.021, rz],
+            [size, size, 0.006],
+            { bore: 0.78, rotation: up, last: 1 },
+            "sleeve",
+          );
+          w.port(groupEnd + ".reader", [cx, h + 0.024, rz], "touchpoint", up);
+        }
+      }
+      w.piece(
+        `${group}.hinge-pin.shaft`,
+        "alloy",
+        [pivot, y, 0],
+        [0.072, 0.072, height + 0.082],
+        { rotation: up },
+        "pin",
+      );
+      for (const s of [-1, 1])
+        w.piece(
+          `${group}.hinge.${String(s + 1)}`,
+          "rubber",
+          [pivot, y + (s * height) / 2, 0],
+          [0.092, 0.092, 0.058],
+          { rotation: up, last: 1 },
+          "pin",
+        );
+      // Transform each child around the hinge, not the leaf centre. Leaving
+      // 9 mm per edge when closed prevents faces from crossing at the seam.
+      const rotation = turn(1, -side * a),
+        u = pivot - (side * leaf * Math.cos(a)) / 2,
+        v = (-leaf * Math.sin(a)) / 2;
+      w.piece(
+        `${group}.paddle.leaf`,
+        p.glazed ? "glass" : "steel",
+        [u, y, v],
+        [leaf, height, 0.025],
+        { rotation, bevel: 0.008 },
+      );
+      w.piece(
+        `${group}.stripe.band`,
+        "stripe",
+        [u, y + 0.27 * height, v],
+        [leaf, 0.105 * height, 0.027],
+        { rotation, solid: false },
+      );
+      w.piece(
+        `${group}.seal.tip`,
+        "rubber",
+        [pivot - side * leaf * Math.cos(a), y, 2 * v],
+        [0.017, height, 0.032],
+        { rotation, solid: false },
+      );
+      w.port(group + ".pivot", [pivot, y, 0], "axle", up);
+    }
+    w.port("aisle", [0, 0, z], "threshold");
+  };
+}
+export default fixture({
+  id: "fare-gate",
+  name: "Swing fare gate",
+  category: "Passenger",
+  description: "Two reader pedestals with independently framed static paddle geometry.",
+  kg: 162,
+  sheet: new URL("./presets.jpg", import.meta.url).href,
+  schema,
+  draw: new FareGate().draw,
+  presets: [
+    ["Metro pair", "Glass paddles on brushed reader housings.", {}],
+    [
+      "Accessible lane",
+      "Wide aisle with both leaves parked.",
+      { opening: 1.32, depth: 1.48, action: 90, height: 1.09, steel: 0xb9c5d3, lamp: 0x21fc89 },
+    ],
+    [
+      "Depot check",
+      "Painted short paddles without electronics.",
+      {
+        opening: 0.7,
+        glazed: false,
+        cover: 0.54,
+        reader: false,
+        ports: 0,
+        steel: 0x803d26,
+        wear: 0.72,
+        emission: 0,
+        depth: 0.71,
+      },
+    ],
+    [
+      "Exit only",
+      "Taller leaves swung toward the viewer.",
+      {
+        height: 1.28,
+        action: -36,
+        opening: 1.05,
+        cover: 0.96,
+        drop: 0.17,
+        steel: 0x222236,
+        stripe: 0xe54d39,
+        lamp: 0xff532d,
+        ports: 6,
+      },
+    ],
+  ],
+});

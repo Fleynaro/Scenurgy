@@ -50,3 +50,5 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 - [Streetscape](streetscape/README.md): modular roadside fittings, including [fences and gates](streetscape/fence/README.md).
 
 - [public-space](public-space/README.md): editable civic landmarks and park, play and sport objects.
+
+- [transit-fixtures](transit-fixtures/README.md): independent station, passenger, garage and harbor objects.

@@ -1,0 +1,9 @@
+# Transit fixtures
+
+Inherit the [root rules](../../AGENTS.md) and [all asset builder acceptance gates](../AGENTS.md).
+
+- Keep each fixture independently measurable. Do not place it, select its neighbours, compose a facility or declare a passage safe here.
+- Provide English documentation of frames, tolerances, units, geometric decisions and failure boundaries. Update each parameter reference, README and one or two actual generated screenshots with the affected builder.
+- Use individually addressable groups, semantic components, stable part and slot keys, physical stock, optical surfaces and real ports. Check independent ray probes, openings and proxy extents.
+- Preserve three real LODs and finite allocations. Recheck replay, substrate, contacts, held-out cases, bad inputs and camera comparisons locally. Disclose unsupported capabilities and outstanding checks.
+- Model independent controls, not an era/style switch. Presets are editable assignments in the very same schema the SDK accepts.
