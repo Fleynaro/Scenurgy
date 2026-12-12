@@ -111,3 +111,5 @@ The [prompt flow](world-prompt.spec.ts) uses an intercepted model reply, inspect
 The [bus browser check](bus.spec.ts) opens the worker-backed selector, checks the 48-image sheet, removes and restores a section, changes the trailing bend and exports 21 PNGs of the resulting three-section vehicle. Compare the seven angles across all levels with `npm run test:browser -- bus.spec.ts`.
 
 The [rail editor](train.spec.ts) opens the [Modular train gallery](../../asset-packs/vehicles/trains/README.md), loads a rendered preset sheet, checks tank-specific visibility, rebuilds at a different detail and inspects a 64-unit train. Run `npm run build` followed by `npx playwright test tests/browser/train.spec.ts` for both delivery paths.
+
+The [aircraft workbench](aircraft.spec.ts) loads [48 aircraft previews](../../asset-packs/vehicles/aircraft/thumbnails.jpg), switches through the final cell, preserves a dormant tail setting and edits canard incidence and flap deflection. Run `npm run test:browser -- aircraft.spec.ts`. The [comparison sheet](../../asset-packs/vehicles/aircraft/levels.jpg) uses seven angles at each of the three levels.
