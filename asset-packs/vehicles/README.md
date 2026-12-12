@@ -4,6 +4,8 @@
 
 The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Open **Vehicles → Modern car** in the model library to explore the [28 car presets](automobiles/showroom.jpg). The [automobile guide](automobiles/README.md) covers parameters, geometry, LODs and reproduction commands.
 
+Open **Vehicles → Modular truck** for [48 freight presets](trucks/thumbnails.jpg), from a short-wheelbase delivery van to a two-trailer road train. The [truck guide](trucks/README.md) covers body swaps, interior details, wheel and trailer fitting, material slots and [three levels of detail](trucks/levels.jpg).
+
 ## Adding a vehicle family
 
 Create a sibling directory of [automobiles](automobiles/README.md). Keep its builder, parameters, materials, presets, preview images and tests for each level of detail associated with that family. Expose family-specific helpers through their own package subpath, as in `@scenurgy/vehicles-pack/automobiles`.
