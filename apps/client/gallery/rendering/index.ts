@@ -19,7 +19,7 @@ import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
 import { influenced } from "./isolation";
 import { createProps } from "./props";
-import { motionBounds, ensembleAngle } from "./motion-bounds";
+import { motionBounds, ensembleAngle, trackingPoint } from "./motion-bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
@@ -666,8 +666,8 @@ export function createViewer(
           if (!active) throw Error("Expired motion projection.");
           owner.solve(sample);
           props.update(sample.props);
-          const root = sample.positions[0];
-          if (root) travel.set(root[0], 0, root[2]);
+          const root = trackingPoint(sample);
+          travel.set(root[0], 0, root[2]);
 
           wake();
         },

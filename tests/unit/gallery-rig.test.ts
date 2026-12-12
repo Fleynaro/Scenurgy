@@ -6,7 +6,11 @@ import { Scene } from "@babylonjs/core/scene";
 import { subtree, influenced } from "../../apps/client/gallery/rendering/isolation";
 import { project, unproject } from "../../apps/client/gallery/motion/handles";
 import { createProps } from "../../apps/client/gallery/rendering/props";
-import { motionBounds, ensembleAngle } from "../../apps/client/gallery/rendering/motion-bounds";
+import {
+  motionBounds,
+  ensembleAngle,
+  trackingPoint,
+} from "../../apps/client/gallery/rendering/motion-bounds";
 import type { AssetRig, GalleryMesh, MotionFrame } from "@scenurgy/asset-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
@@ -377,6 +381,7 @@ describe("procedural scene projections", () => {
         at: [0, 0, 1],
         rotation: [0, 0, 0, 1],
         actorPose: {
+          positions: [],
           rotations: [
             [0, 0, 0, 1],
             [0, 0, 0, 1],
@@ -459,5 +464,25 @@ describe("procedural scene projections", () => {
       2,
     );
     expect(partner.size[0]).toBeGreaterThan(3);
+    // Opposing actors cross, leaving both original floor marks behind.
+    const crossing: MotionFrame = {
+      ...frame(3, 0),
+      props: [
+        {
+          id: "p",
+          at: [1, 0, 0],
+          rotation: [0, 1, 0, 0],
+          actorPose: {
+            ...frame(4, 0),
+            positions: [
+              [4, 1, 0],
+              [5, 2, 0],
+            ],
+          },
+        },
+      ],
+    };
+    expect(trackingPoint(crossing)).toEqual([0, 1, 0]);
+    expect(motionBounds([crossing], [actor], 2).size[0]).toBeGreaterThan(7);
   });
 });

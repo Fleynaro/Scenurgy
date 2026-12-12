@@ -1,5 +1,31 @@
-import type { MotionFrame, MotionRequest } from "@scenurgy/asset-sdk";
+import {
+  applyPose,
+  type MotionFrame,
+  type MotionVec,
+  type MotionRequest,
+} from "@scenurgy/asset-sdk";
 import type { ModelBounds } from "./bounds";
+
+/** @param frame - Sample, including partner-local joint centres.
+ * @returns Horizontal tracking reference. Moving actors can cross and
+ * continue past each other. Following the centroid keeps their screen
+ * separation symmetric and avoids panning with just the first performer. */
+export function trackingPoint(frame: MotionFrame): MotionVec {
+  const root = frame.positions[0];
+  if (!root) throw Error("Motion has no root.");
+  let x = root[0],
+    z = root[2],
+    count = 1;
+  for (const p of frame.props) {
+    const local = p.actorPose?.positions[0];
+    if (!local) continue;
+    const point = applyPose(local, { position: p.at, rotation: p.rotation });
+    x += point[0];
+    z += point[2];
+    count++;
+  }
+  return count === 1 ? root : [x / count, root[1], z / count];
+}
 
 /** @param frames - Bounded survey of the score including both endpoints.
  * @param props - Preview descriptors, used to include scene partners in the fit.
@@ -14,12 +40,12 @@ export function motionBounds(
 ): ModelBounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (const { positions, props: poses } of frames) {
-    const origin = positions[0];
-    if (!origin) throw Error("Motion has no root.");
+  for (const frame of frames) {
+    const { positions, props: poses } = frame;
+    const origin = trackingPoint(frame);
     /** Project into a frame following horizontal translation only. */
     function include(x: number, y: number, z: number) {
-      const at = [x - (origin?.[0] ?? 0), y, z - (origin?.[2] ?? 0)] as const;
+      const at = [x - origin[0], y, z - origin[2]] as const;
       for (const i of [0, 1, 2] as const) {
         min[i] = Math.min(min[i], at[i]);
         max[i] = Math.max(max[i], at[i]);
@@ -29,9 +55,16 @@ export function motionBounds(
     for (const {
       id,
       at: [x, y, z],
+      rotation,
+      actorPose,
     } of poses) {
       const prop = props?.find((p) => p.id === id);
       if (prop?.shape === "actor") {
+        if (actorPose?.positions.length) {
+          const transform = { position: [x, y, z] as const, rotation };
+          for (const point of actorPose.positions) include(...applyPose(point, transform));
+          continue;
+        }
         include(x - stature * 0.19, y, z - stature * 0.19);
         include(x + stature * 0.19, y + stature, z + stature * 0.19);
       } else if (prop && Math.hypot(x - origin[0], y - origin[1], z - origin[2]) < stature * 0.72) {
@@ -71,8 +104,10 @@ export function ensembleAngle(
   for (const { positions, props: poses } of frames) {
     const root = positions[0];
     if (!root) continue;
-    for (const { id, at } of poses)
-      if (actors.has(id)) {
+    for (const p of poses)
+      if (actors.has(p.id)) {
+        const local = p.actorPose?.positions[0];
+        const at = local ? applyPose(local, { position: p.at, rotation: p.rotation }) : p.at;
         const x = at[0] - root[0],
           z = at[2] - root[2];
         xx += x * x;

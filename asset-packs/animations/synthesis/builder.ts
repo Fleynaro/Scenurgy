@@ -314,6 +314,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
             translations: other.translations,
             face: other.face,
             props: other.props,
+            positions: other.positions,
           },
         };
       });

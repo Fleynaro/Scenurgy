@@ -163,7 +163,7 @@ export interface MotionFrame {
     opacity?: number;
     emission?: number;
     /** A partner owns a separate namespace of local attachments. */
-    actorPose?: Pick<MotionFrame, "rotations" | "translations" | "face" | "props">;
+    actorPose?: Pick<MotionFrame, "rotations" | "translations" | "face" | "props" | "positions">;
   }[];
   targets: readonly { id: string; joint: string; at: MotionVec; contact: boolean; error: number }[];
   support: readonly MotionVec[];
