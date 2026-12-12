@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyPose, composePoses, rotateVector, type MotionVec as V } from "@scenurgy/asset-sdk";
 import {
+  compileGait,
+  footfall,
   euler,
   inverse,
   multiply,
@@ -72,5 +74,43 @@ describe("two-link geometry", () => {
     expect(distance(rotateVector([0, 0, 1], half), [Math.SQRT1_2, 0, Math.SQRT1_2])).toBeLessThan(
       1e-12,
     );
+  });
+});
+
+describe("cadence-integrated gait", () => {
+  it("does not move a planted ankle while turning, accelerating and changing width", () => {
+    const route = compileGait(4, (t) => ({
+      speed: 0.5 + 0.2 * t,
+      cadence: 1.5 + 0.2 * t,
+      heading: 0.35 * t,
+      width: 0.14 + t * 0.02,
+    }));
+    const anchor = footfall(route(0.6), "right", 0.075);
+    for (let i = 0; i < 140; i++) {
+      const sample = footfall(route(0.4 + i / 300), "right", 0.075);
+      expect(sample.contact).toBe(true);
+      expect(sample.turn).toEqual(anchor.turn);
+      expect(distance(sample.position, anchor.position)).toBeLessThan(1e-12);
+    }
+    expect(route(4).phase).toBeCloseTo(7.6, 10);
+    expect(footfall(route(0.6), "right", 0.075)).toEqual(anchor);
+  });
+  it("places stance at consecutive stair centres and permits flight", () => {
+    const stairs = compileGait(3, () => ({
+      speed: 0.6,
+      cadence: 2,
+      stepDepth: 0.3,
+      stepHeight: 0.13,
+    }));
+    for (let i = 0; i <= 6; i++) {
+      const foot = footfall(stairs(i / 2), i % 2 ? "right" : "left", 0.075);
+      expect(foot.position[1]).toBeCloseTo(0.13 * i + 0.075, 10);
+      expect(foot.position[2]).toBeCloseTo(0.3 * i, 10);
+      expect(foot.contact).toBe(true);
+    }
+    const sprint = compileGait(2, () => ({ speed: 2, cadence: 3, stance: 0.35, lift: 0.2 }));
+    expect(footfall(sprint(0.5), "left", 0.07).contact).toBe(false);
+    expect(footfall(sprint(0.5), "right", 0.07).contact).toBe(false);
+    expect(() => compileGait(1, () => ({ cadence: 0 }))).toThrow(RangeError);
   });
 });
