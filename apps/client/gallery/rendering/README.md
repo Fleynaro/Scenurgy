@@ -43,3 +43,11 @@ morphs and costs 12 GPU bytes per affected vertex for rest XYZ or 8 for fibre UV
 Mesh disposal releases it. The CPU thumbnail retains the base pigment. Lower
 character LODs omit this effect. The shader is an approximation of fine surface
 variation and does not simulate subsurface transport or translucent fibres.
+
+## Procedural preview layer
+
+The [viewer](index.ts) accepts a complete score plus a small survey of absolute poses. [Framing](motion-bounds.ts) fits a single box around the joint centres relative to horizontal root travel. The aperture stays fixed while the camera and [shadow frustum](stage.ts) follow the actor over a stationary metric grid. A portrait still tracks the provider's focus joint. Nearby object centres and partner stature contribute to the fit. The survey approximates clothing and nearby object clearance, so long scenery can extend past the edges. Orbit and zoom remain available.
+
+[Props](props.ts) are scene-local kinematic proxies. Box and sphere sizes denote full XYZ extents. The cylinder axis and cup opening point along +Y. The cup handle extends toward −X. Torus normals point along +Z. Actors reuse the built character at its native scale with private morph streams and skeletons. Each actor frame specifies its local pose under a world transform. An absent prop frame hides that proxy immediately. Disposing the layer releases partner rigs, meshes, proxy materials and shadow casters and restores the prior clip. No contacts, support hints or partner poses are authoritative changes.
+
+Run `npx vitest run tests/unit/gallery-rig.test.ts` to reproduce the independent skin, partner pose and framing probes.

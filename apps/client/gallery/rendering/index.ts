@@ -9,7 +9,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GalleryModel, MotionRequest, MotionFrame } from "@scenurgy/asset-sdk";
 import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
@@ -17,6 +17,8 @@ import { ClearFinish } from "./clear-finish";
 import { Microstructure } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
+import { createProps } from "./props";
+import { motionBounds } from "./motion-bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
@@ -41,6 +43,17 @@ export interface ViewOptions {
   /** Light power multiplier with one as the authored value. */ readonly intensity: number;
 }
 
+/** One presentation layer, separate from both the saved Animate controls and World state. */
+export interface MotionLayer {
+  /** @param frame - Absolute pose. Call after every seek including backwards. */
+  show(frame: MotionFrame): void;
+  /** @param draw - Called with the current view-projection after orbit, pan and pose changes.
+   * @returns Detach the overlay without touching the scene. */
+  observe(draw: (scene: Scene) => void): () => void;
+  /** Remove all proxy draws and return the skin to the saved Animate clip. */
+  dispose(): void;
+}
+
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
   /** @param model - Complete worker projection. @param fit - Reset the camera and pose when true.
@@ -52,6 +65,12 @@ export interface Viewer {
   camera(view: CameraView): void;
   /** @param index - Selected draw in the current model, or null to clear. */
   select(index: number | null): void;
+  /** @param request - Admitted score. @param survey - Representative frames for a stable fit.
+   * @param tight - Fill the frame for an unobstructed capture viewport.
+   * @returns A layer bound to the current model until detached or replaced. */
+  motion(request: MotionRequest, survey: readonly MotionFrame[], tight: boolean): MotionLayer;
+  /** @returns The live canvas after a fully shader-ready paint at the current cursor. */
+  draw(): Promise<HTMLCanvasElement>;
   /** @returns PNG of the current painted canvas, including lighting, camera and inspection options. */
   capture(): Promise<Blob>;
   /** Release controls, observers, pending animation, scene and WebGL ownership. */
@@ -178,8 +197,17 @@ export function createViewer(
     camera.orthoRight = half * aspect();
   }
   const anchor = Vector3.Zero();
+  const travel = Vector3.Zero();
+  let layer: { bounds: ModelBounds; tight: boolean; dispose: () => void } | undefined;
   scene.onBeforeAnimationsObservable.add(() => {
-    if (view !== "portrait" || !player) return;
+    if (!player) return;
+    if (view !== "portrait") {
+      if (layer) {
+        camera.target.subtractInPlace(anchor).addInPlace(travel);
+        anchor.copyFrom(travel);
+      }
+      return;
+    }
     // Transport just the centre before Babylon updates its orbit camera. Preserve
     // any pan relative to the preceding frame, as well as the user's orbit and zoom.
     camera.target.subtractInPlace(anchor);
@@ -247,11 +275,12 @@ export function createViewer(
       ? { center: [...detail.at], size: [diameter, diameter, diameter], span: diameter }
       : options.isolate && part !== undefined
         ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
-        : box;
+        : (layer?.bounds ?? box);
     const [alpha, presetBeta] = orientations[next];
     const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
     camera.setTarget(Vector3.FromArray(focus.center));
     if (detail) anchor.copyFrom(camera.target);
+    else anchor.setAll(0);
     camera.alpha = alpha;
     camera.beta = beta;
     camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
@@ -274,6 +303,7 @@ export function createViewer(
         Math.max(0.35, 1 - (2 * reserve) / Math.max(1, canvas.clientHeight)),
       );
     }
+    if (layer?.tight) verticalFraction = 0.92;
     const frameAspect = (aspect() * 0.88) / verticalFraction;
     if (next === "perspective") {
       const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);
@@ -309,6 +339,7 @@ export function createViewer(
   }
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
   function clearModel(): void {
+    layer?.dispose();
     for (const { mesh } of items) {
       stage.shadows.removeShadowCaster(mesh);
       mesh.dispose();
@@ -363,7 +394,11 @@ export function createViewer(
   canvas.addEventListener(
     "pointerup",
     (e) => {
-      if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 4) {
+      if (
+        !layer &&
+        press?.id === e.pointerId &&
+        Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 4
+      ) {
         const rect = canvas.getBoundingClientRect();
         // Compute posed pick geometry only on a click. GPU skinning otherwise leaves
         // Babylon's CPU triangle cache at bind, which can select the wrong limb.
@@ -409,6 +444,36 @@ export function createViewer(
     },
     { signal },
   );
+  /** @returns The same preserved buffer for screenshots and contact sheets. */
+  async function draw(): Promise<HTMLCanvasElement> {
+    if (!alive) throw new Error("Viewer disposed");
+    // isReady includes the shadow pass. Disposal also resolves the listener, so a
+    // closing dialog cannot strand a capture awaiting shader compilation.
+    if (!scene.isReady(true))
+      await new Promise<void>((resolve, reject) => {
+        const disposed = () => {
+          reject(new DOMException("Viewer disposed", "AbortError"));
+        };
+        signal.addEventListener("abort", disposed, { once: true });
+        scene.executeWhenReady(() => {
+          signal.removeEventListener("abort", disposed);
+          resolve();
+        }, true);
+      });
+    signal.throwIfAborted();
+    // The manual painter consumes the pending wake, avoiding duplicate GPU work
+    // while exporting a large sheet on an otherwise idle stage.
+    if (!options.rotate && !player?.playing) {
+      cancelAnimationFrame(frame);
+      frame = last = 0;
+    }
+    engine.beginFrame();
+    scene.render();
+    engine.endFrame();
+    awaitingShaders = false;
+    canvas.dataset.ready = String(items.length > 0);
+    return canvas;
+  }
   stage.light(options.light, options.intensity);
   return {
     setModel(model, fit) {
@@ -514,24 +579,49 @@ export function createViewer(
       present();
       if (options.isolate) frameView(view);
     },
+    motion(request, survey, tight) {
+      const owner = player;
+      if (!owner || !alive) throw Error("A live rig is required.");
+      const bounds = motionBounds(survey, request.props, box.size[1]);
+      const props = createProps(scene, stage.shadows, owner.rig, items, request.props ?? []);
+      layer?.dispose();
+      let active = true;
+      /** A stale React cleanup must never detach the successor layer. */
+      const dispose = () => {
+        if (!active) return;
+        active = false;
+        props.dispose();
+        layer = undefined;
+        owner.set({});
+        stage.frame(box);
+        frameView(view);
+      };
+      layer = { bounds, tight, dispose };
+      travel.setAll(0);
+      frameView(view);
+      return {
+        show(sample) {
+          if (!active) throw Error("Expired motion projection.");
+          owner.solve(sample);
+          props.update(sample.props);
+          const root = sample.positions[0];
+          if (root) travel.set(root[0], 0, root[2]);
+          stage.follow(travel);
+          wake();
+        },
+        observe(draw) {
+          const observer = scene.onAfterRenderObservable.add(draw);
+          wake();
+          return () => {
+            scene.onAfterRenderObservable.remove(observer);
+          };
+        },
+        dispose,
+      };
+    },
+    draw,
     async capture() {
-      if (!alive) throw new Error("Viewer disposed");
-      // isReady includes the shadow pass. Disposal also resolves the listener, so a
-      // closing dialog cannot strand a capture awaiting shader compilation.
-      await new Promise<void>((resolve, reject) => {
-        const disposed = () => {
-          reject(new DOMException("Viewer disposed", "AbortError"));
-        };
-        signal.addEventListener("abort", disposed, { once: true });
-        scene.executeWhenReady(() => {
-          signal.removeEventListener("abort", disposed);
-          resolve();
-        }, true);
-      });
-      signal.throwIfAborted();
-      engine.beginFrame();
-      scene.render();
-      engine.endFrame();
+      await draw();
       return new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((blob) => {
           if (blob) resolve(blob);

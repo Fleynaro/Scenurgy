@@ -135,10 +135,18 @@ export function createStage(scene: Scene) {
     key.shadowMinZ = bounds.span * 0.05;
     key.shadowMaxZ = bounds.span * 7;
     shadows.normalBias = bounds.span * 0.0018;
+    restLight.copyFrom(key.position);
     shadowMap?.resetRefreshCounter();
   }
+  const restLight = Vector3.Zero();
   return {
     shadows,
+    /** @param delta - Horizontal camera travel in metres. Keep the light frustum on
+     * the animated subject without sliding the world-space floor grid under its feet. */
+    follow(delta: Vector3) {
+      key.position.copyFrom(restLight).addInPlace(delta);
+      shadowMap?.resetRefreshCounter();
+    },
     /** @param box - Indexed bounds of the entire current asset in metres. */
     frame(box: ModelBounds): void {
       bounds = box;

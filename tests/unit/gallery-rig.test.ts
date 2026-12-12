@@ -3,7 +3,9 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import type { AssetRig, GalleryMesh } from "@scenurgy/asset-sdk";
+import { createProps } from "../../apps/client/gallery/rendering/props";
+import { motionBounds } from "../../apps/client/gallery/rendering/motion-bounds";
+import type { AssetRig, GalleryMesh, MotionFrame } from "@scenurgy/asset-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
 import type { PreviewPose } from "../../apps/client/gallery/rendering/rig";
@@ -234,17 +236,21 @@ describe("isolated gallery rig", () => {
     expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(4), 0]);
     player.solve(first);
     expect(point(plate.mesh)).toEqual(posed);
-    expect(() => player.solve({ ...first, rotations: [] })).toThrow(RangeError);
-    expect(() =>
+    expect(() => {
+      player.solve({ ...first, rotations: [] });
+    }).toThrow(RangeError);
+    expect(() => {
       player.solve({
         ...first,
         rotations: [
           [0, 0, 0, 1],
           [1, 1, 1, 0],
         ],
-      }),
-    ).toThrow(RangeError);
-    expect(() => player.solve({ ...first, face: { bad: 1 } })).toThrow(RangeError);
+      });
+    }).toThrow(RangeError);
+    expect(() => {
+      player.solve({ ...first, face: { bad: 1 } });
+    }).toThrow(RangeError);
     expect(point(plate.mesh)).toEqual(posed);
     player.set({});
     expect(player.pose).toEqual(previous);
@@ -268,5 +274,97 @@ describe("isolated gallery rig", () => {
       }).toThrow(RangeError);
     expect(player.pose).toEqual(original);
     expect(wake).not.toHaveBeenCalled();
+  });
+});
+
+describe("procedural scene projections", () => {
+  it("keeps partner geometry, motion and shadow leases independent", () => {
+    const { player, scene, plate } = preview();
+    const addShadowCaster = vi.fn(),
+      removeShadowCaster = vi.fn();
+    const original = scene.meshes.length;
+    const props = createProps(
+      scene,
+      { addShadowCaster, removeShadowCaster },
+      player.rig,
+      [plate],
+      (["sphere", "cylinder", "cup", "ring", "box", "actor"] as const).map((shape) => ({
+        id: shape,
+        shape,
+        size: [0.3, 0.4, 0.5],
+        color: "#ca804f",
+        target: { space: "world", at: [0, 0, 0] },
+      })),
+    );
+    expect(scene.skeletons).toHaveLength(2);
+    const partner = scene.getMeshByName("actor/plate");
+    if (!(partner instanceof Mesh)) throw Error("Missing independent partner");
+    expect(partner.geometry).not.toBe(plate.mesh.geometry);
+    props.update([
+      {
+        id: "actor",
+        at: [0, 0, 1],
+        rotation: [0, 0, 0, 1],
+        actorPose: {
+          rotations: [
+            [0, 0, 0, 1],
+            [0, 0, 0, 1],
+          ],
+          translations: [
+            [1, 0, 0],
+            [0, 0, 0],
+          ],
+          face: { bend: 1 },
+        },
+      },
+    ]);
+    expect(point(partner)).toEqual([5, 3, 1]);
+    expect(point(plate.mesh)).toEqual([3, 3, 0]);
+    props.update([{ id: "box", at: [0, 0, 3], rotation: [0, 0, 1, 0] }]);
+    expect(partner.isEnabled()).toBe(false);
+    expect(scene.getMeshByName("box")?.computeWorldMatrix(true).getTranslation().asArray()).toEqual(
+      [0, 0, 3],
+    );
+    props.dispose();
+    expect(scene.skeletons).toHaveLength(1);
+    expect(removeShadowCaster.mock.calls.length).toBe(addShadowCaster.mock.calls.length);
+    expect(scene.meshes).toHaveLength(original);
+  });
+
+  it("tracks horizontal displacement without following a vertical jump or framing distant scenery", () => {
+    const frame = (x: number, y: number): MotionFrame => ({
+      time: 0,
+      rotations: [],
+      translations: [],
+      positions: [
+        [x, 1 + y, 0],
+        [x, 2 + y, 0],
+      ],
+      face: {},
+      targets: [],
+      support: [],
+      center: [0, 0, 0],
+      diagnostics: [],
+      events: [],
+      props: [],
+    });
+    const a = motionBounds([frame(0, 0), frame(9, 0.5)], [], 2);
+    const b = motionBounds([frame(0, 0), frame(0, 0.5)], [], 2);
+    expect(a).toEqual(b);
+    expect(a.size[1]).toBeGreaterThan(1.5);
+    const partner = motionBounds(
+      [{ ...frame(0, 0), props: [{ id: "p", at: [3, 0, 0], rotation: [0, 0, 0, 1] }] }],
+      [
+        {
+          id: "p",
+          shape: "actor",
+          size: [1, 1, 1],
+          color: "#ffffff",
+          target: { space: "world", at: [3, 0, 0] },
+        },
+      ],
+      2,
+    );
+    expect(partner.size[0]).toBeGreaterThan(3);
   });
 });
