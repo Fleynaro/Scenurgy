@@ -1,0 +1,65 @@
+/**
+ * Astronomical builder parameter contracts.
+ * Physical measurements use SI units unless the field suffix says otherwise;
+ * normalized appearance controls are dimensionless and must not alter physics.
+ */
+export type CosmosScalarRange = Readonly<{min:number;max:number;step:number;unit:string}>;
+export const physicalRanges = {
+  planetRadiusM:{min:1_000,max:100_000_000,step:1,unit:"m"},
+  gravityMS2:{min:0.01,max:100,step:0.01,unit:"m/s²"},
+  periodS:{min:60,max:10_000_000_000_000,step:1,unit:"s"},
+  temperatureK:{min:2.7,max:10_000,step:0.1,unit:"K"},
+  stellarMassSolar:{min:0.08,max:150,step:0.001,unit:"M☉"},
+  stellarRadiusSolar:{min:0.01,max:2_000,step:0.001,unit:"R☉"},
+  luminositySolar:{min:0.000001,max:1_000_000_000,step:0.000001,unit:"L☉"}
+} as const satisfies Record<string,CosmosScalarRange>;
+
+export interface PlanetParameters {
+  readonly radiusM:number; readonly gravityMS2:number; readonly rotationPeriodS:number;
+  readonly axialTiltDeg:number; readonly orbitalEccentricity:number;
+  readonly class:"terrestrial"|"ocean"|"desert"|"ice"|"lava"|"gas-giant"|"ice-giant"|"dwarf"|"rogue";
+  readonly atmosphere:"none"|"trace"|"thin"|"earthlike"|"dense"|"supercritical";
+  readonly atmospherePressureBar:number; readonly atmosphereScaleHeightM:number;
+  readonly cloudCoverage:number; readonly cloudAltitude:number; readonly cloudOpacity:number;
+  readonly oceanCoverage:"dry"|"polar-seas"|"archipelagos"|"continents"|"global-ocean";
+  readonly oceanLevel:number; readonly oceanDepth:number; readonly iceCoverage:number;
+  readonly tectonics:"inactive"|"stagnant-lid"|"episodic"|"mobile-lid";
+  readonly continentality:number; readonly mountainAmplitude:number; readonly mountainFrequency:number;
+  readonly craterDensity:number; readonly craterAge:number; readonly volcanism:number; readonly canyonDensity:number;
+  readonly roughness:number; readonly biomeDiversity:number; readonly vegetationCoverage:number;
+  readonly auroraIntensity:number; readonly ringPresence:number; readonly ringInnerRadius:number;
+  readonly ringOuterRadius:number; readonly ringThickness:number; readonly ringOpacity:number; readonly ringBanding:number;
+  readonly moonCount:number; readonly seed:number;
+}
+export interface AsteroidParameters {
+  readonly radiusM:number; readonly elongationX:number; readonly elongationY:number; readonly elongationZ:number;
+  readonly irregularity:number; readonly craterDensity:number; readonly craterDepth:number; readonly ridgeStrength:number;
+  readonly regolithDepth:number; readonly metallicity:number; readonly iceFraction:number; readonly porosity:number;
+  readonly albedo:number; readonly rotationPeriodS:number; readonly tumble:number; readonly seed:number;
+}
+export interface StarParameters {
+  readonly spectralClass:"O"|"B"|"A"|"F"|"G"|"K"|"M"|"L"|"T"|"Y";
+  readonly massSolar:number; readonly radiusSolar:number; readonly luminositySolar:number; readonly effectiveTemperatureK:number;
+  readonly ageGyr:number; readonly metallicity:number; readonly rotationPeriodS:number;
+  readonly spotCoverage:number; readonly flareActivity:number; readonly prominenceDensity:number;
+  readonly coronaExtent:number; readonly coronaBrightness:number; readonly granulationScale:number;
+  readonly magneticComplexity:number; readonly seed:number;
+}
+export interface GalaxyParameters {
+  readonly morphology:"spiral"|"barred-spiral"|"elliptical"|"lenticular"|"irregular"|"ring"|"dwarf";
+  readonly radiusLy:number; readonly thicknessLy:number; readonly stellarPopulation:number;
+  readonly armCount:number; readonly armTightness:number; readonly armWidth:number; readonly barLength:number;
+  readonly bulgeScale:number; readonly haloExtent:number; readonly dustLaneDensity:number; readonly nebulaDensity:number;
+  readonly starClusterDensity:number; readonly globularClusterCount:number; readonly asymmetry:number;
+  readonly inclinationDeg:number; readonly seed:number;
+}
+/** Reject malformed input at admission; silent clamping would conceal impossible requests. */
+export function assertCosmosRange(name:string,value:number,min:number,max:number):number {
+  if(!Number.isFinite(value)||value<min||value>max) throw new RangeError("Invalid cosmos parameter: "+name);
+  return value;
+}
+/** Bound allocation-driving counts before typed arrays or geometry are allocated. */
+export function assertCosmosCount(name:string,value:number,min:number,max:number):number {
+  if(!Number.isSafeInteger(value)||value<min||value>max) throw new RangeError("Invalid cosmos count: "+name);
+  return value;
+}
