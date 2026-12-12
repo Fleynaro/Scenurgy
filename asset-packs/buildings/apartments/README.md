@@ -23,3 +23,5 @@ Run `npx vitest run tests/unit/apartment-parameters.test.ts` to check the [admis
 [Extensions](annex.ts) place a studio, winter garden or arcaded walk on the west flank. When a curved wall or a side entrance would break that connection, an independent fourth wall closes the extension across an access lane. The [entry probes](../../../tests/unit/apartment-annex.test.ts) check both configurations.
 
 [Roofs](crown.ts) join offset rings on the displaced top profile. The auto rule selects one structural profile while the weights independently influence eaves, rise, tiers, exposed ridge, collector banks and lantern. The [roof tests](../../../tests/unit/apartment-crown.test.ts) exercise rotated and curved tops.
+
+[Survey](survey.ts) builds the selected level in section-local metres, then rotates the entire schedule into site space. The same rigid transform applies to directed sheets, normals, semantic datums, oriented solids and access ports. Adjacent sections blank the overlapping facade interval. [Variation](variation.ts) derives independent feature noise from the scoped seed.
