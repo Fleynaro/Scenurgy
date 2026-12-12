@@ -141,6 +141,15 @@ export function createStage(scene: Scene) {
   const restLight = Vector3.Zero();
   return {
     shadows,
+    /** @param box - The survey in horizontal root-relative metres. Include all
+     * participants, otherwise a caster cut by a shadow-map edge becomes a long
+     * stripe on the floor when the GPU clamps taps outside the map. */
+    motion(box: ModelBounds) {
+      bounds = box;
+      shadows.frustumEdgeFalloff = 0.1;
+      if (shadowMap) shadowMap.refreshRate = 1;
+      positionLight();
+    },
     /** @param delta - Horizontal camera travel in metres. Keep the light frustum on
      * the animated subject without sliding the world-space floor grid under its feet. */
     follow(delta: Vector3) {
@@ -149,6 +158,8 @@ export function createStage(scene: Scene) {
     },
     /** @param box - Indexed bounds of the entire current asset in metres. */
     frame(box: ModelBounds): void {
+      shadows.frustumEdgeFalloff = 0;
+      if (shadowMap) shadowMap.refreshRate = 0;
       bounds = box;
       const bottom = box.center[1] - box.size[1] / 2 - box.span * 0.001;
       ground.position.set(box.center[0], bottom, box.center[2]);

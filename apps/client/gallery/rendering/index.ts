@@ -18,7 +18,7 @@ import { Microstructure } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
 import { createProps } from "./props";
-import { motionBounds } from "./motion-bounds";
+import { motionBounds, ensembleAngle } from "./motion-bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
@@ -198,7 +198,9 @@ export function createViewer(
   }
   const anchor = Vector3.Zero();
   const travel = Vector3.Zero();
-  let layer: { bounds: ModelBounds; tight: boolean; dispose: () => void } | undefined;
+  let layer:
+    | { bounds: ModelBounds; angle: number; tight: boolean; dispose: () => void }
+    | undefined;
   scene.onBeforeAnimationsObservable.add(() => {
     if (!player) return;
     if (view !== "portrait") {
@@ -217,6 +219,7 @@ export function createViewer(
 
   scene.onBeforeRenderObservable.add(() => {
     ortho();
+    if (layer) stage.follow(travel);
     stage.visibility(camera.position.y, options.grid);
   });
 
@@ -276,7 +279,8 @@ export function createViewer(
       : options.isolate && part !== undefined
         ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
         : (layer?.bounds ?? box);
-    const [alpha, presetBeta] = orientations[next];
+    const [azimuth, presetBeta] = orientations[next];
+    const alpha = layer && next === "perspective" ? layer.angle : azimuth;
     const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
     camera.setTarget(Vector3.FromArray(focus.center));
     if (detail) anchor.copyFrom(camera.target);
@@ -303,7 +307,13 @@ export function createViewer(
         Math.max(0.35, 1 - (2 * reserve) / Math.max(1, canvas.clientHeight)),
       );
     }
-    if (layer?.tight) verticalFraction = 0.92;
+    if (layer) {
+      // Motion bounds already include soft-tissue and joint margins. The overview
+      // toolbar occupies the edge while the actor stays near the horizontal centre.
+      verticalFraction = layer.tight
+        ? 0.92
+        : Math.min(0.81, Math.max(0.52, 1 - 105 / Math.max(1, canvas.clientHeight)));
+    }
     const frameAspect = (aspect() * 0.88) / verticalFraction;
     if (next === "perspective") {
       const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);
@@ -596,7 +606,13 @@ export function createViewer(
         stage.frame(box);
         frameView(view);
       };
-      layer = { bounds, tight, dispose };
+      layer = {
+        bounds,
+        tight,
+        dispose,
+        angle: ensembleAngle(survey, request.props, reviewAzimuth),
+      };
+      stage.motion(bounds);
       travel.setAll(0);
       frameView(view);
       return {
@@ -606,7 +622,7 @@ export function createViewer(
           props.update(sample.props);
           const root = sample.positions[0];
           if (root) travel.set(root[0], 0, root[2]);
-          stage.follow(travel);
+
           wake();
         },
         observe(draw) {

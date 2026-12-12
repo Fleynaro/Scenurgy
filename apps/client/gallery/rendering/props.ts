@@ -10,6 +10,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetRig, GalleryMesh, MotionFrame, MotionProp } from "@scenurgy/asset-sdk";
+import { Microstructure } from "./microstructure";
 import { RigPlayer } from "./rig";
 
 /**
@@ -109,6 +110,21 @@ export function createProps(
               false,
               source.flow ? 2 : 3,
             );
+          if (source.participantTint) {
+            const key = prop.color + "/" + source.material;
+            let tint = finishes.get(key);
+            if (!tint) {
+              tint = new PBRMaterial(key, scene);
+              tint.albedoColor = Color3.FromHexString(prop.color).toLinearSpace();
+              tint.roughness = source.roughness ?? 0.7;
+              tint.metallic = source.metallic ?? 0;
+              tint.backFaceCulling = false;
+              tint.twoSidedLighting = true;
+              if (source.detail?.strength) new Microstructure(tint, source.detail);
+              finishes.set(key, tint);
+            }
+            child.material = tint;
+          }
           child.setEnabled(true);
           if (source.skin?.morphs.length) {
             child.setVerticesData("position", source.positions, true);

@@ -4,7 +4,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { createProps } from "../../apps/client/gallery/rendering/props";
-import { motionBounds } from "../../apps/client/gallery/rendering/motion-bounds";
+import { motionBounds, ensembleAngle } from "../../apps/client/gallery/rendering/motion-bounds";
 import type { AssetRig, GalleryMesh, MotionFrame } from "@scenurgy/asset-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
@@ -287,7 +287,7 @@ describe("procedural scene projections", () => {
       scene,
       { addShadowCaster, removeShadowCaster },
       player.rig,
-      [plate],
+      [{ ...plate, source: { ...plate.source, participantTint: true } }],
       (["sphere", "cylinder", "cup", "ring", "box", "actor"] as const).map((shape) => ({
         id: shape,
         shape,
@@ -300,6 +300,7 @@ describe("procedural scene projections", () => {
     const partner = scene.getMeshByName("actor/plate");
     if (!(partner instanceof Mesh)) throw Error("Missing independent partner");
     expect(partner.geometry).not.toBe(plate.mesh.geometry);
+    expect(partner.material).not.toBe(plate.mesh.material);
     props.update([
       {
         id: "actor",
@@ -352,6 +353,18 @@ describe("procedural scene projections", () => {
     const b = motionBounds([frame(0, 0), frame(0, 0.5)], [], 2);
     expect(a).toEqual(b);
     expect(a.size[1]).toBeGreaterThan(1.5);
+    const actor = {
+      id: "p",
+      shape: "actor",
+      size: [1, 1, 1],
+      color: "#fff",
+      target: { space: "world", at: [0, 0, 0] },
+    } as const;
+    const survey = [
+      { ...frame(0, 0), props: [{ id: "p", at: [1, 0, 1], rotation: [0, 0, 0, 1] }] },
+    ] as const;
+    expect(ensembleAngle(survey, [actor], 0.5)).toBeCloseTo((3 * Math.PI) / 4);
+    expect(ensembleAngle(survey, [{ ...actor, shape: "box" }], 0.5)).toBe(0.5);
     const partner = motionBounds(
       [{ ...frame(0, 0), props: [{ id: "p", at: [3, 0, 0], rotation: [0, 0, 0, 1] }] }],
       [

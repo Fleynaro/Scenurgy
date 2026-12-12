@@ -51,3 +51,35 @@ export function motionBounds(
   }
   return { center, size, span: Math.max(...size) };
 }
+
+/** @param frames - Camera survey. @param props - Distinguish actors from scenery.
+ * @param preferred - Default azimuth from +X toward +Z.
+ * @returns For interacting performers, maximize projected separation over the
+ * survey. Minimize sum of squared depth offsets, the quadratic form of the
+ * horizontal second moment. Choose the equivalent direction looking from +Z.
+ * An isotropic group or a solo performer keeps the ordinary review angle. */
+export function ensembleAngle(
+  frames: readonly MotionFrame[],
+  props: MotionRequest["props"],
+  preferred: number,
+) {
+  const actors = new Set(props?.filter((p) => p.shape === "actor").map((p) => p.id));
+  if (!actors.size) return preferred;
+  let xx = 0,
+    zz = 0,
+    xz = 0;
+  for (const { positions, props: poses } of frames) {
+    const root = positions[0];
+    if (!root) continue;
+    for (const { id, at } of poses)
+      if (actors.has(id)) {
+        const x = at[0] - root[0],
+          z = at[2] - root[2];
+        xx += x * x;
+        zz += z * z;
+        xz += x * z;
+      }
+  }
+  if (Math.hypot(xx - zz, 2 * xz) < 1e-6) return preferred;
+  return 0.5 * Math.atan2(2 * xz, xx - zz) + Math.PI / 2;
+}

@@ -84,6 +84,8 @@ export interface GalleryDetail {
 }
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh {
+  /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
+  readonly participantTint?: boolean;
   /** Optional bind weights and local deformation streams. */ readonly skin?: AssetSkin;
   /** Inspector group. A shared draw uses the nearest common ancestor or the batch ID across roots. */
   readonly part: string;
