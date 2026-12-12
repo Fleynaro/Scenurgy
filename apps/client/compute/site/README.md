@@ -162,3 +162,27 @@ changes one tag without touching the buffers, exercises a real continuation
 and verifies a separate cold far issue. It does not exercise a live LOD switch.
 The [ledger probes](../../../../tests/unit/site-attribution.test.ts) cover
 empty stock, overspend, coalescing, missing ranges and stale reads.
+
+## Opaque queries for enrolled stock
+
+An enrolled [fabrication](../../../../asset-packs/settlement/builders/site/fabrication.ts)
+supplies its own SDK slot inventory during the selected terminal survey. The
+[truck supplier](../../../../asset-packs/vehicles/trucks/construction.ts)
+and the ordinary Site lorry share one slot constructor. Reflective plates
+and a windscreen can occupy the same Glass draw without sharing an optical
+response. Slot IDs are opaque; support pads and other non-SDK ranges keep
+their existing rules.
+
+[Host-only optical bindings](../../../../asset-packs/settlement/builders/site/optics.ts)
+share the ordinal metadata allowance. Only a completed zero-copy join
+enrolls the original index streams; no wire field, shader, shadow, or
+collision proxy changes. Consumers can copy range records, but a new
+index stream needs its own proof. A renderer-only retessellation must
+resolve the original provider batch before querying it. An independent
+unissued survey retains its legacy behavior. A nearest-opaque query does
+not simulate transmission through multiple layers.
+
+The [paired rays](../../../../tests/integration/assets/site-optics.ts)
+exercise both host surface inspection and Babylon NullEngine resident
+selection, compare full rigid inputs byte for byte and control for the
+unrelated building and terrain. They do not compare rendered pixels.

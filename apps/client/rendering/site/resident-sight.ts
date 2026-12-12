@@ -4,7 +4,7 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import {
-  siteSurfaceBehavior,
+  siteRangeBehavior,
   type SiteBatch,
   type SitePoint,
   type SitePartRange,
@@ -50,7 +50,7 @@ export function inspectResident(
       );
     };
     for (const p of page.parts) {
-      if (hidden?.(p) || !siteSurfaceBehavior(page.material, p.part).opaque) continue;
+      if (hidden?.(p) || !siteRangeBehavior(page, p).opaque) continue;
       for (let i = p.firstFace * 3, end = (p.firstFace + p.faceCount) * 3; i < end; i += 3) {
         point(i, a);
         point(i + 1, b);

@@ -10,7 +10,7 @@ import type {
 import { parseLocalId } from "@scenurgy/contracts";
 import { place } from "./layout";
 import { slot } from "./mesh";
-import type { Truck, V } from "./mesh";
+import type { Part, Truck, V } from "./mesh";
 import { key } from "./parameters";
 import { finishID, substance, transmission } from "./materials";
 import { jointY } from "./joints";
@@ -30,6 +30,26 @@ function pose(at: V, parent: V, k: number, yaw = 0): LocalPose {
   };
 }
 const zero: V = [0, 0, 0];
+/** Resolve the same authoritative optical policy for the SDK and for an
+ * already assembled Site survey. Part/finish IDs remain opaque outside the
+ * producer; a mirror has a glass substrate but is not a windscreen.
+ * @param t - Owning assembly. @param part - Authored part, before drawing.
+ * @returns The exact original slot inventory in first-paint order. */
+export function* truckSlots(t: Truck, part: Part): Iterable<SurfaceSlot> {
+  const id = local(t.d.id + "." + part.id);
+  for (const paint of new Set(part.paints.map((v) => t.finish(v)))) {
+    yield {
+      id: slot(id, paint),
+      part: id,
+      substance: key(substance[paint]),
+      appearance: finishID(paint),
+      optical:
+        paint === "glass"
+          ? { kind: "transmissive", transmittance: transmission(t.p) }
+          : { kind: "opaque" },
+    };
+  }
+}
 /** @param units - Fully resolved fabrication plans, with no vertex buffers.
  * @returns Stable part frames, surface bindings, ports and kinematic proxy.
  * Only roots carry yaw. The primary root is at the road origin, so absolute
@@ -100,18 +120,7 @@ export function construction(units: readonly Truck[]): AssetConstruction {
         pose: pose(part.at, dot < 0 ? zero : datum(parent), k),
       });
       for (const [i, list] of levels.entries()) if (part.last >= i) list.push(id);
-      for (const paint of new Set(part.paints.map((v) => t.finish(v)))) {
-        slots.push({
-          id: slot(id, paint),
-          part: id,
-          substance: key(substance[paint]),
-          appearance: finishID(paint),
-          optical:
-            paint === "glass"
-              ? { kind: "transmissive", transmittance: transmission(p) }
-              : { kind: "opaque" },
-        });
-      }
+      for (const surface of truckSlots(t, part)) slots.push(surface);
       if (part.type === "Tyre") {
         colliders.push({
           id: name(part.id + ".sphere"),

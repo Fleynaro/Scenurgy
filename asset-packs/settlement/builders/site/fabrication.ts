@@ -1,5 +1,6 @@
 import { paveFrontage, verifyFrontage, type SiteFrontage } from "./frontage";
-import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import type { GeometryBatch, OpticalSurface, SurfaceSlot } from "@scenurgy/asset-sdk";
+import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import type { SiteProviderPack } from "../../specialists/site/installation";
 import type { SiteItem, SiteStyle } from "../../site/model";
@@ -12,6 +13,8 @@ import type { SiteGeometry, SiteMaterial, SitePoint, Stock } from "./stream";
 export interface SiteFabrication {
   /** Native batches at exactly one resident LOD. */
   readonly geometry: readonly GeometryBatch[];
+  /** Exact native slot declarations for a participating offer. Never serialized. */
+  readonly slots?: () => Iterable<SurfaceSlot>;
   /** Physical finish by local batch ID. Optical glass must stay distinct from solids. */
   readonly substances: Readonly<Record<string, string>>;
   /** Exact ordered swatches from the supplying package, keyed by its appearance IDs. */
@@ -27,6 +30,8 @@ export interface SiteFabrication {
 export interface SiteAssetOffer {
   /** Pack-local stable concrete type suffix. */
   readonly name: string;
+  /** Opt into independent terminal slot measurement, with a pinned substrate vocabulary. */
+  readonly slotNamespace?: string;
   /** Public short form for editor, inspector and Director discovery. */
   readonly label: string;
   /** Fully qualified capabilities that may also be requested as unary uses. */
@@ -109,11 +114,59 @@ function point(stream: Float32Array, index: number): SitePoint {
   return [x, y, z];
 }
 
+/** @param kind - The last admissible tag, checked at runtime too. The SDK's
+ * static union does not validate a JavaScript supplier's returned value. */
+function requireOpaque(kind: unknown) {
+  if (kind !== "opaque") throw Error("Unknown native optical policy");
+}
+
+/** @param result - Native inventory from the exact assembly, not from the worker.
+ * @param namespace - This offer's declared substrate vocabulary.
+ * @returns A transient lookup for one survey; no LOD or buffer escapes it. */
+function nativeSlots(result: SiteFabrication, namespace: string) {
+  if (!result.slots) throw Error("Missing native slot inventory");
+  const table = new Map<string, SurfaceSlot>();
+  for (const surface of result.slots()) {
+    // Same upper bound as a complete SDK construction, even if a broken
+    // provider streams unused slots forever.
+    if (table.size >= 8192 || table.has(surface.id)) throw Error("Invalid native slot inventory");
+    parseLocalId(surface.id, "/site/slot");
+    parseLocalId(surface.part, "/site/part");
+    parseSymbol(surface.appearance, "/site/appearance");
+    parseSymbol(surface.substance, "/site/substance");
+    const policy = surface.optical;
+    if (policy.kind === "transmissive") {
+      const t = policy.transmittance;
+      if (!Number.isFinite(t) || t < 0 || t > 1) throw Error("Invalid optical transmission");
+    } else if (policy.kind === "ignored") parseSymbol(policy.reason, "/site/reason");
+    else requireOpaque(policy.kind);
+    table.set(surface.id, surface);
+  }
+  return (slot: string, id: string, substance: string): OpticalSurface => {
+    const surface = table.get(slot);
+    if (
+      !surface ||
+      surface.appearance !== result.finishPrefix + id ||
+      surface.substance !== namespace + ":" + substance
+    )
+      throw Error("Unverified native slot");
+    return surface.optical;
+  };
+}
+
 /** @param frame - Orientation, owner, measured envelope and bounded mesh stream.
+ * @param slotNamespace - Independently enrolled slot provider, if any.
  * @param result - Native SDK batches, already in metres at their physical datum.
  * Each triangle is charged to the existing site budget, including when paginating.
  * No vertex or feature can silently migrate to another owner, slot or material. */
-export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
+export function projectSiteAsset(
+  frame: Stock,
+  result: SiteFabrication,
+  slotNamespace?: string,
+): void {
+  if (!!slotNamespace !== !!result.slots) throw Error("Incomplete native slot enrollment");
+  const resolve =
+    frame.mesh.observeSlots && slotNamespace ? nativeSlots(result, slotNamespace) : undefined;
   const origin = result.offset ? frame.child(result.offset) : frame;
   for (const batch of result.geometry) {
     const { id, positions, normals, indices, surfaces } = batch;
@@ -156,6 +209,7 @@ export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
         end > indices.length
       )
         throw Error("Broken native slot partition");
+      const optical = resolve?.(slot, id, substance);
       while (cursor < end) {
         const a = vertex(cursor),
           b = vertex(cursor + 1),
@@ -171,6 +225,9 @@ export function projectSiteAsset(frame: Stock, result: SiteFabrication): void {
             origin.point(point(positions, c)),
           ],
           [normal(a), normal(b), normal(c)],
+          undefined,
+          undefined,
+          optical,
         );
         cursor += 3;
       }
@@ -236,7 +293,7 @@ export function siteAssetPack(
         if (access)
           paveFrontage(frame, native, offer.frontage, depth / item.depth, depth, offer.support);
         else offer.support?.(frame);
-        projectSiteAsset(frame, native);
+        projectSiteAsset(frame, native, offer.slotNamespace);
       },
       verify(item, mesh) {
         const { min, max } = mesh.bounds;

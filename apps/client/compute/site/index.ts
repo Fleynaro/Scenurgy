@@ -244,8 +244,9 @@ export async function materializeSite(
   const rows = plan.size > 32 ? 8 : plan.size;
   for (let begin = 0; begin < plan.size; begin += rows)
     await build(begin, Math.min(plan.size, begin + rows));
-  reader?.finish();
-  return join(strips, detail, plan);
+  const joined = join(strips, detail, plan);
+  reader?.finish(joined);
+  return joined;
 }
 
 /** Open an immutable source channel. The initial block sends everything; later blocks

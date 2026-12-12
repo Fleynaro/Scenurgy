@@ -3,6 +3,7 @@ import type { SiteDetail } from "../../builders/site/stream";
 import type { StockObservation } from "../../builders/site/stock";
 import { hasFrontage } from "../../builders/site/frontage";
 import { siteOrdinals, type Delivered } from "../../builders/site/attribution";
+import { siteOptics } from "../../builders/site/optics";
 import { owner } from "./planning";
 import type { CheckedSite } from "./history";
 
@@ -24,7 +25,8 @@ export interface SiteReadback {
   ) => {
     readonly check: () => void;
     readonly accept: (firstSurface: number, chunk: Delivered) => void;
-    readonly finish: () => void;
+    /** Finalize the exact zero-copy join. Returns logical metadata bytes, not heap usage. */
+    readonly finish: (joined: Delivered) => number;
   };
 }
 
@@ -61,6 +63,7 @@ export function collectReadback(
   });
   const issued = new Map(placed.map((row) => [row.id, row]));
   const ledger = siteOrdinals(source, maxBytes);
+  const optics = siteOptics(maxBytes);
   let failure: Error | undefined;
   function check() {
     signal.throwIfAborted();
@@ -76,7 +79,7 @@ export function collectReadback(
     const binding = issued.get(p.id);
     if (!binding) throw Error("Missing measured owner");
     const access = hasFrontage(p, plan);
-    return (part, points, level, material, approachOnly) => {
+    const record: StockObservation = (part, points, level, material, approachOnly, optical) => {
       if (level !== detail || (approachOnly && !access)) return;
       try {
         ledger.record(binding, level, material, {
@@ -84,6 +87,7 @@ export function collectReadback(
           part,
           faceCount: points.length - 2,
         });
+        if (optical) optics.observe(binding.id, material, part, points.length - 2, optical);
       } catch (error) {
         // Keep the reason even if a failing supplier is classified by verifySite.
         failure =
@@ -91,11 +95,13 @@ export function collectReadback(
         throw error;
       }
     };
+    return Object.assign(record, { slotDetail: detail });
   }
 
   function seal(): SiteReadback {
     check();
     const cursor = ledger.seal();
+    const labels = optics.seal(cursor.bytes);
     let used = false;
     return Object.freeze({
       open(
@@ -121,10 +127,20 @@ export function collectReadback(
           accept(firstSurface: number, chunk: Delivered) {
             check();
             cursor.accept(source, firstSurface, chunk);
+            try {
+              labels.accept(chunk);
+            } catch (error) {
+              // The ordinal cursor may already have consumed this strip.
+              // A failed optical charge must retire the entire issue too.
+              failure =
+                error instanceof Error ? error : new Error("Site optics failed", { cause: error });
+              throw error;
+            }
           },
-          finish() {
+          finish(joined: Delivered) {
             check();
             cursor.finish(source);
+            return labels.finish(joined);
           },
         };
       },

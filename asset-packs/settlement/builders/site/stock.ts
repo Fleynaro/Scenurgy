@@ -1,3 +1,4 @@
+import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
 import type { SiteParcel } from "../../site/parcel";
@@ -22,13 +23,14 @@ import {
   type SiteGeometry,
 } from "./stream";
 
-export type StockObservation = (
+export type StockObservation = ((
   part: string,
   points: readonly SitePoint[],
   detail: "near" | "far",
   material: SiteMaterial,
   approachOnly?: true,
-) => void;
+  optical?: OpticalSurface,
+) => void) & { readonly slotDetail?: "near" | "far" };
 
 type Shape = (
   s: Stock,
@@ -239,7 +241,8 @@ export function stockExtents(
     const frame = new Stock(
       {
         detail,
-        face(owner, part, material, tint, points, normals, colors, approachOnly) {
+        observeSlots: inspect?.slotDetail === detail,
+        face(owner, part, material, tint, points, normals, colors, approachOnly, optical) {
           try {
             spend?.();
           } catch (error) {
@@ -252,7 +255,7 @@ export function stockExtents(
             measured.valid = false;
             return;
           }
-          inspect?.(part, points, detail, material, approachOnly);
+          inspect?.(part, points, detail, material, approachOnly, optical);
           for (const point of points) extent.add(point);
           mesh?.face(owner, part, material, tint, points, normals, colors);
         },

@@ -115,6 +115,7 @@ async function cold(sketch: SiteSketch) {
     if (!readback) throw Error("Missing recorded ordinal proof");
     return {
       plan,
+      open: () => readback.open(request, plan, root.catalog, detail, lifetime),
       run(pool: ComputePool, t: Telemetry) {
         const span = t.start("test.site.transfer");
         return materializeSite(
@@ -263,6 +264,54 @@ it("retires a writer after the worker transferred ownership and before its pendi
     release();
     await expect(pending).rejects.toThrow("Retired site readback");
     expect(journal.head().revision).toBe(1);
+  } finally {
+    client.pool.dispose();
+  }
+}, 20000);
+
+it("keeps a mirror opaque beside a transmissive windscreen in the same joined Glass draw", async () => {
+  const { inspectOptics } = await import("./site-optics");
+  const { issue } = await cold(survey);
+  const t = new Telemetry("test.site.optics", false);
+  const client = transport(t);
+  try {
+    const page = await issue("near");
+    const joined = await page.run(client.pool, t);
+    expect(client.detached()).toBe(true);
+    const bound = await inspectOptics(joined, page.plan);
+
+    // Replay fresh credentials over the same real, already decoded complete
+    // strip. No sidecar crosses structuredClone or an incomplete join.
+    const trial = async (limit?: number) => {
+      const copy = structuredClone(joined);
+      const receiver = (await issue("near", undefined, limit)).open();
+      expect(bound(copy)).toBe(false);
+      return { copy, receiver };
+    };
+    const wrong = await trial();
+    wrong.receiver.accept(0, wrong.copy);
+    expect(() => wrong.receiver.finish(structuredClone(wrong.copy))).toThrow(
+      "Wrong site optical join",
+    );
+    expect(bound(wrong.copy)).toBe(false);
+
+    const measured = await trial();
+    measured.receiver.accept(0, measured.copy);
+    expect(bound(measured.copy)).toBe(false);
+    const bytes = measured.receiver.finish(measured.copy);
+    expect(bound(measured.copy)).toBe(true);
+
+    const exact = await trial(bytes);
+    exact.receiver.accept(0, exact.copy);
+    expect(exact.receiver.finish(exact.copy)).toBe(bytes);
+    expect(bound(exact.copy)).toBe(true);
+    const short = await trial(bytes - 1);
+    expect(() => {
+      short.receiver.accept(0, short.copy);
+    }).toThrow("Site optical budget");
+    expect(() => short.receiver.finish(short.copy)).toThrow("Site optical budget");
+    expect(bound(short.copy)).toBe(false);
+    expect(bound(joined)).toBe(true);
   } finally {
     client.pool.dispose();
   }

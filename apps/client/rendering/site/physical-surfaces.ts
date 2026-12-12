@@ -1,6 +1,6 @@
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { siteSurfaceBehavior } from "@scenurgy/settlement-pack";
+import { siteRangeBehavior } from "@scenurgy/settlement-pack";
 import type {
   SiteBatch,
   SiteGeometry,
@@ -96,7 +96,7 @@ export async function readSiteSurfaces(
         return;
       end = part.firstFace + part.faceCount;
       if (end > batch.indices.length / 3) return;
-      const behavior = siteSurfaceBehavior(batch.material, part.part);
+      const behavior = siteRangeBehavior(batch, part);
       if (!behavior.solid && !behavior.opaque) continue;
       const min = new Vector3(Infinity, Infinity, Infinity),
         max = new Vector3(-Infinity, -Infinity, -Infinity);

@@ -1,3 +1,4 @@
+import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import { itemKey } from "../../site/lattice";
 /** World metres, in right-handed X/Y-up/Z space. */
 export type SitePoint = readonly [number, number, number];
@@ -238,9 +239,12 @@ export class Stock {
   readonly sin: number;
   constructor(
     readonly mesh: Pick<SiteMesh, "detail"> & {
-      // Only the survey observer consumes this last marker. It is never
-      // encoded into a draw, transmitted to the host, or accepted as proof.
-      face(...args: [...Parameters<SiteMesh["face"]>, approachOnly?: true]): void;
+      // Only the independent survey observer consumes these declarations.
+      // Neither is transmitted by the worker or changes the draw stream.
+      readonly observeSlots?: boolean;
+      face(
+        ...args: [...Parameters<SiteMesh["face"]>, approachOnly?: true, optical?: OpticalSurface]
+      ): void;
     },
     readonly owner: string | null,
     readonly origin: SitePoint,

@@ -143,6 +143,7 @@ export { siteIssue, siteOwnerLimit } from "./site/lattice";
 export { siteOrdinals } from "./builders/site/attribution";
 export type { Delivered as OrdinalDelivery, OrdinalSource } from "./builders/site/attribution";
 export type { SiteReadback } from "./specialists/site/readback";
+export { siteRangeBehavior } from "./builders/site/optics";
 export { buildSiteGeometry, sitePartAtFace, siteSurfaceBehavior } from "./builders/site/index";
 export type {
   SiteGeometry,

@@ -15,6 +15,7 @@ import { parameters as busParameters } from "./buses/parameters";
 import { Pen as BusPen } from "./buses/mesh";
 import * as busFinish from "./buses/materials";
 import { assembly as truck } from "./trucks/builder";
+import { truckSlots } from "./trucks/construction";
 import { parameters as truckParameters } from "./trucks/parameters";
 import { Pen as TruckPen } from "./trucks/mesh";
 import * as truckFinish from "./trucks/materials";
@@ -125,6 +126,7 @@ const coach: SiteAssetOffer = {
 };
 const delivery: SiteAssetOffer = {
   name: "Lorry",
+  slotNamespace: "trucks",
   label: "Goods loading bay",
   services: ["move:Transport", "move:Freight", "move:Road"],
   parcel: { widthM: 4.5, depthM: 11, affinity: { period: 0.6, richness: 0.41 } },
@@ -145,13 +147,21 @@ const delivery: SiteAssetOffer = {
       unit = units[0];
     if (!unit || units.length !== 1)
       throw Error("A single loading position requires a rigid vehicle");
-    return finish(
-      "trucks",
-      new TruckPen(level).render(units, undefined, budget),
-      truckFinish.substance,
-      truckFinish.palette(p),
-      [0, apron, unit.d.length / 2],
-    );
+    return {
+      ...finish(
+        "trucks",
+        new TruckPen(level).render(units, undefined, budget),
+        truckFinish.substance,
+        truckFinish.palette(p),
+        [0, apron, unit.d.length / 2],
+      ),
+      // Consume assembly declarations only on a verified terminal read.
+      // Reuse the same units; never redraw, prepare proxies or re-roll paint.
+      *slots() {
+        for (const t of units)
+          for (const part of t.parts) if (part.last >= level) yield* truckSlots(t, part);
+      },
+    };
   },
 };
 
