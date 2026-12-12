@@ -55,6 +55,8 @@ export async function executeSiteWork(
     )
       throw Error("Unlinked site packet edition");
     const input = payload(raw);
+    if (input.op !== "frontier.read" && input.request.crossings && !kit.reaches)
+      throw Error("Unlinked site deck edition");
     if (
       input.op !== "frontier.read" &&
       input.request.items.some((item) => !kit.stock.form(item.form))

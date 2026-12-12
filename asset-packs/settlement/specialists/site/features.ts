@@ -1,7 +1,7 @@
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Constraint, Term } from "@scenurgy/contracts";
 import { siteFeatureKinds } from "@scenurgy/settlement-pack";
-import type { FeatureConstraint, SurveyFeature } from "@scenurgy/settlement-pack";
+import type { FeatureConstraint, SurveyFeature, SiteCrossing } from "@scenurgy/settlement-pack";
 import { ensure } from "./survey";
 
 /** @param term - A feature name or kind. @returns A checked local vocabulary key.
@@ -36,6 +36,7 @@ export function projectFeatures(
   region: (term: Term | undefined) => readonly number[],
 ) {
   const declared = new Map<string, SurveyFeature>();
+  const decks = new Map<string, SiteCrossing>();
   const links: (FeatureConstraint & { role: string })[] = [];
   const consumed = new Set<(typeof calls)[number]>();
   for (const call of calls) {
@@ -51,7 +52,21 @@ export function projectFeatures(
   ensure(declared.size <= 16, "BudgetExceeded");
   for (const call of calls) {
     const { op, args } = call;
-    if (op === "site:area" || op === "site:featureNear") {
+    if (op === "reach:cross") {
+      const id = name(args[0]),
+        river = name(args[1]),
+        prior = decks.get(id);
+      ensure(!declared.has(id) && declared.get(river)?.kind === "river");
+      ensure(!prior || prior.river === river, "RejectedAssignment");
+      ensure(prior || decks.size < 16, "BudgetExceeded");
+      // Two masks on a deck narrow that deck, never the river's own through-region
+      // or a sibling's territory. Overlapping choices remain legal until assignment.
+      const cells = region(args[2]);
+      const selected = new Set(cells);
+      const allowedCells = prior ? prior.allowedCells.filter((i) => selected.has(i)) : cells;
+      ensure(allowedCells.length, "RejectedAssignment");
+      decks.set(id, { id, river, allowedCells });
+    } else if (op === "site:area" || op === "site:featureNear") {
       const id = name(args[0]),
         f = declared.get(id);
       ensure(f);
@@ -97,5 +112,6 @@ export function projectFeatures(
     consumed.add(call);
   }
   const features = [...declared.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
-  return { consumed, features, links };
+  const crossings = [...decks.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+  return { consumed, features, links, crossings };
 }

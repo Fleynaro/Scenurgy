@@ -152,6 +152,13 @@ export function inspectSite(
         detail: {
           ...physical,
           features,
+          ...(request.crossings && {
+            crossings: request.crossings.map(({ id, river, allowedCells }) => {
+              const span = spans?.get(id);
+              if (!span) throw Error("Missing measured named crossing");
+              return { id, river, regionCells: allowedCells.length, span };
+            }),
+          }),
           populations: request.populations ?? [],
           style: plan.style,
         },

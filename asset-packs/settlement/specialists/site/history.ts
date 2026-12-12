@@ -1,4 +1,5 @@
 import { checkDistricts } from "../../site/regions/binding";
+import { checkSiteSource, needsSiteSource, type TypedSiteSource } from "./typed-source";
 import { matchesParcel } from "../../site/parcel";
 import {
   canonicalHash,
@@ -68,6 +69,8 @@ export function fitsSiteHistory(snapshot: GenerationSnapshot, proposal: Proposal
 
 /** Data retained by the surface recipe and checked against the committed owners on restore. */
 export interface SiteRecord {
+  /** Only the original surface carrier retains an opt-in typed source. */
+  readonly siteSource?: TypedSiteSource;
   readonly request: SiteRequest;
   readonly decisions: readonly SiteDecision[];
   readonly plan: SitePlan;
@@ -278,10 +281,28 @@ export async function restoreSite(
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     validateRecord(entry.data, kit);
+    if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request))
+      await checkSiteSource(
+        entry.data.siteSource,
+        entry.data.request,
+        {
+          ground: survey.ground,
+          priorRevision: batch.priorRevision,
+          commandId: batch.outcome.commandId,
+          hash: batch.outcome.hash,
+          world: batch.world,
+          timeline: batch.timeline,
+          catalog: batch.catalog,
+          seed: head.seed,
+        },
+        kit,
+      );
     const prior = checked;
     if (
       prior &&
       (!entry.delta ||
+        needsSiteSource(prior.request) ||
+        needsSiteSource(entry.data.request) ||
         prior.request.frontages !== undefined ||
         entry.data.request.frontages !== undefined ||
         !keepsObligations(prior, entry.data) ||
@@ -591,6 +612,8 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
   if (
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
+    Object.hasOwn(data.plan, "siteSource") ||
+    Object.hasOwn(data.request, "siteSource") ||
     !verifySite(data.request, data.plan, stock) ||
     !checkDistricts(data.request, data.plan, kit) ||
     !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
@@ -598,7 +621,14 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     throw Error("Invalid site survey");
   // Historical catalogs cannot acquire the meaning of a new predicate from forged
   // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
-  if (data.request.links.some((l) => l.via !== undefined))
+  const reaches = new Set(data.request.crossings?.map((c) => c.id));
+  if (reaches.size) {
+    if (!kit.reaches) throw Error("Unavailable deck authority");
+    metadata.resolve("reach:cross", "operation", siteContext, "/site/crossings");
+    if (data.request.links.some((l) => l.via !== undefined && reaches.has(l.via)))
+      metadata.resolve("reach:via", "operation", siteContext, "/site/links");
+  }
+  if (data.request.links.some((l) => l.via !== undefined && !reaches.has(l.via)))
     metadata.resolve("traverse:via", "operation", siteContext, "/site/links");
   for (const feature of data.request.features ?? []) {
     if (!feature.allowedCells) continue;

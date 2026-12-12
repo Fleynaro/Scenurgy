@@ -29,6 +29,7 @@ function role(t?: Term) {
  * @param catalog - Installed type lattice for named membership.
  * @param budget - Shared geometric work for every measured parcel in this delivery.
  * @param debit - Charges both accepted and discarded logical branches to the same limit.
+ * @param selected - Optional recorded cardinalities. Replay their exact inventory without enumerating alternatives.
  * @returns Quantity alternatives. Density means instances per hectare of the intersected
  * survey parcel before subtracting water, roads or exclusion paint. Those still constrain
  * feasibility. Reject unsupported variable capture rather than rewriting local rule scope. */
@@ -38,6 +39,7 @@ export function* sitePopulations(
   stock: SiteStockRegistry,
   budget: ProjectionBudget,
   debit: (units: number) => void,
+  selected?: ReadonlyMap<string, number>,
 ): Generator<{ ir: GenerationIR; groups: readonly SitePopulation[] }> {
   const isGroup = (op: string) =>
     ["site:count", "site:density", "site:include", "site:coverage"].includes(op);
@@ -45,6 +47,7 @@ export function* sitePopulations(
     (c) => c.expression.kind === "call" && isGroup(c.expression.op),
   );
   if (!declarations.length) {
+    ensure(!selected?.size);
     yield { ir, groups: [] };
     return;
   }
@@ -210,16 +213,29 @@ export function* sitePopulations(
       c.expression.kind === "call" &&
         c.expression.args.every((a) => a.kind === "role" || !captures(a)),
     );
+  const ordered = [...groups.values()].sort((a, b) => (a.role < b.role ? -1 : 1));
+  // Restrict the enumerator, not the original declaration. Stable identities and
+  // universal role products then follow the same rules as in the winning branch.
+  if (selected) ensure(selected.size === ordered.length);
+  const exact = selected
+    ? ordered.map((g) => {
+        const count = selected.get(g.role);
+        ensure(count !== undefined && count >= g.min && count <= g.max);
+        return { ...g, min: count, max: count };
+      })
+    : ordered;
   try {
     for (const proposal of rolePopulations(
       { ...ir, constraints: rest },
-      [...groups.values()].sort((a, b) => (a.role < b.role ? -1 : 1)),
+      exact,
       80 + Number(ir.entities.some((e) => e.type === siteRoot)),
       debit,
     )) {
       const populations = proposal.groups.map((g) => {
         const bounds = occupied.get(g.role);
-        return bounds ? { ...g, occupied: bounds } : g;
+        const declaration = selected ? groups.get(g.role) : undefined;
+        const actual = declaration ? { ...declaration, ids: g.ids } : g;
+        return bounds ? { ...actual, occupied: bounds } : actual;
       });
       yield { ir: proposal.ir, groups: populations };
     }

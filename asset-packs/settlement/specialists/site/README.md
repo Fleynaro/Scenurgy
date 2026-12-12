@@ -127,3 +127,36 @@ A crossing in a region and an ordinary connection are independent goals. When th
 The [placement check](../../site/solve.ts) rejects opposite-bank contradictions at the actual door station rather than a parcel centre. An odd cycle of required traversals of the same river cannot be split into two banks. [Routing](../../site/roads.ts) tries scoped spans, prices unique door approaches, reserves one common deck per requested river and connects both banks without first crossing that river elsewhere. The graph, surrounding elevations and mandatory paint share a rollback and work budget. A search limit remains an unresolved request, never an impossibility proof.
 
 [Readback](../../site/crossings.ts) starts from the final grade-checked road network. It removes one named channel at a time and reconstructs approach components from dry stations, allowing other water only along supported straight spans. Every expanded pair must reach the **opposite dry bearings of the same deck**. This proves a walkable route exists, not that it is shortest, exclusive or a vehicle navigation path. The inspector reports the channel, deck stations and verified pair count. [Tests](../../../../tests/integration/settlement/site-traverse.test.ts) cover disconnected positive-looking spans, independent water bodies, cold replay, population expansion, conflicts and bounded refusals.
+
+### Distinct bridges on one river
+
+An explicitly linked [reachSitePack](reach.ts) adds two hard predicates for
+a **new** survey. `reach:cross(deck, river, region)` names a separate pedestrian
+crossing of an existing `site:feature` river. Repeated regions intersect only
+for that deck. `reach:via(from, to, deck)` requires the actual entrance pair
+to reach that deck from opposite banks without crossing this river elsewhere.
+There is no additional river and no mutable bridge entity. The legacy
+`district:cross`/`traverse:via` pairing still denotes one shared deck under
+the river's own name. Both conventions can coexist but cannot be aliases.
+
+The [public sketch](../../site/sketch.ts) supplies `decks: [{ id, river, zones }]`
+plus `connect` links with `via: id` and distance 1. Supply zone names, never
+preselected stations. The [compiler](catalog.ts) resolves names after reading
+the declarations; masks and the [measured station pairs](../../site/README.md#distinct-pedestrian-crossings-on-a-shared-river)
+cross the worker boundary. The caller and worker must link the same deployment.
+
+Only this optional path retains a [normalized typed source](typed-source.ts)
+once on the original terrain recipe. The source is the unexpanded admitted
+command, not raw text, a draft, solved masks or a worker explanation. Its
+canonical UTF-8 size is capped at 64 KiB before search. On restoration, match
+the actual receipt hash, catalog, command, World, timeline, prior revision,
+scope, seed and ground owner. [Reprojection](reach-source.ts) checks the
+recorded count vector against the original declarations, reconstructs its
+named members, reprojects polygons, fields, paths and approach pairs and
+compares them with the retained request. No alternate plan is searched.
+A wider region containing the same valid bridge is still a changed demand.
+
+A retained-site amendment or a local rule deriving a new pin or area on this
+path is currently unsupported. Shape declarations and fixed predicates are
+supported. The optional operator is not registered by default or added to the
+player editor. See the [World and worker controls](../../../../tests/integration/settlement/site-reach-world.test.ts).

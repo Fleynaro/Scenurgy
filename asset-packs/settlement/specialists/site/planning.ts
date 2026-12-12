@@ -127,13 +127,17 @@ function prepare(
     consumed,
     features,
     links: featureLinks,
+    crossings,
   } = projectFeatures(calls, roles, (term) => survey.region(shape(term)));
+  // The initial signed reach edition binds the original survey, not an
+  // incremental reinterpretation of an existing deck or its approaches.
+  ensure(!identities || (!old?.crossings && !crossings.length));
   const apply = (
     { op, args }: ReturnType<typeof call>,
     map: Map<string, Demand>,
     relations: SiteLink[],
   ) => {
-    if (op === "traverse:via") {
+    if (op === "traverse:via" || op === "reach:via") {
       const from = role(args[0]),
         to = role(args[1]),
         name = args[2];
@@ -146,7 +150,9 @@ function prepare(
       );
       const via = name.value;
       ensure(
-        features.some((f) => f.id === via && f.kind === "river" && f.crossing),
+        op === "reach:via"
+          ? crossings.some((c) => c.id === via)
+          : features.some((f) => f.id === via && f.kind === "river" && f.crossing),
         "RejectedAssignment",
       );
       relations.push({ kind: "connect", from, to, distance: 1, via });
@@ -251,6 +257,7 @@ function prepare(
       : (old?.lakes ?? features.filter((f) => f.kind === "lake").length),
     ...(features.length && { features }),
     ...(featureLinks.length && { featureLinks }),
+    ...(crossings.length && { crossings }),
     ...(populations.length && { populations }),
     ...(limits.length && { typeLimits: limits }),
     ...(frontages.length && { frontages }),

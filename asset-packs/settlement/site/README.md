@@ -246,8 +246,10 @@ A [resolved survey](model.ts) may supply 1–16 additional `crossings`, each
 A crossing consumes no hydrology slot: its `river` must identify one existing
 named course. Its unique local ID cannot alias a terrain feature. The optional
 feature-level `crossing: true` keeps the historical shared deck named after the
-river, and absence of the new list preserves the previous recipe bytes. This
-increment is a spatial contract, not a new installed Director or GUI vocabulary.
+river, and absence of the new list preserves the previous recipe bytes. The
+[optional World contract](../specialists/site/README.md#distinct-bridges-on-one-river)
+accepts named polygon references, never these projected masks from a Director.
+The default stock deployment and GUI have not acquired this extra vocabulary.
 
 [Regions](reaches.ts) may overlap. [Terrain](terrain.ts) samples guidance for
 the one course; [transport search](roads.ts) tries transverse spans, reserves

@@ -1,3 +1,4 @@
+import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import {
   frontierSide,
@@ -82,6 +83,7 @@ function item(v: unknown): v is SiteItem {
 function request(v: unknown): v is SiteRequest {
   return (
     record(v) &&
+    !Object.hasOwn(v, "siteSource") &&
     integer(v.size, 5, 48) &&
     finite(v.seed) &&
     finite(v.cellSize) &&
@@ -111,13 +113,15 @@ function request(v: unknown): v is SiteRequest {
     array(v.links, 8192) &&
     v.links.every(
       (l) => record(l) && text(l.kind) && text(l.from) && text(l.to) && finite(l.distance),
-    )
+    ) &&
+    reachPacket(v, v.size, v.links)
   );
 }
 /** @param v - World recipe or proposed result. @returns Structural plan, before independent verification. */
 function plan(v: unknown): v is SitePlan {
   return (
     record(v) &&
+    !Object.hasOwn(v, "siteSource") &&
     integer(v.size, 5, 48) &&
     finite(v.seed) &&
     finite(v.cellSize) &&
@@ -203,6 +207,7 @@ export function payload(v: unknown): SitePayload {
     if (
       !record(observed) ||
       !plan(observed.plan) ||
+      !pairedReaches(v.request, observed.plan) ||
       !array(observed.blocked, 2304) ||
       !observed.blocked.every((i): i is number => integer(i, 0, maxCell))
     )
@@ -216,6 +221,7 @@ export function payload(v: unknown): SitePayload {
   if (
     v.op === "frontier" &&
     plan(v.plan) &&
+    pairedReaches(v.request, v.plan) &&
     v.version === siteFrontierVersion &&
     signedCell(v.cell)
   )
@@ -229,6 +235,7 @@ export function payload(v: unknown): SitePayload {
   if (
     v.op === "geometry" &&
     plan(v.plan) &&
+    pairedReaches(v.request, v.plan) &&
     (v.detail === "near" || v.detail === "far") &&
     integer(v.begin, 0, v.plan.size - 1) &&
     integer(v.end, v.begin + 1, v.plan.size) &&
@@ -245,10 +252,16 @@ export function payload(v: unknown): SitePayload {
     };
   throw Error("Invalid site materialization packet");
 }
-/** @param v - Worker result. @returns Classified proposal before authoritative verification. */
-export function siteReply(v: unknown): SiteResult {
+/** @param v - Worker result. @param expected - Original request, mandatory for named decks.
+ * @returns Classified proposal before authoritative verification. */
+export function siteReply(v: unknown, expected?: SiteRequest): SiteResult {
   if (!record(v)) throw Error("Invalid site solve reply");
-  if (v.kind === "Witness" && plan(v.plan) && integer(v.work, 0, 20000000))
+  if (
+    v.kind === "Witness" &&
+    plan(v.plan) &&
+    pairedReaches(expected, v.plan) &&
+    integer(v.work, 0, 20000000)
+  )
     return { kind: "Witness", plan: v.plan, work: v.work };
   if (
     v.kind === "Unresolved" &&

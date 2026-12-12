@@ -21,6 +21,7 @@ export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
+export { reachSitePack } from "./reach";
 export { installedSite, installSiteProviders } from "./installation";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 /** @param head - Host-selected root. @param kit - Independent signed authority, if explicitly installed. @returns Maximum admitted region, in metres. */
@@ -121,6 +122,34 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
         author.require(id + ".near", "site:featureNear", f.id, f.near.feature, f.near.distance),
       );
   }
+  if (Object.hasOwn(sketch, "crossings"))
+    throw RangeError("Supply deck zones, not a projected crossing mask");
+  const decks = new Set<string>();
+  if (sketch.decks && (!sketch.decks.length || sketch.decks.length > 16))
+    throw RangeError("Expected between one and sixteen independent decks");
+  for (const [index, deck] of (sketch.decks ?? []).entries()) {
+    if (
+      !deck.zones.length ||
+      decks.has(deck.id) ||
+      sketch.features?.some((f) => f.id === deck.id) ||
+      !sketch.features?.some((f) => f.id === deck.river && f.kind === "river")
+    )
+      throw RangeError("Each deck needs a distinct name, a declared river and a region");
+    decks.add(deck.id);
+    for (const [i, zone] of deck.zones.entries()) {
+      const shape = "zone." + zone;
+      if (!Object.hasOwn(shapes, shape)) throw RangeError("Unknown crossing region");
+      constraints.push(
+        author.require(
+          "reach." + String(index) + "." + String(i),
+          "reach:cross",
+          deck.id,
+          deck.river,
+          author.shape(shape),
+        ),
+      );
+    }
+  }
   for (const [index, item] of items.entries()) {
     const role = author.ref(item.id),
       suffix = String(index);
@@ -212,13 +241,14 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
         link.kind !== "connect" ||
         link.distance !== 1 ||
         link.from === link.to ||
-        !sketch.features?.some((f) => f.id === link.via && f.kind === "river" && f.crossing)
+        (!decks.has(link.via) &&
+          !sketch.features?.some((f) => f.id === link.via && f.kind === "river" && f.crossing))
       )
         throw RangeError("A crossing route needs two roles and a declared regional bridge");
       constraints.push(
         author.require(
           "link" + String(index),
-          "traverse:via",
+          decks.has(link.via) ? "reach:via" : "traverse:via",
           author.ref(link.from),
           author.ref(link.to),
           link.via,

@@ -2,6 +2,13 @@
 
 [Integration suite map](../README.md)
 
+[Named bridge World admission](site-reach-world.test.ts) sends two demanded
+crossings over one river through the production planner and geometry worker.
+After cold recovery with reversed provider registration, two physically isolated
+door-to-door trips in each orientation use the assigned deck in both directions.
+Controls move just one deck, split the only legal channel, share a legacy route,
+swap compact choices, or widen a valid mask under an unchanged typed receipt.
+
 Ground survey, frontage, paving, geometry readback and atomic river/named-cottage proofs. The two-bank crossing has a separate folder; it is not required to validate the cottage.
 
 **Representative test:** [semantic-river-site.test.ts](semantic-river-site.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/settlement`.

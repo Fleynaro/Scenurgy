@@ -1,5 +1,12 @@
 # Site computation
 
+An optional [named crossing packet](reaches.ts) carries only the projected
+row-major masks on the request and one canonical dry-endpoint pair per demand on
+the reply. Neither carries the original author ticket. A named reply requires
+the caller's request to check river membership, exclusive bearings and actual
+opposite-bank approaches. The worker needs the explicitly linked deployment;
+the host still verifies the complete physical survey before publication.
+
 [Shared compute pool](../README.md) · [Site construction](../../../../asset-packs/settlement/builders/site/README.md) · [Viewport](../../rendering/site/README.md)
 
 [planSite and materializeSite](index.ts) dispatch separate solving and residency requests over the player's existing persistent worker. The SHA-256 digest covers the full canonical operation, local constraints, LOD and row interval. The [worker](worker.ts) checks that digest and reconstructs a verified request/plan pair before building geometry. The main-realm decoder checks the correlation, trace, transferred array dimensions, byte charge and contiguous face attribution.

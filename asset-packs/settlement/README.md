@@ -2,6 +2,8 @@
 
 ## Module map
 
+- [Optional named bridge authority](specialists/site/README.md#distinct-bridges-on-one-river): resolves separate crossing territories and entrance pairs on one watercourse. The stock deployment is not changed.
+
 - [Semantic vocabulary and rules](semantics/README.md): Defines what access obligations follow from typed membership and observations; neither searches for nor constructs a physical solution.
 
 - [Shared prism geometry](geometry/README.md): Provides the exact lower-level prism emitter, surfaced streams and independent closed-topology readback shared by several settlement builders. No one named fixture owns or changes its rules.

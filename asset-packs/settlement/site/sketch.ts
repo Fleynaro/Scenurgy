@@ -83,7 +83,15 @@ export interface SketchFeature extends SiteFeature {
   /** Whether the through-river needs a transverse pedestrian bridge in this region. */
   readonly crossing?: true;
 }
+/** A new deck has its own territory; its name does not alias a river's
+ * historical shared crossing. Each declared polygon applies simultaneously. */
+export interface SketchCrossing {
+  readonly id: string;
+  readonly river: string;
+  readonly zones: readonly string[];
+}
 export interface SiteSketch {
+  readonly decks?: readonly SketchCrossing[];
   /** Independent street-facing premises in signed station rectangles. */
   readonly frontages?: readonly FrontageZone[];
   readonly size: number;

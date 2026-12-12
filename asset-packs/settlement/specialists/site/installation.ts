@@ -1,4 +1,5 @@
 import { feederSitePack, regionalSitePack } from "./regional";
+import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
@@ -52,6 +53,8 @@ export interface SiteInstallation {
   readonly regional?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
+  /** Only the reach edition can interpret independent deck scopes. */
+  readonly reaches?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
   readonly metadata: Catalog;
   readonly pin: PackPin;
@@ -352,6 +355,7 @@ export async function installSiteProviders(
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
+    ...(paths.includes(reachSitePack) && { reaches: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
       recipes,

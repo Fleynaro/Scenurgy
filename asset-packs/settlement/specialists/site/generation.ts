@@ -1,5 +1,6 @@
 import { checkDistricts, populateDistricts } from "../../site/regions/binding";
-import { canonicalJson, deriveSeedDigest, freezeData } from "@scenurgy/contracts";
+import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
+import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { GenerationCoordinatorOptions, GenerationUnresolved } from "@scenurgy/generation";
 import {
@@ -143,6 +144,9 @@ export async function siteGeneration(
       "scenurgy.site.retained_roles": proof?.observation?.plan.placed.length ?? 0,
       "scenurgy.site.inventories": choices.length,
       "scenurgy.site.installed_offers": stock.rows.length,
+      ...(proof?.request.crossings && {
+        "scenurgy.site.requested_decks": proof.request.crossings.length,
+      }),
       "scenurgy.site.trials": trials,
     }),
     grant,
@@ -160,6 +164,7 @@ export async function siteGeneration(
           cost.grounding -= units;
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
+        admitSiteSource(ticket.ir, kit);
         const context = occupiedSite(snapshot, journal);
         for (const inventory of sitePopulations(ticket.ir, metadata, stock, cost.survey, debit)) {
           if (examined >= 32) {
@@ -220,17 +225,7 @@ export async function siteGeneration(
           return { kind: "Unresolved", reason: "IncompleteContext" };
         }
       }
-      const seed = parseInt(
-        (
-          await deriveSeedDigest(ticket.ir.effectiveSeed, {
-            feature: siteFrame,
-            providerVersion: pin.version,
-            purpose: "land-and-placement",
-            candidate: "0",
-          })
-        ).slice(0, 8),
-        16,
-      );
+      const seed = await siteSeed(ticket.ir.effectiveSeed, pin.version);
       return { kind: "Witness", value: seed };
     },
     async evaluate({ signal, ticket, trace, snapshot }, plan, rows, seed) {
@@ -247,21 +242,40 @@ export async function siteGeneration(
         const observation = ids?.site.observation;
         if (!ids && !availableSurvey(snapshot, request))
           return { kind: "Unresolved", reason: "RejectedAssignment" };
+        if (request.crossings && !kit.reaches) throw new ProjectionFault("Unsupported");
         const result = await realize(request, signal, observation);
         signal.throwIfAborted();
         if (result.kind === "Unresolved") return { kind: "Unresolved", reason: result.reason };
         const layout = freezeData(result.plan);
         if (
           !verifySite(request, layout, stock) ||
+          Object.hasOwn(layout, "siteSource") ||
           !checkDistricts(request, layout, kit) ||
           (observation && !preservesSite(request, layout, observation, stock)) ||
           !checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges)
         )
           return { kind: "Unresolved", reason: "RejectedAssignment" };
+        // Source authority is copied from this writer ticket, never from a
+        // placement reply. Confirm a future reader can reproject it before publication.
+        const siteSource = needsSiteSource(request)
+          ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground: plan.ground }
+          : undefined;
+        if (siteSource)
+          await checkSiteSource(
+            siteSource,
+            request,
+            {
+              ...ticket.intent,
+              ground: plan.ground,
+              seed: snapshot.head.seed,
+              priorRevision: snapshot.head.revision,
+            },
+            kit,
+          );
         const value = await prepareBatch(
           kit,
           ids?.site.ground ?? plan.ground,
-          { ...joined, plan: layout },
+          { ...joined, plan: layout, ...(siteSource && { siteSource }) },
           ticket.intent.hash,
           ids && { ...ids.site.record, assets: ids.site.assets },
           ids && {

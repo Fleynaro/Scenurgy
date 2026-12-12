@@ -98,7 +98,7 @@ export function planSite(
     telemetry,
     trace,
     signal,
-    siteReply,
+    (reply) => siteReply(reply, request),
     catalog,
   );
 }
