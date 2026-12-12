@@ -126,6 +126,33 @@ and [joined cuts](../../../../../tests/integration/spatial/road-reach-fit.test.t
 a 100 m incline can fit 30/60/10 m pieces but not one 60 m page.
 Run `npm exec -- vitest run tests/integration/spatial/road-reach-fit.test.ts`.
 
+## Inspect an already committed upper crossing
+
+The ordinary Site viewport accepts a [committed optical attachment](committed-display.ts)
+only from the same journal, reader and independently restored group. It holds
+one attachment on the original Babylon Scene. It renews one signed worker
+page, authenticates its actual attributed display digest and the retained
+survey, and copies and re-seals every road owner's visible and contact
+streams before making any draw pickable. The meshes use the exact Site-space
+translation of that page; neither the stock positions nor the original Site
+draw receive a second owner translation. The existing shared materials,
+optical pick map and orbit camera remain in use.
+
+This is a bounded optical inspection of the signed page and original Site,
+with a view framed on the committed upper span. It does not start a native
+road body, walking, additional signed pages, or World generation. The owner
+removes its draws and selection together on cancellation, stale World, or
+scene teardown. A failed member never partially appears. A renderer open
+from Continue must recover the group's exact revision and command receipt;
+the saved camera and a printed address do not grant display.
+
+The [native local test](../../../../../tests/integration/spatial/committed-road-display.test.ts)
+publishes a reviewed span and independently restores it on a fork before
+reading the real worker terrain. It discriminates lower and upper surface
+picks in the same Babylon scene, then revokes the whole attachment by changing
+the writer. An altered normal or copied group refuses before any draw is
+added. These NullEngine checks are not GPU pixels or device benchmarks.
+
 ## Opening a continuation
 
 The [checkpoint store](../../../world/root-checkpoint-store.ts) restores a

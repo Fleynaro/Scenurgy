@@ -3,7 +3,8 @@ import type { SiteBatch, SitePartRange } from "@scenurgy/settlement-pack";
 import { geometryBytes } from "../../../compute/site/packet";
 import type { PreparedRoadPage } from "./runtime";
 
-type Member = PreparedRoadPage["members"][number];
+type Member = Pick<PreparedRoadPage["members"][number], "owner" | "geometry" | "slots">;
+type RoadOptics = { readonly members: readonly Member[] };
 interface Finish {
   readonly material: "stone" | "metal";
   readonly rgb: readonly [number, number, number];
@@ -113,7 +114,7 @@ function draw(run: Run): SiteBatch {
  * bytes after charging both original mesh streams and the source envelope.
  * @returns All display copies or none. Every v1 source fits within 6 KiB;
  * even unwelded it cannot exhaust the 16-bit vertex address space. */
-export function roadDraws(page: PreparedRoadPage, available: number) {
+export function roadDraws(page: RoadOptics, available: number) {
   const plan = page.members.flatMap(runs);
   // Even the entire three-MiB host allowance cannot permit an uncharged
   // typed allocation. Use the shared range accounting for the final check.
@@ -131,7 +132,7 @@ export function roadDraws(page: PreparedRoadPage, available: number) {
  * @returns Whether every unchanged corner, normal and finish still belongs
  * to this page. Re-run only the bounded range mapping; do not allocate a
  * second display buffer or turn the input's own digest into its authority. */
-export function roadDrawsCurrent(page: PreparedRoadPage, batches: readonly SiteBatch[]) {
+export function roadDrawsCurrent(page: RoadOptics, batches: readonly SiteBatch[]) {
   let offset = 0;
   for (const member of page.members) {
     const { geometry } = member;

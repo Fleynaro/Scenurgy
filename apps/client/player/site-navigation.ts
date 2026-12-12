@@ -11,7 +11,8 @@ import type { PlayerControls } from "./capabilities/contract";
  * @param decisions - Verified requirements and constructive supports for each placed object.
  * @param edges - Committed links, including explicit shared services.
  * @param request - Verified population and terrain demands retained with the ground.
- * @param signal - Attempt lifetime. @returns Holder for picked geometry and idempotent teardown.
+ * @param signal - Attempt lifetime. @param allowWalk - False for an optical-only inspection.
+ * @returns Holder for picked geometry and idempotent teardown.
  * A camera change never mutates World. First-person mode becomes available only after
  * the retained plan supplies native contacts and the traversal adapter accepts its spawn. */
 export function siteNavigation(
@@ -22,6 +23,7 @@ export function siteNavigation(
   decisions: readonly SiteDecision[],
   edges: readonly RelationRecord[],
   request?: SiteRequest,
+  allowWalk = true,
 ) {
   const { status, step, canvas } = controls;
   const original = step.textContent;
@@ -139,9 +141,9 @@ export function siteNavigation(
     reasons.append(row);
   }
   if (reasons.childElementCount) details.append(reasons);
-  const road = display.road;
+  const road = allowWalk ? display.road : undefined;
   panel.append(
-    walk,
+    ...(allowWalk ? [walk] : []),
     ...(road ? [prepareRoad, cancelRoad] : []),
     inspect,
     targetLabel,
@@ -271,7 +273,7 @@ export function siteNavigation(
   walk.addEventListener(
     "click",
     () => {
-      if (busy || disposed) return;
+      if (!allowWalk || busy || disposed) return;
       if (walking) {
         if (road && road.phase() !== "survey") return;
         Reflect.deleteProperty(status.dataset, "roadWalk");

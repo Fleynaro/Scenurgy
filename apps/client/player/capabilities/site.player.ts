@@ -19,6 +19,8 @@ import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course"
 import type { PlayerCapability, PlayerDraftContext, PlayerRegistration } from "./contract";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
+import type { CommittedRoadDisplay } from "../../rendering/site/transport/committed-display";
+import type { WorldJournal } from "@scenurgy/world";
 import type { ComputePool } from "../../compute/compute-pool";
 import type { openSpringSource } from "../../compute/site";
 import { siteNavigation } from "../site-navigation";
@@ -168,19 +170,21 @@ export function siteAuthoring(
     author: compile(),
   };
 }
-/** One projection serves the installed site vocabulary, irrespective of examples, object
- * names or counts. Only the host interprets goals and commits the jointly verified result. */
-export const site: PlayerCapability = {
-  id: "site",
-  title: "World composer",
-  viewportLabel: "Generated site",
-  promptHint:
-    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Use zones for polygons, courses for polylines; request catalog for graphs.",
-  requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
-  cameraHint:
-    "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
-  ...siteAuthoring(bundledSite),
-  async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
+/** The common Site viewport may receive read-only, independently recovered stock
+ * from a retained capability. This private argument is not a new Player grant. */
+const sitePresentation: {
+  open(
+    this: PlayerCapability,
+    ...args: [...Parameters<PlayerCapability["open"]>, committedRoad?: CommittedRoadDisplay]
+  ): ReturnType<PlayerCapability["open"]>;
+} = {
+  async open(
+    source,
+    { canvas, step, status, inspect, trace: reportDecision },
+    telemetry,
+    signal,
+    committedRoad,
+  ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
     const parent = telemetry.extract(trace),
@@ -363,6 +367,7 @@ export const site: PlayerCapability = {
       signal.throwIfAborted();
       const bound = journal.head();
       const display = await openSiteView(canvas, geometry, {
+        ...(committedRoad && { committedRoad }),
         frontier: {
           // A build host may evaluate optical cuts without changing any
           // request, installation lock, saved viewpoint or collision source.
@@ -412,6 +417,7 @@ export const site: PlayerCapability = {
         decisions,
         edges,
         request,
+        !committedRoad,
       );
       const head = journal.head();
       Object.assign(status.dataset, {
@@ -434,20 +440,22 @@ export const site: PlayerCapability = {
       // arrive only in the streamed window; do not count them as ready here.
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
-      status.textContent = planned
-        ? (plan.placed.length ? local : "Survey ready") +
-          " · " +
-          String(planned) +
-          (planned === 1 ? " plot" : " plots") +
-          " planned beyond the map." +
-          (approaches
-            ? " " +
-              String(approaches) +
-              (approaches === 1 ? " approach" : " approaches") +
-              " routed automatically."
-            : "") +
-          " Open Free flight and press G to explore."
-        : local;
+      status.textContent = committedRoad
+        ? "Published crossing · Visual inspection only."
+        : planned
+          ? (plan.placed.length ? local : "Survey ready") +
+            " · " +
+            String(planned) +
+            (planned === 1 ? " plot" : " plots") +
+            " planned beyond the map." +
+            (approaches
+              ? " " +
+                String(approaches) +
+                (approaches === 1 ? " approach" : " approaches") +
+                " routed automatically."
+              : "") +
+            " Open Free flight and press G to explore."
+          : local;
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
@@ -455,9 +463,8 @@ export const site: PlayerCapability = {
       return {
         journal,
         ...(amendment && { amendment }),
-        flight: display.flight,
         dispose,
-        viewpoint: () => display.viewpoint?.(),
+        ...(!committedRoad && { flight: display.flight, viewpoint: () => display.viewpoint?.() }),
       };
     } finally {
       if (!ready) dispose();
@@ -466,15 +473,109 @@ export const site: PlayerCapability = {
   },
 };
 
+/** One projection serves the installed site vocabulary, irrespective of examples, object
+ * names or counts. Only the host interprets goals and commits the jointly verified result. */
+export const site: PlayerCapability = {
+  id: "site",
+  title: "World composer",
+  viewportLabel: "Generated site",
+  promptHint:
+    "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Use zones for polygons, courses for polylines; request catalog for graphs.",
+  requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
+  cameraHint:
+    "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
+  ...siteAuthoring(bundledSite),
+  open(...args) {
+    return sitePresentation.open.call(this, ...args);
+  },
+};
+
+/** @param journal - Cold archive fork at its admission head. @param signal - Closed with the view.
+ * @returns No overlay for an original survey, or one complete, independently recovered group.
+ * The append is only a selector: neither its member list nor its geometry can certify display. */
+async function readCommittedRoad(journal: WorldJournal, signal: AbortSignal) {
+  const { head, view } = journal.snapshot();
+  const [{ siteRoot }, { roadChoiceAppendix }, { roadStockSymbols }] = await Promise.all([
+    import("@scenurgy/settlement-pack"),
+    import("../../rendering/site/transport/publication"),
+    import("@scenurgy/settlement-pack/transport/road-stock"),
+  ]);
+  const check = () => {
+    signal.throwIfAborted();
+    if (journal.head() !== head || journal.read() !== view) throw Error("Expired road survey");
+  };
+  const refuse = () =>
+    new PlayerPlanningFault("The saved road crossing could not be completely verified.");
+  check();
+  const roots = view.byType(siteRoot, undefined, 2);
+  const surface = roots[0];
+  if (roots.length !== 1 || surface?.status !== "live") throw refuse();
+  const appendix = view.lastConstraint(surface.id, roadChoiceAppendix);
+  if (!appendix) {
+    // A truncated or foreign durable group cannot masquerade as bare terrain.
+    if (
+      roadStockSymbols.some(
+        (symbol) => symbol.kind === "type" && view.byType(symbol.id, undefined, 1).length,
+      )
+    )
+      throw refuse();
+    return;
+  }
+
+  // Receipt-only commands can advance the current cursor without changing the
+  // World revision. The selector must use the append's original terminal.
+  const batch = journal.batchAtRevision(appendix.revision);
+  if (!batch) throw refuse();
+  const id = batch.outcome.commandId;
+  const terminal =
+    batch.timeline === head.timeline
+      ? journal.receipt(id)
+      : journal.inheritedReceipt(batch.timeline, id);
+  if (terminal?.kind !== "Committed" || terminal.outcome.hash !== appendix.intent) throw refuse();
+  const [{ restoreInstalledRoadCrossing }, kit] = await Promise.all([
+    import("../../composition/transport/road-crossing"),
+    siteForLock(head.catalog),
+  ]);
+  check();
+  const group = await restoreInstalledRoadCrossing(
+    journal,
+    {
+      world: head.world,
+      timeline: head.timeline,
+      catalog: head.catalog,
+      owner: surface.id,
+      revision: appendix.revision,
+      commandCursor: terminal.cursor,
+    },
+    signal,
+  );
+  check();
+  if (group.kind !== "Ready") throw refuse();
+
+  // The viewport currently holds one signed page. Certify complete coverage
+  // against the installed provider's indexed output types, not a count of three
+  // parts or member IDs asserted by the archive. Reject extra or historical
+  // members rather than presenting a partial World as an intact crossing.
+  const mounted = new Set(group.stock.map(({ owner }) => owner));
+  for (const symbol of roadStockSymbols) {
+    if (symbol.kind !== "type") continue;
+    for (const row of view.byType(symbol.id, undefined, mounted.size + 1)) {
+      if (row.status !== "live" || !mounted.delete(row.id)) throw refuse();
+    }
+  }
+  if (mounted.size) throw refuse();
+  return { journal, kit, group } satisfies CommittedRoadDisplay;
+}
+
 /** Restore-only recipient for the exact existing measured road survey. Do not
  * reuse the editable Site factory: preset admission could let this reader
- * originate a new writer. Crossed Worlds require a separate stock display. */
+ * originate a new writer. A committed crossing remains optical evidence. */
 const roadSurvey: PlayerCapability = {
   id: site.id,
   title: "Road survey",
   parameters: [],
   requirementsHint: "Read-only checkpoint inspection.",
-  cameraHint: site.cameraHint,
+  cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it.",
   viewportLabel: site.viewportLabel,
   genesis(context) {
     return Promise.resolve(playerGenesis(context, roadPageCatalog));
@@ -486,26 +587,33 @@ const roadSurvey: PlayerCapability = {
     if (source.kind !== "restored" || source.continueLiveEdits)
       throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
     const { journal } = source,
-      { head, view } = journal.snapshot();
+      { head } = journal.snapshot();
     if (!head.parent || head.catalog !== roadPageCatalog)
       throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
-    const [{ siteRoot }, { roadChoiceAppendix }] = await Promise.all([
-      import("@scenurgy/settlement-pack"),
-      import("../../rendering/site/transport/publication"),
-    ]);
-    signal.throwIfAborted();
-    if (journal.head() !== head || journal.read() !== view) throw Error("Expired road survey");
-    const [surface] = view.byType(siteRoot, undefined, 2);
-    if (surface && view.lastConstraint(surface.id, roadChoiceAppendix))
-      throw new PlayerPlanningFault(
-        "This checkpoint contains an installed crossing that this view cannot display.",
-      );
-    const base = await site.open.call(roadSurvey, source, controls, telemetry, signal);
-    const review = new AbortController();
-    const lifetime = AbortSignal.any([signal, review.signal]);
-    const parent = controls.step.parentElement;
+    const attempt = new AbortController();
+    const lifetime = AbortSignal.any([signal, attempt.signal]);
+    let base: Awaited<ReturnType<PlayerCapability["open"]>> | undefined;
+    const read = telemetry.start("player.site.saved-road.read");
+    let checked = false;
     try {
-      if (parent) {
+      let committedRoad: CommittedRoadDisplay | undefined;
+      try {
+        committedRoad = await readCommittedRoad(journal, lifetime);
+        read.setAttribute("scenurgy.road.published", !!committedRoad);
+        checked = true;
+      } finally {
+        telemetry.finish(read, lifetime.aborted ? "cancelled" : checked ? "ok" : "error");
+      }
+      base = await sitePresentation.open.call(
+        roadSurvey,
+        source,
+        controls,
+        telemetry,
+        lifetime,
+        committedRoad,
+      );
+      const parent = controls.step.parentElement;
+      if (!committedRoad && parent) {
         const { bindRoadOutletReview } = await import("../road-outlet-review");
         await bindRoadOutletReview(journal, parent, lifetime);
       }
@@ -513,13 +621,15 @@ const roadSurvey: PlayerCapability = {
       return {
         ...base,
         dispose() {
-          review.abort();
-          base.dispose();
+          // Abort first: both the independent source and the native display
+          // lose the same view lifetime before any asynchronous completion.
+          attempt.abort();
+          base?.dispose();
         },
       };
     } catch (error) {
-      review.abort();
-      base.dispose();
+      attempt.abort();
+      base?.dispose();
       throw error;
     }
   },

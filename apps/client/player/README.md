@@ -22,10 +22,15 @@ the exact admitted request and hash as text. Changing the outlet or grade retire
 that review; closing the world cancels the read.
 
 The tool cannot start a new road survey, apply a crossing, or modify a save. No panel
-appears on Standard or other editions, or on a survey without a signed outlet. A
-checkpoint with an already published crossing is refused until the ordinary viewport
-can render its verified stock. [Browser coverage](../../../tests/browser/road-outlet-review.spec.ts)
-uses the normal Continue route and a real original survey saved in IndexedDB.
+appears on Standard or other editions, or on a survey without a signed outlet.
+
+**Continue** can also show one already published crossing on that exact survey.
+It independently reopens the original receipt and every bound owner, then frames
+the rebuilt stock and its signed page for visual inspection. The view offers no
+walking, frontier extension, authoring, or save. A missing footing or an otherwise
+incomplete group fails closed; it is not shown as a bare survey.
+[Browser coverage](../../../tests/browser/road-outlet-review.spec.ts) uses the normal
+Continue route and real Site and crossing commitments saved in IndexedDB.
 
 ## Adding to an open survey
 

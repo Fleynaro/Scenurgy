@@ -52,6 +52,10 @@ import { createFlightView } from "../flight";
 import type { FlightObserver, FlightView } from "../flight";
 import type { PlayerInspection } from "../inspection";
 import { siteInspector } from "./inspection";
+import type {
+  CommittedRoadDisplay,
+  MountedCommittedRoadDisplay,
+} from "./transport/committed-display";
 
 export type SiteViewAngle = "perspective" | "front" | "right" | "back" | "left" | "top";
 export interface SiteView {
@@ -135,6 +139,8 @@ export async function openSiteView(
     readonly signal?: AbortSignal;
     readonly plan?: SitePlan;
     readonly frontier?: SiteFrontierHost;
+    /** A recovered optical attachment, never an input to walking or streaming physics. */
+    readonly committedRoad?: CommittedRoadDisplay;
     readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null) => void;
     /** Preserve the original canonical seed independently of the narrower local survey draw. */
@@ -142,11 +148,12 @@ export async function openSiteView(
     readonly observe?: FlightObserver & NonNullable<AtmosphereOptions["observe"]>;
   } = {},
 ): Promise<SiteView> {
-  const { signal, onPick } = options;
+  const { signal, onPick, committedRoad } = options;
   signal?.throwIfAborted();
   const glazing = retainedGlass(geometry.batches);
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }, false);
   let walk: ReturnType<typeof mountSiteTraversal> | undefined;
+  let recoveredRoad: MountedCommittedRoadDisplay | undefined;
   let flight: ReturnType<typeof createFlightView<PlayerInspection>> | undefined;
   let scene: Scene | undefined,
     observer: ResizeObserver | undefined,
@@ -160,6 +167,7 @@ export async function openSiteView(
     abortReady?.();
     flight?.dispose();
     walk?.dispose();
+    recoveredRoad?.dispose();
     engine.stopRenderLoop();
     scene?.dispose();
     engine.dispose();
@@ -255,7 +263,7 @@ export async function openSiteView(
     const newGlass = () => createMaterial("glass");
     const sections: ((joined: boolean) => void)[] = [];
     const cuts =
-      options.frontier?.rasterCuts && options.plan && options.stock
+      !committedRoad && options.frontier?.rasterCuts && options.plan && options.stock
         ? rasterBudget(options.plan)
         : undefined;
     for (const source of geometry.batches) {
@@ -283,6 +291,26 @@ export async function openSiteView(
         uploaded = 0;
         startUpload = performance.now();
       }
+    }
+    if (committedRoad) {
+      const { frontier, plan } = options;
+      if (!frontier || !plan) throw Error("Missing committed road survey");
+      const { mountCommittedRoadDisplay } = await import("./transport/committed-display");
+      recoveredRoad = await mountCommittedRoadDisplay(
+        {
+          ...frontier,
+          plan,
+          scene: world,
+          original: geometry,
+          batches,
+          material,
+          onWithdraw: () => flight?.clearSelection(),
+        },
+        committedRoad,
+        signal ?? new AbortController().signal,
+      );
+      triangles += recoveredRoad.triangles;
+      signal?.throwIfAborted();
     }
     // A lamp finish can be visually luminous after dusk without inventing
     // a gameplay power state or allocating a point light for every emitter.
@@ -320,7 +348,7 @@ export async function openSiteView(
     camera.inertia = 0.68;
     camera.panningSensibility = 170 / Math.max(1, span / 12);
     camera.attachControl(canvas, false);
-    let current = geometry.bounds,
+    let current = recoveredRoad?.focus ?? geometry.bounds,
       angle: SiteViewAngle = "perspective",
       lastW = 0,
       lastH = 0,
@@ -375,7 +403,11 @@ export async function openSiteView(
     fit();
     observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    const retireExpiredRoad = () => {
+      if (recoveredRoad && !recoveredRoad.current()) recoveredRoad.dispose();
+    };
     const picked = (mesh: AbstractMesh | null, face: number) => {
+      retireExpiredRoad();
       const batch = mesh ? batches.get(mesh) : undefined;
       const run = batch && sitePartAtFace(batch, face);
       return run ? providerRun(run) : null;
@@ -434,7 +466,7 @@ export async function openSiteView(
       submitted = now;
       world.render();
     });
-    if (options.frontier && options.plan && options.stock) {
+    if (!committedRoad && options.frontier && options.plan && options.stock) {
       const retained = [...batches.keys()];
       const presentShadows = signedShadows(world, sun, shadows, volume, full.size, batches);
       const originalRadius = (options.plan.size * options.plan.cellSize) / 2;
@@ -469,7 +501,7 @@ export async function openSiteView(
       });
       signal?.throwIfAborted();
     }
-    if (options.plan) {
+    if (!committedRoad && options.plan) {
       const n = options.plan.size;
       const edge = options.plan.tiles.some(
         (t, i) =>
@@ -491,20 +523,32 @@ export async function openSiteView(
           : undefined,
       );
     }
+    const inspect = siteInspector(
+      batches,
+      geometry,
+      options.plan,
+      options.stock,
+      () => extension?.origin ?? [0, 0],
+    );
     flight = createFlightView({
       mayEnter: () => !walk?.road || walk.road.phase() === "survey",
       ...(extension && { expand: extension.expand }),
       scene: world,
       canvas,
       span,
-      accepts: (mesh) => batches.has(mesh),
-      resolve: siteInspector(
-        batches,
-        geometry,
-        options.plan,
-        options.stock,
-        () => extension?.origin ?? [0, 0],
-      ),
+      accepts: (mesh) => {
+        retireExpiredRoad();
+        return batches.has(mesh);
+      },
+      resolve(hit) {
+        retireExpiredRoad();
+        const result = inspect(hit);
+        if (!recoveredRoad || !result) return result;
+        const picked = hit.pickedMesh && batches.get(hit.pickedMesh);
+        const owner = picked && sitePartAtFace(picked, hit.faceId)?.owner;
+        const bounds = owner && recoveredRoad.bounds(owner);
+        return bounds ? { value: result.value, bounds } : result;
+      },
       ...(options.observe && { observe: options.observe }),
     });
     world.onDisposeObservable.addOnce(publishSkyControls(flight, atmosphere));
@@ -520,7 +564,7 @@ export async function openSiteView(
       inspectWalk: () => walk?.inspect() ?? null,
       reset: () => {
         walk?.exit();
-        current = geometry.bounds;
+        current = recoveredRoad?.current() ? recoveredRoad.focus : geometry.bounds;
         angle = "perspective";
         fit();
       },
@@ -530,10 +574,12 @@ export async function openSiteView(
         fit();
       },
       frame: (id) => {
-        const target = geometry.owners.find((o) => o.id === id);
+        retireExpiredRoad();
+        const target =
+          recoveredRoad?.bounds(id) ?? geometry.owners.find((o) => o.id === id)?.bounds;
         if (!target) return false;
         walk?.exit();
-        current = target.bounds;
+        current = target;
         angle = "perspective";
         fit();
         return true;
