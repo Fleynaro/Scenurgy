@@ -31,6 +31,7 @@
     "./transport/road-bed": "./transport/road-bed.ts",
     "./transport/grounded-district": "./transport/grounded-district.ts",
     "./transport/road-choice": "./transport/road-choice.ts",
+    "./transport/road-stock": "./transport/road-stock.ts",
     "./transport/terminal-joins": "./transport/terminal-joins.ts",
     "./transport/joined-district": "./transport/joined-district.ts",
     "./transport/literal-seam": "./transport/literal-seam.ts",

@@ -27,6 +27,17 @@ measure all three owners at the same XZ, both shoulders across the actual inclin
 joints, and reject a missing face in either geometry stream. This is a bounded stock
 network and contact test, not automatic city placement or a vehicle simulation.
 
+[Stock projection tests](road-stock.test.ts) adopt a new [crossing](road-stock-crossing.ts)
+where the pavement rises 1:16 over a separate lower road. Seven measured owners
+include an elevated turn, an independently bedded exit, two piers and an
+abutment. Rebuild the recipe envelopes, measure exact occupied bounds using the
+World reader, and restore every indexed point from its local pose. In translated
+and rotated surveys each native chamber contains all seven solids at once,
+cooked either from visible or from contact triangles. A sloped soffit and a
+recessed shaft distinguish the actual solids from occupancy boxes. Losing only
+the lower contact, changing visual attribution, or aliasing owner IDs must fail.
+These probes do not write a World or imply live player activation.
+
 [Signed supported road recovery](frontier-road-choice.test.ts) builds an actual
 retained street in a [World survey](frontier-road-source.ts), then reads the unrounded exterior mouth and
 both land streams in its signed page frame. A detached 30 m, 50‰ ramp and

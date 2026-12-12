@@ -106,3 +106,25 @@ replacement is not the original World choice. Render/contact positions and
 indices, routes and structural attachment geometry are measured independently
 before matching the receipt. This is a detached recovery primitive: the caller
 still owns World authorization, storage, animation and native contact admission.
+
+[Road stock projection](road-stock.ts) requires that measured choice, the host's
+retained intent and survey scope, and its independent root digest. It emits one
+member per lane, junction or physical bearing. The caller must assign distinct
+owner IDs **before** solving and check them against its World. The stock reader
+rejects duplicate member IDs even across unrelated support chains; retained
+bedding is not a new owner. It checks the detached streams against the pinned
+stock, including indices, normals, draw ranges and bearing parts, then removes
+one exactly reversible translation. The local envelope is for occupancy only.
+The independently indexed solid is never replaced by the draw or a solid box.
+
+For each member, bind the frame and pose and seal its SDK `construction` with
+the host catalog, provider package, dependency fingerprint and recipe version.
+The `roadStock` rider identifies the one root choice, member, kind and local part
+digest. No vertex or topology array belongs in that member's journal entry.
+On recovery project the authenticated choice again and compare the entire
+binding. The projection is limited to the original reference draw, at most
+12 lanes, 4 turning pads and 64 supports (403,200 bytes of final owned
+geometry and collision buffers at the stock maxima). It is not a new LOD
+builder, terrain grant, structural rating or live physics adapter. A native
+consumer must validate the local contact digest and apply the owner pose
+once; an identity-only static binding cannot read translated compound parts.
