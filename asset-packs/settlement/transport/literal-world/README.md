@@ -32,3 +32,27 @@ Run the [durable World tests](../../../../tests/integration/spatial/literal-worl
 with the normal local Vitest runner. They cover real ordinary signed Site
 pavement at two grid pitches and orientations, recovered and inherited
 journals, and a native-only support failure rejected by F11.
+
+## Appending verified lifted stock
+
+The separate [gradejoin edition](elevation.ts) accepts a reviewed one-way route
+from an already committed literal pair to an elevated terminal. The host
+authorizes exact lane and bearing roles before preparation. The existing
+road-stock providers produce the new bodies. The ordinary coordinator verifies
+an independent re-read of both the retained approach and all new indexed
+clearance, grade and foundations before one batch publishes the new owners
+and a compact dependency receipt. Nothing rebinds the original Site, wedge or
+landing.
+
+Cold readback does not renew the grant. It admits only the exact immediate
+append: every extra live owner must come from that single batch and match its
+role, birth, package and full binding. It reconstructs the fixed choice against
+the same retained source and does not search for substitute piers. A later
+semantic revision or any unaccounted occupant is outside this edition, not an
+implicit exception. Ordinary literal installations keep their existing locks
+and exclusive reader. Not an ordinary Composer action, native activation,
+additional LOD or an interchange generator.
+
+[World/physical tests](../../../../tests/integration/spatial/literal-approach.test.ts)
+check both surveyed bearings, exact inherited replay and whole-batch refusal
+when either the retained rim or a new footing loses independent native evidence.

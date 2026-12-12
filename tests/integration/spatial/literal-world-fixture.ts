@@ -27,9 +27,12 @@ export type Sample = (typeof profiles)[number];
 
 /** @param profile - Independent exact rotated Site. @returns A validated real World and
  * the trusted detached reader used by both F11 and historical recovery. */
-export async function scene(profile: Sample) {
+export async function scene(
+  profile: Sample,
+  installation?: Awaited<ReturnType<typeof installLiteralRoads>>,
+) {
   const packages = [habitatSitePack, layeredRoadSitePack];
-  const kit = await installLiteralRoads(packages);
+  const kit = installation ?? (await installLiteralRoads(packages));
   const genesis = {
     world: id("site"),
     timeline: id("first"),

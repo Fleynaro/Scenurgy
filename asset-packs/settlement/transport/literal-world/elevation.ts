@@ -1,0 +1,481 @@
+import { sealAssetRecipe, validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import {
+  canonicalHash,
+  canonicalJson,
+  ContractFault,
+  freezeData,
+  GenerationGateway,
+  parseDurableId,
+} from "@scenurgy/contracts";
+import type { DurableId } from "@scenurgy/contracts";
+import type {
+  GenerationExecution,
+  GenerationSnapshot,
+  InstalledLayoutCapability,
+} from "@scenurgy/generation";
+import { occupiedAssetBounds, WorldFault } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  GenerationTicket,
+  Proposal,
+  WorldEvent,
+  WorldJournal,
+} from "@scenurgy/world";
+import { siteContext } from "../../specialists/site/catalog";
+import { siteHistoryPageSize } from "../../specialists/site/history";
+import type { SiteInstallation } from "../../specialists/site/installation";
+import type { GroundedDistrictRequest, GroundedDistrictSurvey } from "../grounded-district";
+import { proposeLiteralElevatedApproach } from "../literal-approach";
+import { captureRoadChoice } from "../road-choice";
+import { projectRoadStock } from "../road-stock";
+import { frame, ids, literalAuthority, literalPin, literalRoadMembers } from "./catalog";
+import {
+  linkedLiteralEdition,
+  retainedLiteralForElevation,
+  type LiteralRoadObservation,
+  type LiteralRoadPorts,
+} from "./index";
+import {
+  installLiteralElevation,
+  liftLimit,
+  liftRoles,
+  liftStockPin,
+  liftWitness,
+  literalLiftDraft,
+  literalLiftMembers,
+  readLiftSelection,
+} from "./lift-catalog";
+import type { LiteralLiftRole, LiteralLiftSelection } from "./lift-catalog";
+import type { LiftRecord } from "./lift-history";
+
+export { installLiteralElevation, literalLiftDraft, literalLiftMembers };
+export type { LiteralLiftRole, LiteralLiftSelection };
+
+type Confirmed = NonNullable<Awaited<ReturnType<typeof retainedLiteralForElevation>>>;
+type Slot = ReturnType<typeof literalLiftMembers>[number];
+
+interface Retained {
+  readonly source: AssetBinding;
+  readonly wedge: AssetBinding;
+  readonly landing: AssetBinding;
+}
+export interface LiftRead extends Retained {
+  readonly snapshot: GenerationSnapshot;
+  /** Newly indexed originals at the same snapshot. Nothing here is written to World. */
+  readonly observation: LiteralRoadObservation;
+}
+export interface LiftPlan {
+  readonly exit: DurableId;
+  readonly destination: DurableId;
+  /** Exact nominated topology, no alternative lane or unpinned station on cold replay. */
+  readonly district: GroundedDistrictRequest;
+  readonly survey: GroundedDistrictSurvey;
+}
+
+export interface LiteralLiftPorts {
+  readonly literal: LiteralRoadPorts;
+  /** Grant these *exact* new role slots on this unchanged retained triple; never a region-wide grant. */
+  permit(
+    selection: LiteralLiftSelection,
+    snapshot: GenerationSnapshot,
+    retained: Retained,
+  ): readonly LiteralLiftRole[] | undefined;
+  /** Reopen the host-reviewed corridor and independent footing/obstruction evidence every time.
+   * For recovery, resolve the original nomination using the retained history, never ask for permission. */
+  observe(
+    selection: LiteralLiftSelection,
+    prior: LiftRead,
+    slots: readonly Slot[],
+    signal: AbortSignal,
+  ): Promise<LiftPlan | undefined>;
+}
+
+const current = (journal: WorldJournal, snapshot: GenerationSnapshot) =>
+  journal.head() === snapshot.head && journal.read() === snapshot.view;
+
+function priorAt(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  kit: SiteInstallation,
+  owner: DurableId,
+): Retained | undefined {
+  const birth = journal.birthBatch(owner);
+  const pin = literalPin(kit);
+  if (
+    !birth ||
+    !pin ||
+    snapshot.head.revision >= siteHistoryPageSize ||
+    snapshot.head.revision !== birth.revision ||
+    snapshot.view.lastConstraint(owner, liftWitness)
+  )
+    return;
+  const names = literalRoadMembers(birth.outcome.hash);
+  const wedge = snapshot.view.asset(owner);
+  const landing = snapshot.view.asset(names.landing);
+  if (
+    names.wedge !== owner ||
+    !wedge ||
+    !landing ||
+    wedge.recipe.provider !== ids.wedge.provider ||
+    landing.recipe.provider !== ids.landing.provider ||
+    wedge.recipe.packageDigest !== pin.digest ||
+    landing.recipe.packageDigest !== pin.digest ||
+    journal.birthBatch(landing.owner) !== birth
+  )
+    return;
+  const room = snapshot.view.occupancy(frame, liftLimit + 3);
+  const roots = room.assets.filter(({ owner: id }) => id !== wedge.owner && id !== landing.owner);
+  const source = roots[0];
+  if (!source || roots.length !== 1 || room.assets.length !== 3 || room.reservations.length) return;
+  // This is only an authority nomination. Before preparing any output, the reader also
+  // authenticates the actual original Site birth, exact prior group, and both physical streams.
+  return { source, wedge, landing };
+}
+
+/** Compose the pinned prefix with freshly measured new material, then seal the ordinary road
+ * providers in one batch. A cold operation may only remeasure, never replan alternatives. */
+async function prepareLift(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  ports: LiteralLiftPorts,
+  prior: Confirmed,
+  selection: LiteralLiftSelection,
+  roles: readonly LiteralLiftRole[],
+  intent: string,
+  revision: number,
+  signal: AbortSignal,
+) {
+  const pin = liftStockPin(kit);
+  if (!pin) return;
+  const { snapshot, source } = prior.original;
+  const { head } = snapshot;
+  const [wedge, landing] = prior.stock;
+  const slots = freezeData(literalLiftMembers(intent, roles));
+  const observed = prior.observed;
+  // The independently read prefix may not be changed by its downstream survey provider.
+  // These already bounded buffers are disposable; the proof below keeps its own streams.
+  const forSurvey = structuredClone(observed);
+  const lifted = await ports.observe(
+    selection,
+    { snapshot, source, wedge: wedge.asset, landing: landing.asset, observation: forSurvey },
+    slots,
+    signal,
+  );
+  signal.throwIfAborted();
+  if (!lifted || !current(journal, snapshot)) return;
+  const { district, survey, exit, destination } = lifted;
+  const lanes = new Set(slots.filter(({ kind }) => kind === "lane").map(({ owner }) => owner));
+  const bearings = new Set(
+    slots.filter(({ kind }) => kind === "bearing").map(({ owner }) => owner),
+  );
+  if (
+    district.frame !== frame ||
+    district.gradePermille !== selection.gradePermille ||
+    district.headroomMm < observed.headroomMm ||
+    district.stations.some(({ candidates }) => candidates.length !== 1) ||
+    district.corridors.length !== lanes.size ||
+    district.corridors.some(({ required, lane }) => !required || !lanes.has(lane.id)) ||
+    district.junctions.length ||
+    !bearings.size ||
+    !observed.obstacles
+  )
+    return;
+
+  const found = proposeLiteralElevatedApproach(
+    {
+      transition: {
+        frame,
+        owner: wedge.asset.owner,
+        fromM: observed.fromM,
+        toMm: observed.toMm,
+        widthMm: observed.widthMm,
+        headroomMm: observed.headroomMm,
+        gradePermille: prior.selection.gradePermille,
+        bedM: observed.bedM,
+      },
+      entry: parseDurableId("gradejoin:" + intent + ":entry-station", ""),
+      exit: { id: exit, atMm: observed.landingEndMm },
+      destination,
+      landingThicknessMm: observed.landingThicknessMm,
+      district: {
+        ...district,
+        forbidden: [...(district.forbidden ?? []), { from: destination, to: exit }],
+      },
+    },
+    {
+      retained: {
+        from: observed.pavement,
+        to: { frame, id: landing.asset.owner, ...landing.mesh },
+        foundation: observed.soil,
+        obstacles: observed.obstacles,
+      },
+      wedge: { frame, id: wedge.asset.owner, ...wedge.mesh },
+      elevated: {
+        ...survey,
+        candidates(lane, network) {
+          const candidates = survey.candidates(lane, network);
+          return candidates.every(({ request, pinned }) => pinned && bearings.has(request.id))
+            ? candidates
+            : [];
+        },
+      },
+    },
+    signal,
+  );
+  if (found.kind !== "Verified") return;
+
+  const prefix = await canonicalHash({
+    bindings: [source, wedge.asset, landing.asset].map(({ owner, recipe }) => [
+      owner,
+      recipe.digest,
+    ]),
+    literalIntent: prior.birth.outcome.hash,
+    review: selection.review,
+  });
+  const scope = { intent, survey: prefix };
+  const locked = await captureRoadChoice(found.district, scope);
+  if (!locked) return;
+  const stock = await projectRoadStock(found.district, scope, locked.digest, signal);
+  if (stock?.length !== slots.length || !current(journal, snapshot)) return;
+  const byOwner = new Map(stock.map((piece) => [piece.owner, piece]));
+  const bindings: AssetBinding[] = [];
+  for (const slot of slots) {
+    signal.throwIfAborted();
+    const part = byOwner.get(slot.owner);
+    if (
+      !part ||
+      part.kind !== slot.kind ||
+      part.provider !== slot.provider ||
+      part.outputType !== slot.type ||
+      part.frame !== frame
+    )
+      return;
+    const recipe = await sealAssetRecipe({
+      provider: part.provider,
+      outputType: part.outputType,
+      catalog: head.catalog,
+      packageDigest: pin.digest,
+      recipeVersion: 1,
+      dependencyFingerprint: intent,
+      construction: part.construction,
+    });
+    validateBuiltAsset(validatePreparedAsset(recipe), {
+      schemaVersion: 1,
+      recipe: recipe.digest,
+      level: 0,
+      geometry: [part.geometry],
+    });
+    const binding: AssetBinding = {
+      schemaVersion: 1,
+      owner: part.owner,
+      frame,
+      pose: part.pose,
+      recipe,
+    };
+    const bounds = occupiedAssetBounds(binding);
+    if (bounds.min.some((n) => n < -64) || bounds.max.some((n) => n > 64)) return;
+    bindings.push(binding);
+  }
+  const record: LiftRecord = { version: 1, selection, roles, prefix, choice: locked.digest };
+  const events: WorldEvent[] = bindings.map((b) => ({
+    kind: "Entity.Genesis",
+    entity: { id: b.owner, types: [b.recipe.outputType ?? ""], design: b.recipe.provider },
+  }));
+  const type = liftWitness;
+  events.push({
+    kind: "Constraint.Append",
+    constraint: {
+      schemaVersion: 1,
+      owner: selection.wedge,
+      type,
+      catalog: head.catalog,
+      revision,
+      intent,
+      data: { ...record },
+      digest: await canonicalHash(record),
+    },
+  });
+  for (const binding of bindings) events.push({ kind: "Asset.Bind", binding });
+  signal.throwIfAborted();
+  if (!current(journal, snapshot)) return;
+  const proposal: Proposal = freezeData({
+    events,
+    bindings: Object.fromEntries(slots.map((s) => [s.role, s.owner])),
+  });
+  canonicalJson(proposal); // Apply the aggregate journal limit, not just each asset's cap.
+  return { proposal, stock, record, path: found.path };
+}
+
+/** Actual opt-in installed append writer. No user draft can pass a provider, role table or survey. */
+export function literalElevationCapability(
+  kit: SiteInstallation,
+  ports: LiteralLiftPorts,
+): InstalledLayoutCapability {
+  const pin = liftStockPin(kit);
+  if (!pin) throw Error("Unlinked gradejoin edition");
+  return linkedLiteralEdition(kit, ports.literal, (journal) => {
+    const allowed = new WeakMap<
+      GenerationTicket,
+      { selection: LiteralLiftSelection; roles: readonly LiteralLiftRole[]; old: Retained }
+    >();
+    const candidate = async ({
+      ticket,
+      snapshot,
+      signal,
+    }: Parameters<GenerationExecution["solve"]>[0]) => {
+      const grant = allowed.get(ticket);
+      if (!grant || !current(journal, snapshot)) return;
+      const prior = await retainedLiteralForElevation(
+        journal,
+        kit,
+        grant.selection.wedge,
+        ports.literal,
+        signal,
+        "exclusive",
+      );
+      if (
+        !prior ||
+        prior.original.snapshot.head !== snapshot.head ||
+        prior.original.snapshot.view !== snapshot.view
+      )
+        return;
+      return prepareLift(
+        journal,
+        kit,
+        ports,
+        prior,
+        grant.selection,
+        grant.roles,
+        ticket.intent.hash,
+        snapshot.head.revision + 1,
+        signal,
+      );
+    };
+    const execution: GenerationExecution = {
+      specialist: "settlement:gradejoin",
+      authorize(ticket, snapshot) {
+        const selection = readLiftSelection(ticket.ir);
+        if (!selection || ticket.ir.expectedRevision !== snapshot.head.revision) return;
+        const old = priorAt(journal, snapshot, kit, selection.wedge);
+        if (!old) return;
+        const roles = liftRoles(ports.permit(selection, snapshot, old));
+        if (!roles || !current(journal, snapshot)) return;
+        const owners = literalLiftMembers(ticket.intent.hash, roles);
+        if (owners.some((slot) => snapshot.view.entity(slot.owner))) return;
+        allowed.set(ticket, { old, selection, roles: freezeData(roles) });
+        return {
+          world: snapshot.head.world,
+          timeline: snapshot.head.timeline,
+          continuity: siteContext.continuity,
+          genesisTypes: [...new Set(owners.map(({ type }) => type))],
+          roles: owners.map(({ role }) => role),
+          subjectGenesis: [],
+          destroyIds: [],
+          constraintWrites: [{ owner: selection.wedge, type: liftWitness }],
+          assetBindings: owners.map(({ owner, provider }) => ({
+            owner,
+            provider,
+            frame,
+            packageDigest: pin.digest,
+          })),
+        };
+      },
+      async solve(context) {
+        const fresh = await candidate(context);
+        return fresh
+          ? { kind: "Candidate", proposal: fresh.proposal }
+          : {
+              kind: "Unresolved",
+              reason: current(journal, context.snapshot) ? "IncompleteContext" : "Stale",
+            };
+      },
+      async verify(checked, context) {
+        const grant = allowed.get(context.ticket);
+        if (
+          !grant ||
+          checked.before !== context.snapshot.view ||
+          checked.head !== context.snapshot.head ||
+          checked.resultingCatalog !== kit.metadata.lock ||
+          Object.values(grant.old).some(
+            (old: AssetBinding) => checked.after.asset(old.owner) !== old,
+          )
+        )
+          return false;
+        const fresh = await candidate(context);
+        return (
+          fresh !== undefined && canonicalJson(fresh.proposal) === canonicalJson(checked.proposal)
+        );
+      },
+    };
+    return { accepts: (ticket) => readLiftSelection(ticket.ir) !== undefined, execution };
+  });
+}
+
+/** Reopen only the exact inherited approach and original immutable supported append. No grant. */
+export async function restoreLiteralElevation(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  wedge: DurableId,
+  ports: LiteralLiftPorts,
+  signal: AbortSignal,
+) {
+  try {
+    const prior = await retainedLiteralForElevation(
+      journal,
+      kit,
+      wedge,
+      ports.literal,
+      signal,
+      "append",
+    );
+    const appended = prior?.extension;
+    if (!prior || !appended) return;
+    const { snapshot, batch, record } = appended;
+    const basis = {
+      ...snapshot.head,
+      timeline: batch.timeline,
+      revision: batch.priorRevision,
+      writerEpoch: batch.writerEpoch,
+      nextSequence: batch.firstSequence,
+    };
+    const read = await new GenerationGateway(kit.metadata, literalAuthority(basis)).admit(
+      literalLiftDraft(basis, batch.outcome.commandId, record.selection),
+    );
+    if (read.kind !== "Admitted" || read.hash !== batch.outcome.hash || !current(journal, snapshot))
+      return;
+    const result = await prepareLift(
+      journal,
+      kit,
+      ports,
+      prior,
+      record.selection,
+      record.roles,
+      read.hash,
+      batch.revision,
+      signal,
+    );
+    if (
+      !result ||
+      canonicalJson(result.record) !== canonicalJson(record) ||
+      canonicalJson(result.proposal.events) !== canonicalJson(batch.events) ||
+      canonicalJson(result.proposal.bindings) !== canonicalJson(batch.outcome.bindings) ||
+      !current(journal, snapshot)
+    )
+      return;
+    return {
+      prior: prior.stock,
+      stock: result.stock,
+      path: result.path,
+      choice: result.record.choice,
+    };
+  } catch (error) {
+    signal.throwIfAborted();
+    if (
+      error instanceof ContractFault ||
+      error instanceof WorldFault ||
+      error instanceof RangeError
+    )
+      return;
+    throw error;
+  }
+}

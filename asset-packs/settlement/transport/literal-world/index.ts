@@ -16,6 +16,7 @@ import {
   WorldProtocol,
   type AssetBinding,
   type EventBatch,
+  type GenerationTicket,
   type Proposal,
   type WorldJournal,
 } from "@scenurgy/world";
@@ -34,6 +35,7 @@ import {
   type LiteralRoadSelection,
 } from "./catalog";
 import { measureLiteralGroup, type LiteralRoadObservation } from "./stock";
+import { readLiftAppend, type LiftAppend } from "./lift-history";
 
 export { installLiteralRoads, literalRoadDraft, literalRoadMembers } from "./catalog";
 export type { LiteralRoadSelection } from "./catalog";
@@ -78,6 +80,7 @@ function origin(
   latched: GenerationSnapshot,
   source: DurableId,
   members?: LiteralRoadMembers,
+  extension?: LiftAppend,
 ): LiteralRoadOrigin | undefined {
   const { head, view } = latched;
   const [root, extra] = view.byType(siteRoot, undefined, 2);
@@ -118,6 +121,15 @@ function origin(
     return;
   const room = view.occupancy(frame, historyLimit);
   const owners = new Set(members ? [source, members.wedge, members.landing] : [source]);
+  if (extension) {
+    if (
+      !members ||
+      extension.snapshot !== latched ||
+      extension.record.selection.wedge !== members.wedge
+    )
+      return;
+    for (const extra of extension.slots) owners.add(extra.owner);
+  }
   // This is an explicitly exclusive opt-in edition, not a new reservation
   // inference about abandoned/mechanically moving/unmeasured Site occupants.
   if (
@@ -181,7 +193,7 @@ async function remeasure(
       observed,
       signal,
     );
-    return current(journal, original) ? measured : undefined;
+    return measured && current(journal, original) ? { stock: measured, observed } : undefined;
   } catch (error) {
     signal.throwIfAborted();
     if (
@@ -200,6 +212,21 @@ async function remeasure(
 export function literalRoadCapability(
   kit: SiteInstallation,
   ports: LiteralRoadPorts,
+): InstalledLayoutCapability {
+  return linkedLiteralEdition(kit, ports);
+}
+
+/** Optional separately installed operation on the same gateway and journal. */
+interface AdditionalLiteralOperation {
+  readonly accepts: (ticket: GenerationTicket) => boolean;
+  readonly execution: GenerationExecution;
+}
+
+/** Links the bounded operations without duplicate registry entries for one catalog lock. */
+export function linkedLiteralEdition(
+  kit: SiteInstallation,
+  ports: LiteralRoadPorts,
+  link?: (journal: WorldJournal) => AdditionalLiteralOperation,
 ): InstalledLayoutCapability {
   const pin = literalPin(kit);
   if (!pin) throw Error("Unlinked literal-road edition");
@@ -267,7 +294,7 @@ export function literalRoadCapability(
             signal,
           );
           return found
-            ? { kind: "Candidate", proposal: proposal(found) }
+            ? { kind: "Candidate", proposal: proposal(found.stock) }
             : {
                 kind: "Unresolved",
                 reason: current(journal, original) ? "IncompleteContext" : "Stale",
@@ -294,13 +321,24 @@ export function literalRoadCapability(
             ports,
             signal,
           );
-          return !!found && canonicalJson(candidate.proposal) === canonicalJson(proposal(found));
+          return (
+            !!found && canonicalJson(candidate.proposal) === canonicalJson(proposal(found.stock))
+          );
         },
       };
-      return new GenerationCoordinator(protocol, journal, execution, {
-        ...tracing,
-        maxAttempts: 1,
-      });
+      const linked = link?.(journal);
+      const route = (ticket: GenerationTicket) =>
+        linked?.accepts(ticket) ? linked.execution : execution;
+      const combined: GenerationExecution = linked
+        ? {
+            specialist: "settlement:literal-layout",
+            authorize: (ticket, snapshot, delivery) =>
+              route(ticket).authorize(ticket, snapshot, delivery),
+            solve: (context) => route(context.ticket).solve(context),
+            verify: (candidate, context) => route(context.ticket).verify(candidate, context),
+          }
+        : execution;
+      return new GenerationCoordinator(protocol, journal, combined, { ...tracing, maxAttempts: 1 });
     },
   };
 }
@@ -346,12 +384,13 @@ function readRecord(value: object) {
  * @param owner - Exact connector identity (not an arbitrary asset selector).
  * @param ports - Never used to write. @param signal - Cold read fence.
  * @returns Both newly remeasured original stock bodies; a failure changes no saved facts. */
-export async function restoreLiteralRoadGroup(
+async function readLiteralGroup(
   journal: WorldJournal,
   kit: SiteInstallation,
   owner: DurableId,
   ports: LiteralRoadPorts,
   signal: AbortSignal,
+  mode: "exclusive" | "append",
 ) {
   signal.throwIfAborted();
   const snapshot = journal.snapshot(),
@@ -400,7 +439,10 @@ export async function restoreLiteralRoadGroup(
       return;
     const record = readRecord(asset.recipe.construction);
     if (!record) return;
-    const original = origin(journal, snapshot, record.source, members);
+    const extension =
+      mode === "append" ? await readLiftAppend(journal, snapshot, kit, owner) : undefined;
+    if (mode === "append" && !extension) return;
+    const original = origin(journal, snapshot, record.source, members, extension);
     if (
       !original ||
       original.birth.revision >= birth.revision ||
@@ -424,18 +466,18 @@ export async function restoreLiteralRoadGroup(
       return;
     const found = await remeasure(pin.digest, intent, selection, original, journal, ports, signal);
     if (!found) return;
-    const wanted = proposal(found);
+    const wanted = proposal(found.stock);
     if (
       canonicalJson(wanted.events) !== canonicalJson(birth.events) ||
       canonicalJson(wanted.bindings) !== canonicalJson(birth.outcome.bindings) ||
-      !found.every(
+      !found.stock.every(
         (member) =>
           canonicalJson(view.asset(member.asset.owner) ?? null) === canonicalJson(member.asset),
       ) ||
       !current(journal, original)
     )
       return;
-    return found;
+    return { ...found, original, selection, extension, birth };
   } catch (error) {
     signal.throwIfAborted();
     if (
@@ -446,4 +488,28 @@ export async function restoreLiteralRoadGroup(
       return;
     throw error;
   }
+}
+
+/** Ordinary recovery deliberately keeps the exclusive frame rule. */
+export async function restoreLiteralRoadGroup(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  owner: DurableId,
+  ports: LiteralRoadPorts,
+  signal: AbortSignal,
+) {
+  return (await readLiteralGroup(journal, kit, owner, ports, signal, "exclusive"))?.stock;
+}
+
+/** Internal lift writer/replay facade. The only nonexclusive read refers to the
+ * exact preceding prefix of an already pinned append, never arbitrary owner IDs. */
+export function retainedLiteralForElevation(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  owner: DurableId,
+  ports: LiteralRoadPorts,
+  signal: AbortSignal,
+  mode: "exclusive" | "append",
+) {
+  return readLiteralGroup(journal, kit, owner, ports, signal, mode);
 }

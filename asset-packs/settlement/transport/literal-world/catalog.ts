@@ -129,6 +129,18 @@ export function literalRoadDraft(
   commandId: DurableId,
   selection: LiteralRoadSelection,
 ): GenerationDraft {
+  return literalDemandDraft(head, commandId, selection, ids);
+}
+
+type LiteralOperation = Pick<typeof ids, "clause" | "operation">;
+
+/** Shares the exact wire/scope rules for one opt-in installed literal operation. */
+export function literalDemandDraft(
+  head: WorldGenesis,
+  commandId: DurableId,
+  selection: LiteralRoadSelection,
+  vocabulary: LiteralOperation,
+): GenerationDraft {
   return {
     world: head.world,
     timeline: head.timeline,
@@ -144,8 +156,8 @@ export function literalRoadDraft(
     entities: [],
     constraints: [
       author.require(
-        ids.clause,
-        ids.operation,
+        vocabulary.clause,
+        vocabulary.operation,
         selection.source,
         selection.aperture,
         selection.gradePermille,
@@ -156,12 +168,15 @@ export function literalRoadDraft(
 
 /** @param ir - Normal public admission. @returns Only one explicitly constrained operation.
  * Unconsumed independent user conditions cannot silently drop out of the layout proof. */
-export function readLiteralSelection(ir: GenerationIR): LiteralRoadSelection | undefined {
+export function readLiteralSelection(
+  ir: GenerationIR,
+  vocabulary: LiteralOperation = ids,
+): LiteralRoadSelection | undefined {
   const [row, extra] = ir.constraints;
   if (
     !row ||
     extra ||
-    row.id !== ids.clause ||
+    row.id !== vocabulary.clause ||
     row.strength !== "hard" ||
     row.inherited ||
     ir.expectedRevision === undefined ||
@@ -175,7 +190,7 @@ export function readLiteralSelection(ir: GenerationIR): LiteralRoadSelection | u
     canonicalJson(ir.scope) !== canonicalJson(scope) ||
     canonicalJson(ir.commit) !== canonicalJson(commit) ||
     row.expression.kind !== "call" ||
-    row.expression.op !== ids.operation
+    row.expression.op !== vocabulary.operation
   )
     return;
   const [owner, key, grade] = row.expression.args;
