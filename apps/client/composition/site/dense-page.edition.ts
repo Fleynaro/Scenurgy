@@ -2,7 +2,7 @@ import type { SiteEditionLink } from "./editions";
 
 /** Exact optional regional reader. No writer selects this retained lock. */
 export const densePageCatalog = "9b9f24aaef6b08a64f5498767e645ed2cc93c67b6167f7ea2fdaefa8b610b3b1";
-/** Independent authoring edition. This does not replace Standard or add a menu. */
+/** Independent authoring capability. Explicit Composer selection never replaces Standard. */
 export const densePageAuthorCatalog =
   "c950f6885132660ec2b9b4114ee625c0aaeeb9d9ad44431c7992c4f20999f050";
 

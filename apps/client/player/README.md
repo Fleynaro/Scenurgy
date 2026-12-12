@@ -10,6 +10,10 @@ Choose **World composer** under World type. The [requirements form](form.ts) sta
 
 Switching tools parks the previous field controls, undo history and any linked requirements for this editing session. The drafts share the visible seed, but only the active one submits. Nothing is copied between incompatible catalogs. A new file, prompt handoff or world type replaces the session. Historical imports reopen on their original grant without a migration selector. For new prompts the [selection](capabilities/registry.ts) replaces only the chosen type's grammar; other world types keep their normal entry. A prompt proposal still needs explicit handoff.
 
+## Author a dense signed district
+
+Under **World composer tool**, select **Dense signed districts** explicitly. Draw a dry road to the map boundary and set the outside region, building type, and count. You do not have to choose individual building positions. This tool can place two premises on a signed page when their foundations and the shared geometry and contact budget fit. It does not add a missing access road. After generation, use **Free flight** and **Extend terrain** (**G**) to see the district beyond the initial survey. **Standard** remains the default and its unsaved draft stays separate. Presets, linked map and Director requirements, and **Continue** keep the selected catalog; an unavailable edition will not substitute Standard. The [headless integration](../../../tests/integration/player/dense-district-composer.test.ts) checks the map/requirements round trip, publication and cold recovery.
+
 ## Build or inspect one signed upper crossing
 
 Choose **Signed road survey**, draw a paved course that reaches the map boundary,

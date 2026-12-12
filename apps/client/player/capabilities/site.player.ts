@@ -1,5 +1,6 @@
 import {
   bundledSite,
+  densePageAuthorSite,
   retainedSites,
   siteForLock,
   routeCatalog,
@@ -12,6 +13,7 @@ import {
   walkNetworkSite,
 } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
+import { densePageAuthorCatalog } from "../../composition/site/dense-page.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -860,6 +862,18 @@ export const registration = {
             "Create counted building groups in broad regions. Use Director JSON to connect all selected groups without drawing the streets.",
           promptHint:
             "Use walknet:connect with an undirected graph of population or individual role IDs and no edges. Leave the road routes to the engine.",
+        },
+      },
+      {
+        label: "Dense signed districts",
+        catalog: densePageAuthorCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(densePageAuthorSite),
+          requirementsHint:
+            "Draw dry streets to the map boundary and specify counted premises in an outside region. When space and the shared page budget permit, up to two buildings can share a signed page.",
+          promptHint:
+            "Use regional:frontage to set counts and broad outside regions along signed dry streets. Leave building placement and compatible stock to the engine. This edition does not infer a new access road.",
         },
       },
     ],
