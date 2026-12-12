@@ -193,8 +193,36 @@ All 40 observed draws across those six frames used a live 4-component
 normalized unsigned-byte attribute. This is not a native support test or
 a handset measurement. The ground has local pigment variation but remains
 soft at close range. Individual rocks are coarse and unshadowed; wet plants
-are sparse. The snowy pose at (38.15, 27.55, −97.31) visibly loses detail:
+are sparse. Before the diffuse shoulder below, the snowy pose
+at (38.15, 27.55, −97.31) visibly lost detail:
 in the unobscured left rectangle x=[20,420), y=[160,620), the red, green
 and blue channels hit 255 on 0.8%, 66.1% and 99.7% of pixels respectively.
-That exposure needs separate correction. None of these observations imply
-photorealism, physical interaction with the plants or changed World facts.
+None of these observations imply photorealism, physical interaction
+with the plants or changed World facts.
+
+## Pale ground under full daylight
+
+The snow comparison above exposed saturation. Before applying aggregate
+detail, reduce the diffuse peak of **bright cold soil only**. With linear
+peak `p` and excess `e = max(0, p − 0.48)`, a fully snowy interior uses
+`p − e²/(0.30 + e)`. This shoulder joins with unit derivative and
+preserves channel ratios. Its contribution vanishes at the protected collar.
+This is not global exposure, a new biome or geometry.
+
+With the reference blue-biased swatch (0.76, 0.82, 0.88), directional
+intensity 4.5 and the plate from the material review, both program variants
+retained blue variation (standard deviation 1.76–2.24/255), without clipping
+any of the 12,288 sampled blue values per pose. The untouched control clipped
+all of them. The largest 64 m diagonal shift was one code value. In a second
+ordinary flight at seed 110747 from the same camera pose and the same 184,000
+pixel rectangle, clipping fell from 0.8/66.1/99.7% to zero per channel.
+The mean RGB was (214.35, 224.01, 229.16) and blue standard deviation rose
+from 0.055 to 2.69. The same outcrop and bank face remained visible.
+
+An independent dry alpine hold (90821, camera 34.59/48.07/−97.75,
+looking at 34.56/44.46/−98.61) had no clipped channels in the same area,
+mean (228.28, 235.63, 236.20) and blue standard deviation 3.12. The
+actual pick was boulder-0 on 0,−2 / 120, bank face 392. This is one sun
+and two angles, not unrestricted exposure control. Distant steep faces
+in that second view still show fluting where the bank transitions and
+the sparse stones remain unshadowed.

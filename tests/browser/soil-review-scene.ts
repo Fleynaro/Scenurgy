@@ -39,6 +39,7 @@ export async function reviewSoil(engine: Engine, gl: WebGL2RenderingContext) {
   const fill = new HemisphericLight("fill", Vector3.Up(), scene);
   fill.intensity = 0.25;
   const results = [],
+    snow = [],
     oblique = [];
   const full = new Map<number, { near: Uint8Array; far: Uint8Array }>(),
     profiles = [];
@@ -150,6 +151,42 @@ export async function reviewSoil(engine: Engine, gl: WebGL2RenderingContext) {
           filtered,
         });
       }
+      // Keep the blue-biased bright bank swatch from the real snow plateau.
+      // Illuminate it to clipping with the untouched collar as a positive
+      // control. Merely drawing a dark plate is not sufficient: the response
+      // must stay pale, retain variation and survive the signed origin shift.
+      material.albedoColor.set(0.76, 0.82, 0.88);
+      sun.intensity = 4.5;
+      climate([12, 47, 10, 0]);
+      const collar = capture(4095, -513);
+      climate(cold);
+      const frost = capture(4095, -513);
+      const shiftedFrost = capture(4095, -513, 64, -64);
+      const luminance = (pixels: Uint8Array) => {
+        let clipped = 0,
+          total = 0,
+          squares = 0;
+        const count = pixels.length / 4;
+        for (let i = 2; i < pixels.length; i += 4) {
+          const blue = Number(pixels[i]);
+          if (blue === 255) clipped++;
+          total += blue;
+          squares += blue * blue;
+        }
+        return {
+          clipped: clipped / count,
+          mean: total / count,
+          deviation: Math.sqrt(squares / count - (total / count) ** 2),
+        };
+      };
+      snow.push({
+        compact,
+        collar: luminance(collar),
+        frost: luminance(frost),
+        shifted: difference(frost, shiftedFrost),
+      });
+      sun.intensity = 2.4;
+      material.albedoColor.set(0.24, 0.23, 0.14);
       // Keep both material variants alive to expose effect-cache aliasing.
       board.setEnabled(false);
       // Independently offset the camera off the principal axes on the
@@ -187,7 +224,7 @@ export async function reviewSoil(engine: Engine, gl: WebGL2RenderingContext) {
       });
       cells.setEnabled(false);
     }
-    return { results, profiles, oblique, error: gl.getError() };
+    return { results, profiles, oblique, snow, error: gl.getError() };
   } finally {
     scene.dispose();
   }

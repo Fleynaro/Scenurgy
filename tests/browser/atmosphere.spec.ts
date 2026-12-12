@@ -343,6 +343,15 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     expect(trial.snowResponse.mean).toBeGreaterThan(0.8);
     expect(trial.filtered.peak).toBe(0);
   }
+  expect(soil.snow).toHaveLength(2);
+  for (const view of soil.snow) {
+    expect(view.collar.clipped).toBeGreaterThan(0.25);
+    expect(view.frost.clipped).toBeLessThan(0.03);
+    expect(view.frost.mean).toBeGreaterThan(190);
+    expect(view.frost.deviation).toBeGreaterThan(1);
+    expect(view.shifted.mean).toBeLessThan(0.05);
+    expect(view.shifted.peak).toBeLessThanOrEqual(4);
+  }
   expect(soil.profiles).toHaveLength(2);
   expect(soil.oblique).toHaveLength(2);
   for (const view of soil.oblique) {

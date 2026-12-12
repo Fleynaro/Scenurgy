@@ -113,6 +113,15 @@ export class SoilFinish extends MaterialPluginBase {
         scTint = mix(scTint,vec3(.66,.80,.95),scWet);
         scTint = mix(scTint,vec3(1.03),scRock);
         scTint = mix(scTint,vec3(.28,.24,.18),scIce);
+        // Hemispherical fill can already bring clean snow (B=0.88)
+        // to display white before grain or grazing highlights. Reserve
+        // headroom on its diffuse lobe only, before microstructure. A
+        // scalar shoulder keeps the cold hue and vanishes on retained
+        // contacts, warm mineral soil or material darker than 0.48.
+        float scBright=max(max(surfaceAlbedo.r,surfaceAlbedo.g),surfaceAlbedo.b);
+        float scExcess=max(0.,scBright-.48);
+        float scReserve=scExcess*scExcess/(.30+scExcess);
+        surfaceAlbedo *= 1. - scWeight*scIce*scReserve/max(.48,scBright);
         surfaceAlbedo = min(vec3(1.), surfaceAlbedo*clamp(1.+scWeight*scTint*scVar,.37,1.58));
         // A bounded texture slope in the tangent plane changes illumination,
         // never the geometric normal, water test, hit position or depth.
