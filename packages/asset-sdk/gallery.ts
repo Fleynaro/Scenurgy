@@ -35,6 +35,9 @@ export interface GalleryPreset {
 export interface GalleryBuilder {
   /** Unique within a pack. Use lowercase letters, digits and hyphens. */
   readonly id: string;
+  /** Former full pack/builder keys for reading bookmarks, favorites and settings.
+   * These never register callable providers or create additional cards. */
+  readonly previousKeys?: readonly string[];
   readonly name: string;
   readonly description: string;
   readonly category: string;
