@@ -190,7 +190,7 @@ export async function prepareBatch(
       retained = satisfied ? { ...data, plan: previous.plan } : data;
       // Keep the pinned scope and the exact aliases together. Omitting one of them
       // would let a corrupted receipt retarget an otherwise valid physical proof.
-      const body = { ...delta, record: retained };
+      const body = encodeObligations(previous, retained, delta);
       constraint = {
         schemaVersion: 1,
         owner: owner(ground),
@@ -391,14 +391,13 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
     let needsCarrier = true;
     for (const event of batch.events) {
       if (event.kind === "Constraint.Append") {
-        // Filter by the envelope before decoding anything owned by another language.
         const c = event.constraint;
-        if (c.owner !== root.id || c.type !== siteObligations) continue;
-        const { record, ...delta } = c.data as unknown as SiteDelta & { record?: SiteRecord };
-        if (delta.revision !== batch.revision || !Array.isArray(delta.blocked) || !record)
-          throw Error("Invalid site appendix");
-        // prepareBatch independently re-encodes this witness, including its canonical
-        // digest and alias map. The entire event sequence must match during readback.
+        // A retagged site record must never turn into an apparently unrelated event.
+        // The namespace inside the hashed body and outside in the grant must agree.
+        if (c.type !== siteObligations && !Object.hasOwn(c.data, siteObligations)) continue;
+        if (c.owner !== root.id || c.type !== siteObligations)
+          throw Error("Misdirected site appendix");
+        const { record, delta } = decodeObligations(previous.data, c);
         entries.push({ revision: batch.revision, data: record, fingerprint: c.intent, delta });
         continue;
       }
@@ -451,6 +450,58 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
     throw Error("Ambiguous site history");
   return { ground: parseLocalId(root.id.slice(5), ""), entries, data: latest.data, occupancy };
 }
+/** The original survey already owns every tile and body. Repeating those arrays on each
+ * activity change would make a handful of small commands larger than a whole save slot. */
+interface SurveyAppendix extends SiteDelta {
+  /** Logical record only. A ceiling on the same surface does not repeat physical data. */
+  readonly facts: Omit<SiteRecord, "plan">;
+  /** Sorted, sparse road changes only. Recovery independently verifies routing and terrain. */
+  readonly changes: readonly (readonly [number, SitePlan["tiles"][number]])[];
+}
+
+/** @param before - Verified prior plan. @param next - Verified extension with unchanged owners.
+ * @param delta - Pinned command aliases and occupied cells. @returns Canonical scoped evidence. */
+function encodeObligations(before: SiteRecord, next: SiteRecord, delta: SiteDelta) {
+  const { request, edges, decisions, plan } = next;
+  const changes: (readonly [number, SitePlan["tiles"][number]])[] = [];
+  // Exact historical reuse is the common path. Avoid even serializing terrain in that case.
+  if (before.plan !== plan)
+    plan.tiles.forEach((tile, i) => {
+      if (canonicalJson(before.plan.tiles[i]) !== canonicalJson(tile)) changes.push([i, tile]);
+    });
+  const body: SurveyAppendix = { ...delta, facts: { request, edges, decisions }, changes };
+  return { [siteObligations]: body };
+}
+
+/** @param before - Prior revision in journal order. @param c - Detached World envelope.
+ * @returns Cumulative facts and the exact bindings for this publication. Re-encoding
+ * later checks canonical order, all payload fields, the command identity and the digest. */
+function decodeObligations(before: SiteRecord, c: ConstraintWitness) {
+  const body = c.data[siteObligations] as SurveyAppendix | undefined;
+  if (
+    !body ||
+    body.revision !== c.revision ||
+    !Array.isArray(body.blocked) ||
+    !Array.isArray(body.changes) ||
+    body.changes.length > before.plan.tiles.length
+  )
+    throw Error("Invalid site appendix");
+  const { revision, bindings, blocked, facts, changes } = body;
+  let plan = before.plan;
+  if (changes.length) {
+    const tiles = [...plan.tiles];
+    let previous = -1;
+    for (const [i, tile] of changes as SurveyAppendix["changes"]) {
+      if (!Number.isSafeInteger(i) || i <= previous || i >= tiles.length)
+        throw Error("Invalid site tile change");
+      tiles[i] = tile;
+      previous = i;
+    }
+    plan = { ...plan, tiles };
+  }
+  return { record: { ...facts, plan }, delta: { revision, bindings, blocked } };
+}
+
 /** @param before - Last verified obligations. @param next - Later proposed cumulative state.
  * @returns Whether every published restriction, activation and service survives. A physical
  * snapshot can remain entirely valid after someone deletes a ceiling from a damaged save.

@@ -79,3 +79,6 @@ the same physical declarations. Site geometry predicates use survey assessments.
 Floor-style measured expressions and standalone relational programs fail explicitly
 at site link time. See the [instrumentation fixture](../../../../tests/integration/assets/site-stock-kit.test.ts)
 for policies distributed separately from their implementation.
+
+
+A retained-only appendix uses a namespaced body under `site:Obligations`. Its subject and language must match the outer permission. Terrain is inherited from the previous verified plan. Only changed cells are encoded in strictly increasing row-major order. The reader rechecks the resulting roads and compares the entire regenerated event. On a 48 by 48 grid five successive restrictions can still be hashed by the normal browser archive encoder. The [foreign carrier checks](../../../../tests/integration/settlement/site-continuation-owner.test.ts) separately exercise third-party construction data with an overlapping property name.

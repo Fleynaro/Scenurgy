@@ -1,4 +1,10 @@
-import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import {
+  author,
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import {
   installedSite,
@@ -25,7 +31,7 @@ const field = {
 
 /** @returns A published site, two independently pinned bodies and the ordinary installed
  * dispatcher. Both bodies start idle, so any new service or active use has to survive replay. */
-async function occupiedSite() {
+async function occupiedSite(size: number = field.size) {
   const root = {
     world: parseDurableId("ledger:world", ""),
     timeline: parseDurableId("ledger:root", ""),
@@ -39,6 +45,7 @@ async function occupiedSite() {
   const host = await installedWorldGeneration();
   const draft = siteDraft(root, {
     ...field,
+    size,
     items: [
       { id: "canopy", form: "stall", pin: [4, 7] },
       { id: "beacon", form: "lamp", pin: [4, 10] },
@@ -144,7 +151,24 @@ it("recovers an occupied type ceiling before checking a later construction that 
   expect(journal.batchAtRevision(2)?.events.map((event) => event.kind)).toEqual([
     "Constraint.Append",
   ]);
-  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  const saved = journal.captureRootCheckpoint();
+  for (const retag of [{ owner: parseDurableId("site:beacon", "") }, { type: "other:Scope" }]) {
+    const corrupted = {
+      ...saved,
+      batches: saved.batches.map((batch) => ({
+        ...batch,
+        events: batch.events.map((event) =>
+          event.kind === "Constraint.Append"
+            ? { ...event, constraint: { ...event.constraint, ...retag } }
+            : event,
+        ),
+      })),
+    };
+    await expect(restoreSite(WorldJournal.recover(root, corrupted))).rejects.toThrow(
+      "Misdirected site appendix",
+    );
+  }
+  const cold = WorldJournal.recover(root, structuredClone(saved));
   const { request } = await restoreSite(cold);
   expect(request.typeLimits).toContainEqual({ type: "site:Light", max: 1 });
   const before = cold.head();
@@ -164,3 +188,29 @@ it("recovers an occupied type ceiling before checking a later construction that 
   expect(cold.batchAtRevision(3)).toBeUndefined();
   expect(cold.read().occupancy(siteFrame, 100).assets).toEqual(assets);
 });
+
+// Six complete command transactions plus cold reconstruction on the largest supported grid.
+// Keep the full archive and all five decisions under coverage, including on a shared runner.
+it("keeps five later ceilings inside the original browser archive hash budget on 48 by 48 terrain", async () => {
+  const { root, host, journal, existing } = await occupiedSite(48);
+  for (let max = 5; max > 0; max--) {
+    const request = {
+      ...existing,
+      commandId: "ledger:max." + String(max),
+      constraints: [author.require("keep", "site:limit", "light", max)],
+    };
+    expect(await host.handle(journal, canonicalJson(request), signal)).toMatchObject({
+      kind: "Committed",
+    });
+  }
+  const checkpoint = journal.captureRootCheckpoint();
+  expect(checkpoint.batches).toHaveLength(6);
+  // The actual store hashes this exact envelope before opening its IndexedDB transaction.
+  // Duplicating all 2304 cells per command would exceed the 100,000-node wire budget.
+  await expect(
+    canonicalHash({ format: "scenurgy.root-checkpoint.v1", checkpoint }),
+  ).resolves.toMatch(/^[a-f0-9]{64}$/u);
+  const cold = await restoreSite(WorldJournal.recover(root, structuredClone(checkpoint)));
+  expect(cold.plan.tiles).toHaveLength(2304);
+  expect(cold.request.typeLimits?.map((x) => x.max)).toEqual([5, 4, 3, 2, 1]);
+}, 30_000);
