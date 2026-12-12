@@ -192,6 +192,10 @@ export function createComposition(
     ? createDistrictControls(ports.read, update, linked)
     : undefined;
   const title = element("h3");
+  const linkedQuantity = element(
+    "p",
+    "This population's count and named members are linked. Edit them in structured requirements.",
+  );
   panel.append(
     element("summary", "Terrain features & groups"),
     field,
@@ -203,6 +207,7 @@ export function createComposition(
       "Set the range for the selected object or add a separate population in each chosen region. The engine places the members. Include a named member to count it within the same total.",
     ),
     row,
+    linkedQuantity,
     regional,
     place,
     policy,
@@ -228,6 +233,8 @@ export function createComposition(
   const refresh = () => {
     const s = ports.read(),
       names = (s.features ?? []).map((f) => f.id);
+    row.hidden = linked.population(selected());
+    linkedQuantity.hidden = !row.hidden;
     title.textContent = selected()
       ? "Selected · " + selected()
       : "Select an object to add requirements";

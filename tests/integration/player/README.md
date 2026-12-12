@@ -84,3 +84,5 @@ Three singly changed forms replace the merchant with an office, forbid its
 shop type, or forbid all lighting. Each must fail assignment without a worker
 request or a partial journal write. Run
 `npm exec vitest run -- market-contrast --maxWorkers=1 --minWorkers=1`.
+
+[Linked counted members](linked-populations.test.ts) exercise a reviewed exact density row and an already-authored membership. Ordinary Standard generation and cold replay witness two worktables, including the pinned member, and their separately checked seat relationships. A linked field edit keeps the exact clauses and original bindings; rebinding or dropping the member fails, and a conflicting pin cannot publish.

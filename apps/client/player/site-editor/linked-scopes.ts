@@ -2,6 +2,64 @@ import type { ConstraintDraft } from "@scenurgy/contracts";
 import { layers } from "./sketch";
 import type { SiteSketch, SiteLayer, ZoneField } from "@scenurgy/settlement-pack";
 
+/** A population's quantity and named members form a single authoring cluster. */
+interface PopulationCluster {
+  readonly rows: Set<string>;
+  readonly members: Set<string>;
+}
+
+/** @param rows - Admitted source constraints.
+ * @returns Only direct hard population declarations and their named members.
+ * Nested terms and other uses of these names are not editable membership. */
+function populationClusters(rows: readonly ConstraintDraft[]) {
+  const groups = new Map<string, PopulationCluster>();
+  for (const { id, op, strength, args } of rows) {
+    if (strength !== undefined && strength !== "hard") continue;
+    if (
+      op !== "site:count" &&
+      op !== "site:density" &&
+      op !== "site:coverage" &&
+      op !== "site:include"
+    )
+      continue;
+    const [role, member] = args;
+    if (!role || typeof role !== "object" || !("ref" in role) || role.path) continue;
+    let group = groups.get(role.ref);
+    if (!group) {
+      group = { rows: new Set(), members: new Set() };
+      groups.set(role.ref, group);
+    }
+    group.rows.add(id);
+    if (
+      op === "site:include" &&
+      member &&
+      typeof member === "object" &&
+      "ref" in member &&
+      !member.path
+    )
+      group.members.add(member.ref);
+  }
+  return groups;
+}
+
+/** @param rows - Already admitted full source, before partition.
+ * @param editable - IDs from compiling the candidate sketch.
+ * @returns Existing rows to keep together in the lossless linked layer.
+ * Keeping an editable include without its linked quantity would create an
+ * invalid intermediate sketch. Keep the whole affected cluster instead of
+ * inventing a count, dropping a member, or flattening distinct bounds. */
+export function retainPopulationDependencies(
+  rows: readonly ConstraintDraft[],
+  editable: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const keep = new Set<string>();
+  for (const { rows: cluster, members } of populationClusters(rows).values()) {
+    if (!members.size || ![...cluster].some((id) => !editable.has(id))) continue;
+    for (const id of cluster) keep.add(id);
+  }
+  return keep;
+}
+
 /** @param extra - Already re-admitted predicates owned by the structured editor.
  * @param sketch - The independently verified editable subset. @returns A read-only
  * projection for map review. Direct hard assignments can be disclosed without
@@ -13,6 +71,36 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
   const bridges = new Set<string>();
   const paths: SiteSketch["links"][number][] = [];
   const riverUsers = new Set<string>();
+  const populations = new Set<string>();
+  const populationRoles = new Map<string, SiteSketch["items"][number]["form"]>();
+  if (sketch) {
+    const forms = new Map(sketch.items.map(({ id, form }) => [id, form]));
+    for (const [group, { members }] of populationClusters(extra)) {
+      if (!members.size) continue;
+      populations.add(group);
+      for (const id of [group, ...members]) {
+        const form = forms.get(id);
+        if (form) populationRoles.set(id, form);
+      }
+    }
+  }
+  /** @param next - Proposed editable fields. A linked member is still the
+   * same typed role while unrelated paint or an independent object changes.
+   * Keep exact declarations in the linked source, not as duplicate controls. */
+  const protectPopulations = (next: SiteSketch) => {
+    if (!populationRoles.size) return;
+    const items = new Map(next.items.map((item) => [item.id, item]));
+    for (const [id, form] of populationRoles)
+      if (items.get(id)?.form !== form)
+        throw Error(
+          "Edit the linked population before renaming, removing or changing one of its roles.",
+        );
+    for (const id of populations) {
+      const item = items.get(id);
+      if (item && (item.amount || item.density || item.coverage || item.include))
+        throw Error("Edit this count and its named members in Linked requirements first.");
+    }
+  };
   for (const { op, strength, args } of extra) {
     if (strength !== undefined && strength !== "hard") continue;
     const [subject, target, via] = args;
@@ -78,6 +166,8 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     fields.some((r) => r.zone === zone && r.layer === layer);
   return {
     field,
+    population: (id: string) => populations.has(id),
+    protectPopulations,
     role: (id: string, zone: string) => !!roles.get(id)?.has(zone),
     area: (id: string, zone: string) => !!terrain.get(id)?.has(zone),
     crossing: (id: string) => bridges.has(id),
@@ -100,6 +190,7 @@ export function linkedScopes(extra: readonly ConstraintDraft[] = [], sketch?: Si
     // Refuse edits before they leave a dangling reference that prevents the catalog
     // itself from opening. Numeric snapshots still go through full host admission.
     protect: (next: SiteSketch) => {
+      protectPopulations(next);
       if (
         fields.length &&
         (fields.some((r) => !next.zones?.some((z) => z.id === r.zone)) ||

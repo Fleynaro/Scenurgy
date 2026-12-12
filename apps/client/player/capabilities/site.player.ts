@@ -35,7 +35,8 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
 import type { openSpringSource } from "../../compute/site";
 import { siteNavigation } from "../site-navigation";
-import { linkedScopes } from "../site-editor/linked-scopes";
+import { linkedScopes, retainPopulationDependencies } from "../site-editor/linked-scopes";
+import type { SiteSketch } from "@scenurgy/settlement-pack";
 import { createSiteParameter } from "../site-editor";
 import { sketchVocabulary } from "../site-editor/vocabulary";
 
@@ -125,11 +126,14 @@ export function siteAuthoring(
     return detached?.request.hash === hash ? detached : undefined;
   }
 
-  /** @param join - A previously verified set of extra field-independent clauses.
+  /** @param link - A previously verified linked source and its exact authoring fence.
    * @returns A fresh, authenticated author. The additional layer never supplies a root,
    * world address, writer, frame or catalog lock, even when copied out of a preset. */
   const compile =
-    (join?: (text: string) => string): PlayerCapability["author"] =>
+    (link?: {
+      join(text: string): string;
+      protect(sketch: SiteSketch): void;
+    }): PlayerCapability["author"] =>
     async (seed, suffix, fields) => {
       const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
         import("@scenurgy/settlement-pack/specialists/input"),
@@ -138,8 +142,9 @@ export function siteAuthoring(
       ]);
       const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
       const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
+      link?.protect(sketch);
       const basic = canonicalJson(siteDraft(await genesis(context), sketch));
-      return review(context, join ? join(basic) : basic);
+      return review(context, link ? link.join(basic) : basic);
     };
 
   return {
@@ -186,6 +191,7 @@ export function siteAuthoring(
           original.command,
           new Set(candidate.constraints.map((c) => c.id)),
           new Set(Object.keys(candidate.shapes ?? {})),
+          retainPopulationDependencies,
         );
         if (!layer) return;
         const sketch = sketchCandidate(layer.candidate, vocabulary);
@@ -200,7 +206,7 @@ export function siteAuthoring(
           fields: new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]),
           parameters: [createSiteParameter(vocabularyForEdition, linked)],
           descriptors: layer.descriptors,
-          author: compile(layer.join),
+          author: compile({ join: layer.join, protect: linked.protectPopulations }),
         };
       },
       async recover(request) {

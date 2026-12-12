@@ -4,6 +4,9 @@ import { fields, readWire, reject, writeMembers } from "./wire";
 /** @param command - A bounded source already admitted by the host.
  * @param ids - Requirement IDs the installed form proposes to own.
  * @param shapes - Proposed geometry IDs, independent of shape-table enumeration order.
+ * @param retainedDependencies - Optional trusted form rule that can withhold
+ * otherwise editable rows when a dependency is already outside the form. It
+ * cannot add editable rows or change their original wire data.
  * @returns A candidate editable subset and a deterministic rejoiner, or no extra input.
  *
  * This is a lossless wire edit, NOT authorization to generate. The caller must first
@@ -15,6 +18,10 @@ export function linkRequirements(
   command: string,
   ids: ReadonlySet<string>,
   shapes: ReadonlySet<string>,
+  retainedDependencies?: (
+    rows: readonly ConstraintDraft[],
+    editable: ReadonlySet<string>,
+  ) => ReadonlySet<string>,
 ) {
   const source = readWire(command);
   const rows = (wire: ReturnType<typeof readWire>) => {
@@ -34,7 +41,12 @@ export function linkRequirements(
     );
   const allRows = rows(source),
     allShapes = geometry(source);
-  const extra = allRows.filter((r) => !ids.has(r.id));
+  const withheld = retainedDependencies?.(
+    allRows.map((r) => r.node),
+    ids,
+  );
+  const editable = ({ id }: (typeof allRows)[number]) => ids.has(id) && !withheld?.has(id);
+  const extra = allRows.filter((r) => !editable(r));
   const independent = allShapes.filter(([id]) => !shapes.has(id));
   const extraKeys = ["rules", "contexts", "overrides"].filter((key) =>
     Object.hasOwn(source.value, key),
@@ -71,7 +83,7 @@ export function linkRequirements(
     }
     return owned;
   };
-  const expected = owners(allRows.filter((r) => ids.has(r.id)));
+  const expected = owners(allRows.filter(editable));
   const descriptors = [
     ...extra.map(({ id, op, text }) => ({ name: id + " · " + op, text })),
     ...independent.map(([id, text]) => ({ name: "Shape · " + id, text })),
@@ -101,7 +113,7 @@ export function linkRequirements(
     // a host's joint contract may reference geometry owned by the additional layer.
     candidate: assemble(
       source,
-      allRows.filter((r) => ids.has(r.id)),
+      allRows.filter(editable),
       allShapes.filter(([id]) => shapes.has(id)),
       [],
     ),
