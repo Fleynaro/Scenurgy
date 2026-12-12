@@ -15,6 +15,7 @@ import {
 } from "@scenurgy/settlement-pack/transport/road-choice";
 import {
   projectRoadStock,
+  roadStockDigest,
   roadStockSymbols,
   type RoadStockMember,
 } from "@scenurgy/settlement-pack/transport/road-stock";
@@ -197,6 +198,19 @@ it.each([false, true])(
       );
       expect(canonicalJson(recipe).length).toBeLessThan(6144);
       const sealed = await sealMeshLayer({ geometry, collision });
+      // Recreate the original durable v1 payload without calling the helper.
+      // This catches both accidental schema changes and including a rider
+      // (or the exported member's already-localized buffers) in its own hash.
+      const { roadStock, ...asset } = construction;
+      const frozen = await canonicalHash({
+        choice: receipt.digest,
+        version: bearing ? "settlement:road-bearing/v1" : "settlement:planar-road-deck/v1",
+        binding: { owner, frame, kind, provider, outputType, pose },
+        asset,
+        mesh: sealed,
+      });
+      expect(roadStock.partDigest).toBe(frozen);
+      expect(await roadStockDigest(receipt.digest, row, construction, sealed)).toBe(frozen);
       expect(construction.colliders).toMatchObject([
         {
           response: "solid",

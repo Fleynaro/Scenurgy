@@ -9,6 +9,8 @@ import {
 import type { DurableId, QualifiedSymbol, SymbolDefinition, Vec3 } from "@scenurgy/contracts";
 import { sealMeshLayer } from "@scenurgy/generation";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
+import { roadBearingVersion } from "./bearing";
+import { planarRoadDeckVersion } from "./planar-deck";
 import { captureRoadChoice, type RoadChoiceScope } from "./road-choice";
 import { roadSources, type Grounded, type StockSource } from "./road-stock-source";
 
@@ -139,13 +141,38 @@ function labels(
   };
 }
 
+/** @param choice - Root digest pinned by the recovering host.
+ * @param member - Original SDK binding, not the current floating display pose.
+ * @param construction - SDK construction. Exclude its optional rider from the
+ * digest: the rider itself contains the expected digest and must never sign itself.
+ * @param mesh - Fresh seal of precisely {geometry, collision} in OWNER space.
+ * @returns The exact version-one commitment. This is not issuance: compare it
+ * to the independent World recipe before applying the pose or cooking a shape. */
+export function roadStockDigest(
+  choice: string,
+  member: Pick<RoadStockMember, "owner" | "frame" | "kind" | "provider" | "outputType" | "pose">,
+  construction: AssetConstruction & { readonly roadStock?: RoadStockRecipe },
+  mesh: Awaited<ReturnType<typeof sealMeshLayer>>,
+) {
+  const { owner, frame, kind, provider, outputType, pose } = member;
+  const { roadStock, ...asset } = construction;
+  if (
+    roadStock &&
+    (roadStock.member !== owner || roadStock.kind !== kind || roadStock.choice !== choice)
+  )
+    throw RangeError("Foreign stock receipt");
+  const binding = { owner, frame, kind, provider, outputType, pose };
+  const version = kind === "bearing" ? roadBearingVersion : planarRoadDeckVersion;
+  return canonicalHash({ choice, version, binding, asset, mesh });
+}
+
 /** @param source - One previously matched original owner.
  * @param choice - Host-retained commitment shared by the whole set.
  * @returns SDK-compatible local construction plus the single verified
  * materialization. Do not advertise unexamined tiers or duplicate their buffers. */
 async function project(source: StockSource, choice: string): Promise<RoadStockMember> {
   const { owner, kind, stock } = source;
-  const { frame, version } = stock;
+  const { frame } = stock;
   const { geometry, collision, pose, bounds } = localize(source);
   const { parts, slots, attachments } = labels(source, pose.position);
   const root = parts.find((p) => p.parent === undefined);
@@ -184,7 +211,7 @@ async function project(source: StockSource, choice: string): Promise<RoadStockMe
     ],
   };
   const binding = { owner, frame, kind, provider: provider(kind), outputType: type(kind), pose };
-  const partDigest = await canonicalHash({ choice, version, binding, asset, mesh });
+  const partDigest = await roadStockDigest(choice, binding, asset, mesh);
   const roadStock: RoadStockRecipe = { version: 1, choice, kind, member: owner, partDigest };
   // Only the actual transferable buffers remain mutable. The caller seals
   // construction with its own catalog, dependency and package pins.

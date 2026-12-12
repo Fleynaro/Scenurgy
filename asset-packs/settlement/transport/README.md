@@ -128,3 +128,7 @@ geometry and collision buffers at the stock maxima). It is not a new LOD
 builder, terrain grant, structural rating or live physics adapter. A native
 consumer must validate the local contact digest and apply the owner pose
 once; an identity-only static binding cannot read translated compound parts.
+To repeat the member proof, compute `sealMeshLayer({ geometry, collision })`
+from the detached owner-local streams, then compare
+`roadStockDigest(choice, member, construction, seal)` with the original
+World rider. A fresh hash on its own conveys no placement or recovery authority.
