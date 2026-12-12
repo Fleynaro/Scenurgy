@@ -74,7 +74,7 @@ export const handwork = group("Handwork", [
       ),
     ],
     tracks: [
-      reach("handle", "rightHand", local("mug", -0.112, -0.02, -0.063), {
+      reach("handle", "rightHand", local("mug", -0.112, -0.011, -0.018), {
         turn: [-1.79, 0.48, 0],
         contact: true,
         hard: true,
@@ -245,7 +245,7 @@ export const handwork = group("Handwork", [
         contact: true,
       }),
       grip("right", 0.24),
-      gaze(local("cloth", 0, 0, 0), { head: 0.39 }),
+      gaze(local("cloth", 0, 0, 0), { head: 0.57 }),
       {
         kind: "cycle",
         id: "shift",
@@ -295,7 +295,7 @@ export const handwork = group("Handwork", [
         contact: true,
       }),
       grip("left", 0.44, { fingers: { Index: 0.08, Middle: 0.09 } }),
-      gaze(local("pen", 0, -0.062, 0), { head: 0.53 }),
+      gaze(local("pen", 0, -0.062, 0), { head: 0.58 }),
     ],
   },
   {
@@ -379,7 +379,8 @@ export const handwork = group("Handwork", [
     ],
     tracks: [
       reach("stroke", "rightHand", local("brush", -0.026, -0.103, 0.024), {
-        turn: [0, 0.2, 0],
+        turn: [-Math.PI, 0.2, 0],
+        pole: [-0.75, -1, -0.25],
         contact: true,
       }),
       grip("right", 0.67),

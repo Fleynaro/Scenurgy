@@ -260,7 +260,7 @@ export const traversal = group("Traversal", [
         fadeIn: 0.63,
         fadeOut: 0.72,
       },
-      gaze(world(-0.42, 0.14, 0.48), { head: 0.41, fadeOut: 0.86 }),
+      gaze(world(-0.42, 0.14, 0.48), { head: 0.72, fadeOut: 0.86 }),
     ],
   },
   {
@@ -333,17 +333,17 @@ export const traversal = group("Traversal", [
       ),
     ],
     tracks: [
-      { kind: "root", id: "low", move: [0, -0.44, line(0, 0.54)], turn: [1.47, 0, 0] },
+      { kind: "root", id: "low", move: [0, -0.415, line(0, 0.54)], turn: [1.47, 0, 0] },
       {
         kind: "pose",
         id: "kneel",
         rotations: {
           leftThigh: [arc([0, -1.41], [0.5, -1.12], [1, -1.41]), 0, 0.05],
           rightThigh: [arc([0, -1.12], [0.5, -1.41], [1, -1.12]), 0, -0.05],
-          leftShin: [1.45, 0, 0],
-          rightShin: [1.45, 0, 0],
-          leftFoot: [-0.8, 0, 0],
-          rightFoot: [-0.8, 0, 0],
+          leftShin: [1.716, 0, 0],
+          rightShin: [1.716, 0, 0],
+          leftFoot: [-0.92, 0, 0],
+          rightFoot: [-0.92, 0, 0],
           neck: [arc([0, -0.48], [0.49, -0.08], [1, -0.42]), 0, 0],
         },
         repeat: 2,

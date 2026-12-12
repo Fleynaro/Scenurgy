@@ -46,10 +46,15 @@ export const recovery = group("Effort and recovery", [
     ],
     tracks: [
       ...stance(0.061, 0.239),
-      { kind: "root", id: "lower", move: [0, lower, arc([0, 0], [0.49, -0.321], [1, -0.324])] },
+      {
+        kind: "root",
+        id: "lower",
+        hard: true,
+        move: [0, lower, arc([0, 0], [0.49, -0.321], [1, -0.324])],
+      },
       { kind: "pose", id: "pitch", rotations: { spine: [tilt, 0, 0], neck: [-0.092, 0, 0] } },
-      reach("rest", "leftHand", joint("leftThigh", 0.064, -0.298, 0.113), {
-        turn: [-0.24, 0, -1.208],
+      reach("rest", "leftHand", world(0.18, 0.694, -0.068), {
+        turn: [-1.27, 0, -1.208],
         start: 1.37,
         duration: 3.43,
         fadeIn: 1.29,
@@ -198,6 +203,7 @@ export const recovery = group("Effort and recovery", [
       {
         kind: "root",
         id: "sink",
+        hard: true,
         move: [
           0,
           arc(
@@ -409,7 +415,7 @@ export const recovery = group("Effort and recovery", [
         grip(s, arc([0, 0.139], [0.257, 0.084], [0.336, 0.669], [1, 0.638])),
       ]),
       gaze(world(0, arc([0, 0.789], [0.41, 0.721], [0.84, 1.571], [1, 1.618]), 0.638), {
-        head: 0.38,
+        head: 0.62,
       }),
       face(
         { mouthPressLeft: 0.56, mouthPressRight: 0.64, browDownRight: 0.51 },

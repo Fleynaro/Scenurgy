@@ -143,9 +143,9 @@ export const conversation = group("Conversation", [
         fadeOut: 0.91,
       },
       gaze(actor(arc([0, 0.7], [0.34, 0.87], [0.5, -0.64], [0.73, 0.8], [1, 1.8]), 1.56, 1.1), {
-        head: 0.43,
+        head: 0.51,
       }),
-      reach("screen", "leftHand", joint("head", 0.139, -0.103, 0.141), {
+      reach("screen", "leftHand", joint("head", 0.142, -0.09, 0.184), {
         turn: [-2.92, -0.2, -0.32],
         fadeIn: 0.79,
         fadeOut: 0.89,

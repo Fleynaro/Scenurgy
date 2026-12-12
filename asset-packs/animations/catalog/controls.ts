@@ -132,7 +132,7 @@ export const controls = group("Controls", [
         sync: "stop",
         duration: 0.83,
       },
-      gaze(local("knob", 0, 0.07, 0), { head: 0.36 }),
+      gaze(local("knob", 0, 0.07, 0), { head: 0.61 }),
     ],
   },
   {
@@ -247,7 +247,7 @@ export const controls = group("Controls", [
       ),
     ],
     tracks: [
-      { kind: "root", id: "seated", move: [0, -0.377, -0.126] },
+      { kind: "root", id: "seated", hard: true, move: [0, -0.377, -0.126] },
       reach("rest", "leftFoot", world(0.138, 0.077, 0.419), { contact: true }),
       reach("accelerate", "rightFoot", world(-0.142, 0.126, 0.469), { turn: [-0.23, 0, 0] }),
       reach("leftRim", "leftHand", local("wheel", 0.183, 0.042, -0.064), {
@@ -414,7 +414,12 @@ export const controls = group("Controls", [
       ),
     ],
     tracks: [
-      { kind: "root", id: "slide", move: [0, -0.439, arc([0, 0.046], [0.48, -0.178], [1, 0.046])] },
+      {
+        kind: "root",
+        id: "slide",
+        hard: true,
+        move: [0, -0.439, arc([0, 0.046], [0.48, -0.178], [1, 0.046])],
+      },
       {
         kind: "pose",
         id: "pivot",
@@ -475,7 +480,7 @@ export const controls = group("Controls", [
         }),
         grip(s, 0.68),
       ]),
-      gaze(world(0, 0.97, 0.45), { head: 0.36 }),
+      gaze(world(0, 0.97, 0.45), { head: 0.61 }),
     ],
   },
 ]);
