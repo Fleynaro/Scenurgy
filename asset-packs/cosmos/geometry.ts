@@ -194,7 +194,7 @@ export function createCosmosPlanetSurface(o:{
   const latitude=Math.PI*(0.5-y/rows),cosLat=Math.cos(latitude);
   for(let x=0;x<=segments;x++){
    const longitude=TAU*x/segments,d:CosmosVec3=[cosLat*Math.cos(longitude),Math.sin(latitude),cosLat*Math.sin(longitude)];
-   const continental=noise3(d[0],d[1],d[2],o.seed,continentScale),threshold=(0.5-coverage)*1.6;
+   const continental=noise3(d[0],d[1],d[2],o.seed,continentScale),threshold=(coverage-0.5)*1.6;
    const land=smooth(threshold-0.12,threshold+0.12,continental);
    const ridge=1-Math.abs(noise3(d[0],d[1],d[2],o.seed^0x2c9277b5,18));
    const crater=Math.pow(Math.max(0,noise3(d[0],d[1],d[2],o.seed^0x51ed,29)),10)*craters;
