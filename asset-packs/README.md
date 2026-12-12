@@ -48,3 +48,5 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 - [Routes](routes/README.md): metric route frames, checked endpoints, and [bridge and viaduct builders](routes/bridges/README.md).
 
 - [Streetscape](streetscape/README.md): modular roadside fittings, including [fences and gates](streetscape/fence/README.md).
+
+- [public-space](public-space/README.md): editable civic landmarks and park, play and sport objects.
