@@ -39,6 +39,7 @@
     "./transport/literal-seam": "./transport/literal-seam.ts",
     "./transport/literal-transition": "./transport/literal-transition.ts",
     "./transport/literal-world": "./transport/literal-world/index.ts",
+    "./transport/literal-approach": "./transport/literal-approach.ts",
     "./transport/planar-deck": "./transport/planar-deck.ts",
     "./transport/proposal": "./transport/proposal.ts",
     "./transport/supported-proposal": "./transport/supported-proposal.ts",

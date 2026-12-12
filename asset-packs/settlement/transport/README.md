@@ -152,6 +152,19 @@ omits it. The [World integration checks](../../../tests/integration/spatial/lite
 cover actual retained pavement at two pitches and bearings and reject a change
 to the native support on independent verification.
 
+A [lifted literal approach](literal-approach.ts) can extend that real, separately
+owned bedded landing to a supported upper deck. The old non-lattice rim is
+verified as its own indexed contact and is not inserted as a fictitious road
+edge. The shared route graph begins at the actual first lattice contact and
+checks required and forbidden trips on the new physical landing, grade and
+upper stock. Ground evidence and independently measured piers refer to that
+same candidate. The indexed approach and upper stock must stay in their own
+longitudinal domains, including their support bodies; the host still owns the
+obstruction census and grants. The [integration tests](../../../tests/integration/spatial/literal-approach.test.ts)
+begin with two cold-restored ordinary Site journals and distinguish true
+reverse reach from a physical ramp with lost native support. This bounded
+proof does not grant a publication, turn, stream attachment or civil rating.
+
 [Cold road choices](road-choice.ts) capture the chosen pins and topology after a
 grounded proposal, not the candidate search space or the mesh buffers. Recovery
 requires a trusted digest, the original admitted instruction and the same survey
