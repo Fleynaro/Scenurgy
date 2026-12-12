@@ -572,6 +572,8 @@ Distinguish what the director knows from what a character can perceive. Do not r
 
 ### 10.4 Characters, animation and cameras
 
+The first [procedural motion provider](../asset-packs/animations/README.md) runs against the [rig and timed track contracts](../packages/asset-sdk/motion.ts) in the [Asset Browser](../apps/client/gallery/motion/README.md). It accepts low-level data and sampled part transforms and returns seekable presentation frames. A future action host can use [contact synchronization, checkpoints and adaptive scheduling](../packages/asset-runtime/motion.ts). A displayed contact cannot authorize a World mutation. See [P02](PROJECT_ISSUES.md#p02) for performance evidence and [P06](PROJECT_ISSUES.md#p06) for composition limits.
+
 Define a common skeleton/rig and retargeting contract, character body proportions, clothing attachment points, facial channels, locomotion, hand/foot IK, root motion, gaze, gesture and action synchronization. Support conventional GLB characters and animations immediately; procedural realistic characters and motions are major long-term assets, not a blocker for initial action infrastructure.
 
 Use Babylon animation groups, skinning, morph targets and supported animation features as appropriate. Define clip/procedural motion providers, blend layers, masks, transition rules and semantic contact targets. Support dialogue gestures, facial expressions, two actors conversing in a moving car, and camera shots synchronized with actions. Camera orchestration should support cuts, tracking, framing, targets, transitions, occlusion avoidance and director-specified cinematic intent.
