@@ -109,19 +109,22 @@ export const terrace: PlayerCapability = {
     const { canvas, status, step } = controls;
     let shown = false;
     try {
-      const { kit } = await installed();
+      const { host, kit } = await installed();
       signal.throwIfAborted();
       const journal = await (async () => {
         // Recovery never creates a replacement root, not even when rendering fails.
         if (source.kind === "restored") return source.journal;
-        const [{ WorldJournal }, { installedWorldGeneration }] = await Promise.all([
+        const [{ WorldJournal }, { InstalledLayoutRegistry }] = await Promise.all([
           import("@scenurgy/world"),
-          import("../../composition/installed"),
+          import("@scenurgy/generation"),
         ]);
+        signal.throwIfAborted();
         const writer = new WorldJournal(playerGenesis(source.request, kit.metadata.lock), {
           instrumentation: { start: observe },
         });
-        const service = await installedWorldGeneration({
+        // Admission and execution share this exact installation. A terrace session
+        // needs neither the stock circulation lock nor unrelated pack deployments.
+        const service = new InstalledLayoutRegistry([host.circulationCapability(kit)], {
           observe,
           ...(controls.trace && { trace: controls.trace }),
         });

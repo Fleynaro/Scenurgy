@@ -38,8 +38,9 @@ The optional [terrace form](terrace.player.ts) selects the [separately
 installed circulation edition](../../../../asset-packs/settlement/specialists/circulation/README.md#two-independently-installed-recipients).
 Street or upper access and the path's dimensions are public requirements,
 not builder commands. The regular registry also accepts advanced Director
-JSON without the form's roles. A fresh launch and a recovered continuation
-both remeasure every live binding and can only use this exact catalog.
+JSON without the form's roles. A [fresh session](../../../../tests/integration/player/terrace-recipient.test.ts)
+links only that edition to the registry. Recovery issues no command. Both paths
+remeasure every live binding and can only use this exact catalog.
 
 The [projection](terrace-projection.ts) displays indexed, frame-local
 surfaces with an optional [metric finish study](../../rendering/static-surfaces/README.md#display-only-finish-studies).
