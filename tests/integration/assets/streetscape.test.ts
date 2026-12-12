@@ -205,7 +205,7 @@ it("takes optional bank and lift without inclining the gravity axis", () => {
 it("admits sparse SDK inputs, authenticates restore and respects cancellation and leases", async () => {
   const digest = await canonicalHash(streetscapeManifest);
   const provider = streetscape.current
-    .link({ namespace: "streetscape", version: "1.0.0", digest })
+    .link({ namespace: "streetscape", version: streetscapeManifest.version, digest })
     .find((p) => p.id === "streetscape:make.fence");
   if (!provider) throw Error("Not installed");
   const op = provider.open(),
@@ -275,4 +275,72 @@ it("admits sparse SDK inputs, authenticates restore and respects cancellation an
   ).rejects.toThrow();
   controller.abort();
   await expect(op.build(request, control)).rejects.toThrow();
+});
+
+it("retains the published fence-only edition under its actual historical content digest", async () => {
+  const old = streetscape.retained[0];
+  if (!old) throw Error("No retained edition");
+  const digest = await canonicalHash(old.manifest);
+  expect(digest).toBe("9286c29a65c1279fbb1c7a7c8bb14d817c81b2b8df347bbe740d42b4a93accad");
+  expect(old.link({ namespace: "streetscape", version: "1.0.0", digest }).map((p) => p.id)).toEqual(
+    ["streetscape:make.fence"],
+  );
+});
+it("uses real luminous geometry and keeps outboard heads independently pickable", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const p = { lod, arms: 3, central: false, pendant: true, round: true, spread: 39, emission: 0 };
+    const dark = await gallery("street-light", p),
+      lit = await gallery("street-light", { ...p, emission: 1.3 });
+    const lenses = [...inspect(lit).owners].filter((k) => k.includes(".diffuser."));
+    expect(lenses).toHaveLength(3);
+    expect(inspect(dark).hash).toBe(inspect(lit).hash);
+    expect(lit.meshes.find((m) => m.material === "streetscape:finish.light")?.emission).toBe(1.3);
+    expect(dark.meshes.find((m) => m.material === "streetscape:finish.light")?.emission).toBe(0);
+    expect(lit.facts?.Supports).toBe(1);
+    expect(lit.facts?.Attachments).toBe(4);
+  }
+});
+it("removes panes and their solid proxies, not just their tint; the entry remains open", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const common = {
+      bays: 1,
+      mullions: 0,
+      markers: 0,
+      leanRail: false,
+      glazing: "glass",
+      left: false,
+      right: false,
+      lod,
+    };
+    const bay = await gallery("shelter", common),
+      opening = await gallery("shelter", { ...common, vacancy: 1 });
+    expect(front(bay, 0.01, 1.4)).toBe("back.0.pane.0");
+    expect(front(opening, 0.01, 1.4)).toBe("");
+    expect(bay.meshes.find((m) => m.material === "streetscape:finish.glass")?.opacity).toBeCloseTo(
+      0.24,
+    );
+    expect(Number(bay.facts?.Colliders) - Number(opening.facts?.Colliders)).toBe(1);
+    expect(bay.facts?.Supports).toBe(4);
+  }
+});
+it("preserves empty soil and separate flower discs without treating foliage as structural stock", async () => {
+  const p = { height: 0.12, rim: 0.04, round: true, blades: 8, petals: 8, flowering: 1, seed: 638 };
+  const full = await gallery("planter", { ...p, clumps: 36, ribs: 60, bands: 4 });
+  const noPetals = await gallery("planter", { ...p, clumps: 11, flowering: 0 });
+  const empty = await gallery("planter", { ...p, clumps: 0 });
+  expect(inspect(full).triangles).toBeLessThan(27000);
+  expect([...inspect(full).owners].filter((k) => k.includes(".blossom."))).toHaveLength(36);
+  expect([...inspect(noPetals).owners].some((k) => k.includes(".blossom."))).toBe(false);
+  expect([...inspect(empty).owners].some((k) => k.startsWith("plant."))).toBe(false);
+  expect(full.facts?.Colliders).toBe(empty.facts?.Colliders);
+  expect(inspect(empty).owners.has("bed.soil.loam")).toBe(true);
+});
+it("keeps sagged links on isolated post rows without phantom neighbours", async () => {
+  const p = { posts: 5, rise: -0.12, ropes: 3, stock: "wood", slack: 0.22 };
+  const row = await gallery("bollard", p),
+    solo = await gallery("bollard", { ...p, posts: 1 });
+  expect(row.facts?.Supports).toBe(5);
+  expect([...inspect(row).owners].filter((k) => k.includes(".cable."))).toHaveLength(4 * 3 * 8);
+  expect([...inspect(solo).owners].some((k) => k.includes(".cable."))).toBe(false);
+  expect(solo.facts?.Supports).toEqual(1);
 });

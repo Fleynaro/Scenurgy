@@ -7,6 +7,10 @@ Outdoor, surveyable fixtures; not a road planner, traffic simulator or substitut
 ## Inventory
 
 - [Fences, walls and gates](fence/README.md) — posts shared by sloping bays, editable courses, rails, metalwork, gaps and an optional pivoting leaf.
+- [Street lights](street-light/README.md) — tapered masts, bowed arms, radial and pendant luminaires.
+- [Planters](planter/README.md) — low raised edging, lined troughs and seeded flowers.
+- [Bollards](bollard/README.md) — single markers, illuminated rings and suspended links.
+- [Shelters](shelter/README.md) — modular open-front roofs with independent glazing, screens and leaning rails.
 - [Construction](construction/README.md) — validated inputs, static physics, supports, damage policy, material batching and LOD.
 
 ## Placement

@@ -31,6 +31,21 @@ export const roles = [
   "fastener",
   "medallion",
   "band",
+  "arm",
+  "diffuser",
+  "rib",
+  "hood",
+  "rim",
+  "soil",
+  "blade",
+  "blossom",
+  "anther",
+  "stem",
+  "petal",
+  "cable",
+  "roof",
+  "pane",
+  "mullion",
 ] as const;
 type Role = (typeof roles)[number];
 /** Each part is an addressable member of one physical assembly. */
@@ -43,6 +58,8 @@ interface Member extends Sweep {
 }
 /** Optional section changes. No special object types in the mesh kernel. */
 interface Shape {
+  /** Small floral profiles use sparse rings. */ fine?: boolean;
+  /** Keep rooted clusters on the soil even when the round bed is distant. */ broad?: boolean;
   /** Last represented level; omitted details keep their prepared identities. */ last?: Level;
   /** Top diameter divided by base diameter. */ taper?: number;
   /** Positive right-end rise per metre of width. */ grade?: number;
@@ -172,6 +189,8 @@ export class Assembly {
       x,
       z,
       round,
+      broad: o.broad ?? false,
+      fine: o.fine ?? false,
       angle,
       last,
       taper,

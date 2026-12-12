@@ -13,14 +13,22 @@ export interface Sweep {
   readonly z: V;
   /** End/base radius ratio, strictly positive. */ readonly taper: number;
   /** Curved sides use smooth radial normals, milled ones keep hard edges. */ readonly round: boolean;
+  /** Broad surfaces keep a closer approximation under rooted plant clusters. */ readonly broad: boolean;
+  /** Thin fittings need fewer samples than body stock. */ readonly fine: boolean;
   /** Greatest level retaining visible geometry. */ readonly last: Level;
 }
 /** @param shape - Analytic section. @param level - Demand.
  * @returns Number of ring segments, also the input to the exact budget.
  * Rectangular stock uses a two-cut corner, one chamfer or a square edge.
- * Tubes retain the four cardinal stations even in their lightest profile. */
+ * Small floral profiles trade dense radial rings for many addressable blossoms. */
 export const sides = (shape: Sweep, level: Level) =>
-  shape.round ? ([16, 8, 4] as const)[level] : ([12, 8, 4] as const)[level];
+  shape.round && shape.fine
+    ? ([8, 6, 4] as const)[level]
+    : shape.round && shape.broad
+      ? ([32, 16, 8] as const)[level]
+      : shape.round
+        ? ([16, 8, 4] as const)[level]
+        : ([12, 8, 4] as const)[level];
 /** @param shape - One logical member. @param level - Demand.
  * @returns Two wall triangles per sector and a centre fan per end; each
  * flat wall uses four separate vertices, a smooth loop shares its endpoints. */

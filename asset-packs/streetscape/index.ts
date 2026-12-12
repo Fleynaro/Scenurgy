@@ -4,32 +4,75 @@ import { roles } from "./construction/assembly";
 import { key } from "./construction/frame";
 import { stock } from "./construction/surface";
 import fence from "./fence";
+import streetLight from "./street-light";
+import planter from "./planter";
+import bollard from "./bollard";
+import shelter from "./shelter";
 export { curbMount, type StreetFrame } from "./construction/frame";
 
 /** Discovery is data only: no worker starts, materials or meshes until demand. */
-export const fixtures = [fence];
-/** Registered logical kinds and optical pigments are independent of part IDs. */
-export const streetscapeManifest = {
-  schemaVersion: 1,
-  namespace: "streetscape",
-  version: "1.0.0",
-  dependencies: [],
-  symbols: [
-    ...fixtures.flatMap((f) => f.symbols),
-    ...roles.map((label): SymbolDefinition => ({ id: key("part." + label), kind: "type", label })),
-    ...Array.from(
-      new Set([
-        "ground",
-        "datum",
-        "static-survey",
-        ...Object.values(stock).map((s) => "substance." + s),
-        ...Object.keys(stock).map((s) => "finish." + s),
-      ]),
-      (label): SymbolDefinition => ({ id: key(label), kind: "value", label }),
+export const fixtures = [fence, streetLight, planter, bollard, shelter];
+/** @param version - SDK edition, not a branch or mutable lock.
+ * @param members - Installed providers. @param vocabulary - Exact stable
+ * part-role order for this edition. Keep v1.0.0 byte-for-byte replayable. */
+function edition(version: string, members: typeof fixtures, vocabulary: readonly string[]) {
+  const manifest = {
+    schemaVersion: 1,
+    namespace: "streetscape",
+    version,
+    dependencies: [],
+    symbols: [
+      ...members.flatMap((f) => f.symbols),
+      ...vocabulary.map(
+        (label): SymbolDefinition => ({ id: key("part." + label), kind: "type", label }),
+      ),
+      ...Array.from(
+        new Set([
+          "ground",
+          "datum",
+          "static-survey",
+          ...Object.values(stock).map((s) => "substance." + s),
+          ...Object.keys(stock).map((s) => "finish." + s),
+        ]),
+        (label): SymbolDefinition => ({ id: key(label), kind: "value", label }),
+      ),
+    ],
+  } as const;
+  const entry = {
+    manifest,
+    link: (pin) => members.map((f) => f.link(pin)),
+  } satisfies AssetProviderPack["current"];
+  return entry;
+}
+/** Hosts control installation, residency and world placement. The earlier
+ * edition contains only fence operations, never an alias to new builders. */
+export const streetscape = {
+  current: edition("1.1.0", fixtures, roles),
+  retained: [
+    edition(
+      "1.0.0",
+      [fence],
+      [
+        "assembly",
+        "post",
+        "base",
+        "cap",
+        "collar",
+        "rail",
+        "picket",
+        "finial",
+        "brace",
+        "mortar",
+        "block",
+        "coping",
+        "hinge",
+        "handle",
+        "stile",
+        "fastener",
+        "medallion",
+        "band",
+      ],
     ),
   ],
-} as const;
-/** Hosts control installation, residency and world placement. */
-export const streetscape = {
-  current: { manifest: streetscapeManifest, link: (pin) => fixtures.map((f) => f.link(pin)) },
 } satisfies AssetProviderPack;
+export const streetscapeManifest = streetscape.current.manifest;
