@@ -1,4 +1,5 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { issuedConnection } from "../../site/regions/materialization";
 import { avenueLandings, dryConnection } from "./avenue-support";
 import { address, cell, directions } from "../../site/lattice";
 import type { Cell } from "../../site/model";
@@ -91,13 +92,18 @@ function demands(field: SiteFrontier, block?: Cell) {
       if (!port) return;
       const [x, z] = port.at,
         i = address(x, z, n);
-      const adjacent = new Set<number>();
+      const adjacent = edges.get(i) ?? new Set<number>();
       for (const [dx, dz] of directions) {
         const k = address(x + dx, z + dz, n),
           peer = plan.tiles[k];
         if (!peer?.road || peer.water) continue;
         adjacent.add(k);
-        edges.set(k, new Set([i]));
+        // The penultimate station may already owe a half-arm toward
+        // the earlier feeder. The junction adds an obligation, not a
+        // replacement. No face is shared between opposing stations.
+        const previous = edges.get(k) ?? new Set<number>();
+        previous.add(i);
+        edges.set(k, previous);
       }
       edges.set(i, adjacent);
     }
@@ -162,7 +168,7 @@ export function supportsDryApproaches(
   block?: Cell,
 ): boolean {
   if (!field.plan.feeders && !field.plan.avenue) return true;
-  if (field.plan.feeders && field.plan.avenue) return false;
+  if (field.plan.feeders && field.plan.avenue && !issuedConnection(field)) return false;
   const n = block ? side : field.plan.size,
     pitch = field.plan.cellSize;
   if (

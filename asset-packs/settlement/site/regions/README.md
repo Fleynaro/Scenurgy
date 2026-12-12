@@ -275,3 +275,19 @@ recognizes the original locally installed implementation, with an explicit
 matching catalog at each endpoint. A shallow copy, digest, metadata flag
 or plan alone does not qualify. This remains opt-in, not a bundled worker
 deployment, a public edition or a certificate of native traversal.
+
+[Paired projection](materialization.ts) takes one owned snapshot of both
+inputs under the same 1 MiB canonical limit before verifying the connection.
+All subsequent readers must use this field and its exact `field.plan`;
+another plan with identical bytes is not a handoff. Only the paired
+edition takes this snapshot. It freezes owned port and station data, not
+the application's input, and remembers the independently verified field
+by weak identity for the life of the resident.
+
+At the mouth, [indexed support](../../builders/site/feeder-support.ts)
+adds the junction to existing feeder obligations. The previous station
+still owes a complete **inward** lane at the same time as the outward
+one. The hub, either neighbour's half, and the soil beneath the pavement
+cannot stand in for that lane. The [two-axis checks](../../../../tests/integration/assets/site-connector-support.test.ts)
+exercise both streams separately. Preparing a native shape does not
+activate a body or move an actor.

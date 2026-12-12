@@ -6,8 +6,9 @@ import { roadSection } from "@scenurgy/settlement-pack/frontier";
  * @param mesh - Undamaged survey or signed geometry.
  * @param at - Page-local road station. @param dir - Cardinal step to the target.
  * @param delta - Missing depth at one corner in metres.
+ * @param own - Require the face centroid on this station's side of the shared rim.
  * @returns A new surface preserving all unrelated triangles. */
-export function cutShoulder(mesh: SiteGeometry, at: Cell, dir: Cell, delta: number) {
+export function cutShoulder(mesh: SiteGeometry, at: Cell, dir: Cell, delta: number, own = false) {
   const copy = structuredClone(mesh);
   const { size: n, cellSize: pitch } = mesh.coverage;
   const { pathHalf } = roadSection(pitch);
@@ -24,6 +25,16 @@ export function cutShoulder(mesh: SiteGeometry, at: Cell, dir: Cell, delta: numb
           Math.abs(z * dx - x * dz - pathHalf) > 1e-5
         )
           continue;
+        if (own) {
+          let v = 0;
+          for (let j = i - (i % 3); j < i - (i % 3) + 3; j++) {
+            const m = 3 * Number(b.indices[j]);
+            v +=
+              (Number(b.positions[m]) - (at[0] + 0.5 - n / 2) * pitch) * dx +
+              (Number(b.positions[m + 2]) - (at[1] + 0.5 - n / 2) * pitch) * dz;
+          }
+          if (v <= 3 * pathHalf || v >= 1.5 * pitch) continue;
+        }
         b.positions[k] = Number(b.positions[k]) - dx * delta;
         b.positions[k + 2] = Number(b.positions[k + 2]) - dz * delta;
         return copy;

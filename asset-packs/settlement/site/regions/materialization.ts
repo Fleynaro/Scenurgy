@@ -1,3 +1,5 @@
+import { canonicalJson, freezeData } from "@scenurgy/contracts";
+import { installedConnector } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
 import {
@@ -8,6 +10,16 @@ import {
 import { checkedNetwork } from "./binding";
 import type { RegionKit, StreetPlot } from "./contracts";
 import { visitPad, districtBlock } from "./plots";
+
+// Mark the projection only *after* independent proof. This capability
+// cannot cross a transfer: a receiving realm must measure its own field.
+const connections = new WeakMap<SiteFrontier, RegionKit>();
+/** @param field - Original object returned to the resident.
+ * @returns Whether this exact local field, not a spread, owns a paired route. */
+export function issuedConnection(field: SiteFrontier) {
+  const kit = connections.get(field);
+  return !!kit && installedConnector(kit, kit.metadata.lock);
+}
 
 /** @param request - Retained joint demand. @param plan - Exact surface recipe.
  * @param stock - Active constructors. @param kit - Separate installation
@@ -20,6 +32,25 @@ export function planSiteFrontier(
   stock?: SiteStockRegistry,
   kit?: RegionKit & { readonly regional?: true; readonly feeders?: true; readonly avenues?: true },
 ): SiteFrontier | FrontierRefusal {
+  const paired = plan.avenue !== undefined && plan.feeders !== undefined;
+  if (paired) {
+    const refusal: FrontierRefusal = {
+      kind: "Unresolved",
+      reason: "InvalidSource",
+      detail: "Unlinked or invalid paired road projection.",
+    };
+    try {
+      if (!kit || kit.stock !== stock || !installedConnector(kit, kit.metadata.lock))
+        return refusal;
+      // The public entry can also be called in process. Apply the same
+      // canonical input ceiling *before* copying. Never freeze a caller.
+      const source = { request, plan };
+      canonicalJson(source);
+      ({ request, plan } = freezeData(structuredClone(source)));
+    } catch {
+      return refusal;
+    }
+  }
   const source = baseBoundary(request, plan, stock);
   if (
     source.kind !== "Planned" ||
@@ -47,12 +78,21 @@ export function planSiteFrontier(
       return true;
     });
   }
-  return {
+  const growth = { stock, at: (cell: Cell) => plots.get(cell.join(":")) };
+  const result: SiteFrontier = {
     ...field,
-    growth: { stock, at: (cell: Cell) => plots.get(cell.join(":")) },
+    growth,
     sample(x, z) {
       const sample = field.sample(x, z),
         grade = pads.get([x, z].join(":"));
+      // Local samples in the recovery reader can be freshly repaved
+      // working tiles. Expose only the immutable, canonically identical
+      // owned tiles; never give a caller a reference into that scratch.
+      if (paired && x >= 0 && x < plan.size && z >= 0 && z < plan.size) {
+        const tile = plan.tiles[z * plan.size + x];
+        if (!tile) throw Error("Missing issued ground");
+        return tile;
+      }
       // Preserve the address, slope and contact of every legal street,
       // including its approach landing. No river or original halo is zonable.
       return grade === undefined || sample.road
@@ -60,4 +100,13 @@ export function planSiteFrontier(
         : { ...sample, y: grade, vegetation: 0, rock: 0 };
     },
   };
+  if (!paired) return result;
+  // Port vectors may otherwise alias the shared cardinal directions.
+  const owned = Object.freeze({
+    ...result,
+    ports: freezeData(structuredClone(field.ports)),
+    growth: Object.freeze(growth),
+  });
+  connections.set(owned, kit);
+  return owned;
 }

@@ -119,3 +119,14 @@ Copies, missing authority, foreign locks, altered arms and DTO flags cannot
 produce a paired transfer. No bundled edition, physical crossing or browser
 is exercised. Run
 `npm exec -- vitest run tests/integration/assets/site-connector-worker.test.ts`.
+
+[Paired support](site-connector-support.test.ts) places the nearest marked
+station four cells inside the survey, then reopens the two cold Worlds
+through those same transfers. It preserves both directions of every arm.
+A [station-side cut](../settlement/dry-cuts.ts) uses the incident triangle's
+centroid, not the first equal rim coordinate. Removing the final 0.125 mm
+at one corner on the inward half immediately before the outlet must fail
+for each axis, even if **only** the opaque or **only** the solid stream is
+deficient. Real Havok shapes are prepared without publishing bodies.
+This is not a walking or presentation trial.
+Run `npm exec -- vitest run tests/integration/assets/site-connector-support.test.ts`.
