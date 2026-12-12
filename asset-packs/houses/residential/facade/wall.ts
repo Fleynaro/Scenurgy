@@ -20,7 +20,7 @@ export const facadeTypes = [
   "Mullion",
   "Transom",
   "WindowPane",
-  "Windowsill",
+  "WindowSill",
   "WindowCasing",
   "Tracery",
   "WindowPediment",

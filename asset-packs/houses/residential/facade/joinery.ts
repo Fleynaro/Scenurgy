@@ -232,7 +232,7 @@ function trim(wall: Wall, cut: Opening, id: string, margin: number): void {
   wall.panel(
     id,
     "sill",
-    "Windowsill",
+    "WindowSill",
     casing,
     [u, sill - 0.042, 0.039],
     [width + 0.28, 0.084, 0.222],

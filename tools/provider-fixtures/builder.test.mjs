@@ -132,6 +132,13 @@ test("qualified case IDs and provider-local names select exactly the same existi
     kind: "run",
     cases: [cars.cases[14]],
   });
+  const house = selectBuilderCases(["--list", "--provider", "house"]);
+  assert.equal(house.kind, "list");
+  assert.deepEqual(house.cases.map(caseId), ["house/openings"]);
+  assert.deepEqual(selectBuilderCases(["--case", "house/openings"]), {
+    kind: "run",
+    cases: house.cases,
+  });
   assert.equal(new Set(builderCases.map(caseId)).size, builderCases.length);
 });
 

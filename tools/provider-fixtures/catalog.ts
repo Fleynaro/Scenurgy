@@ -456,6 +456,15 @@ export const builderCases: readonly BuilderCase[] = [
     probes:
       "Cast axle rays into the hub, rubber, spokes and exposed rotors. Compare the six actual spoke silhouettes and reject unsupported counts.",
   },
+  {
+    provider: "house",
+    name: "openings",
+    file: "tests/integration/assets/house.test.ts",
+    title: "measures residential glazing and entrance clearance across three levels",
+    seeds: [1729],
+    probes:
+      "Read indexed window and door hits in both directions, compare open and shut contact boxes, and measure foundation support, retained ports and actual mesh costs.",
+  },
 ];
 
 /** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */
