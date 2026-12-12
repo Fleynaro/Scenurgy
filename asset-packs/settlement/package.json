@@ -9,6 +9,7 @@
     "./frontier": "./frontier.ts",
     "./specialists": "./specialists/site/index.ts",
     "./specialists/input": "./specialists/site/catalog.ts",
+    "./specialists/course": "./specialists/course/index.ts",
     "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",
     "./legacy-river-site/design": "./compatibility/river-site/river-site-design.ts",
     "./legacy-river-site/specialists": "./compatibility/river-site/river-site-specialists.ts",
