@@ -13,10 +13,10 @@ import { siteAddition } from "../../../apps/client/player/site-editor/addition";
 import { signedJob } from "../settlement/tributary-worker";
 
 const signal = new AbortController().signal;
-const fields = (x = "14", z = "5") =>
+const fields = (x = "14", z = "5", target = "site:parcel") =>
   new Map([
     ["type", "site:House"],
-    ["target", "site:parcel"],
+    ["target", target],
     ["x", x],
     ["z", z],
   ]);
@@ -180,6 +180,46 @@ it("consumes one approval, retires one attempt and can only redisplay the approv
   expect(replay.read().asset(original)).toEqual(old);
   expect(replay.read().asset(parseDurableId("site:parcel.new1", ""))).toBeDefined();
   expect(siteAddition(replay, kit, cold.request, cold.plan, gateway, signal)).toBeUndefined();
+});
+
+it("requires a new reviewed head to join a newly committed entrance and restores both links", async () => {
+  const { session, journal, kit, gateway, root } = await launch();
+  const first = await session.review(fields());
+  expect((await session.submit(first, signal)).kind).toBe("Committed");
+  const previous = journal.captureRootCheckpoint();
+  const secondOwner = parseDurableId("site:parcel.new1", "");
+  const retained = journal.read().asset(secondOwner);
+  expect(retained).toBeDefined();
+
+  const visible = await restoreSite(journal, undefined, kit);
+  const next = siteAddition(journal, kit, visible.request, visible.plan, gateway, signal);
+  if (!next) throw Error("Verified revision needs a new approval port");
+  expect(() => next.submit(first, signal)).toThrow();
+  await expect(session.review(fields())).rejects.toThrow();
+  expect(journal.captureRootCheckpoint()).toEqual(previous);
+  const second = await next.review(fields("6", "3", secondOwner));
+  expect(second.hash).not.toBe(first.hash);
+  expect((await next.submit(second, signal)).kind).toBe("Committed");
+
+  const snapshot = journal.captureRootCheckpoint();
+  expect(snapshot.head.revision).toBe(3);
+  expect(snapshot.batches.slice(0, 2)).toEqual(previous.batches);
+  expect(snapshot.receipts.slice(0, 2)).toEqual(previous.receipts);
+  expect(snapshot.receipts[2]).toMatchObject({
+    kind: "Committed",
+    outcome: { hash: second.hash, bindings: { kept: secondOwner, parcel: "site:parcel.new2" } },
+  });
+  const cold = WorldJournal.recover(root, structuredClone(snapshot));
+  const restored = await restoreSite(cold, undefined, kit);
+  expect(cold.read().asset(secondOwner)).toEqual(retained);
+  expect(restored.plan.placed).toHaveLength(3);
+  expect(restored.plan.placed).toEqual(expect.arrayContaining([...visible.plan.placed]));
+  expect(restored.request.links).toEqual(
+    expect.arrayContaining([
+      { kind: "connect", from: "parcel", to: "parcel.new1", distance: 1 },
+      { kind: "connect", from: "parcel.new1", to: "parcel.new2", distance: 1 },
+    ]),
+  );
 });
 
 it.each(["opening", "world.command.claim", "world.command.commit"] as const)(

@@ -206,8 +206,8 @@ export const site: PlayerCapability = {
       const root =
         source.kind === "restored" ? source.journal.head() : await this.genesis(source.request);
       if (source.kind === "restored") {
-        // This is a fork, not a new writer. Reconstruct the adapter's expected
-        // catalog only; the authoritative fork identity and revision stay intact.
+        // Both archive forks and live redisplay must link the exact reader edition.
+        // Recovering the catalog never changes the existing head or writer epoch.
         const expected = await this.genesis({
           seed: root.seed,
           identity: {
@@ -250,10 +250,13 @@ export const site: PlayerCapability = {
         ((value: GenerationEvidence) => {
           evidence = value;
         });
-      if (source.kind === "fresh") {
-        let diagnostic = "";
-        // Bind this session's worker and optional measurement reader to the
-        // verified edition only. Reopening an archive never opens a writer.
+      let diagnostic = "";
+      const ownsWriter =
+        source.kind === "fresh" ||
+        (source.continueLiveEdits === true && !source.journal.head().parent);
+      if (ownsWriter) {
+        // Redisplay replaces the old compute pool. Link the same installed recipient
+        // to this view's worker while retaining the exact root journal and writer epoch.
         const { InstalledLayoutRegistry } = await import("@scenurgy/generation");
         signal.throwIfAborted();
         const link = host.siteLayoutCapability(
@@ -289,6 +292,9 @@ export const site: PlayerCapability = {
           observe,
           ...(reportDecision && { trace: reportDecision }),
         });
+      }
+      if (source.kind === "fresh") {
+        if (!gateway) throw Error("Missing active generation recipient");
         const result = await gateway.handle(journal, source.request.command, signal);
         signal.throwIfAborted();
         if (result.kind !== "Committed") {

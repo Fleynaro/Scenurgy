@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { archive } from "./player-checkpoint";
 
-test("reviews one connected parcel in an open survey and continues both owners from that same saved root", async ({
+test("reviews successive connected parcels and reopens the same checkpoint with all owners", async ({
   page,
   context,
 }, info) => {
-  test.setTimeout(135000);
+  test.setTimeout(150000);
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await context.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -68,11 +68,28 @@ test("reviews one connected parcel in an open survey and continues both owners f
   await expect(status).toHaveAttribute("data-world-revision", "2");
   await expect(button("Free flight")).toBeVisible();
   const hash = await status.getAttribute("data-request-hash");
-  const targets = await field("Camera target").locator("option").allTextContents();
   await field("Camera target").selectOption("parcel.new1");
   await expect(status).toHaveAttribute("data-focus-target", "parcel.new1");
   await expect(button("Generation report")).toBeVisible();
-  await expect(page.locator(".world-amendment")).toHaveCount(0);
+  const panel = page.locator(".world-amendment");
+  await expect(panel).toHaveCount(1);
+  await panel.locator("summary").click();
+  await expect(apply).toBeHidden();
+  await field("New parcel").selectOption("site:House");
+  await field("Connect to").selectOption("site:parcel.new1");
+  await field("Parcel X").fill("6");
+  await field("Parcel Z").fill("3");
+  await button("Review addition").click();
+  await expect(apply).toBeVisible();
+  const next = JSON.parse(await panel.locator("pre").innerText()) as { commandId: string };
+  expect(next.commandId).not.toBe(proposal.commandId);
+  await apply.click();
+  await expect(status).toHaveText("3 objects ready", { timeout: 45000 });
+  await expect(status).toHaveAttribute("data-world-revision", "3");
+  await expect(status).toHaveAttribute("data-world-id", world);
+  await expect(status).toHaveAttribute("data-timeline", root);
+  const nextHash = await status.getAttribute("data-request-hash");
+  const targets = await field("Camera target").locator("option").allTextContents();
   expect(await archive(page)).toEqual(prior);
   await button("Replace checkpoint").click();
   await expect(saved).toHaveText("Checkpoint saved.");
@@ -80,7 +97,7 @@ test("reviews one connected parcel in an open survey and continues both owners f
     records = new Map(current.entries);
   expect(records.get(prior.slot.digest)).toEqual(new Map(prior.entries).get(prior.slot.digest));
   const checkpoint = records.get(current.slot.digest)?.checkpoint;
-  expect(checkpoint?.head).toMatchObject({ world, timeline: root, revision: 2, commandCursor: 2 });
+  expect(checkpoint?.head).toMatchObject({ world, timeline: root, revision: 3, commandCursor: 3 });
   expect(checkpoint?.receipts[1]).toMatchObject({
     kind: "Committed",
     outcome: {
@@ -94,6 +111,19 @@ test("reviews one connected parcel in an open survey and continues both owners f
       .filter((e) => e.kind === "Asset.Bind")
       .map((e) => e.binding.owner),
   ).toEqual(["site:parcel.new1"]);
+  expect(checkpoint?.receipts[2]).toMatchObject({
+    kind: "Committed",
+    outcome: {
+      hash: nextHash,
+      commandId: next.commandId,
+      bindings: { kept: "site:parcel.new1", parcel: "site:parcel.new2" },
+    },
+  });
+  expect(
+    checkpoint?.batches[2]?.events
+      .filter((e) => e.kind === "Asset.Bind")
+      .map((e) => e.binding.owner),
+  ).toEqual(["site:parcel.new2"]);
   // The authored type is not the construction key. Read the concrete forms independently
   // from the actual published recipes, including providers in separate asset packs.
   const caption = (id: string, location: string) => {
@@ -110,6 +140,7 @@ test("reviews one connected parcel in an open survey and continues both owners f
     "Whole site",
     caption("parcel", "4, 12"),
     caption("parcel.new1", "14, 5"),
+    caption("parcel.new2", "6, 3"),
   ]);
   await button("Close world").click();
   await page.close();
@@ -117,16 +148,16 @@ test("reviews one connected parcel in an open survey and continues both owners f
   await cold.goto("/");
   await cold.getByRole("link", { name: "Continue" }).click();
   const resumed = cold.getByRole("status", { name: "World status" });
-  await expect(resumed).toHaveText("2 objects ready", { timeout: 45000 });
+  await expect(resumed).toHaveText("3 objects ready", { timeout: 45000 });
   await expect(resumed).toHaveAttribute("data-world-id", world);
   await expect(resumed).toHaveAttribute("data-world-source", "restored");
-  await expect(resumed).toHaveAttribute("data-world-revision", "2");
+  await expect(resumed).toHaveAttribute("data-world-revision", "3");
   await expect(resumed).not.toHaveAttribute("data-timeline", root);
   await expect(cold.locator(".world-amendment")).toHaveCount(0);
   await expect(cold.getByLabel("Camera target").locator("option")).toHaveText(targets);
   const photo = await cold
     .locator("#viewport")
-    .screenshot({ path: info.outputPath("parcel-pair.png") });
+    .screenshot({ path: info.outputPath("connected-parcels.png") });
   expect(photo.byteLength).toBeGreaterThan(4000);
   expect(await archive(cold)).toEqual(current);
   await cold.close();

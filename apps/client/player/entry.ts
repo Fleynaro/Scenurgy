@@ -328,14 +328,16 @@ export function wirePlayer(
         save.disabled = false;
         save.textContent = state.base === null ? "Save checkpoint" : "Replace checkpoint";
       }
-      if (intent.kind === "new" && view.amendment && step.parentElement) {
-        const { journal } = view;
+      /** @param displayed - Verified view with a fresh approval port for its current head. */
+      const bindLiveAmendment = (displayed: PlayerView) => {
+        if (intent.kind !== "new" || !displayed.amendment || !step.parentElement) return;
+        const { journal } = displayed;
         let readback: GenerationEvidence | undefined;
-        bindAmendment(view.amendment, {
+        bindAmendment(displayed.amendment, {
           parent: step.parentElement,
           signal,
           reserve() {
-            if (active !== state || state.saving || state.amending || state.view !== view)
+            if (active !== state || state.saving || state.amending || state.view !== displayed)
               return false;
             state.amending = true;
             save.disabled = true;
@@ -350,7 +352,7 @@ export function wirePlayer(
             // The old flight, signed observer and navigation are pinned to their original
             // revision. Never point them at the new head, even while a shader is loading.
             delete state.view;
-            view.dispose();
+            displayed.dispose();
             for (const key of status.getAttributeNames())
               if (key.startsWith("data-")) status.removeAttribute(key);
             status.dataset.visualReady = status.dataset.collisionReady = "false";
@@ -359,17 +361,20 @@ export function wirePlayer(
             hint.hidden = true;
           },
           project() {
-            // Reuse the same read-only recovery path as Continue, but NOT the archive
-            // opener: that would fork a new timeline and lose this slot's write grant.
+            // Verify the same journal using the recovery path. This route still
+            // owns the live writer and can offer a new review after display succeeds.
             readback = undefined;
             return capability.open(
-              { kind: "restored", journal },
+              { kind: "restored", journal, continueLiveEdits: true },
               {
                 canvas,
                 status,
                 step,
                 inspect: (value) => {
                   if (active === state && !signal.aborted) readback = value;
+                },
+                trace: (decision) => {
+                  if (active === state && !signal.aborted) decisions.push(decision);
                 },
               },
               telemetry,
@@ -398,9 +403,11 @@ export function wirePlayer(
             publish(state.report);
             expose(next.flight);
             save.disabled = state.base === undefined;
+            bindLiveAmendment(next);
           },
         });
-      }
+      };
+      bindLiveAmendment(view);
     } catch (error) {
       if (active !== state) return;
       console.error(error);

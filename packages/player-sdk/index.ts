@@ -118,6 +118,9 @@ export type PlayerSource =
       readonly kind: "restored";
       readonly journal: WorldJournal;
       readonly viewpoint?: GroundViewpoint;
+      /** The current player session is redisplaying its own committed writer. Archive
+       * recovery leaves this unset, even if its saved checkpoint describes a root. */
+      readonly continueLiveEdits?: true;
     };
 
 export interface PlayerControls {
@@ -145,8 +148,8 @@ export type PlayerDelivery =
       display(open: () => Promise<PlayerView>): Promise<PlayerView>;
     };
 
-/** Optional owner of a single in-place edit. The host obtains it from a live view,
- * never a preset, a restored checkpoint, an inspected request or proposal data. */
+/** Approval port for one edit at the displayed revision. A verified replacement can
+ * issue its own port while the same live player session retains write authority. */
 export interface PlayerAmendment {
   readonly title: string;
   /** @param container - Session-local form. @returns A reader of its current choices. */

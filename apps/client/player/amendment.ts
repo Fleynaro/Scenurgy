@@ -49,13 +49,10 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
   owner.parent.append(panel);
   const { signal } = owner;
   const retired = () => signal.aborted;
-  signal.addEventListener(
-    "abort",
-    () => {
-      panel.remove();
-    },
-    { once: true },
-  );
+  const remove = () => {
+    panel.remove();
+  };
+  signal.addEventListener("abort", remove, { once: true });
   let epoch = 0,
     approved: ReviewedPlayerRequest | undefined,
     running: AbortController | undefined;
@@ -141,8 +138,9 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
           return;
         }
         if (fresh) {
+          signal.removeEventListener("abort", remove);
+          remove();
           owner.install(fresh, request);
-          panel.remove();
           return;
         }
         owner.retire();

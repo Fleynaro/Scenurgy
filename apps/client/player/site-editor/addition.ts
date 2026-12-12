@@ -23,13 +23,13 @@ import {
 import type { WorldJournal } from "@scenurgy/world";
 import { choices, element, labeled } from "./controls";
 
-/** @param journal - Live fresh root, never a copy or bookmark fork.
+/** @param journal - The active player session's root journal at the displayed revision.
  * @param kit - Independently installed local survey catalog.
  * @param source - Committed survey obligations, not the editor's current draft.
  * @param plan - Independently restored parcel poses from the same read lease.
  * @param gateway - The same installed worker recipient that generated this view.
  * @param lifetime - Closing the route also retires any pending admission or display.
- * @returns A single occupied-survey amendment or no control for unsupported scopes.
+ * @returns A one-use occupied-survey amendment for this revision, or no control for unsupported scopes.
  * The UI chooses only an existing access point, one new catalog type and an optional
  * pin. The installed layout still owns closure, placement, routing and verification. */
 export function siteAddition(
@@ -44,7 +44,7 @@ export function siteAddition(
     { head, view } = base;
   if (
     head.parent ||
-    head.revision !== 1 ||
+    head.revision === 0 ||
     head.catalog !== kit.metadata.lock ||
     source.frontages ||
     source.crossings ||

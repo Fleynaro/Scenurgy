@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**2026-12-12 ? Sequential live revisions ? IN_PROGRESS.** The [Composer amendment path](../apps/client/player/README.md#adding-to-an-open-survey) can renew a review after verifying the committed replacement view of the same journal. An existing entrance or a newly committed one can anchor the next connection. [Integration](../tests/integration/generation/site-amendment.test.ts) and [Chromium](../tests/browser/site-amendment.spec.ts) cover fresh approval, unchanged prior batches, the same save slot, and a read-only fork with both connections. Survey-boundary and shared cross-domain generation gates remain open.
+
 **2026-12-12 · Integration checks · IN_PROGRESS.** [Evidence by revision](STAGE_1_IMPLEMENTATION_STATUS.md#combined-local-checks) includes 1,512 passing tests on `820939e`, restored full lint on `a224f07`, strict builds and IndexedDB replay. The remaining common-installation and release evidence below still applies.
 
 **2026-12-12 · Writer review through `820939e` · IN_PROGRESS.** [Recovery and negative controls](GOAL_DRIVEN_MIGRATION.md#current-recovery-boundary) supersede the earlier fresh-carrier limitation. The scope now rejects displaced obligations, preserves prior restrictions, distinguishes independent carrier metadata and round-trips cumulative ceilings through IndexedDB. Remaining evidence includes a common physical installation for the connected exterior, storey and underground release case, and the release audit mapping each production path to GD01–GD05. Current measured stock and retained terrain have documented geometry and history budgets. An unsupported operation or an exhausted reader must preserve the existing World.
@@ -985,6 +987,14 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 - **Verification gate** Exercise one and two exceptions plus an ordinary third seat under renamed roles. Verify exact identities, unchanged poses and receipt-only revision stability on both live and recovered journals.
 - **History** Opened 2026-12-11 on the stock furnishing path. No fix verified at intake.
 - **2026-12-12 · OPEN → IMPLEMENTED.** [Scoped orientation evidence](https://github.com/Fleynaro/Scenurgy/commit/c9690d3936b79d8af53992baf1637091577449ab) preserves authorized reversals by pair and rule. [Cold read-only regressions](../tests/integration/generation/furnishing-evidence.test.ts) cover two reversed users plus a third ordinary seat, renamed roles and a contradictory direction. Legacy membership alone cannot establish the earlier authority.
+
+### P25
+
+**Motion Gallery module names collide under Windows resolution**
+
+- **Status** OPEN ? **Subsystems** Player tooling, TypeScript, Vite
+- **Evidence** On the case-insensitive Windows worktree, the [motion editor's](../apps/client/gallery/motion/Editor.tsx) extensionless import of `./Composition` resolves to the [composition transform](../apps/client/gallery/motion/composition.ts). Repository TypeScript reports TS1149/TS2305 and the dev optimize scan reports a missing `Composition` export. The targeted Composer production build used a local exact-file alias for this import.
+- **Verification gate** Confirm both the motion panel and its transform resolve by distinct basenames. Run the affected TypeScript, Gallery composition test and unmodified Vite resolver on Windows.
 
 ## Cross-cutting risk coverage
 

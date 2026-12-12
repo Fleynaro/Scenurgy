@@ -14,7 +14,7 @@ Switching tools parks the previous field controls, undo history and any linked r
 
 On an eligible fresh **Standard** survey, open **Add a connected parcel**, choose an existing entrance and a new building type, and optionally specify both cell coordinates. Review the actual request before applying it. The [owner](amendment.ts) can submit this approval once. Changing a field discards it. A failed or stopped attempt can retry only the original request; saving stays disabled while its command is outstanding. Save before applying if you need the old version.
 
-A successful command changes the same World and timeline. The player disposes the old projection and verifies the new one before exposing flight, reporting the new owners or enabling a save against the original slot. **Retry display only** never runs generation. **Continue** opens a read-only fork with both owners, not a new editing grant. This first operation does not extend the survey boundary, rezone terrain or chain additional edits.
+A successful command advances the same World and timeline. The player verifies a replacement view before reopening flight, saving to the original slot or offering another review. The next review can target an entrance committed by an earlier addition. **Retry display only** reopens the committed revision. **Continue** opens a read-only fork of the saved owners and connections. Each addition is limited to the existing survey and leaves its terrain policy in force.
 
 ## Free flight and selection
 
