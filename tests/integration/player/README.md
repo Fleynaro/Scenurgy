@@ -8,6 +8,8 @@ after geometry checks. Wrong seed/frame/catalog, duplicate keys and unsupported 
 never allocate substitute geometry or widen host authority. The [browser cases](../../browser/player-world.spec.ts)
 test lazy launch, editing, cancellation and cold checkpoint resume.
 
+[The gallery examples](gallery-examples.test.ts) exercise the ordinary installed player path for High country and Three hollows, cold recovery, four physical descents and the return to the same exterior stations.
+
 [The portal projection test](portal-projection.test.ts) feeds the frame and mesh recovered from
 a real World.Generate commit into the independent static-surface preflight. Reinterpreting
 the same vertices under a foreign local frame fails. This is the CPU handoff, distinct from

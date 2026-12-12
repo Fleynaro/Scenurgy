@@ -150,17 +150,17 @@
       {
         "id": "one",
         "reuse": "new",
-        "type": "site:Explore"
+        "type": "hollow:Subterranean"
       },
       {
         "id": "two",
         "reuse": "new",
-        "type": "site:Explore"
+        "type": "hollow:Subterranean"
       },
       {
         "id": "three",
         "reuse": "new",
-        "type": "site:Explore"
+        "type": "hollow:Subterranean"
       },
       {
         "id": "camp",

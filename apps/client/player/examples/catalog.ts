@@ -140,8 +140,8 @@ export const examples: readonly PlayerExample[] = [
   {
     id: "divide",
     title: "High country",
-    description: "Explore a highland camp within two cells of a lake, a river and a rocky ridge.",
-    version: 7,
+    description: "Visit a lakeside camp and descend a gallery near the river and rocky ridge.",
+    version: 8,
     source: divide,
   },
   {
@@ -170,8 +170,8 @@ export const examples: readonly PlayerExample[] = [
   {
     id: "hollows",
     title: "Three hollows",
-    description: "Find a loop of paths between three rock entrances with a nearby field camp.",
-    version: 7,
+    description: "Follow a loop of paths between three underground galleries and a field camp.",
+    version: 8,
     source: hollows,
   },
   {

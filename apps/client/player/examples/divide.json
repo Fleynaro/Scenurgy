@@ -92,7 +92,7 @@
       {
         "id": "entrance",
         "reuse": "new",
-        "type": "site:Explore"
+        "type": "hollow:Subterranean"
       },
       {
         "id": "rock",

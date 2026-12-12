@@ -22,11 +22,11 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 | ------------------------------------- | ------------------------------------------------------------------------------------ |
 | [A place to make things](makers.json) | Three functional requests with no declared stock. Inspect the additional seat.       |
 | [The woodland crossing](coppice.json) | Authored water, a cabin, a well and a bridge selected by routing.                    |
-| [High country](divide.json)           | Relief, lake, stream, painted stone, exploration and a shelter.                      |
+| [High country](divide.json)           | Relief, lake, stream, painted stone, a walk-in gallery and a shelter.               |
 | [Market commons](commons.json)        | Relationships between a meeting place, vendors, water and homes.                     |
 | [City on two banks](quays.json)       | Twelve urban buildings, a separate lodge, mooring, bounded plots and water crossing. |
 | [House on the hill](estate.json)      | A hall, detached accommodation and a single contrasting finish.                      |
-| [Three hollows](hollows.json)         | A cycle of exterior paths connecting three cave entrances.                           |
+| [Three hollows](hollows.json)         | A cycle of exterior paths connecting three sloping underground galleries.           |
 | [Glass and greenery](terraces.json)   | Tall buildings of different heights around a protected grove.                        |
 | [Orbital relay](station.json)         | A futuristic landing platform, technical buildings and an accent light.              |
 | [The far bank](boundary.json)         | An exclusion, two settlements and a long route within a 180 m survey.                |
@@ -49,7 +49,9 @@ Read left to right, top to bottom. These are actual canvases from seeds 50201 th
 
 ## Regional catalog edition
 
-The original 21 site inputs have been read through their previous authorities, reviewed and exported under the regional catalog. Their seeds and full requirements are unchanged. Loading a saved world or importing an older downloaded file continues to use its exact original installation, **not** this re-admission procedure. The [edition checks](../../../../tests/integration/player/site-editions.test.ts) cover stock-only, building/vehicle and regional scope grants. See [the regional controls](../site-editor/README.md#place-terrain-and-goals-together) for the new editing operations.
+The original 21 site inputs were read through their previous authorities, reviewed and exported under the regional catalog without changing their seeds or requirements. Loading a saved world or importing an older downloaded file continues to use its exact original installation, **not** this re-admission procedure. The [edition checks](../../../../tests/integration/player/site-editions.test.ts) cover stock-only, building/vehicle and regional scope grants. See [the regional controls](../site-editor/README.md#place-terrain-and-goals-together) for the new editing operations.
+
+Edition 8 of High country and Three hollows then narrows just the exploration goals to `hollow:Subterranean`. Neither input selects a builder. The seeds, lake rules, links and point pins are unchanged. [The gallery traversal checks](../../../../tests/integration/player/gallery-examples.test.ts) recover the generated Worlds from cold checkpoints and walk the native controller from each exterior station into the excavated chamber and back.
 
 ### Below the pines
 
