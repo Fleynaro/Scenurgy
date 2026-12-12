@@ -131,3 +131,17 @@ channels, finite positions and offsets, triangle winding, surface coverage
 and lower geometry cost across the sampled levels. This is component
 evidence. Production-level checks and material budgets are owned by the
 [human provider](../README.md).
+
+## Fitted headwear
+
+[Headwear](headwear.ts) shares a 156 + 7 cos(a) mm seat above the chin,
+with azimuth a measured from the forehead. The hair cap ends inside that
+opening. Long curtains descend from the cuff and tied styles move to the
+nape. The independent `headwear` selector offers none, cap, beanie, fedora
+and bucket. Set the two packed sRGB8 dyes `headwearColor` and `bandColor`.
+A normalized `brimWidth` changes the projection on all cuts except the beanie.
+The crown, band and optional brim remain separate optical occurrences in
+two fabric batches. The cap button drops at far detail. See the
+[geometry checks](../../../../tests/unit/human-grooming.test.ts). The four
+cuts were inspected in four orthographic views and perspective at all
+three detail levels in Babylon.

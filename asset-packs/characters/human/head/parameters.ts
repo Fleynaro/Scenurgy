@@ -39,6 +39,7 @@ const proportions = {
     mouthHeight: "Mouth position",
     lipVolume: "Lip volume",
   },
+  Headwear: { brimWidth: "Brim width" },
   Hair: {
     hairLength: "Hair length",
     hairVolume: "Hair volume",
@@ -78,6 +79,10 @@ export const headDefaults = {
   mouthHeight: 0.5,
   lipVolume: 0.5,
   hair: "swept",
+  headwear: "none",
+  headwearColor: 0x324657,
+  bandColor: 0x202635,
+  brimWidth: 0.5,
   hairLength: 0.5,
   hairVolume: 0.5,
   hairWave: 0.28,
@@ -106,9 +111,13 @@ function colour(group: string, key: keyof typeof headDefaults, label: string): G
  * @param values - Stable wire choices, in display order.
  * @returns A select field with the same IDs used in the geometry recipe.
  */
-function style(key: "hair" | "beard", label: string, values: readonly string[]): GalleryField {
+function style(
+  key: "hair" | "beard" | "headwear",
+  label: string,
+  values: readonly string[],
+): GalleryField {
   return {
-    group: "Hair",
+    group: key === "headwear" ? "Headwear" : "Hair",
     key,
     label,
     kind: "select",
@@ -134,6 +143,9 @@ export const headFields: readonly GalleryField[] = [
   ]),
   style("beard", "Facial hair", ["none", "stubble", "goatee", "full", "moustache"]),
   colour("Hair", "hairColor", "Hair colour"),
+  style("headwear", "Hat", ["none", "cap", "beanie", "fedora", "bucket"]),
+  colour("Headwear", "headwearColor", "Hat colour"),
+  colour("Headwear", "bandColor", "Band colour"),
   colour("Eyes & brows", "eyeColor", "Iris colour"),
   colour("Eyes & brows", "browColor", "Brow colour"),
   colour("Nose & mouth", "lipColor", "Lip tint"),
@@ -175,6 +187,9 @@ function blend(a: number, b: number, t: number): number {
  */
 export function headPaints(p: Human): Record<string, GalleryFinish> {
   return {
+    // A soft, diffuse knit or felt and a slightly smoother woven trim.
+    headwear: { rgb: p.headwearColor, roughness: p.headwear === "cap" ? 0.72 : 0.86 },
+    hatBand: { rgb: p.bandColor, roughness: p.headwear === "beanie" ? 0.89 : 0.68 },
     hair: { rgb: p.hairColor, roughness: 0.61 },
     stubble: { rgb: blend(p.skinColor, p.hairColor, 0.42), roughness: 0.69 },
     brows: { rgb: p.browColor, roughness: 0.71 },
@@ -207,4 +222,9 @@ export const headTypes: readonly string[] = [
   "tongue",
   "hair",
   "facialHair",
+  "headwear",
+  "hatCrown",
+  "hatBrim",
+  "hatBand",
+  "button",
 ];

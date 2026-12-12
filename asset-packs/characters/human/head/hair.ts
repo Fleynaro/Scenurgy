@@ -1,4 +1,5 @@
 import type { Draft, Mesh, V } from "../mesh";
+import { headwear, seat } from "./headwear";
 import { type Face, type Level, type Side, bell, mix, ramp } from "./frame";
 
 /** One turn in radians. All angular charts start at the centre of the forehead. */
@@ -66,6 +67,16 @@ function scalp(f: Face, a: number, v: number, offset = 0): V {
     swept = p.hair === "swept",
     curly = p.hair === "curly";
   const h = hairline(a);
+  if (p.headwear !== "none") {
+    // Stop at the inside of the band. A full crown would both cost
+    // unnecessary triangles and protrude through tighter headwear.
+    // Where the frontal hairline is already above the opening, both
+    // ends of this strip live under the fabric.
+    const y = mix(Math.min(h, seat(a) + 2), seat(a) + 11, v);
+    const [x, , z] = f.shell(a, y);
+    const reach = mix(-0.8, Math.min(6, loft(f)), ramp(v / 0.38));
+    return [x + reach * Math.sin(a), y, z + reach * Math.cos(a)];
+  }
   const y = mix(h, 230, Math.sin((v * Math.PI) / 2));
   const fore = Math.max(0, Math.cos(a));
   // Brush the front away from the part. Radius diminishes near the pole,
@@ -103,10 +114,11 @@ function scalp(f: Face, a: number, v: number, offset = 0): V {
  * underneath the skin, eliminating a visible floating gap at the forehead.
  */
 function cap(m: Mesh, f: Face, lod: Level): void {
-  const buzz = f.p.hair === "buzz";
+  const buzz = f.p.hair === "buzz",
+    covered = f.p.headwear !== "none";
   m.grid(
-    ([72, 42, 24] as const)[lod],
-    ([15, 10, 6] as const)[lod],
+    (covered ? ([48, 32, 20] as const) : ([72, 42, 24] as const))[lod],
+    (covered ? ([6, 4, 3] as const) : ([15, 10, 6] as const))[lod],
     (s, v) => {
       const angle = turn * s,
         at = scalp(f, angle, v);
@@ -167,11 +179,15 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
   const a = mix(0.7 + 0.09 * p.hairPart + 0.19 * ramp((v - 0.18) / 0.34), Math.PI, u);
   const radius = 73 * (0.91 + 0.18 * p.faceWidth);
   const volume = 9 + 12 * p.hairVolume;
-  const wave = Math.sin(10 * v + 8 * u + side) * (0.16 + 0.94 * p.hairWave);
+  // Bring the independently phased left and right sheets to a common
+  // sagittal centre at the nape. Opposing waves otherwise leave a slot
+  // through the hair even when the crown is covered.
+  const phase = side * ramp((1 - u) / 0.24);
+  const wave = Math.sin(10 * v + 8 * u + phase) * (0.16 + 0.94 * p.hairWave);
   const rib = Math.cos(69 * u + wave);
   const fall = ramp((v - 0.32) / 0.68);
   const long = short ? 35 - 57 * p.hairLength : -13 - 124 * p.hairLength;
-  const end = long + (short ? 9 : 22) * (0.5 + 0.5 * Math.sin(23 * u + side)) + 9 * rib;
+  const end = long + (short ? 9 : 22) * (0.5 + 0.5 * Math.sin(23 * u + phase)) + 9 * rib;
   const part = 47 * (p.hairPart - 0.5) * (1 - u);
   const rootZ = 88 * Math.cos(a) - 5;
   // The roots fan out from a parting that reaches the forehead.
@@ -181,11 +197,12 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
   const fringe = edge * bell(v, 0.15);
   const phi = (Math.min(1, v / 0.43) * Math.PI) / 2;
   const arc = Math.sin(phi);
-  const lift = 1.35 * rib + 5 * wave + 2.6 * Math.sin(23 * u + side) - inside * (6 + 4 * fall);
+  const lift = 1.35 * rib + 5 * wave + 2.6 * Math.sin(23 * u + phase) - inside * (6 + 4 * fall);
   const flare = short ? -8 * fall : 6 * fall;
   const span = (radius + volume + lift + flare) * Math.sin(a);
   const x =
-    mix(part, side * span, arc) + side * (7 * wave * fall + 5 * bell(v - 0.22, 0.14) * edge);
+    mix(part, side * span, arc) +
+    side * (7 * wave * fall * ramp((1 - u) / 0.24) + 5 * bell(v - 0.22, 0.14) * edge);
   const y =
     (v <= 0.43 ? 144 + (rootY - 144) * Math.cos(phi) : mix(144, end, (v - 0.43) / 0.57)) -
     35 * fringe;
@@ -199,6 +216,19 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
   const clearance = (f.ring(98)[1] + 19 + 6 * p.earAngle) * side;
   const covered = ramp((170 - y) / 43) * ramp((y - 29) / 33) * ramp((52 - Math.abs(z)) / 29);
   const room = Math.max(0, side * (clearance - x) - inside * 7);
+  if (p.headwear !== "none") {
+    // Slide the upper curtain under the fitted opening, with the same
+    // sinusoidal angular chart as the hat. Below the ear the original
+    // wave and free tip are unchanged. Keep 3 mm between the returns.
+    const fit = ramp((y - 118) / 39);
+    const [rootX, , rootZ] = f.shell(side * a, seat(a));
+    const thickness = 6 - 3 * inside;
+    return [
+      mix(x + side * room * covered, rootX + side * thickness * Math.sin(a), fit),
+      y,
+      mix(z, rootZ + thickness * Math.cos(a), fit),
+    ];
+  }
   return [x + side * room * covered, y, z];
 }
 
@@ -212,13 +242,17 @@ function drape(f: Face, side: Side, u: number, v: number, inside: number): V {
 function curtain(d: Draft, f: Face, side: Side): void {
   const id = side > 0 ? "hair.left" : "hair.right";
   d.part(id, "hair", "hair", f.pos(drape(f, side, 0.12, 0.44, 0)), "hair", 2, (m, lod) => {
+    const covered = f.p.headwear !== "none";
+    // With a hat only the hanging portion is visible. At 0.35 the
+    // quarter ellipse is still high enough to overlap the inner band.
+    const root = covered ? 0.35 : 0;
     const n = ([36, 20, 11] as const)[lod],
-      rows = ([17, 10, 6] as const)[lod];
+      rows = (covered ? ([11, 7, 4] as const) : ([17, 10, 6] as const))[lod];
     /** @param u - Cross-strand coordinate. @param v - Fibre coordinate.
      * @param inside - Outer or return surface. @returns Shared hem index.
      */
     function hair(u: number, v: number, inside: number): number {
-      const at = drape(f, side, u, v, inside);
+      const at = drape(f, side, u, mix(root, 1, v), inside);
       const tone =
         (1 - 0.42 * inside) *
         (0.9 + 0.27 * Math.cos(69 * u) + 0.21 * Math.sin(109 * u)) *
@@ -227,7 +261,7 @@ function curtain(d: Draft, f: Face, side: Side): void {
     }
     m.grid(n, rows, (u, v) => hair(u, v, 0), false, side > 0);
     // Only the portion hanging free below the cheek needs an inner return.
-    const first = Math.floor(rows * 0.31);
+    const first = covered ? 0 : Math.floor(rows * 0.31);
     m.grid(n, rows - first, (u, v) => hair(u, mix(first / rows, 1, v), 1), false, side < 0);
     m.grid(n, 1, (u, v) => hair(u, 1, v), false, side > 0);
     m.grid(rows, 1, (u, v) => hair(0, u, v), false, side < 0);
@@ -240,7 +274,7 @@ function curtain(d: Draft, f: Face, side: Side): void {
         2,
         ([15, 9, 5] as const)[lod],
         (u, v) => {
-          const t = mix(0.025, 0.77 + 0.075 * i + 0.02 * side, v);
+          const t = mix(covered ? root : 0.025, 0.77 + 0.075 * i + 0.02 * side, v);
           const [x, y, z] = drape(f, side, 0, t, 0);
           const w = Math.sin(Math.PI * v) ** 0.71;
           const s = (u - 0.5) * 2;
@@ -275,7 +309,10 @@ function curtain(d: Draft, f: Face, side: Side): void {
 function gathered(d: Draft, f: Face): void {
   const p = f.p,
     knot = p.hair === "bun";
-  const base: V = knot ? [0, 212, -62] : [0, 173, -88];
+  // A gathered style moves to the nape when worn under a hat. Even
+  // the top of the 43 mm knot then stays below the rear opening.
+  const base: V =
+    p.headwear !== "none" ? [0, knot ? 91 : 121, -99] : knot ? [0, 212, -62] : [0, 173, -88];
   d.part("hair.gather", "hair", "hair", f.pos(base), "hair", 2, (m, lod) => {
     m.grid(
       ([32, 18, 9] as const)[lod],
@@ -308,11 +345,14 @@ function gathered(d: Draft, f: Face): void {
  */
 export function hairstyle(d: Draft, f: Face): void {
   const style = f.p.hair;
+  headwear(d, f);
   if (style === "bald") return;
   const loose = style === "long" || style === "bob";
-  d.part("hair", "hair", "head", f.pos([0, 230, -6]), "hair", 2, (m, lod) => {
+  const covered = f.p.headwear !== "none";
+  const datum: V = covered ? [0, 120, -100] : [0, 230, -6];
+  d.part("hair", "hair", "head", f.pos(datum), "hair", 2, (m, lod) => {
     cap(m, f, lod);
-    if (lod < 2 && !loose && style !== "buzz") locks(m, f, lod);
+    if (lod < 2 && !covered && !loose && style !== "buzz") locks(m, f, lod);
   });
   if (loose) for (const side of [-1, 1] as const) curtain(d, f, side);
   if (style === "ponytail" || style === "bun") gathered(d, f);
