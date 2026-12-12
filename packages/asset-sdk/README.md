@@ -55,3 +55,7 @@ An optional `channelSet` identifier names a coefficient convention for display. 
 The [rig validator](check-rig.ts) checks hierarchy, sample normalization, joint and channel references, cardinalities, finite data and backing stores. The gallery adapter forwards the original arrays without repacking indices. A render LOD may omit individual channel deltas for missing geometry. The rig's control namespace stays stable. Rigid providers can omit these fields entirely.
 
 An installation may expose additional current namespaces in `AssetProviderPack.families`. Each is linked independently against the host's exact catalog pin. This lets [Vehicles](../../asset-packs/vehicles/README.md) install both cars and trucks without changing the manifest digest already in car saves. Historical editions stay in `retained`.
+
+### Prepared assembly size
+
+[Recipe hashing](recipe.ts) and [registry capture](../asset-runtime/registry.ts) share a bounded canonical profile of 3 MiB and 196,608 nodes for an already prepared construction and its build envelope. The 8,192-record validator remains independent. This avoids losing detailed optical slots or physical contacts when an assembly fits the record budget but exceeds the ordinary 1 MiB authoring gateway. Admission of new requests and handling of non-witness results retain the gateway profile. These limits do not enlarge other envelopes such as World transactions. Existing byte sequences and digests are unchanged. The [validation suite](../../tests/unit/asset-validation.test.ts) covers the boundary and a historical digest.

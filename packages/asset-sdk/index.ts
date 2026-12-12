@@ -36,7 +36,13 @@ export type { AssetValidationOptions } from "./validation";
 export type { GeometryReport } from "./check-geometry";
 export { applyPose, composePoses, rotateVector } from "./pose";
 export { checkBounds as validateAssetBounds, checkPose as validateLocalPose } from "./check-values";
-export { decodeAssetRecipeRecord, hashAssetRecipe, sealAssetRecipe } from "./recipe";
+export {
+  assetRecipeLimits,
+  canonicalAssetRecipe,
+  decodeAssetRecipeRecord,
+  hashAssetRecipe,
+  sealAssetRecipe,
+} from "./recipe";
 export { linkAssetProvider } from "./link";
 export type {
   AssetOperation,

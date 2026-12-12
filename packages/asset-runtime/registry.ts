@@ -1,4 +1,9 @@
-import { hashAssetRecipe, validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import {
+  canonicalAssetRecipe,
+  hashAssetRecipe,
+  validateBuiltAsset,
+  validatePreparedAsset,
+} from "@scenurgy/asset-sdk";
 import type {
   AssetOperation,
   BuiltAsset,
@@ -138,7 +143,8 @@ export class AssetRegistry {
         observeOperation("asset.provider.prepare", control, async () => {
           control.signal.throwIfAborted();
           const captured = prepareInput(input, catalog, output);
-          const candidate = captureData(await operation.prepare(captured, control));
+          const result = await operation.prepare(captured, control);
+          const candidate = captureData(result, result.kind === "Witness");
           control.signal.throwIfAborted();
           if (candidate.kind === "Witness") {
             if (candidate.value.dependencyFingerprint !== captured.dependencyFingerprint)
@@ -157,7 +163,7 @@ export class AssetRegistry {
       ): Promise<ProviderResult<BuiltAsset>> =>
         observeOperation("asset.provider.build", control, async () => {
           control.signal.throwIfAborted();
-          const captured = captureData(input);
+          const captured = captureData(input, true);
           validateBudget(captured.budget);
           await verifyRecipe(captured.prepared, linked, catalog, output, requiresOutput, control);
           const candidate = await operation.build(captured, control);
@@ -226,9 +232,10 @@ async function observeOperation<Value>(
   }
 }
 
-/** @param value - Data-only boundary value. @returns Detached recursively immutable snapshot. */
-function captureData<T>(value: T): T {
-  canonicalJson(value); // Reject functions, exotic objects and oversized values before cloning.
+/** @param value - Data-only boundary value. @param recipe - Only a preparation witness or a build carrying an existing recipe. @returns Detached recursively immutable snapshot. */
+function captureData<T>(value: T, recipe = false): T {
+  if (recipe) canonicalAssetRecipe(value);
+  else canonicalJson(value); // Reject functions, exotic objects and oversized values before cloning.
   return freezeData(structuredClone(value));
 }
 

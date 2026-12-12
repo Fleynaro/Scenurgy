@@ -1,5 +1,28 @@
-import { canonicalHash, canonicalJson, ContractFault, parseSymbol } from "@scenurgy/contracts";
+import {
+  canonicalHash,
+  canonicalJson,
+  ContractFault,
+  defaultInputLimits,
+  parseSymbol,
+} from "@scenurgy/contracts";
 import type { AssetRecipeRecord, PreparedAsset } from "./provider";
+
+/** Prepared SDK assemblies may contain 8,192 checked records plus LOD references.
+ * A collider with two local ids, a pose and box extents routinely exceeds 200 bytes.
+ * Reserve up to 384 bytes and 24 scalar/container nodes per record for the aggregate
+ * canonical envelope. External assignments still use the smaller gateway defaults.
+ * The wire encoding and digest of any previously valid recipe remain identical. */
+export const assetRecipeLimits = Object.freeze({
+  ...defaultInputLimits,
+  maxBytes: 8192 * 384,
+  maxNodes: 8192 * 24,
+});
+
+/** @param value - Sealed recipe or bounded registry envelope crossing the worker boundary.
+ * @returns Canonical recipe JSON with the public SDK's finite construction allowance. */
+export function canonicalAssetRecipe(value: unknown): string {
+  return canonicalJson(value, assetRecipeLimits);
+}
 
 /**
  * Read common pins from detached canonical data while preserving every
@@ -53,7 +76,7 @@ function recipeDigest(input: unknown, path: string): string {
  * @returns Exact SHA-256 hash of the versioned canonical recipe.
  */
 export function hashAssetRecipe(recipe: Omit<AssetRecipeRecord, "digest">): Promise<string> {
-  return canonicalHash(["scenurgy.recipe.v1", recipe]);
+  return canonicalHash(["scenurgy.recipe.v1", recipe], assetRecipeLimits);
 }
 
 /**
@@ -65,7 +88,7 @@ export function hashAssetRecipe(recipe: Omit<AssetRecipeRecord, "digest">): Prom
 export async function sealAssetRecipe<Prepared extends Omit<PreparedAsset, "digest">>(
   value: Prepared,
 ): Promise<Prepared & { readonly digest: string }> {
-  canonicalJson(value); // Establish the data-only boundary before cloning.
+  canonicalAssetRecipe(value); // Establish the data-only boundary before cloning.
   const recipe = structuredClone(value);
   return { ...recipe, digest: await hashAssetRecipe(recipe) };
 }

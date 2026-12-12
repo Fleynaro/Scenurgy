@@ -1,6 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
-import { validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { canonicalJson, canonicalHash, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import {
+  sealAssetRecipe,
+  assetRecipeLimits,
+  validateBuiltAsset,
+  validatePreparedAsset,
+} from "@scenurgy/asset-sdk";
 import type { BuiltAsset, GeometryBatch, PreparedAsset } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 
@@ -435,4 +440,20 @@ it("rejects a motion advertised without any sampled tracks", () => {
     clips: [{ id: "empty", label: "Empty", duration: 1, tracks: [] }],
   };
   expect(() => validateBuiltAsset(prepared, { ...built, rig })).toThrow(/no tracks/u);
+});
+
+it("admits large prepared inventories without changing authoring limits or historical hashes", async () => {
+  const { prepared } = fixture();
+  const { digest, ...recipe } = prepared;
+  expect(digest).toBeTruthy();
+  const small = await sealAssetRecipe(recipe);
+  expect(small.digest).toBe(await canonicalHash(["scenurgy.recipe.v1", recipe]));
+  // Reproduce a large but finite stock ledger with distinct 160-character source notes.
+  const ledger = Array.from({ length: 6700 }, (_, i) => String(i) + "x".repeat(160));
+  expect(() => canonicalJson(ledger)).toThrow(/budget/i);
+  const large = await sealAssetRecipe({ ...recipe, ledger });
+  expect(large.ledger).toEqual(ledger);
+  await expect(
+    sealAssetRecipe({ ...recipe, notes: "x".repeat(assetRecipeLimits.maxBytes) }),
+  ).rejects.toThrow(/budget/i);
 });
