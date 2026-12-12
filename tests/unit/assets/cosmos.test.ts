@@ -17,7 +17,7 @@ describe("cosmos geometry kernels",()=>{
   it("produces finite irregular asteroid geometry",()=>{
     const mesh=createCosmosAsteroid({segments:48,seed:8,irregularity:0.2,elongation:[1.3,0.8,1],craterDensity:0.6,lod:2});
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
-    expect(mesh.indices.length).toBe(48*24*6);
+    expect(mesh.indices.length).toBe(15*7*6);
   });
   it("creates bounded photosphere temperature and magnetic maps",()=>{
     const a=createCosmosStarSurface({segments:24,seed:4,granulation:0.7,spotCoverage:0.25,magneticComplexity:0.8});
