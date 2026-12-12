@@ -42,6 +42,8 @@ export interface SiteBounds {
 export interface MeshPage {
   readonly firstSurface: number;
   readonly maxBytes: number;
+  /** Prove all positions finite while already building measured extents. */
+  readonly finitePositions?: true;
 }
 export interface SiteGeometry {
   /** If present, resume this same row at this polygon index to complete the geometry. */
@@ -188,8 +190,13 @@ export class SiteMesh {
       green = linear[(tint >>> 8) & 255] ?? 0,
       blue = linear[tint & 255] ?? 0;
     const base = s.xyz.length / 3,
-      first = s.indices.length / 3;
+      first = s.indices.length / 3,
+      finite = this.page?.finitePositions;
     for (const [i, p] of points.entries()) {
+      // Extrema alone cannot reveal a NaN: both comparisons with it are
+      // false. A checked source must reject it before appending that vertex.
+      if (finite && (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])))
+        throw Error("Nonfinite measured site corner");
       s.xyz.push(...p);
       const n = shading?.[i];
       if (n) s.normals.push(...n);

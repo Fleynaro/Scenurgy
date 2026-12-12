@@ -7,6 +7,7 @@ import {
   frontierOwnerHeaderBytes,
   frontierPacketBytes,
 } from "../../builders/site/frontier-resources";
+import { siteRangeBehavior } from "../../builders/site/optics";
 import { verifyFrontierStock } from "../../builders/site/frontier-stock";
 import { supportsFrontierArms } from "../../builders/site/frontier-support";
 import { frontierSide } from "../frontier";
@@ -15,8 +16,8 @@ import type { RegionKit } from "./contracts";
 import { issuedDensePages, planSiteFrontier } from "./materialization";
 import { visitPad } from "./plots";
 
-/** Bound combined readback across all alternatives in this operation. Charge
- * fixed page work even when geometry exceeded the reservation before finish. */
+/** Bound indexed readback across all alternatives in this operation. Fixed
+ * construction credits are still paid when a page cannot fit before finish. */
 export const denseProofWork = 300_000;
 const pageAttempt = 4096;
 const live = new AbortController().signal;
@@ -72,6 +73,7 @@ export function auditDensePages(
           [cell],
           densePageBytes - frontierOwnerHeaderBytes(owners.length),
           signal,
+          { measuredExtents: true },
         ) ?? [];
       if (!page) return "TooLarge";
       const { geometry } = page;
@@ -79,14 +81,30 @@ export function auditDensePages(
         if (owners.length) return "Rejected";
         continue;
       }
-      budget.spend(geometry.batches.reduce((n, b) => n + b.indices.length / 3, 0));
+      // The bounded constructor already proved finite positions during emission.
+      // Rounding is monotone: exact extrema rounded to Float32 fence every
+      // transferred point without walking the raw vertex stream a second time.
       const reach = (frontierSide / 2 + 1) * plan.cellSize;
-      for (const b of geometry.batches)
-        for (let j = 0; j < b.positions.length; j++) {
-          const v = Number(b.positions[j]);
-          if (!Number.isFinite(v) || (j % 3 === 1 ? v < -64 || v > 256 : Math.abs(v) > reach))
-            return "Rejected";
-        }
+      const { min, max } = geometry.bounds;
+      for (const k of [0, 1, 2] as const) {
+        const a = Math.fround(min[k]),
+          b = Math.fround(max[k]);
+        if (
+          !Number.isFinite(a) ||
+          !Number.isFinite(b) ||
+          a < (k === 1 ? -64 : -reach) ||
+          b > (k === 1 ? 256 : reach)
+        )
+          return "Rejected";
+      }
+      // Meter the union of actual independent indexed proofs, not the leaf
+      // or water triangles that no stock or solid reader has to re-scan.
+      // They still spend the original full page construction and packet budgets.
+      let faces = 0;
+      for (const batch of geometry.batches)
+        for (const part of batch.parts)
+          if (part.owner !== null || siteRangeBehavior(batch, part).solid) faces += part.faceCount;
+      budget.spend(faces);
       if (
         !verifyFrontierStock(field, cell, geometry) ||
         !supportsFrontierArms(field, cell, geometry)

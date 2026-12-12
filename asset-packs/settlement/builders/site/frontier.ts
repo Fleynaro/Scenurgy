@@ -52,6 +52,7 @@ export function buildFrontierBlock(
 /** @param frontier - Verified retained survey. @param cells - Already requested independent addresses.
  * @param maxBytes - Aggregate construction allowance, divided before the first emitted face.
  * @param signal - Stop before starting another retired construction.
+ * @param options - Validate finite emitted points for an independent extrema proof.
  * @returns Complete near blocks in request order, or no result if any member
  * exceeds its share. No partial owner or half-built block may be transferred. */
 export function fitFrontierBlocks(
@@ -59,6 +60,7 @@ export function fitFrontierBlocks(
   cells: readonly Cell[],
   maxBytes: number,
   signal: AbortSignal,
+  options?: { readonly measuredExtents: true },
 ) {
   if (!cells.length || !Number.isSafeInteger(maxBytes) || maxBytes < 4096 * cells.length)
     throw RangeError("Invalid signed page allowance");
@@ -66,7 +68,7 @@ export function fitFrontierBlocks(
     blocks: FrontierBlock[] = [];
   for (const cell of cells) {
     signal.throwIfAborted();
-    const block = writeFrontierBlock(frontier, cell, "near", share);
+    const block = writeFrontierBlock(frontier, cell, "near", share, options?.measuredExtents);
     if (!block) return;
     blocks.push(block);
   }
@@ -78,6 +80,7 @@ function writeFrontierBlock(
   cell: Cell,
   detail: "near" | "far",
   maxBytes?: number,
+  measuredExtents?: true,
 ): FrontierBlock | undefined {
   if (!cell.every((v) => Number.isSafeInteger(v) && Math.abs(v) < 2 ** 31))
     throw RangeError("Invalid continuation address");
@@ -103,7 +106,13 @@ function writeFrontierBlock(
   };
   const mesh = new SiteMesh(
       detail,
-      maxBytes === undefined ? undefined : { firstSurface: 0, maxBytes },
+      maxBytes === undefined
+        ? undefined
+        : {
+            firstSurface: 0,
+            maxBytes,
+            ...(measuredExtents && { finitePositions: measuredExtents }),
+          },
     ),
     s = new Stock(mesh, null, [0, 0, 0]),
     fronts = new Set<string>();
