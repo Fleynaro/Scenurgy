@@ -8,3 +8,7 @@ Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../A
 - Keep deterministic seed addressing independent of iteration order. No ambient randomness or global mutable state.
 - Bound tessellation and particle counts before allocation. Reject invalid inputs rather than silently clamping them.
 - Commit cohesive increments and publish each checkpoint immediately. Never claim unrun tests or visual inspections.
+
+## Composable parameter and builder documentation gate
+
+Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Expose independent low-level controls; whole-object styles are editable parameter presets, never opaque style enums. Document each builder's parameters in its own README (or link its canonical reference) and embed genuine generated screenshots. The shared gate applies even where historical recipes must remain unchanged.
