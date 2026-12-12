@@ -47,6 +47,8 @@ export interface Unit {
 /** @param p - Unscaled design targets.
  * @returns Continuous walking levels shared by every rigid and flexible span. */
 function steps(p: Platform) {
+  // A bonnet crown clears the tyre by 0.2 m. Leave the driver an
+  // unobstructed view 1.05 m above the floor (0.20 - 1.05 = -0.85).
   const base = Math.max(p.floorHeight, p.clearance + 0.12, p.hoodLength ? 2 * p.radius - 0.85 : 0);
   // The near-side wall needs an unbroken ligament over every wheel.
   // Even a tall tyre on a low-floor platform must leave a glazed band.
@@ -146,8 +148,20 @@ export function layout(p: Platform): readonly Unit[] {
     });
   }
   const curb = p.driveSide === "left" ? 1 : -1;
-  if (p.doorSide !== "driver") allocate(units, p, curb);
-  if (p.doorSide !== "curb") allocate(units, p, curb === 1 ? -1 : 1);
+  for (const side of [1, -1] as const) {
+    if (p.doorSide !== "both" && (p.doorSide === "curb") !== (side === curb)) continue;
+    allocate(units, p, side);
+    if (units.some((u) => u.doors.some((door) => door.side === side))) continue;
+    // A very short four-axle chassis can have no usable gap on the
+    // driver's side. Preserve the first entrance by adding just enough
+    // rear body stock for one module and jambs. Extending the last body
+    // leaves every axle, articulation and earlier entrance fixed.
+    const rear = units.at(-1);
+    if (!rear) throw Error("Missing passenger section");
+    const extra = p.doorWidth + 0.25;
+    units[units.length - 1] = { ...rear, back: rear.back - extra, length: rear.length + extra };
+    allocate(units, p, side);
+  }
   return units;
 }
 

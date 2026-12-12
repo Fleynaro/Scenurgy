@@ -39,6 +39,9 @@ it("keeps wheel arches, driving station, entries and consecutive decks disjoint"
     const p = sample(i),
       units = layout(p);
     expect(units.length).toBe(p.sections);
+    expect(new Set(units.flatMap((u) => u.doors.map((d) => d.side))).size).toBe(
+      p.doorSide === "both" ? 2 : 1,
+    );
     for (const [k, d] of units.entries()) {
       for (const [a, z] of d.axles.entries()) {
         const next = d.axles[a + 1];

@@ -72,7 +72,7 @@ export const platformGroups = {
     dual: flag("Paired rear tyres", true),
     axles: range("Lead axles", 2, 2, 4, 1, ""),
     frontOverhang: range("Steering axle setback", 2.68, 0.65, 3.8, 0.01, "m"),
-    rearOverhang: range("Rear overhang", 3.1, 0.65, 4, 0.05, "m"),
+    rearOverhang: range("Rear overhang", 3.1, 0.65, 4, 0.01, "m"),
     axleSpacing: range("Bogie pitch", 1.36, 0.85, 2.1, 0.01, "m"),
     wheelbase: range("Available axle spread", 100, 45, 100),
   },

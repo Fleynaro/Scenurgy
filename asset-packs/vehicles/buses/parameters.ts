@@ -1,3 +1,4 @@
+import { infoGroups, infoWhen } from "./information-controls";
 import { ContractFault, parseSymbol } from "@scenurgy/contracts";
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import { range, flag, choice, colour } from "./fields";
@@ -14,6 +15,7 @@ const groups = {
   ...platformGroups,
   ...endGroups,
   ...sideGroups,
+  ...infoGroups,
   ...interiorGroups,
   "Road equipment": {
     rimStyle: choice("Wheel centre", "vented", "dish", "spoke", "aero"),
@@ -73,6 +75,7 @@ const bonnet = [{ hoodLength: Array.from({ length: 52 }, (_, i) => (i + 1) / 20)
 const poles = [{ roofGear: ["collectors"] }];
 const conditions: Partial<Record<keyof BusParameters, GalleryField["visibleWhen"]>> = {
   ...sideWhen,
+  ...infoWhen,
   ...interiorWhen,
   ...endWhen,
   secondLength: articulated,
