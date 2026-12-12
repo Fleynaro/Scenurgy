@@ -54,14 +54,23 @@ Import `planTrain` and [buildConsist](consist.ts) from `@scenurgy/vehicles-pack/
 // input carries the common frame, token, budget, seed, pins and dependency reads.
 const op = registry.open("trains:Train", "trains:rollingStock", scope);
 const params = {
-  path: { kind: "path", vertices: [[3, 11], [3, -17], [10, -80]] },
-  groups: [{ cars: [
-    { kind: "shunter" },
-    { kind: "hopper", level: 2 },
-    { kind: "sleeper", reverse: true }
-  ] }],
+  path: {
+    kind: "path",
+    vertices: [
+      [3, 11],
+      [3, -17],
+      [10, -80],
+    ],
+  },
+  groups: [
+    {
+      cars: [{ kind: "shunter" }, { kind: "hopper", level: 2 }, { kind: "sleeper", reverse: true }],
+    },
+  ],
 } as const;
-for await (const outcome of buildConsist(op, { ...input, params }, control, car => car.index ? 1 : 0)) {
+for await (const outcome of buildConsist(op, { ...input, params }, control, (car) =>
+  car.index ? 1 : 0,
+)) {
   if (outcome.kind !== "Witness") break; // caller discards the incomplete proposal
   const { car, prepared, built } = outcome.value;
   // Stage this car's buffers and construction under the same parent frame.
@@ -71,3 +80,26 @@ for await (const outcome of buildConsist(op, { ...input, params }, control, car 
 The [registry fixture](../../../tests/integration/assets/train.test.ts) supplies a working host and requests levels 0, 2, 1 above. To rebuild just one resident member, prepare the same request with `member: 1`, then build the desired level from that receipt. The [builder](builder.ts) seals one occurrence at a time. This keeps the canonical recipe, construction and cancellation boundary per car, even on a kilometre-long train. Discard a partial chain if a subsequent witness fails. Reuse a single common root when joining the results. Individual part IDs start at `train.car0`. Changes to a neighbour can invalidate the preceding drawbar. Keep the complete plan alongside the member index.
 
 The [traction](../../../tests/unit/train-power.test.ts), [passenger](../../../tests/unit/train-passenger.test.ts) and [freight](../../../tests/unit/train-freight.test.ts) cases check physical details independently of the app. Sparse requests, ordered mixes such as a shunter moving a hopper and a reversed sleeper, and unfamiliar settings use the same stock dispatch. No route name or preset enters the solver. A repeated vertex, an impossible turn, an unknown role or an out-of-range member fails explicitly. The gallery and registry do not grant movement authority to the asset pack.
+
+## Model library
+
+Run `npm run dev` and open [Vehicles → Modular train](http://localhost:5173/models.html?model=vehicles%2Fmodular-train). Choose **Browse 48 presets**, make edits and press **Regenerate**. Automatic rebuilding starts disabled for this builder. **Inspect** reports the level distribution, semantic counts, merged draws, CPU geometry and reused cars. There are 285 design controls in the [schema](parameters.ts) plus three preview controls for seed, level and near range. Controls for absent stock are hidden. Change **Leading stock** or add a block member to expose another family's settings.
+
+[![All 48 review renders in the model library's row order](thumbnails.jpg)](thumbnails.jpg)
+
+[Presets](presets.ts) are ordinary editable assignments covering 29 stock types. The [gallery entry](gallery.ts) uses one 1,800 × 1,440 atlas in six columns. Each tile comes from the actual [Babylon viewer](../../../apps/client/gallery/rendering/index.ts) at 700 × 420, with seed 173 and the preset's detail range. Long examples show the lead section at closer range so a kilometre of train does not shrink into a line. Select the preset to inspect the complete formation. See [traction](power/review.jpg), [exterior](passenger/review-exterior.jpg), [cab and interior](passenger/review-levels.jpg) and [freight](freight/review.jpg) for additional angles and LOD comparisons.
+
+The three supplied photographs informed the electric locomotive, high-speed cab and urban tram. The module guides record their additional research. Compare [urban metro ends](https://www.mobility.siemens.com/global/en/portfolio/rolling-stock/metros.html), [Tokyo straddle-beam stock](https://www.hitachirail.com/products-and-solutions/rolling-stock/monorail-solutions/tokyo-monorail/), [JR Central's SCMaglev programme](https://global.jr-central.co.jp/en/company/ir/capital-investment/_pdf/key_measures_and_capital_investment_2026.pdf#page=6) and the [Union Pacific freight guide](https://www.up.com/content/dam/upcom/migration/uprr/customers/documents/ms-nativedocuments/pdf-tr-rail-car-infographic.pdf) for further examples of body and running gear proportions. These models use original geometry, lettering and colours. No manufacturer dimensions or operations are certified.
+
+### Long formations
+
+[The preview assembler](showroom.ts) keeps the first N cars at the requested level, reduces the next N by one and uses far thereafter. Per-car pins win. It reuses geometry for equivalent straight-track occurrences within this job only. Numbered surfaces, cargo variation, different joinery, curve yaw or a different finish must never silently copy the wrong detail. Each repeated car gets its own translated positions and remapped hit ranges. The renderer receives merged buffers. The current gallery SDK exposes no train instance stream.
+
+| Editable preset     | Near / mid / far | Reused | Material batches | Triangles | CPU streams |
+| ------------------- | ---------------- | -----: | ---------------: | --------: | ----------: |
+| Continental freight | 2 / 2 / 60       |     57 |               21 |    94,440 |    5.34 MiB |
+| Desert pipeline     | 2 / 2 / 34       |     33 |               20 |    74,034 |    4.27 MiB |
+
+The first case includes two locomotives and 62 wagons, with 512 rail contacts and 1,336 collision proxies. Counts come from the [48-case worker input test](../../../tests/integration/assets/train-gallery.test.ts). It hashes actual position streams, checks the long train's material count, addresses every member through its triangle ranges and transfers the buffers to a fresh owner. The initial Node 24.24 measurement used one process with Vite module loading, collection before each build and all 48 cases. The largest resident set was 283,952 KiB. The first 64-car build took 4.0 s in that run. CPU stream size excludes temporary arrays, range labels, scene resources and the GPU. The batches measure submitted meshes, not hardware draw events. No phone frame-rate data was collected. Very long all-near designs can exhaust the preview lease. Reduce **Cars at selected detail** or stream individual cars.
+
+Run `npx vitest run tests/integration/assets/train-gallery.test.ts` from the repository root. For a real UI pass run `npm run build` then `npx playwright test tests/browser/train.spec.ts`. The [browser case](../../../tests/browser/train.spec.ts) checks atlas loading, role visibility, switching detail and opening the 64-unit preview in the inspector.
