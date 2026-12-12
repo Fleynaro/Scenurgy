@@ -1,6 +1,32 @@
 import type { CameraView } from "../rendering";
 import type { Playback } from "./playback";
 
+/** @param duration - Admitted score duration in seconds.
+ * @param events - Exact marker times, in any declaration order.
+ * @returns Two endpoints and eighteen interior samples. Each interior
+ * cell may snap to its closest cue. Half-open cells prevent two labels
+ * from repeating a time, even at ties. Reserve the end cells so neither
+ * first pose nor final recovery can be lost to a nearby event. */
+export function storyboardTimes(
+  duration: number,
+  events: readonly { time: number }[] = [],
+): number[] {
+  const last = 19;
+  const times = Array.from({ length: last + 1 }, (_, i) => duration * (i / last));
+  const errors = new Map<number, number>();
+  for (const { time } of events) {
+    const slot = Math.round((last * time) / duration);
+    if (slot <= 0 || slot >= last) continue;
+    const offset = Math.abs(time - duration * (slot / last));
+    const best = errors.get(slot) ?? Infinity;
+    if (offset < best || (offset === best && time < (times[slot] ?? Infinity))) {
+      times[slot] = time;
+      errors.set(slot, offset);
+    }
+  }
+  return times;
+}
+
 /** @param player - A paused, isolated projection.
  * @param angle - Optional canonical camera to use for every sample.
  * @param progress - Report completed frames; request cancellation between samples.
@@ -11,7 +37,7 @@ export async function storyboard(
   angle?: CameraView,
   progress?: (count: number) => boolean,
 ) {
-  const { duration } = player.draft.request;
+  const { duration, events } = player.draft.request;
   const previous = player.frame.time;
   const sheet = document.createElement("canvas");
   const ctx = sheet.getContext("2d", { alpha: false });
@@ -19,8 +45,7 @@ export async function storyboard(
   let width = 0,
     height = 0;
   try {
-    for (let i = 0; i < 20; i++) {
-      const time = duration * (i / 19);
+    for (const [i, time] of storyboardTimes(duration, events).entries()) {
       const source = await player.draw(time, i === 0 ? angle : undefined);
       if (i === 0) {
         const scale = Math.min(1, 520 / source.width, 400 / source.height);

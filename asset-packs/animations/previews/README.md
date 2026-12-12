@@ -37,3 +37,5 @@ The [catalog tests](../../../tests/integration/motion-catalog.test.ts) inspect t
 |         404 | wave          | Elbow and wrist recovery after the last beat   |
 
 The updated take uses the local pivot on the rim and a fitted curved grip. The two greetings load the feet, turn the trunk and allow the unoccupied arm to trail. The partner's hand stays on the same stage plane throughout the contact interval. The [skin and contact regressions](../../../tests/integration/motion-catalog.test.ts) quantify these changes. Front, back, left, right, perspective and a mug portrait were inspected during recapture. The film uses the default camera except for the mug portrait.
+
+[New captures](../../../apps/client/gallery/motion/storyboard.ts) reserve the two endpoints. Interior cells snap to the nearest marker in that cell so a brief flash or contact is visible at the correct time. Earlier captures use uniform intervals. Read the printed timestamps when comparing sheets. Sampling the exported request at the original times reproduces the earlier timing.
