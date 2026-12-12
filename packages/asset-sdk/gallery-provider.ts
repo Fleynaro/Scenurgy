@@ -1,7 +1,7 @@
 import { canonicalHash, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import type { PackPin } from "@scenurgy/contracts";
 import type { GalleryDetail, GalleryMesh, GalleryModel } from "./gallery";
-import type { AssetBounds, SurfaceSlot } from "./construction";
+import type { AssetBounds, AssetConstruction, SurfaceSlot } from "./construction";
 import type { GeometryBatch, SurfaceRange } from "./geometry";
 import type { InstalledProvider } from "./link";
 import type { ProviderData } from "./provider";
@@ -82,6 +82,7 @@ function commonPart(
  * @param scope - Job bounds in local metres. Small standalone previews fit the default workshop.
  * @param capacity - Explicit opt-in for multipart models. Both profiles stay within
  * the SDK validation ceiling. Editor values cannot select their own lease.
+ * @param onConstruction - Optional same-job observer of the checked part hierarchy, never serialized.
  * @returns Validated buffers and measured construction metadata with stable part identities.
  */
 export async function buildGalleryProvider(
@@ -93,6 +94,7 @@ export async function buildGalleryProvider(
   finishes: Readonly<Record<string, GalleryFinish>>,
   scope: AssetBounds = { min: [-16, -16, -16], max: [16, 16, 16] },
   capacity: "standard" | "assembly" = "standard",
+  onConstruction?: (construction: AssetConstruction) => void,
 ): Promise<GalleryModel> {
   const digest = await canonicalHash(manifest);
   const provider = link({ namespace: manifest.namespace, version: manifest.version, digest });
@@ -135,6 +137,7 @@ export async function buildGalleryProvider(
     maxTriangles: budget.triangles,
   });
   const construction = prepared.value.construction;
+  onConstruction?.(construction);
   const slots = new Map(construction.slots.map((slot) => [slot.id, slot]));
   let parents: ReadonlyMap<string, string | undefined> | undefined;
 

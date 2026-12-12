@@ -2,15 +2,19 @@ import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
-import { checkedValues, discover, measure } from "./catalog";
+import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
+import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
 import { columns, rows, frames } from "./jobs";
 import { createThumbnail } from "./rendering/thumbnail";
 
 // A trusted module beside a pack opts it into preview. The player and World registries
 // never import this glob or receive gallery presets.
-const installed = discover(
-  import.meta.glob<{ default: readonly GalleryBuilder[] }>("../../../asset-packs/*/gallery.ts"),
+const installed = discoverWardrobe(
+  discover(
+    import.meta.glob<{ default: readonly GalleryBuilder[] }>("../../../asset-packs/*/gallery.ts"),
+  ),
+  import.meta.glob<WardrobeModule>("../../../asset-packs/*/wearables.ts"),
 );
 const telemetry = new Telemetry("scenurgy.gallery.worker", false);
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -70,18 +74,12 @@ async function run(task: Task): Promise<void> {
       }
       return;
     }
-    const { builders, catalog } = await installed;
+    const registry = await installed;
     if (task.kind === "catalog") {
-      send({ kind: "catalog", catalog });
+      send({ kind: "catalog", catalog: registry.catalog });
       return;
     }
-    const item = builders.get(task.key);
-    if (!item) throw Error("Builder not installed.");
-    const values = checkedValues(
-      item,
-      task.kind === "build" ? task.values : item.presets[0]?.values,
-    );
-    const model = await item.build(values);
+    const model = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);
     const summary = measure(model);
     if (task.kind === "build") {
       const buffers = rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024);

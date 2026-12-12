@@ -1,11 +1,6 @@
 import type { TraceCarrier } from "@scenurgy/telemetry";
-import type {
-  AssetRig,
-  MotionRequest,
-  MotionFrame,
-  GalleryModel,
-  GalleryValues,
-} from "@scenurgy/asset-sdk";
+import type { AssetRig, MotionRequest, MotionFrame, GalleryModel } from "@scenurgy/asset-sdk";
+import type { Look } from "./wardrobe";
 import type { Catalog, Summary } from "./catalog";
 
 /** One worker owns the callable pack catalog. UI jobs contain only keys and primitive values. */
@@ -19,7 +14,7 @@ export type Request =
       count: number;
     }
   | { kind: "catalog" }
-  | { kind: "build"; key: string; values: GalleryValues }
+  | ({ kind: "build" } & Look)
   | { kind: "cover" | "spin"; key: string };
 export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =

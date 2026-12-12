@@ -1,0 +1,11 @@
+{
+  "name": "@scenurgy/wardrobe-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./wearables.ts",
+    "./wearables": "./wearables.ts"
+  },
+  "dependencies": { "@scenurgy/asset-sdk": "0.1.0" }
+}

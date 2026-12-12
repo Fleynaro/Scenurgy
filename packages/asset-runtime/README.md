@@ -29,3 +29,7 @@ The [motion adapter](motion.ts) offers replay, timing and scheduling operations.
 One MotionBatch belongs to one visible set. The host supplies absolute seconds, camera-derived LOD and measured display pressure in [0,1]. Background poses target 60, 30 or 15 Hz, down to half that rate under pressure. Interactive poses, new bindings, live landmarks and any score with grip, gait, reach or hard windows require a fresh result. Mark other time-sensitive actors critical. An abort between actors discards the unpublished batch. No batching decision changes simulation or action outcomes. Run `npx vitest run motion-runtime` for cancellation, replacement, reverse seek, live anchors, replay and pressure tests.
 
 Use `cueOnContact(provider, response, markerId, targetId, current, previous)` to turn the first observed touch into a named time in another score on the same clock. Pass chronological exact samples from the host tick. An unreachable target, sustained hold or backwards seek produces no trigger. Tracks can refer to the new marker with `sync`. The supplied response is validated when the missing marker is added. Retain the resolved score for scrubbing. Short contacts between samples require finer host ticks.
+
+## Equipment
+
+[Outfit materialisation](equipment/README.md) fits independent SDK wearables to the checked current body and LOD. It returns worker-owned draws sharing one skeleton, not an inventory mutation.

@@ -12,6 +12,10 @@ The [generation manifest](manifest.ts) preserves [1.0.0 recipes](retained/README
 
 Open `/models.html?model=characters%2Fhuman`. The [gallery](gallery.ts) provides fifteen editable figures. Use **Group** to narrow the controls. Inactive controls disappear while the draft retains their values. Removing scalp hair leaves the hair colour picker available whenever a beard still needs it. Select **Regenerate** to apply a draft. **Animate** offers live playback, face framing, saved expression mixes and independently adjustable channels. A pose is local to that preview. The normal settings file stores appearance and LOD only. No external model, photograph, texture download or service is required.
 
+## Independent equipment
+
+The optional [fitting-body adapter](equipment/README.md) builds neutral anatomy for either live card, with measured coverage, original skin and facial morphs, species appendages and stable rig sockets. The standard standalone builders continue to honor their existing baked clothing. Third-party equipment consumes the SDK body contract, not this pack’s private anatomy code.
+
 ## Mix a character in 1.3
 
 Open [Alien & fantasy species](species/README.md) at `/models.html?model=characters%2Fspecies`. **Browse 36 presets** shows [30 profiles, five hybrids and the human starting point](species/portraits.jpg). The fifteen original human examples remain on their own card.

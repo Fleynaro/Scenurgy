@@ -1,3 +1,4 @@
+import { equipmentDefaults, equipmentOmitFields } from "./equipment/controls";
 import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
 import { finish } from "./human/materials";
@@ -89,6 +90,13 @@ const editorFields: readonly GalleryField[] = [
 export default [
   {
     id: "human",
+    equipmentOmitFields,
+    equipmentDefaults,
+    /** @param values - Character draft. @returns A lazily built neutral body
+     * for independent equipment, without changing standalone presets. */
+    async equipmentBody(values) {
+      return (await import("./equipment")).buildEquipmentBody("human", values);
+    },
     rigged: true,
     // A 1.0 gallery file includes the editor's LOD alongside the retained
     // provider controls. Preserve every choice, including inactive colours.

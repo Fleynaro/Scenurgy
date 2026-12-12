@@ -79,3 +79,40 @@ export type {
 export { rigBuffers } from "./check-rig";
 export type { EnvironmentField, EnvironmentProjection, EnvironmentProvider } from "./environment";
 export type * from "./motion";
+
+export {
+  canonicalWearableSlots,
+  planWearableComposition,
+  wearableLayers,
+  wearableConflict,
+} from "./wearable";
+export type {
+  BodyMorphChannel,
+  BodyRegionId,
+  CharacterAppearanceTarget,
+  CharacterMorphologyProfile,
+  EquippedWearable,
+  OutfitRecipe,
+  WearableCompositionPlan,
+  WearableDefinition,
+  WearableDiagnostic,
+  WearableFitProfile,
+  WearableLayer,
+  WearableRigProfile,
+  WearableSlotDefinition,
+  WearableSlotId,
+} from "./wearable";
+export { defineWearable } from "./equipment/contract";
+export type {
+  EquipmentAnchor,
+  EquipmentBody,
+  OutfitItem,
+  OutfitPreset,
+  WearableFitContext,
+  WearableBuilder,
+  WearableProvider,
+} from "./equipment/contract";
+export { fittedShell, rigidSkin, outwardTriangle } from "./equipment/fit";
+export { checkedGalleryValues } from "./gallery-values";
+export { WearableMesh, wearableBounds, wearableColor } from "./wearable-mesh";
+export type { WearableFinish, WearableRing, WearablePoint } from "./wearable-mesh";

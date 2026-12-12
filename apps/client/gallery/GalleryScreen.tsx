@@ -146,6 +146,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
           motion={query.get("motion") === "1"}
           session={visit.session}
           item={entry}
+          catalog={visit.catalog}
           favorite={stars.has(entry.key)}
           star={() => {
             toggle(entry.key);

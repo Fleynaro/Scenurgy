@@ -14,3 +14,4 @@ export {
   type MotionActor,
   type MotionCheckpoint,
 } from "./motion";
+export { composeOutfit } from "./equipment/compose";
