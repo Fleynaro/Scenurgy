@@ -118,6 +118,8 @@ export const interiorWhen = {
 export const interiorTypes = [
   "PassengerDeck",
   "DeckFloor",
+  "Aisle",
+  "StandingArea",
   "AisleMarking",
   "WheelBox",
   "WheelBoxPanel",
