@@ -176,6 +176,7 @@ function blend(a: number, b: number, t: number): number {
 export function headPaints(p: Human): Record<string, GalleryFinish> {
   return {
     hair: { rgb: p.hairColor, roughness: 0.61 },
+    stubble: { rgb: blend(p.skinColor, p.hairColor, 0.42), roughness: 0.69 },
     brows: { rgb: p.browColor, roughness: 0.71 },
     eyelashes: { rgb: blend(p.browColor, 0x130c0b, 0.65), roughness: 0.68 },
     sclera: { rgb: 0xe9e4de, roughness: 0.31 },

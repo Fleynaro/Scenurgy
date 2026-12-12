@@ -1,8 +1,10 @@
 import type { Draft } from "../mesh";
 import type { Human } from "../parameters";
+import { facialHair } from "./beard";
 import { eye } from "./eyes";
 import { ear, nostril } from "./features";
 import { Face } from "./frame";
+import { hairstyle } from "./hair";
 import { mouth } from "./mouth";
 import { skull } from "./shell";
 
@@ -21,4 +23,6 @@ export function head(d: Draft, p: Human): void {
     eye(d, f, side);
   }
   mouth(d, f);
+  hairstyle(d, f);
+  facialHair(d, f);
 }

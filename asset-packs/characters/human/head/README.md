@@ -92,3 +92,42 @@ and perspective at each level. Scrub left and right blinks separately and
 together, then try a smile at half jaw opening. Initial isolated Babylon
 checks covered those views, blink and smile. They do not certify combined
 poses, optical recognition or mobile timing.
+
+## Scalp and facial hair
+
+[Hair geometry](hair.ts) shares the skull's surface function and the head joint.
+A bald choice emits no scalp hair. Other choices start at a periodic curve
+with a central peak, recessed temples, ear clearance and a lower nape.
+`buzz` uses this layer alone. `crop`, `swept` and `curly` add tightly
+sampled raised locks. `bun` and `ponytail` add a separately addressed knot
+or hanging taper behind the head. `long` and `bob` use two continuous
+surfaces running from the part to the tips with inner returns and separate
+temple locks. The far level omits raised scalp ribbons. The two sides, knot
+or tail and main scalp retain their semantic identities. Variable strand
+shading comes from analytic periodic functions. Regeneration consumes no
+global random state.
+
+hairLength extends the free ends or changes loft on a close cut. hairVolume
+sets the fullness of each style except the buzz cut. hairWave controls the
+lateral oscillation of the strands. hairPart shifts a loose part or sweep.
+Inactive options stay in the recipe for the next style. Hair is opaque
+sculpted geometry. Long ends follow the head rigidly and can intersect
+clothing or shoulders in motion. No strand dynamics or transparency model
+is implied.
+
+[Facial hair](beard.ts) shares the upper lip and jaw deformation masks.
+`none` excludes both slots. A moustache occupies the upper lip only.
+`goatee` narrows the jaw layer, `full` extends toward the sideburns and
+`stubble` uses lower relief and a swatch blended with skin. beardLength
+controls growth on the longer styles. Scalp hair and longer facial hair
+use the same dye. All three slots use the keratin substrate.
+
+A held-out narrow adult with a broad jaw, wide-set eyes, ponytail and goatee
+keeps the knot and moustache at every level. An independent long-haired
+adult with a shifted part keeps both curtain surfaces. Both were inspected
+in the Babylon viewer from four sides and perspective at each level. Pure
+head builds for 100 deterministic shape samples checked all 52 active
+channels, finite positions and offsets, triangle winding, surface coverage
+and lower geometry cost across the sampled levels. This is component
+evidence. Production-level checks and material budgets are owned by the
+[human provider](../README.md).
