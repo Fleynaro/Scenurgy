@@ -70,3 +70,7 @@ The inspector rejects a missing, nonfinite or wrong-length chart and strengths
 outside [0, 1]. Omit the field for a plain material. Providers can remove the
 entire effect at lower detail. The worker transfers an opted-in chart once.
 See [the gallery shader](../../apps/client/gallery/rendering/microstructure.ts).
+
+## Time-seekable environment projections
+
+The [environment contract](environment.ts) separates an admitted, immutable presentation profile from a pure timed observation. The [atmosphere workspace](../../asset-packs/atmosphere/README.md) exposes the trusted daylight provider. Its samples may light a view without assigning actual weather in the World or participating in physical placement. A projection has no geometry job token or authority to create entities; physical objects continue to use the validated construction path above.

@@ -72,3 +72,4 @@ export type {
   VertexMorph,
 } from "./rig";
 export { rigBuffers } from "./check-rig";
+export type { EnvironmentField, EnvironmentProvider } from "./environment";

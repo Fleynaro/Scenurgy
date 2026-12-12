@@ -27,3 +27,5 @@ The [installation](../packages/generation/planning/installation.ts) is built fro
 The [Buildings pack](buildings/README.md) groups architectural builders. [Houses](buildings/houses/README.md) owns the private house parameter schema and construction geometry, including independent style weights.
 
 The [Characters pack](characters/README.md) owns a continuous adult body and face schema with independent clothing choices. Motion and facial controls apply to a live preview instance.
+
+The [Atmosphere pack](atmosphere/README.md) supplies a read-only, time-seekable observer field. Unlike a physical builder it cannot manufacture a weather observation, contact surface or placement fact.
