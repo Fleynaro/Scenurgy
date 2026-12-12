@@ -235,3 +235,13 @@ outlets, four different signed pages and both optional members. A single
 named span joins the two sides. The audit cuts the two rims, both dry
 bearings and the wet hop separately. This measures station connectivity,
 not a new authorization, exterior branch, native walk or player deployment.
+
+[Long Ferry](site-long-ferry.test.ts) uses the same older installation on an
+independent [36×36 survey](ferry-fixture.ts) at 9.25 m pitch (seed 81793051).
+One worker assignment and cold read with reversed registration give nine
+premises on distinct signed pages in three disjoint districts. The [independent
+station check](ferry-measure.ts) reaches every frontage from both local
+entrances, crossing banks only by the designated complete span. Cutting each
+rim, the unzoned gap between the two western districts or the deck loses
+different destinations. This is observed connectivity, not a hard service
+operator, native walkthrough or player deployment.
