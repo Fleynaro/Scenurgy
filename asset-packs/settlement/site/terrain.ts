@@ -4,6 +4,7 @@ import { protectContacts, contactAnchors, type PreparedExtents } from "./anchors
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { roadRise } from "./road-profile";
 import type { Cell, SiteLayer, SiteRequest, SiteTile } from "./model";
+import { guideChannel, type ChannelGuide } from "./channel-guides";
 import { crossingScopes } from "./reaches";
 import { address, cell, directions, noise, itemKey } from "./lattice";
 
@@ -408,6 +409,7 @@ export function makeTerrain(
         crossing: !!river.crossing,
         lane: seed ^ Math.imul(k + 1, 0x9751),
       });
+    const independent: ChannelGuide[] = [];
     for (const { allowedCells, crossing, lane } of guides) {
       const scope = new Set(allowedCells);
       budget.spend(scope.size);
@@ -426,12 +428,15 @@ export function makeTerrain(
         );
       });
       if (!candidates.length) return;
-      if (!anchors.some((i) => scope.has(i))) {
+      if (guides.length > 1) independent.push({ scope, candidates, lane });
+      else if (!anchors.some((i) => scope.has(i))) {
         const pick = candidates[Math.floor(noise(lane) * candidates.length)];
         if (pick === undefined) return;
         anchors.push(pick);
       }
     }
+    if (independent.length && !guideChannel(size, dry, streams, anchors, independent, budget))
+      return;
     const path = channel(size, seed, k, r.rivers, dry, streams, anchors, budget, relief);
     if (!path) return;
     path.forEach((i) => {

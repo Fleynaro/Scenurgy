@@ -416,3 +416,55 @@ it("does not allocate the same dry landing twice even when the wet channels diff
   });
   expect(shifted.crossings?.[1]?.start).toEqual([13, 10]);
 });
+
+it.each([
+  [4061537186, false],
+  [2603423475, true],
+] as const)(
+  "keeps a broad through-hint in the only water component of both reaches (seed %s)",
+  (seed, flip) => {
+    const size = 31;
+    const xy = (x: number, z: number): Cell => (flip ? [z, x] : [x, z]);
+    const at = (x: number, z: number) => {
+      const [u, v] = xy(x, z);
+      return v * size + u;
+    };
+    const samples: SiteSample[] = [];
+    const through: number[] = [];
+    for (let t = 0; t < size; t++) {
+      for (const x of [13, 15]) samples.push({ at: xy(x, t), layer: "water", value: 0 });
+      if (t >= 8 && t < 20) for (let x = 10; x < 20; x++) through.push(at(x, t));
+    }
+    through.sort((a, b) => a - b);
+    const { base } = basin();
+    const demand: SiteRequest = {
+      ...base,
+      size,
+      seed,
+      samples,
+      features: [{ id: course, kind: "river", allowedCells: through }],
+      crossings: [6, 22].map((z, k) => ({
+        id: "lane" + String(k),
+        river: course,
+        allowedCells: [13, 14, 15].map((x) => at(x, z)),
+      })),
+    };
+    const result = solveSite(demand);
+    if (result.kind !== "Witness") throw Error(canonicalJson(result));
+    expect(verifySite(demand, result.plan)).toBe(true);
+    expect(result.plan.rivers).toEqual([Array.from({ length: size }, (_, t) => xy(14, t))]);
+    const spans = observeRiverSpans(demand, result.plan);
+    expect([...(spans?.values() ?? [])].map((s) => s.channel)).toEqual([xy(14, 6), xy(14, 22)]);
+    expect(solveSite(demand, { maxWork: size * size * 2 })).toMatchObject({
+      kind: "Unresolved",
+      reason: "BudgetExceeded",
+    });
+    // Both three-station apertures survive, as does most of the through-mask.
+    // One dry station splits their only possible stream. No extra river may appear.
+    const cut: SiteSample = { at: xy(14, 15), layer: "water", value: 0 };
+    expect(solveSite({ ...demand, samples: [...samples, cut] })).toMatchObject({
+      kind: "Unresolved",
+      reason: "SearchExhausted",
+    });
+  },
+);

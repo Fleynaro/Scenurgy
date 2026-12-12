@@ -266,3 +266,12 @@ banks, disjointness and each entrance pair. Retained surveys lock previous
 choices. This is a cell contract, not an assertion that arbitrary meshes support
 a vehicle: [physical controls](../../../tests/integration/settlement/site-reaches.test.ts)
 separately follow actual collision and optical surfaces from four building aprons.
+
+When several hints address **one river**, [channel guidance](channel-guides.ts)
+intersects admissible *water components*, not polygon masks. For example, two
+narrow bridge windows may be separated by many stations while a broad through-zone
+covers both their channel and unreachable water behind a dry bank. A bounded flood
+fill over hard dry paint and previously routed rivers filters out the disconnected
+choices. The seeded trial still selects the actual course. Contact with one legal
+component does not establish a non-repeating route or a supported crossing.
+Historical single-guide rivers keep their original sampling and work charges.
