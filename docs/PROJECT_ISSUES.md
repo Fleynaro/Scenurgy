@@ -864,6 +864,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**2026-12-12 ? Feedback from the prospective World ? IN_PROGRESS.** [Common alternative search](../packages/generation/planning/resolution.ts) consumes a negative independent check of the joined candidate state and can choose another provider or logical branch. The [public coordinator tests](../tests/integration/generation/generation-coordinator.test.ts) distinguish exact rejection, exhausted work and stale evidence. The writer prepares the winner once and fences publication separately. The shared cross-domain installation and release witnesses remain open.
+
 **2026-12-12 ? Sequential live revisions ? IN_PROGRESS.** The [Composer amendment path](../apps/client/player/README.md#adding-to-an-open-survey) can renew a review after verifying the committed replacement view of the same journal. An existing entrance or a newly committed one can anchor the next connection. [Integration](../tests/integration/generation/site-amendment.test.ts) and [Chromium](../tests/browser/site-amendment.spec.ts) cover fresh approval, unchanged prior batches, the same save slot, and a read-only fork with both connections. Survey-boundary and shared cross-domain generation gates remain open.
 
 **2026-12-12 · Integration checks · IN_PROGRESS.** [Evidence by revision](STAGE_1_IMPLEMENTATION_STATUS.md#combined-local-checks) includes 1,512 passing tests on `820939e`, restored full lint on `a224f07`, strict builds and IndexedDB replay. The remaining common-installation and release evidence below still applies.

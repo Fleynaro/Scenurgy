@@ -177,7 +177,18 @@ export function resolveAlternatives<
                       reason: checked.reason,
                     }),
               });
-              return checked;
+              if (checked.kind === "Unresolved" || !context.checkCandidate) return checked;
+              // The writer independently verifies the reduced post-state against this
+              // trial's evidence. Retiring the evidence on failure prevents any later
+              // verification or diagnostic from treating it as the winning branch.
+              witnesses.set(attempt, checked.value);
+              let accepted = false;
+              try {
+                accepted = await context.checkCandidate(checked.value.proposal);
+                return accepted ? checked : { kind: "Unresolved", reason: "RejectedAssignment" };
+              } finally {
+                if (!accepted) witnesses.delete(attempt);
+              }
             },
             ports.traversal,
           );

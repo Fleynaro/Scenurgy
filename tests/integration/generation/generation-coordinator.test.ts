@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { Catalog, canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { GenerationDraft } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
+import { resolveAlternatives } from "@scenurgy/generation/planning";
 import type {
   GenerationAttemptContext,
   GenerationDecision,
@@ -104,6 +105,93 @@ function delta(context: GenerationAttemptContext): Proposal {
     events: [{ kind: "Entity.Genesis", entity: { id: owner, types: ["fixture:Object"] } }],
   };
 }
+
+it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
+  "uses only a writer-verified winner after rejecting an exact trial (%s)",
+  async (scenario) => {
+    const { protocol, grant, journal, draft } = await fixture();
+    const near = id("fixture:first-candidate"),
+      far = id("fixture:second-candidate");
+    const candidates = [near, far].map((owner, cost) => ({
+      role: "target",
+      provider: owner,
+      type: "fixture:Object",
+      cost,
+    }));
+    const domains =
+      scenario === "closures"
+        ? candidates.map((row) => ({ domains: [[row]] }))
+        : [{ domains: [scenario === "pinned" ? candidates.slice(0, 1) : candidates] }];
+    const tested: [string, number][] = [];
+    const selected: string[] = [];
+    const execution = resolveAlternatives({
+      specialist: "fixture:geometry",
+      maxTrials: scenario === "budget" ? 1 : 3,
+      grant: () => grant,
+      expand: () => ({ branches: domains }),
+      begin: () => Promise.resolve({ kind: "Witness", value: undefined }),
+      evaluate(_context, _branch, rows) {
+        const row = rows[0];
+        if (!row) throw Error("Expected an authorized target");
+        const owner = id(row.provider);
+        const proposal: Proposal = {
+          bindings: { target: owner },
+          events: [{ kind: "Entity.Genesis", entity: { id: owner, types: [row.type] } }],
+        };
+        return Promise.resolve({ kind: "Witness", value: { proposal, owner } });
+      },
+      async verify({ before, after, head }, { snapshot }, { owner }) {
+        expect(before).toBe(snapshot.view);
+        expect(journal.read()).toBe(before);
+        expect(before.entity(owner)).toBeUndefined();
+        expect(after.entity(owner)?.types).toContain("fixture:Object");
+        tested.push([owner, head.writerEpoch]);
+        if (scenario === "rotated" && tested.length === 1) {
+          await Promise.resolve();
+          journal.acquireWriter();
+        }
+        return owner === far;
+      },
+      committed(_outcome, _context, proof) {
+        selected.push(proof.owner);
+      },
+    });
+    const result = await new GenerationCoordinator(protocol, journal, execution).handle(
+      draft,
+      new AbortController().signal,
+    );
+    expect(journal.read().entity(near)).toBeUndefined();
+    if (scenario === "pinned" || scenario === "budget") {
+      expect(result).toEqual({
+        kind: "Unresolved",
+        reason: scenario === "pinned" ? "RejectedAssignment" : "BudgetExceeded",
+      });
+      expect(tested).toEqual([[near, 1]]);
+      expect(selected).toEqual([]);
+      expect(journal.head().revision).toBe(0);
+      expect(journal.batches(undefined, 4)).toEqual([]);
+      expect(journal.commandReceipts(undefined, 4)).toEqual([]);
+      return;
+    }
+    expect(tested).toEqual(
+      scenario === "rotated"
+        ? [
+            [near, 1],
+            [near, 2],
+            [far, 2],
+          ]
+        : [
+            [near, 1],
+            [far, 1],
+          ],
+    );
+    expect(selected).toEqual([far]);
+    expect(result).toMatchObject({ kind: "Committed", outcome: { bindings: { target: far } } });
+    expect(journal.batches(undefined, 4)).toHaveLength(1);
+    expect(journal.commandReceipts(undefined, 4)).toHaveLength(1);
+    expect(journal.read().entity(far)?.types).toContain("fixture:Object");
+  },
+);
 
 it.each([false, true])(
   "revalidates an implicit attempt and preserves an explicit revision (%s)",

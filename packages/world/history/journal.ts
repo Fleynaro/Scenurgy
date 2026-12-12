@@ -593,8 +593,11 @@ export class WorldJournal {
       intent:attempt.intent,observationEpoch:attempt.observationEpoch,proposal:snapshot});
     this.active(attempt);
     const candidate=Object.freeze({head:attempt.head,hash,proposal:snapshot,before,after,resultingCatalog});
-    if(!await verify(candidate))throw new WorldFault("InvalidProposal","Independent verifier rejected candidate");
+    const verified=await verify(candidate);
+    // An observation or writer may change during the verifier. A stale result
+    // carries no information about the newer base, even when it was negative.
     this.active(attempt);
+    if(!verified)throw new WorldFault("InvalidProposal","Independent verifier rejected candidate");
     const handle=Object.freeze({fingerprint:hash});
     this.prepared.set(handle,{attempt,candidate});
     return handle;

@@ -8,6 +8,7 @@ import type {
   CommandOutcome,
   GenerationTicket,
   MutationGrant,
+  Prepared,
   Proposal,
   ProtocolResult,
   WorldHead,
@@ -44,6 +45,11 @@ export interface GenerationAttemptContext {
   readonly snapshot: GenerationSnapshot;
   /** Cancelled when the consumer releases this execution. */
   readonly signal: AbortSignal;
+  /** Run the exact writer preparation during a bounded trial, before choosing a winner.
+   * @param proposal - Branch-local delta whose evidence is available to this execution's verifier.
+   * @returns False for a normal independent rejection. Invalid data, stale assumptions and
+   * cancellation retain their original faults. A successful check never publishes. */
+  readonly checkCandidate?: (proposal: Proposal) => Promise<boolean>;
   /**
    * @param phase - Bounded planning or verification phase.
    * @returns An observation under the current generation trace, when enabled.
@@ -308,6 +314,37 @@ export class GenerationCoordinator {
       signal.throwIfAborted();
       const specialist = this.execution.specialist ?? "generation";
       trace?.({ specialist, phase: "specialist", outcome: "started" });
+      let checked: { readonly proposal: Proposal; readonly handle: Prepared } | undefined;
+      /** @param proposal - Delta for this exact attempt.
+       * @param continueOnRejection - Whether the caller has budgeted alternative trials.
+       * @returns Whether the journal prepared this detached delta for later publication. */
+      const prepare = async (proposal: Proposal, continueOnRejection: boolean) => {
+        let verified: boolean | undefined;
+        try {
+          const handle = await this.journal.prepare(attempt, proposal, async (candidate) => {
+            verified = await this.execution.verify(candidate, context);
+            trace?.({
+              specialist,
+              phase: "verification",
+              outcome: verified ? "verified" : "rejected",
+            });
+            return verified;
+          });
+          checked = { proposal, handle };
+          return true;
+        } catch (error) {
+          // A malformed proposal or verifier exception is an execution fault.
+          // Only the explicit negative result can rule out one validly formed trial.
+          if (
+            continueOnRejection &&
+            verified === false &&
+            error instanceof WorldFault &&
+            error.code === "InvalidProposal"
+          )
+            return false;
+          throw error;
+        }
+      };
       const context: GenerationAttemptContext = {
         ...(trace && { trace }),
         delivery,
@@ -315,6 +352,7 @@ export class GenerationCoordinator {
         attempt,
         snapshot,
         signal,
+        checkCandidate: (proposal) => prepare(proposal, true),
         ...(span === undefined
           ? {}
           : { observe: (phase: string) => childObservation(span, phase) }),
@@ -325,13 +363,12 @@ export class GenerationCoordinator {
         requireSameBase(attempt.head, this.journal.head());
         return plan;
       }
-      const checked = await this.journal.prepare(attempt, plan.proposal, async (candidate) => {
-        const verified = await this.execution.verify(candidate, context);
-        trace?.({ specialist, phase: "verification", outcome: verified ? "verified" : "rejected" });
-        return verified;
-      });
+      // An alternative search already verified the winning frozen journal delta.
+      // A direct execution still goes through the same verifier here.
+      if (checked?.proposal !== plan.proposal) await prepare(plan.proposal, false);
       signal.throwIfAborted();
-      const outcome = this.journal.commit(checked, review?.head);
+      if (!checked) throw Error("Missing prepared generation proposal");
+      const outcome = this.journal.commit(checked.handle, review?.head);
       try {
         const reported = this.execution.committed?.(outcome, context);
         if (reported)
