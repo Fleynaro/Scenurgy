@@ -31,7 +31,9 @@ function backing(
   const t = p.wallThickness;
   const center: V = [(hi + lo) / 2, (top + bottom) / 2, -t / 2];
   const size: V = [hi - lo, top - bottom, t];
-  if (wall.modular) {
+  if (wall.skin) {
+    wall.sheet(edge.parent, edge.id, "ExteriorWall", "wall", [center[0], center[1], 0], size);
+  } else if (wall.modular) {
     d.box(edge.id, "ExteriorWall", "wall", wall.at(...center), size, {
       parent: edge.parent,
       rotateY: wall.yaw,

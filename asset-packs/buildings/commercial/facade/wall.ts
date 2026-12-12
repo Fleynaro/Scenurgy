@@ -91,6 +91,10 @@ export class Elevation {
   /** A continuous curtain panel replaces separate rough openings at high counts. */ readonly compact: boolean;
   /** Economise on applied details before combining entire structural bays. */ readonly modular: boolean;
 
+  /** Distant skin applies only to large, upper, non-docking elevations.
+   * Entrance thresholds and link reveals retain full depth at every level. */
+  readonly skin: boolean;
+
   /** @param d - Transient stock owned by one construction request.
    * @param p - Admitted recipe, immutable across the three visual levels.
    * @param edge - Non-empty inner perimeter segment. Repeated vertices have no
@@ -114,6 +118,7 @@ export class Elevation {
     // These construction choices depend on the whole building, never on camera LOD.
     this.modular = edge.count > 130;
     this.compact = edge.count > 280;
+    this.skin = d.level === 2 && this.modular && edge.floor > 0 && edge.passage === undefined;
     d.group(
       edge.id,
       "ExteriorWall",
@@ -136,6 +141,33 @@ export class Elevation {
     ];
   }
 
+  /** @param parent - Assembly owning this section.
+   * @param id - Full member path, also present in the Near construction.
+   * @param type - Registered member class.
+   * @param finish - Unchanged optical surface role.
+   * @param center - Centre of the exposed face in station coordinates.
+   * @param size - Stock extents. Thickness is intentionally omitted by this recipe.
+   * An outward facing cut rectangle needs two triangles in place of twelve.
+   * Separate sheets for each pier, light and sill preserve real optical holes. */
+  sheet(parent: string, id: string, type: Member, finish: Finish, center: V, size: V): void {
+    const [u, y, n] = center,
+      w = size[0] / 2,
+      h = size[1] / 2;
+    this.d.face(
+      id,
+      type,
+      finish,
+      [-this.z, 0, this.x],
+      [
+        this.at(u - w, y - h, n),
+        this.at(u + w, y - h, n),
+        this.at(u + w, y + h, n),
+        this.at(u - w, y + h, n),
+      ],
+      { parent },
+    );
+  }
+
   /** @param parent - Enclosing part, already planned in this draft.
    * @param key - Stable suffix under that part. A continuous feature may use several lengths.
    * @param type - Physical meaning of the stock.
@@ -152,7 +184,23 @@ export class Elevation {
     size: V,
     solid = false,
   ): void {
-    this.d.box(parent + "." + key, type, finish, this.at(...center), size, {
+    const id = parent + "." + key;
+    if (this.skin) {
+      // Bring glass to the same plane as the surrounding wall so oblique views
+      // cannot see daylight through a missing reveal. Keep applied bars and
+      // projecting blades ordered with respect to both glass and each other.
+      // The 12 mm shoulder in the arch sits between the bars and the trim.
+      const n = type === "WindowPane" ? 0 : type === "WindowFrame" ? 0.006 : 0.018 + size[2] * 0.05;
+      this.sheet(parent, id, type, finish, [center[0], center[1], n], size);
+      return;
+    }
+    if (this.compact && this.d.level === 1 && this.edge.floor > 0 && type === "WindowFrame") {
+      // Medium still shows a full masonry recess and glass thickness. Only
+      // the outward plane of the fine curtain grid is visible from the street.
+      this.sheet(parent, id, type, finish, [center[0], center[1], center[2] + size[2] / 2], size);
+      return;
+    }
+    this.d.box(id, type, finish, this.at(...center), size, {
       parent,
       rotateY: this.yaw,
       solid,
@@ -178,6 +226,30 @@ export class Elevation {
     width: number,
     depth: number,
   ): void {
+    if (this.skin) {
+      // Only flat diagonal ties and repairs survive at this level. Offset AB
+      // sideways by half a section using its unit normal in the station chart.
+      const x = to[0] - from[0],
+        y = to[1] - from[1],
+        scale = width / (2 * Math.hypot(x, y));
+      const a = -y * scale,
+        b = x * scale,
+        n = 0.072;
+      this.d.face(
+        parent + "." + key,
+        type,
+        finish,
+        [-this.z, 0, this.x],
+        [
+          this.at(from[0] + a, from[1] + b, n),
+          this.at(to[0] + a, to[1] + b, n),
+          this.at(to[0] - a, to[1] - b, n),
+          this.at(from[0] - a, from[1] - b, n),
+        ],
+        { parent },
+      );
+      return;
+    }
     this.d.beam(parent + "." + key, type, finish, this.at(...from), this.at(...to), width, depth, {
       parent,
     });

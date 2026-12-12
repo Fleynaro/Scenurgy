@@ -214,7 +214,8 @@ export function truss(wall: Elevation, cut: Opening, index: number, owner: strin
     if (d.level === 0 || (offset && d.level === 1)) {
       // Gussets bear directly on the lintel and sill. Their return reaches
       // the face of the tie, even on a recessed strip of glazing.
-      for (const [u, y] of [a, b])
+      // Consecutive diagonals share one gusset at their common node.
+      for (const [u, y] of i === 0 ? [a, b] : [b])
         wall.box(
           owner,
           key,

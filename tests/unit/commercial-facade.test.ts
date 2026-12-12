@@ -285,3 +285,54 @@ it("keeps the diagonal truss outside projecting screen tips and combines indepen
   expect(wood.shapes.some((s) => s.type === "TimberBrace" && s.options.rotateZ)).toBe(true);
   expect(wood.shapes.some((s) => s.type === "Louvre")).toBe(true);
 });
+
+it("reduces a high-rise to outward sheets without replacing its light by an opaque wall", () => {
+  const edge: Wall = {
+    id: "tower.f119.w",
+    parent: "tower.f119",
+    a: [-13, -6],
+    b: [3, 6],
+    floor: 119,
+    count: 3200,
+    contacts: [],
+  };
+  const p = decodeCommercial({
+    floors: 120,
+    interior: false,
+    curtainWall: 1,
+    glazing: 1,
+    fins: 0.37,
+    modern: 1,
+  });
+  const near = build(p, edge),
+    mid = build(p, edge, 1),
+    far = build(p, edge, 2);
+  const triangles = (d: Draft) =>
+    d.shapes.reduce((sum, s) => sum + (s.points ? s.points.length - 2 : 12), 0);
+  const slots = new Set(near.shapes.map(slot));
+  expect(far.shapes.every((s) => slots.has(slot(s)))).toBe(true);
+  expect(triangles(mid)).toBeLessThan(triangles(near));
+  expect(triangles(far)).toBeLessThan(triangles(mid) / 3);
+  expect(triangles(far)).toBeLessThanOrEqual(40);
+  expect(far.shapes.some((s) => s.type === "WindowPane")).toBe(true);
+  for (const type of ["ExteriorWall", "WindowPane"]) {
+    // The chosen tangent is (0.8,0.6), giving an independent area oracle in
+    // coordinates along the physical wall. A 20 m opaque billboard spanning
+    // the full storey would fail even if the correct glass remained in front.
+    const physical = near.shapes
+      .filter((s) => s.type === type && s.options.solid)
+      .reduce((sum, s) => sum + s.size[0] * s.size[1], 0);
+    let skin = 0;
+    for (const s of far.shapes.filter((s) => s.type === type)) {
+      if (!s.points || !s.outward) throw Error("Expected exposed patch " + s.id);
+      expect(s.outward[0]).toBeCloseTo(-0.6);
+      expect(s.outward[2]).toBeCloseTo(0.8);
+      const u = s.points.map(([x, , z]) => 0.8 * x + 0.6 * z);
+      const h = s.points.map(([, y]) => y);
+      skin += (Math.max(...u) - Math.min(...u)) * (Math.max(...h) - Math.min(...h));
+      for (const [x, , z] of s.points)
+        expect(-0.6 * (x + 13) + 0.8 * (z + 6)).toBeCloseTo(p.wallThickness);
+    }
+    expect(skin).toBeCloseTo(physical, 7);
+  }
+});
