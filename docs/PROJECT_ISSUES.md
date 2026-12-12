@@ -818,7 +818,9 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 **Proposed fix:** [Materials Plan](MATERIALS_PLAN.md) defines stable per-part surface slots, separate construction and treatment, reusable material/texture providers, scoped shared design sets and typed exceptions, validated native Babylon graphs, event-backed updates and resource budgets. Reuses F01/F02/F04/F05/F11/F12, P03/P10/P13/P14 rather than duplicating their contracts.
 
-**Verification gate:** MAT01–MAT08 through Stage 1 G17/G18/G24, actual browser material binding, visual review, persistence, independent provider interoperability, negative and physical mobile tests. No implementation/evidence yet.
+**Verification gate:** MAT01–MAT08 through Stage 1 G17/G18/G24, actual browser material binding, visual review, persistence, independent provider interoperability, negative and physical mobile tests. The complete gates remain open.
+
+**Residential evidence, 2026-12-12.** A residential inventory within 8,192 construction records could exceed the ordinary 1 MiB authoring limit during sealing or worker capture. The [prepared assembly boundary](../packages/asset-sdk/README.md#prepared-assembly-size) now budgets that envelope separately. [Cold registry replay](../tests/integration/assets/apartment.test.ts) covers an occupied block, a tall exterior and an oversized interior rejection. The authoring gateway and World transaction limits still apply independently. Large occupied towers need multipart admission with stable contact, slot and port ownership before a single request can publish all floors. The [viewer measurements](../asset-packs/buildings/apartments/README.md#representation-cost) only establish geometry costs. Physical mobile verification remains outstanding.
 
 ### P17
 
