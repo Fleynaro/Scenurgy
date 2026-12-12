@@ -12,6 +12,7 @@ import type { WorldSeed } from "@scenurgy/contracts";
 import { WindowHorizon, type ResidentFootprint } from "../atmosphere/horizon";
 import { surveyRim } from "./survey-rim";
 import { signedSections } from "./signed-sections";
+import { signedShadows, sizeShadows } from "./signed-shadows";
 import { mountAtmosphere } from "../atmosphere";
 import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -185,22 +186,20 @@ export async function openSiteView(
     const full = envelope(geometry.bounds),
       span = Math.max(...full.size);
     let extension: Awaited<ReturnType<typeof openFrontier>> | undefined;
+    const volume = { center: full.center.clone(), span };
     const atmosphere = mountAtmosphere(world, {
       origin: () => [extension?.origin[0] ?? 0, 0, extension?.origin[1] ?? 0],
       seed: options.seed ?? parseWorldSeed(options.plan?.seed ?? 0),
-      shadow: { center: full.center, span },
+      shadow: volume,
       ...(options.observe && { observe: options.observe }),
     });
     const sun = atmosphere.sun;
-    sun.shadowMinZ = span * 0.4;
-    sun.shadowMaxZ = span * 3.6;
-    sun.shadowFrustumSize = Math.hypot(...full.size) * 1.13;
     const shadows = new ShadowGenerator(canvas.clientWidth >= 850 ? 2048 : 1024, sun);
     shadows.usePercentageCloserFiltering = true;
     shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
     shadows.forceBackFacesOnly = true;
     shadows.bias = 0.00045;
-    shadows.normalBias = Math.max(0.002, span * 0.00024);
+    sizeShadows(sun, shadows, volume, full.size);
     shadows.setDarkness(0.14);
     const map = shadows.getShadowMap();
     if (map) map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
@@ -435,6 +434,7 @@ export async function openSiteView(
     if (options.plan) walk = mountSiteTraversal(world, geometry, options.plan, camera, canvas);
     if (options.frontier && options.plan && options.stock) {
       const retained = [...batches.keys()];
+      const presentShadows = signedShadows(world, sun, shadows, volume, full.size, batches);
       const originalRadius = (options.plan.size * options.plan.cellSize) / 2;
       extension = await openFrontier({
         ...options.frontier,
@@ -450,9 +450,9 @@ export async function openSiteView(
           frame.move(origin);
           floor.setEnabled(!origin);
           for (const section of sections) section(origin !== undefined);
-          // The cached shadow map was framed only for the unshifted survey. Do not
-          // project those old silhouettes onto a distant, unrelated tile.
-          world.shadowsEnabled = !origin;
+          // The incoming meshes publish just after this callback. Refresh
+          // the borrowed shadow aperture from the next complete display.
+          presentShadows(origin ? extension?.footprint : undefined);
           const [x, z] = origin ?? [0, 0];
           const nearby = Math.max(Math.abs(x), Math.abs(z)) <= originalRadius + 240;
           for (const mesh of retained) {
