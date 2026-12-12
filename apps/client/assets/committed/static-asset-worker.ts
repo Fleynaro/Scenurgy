@@ -77,6 +77,16 @@ async function materialize(
     const operation = registry.open(input.type, input.provider, {
       setting: input.setting,
     });
+    // A fresh trial cannot skip a provider's declared prerequisite phase.
+    // These static jobs carry assigned inputs, not a way to bind new plan
+    // outputs, shared domains or dependency reads. Only a payload-free
+    // Witness may continue under this exact job; do not silently drop a
+    // proposed envelope or convert an incomplete plan into valid support.
+    if (!input.retained && operation.plan) {
+      const proposed = await operation.plan(job, control);
+      if (proposed.kind !== "Witness") return unresolved(proposed);
+      if (proposed.value !== null) return { kind: "Unknown", reason: "IncompleteContext" };
+    }
     // The registry validates provider, package, full recipe digest and construction
     // before building. No inverse mapping from a provider recipe to its input exists.
     const prepared = input.retained

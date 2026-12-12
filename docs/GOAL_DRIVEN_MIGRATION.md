@@ -30,6 +30,20 @@ that their planning and specialist discovery are shared. Likewise, a
 cross-section verifier proves geometry, not ownership or autonomous network
 layout. Keep the gates open until their actual combined witnesses are verified.
 
+### Installed static stock prerequisite
+
+The ordinary furnishing Worker now checks the selected provider's
+existing optional SDK planning phase before preparing fresh stock.
+[An independent real settle and ordinary desk](../tests/integration/generation/furnishing-provider-plan.test.ts)
+previously published while the settle requested an unbound support read.
+That trial, an unbound structured hint, an exhausted budget and
+cancellation now publish nothing. Payload-free approval retains
+byte-identical worker evidence and checkpoint data, and recovery builds
+the saved recipe without asking the planner. This is a conservative
+static-host boundary, not an implementation of arbitrary joint planning:
+nonempty plan envelopes and requested new reads still need a scoped
+coordinator binding before any prepare call.
+
 ## Integrated recovery audit
 
 State through [9a652e5](https://github.com/Fleynaro/Scenurgy/commit/9a652e5e31e201b6f6f62b7bc75fa56769dd027a). The [architecture review](../reviews/2026-12-12-p20-recovery.md) records the earlier physical and registry checks at `2646d78`. The recovery additions below supersede its receipt and retained-obligation limits. Reproduce each case with `npx vitest run <linked test path>` on Node 22.16. The [rendered comparisons](images/README.md#p20-engine-captures) show actual changes to two recovered worlds and the measured interior. These are incremental witnesses for the [acceptance gates](GOAL_DRIVEN_GENERATION_PLAN.md#acceptance-gates).

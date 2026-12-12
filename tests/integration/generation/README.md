@@ -39,6 +39,14 @@ one-worker progress up to the application's native draw handoff.
 
 [Scoped access](access-goals.test.ts) issues one connection requirement and checks the derived area, directed membership, measured dry and wet choices and cold collision geometry. [Independent passage offers](access-extension.test.ts) use the same empty-role input on a span the built-in provider cannot cover.
 
+[Enrolled provider planning](furnishing-provider-plan.test.ts) uses the real
+installed furnishing writer, detached workers and an independent timber
+provider. Unbound support reads or returned layout hints cannot skip to
+prepare or write a partial World. A payload-free prerequisite approval
+produces the same verified worker evidence and checkpoint as the legacy
+path. Cold reads never plan; a cancelled prerequisite cannot prepare or
+publish on its late positive result.
+
 [First Site draw](site-initial-framing.test.ts) opens a cold installed
 31×31 Standard settlement with housing, road and dense foliage through the
 ordinary player, shared worker and exact readback. It counts every skyline
