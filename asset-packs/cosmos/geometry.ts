@@ -25,28 +25,28 @@ function noise3(x:number,y:number,z:number,seed:number,frequency:number):number 
 function deriveNormals(positions:Float32Array,indices:Uint32Array,segments:number,rows:number):Float32Array {
  const normals=new Float32Array(positions.length);
  for(let i=0;i<indices.length;i+=3){
-  const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
-  const ux=positions[b]-positions[a],uy=positions[b+1]-positions[a+1],uz=positions[b+2]-positions[a+2];
-  const vx=positions[c]-positions[a],vy=positions[c+1]-positions[a+1],vz=positions[c+2]-positions[a+2];
+  const a=indices[i]!*3,b=indices[i+1]!*3,c=indices[i+2]!*3;
+  const ux=positions[b]!-positions[a]!,uy=positions[b+1]!-positions[a+1]!,uz=positions[b+2]!-positions[a+2]!;
+  const vx=positions[c]!-positions[a]!,vy=positions[c+1]!-positions[a+1]!,vz=positions[c+2]!-positions[a+2]!;
   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-  for(const offset of [a,b,c]){normals[offset]+=nx;normals[offset+1]+=ny;normals[offset+2]+=nz;}
+  for(const offset of [a,b,c]){normals[offset]=normals[offset]!+nx;normals[offset+1]=normals[offset+1]!+ny;normals[offset+2]=normals[offset+2]!+nz;}
  }
  const normalize=(offset:number)=>{
-  const length=Math.hypot(normals[offset],normals[offset+1],normals[offset+2]);
-  if(length>1e-12){normals[offset]/=length;normals[offset+1]/=length;normals[offset+2]/=length;}
-  else {const x=positions[offset],y=positions[offset+1],z=positions[offset+2],r=Math.hypot(x,y,z)||1;normals[offset]=x/r;normals[offset+1]=y/r;normals[offset+2]=z/r;}
+  const length=Math.hypot(normals[offset]!,normals[offset+1]!,normals[offset+2]!);
+  if(length>1e-12){normals[offset]=normals[offset]!/length;normals[offset+1]=normals[offset+1]!/length;normals[offset+2]=normals[offset+2]!/length;}
+  else {const x=positions[offset]!,y=positions[offset+1]!,z=positions[offset+2]!,r=Math.hypot(x,y,z)||1;normals[offset]=x/r;normals[offset+1]=y/r;normals[offset+2]=z/r;}
  };
  // UV seam vertices describe the same physical points but have distinct indices.
  for(let y=0;y<=rows;y++){
   const left=(y*(segments+1))*3,right=(y*(segments+1)+segments)*3;
-  for(let axis=0;axis<3;axis++){const mean=(normals[left+axis]+normals[right+axis])*0.5;normals[left+axis]=mean;normals[right+axis]=mean;}
+  for(let axis=0;axis<3;axis++){const mean=(normals[left+axis]!+normals[right+axis]!)*0.5;normals[left+axis]=mean;normals[right+axis]=mean;}
  }
  // Every longitude at a pole shares one position; average their incident face normals.
  for(const row of [0,rows]){
-  const sum=[0,0,0];
-  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)sum[axis]+=normals[offset+axis];}
+  const sum:[number,number,number]=[0,0,0];
+  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)sum[axis]+=normals[offset+axis]!;}
   const length=Math.hypot(sum[0],sum[1],sum[2])||1;
-  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)normals[offset+axis]=sum[axis]/length;}
+  for(let x=0;x<=segments;x++){const offset=(row*(segments+1)+x)*3;for(let axis=0;axis<3;axis++)normals[offset+axis]=sum[axis]!/length;}
  }
  for(let i=0;i<normals.length;i+=3)normalize(i);
  return normals;
@@ -126,7 +126,7 @@ export function createCosmosStarSurface(o:{segments:number;seed:number;granulati
  }
  const temperatureFactor=new Float32Array(count),magneticMask=new Float32Array(count);
  for(let i=0;i<count;i++){
-  const x=mesh.positions[i*3],y=mesh.positions[i*3+1],z=mesh.positions[i*3+2],length=Math.hypot(x,y,z)||1,dx=x/length,dy=y/length,dz=z/length;
+  const x=mesh.positions[i*3]!,y=mesh.positions[i*3+1]!,z=mesh.positions[i*3+2]!,length=Math.hypot(x,y,z)||1,dx=x/length,dy=y/length,dz=z/length;
   let darkness=0,field=0;
   for(const spot of spots){
    const dot=Math.max(-1,Math.min(1,dx*spot.x+dy*spot.y+dz*spot.z)),angle=Math.acos(dot);
