@@ -202,6 +202,57 @@ describe("isolated gallery rig", () => {
     expect(target.asArray()).toEqual([2, 3, 0]);
   });
 
+  it("projects an independent absolute palette over a clip and restores both layers after a seek", () => {
+    const { player, plate, scene } = preview();
+    player.set({ clip: "lift", phase: 0.75, playing: true, weights: { bend: 0.5 } });
+    const previous = player.pose,
+      before = point(plate.mesh);
+    const first = {
+      rotations: [
+        [0, 0, 0, 1],
+        [0, 0, Math.SQRT1_2, Math.SQRT1_2],
+      ],
+      translations: [
+        [1, 0, -1],
+        [0, 0.4, 0],
+      ],
+      face: { bend: 0.5, brace: 1 },
+    } as const;
+    player.solve(first);
+    expect(player.playing).toBe(false);
+    expect(scene.animationGroups).toHaveLength(0);
+    const posed = point(plate.mesh);
+    expect(posed).toEqual([expect.closeTo(3), expect.closeTo(4.4), expect.closeTo(-0.5)]);
+    player.solve({
+      ...first,
+      face: {},
+      translations: [
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+    });
+    expect(point(plate.mesh)).toEqual([expect.closeTo(2), expect.closeTo(4), 0]);
+    player.solve(first);
+    expect(point(plate.mesh)).toEqual(posed);
+    expect(() => player.solve({ ...first, rotations: [] })).toThrow(RangeError);
+    expect(() =>
+      player.solve({
+        ...first,
+        rotations: [
+          [0, 0, 0, 1],
+          [1, 1, 1, 0],
+        ],
+      }),
+    ).toThrow(RangeError);
+    expect(() => player.solve({ ...first, face: { bad: 1 } })).toThrow(RangeError);
+    expect(point(plate.mesh)).toEqual(posed);
+    player.set({});
+    expect(player.pose).toEqual(previous);
+    expect(player.playing).toBe(true);
+    expect(point(plate.mesh)).toEqual(before);
+    expect(scene.animationGroups).toHaveLength(1);
+  });
+
   it("refuses invalid playback requests before changing pose", () => {
     const { player, wake } = preview();
     const original = player.pose;

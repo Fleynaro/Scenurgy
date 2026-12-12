@@ -16,6 +16,8 @@ The optional [SDK rig](../../../../packages/asset-sdk/rig.ts) is realized by [Ri
 
 Expression edits sum the active sparse displacements from the original positions, multiply any paired corrective by its second coefficient, recompute right-handed normals and update only affected draws. This uses two reusable XYZ streams per morphable draw and imposes no vertex-attribute limit on simultaneous expression channels. Neutral restores any authored normals. The work scales with the affected draws and their active offsets only when coefficients change. Rebuilding captures clip ID, normalized phase, speed, play state and weights. A new scene-local skeleton receives the intersecting capabilities by ID, even across topology changes. New or missing channels default to zero. A missing clip returns to rest. No live World or worker object is retained.
 
+The same skin accepts [motion program](../../../../packages/asset-sdk/motion.ts) samples. `RigPlayer.solve(frame)` validates a dense palette in joint order, suspends the clip and uploads local offsets from immutable rest matrices. Sparse facial weights replace the preceding expression. A caller must invalidate the stage after updating all participants. Calling `set({})` resumes Animate at its saved phase and expression. A frame never appends a World event.
+
 Run `npx vitest run tests/unit/gallery-rig.test.ts` for the [Babylon NullEngine tests](../../../../tests/unit/gallery-rig.test.ts). An offset hinged plate checks 101 independent positions against trigonometry. A second mixed-weight split checks blending and a shared corrective. Further tests cover disjoint clips, reset, changed capabilities, malformed input and disposal. These CPU probes do not measure the device's WebGL throughput.
 
 ## Catalog turntables

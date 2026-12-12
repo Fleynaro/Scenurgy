@@ -7,7 +7,13 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { AssetRig, GalleryMesh, MotionClip, VertexMorph } from "@scenurgy/asset-sdk";
+import type {
+  AssetRig,
+  GalleryMesh,
+  MotionClip,
+  MotionFrame,
+  VertexMorph,
+} from "@scenurgy/asset-sdk";
 
 /** Stable controls survive a rebuild. No vertex, track or Babylon object crosses that boundary. */
 export interface PreviewPose {
@@ -122,6 +128,13 @@ export class RigPlayer {
     speed: 1,
     weights: {},
   };
+  /** Procedural playback temporarily owns the same skin. Keep clip controls intact for Animate. */
+  private solved = false;
+  /** Last uploaded facial deltas, independent of which pose source painted them. */
+  private expression: PreviewPose["weights"] = {};
+  /** Native setters copy these values. Reuse the scratch pair across joints and frames. */
+  private readonly offset = Vector3.Zero();
+  private readonly rotation = Quaternion.Identity();
   private phase = 0;
   /** Single optional timeline consumer. Dropped on replacement or inspector close. */
   private timeline: ((phase: number) => void) | undefined;
@@ -211,7 +224,7 @@ export class RigPlayer {
 
   /** @returns Whether the viewer should request another frame. */
   get playing(): boolean {
-    return this.controls.playing;
+    return !this.solved && this.controls.playing;
   }
 
   /**
@@ -226,23 +239,9 @@ export class RigPlayer {
     if (clip !== null && !track) throw new RangeError("Unknown preview clip.");
     if (!Number.isFinite(phase) || phase < 0 || phase > 1 || !Number.isFinite(speed) || speed <= 0)
       throw new RangeError("Invalid preview time or speed.");
-    if (weights !== this.controls.weights) {
-      for (const [name, value] of Object.entries(weights)) {
-        if (!this.rig.channels.includes(name) || !Number.isFinite(value) || value < 0 || value > 1)
-          throw new RangeError("Invalid preview channel.");
-      }
-      for (const draw of this.targets) {
-        if (
-          draw.morphs.some(
-            ({ channel, modulator }) =>
-              weights[channel] !== this.controls.weights[channel] ||
-              (modulator !== undefined && weights[modulator] !== this.controls.weights[modulator]),
-          )
-        )
-          deform(draw, weights);
-      }
-    }
-    if (changed) {
+    this.morph(weights);
+    if (changed || this.solved) {
+      this.solved = false;
       this.group?.dispose();
       // A new clip may animate a disjoint subset of bones.
       this.skeleton.returnToRest();
@@ -251,6 +250,73 @@ export class RigPlayer {
     this.controls = { clip, speed, playing: playing && !!track, weights };
     this.sample(track ? phase : 0);
     this.invalidate();
+  }
+
+  /** @param weights - Sparse absolute coefficients. An omitted channel returns to neutral. */
+  private morph(weights: PreviewPose["weights"]): void {
+    if (weights !== this.expression) {
+      for (const [name, value] of Object.entries(weights)) {
+        if (!this.rig.channels.includes(name) || !Number.isFinite(value) || value < 0 || value > 1)
+          throw new RangeError("Invalid preview channel.");
+      }
+      for (const draw of this.targets) {
+        if (
+          draw.morphs.some(
+            ({ channel, modulator }) =>
+              weights[channel] !== this.expression[channel] ||
+              (modulator !== undefined && weights[modulator] !== this.expression[modulator]),
+          )
+        )
+          deform(draw, weights);
+      }
+    }
+    this.expression = weights;
+  }
+
+  /**
+   * @param frame - Dense parent-local quaternion and metre deltas in this rig's joint order,
+   * with facial weights on the same clock. The caller owns invalidation after the entire
+   * scene (including any partners and props) has been posed.
+   * Suspend native clip playback until the next set(). The absolute bind translations
+   * prevent backwards scrubbing, dropped frames or a disjoint preceding clip from leaking
+   * any state. Validate the complete sample before touching the previous pose.
+   */
+  solve({
+    rotations,
+    translations,
+    face,
+  }: Pick<MotionFrame, "rotations" | "translations" | "face">): void {
+    const bones = this.skeleton.bones;
+    if (rotations.length !== bones.length || translations.length !== bones.length)
+      throw new RangeError("Motion palette does not match this rig.");
+    for (let i = 0; i < bones.length; i++) {
+      const q = rotations[i],
+        p = translations[i];
+      if (
+        !q ||
+        !p ||
+        !q.every(Number.isFinite) ||
+        !p.every(Number.isFinite) ||
+        Math.abs(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] - 1) > 0.001
+      )
+        throw new RangeError("Invalid joint transform.");
+    }
+    this.morph(face);
+    if (!this.solved) {
+      this.group?.dispose();
+      this.group = undefined;
+      this.solved = true;
+    }
+    for (let i = 0; i < bones.length; i++) {
+      const bone = bones[i],
+        q = rotations[i],
+        p = translations[i];
+      if (!bone || !q || !p) continue;
+      bone.getRestMatrix().getTranslationToRef(this.offset);
+      this.offset.addInPlaceFromFloats(...p);
+      bone.position = this.offset;
+      bone.rotationQuaternion = this.rotation.set(...q);
+    }
   }
 
   /** @param seconds - Bounded elapsed preview time since the last paint. */
