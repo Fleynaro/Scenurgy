@@ -63,6 +63,15 @@ straw, leaf, exposed bedrock and snow reflectances. This is a continuous optical
 cover, not an authoritative substrate or fine Semantic Vision classification.
 The retained edge uses the original linear swatch exactly.
 
+An optional fourth argument to `landscapeLayers` requests the continuous
+climate in a separate tightly packed byte stream. The channels are temperature,
+moisture, saturation and optical blend to the retained swatch, each in
+normalized unsigned bytes. They use the same stations already sampled for the
+RGBA, before quantization. No height, water test, normal or material opacity
+changes. The [signed client](../../../apps/client/terrain/generation/README.md)
+further protects the lip after its entrance survey; this step is not a new
+permission to excavate a bank.
+
 Depth is the difference between two affine surfaces on **each rendered triangle**.
 Clip by its positive half-space, interpolate XYZ and gradient at the same fraction,
 weld crossings by wet/dry endpoint keys and derive unit normals from the two-metre

@@ -124,3 +124,22 @@ Full, intermediate and low-only packets are limited to 23, 7 and 1 KiB
 respectively. Lower tiers are real coarser shapes, not empty placeholders.
 The receiver reconstructs every surface range from its own local recipe.
 See [transfer and refusal tests](../../../../tests/integration/nature/ground-batch.test.ts).
+
+## Optional soil attribute v1
+
+The camera recipe pins the surveyed v4 distribution, **not** the render
+program. An explicit `soilVersion: 1` request uses its own compute cache key.
+Only non-retained v4 banks may request it. A v4 request without it keeps
+the old wire response. A request for it must see version 1 and exactly
+2,164 new bytes (289 coarse vertices, 192 additional edge samples, 60 fans;
+four normalized bytes each). An old worker ignoring the request fails
+closed. This fits the existing 512 KiB tile registration. No bytes enter a
+camera bookmark, World receipt or previous protocol by default. Existing
+callers without the explicit attribute version allocate nothing for it.
+
+The [worker](landscape-work.ts) retains an already computed climate read
+and zeros the blend on a cut lip. The [host](soil-verify.ts)
+independently recomputes all four bytes and checks every station height
+once before binding, never per frame. The [tests](../../../../tests/integration/nature/soil-worker.test.ts)
+also compare both old and new requests, shared high-address fan vertices,
+missing, injected, padded and forged responses, real surveyed banks and cuts.

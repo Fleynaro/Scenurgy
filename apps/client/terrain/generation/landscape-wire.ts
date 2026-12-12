@@ -5,6 +5,8 @@ import type { TraceCarrier } from "@scenurgy/telemetry";
 import { isWorkerTrace } from "../../compute/compute-protocol";
 import { decodeTerrainCave } from "./landscape-cave";
 import { decodeSurfaceGeometry, viewCell } from "./terrain-work";
+import { checkedSoil } from "./soil-verify";
+import type { SoilAuthority } from "./soil-verify";
 
 /** A new, separate visual resource. Widening the finite survey or native-contact protocol
  * would accidentally give old authorisations meaning across the whole signed grid. */
@@ -16,6 +18,8 @@ export interface LandscapeWork {
   /** Committed parent edition and the scoped continuation, both independently verified. */
   readonly pin: string;
   readonly recipe: string;
+  /** Optional presentation protocol, independent of a persisted camera. */
+  readonly soilVersion?: 1;
   readonly cell: SurfaceCell;
   readonly trace: TraceCarrier;
 }
@@ -49,9 +53,18 @@ export function isLandscapeWork(value: unknown): value is LandscapeWork {
     record(value) &&
     value.kind === "terrain.landscape" &&
     isLandscapeSource(value) &&
+    (value.soilVersion === undefined || value.soilVersion === 1) &&
     record(value.cell) &&
     interior(value.cell.x) &&
     interior(value.cell.z)
+  );
+}
+
+/** @param job - Verified cell request. @returns The unchanged legacy cache key
+ * or a separate domain. A prior v4 worker reply is never a v1 soil reply. */
+export function landscapeJobKey(job: LandscapeWork): string {
+  return [job.soilVersion ? "flight-soil-v1" : "flight", job.recipe, job.cell.x, job.cell.z].join(
+    "/",
   );
 }
 
@@ -114,9 +127,15 @@ function decodeWater(value: unknown) {
 /** @param value - Single-cell result from a worker. @param job - Original host request.
  * @param coverRecipe - Independently pinned fourth edition. Omit to reject
  * all ground-cover payloads, including unexpected additions to a v2 or v3 cell.
+ * @param authority - Required for a soil job. Never deserialized from the wire.
  * @returns Checked transfer views with no retained foreign buffers. The separate tree decoder
  * must verify the forest against independently reconstructed recipe and ground digests. */
-export function decodeLandscapeTile(value: unknown, job: LandscapeWork, coverRecipe?: string) {
+export function decodeLandscapeTile(
+  value: unknown,
+  job: LandscapeWork,
+  coverRecipe?: string,
+  authority?: SoilAuthority,
+) {
   if (
     !record(value) ||
     value.kind !== "terrain.landscape-result" ||
@@ -142,10 +161,24 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork, coverRec
   const water = value.water !== undefined ? decodeWater(value.water) : undefined;
   const growth = value.growth;
   const cover = value.cover;
-  if (
-    job.recipe === coverRecipe && !viewCell(job.cell) ? !isCoverLedger(cover) : cover !== undefined
-  )
+  const signedCover = job.recipe === coverRecipe && !viewCell(job.cell);
+  if (signedCover ? !isCoverLedger(cover) : cover !== undefined)
     throw Error("Invalid ground cover payload");
+  // The unchanged v4 recipe describes owners, not shader bytes. An older
+  // worker may ignore an extension: do not accept its silent omission.
+  // Independent station admission runs before this attribute can be bound.
+  const soil = value.soil;
+  if (
+    job.soilVersion !== undefined
+      ? !signedCover ||
+        value.soilVersion !== job.soilVersion ||
+        !(soil instanceof Uint8Array) ||
+        !(soil.buffer instanceof ArrayBuffer) ||
+        soil.byteLength !== colors.length ||
+        soil.byteLength !== soil.buffer.byteLength
+      : soil !== undefined || value.soilVersion !== undefined
+  )
+    throw Error("Invalid landscape soil");
   if (
     growth !== undefined &&
     (!(growth instanceof Uint8Array) ||
@@ -155,10 +188,17 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork, coverRec
       growth.byteLength !== growth.buffer.byteLength)
   )
     throw Error("Invalid landscape growth");
+  const cut = decodeTerrainCave(value.cave, job.cell, geometry, water);
+  if (soil instanceof Uint8Array) {
+    if (!authority || authority.coverRecipe !== job.recipe || authority.landscape.seed !== job.seed)
+      throw Error("Missing soil authority");
+    checkedSoil(authority, { soil, positions: geometry.positions, cell: job.cell, cave: cut.cave });
+  }
   return {
     ...geometry,
-    ...decodeTerrainCave(value.cave, job.cell, geometry, water),
+    ...cut,
     colors,
+    ...(soil instanceof Uint8Array && { soil }),
     cell: { x: job.cell.x, z: job.cell.z },
     forest: value.forest,
     ...(growth !== undefined && { growth }),

@@ -14,6 +14,7 @@ import {
   coverSurveyVersion,
   coverVersion,
   caveVersion,
+  inMouth,
   landscapeLayers,
   prepareLandscapeVegetation,
 } from "@scenurgy/nature-pack/landscape";
@@ -22,6 +23,7 @@ import { encodeGrowth } from "./canopy-climate";
 import { prepareUplandEcology } from "./terrain-ecology";
 import { composeTerrainWater } from "../physics/terrain-water-profile";
 import type { LandscapeWork } from "./landscape-wire";
+import { flightCellBytes } from "./flight-window";
 
 type Parent = Pick<LandscapeWork, "seed" | "catalog" | "pin">;
 
@@ -118,10 +120,12 @@ export async function runLandscapeWork(
     const observe = (name: string) => telemetry.observe(name, parent);
     const { landscape, core, retained } = context;
     const cell = { x: input.cell.x, z: input.cell.z };
+    if (input.soilVersion !== undefined && (!understorey || retained(cell)))
+      throw Error("Invalid landscape soil request");
     const limits = { maxOutputBytes: 64 * 1024, maxBandEvaluations: 60000, observe };
     const tile = new TerrainTileBuilder(landscape).build(cell, 16, limits);
     const { positions, normals, indices } = tile.geometry;
-    const layers = landscapeLayers(landscape, tile, observe);
+    const layers = landscapeLayers(landscape, tile, observe, input.soilVersion === 1);
     let water: Pick<typeof tile.geometry, "positions" | "normals" | "indices"> | undefined =
       layers.water;
     if (retained(cell)) {
@@ -156,6 +160,15 @@ export async function runLandscapeWork(
       observe,
       signal,
     });
+    // Preserve the existing lip: its wall shares the surface swatch but
+    // does not receive outdoor microrelief. No new seam down the throat.
+    const soil = layers.soil;
+    if (soil && cave) {
+      for (let i = 0; i < positions.length; i += 3) {
+        if (inMouth(cave.site, Number(positions[i]), Number(positions[i + 2])))
+          soil[(i / 3) * 4 + 3] = 0;
+      }
+    }
     signal.throwIfAborted();
     const growth = stock && !retained(cell) && forest ? encodeGrowth(landscape, forest) : undefined;
     if (understorey && !retained(cell) && !forest) throw Error("Missing signed forest");
@@ -180,6 +193,7 @@ export async function runLandscapeWork(
       normals,
       indices,
       layers.colors,
+      ...(soil ? [soil] : []),
       ...(growth ? [growth] : []),
       ...(cover ? [cover] : []),
       ...buffers,
@@ -189,10 +203,12 @@ export async function runLandscapeWork(
         throw Error("Unexpected landscape backing store");
       return a.buffer;
     });
-    span.setAttribute(
-      "scenurgy.tile.bytes",
-      transfer.reduce((s, b) => s + b.byteLength, 0),
-    );
+    const transferred = transfer.reduce((s, b) => s + b.byteLength, 0);
+    span.setAttribute("scenurgy.tile.bytes", transferred);
+    if (soil) {
+      span.setAttribute("scenurgy.soil.bytes", soil.byteLength);
+      if (transferred > flightCellBytes) throw Error("Soil exceeds tile reservation");
+    }
     telemetry.log("debug", "terrain.flight.tile-ready", span);
     ok = true;
     return {
@@ -207,6 +223,7 @@ export async function runLandscapeWork(
         normals,
         indices,
         colors: layers.colors,
+        ...(soil && { soil, soilVersion: 1 as const }),
         water,
         cave,
         forest,

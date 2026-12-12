@@ -116,6 +116,8 @@ it("respects real water, protected owners, cave exclusions and climate transitio
       const { cover, ...next } = await a.tile(cell, land.coverRecipe);
       expect(next).toEqual(prior);
       expect(prior).not.toHaveProperty("cover");
+      expect(prior).not.toHaveProperty("soil");
+      expect(next).not.toHaveProperty("soil");
       if (land.retained(cell)) expect(cover).toBeUndefined();
       else expect(cover?.byteLength).toBe(1552);
     }

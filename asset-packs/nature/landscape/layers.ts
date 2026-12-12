@@ -10,6 +10,9 @@ import type { LandscapeSample, LandscapeSampler } from "./sampler";
 export interface LandscapeLayers {
   /** Linear RGBA PBR multipliers in the order of the original bank vertices. */
   readonly colors: Float32Array;
+  /** Optional optical temperature, moisture, saturation and finish weight
+   * (four unorm8 values per vertex). This cannot certify water or contact. */
+  readonly soil?: Uint8Array;
   /** One merged water surface in tile-local XZ and absolute Y metres. */
   readonly water?: {
     /** Tight XYZ triples, +Y up. */ readonly positions: Float32Array;
@@ -68,12 +71,14 @@ interface WaterValue {
 
 /** @param s - Prepared, approved worker field. @param tile - Owned tile from that field.
  * @param observe - Optional low-cardinality worker instrumentation.
+ * @param soil - Request a separate continuous climate attribute for close views.
  * @returns Indexed water clipped against the actual bank, plus material multipliers.
  * Throws on stale pins or unsupported allocation rather than labelling them dry. */
 export function landscapeLayers(
   s: LandscapeSampler,
   tile: TerrainTile,
   observe?: Observer,
+  soil = false,
 ): LandscapeLayers {
   let span: ReturnType<Observer> | undefined, result: LandscapeLayers | undefined;
   try {
@@ -82,7 +87,7 @@ export function landscapeLayers(
     /* Diagnostics are not authority. */
   }
   try {
-    result = project(s, tile);
+    result = project(s, tile, soil);
     return result;
   } finally {
     try {
@@ -98,8 +103,9 @@ export function landscapeLayers(
 
 /** Limit work to one full 64 m bank. Every input face clips to at most two faces.
  * @param s - Prepared landscape. @param tile - Non-detached tile.
+ * @param includeSoil - Retain the climate read already needed by the swatch.
  * @returns No more than one shoreline mesh, preserving true wet holes and separate arms. */
-function project(s: LandscapeSampler, tile: TerrainTile): LandscapeLayers {
+function project(s: LandscapeSampler, tile: TerrainTile, includeSoil: boolean): LandscapeLayers {
   const { positions: p, normals: n, indices } = tile.geometry;
   if (
     tile.frame !== s.frame ||
@@ -117,6 +123,8 @@ function project(s: LandscapeSampler, tile: TerrainTile): LandscapeLayers {
     0,
   );
   const colors = new Float32Array(bank.length * 4);
+  const soil = includeSoil ? new Uint8Array(colors.length) : undefined;
+  const ground = { colors, ...(soil && { soil }) };
   const values = new Map<number, WaterValue>();
   const points = bank.map((point, i) => {
     const x = tile.cell.x * W + point.x,
@@ -125,11 +133,21 @@ function project(s: LandscapeSampler, tile: TerrainTile): LandscapeLayers {
     const up = Number(n[3 * i + 1]);
     if (!(up > 0 && up <= 1) || -point.depth !== Math.fround(sample.heightMm / 1000))
       throw Error("Landscape bank differs from source");
-    shade(colors, i, sample, up, ramp(0, 32, s.distanceToPreserved(x, z)));
+    const blend = ramp(0, 32, s.distanceToPreserved(x, z));
+    shade(colors, i, sample, up, blend);
+    if (soil) {
+      // Reuse the signed station, not a second coarser texture projection.
+      // Quantize after solving the exact linear colour and climate. Identical
+      // edge vertices (including the one-metre fan) encode identical values.
+      soil[4 * i] = Math.round(sample.temperature * 255);
+      soil[4 * i + 1] = Math.round(sample.moisture * 255);
+      soil[4 * i + 2] = Math.round(sample.saturation * 255);
+      soil[4 * i + 3] = Math.round(blend * 255);
+    }
     const y = Math.fround(sample.stageMm / 1000);
     return { ...point, depth: point.depth + y };
   });
-  if (!points.some((p) => p.depth > 0)) return { colors };
+  if (!points.some((p) => p.depth > 0)) return ground;
 
   /** @param p - Source or clipped corner. @returns Cached finite stage and gradients. */
   const read = (p: BankPoint): WaterValue => {
@@ -198,7 +216,7 @@ function project(s: LandscapeSampler, tile: TerrainTile): LandscapeLayers {
   }
   if (faces.length === 0 || slots.size >= 65536) throw Error("Unsupported water resolution");
   return {
-    colors,
+    ...ground,
     water: {
       positions: new Float32Array(pos),
       normals: new Float32Array(normal),
