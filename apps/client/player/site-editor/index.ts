@@ -1,3 +1,4 @@
+import { sketchPassage } from "@scenurgy/settlement-pack";
 import { createStreetPanel } from "./streets";
 import { linkedScopes, type LinkedScopes } from "./linked-scopes";
 import { createComposition } from "./composition";
@@ -96,6 +97,7 @@ function mount(
       zones: [],
       courses: [],
       ...(vocabulary.streetTypes && { frontages: [] }),
+      ...(vocabulary.decks && { decks: [] }),
     }));
   });
   const tools = element("div", undefined, "site-actions");
@@ -160,6 +162,17 @@ function mount(
       if (next === state) return;
       if (next.frontages?.length && (next.size !== state.size || next.cellSize !== state.cellSize))
         readSiteSketch(JSON.stringify(next), vocabulary);
+      // Validate topology on demand, not on every brush stroke. A resize or
+      // second walk may invalidate the directed section without touching it.
+      if (
+        vocabulary.journeys &&
+        (next.links !== state.links ||
+          next.courses !== state.courses ||
+          next.items !== state.items ||
+          next.decks !== state.decks ||
+          next.size !== state.size)
+      )
+        sketchPassage(next);
       linked.protect(next);
       history.push(state);
       if (history.length > 32) history.shift();
@@ -299,6 +312,7 @@ function mount(
     landscape.refresh();
     const review = vectors.refresh();
     streets?.refresh(review);
+    objects.report?.(review.sectionIssue);
     grid.refresh();
   };
   function changed(message: string): void {

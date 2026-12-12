@@ -73,7 +73,7 @@ export function createVectorTools(ports: DrawingPorts) {
     z = numberInput(0, 48, 1, 0);
   const current = () => drawings(ports.read()).find((d) => drawingKey(d) === selection.value);
   const draw = () => {
-    overlay.draw(projection(), selection.value, ports.owner(), draft);
+    overlay.draw(projection(), selection.value, ports.owner(), draft, map.section);
   };
   const update = () => {
     const active = current();
@@ -94,16 +94,33 @@ export function createVectorTools(ports: DrawingPorts) {
     if (active) {
       const count = map.cells.get(selection.value)?.size ?? 0;
       const members = [
+        ...(site.decks ?? [])
+          .filter((d) => d.zones.includes(active.id))
+          .map((d) => d.id + " · bridge on " + d.river),
         ...site.items.filter((i) => i.zones?.includes(active.id)).map((i) => i.id),
         ...(site.features ?? [])
           .filter((f) => f.zones?.includes(active.id))
           .map((f) => f.id + (f.crossing ? " + bridge" : " · " + f.kind)),
       ];
+      const trip = site.links.find((l) => l.along?.course === active.id);
       summary.textContent =
         cellMeasure(count) +
         " · " +
         ("layer" in active
-          ? layers[active.layer] + " along " + String(active.vertices.length) + " stations"
+          ? layers[active.layer] +
+            " along " +
+            String(active.vertices.length) +
+            " stations" +
+            (trip?.along
+              ? " · " +
+                trip.from +
+                " → " +
+                trip.to +
+                " follows points " +
+                String(trip.along.first + 1) +
+                " → " +
+                String(trip.along.last + 1)
+              : "")
           : "Required by " +
             (members.join(", ") || "no goals yet") +
             (item

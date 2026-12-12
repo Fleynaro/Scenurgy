@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { author, canonicalJson, parseWorldSeed } from "@scenurgy/contracts";
-import type { SiteSketch } from "@scenurgy/settlement-pack";
+import { sample, journey, walk, seed, suffix } from "./course-fields-input";
+import { author, canonicalJson } from "@scenurgy/contracts";
 import {
   districtSitePack,
   reachSitePack,
@@ -23,83 +23,6 @@ import {
 import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
 import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
 
-const seed = parseWorldSeed(19323571);
-const suffix = "629593e4-fdd6-459c-af06-7d304e4bfc8c";
-const journey = { course: "stair", first: 3, last: 1 };
-const walk = {
-  from: "spring",
-  to: "seat",
-  kind: "connect" as const,
-  distance: 1,
-  via: "west",
-  along: journey,
-};
-const sample: SiteSketch = {
-  size: 17,
-  cellSize: 1.87,
-  style: { period: 0.4, richness: 0.51, hue: 128 },
-  relief: 0.65,
-  vegetation: 0.28,
-  rivers: 0,
-  lakes: 0,
-  zones: [
-    {
-      id: "shelf",
-      vertices: [
-        [3, 2],
-        [14, 2],
-        [14, 9],
-        [11, 9],
-        [11, 8],
-        [3, 8],
-      ],
-    },
-    {
-      id: "gap",
-      vertices: [
-        [7, 6],
-        [10, 6],
-        [10, 7],
-        [7, 7],
-      ],
-    },
-    {
-      id: "turn",
-      vertices: [
-        [7, 11],
-        [10, 11],
-        [10, 12],
-        [7, 12],
-      ],
-    },
-  ],
-  courses: [
-    {
-      id: "stair",
-      layer: "road",
-      vertices: [
-        [3, 6],
-        [5, 6],
-        [7, 6],
-        [11, 6],
-        [13, 6],
-      ],
-    },
-  ],
-  samples: Array.from({ length: 17 }, (_, z) =>
-    [7, 9].map((x) => ({ at: [x, z] as const, layer: "water" as const, value: 0 })),
-  ).flat(),
-  features: [{ id: "kelp", kind: "river" }],
-  decks: [
-    { id: "west", river: "kelp", zones: ["gap", "shelf"] },
-    { id: "fan", river: "kelp", zones: ["turn"] },
-  ],
-  items: [
-    { id: "spring", form: "waterSource", pin: [14, 6] },
-    { id: "seat", form: "rest", pin: [2, 6] },
-  ],
-  links: [walk],
-};
 const fields = (form: unknown) => new Map([["sketch", JSON.stringify(form)]]);
 
 it("authors a reverse journey on a two-mask deck and remeasures its occupied path with fresh workers on replay", async () => {
@@ -117,7 +40,7 @@ it("authors a reverse journey on a two-mask deck and remeasures its occupied pat
     links: [{ from: "spring", to: "seat", kind: "connect", via: "west", along: journey }],
   });
   expect(prompt.summary(encoded)).toMatchObject({
-    "Required walk": "spring → seat on stair · vertices 3 → 1 via west",
+    "Required walk": "spring → seat on stair · vertices 4 → 2 via west",
     "Distinct bridges": "west over kelp in gap ∩ shelf; fan over kelp in turn",
   });
   const compact = await editor.author(seed, suffix, new Map([["sketch", encoded]]));

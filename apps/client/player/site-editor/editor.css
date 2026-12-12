@@ -324,6 +324,20 @@
 .site-editor .site-links li > button {
   flex-shrink: 0;
 }
+.site-editor .site-district-panel p {
+  overflow-wrap: anywhere;
+}
+.site-editor .site-journey .site-fields > label:nth-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+.site-editor :is(.site-journey, .site-bridges) button:disabled {
+  opacity: 0.65;
+}
+#world-parameters .site-editor .site-journey-issue {
+  color: #ffb6a2;
+  border-inline-start: 2px solid currentcolor;
+  padding-inline-start: 0.55rem;
+}
 .site-editor .site-landscape > .site-district-panel {
   margin-block: 0.85rem;
 }
@@ -455,6 +469,20 @@
 }
 .site-editor .site-vectors .line-exclude {
   stroke: #ff9892;
+}
+.site-editor .site-vectors .trip-bed {
+  stroke: #29332e;
+  stroke-width: 6;
+}
+.site-editor .site-vectors .trip-road {
+  stroke: #ffce68;
+  stroke-width: 3;
+  stroke-dasharray: 8 4;
+  stroke-linecap: butt;
+}
+.site-editor .site-vectors .trip-arrow {
+  stroke: #fff2cb;
+  stroke-width: 3;
 }
 .site-editor .site-vectors .preview {
   stroke: #fff0c4;

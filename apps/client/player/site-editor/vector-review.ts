@@ -1,3 +1,4 @@
+import { createTravelReview } from "./travel-map";
 import {
   contradictoryCrossing,
   sitePaintConflict,
@@ -33,12 +34,16 @@ export interface MapReview {
   readonly warnings: ReadonlyMap<number, string>;
   readonly empty: readonly string[];
   readonly terrain: readonly string[];
+  /** Ordered authored stations only; never a solver or native mobility certificate. */
+  readonly section?: readonly number[];
+  readonly sectionIssue?: string;
 }
 
 /** @returns A local reviewer with weak shape caches, discarded with this field. One edit
  * to a role or sparse datum must not re-rasterize every polygon on a 48² phone survey.
  * A spacing change does invalidate coverage: the specialist projects actual metre values. */
 export function createMapReview() {
+  const travel = createTravelReview();
   const cache = new WeakMap<Drawing, { size: number; step: number; cells: Set<number> }>();
   return (sketch: SiteSketch): MapReview => {
     const { size, cellSize: step } = sketch;
@@ -101,7 +106,10 @@ export function createMapReview() {
       }
     }
     const terrain: string[] = [];
-    const cycle = contradictoryCrossing(sketch);
+    const cycle = contradictoryCrossing({
+      links: sketch.links,
+      ...(sketch.decks && { crossings: sketch.decks }),
+    });
     if (cycle)
       terrain.push(
         cycle +
@@ -148,7 +156,8 @@ export function createMapReview() {
           );
       }
     }
-    return { cells, at, paint, warnings, empty, terrain };
+    const progress = travel(sketch, cells, paint, terrain);
+    return { cells, at, paint, warnings, empty, terrain, ...progress };
   };
 }
 
@@ -168,7 +177,26 @@ export function changeDrawing(
   if (course) {
     const courses = (sketch.courses ?? []).filter((d) => drawingKey(d) !== key);
     if (next && "layer" in next) courses.push(next);
-    return { ...sketch, courses };
+    if (!original || !sketch.links.some((l) => l.along?.course === original.id))
+      return { ...sketch, courses };
+    // Vertex indices travel with a deliberate name edit. Inserting,
+    // removing or reordering points can silently redirect an indexed trip.
+    if (
+      !next ||
+      !("layer" in next) ||
+      next.layer !== "road" ||
+      next.vertices.length !== original.vertices.length ||
+      next.vertices.some(
+        ([x, z], i) => original.vertices[i]?.[0] !== x || original.vertices[i]?.[1] !== z,
+      )
+    )
+      throw Error("Release the required road section before changing or deleting this course.");
+    const links = sketch.links.map((l) =>
+      l.kind === "connect" && l.along?.course === original.id
+        ? { ...l, along: { ...l.along, course: next.id } }
+        : l,
+    );
+    return { ...sketch, courses, links };
   }
   const zones = (sketch.zones ?? []).filter((d) => drawingKey(d) !== key);
   if (next) zones.push(next);
@@ -183,7 +211,12 @@ export function changeDrawing(
     if (!next) throw Error("Release " + feature.id + " from this region before deleting it.");
     return { ...feature, zones: feature.zones.map((id) => (id === original.id ? next.id : id)) };
   });
-  return { ...sketch, zones, items, ...(features && { features }) };
+  const decks = sketch.decks?.map((d) => {
+    if (!d.zones.includes(original.id)) return d;
+    if (!next) throw Error("Release bridge " + d.id + " from this region before deleting it.");
+    return { ...d, zones: d.zones.map((z) => (z === original.id ? next.id : z)) };
+  });
+  return { ...sketch, zones, items, ...(features && { features }), ...(decks && { decks }) };
 }
 
 /** @param sketch - Current draft. @param owner - Named role or population.

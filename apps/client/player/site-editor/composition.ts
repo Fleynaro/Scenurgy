@@ -1,3 +1,4 @@
+import { createBridgeControls } from "./bridges";
 import { siteFeatureKinds } from "@scenurgy/settlement-pack";
 import type {
   SiteFeature,
@@ -145,6 +146,9 @@ export function createComposition(
       }));
     }),
   );
+  const bridges = vocabulary.decks
+    ? createBridgeControls({ read: ports.read, edit: update })
+    : undefined;
   const district = vocabulary.district
     ? createDistrictControls(ports.read, update, linked)
     : undefined;
@@ -153,6 +157,7 @@ export function createComposition(
     element("summary", "Terrain features & groups"),
     field,
     ...(district ? [district.panel] : []),
+    ...(bridges ? [bridges.panel] : []),
     title,
     element(
       "p",
@@ -187,6 +192,7 @@ export function createComposition(
       ? "Selected · " + selected()
       : "Select an object to add requirements";
     district?.refresh();
+    bridges?.refresh();
     fill(neighbour, ["", ...names]);
     fill(feature, names);
     fill(
@@ -208,6 +214,7 @@ export function createComposition(
         (state) => {
           if (
             state.links.some((l) => l.via === f.id) ||
+            state.decks?.some((d) => d.river === f.id) ||
             state.items.some((i) => i.terrain?.some((l) => l.feature === f.id)) ||
             state.features?.some((other) => other.near?.feature === f.id)
           )

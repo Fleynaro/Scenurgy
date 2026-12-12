@@ -1,3 +1,4 @@
+import { createJourneyControls, tripLabel } from "./journeys";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { SketchUse, SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
@@ -16,6 +17,8 @@ export function editSketchObject(
   id: string,
   replacement?: SketchItem,
 ): SiteSketch {
+  if (!replacement && sketch.links.some((l) => l.along && (l.from === id || l.to === id)))
+    throw Error("Release the required road section before removing a participating object.");
   const items: SketchItem[] = [];
   for (const item of sketch.items) {
     if (item.id === id) {
@@ -239,18 +242,24 @@ export function createObjects(
   const distField = labeled("Distance (cells)", distance);
   const deck = element("select");
   const deckField = labeled("Crossing on this route", deck);
-  let recent: SiteSketch["features"];
+  let recent: SiteSketch["features"], previousDecks: SiteSketch["decks"];
   const updateCrossings = (sketch: SiteSketch) => {
-    if (!vocabulary.traverse || (recent === sketch.features && deck.options.length)) return;
+    if (
+      !(vocabulary.traverse || vocabulary.decks) ||
+      (recent === sketch.features && previousDecks === sketch.decks && deck.options.length)
+    )
+      return;
+    previousDecks = sketch.decks;
     recent = sketch.features;
     const selected = deck.value;
-    const available = (sketch.features ?? []).filter((f) => f.crossing);
+    const available = vocabulary.traverse ? (sketch.features ?? []).filter((f) => f.crossing) : [];
     deck.replaceChildren(
       new Option("Any walkable route", ""),
       ...available.map((f) => new Option("Across " + f.id, f.id)),
+      ...(sketch.decks ?? []).map((d) => new Option(d.id + " · " + d.river, d.id)),
     );
-    if (available.some((f) => f.id === selected)) deck.value = selected;
-    deck.disabled = !available.length;
+    if ([...deck.options].some((o) => o.value === selected)) deck.value = selected;
+    deck.disabled = deck.options.length === 1;
   };
   const relationFields = element("div", undefined, "site-fields");
   const needsDistance = (key: string) => key !== "connect" && key !== "servedBy";
@@ -295,11 +304,12 @@ export function createObjects(
     labeled("Relationship", kind),
     labeled("To object", to),
     distField,
-    ...(vocabulary.traverse ? [deckField] : []),
+    ...(vocabulary.traverse || vocabulary.decks ? [deckField] : []),
     linkButton,
   );
   const linkSummary = element("summary", "Relationships");
-  linkPanel.append(linkSummary, linkList, relationFields);
+  const journey = vocabulary.journeys ? createJourneyControls(ports) : undefined;
+  linkPanel.append(linkSummary, linkList, relationFields, ...(journey ? [journey.panel] : []));
   panel.append(title, objectLabel, actions, add, details, linkPanel);
 
   let desiredSelection: string | undefined;
@@ -382,6 +392,7 @@ export function createObjects(
       showSelection();
     }
     updateCrossings(sketch);
+    journey?.refresh();
     linkButton.disabled = sketch.items.length < 2;
     if (sketch.links !== previousLinks) {
       linkSummary.textContent = "Relationships (" + String(sketch.links.length) + ")";
@@ -395,6 +406,7 @@ export function createObjects(
             " · " +
             relations[link.kind] +
             (link.via ? " · across " + link.via : "") +
+            (link.along ? " · " + tripLabel(link) : "") +
             (needsDistance(link.kind) ? " · " + String(link.distance) + " cells" : "");
           const drop = button("Remove", () => {
             ports.edit((s) => ({ ...s, links: s.links.filter((l) => l !== link) }));
@@ -407,5 +419,5 @@ export function createObjects(
       previousLinks = sketch.links;
     }
   };
-  return { panel, refresh, selected: () => selected.value };
+  return { panel, refresh, report: journey?.report, selected: () => selected.value };
 }

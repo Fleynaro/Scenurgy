@@ -269,6 +269,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
         }),
         // Do not hide the exact directed obligation in the truncated list of general links.
         ...(trip?.along && {
+          // Like the map and selectors, display vertex numbers from 1. Only field data uses indices.
           "Required walk":
             trip.from +
             " → " +
@@ -276,9 +277,9 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
             " on " +
             trip.along.course +
             " · vertices " +
-            String(trip.along.first) +
+            String(trip.along.first + 1) +
             " → " +
-            String(trip.along.last) +
+            String(trip.along.last + 1) +
             (trip.via ? " via " + trip.via : " · dry"),
         }),
         ...(s.limits?.length && {
