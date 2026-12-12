@@ -280,6 +280,35 @@ function openReview() {
         board.dispose(false, true);
       }
     },
+    /** @returns Actual sky pixels before and after editing wind velocity.
+     * Hold all other uniforms still, including the solar clock. The fixed
+     * reference tier rules out pressure adaptation as a source of differences. */
+    wind() {
+      if (!sky) throw new Error("Missing active sky");
+      camera.setTarget(new Vector3(0, 15.5, -1));
+      sky.edit({ hour: 12, daySeconds: 0, wind: 80, bearing: 75, cover: 0.5, clouds: "mixed" });
+      const capture = () => {
+        scene.render();
+        return photometry().signature;
+      };
+      const initial = capture();
+      const original = engine.getDeltaTime.bind(engine);
+      try {
+        sky.edit({ daySeconds: 86400 });
+        // Travel 1 km in 12.5 seconds. Advance only the existing observation
+        // clock, then submit the final pose once with a deterministic sun.
+        engine.getDeltaTime = () => 50;
+        for (let i = 0; i < 250; i++) scene.onBeforeCameraRenderObservable.notifyObservers(camera);
+        sky.edit({ hour: 12, daySeconds: 0 });
+        const advected = capture();
+        sky.edit({ wind: 0 });
+        const still = capture();
+        sky.edit({ wind: 107 });
+        return { initial, advected, still, gust: capture(), error: gl.getError() };
+      } finally {
+        engine.getDeltaTime = original;
+      }
+    },
     /** @returns Actual frames at reproducible synthetic pacing inputs, not
      * a device throughput measurement. Hold wind, time, camera, seed and sky
      * fixed so only the workload can cause the recovered image to differ. */

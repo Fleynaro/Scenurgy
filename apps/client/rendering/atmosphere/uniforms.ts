@@ -2,6 +2,7 @@ import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3 } from "@scenurgy/contracts";
+import { cloudMotion } from "./advection";
 
 /** Earth-independent presentation input. Bearings are measured from the local
  * north; deck offsets include the floating origin, not a chunk-relative seed. */
@@ -10,8 +11,8 @@ export interface OpticalView {
   readonly position: Vec3;
   /** Vertical angular sampling interval in radians per framebuffer pixel. */
   readonly pixel: number;
-  /** Unwrapped elapsed seconds during active presentation, not solar hours. */
-  readonly elapsed: number;
+  /** Active seconds since the last frame, zero on an edit. */
+  readonly stepSeconds: number;
   /** Active noise octave count, bounded by the compiled representation. */
   readonly bands: number;
 }
@@ -49,9 +50,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     .setVector4("detail", detail)
     .setVector3("streak", streak);
   const degree = Math.PI / 180;
-  /** @param value - World coordinate in units of whole noise tiles.
-   * @returns A positive periodic coordinate before converting to float32. */
-  const repeat = (value: number) => value - Math.floor(value);
+  const motion = cloudMotion(size);
 
   /** @param p - Admitted projection profile. @param frame - Current illumination.
    * @param view - Actual camera measurement. */
@@ -70,28 +69,11 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
       frame.illuminated,
       p.stars,
     );
-    const wind = (p.north + p.bearing) * degree;
-    const wx = Math.sin(wind),
-      wz = -Math.cos(wind);
-    streak.set(wx, wz, view.bands);
-    const [x, y, z] = view.position;
-    const distance = p.wind * view.elapsed;
-    const period = size * p.cloudScale;
-    low.set(
-      repeat((x - wx * distance) / period),
-      repeat((z - wz * distance) / period),
-      p.cloudBase - y,
-      p.cloudScale,
-    );
-    // High ice layer: greater velocity and different principal axes. Use
-    // double precision to apply the same anisotropy as the directional path.
-    const highScale = p.cloudScale * 1.7;
-    high.set(
-      repeat(((x * wx + z * wz - 1.6 * distance) * 0.56) / (size * highScale)),
-      repeat(((-x * wz + z * wx) * 1.85) / (size * highScale)),
-      p.cloudBase + 5300 - y,
-      highScale,
-    );
+    const deck = motion(p, view.position, view.stepSeconds);
+    streak.set(deck.windX, deck.windZ, view.bands);
+    const height = p.cloudBase - view.position[1];
+    low.set(deck.waterU, deck.waterV, height, p.cloudScale);
+    high.set(deck.iceU, deck.iceV, height + 5300, deck.iceScale);
     weather.set(
       p.cover,
       p.clouds === "cirrus" ? 0 : 1,

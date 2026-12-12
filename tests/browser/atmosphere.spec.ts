@@ -136,6 +136,11 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   for (const [i, channel] of boundary.duskGround.entries())
     expect(Math.abs((boundary.duskAir[i] ?? -255) - channel)).toBeLessThanOrEqual(1);
   expect(boundary.duskGlow[0]).toBeGreaterThan((boundary.duskAir[0] ?? 0) + 25);
+  const wind = await page.evaluate(() => window.skyReview.wind());
+  expect(wind.error).toBe(0);
+  expect(wind.advected).not.toBe(wind.initial);
+  expect(wind.still).toBe(wind.advected);
+  expect(wind.gust).toBe(wind.advected);
   const workload = await page.evaluate(() => window.skyReview.adapt());
   expect(workload.first.bands).toBe(4);
   expect(workload.slow.bands).toBe(2);

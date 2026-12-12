@@ -184,25 +184,23 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     scene.fogMode = Scene.FOGMODE_EXP;
     scene.fogColor = new Color3();
     scene.clearColor = new Color4(0, 0, 0, 1);
-    // Cloud advection keeps its epoch over time scrubs; speed edits rebase
-    // the solar clock, not the phase of the noise field.
-    let elapsed = 0,
-      solarSeconds = 0;
+    // The solar clock can be scrubbed independently of wind displacement.
+    let solarSeconds = 0;
     const shadowDir = Vector3.Zero();
     const tint = new Color3();
     /** @param tick - Whether this is a real frame or a synchronous settings edit. */
     function update(tick: boolean): void {
       if (disposed) return;
       const p = field.parameters;
+      let stepSeconds = 0;
       if (tick && p.daySeconds > 0) {
         // A sleeping, hidden or detached tab must not apply an unbounded jump.
         const milliseconds = engine.getDeltaTime();
         budget.sample(milliseconds);
-        const dt = Number.isFinite(milliseconds)
+        stepSeconds = Number.isFinite(milliseconds)
           ? Math.min(0.1, Math.max(0, milliseconds * 0.001))
           : 0;
-        elapsed += dt;
-        solarSeconds += dt;
+        solarSeconds += stepSeconds;
         frame = field.sample(solarSeconds);
       }
       const camera = scene.activeCamera;
@@ -214,7 +212,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
           (eye?.y ?? 0) + (origin?.[1] ?? 0),
           (eye?.z ?? 0) + (origin?.[2] ?? 0),
         ],
-        elapsed,
+        stepSeconds,
         bands: budget.bands,
         pixel: (camera?.fov ?? 0.8) / Math.max(1, engine.getRenderHeight()),
       });
