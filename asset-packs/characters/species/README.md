@@ -15,3 +15,9 @@ Run `npm run test:unit -- species` from the repository root for decoding, normal
 ## Facial proportions
 
 The [head chart](../human/head/frame.ts) widens the orbital apertures inside the original eyelid patches. A lower-face projection advances the dental arches with the lips. The same chart lifts and broadens the dome, so headwear follows it. The [ear chart](../human/head/features.ts) blends between long pointed, high feline and fan-shaped ears on each side. Each ear keeps its occurrence identity. Shape changes use the original rig and its 52 expression channels. The three tessellations share the same landmarks.
+
+## Cranial anatomy
+
+The [crown](crown.ts) places two swept horns, eight shorter spurs, a six-ray crest, paired scalp streamers, antennae with bulbs, tusks and chin barbels on the same skull. Each starts in the local face chart. The [sweep](crown-sweep.ts) follows a curved axis with smoothly transported sections. Small roots extend into the skull to survive coarse tessellation. Growth below 0.005 omits the feature and its optical ranges. Each side and repeated ray owns a stable ID. The scalp pieces follow the head and the lower tusks follow expression displacements.
+
+The combined 31 surfaces cost at most 10,304 / 4,688 / 1,984 additional triangles in the isolated near / mid / far sweep. The preview uses rigid attachment to the skull for scalp streamers. It does not simulate cloth, hair or soft-tissue contact with hats.
