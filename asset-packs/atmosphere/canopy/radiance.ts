@@ -153,9 +153,14 @@ void main() {
   // horizon at grazing angles. The low sun warms only the sunward band.
   zenith = mix(zenith,vec3(0.64,0.72,0.78)*light.x,0.92*light.w);
   vec3 color = mix(horizon,light.z*zenith,fade);
-  color += light.z * light.y * exp(-6.0*abs(rd.y)) * pow(max(mu,0.0),4.0)
+  // Fade directional scattering into the common PBR extinction colour in
+  // the lowest four degrees (sin(4 degrees) ~= 0.07). Applying twilight
+  // to both sides of the tangent leaks a second orange horizon through
+  // the end of finite ground. Keep the direct disks on their own limb mask.
+  float clearRay = smoothstep(0.0,0.07,rd.y);
+  color += light.z * clearRay * light.y * exp(-6.0*max(rd.y,0.0)) * pow(max(mu,0.0),4.0)
          * vec3(1.1,0.26,0.025);
-  color += light.z * above * light.x * light.w * 0.49 * miePhase * beam;
+  color += light.z * clearRay * light.x * light.w * 0.49 * miePhase * beam;
   // Stars and lunar disk are behind all cloud layers. The surface normal
   // of the visible hemisphere points back at the observer at disk centre.
   float moonDistance = length(rd-moonDir);
@@ -163,7 +168,7 @@ void main() {
   if (night > 0.01) {
     float star = stars(normalize(starsRay)) * bodies.w * fade * smoothstep(0.64,0.99,night);
     color += star * vec3(0.80,0.88,1.0) * light.z;
-    color += vec3(0.014,0.024,0.048) * bodies.z * night * above
+    color += vec3(0.014,0.024,0.048) * bodies.z * night * clearRay
            / (1.0 + 320.0*moonDistance*moonDistance);
   }
   float lunarMask = 1.0-smoothstep(bodies.y-softness,bodies.y+softness,moonDistance);

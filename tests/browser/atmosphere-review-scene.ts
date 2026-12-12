@@ -248,6 +248,20 @@ function openReview() {
         const restored = sample(0.86);
         streaming = true;
         scene.render();
+        const returned = sample(0.86);
+
+        // The western sun is now just below the horizon in front of the
+        // camera. Compare the same ray with and without the faded board.
+        // A short ground mesh used to expose a bright peach stripe behind
+        // the more muted fog, despite the nominal horizon colours matching.
+        sky.edit({ latitude: 0, declination: 0, north: 90, hour: 18.12, cover: 0 });
+        scene.render();
+        const duskGround = sample(0.86, 0.47);
+        board.setEnabled(false);
+        floor.setEnabled(false);
+        scene.render();
+        const duskAir = sample(0.86, 0.47);
+        const duskGlow = sample(0.5, 0.56);
         return {
           centre,
           foot,
@@ -255,10 +269,14 @@ function openReview() {
           edge,
           fog,
           restored,
-          returned: sample(0.86),
+          returned,
+          duskGround,
+          duskAir,
+          duskGlow,
           error: gl.getError(),
         };
       } finally {
+        floor.setEnabled(true);
         board.dispose(false, true);
       }
     },
