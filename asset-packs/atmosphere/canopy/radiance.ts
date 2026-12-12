@@ -55,7 +55,7 @@ uniform vec4 bodies;
 uniform vec4 lowDeck, highDeck; // XY origin, relative height, horizontal scale
 uniform vec4 weather; // sky cover, low fraction, high fraction, storm amount
 uniform vec4 detail; // stratus blend, fog visibility, pixel cone angle, seed offset
-uniform vec2 streak; // horizontal unit vector along local wind
+uniform vec3 streak; // XY wind axis. Z active octaves, at most BANDS.
 
 // The integer octave matrix rotates by atan(1/2) while increasing spatial
 // frequency by sqrt(5). An integer shift remains an integer under every
@@ -63,12 +63,16 @@ uniform vec2 streak; // horizontal unit vector along local wind
 float field(vec2 p) {
   float sum = 0.0, weight = 0.55;
   for (int i = 0; i < BANDS; ++i) {
+    // The budget is uniform across fragments. Never force divergent
+    // derivatives inside a texture lookup and never shift the base lattice.
+    float contribution = clamp(streak.z - float(i), 0.0, 1.0);
+    if (contribution <= 0.0) break;
     vec2 cell = p*64.0;
     vec2 f = fract(cell);
     // Cubic interpolation remaps the hardware bilinear sample inside a
     // single cell. Mipmaps remove unresolved high frequencies at grazing angles.
     vec2 uv = (floor(cell) + f*f*(3.0-2.0*f) + 0.5)/64.0;
-    sum += weight * (texture2D(lattice,uv).r - 0.5);
+    sum += contribution * weight * (texture2D(lattice,uv).r - 0.5);
     weight *= 0.51;
     p = mat2(2.0,1.0,-1.0,2.0) * p + vec2(0.31,0.17);
   }
@@ -100,7 +104,7 @@ float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge) {
   // transformed before wrapping so camera translations preserve continuity.
   if (wisps) {
     vec2 side = vec2(-streak.y,streak.x);
-    uv = deck.xy + vec2(dot(projected,streak)*0.56, dot(projected,side)*1.85);
+    uv = deck.xy + vec2(dot(projected,streak.xy)*0.56, dot(projected,side)*1.85);
   }
   // Vector warping breaks up regular lattice alignment without disturbing
   // repeatability. Keep the offset below one base cell to avoid folded stripes.
@@ -118,9 +122,9 @@ float coverage(vec3 rd, vec4 deck, bool wisps, out float sunEdge) {
   #if BANDS >= 4
   // A second, tapered sample above the base approximates the cap of a
   // rising bank. Suppress this extra traversal on flat layers and mobile.
-  if (!wisps && detail.x < 0.5) {
+  if (!wisps && detail.x < 0.5 && streak.z > 3.0) {
     float cap = field(uv + 0.105*projected);
-    float rim = smoothstep(cutoff+0.015,cutoff+0.19,cap);
+    float rim = smoothstep(cutoff+0.015,cutoff+0.19,cap) * min(1.0,streak.z-3.0);
     sunEdge += 0.4*rim*(1.0-amount);
     amount = max(amount,0.96*rim);
   }

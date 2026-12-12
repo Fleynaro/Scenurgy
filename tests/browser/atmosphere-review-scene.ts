@@ -19,6 +19,14 @@ function openReview() {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
+  // A failed shader otherwise leaves the scene waiting until the outer
+  // browser timeout, discarding the actionable GLSL compiler diagnostics.
+  const compileFailure = new Promise<never>((_, reject) => {
+    engine.onEffectErrorObservable.addOnce(({ errors }) => {
+      reject(new Error(errors));
+    });
+  });
+  const ready = () => Promise.race([scene.whenReadyAsync(), compileFailure]);
   const camera = new TargetCamera("atmosphere review", new Vector3(0, 14, 0), scene);
   camera.fov = 1.03;
   camera.maxZ = 6000;
@@ -44,6 +52,33 @@ function openReview() {
       pixels,
     );
     return Array.from(pixels);
+  };
+  /** @returns Actual frame luminance bounds and a comparison digest of the rendered RGB. */
+  const photometry = () => {
+    const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+    gl.readPixels(
+      0,
+      0,
+      gl.drawingBufferWidth,
+      gl.drawingBufferHeight,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      pixels,
+    );
+    let sum = 0,
+      peak = 0,
+      signature = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const rgb = (pixels[i] ?? 0) + (pixels[i + 1] ?? 0) + (pixels[i + 2] ?? 0);
+      sum += rgb;
+      peak = Math.max(peak, rgb);
+      signature = Math.imul(signature ^ rgb, 16777619);
+    }
+    return {
+      mean: sum / (pixels.length * 0.75),
+      peak,
+      signature,
+    };
   };
   let sky: ReturnType<typeof mountAtmosphere> | undefined;
   const draws: number[] = [];
@@ -98,36 +133,16 @@ function openReview() {
       camera.position.set(x, 14, z);
       camera.fov = fov;
       camera.setTarget(new Vector3(x + Math.sin(yaw), 14 + Math.tan(elevation), z - Math.cos(yaw)));
-      await scene.whenReadyAsync();
+      await ready();
       draws.length = 0;
       scene.render();
-      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
-      gl.readPixels(
-        0,
-        0,
-        gl.drawingBufferWidth,
-        gl.drawingBufferHeight,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        pixels,
-      );
-      let sum = 0,
-        peak = 0,
-        signature = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const rgb = (pixels[i] ?? 0) + (pixels[i + 1] ?? 0) + (pixels[i + 2] ?? 0);
-        sum += rgb;
-        peak = Math.max(peak, rgb);
-        signature = Math.imul(signature ^ rgb, 16777619);
-      }
       return {
-        mean: sum / (pixels.length * 0.75),
-        peak,
-        signature,
+        ...photometry(),
         draws: [...draws],
         error: gl.getError(),
         pickables: scene.meshes.filter((mesh) => mesh.isPickable).length,
         lights: scene.lights.length,
+        bands: sky.bands,
         density: scene.fogDensity,
         linear: scene.fogMode === Scene.FOGMODE_LINEAR,
         start: scene.fogStart,
@@ -186,7 +201,7 @@ function openReview() {
       const wall = pane(-1.3, 3, Color3.Green(), 1);
       const glass = pane(0.85, 2, Color3.Red(), 0.5);
       try {
-        await scene.whenReadyAsync();
+        await ready();
         draws.length = 0;
         witness = null;
         scene.render();
@@ -220,7 +235,7 @@ function openReview() {
       new WindowHorizon(surface, { x: 0, z: -4, halfWidth: 2, halfDepth: 2 }, () => streaming);
       board.material = surface;
       try {
-        await scene.whenReadyAsync();
+        await ready();
         scene.render();
         const centre = sample(0.5),
           foot = sample(0.73, 0.15),
@@ -244,6 +259,42 @@ function openReview() {
         };
       } finally {
         board.dispose(false, true);
+      }
+    },
+    /** @returns Actual frames at reproducible synthetic pacing inputs, not
+     * a device throughput measurement. Hold wind, time, camera, seed and sky
+     * fixed so only the workload can cause the recovered image to differ. */
+    async adapt() {
+      sky?.dispose();
+      const lease = mountAtmosphere(scene, {
+        seed: parseWorldSeed(9217),
+        settings: { clouds: "cumulus", hour: 11, wind: 0, cover: 0.53, daySeconds: 0 },
+      });
+      sky = lease;
+      camera.setTarget(new Vector3(-1, 14.9, -1));
+      await ready();
+      const original = engine.getDeltaTime.bind(engine);
+      /** @param ms - Synthetic pacing. @param samples - Clock ticks, not browser wall time.
+       * @returns A real framebuffer and installed resource counts after convergence. */
+      const observe = (ms: number, samples: number) => {
+        lease.edit({ daySeconds: 86400 });
+        engine.getDeltaTime = () => ms;
+        for (let i = 0; i < samples; i++)
+          scene.onBeforeCameraRenderObservable.notifyObservers(camera);
+        lease.edit({ daySeconds: 0, hour: 11 });
+        draws.length = 0;
+        scene.render();
+        return {
+          bands: lease.bands,
+          signature: photometry().signature,
+          draws: [...draws],
+          error: gl.getError(),
+        };
+      };
+      try {
+        return { first: observe(16, 0), slow: observe(60, 65), recovered: observe(16, 1600) };
+      } finally {
+        engine.getDeltaTime = original;
       }
     },
     /** @returns Remaining resources after explicit lease release and then full shutdown. */

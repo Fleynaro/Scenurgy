@@ -1,5 +1,5 @@
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
-import { Vector2, Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 
@@ -12,6 +12,8 @@ export interface OpticalView {
   readonly pixel: number;
   /** Unwrapped elapsed seconds during active presentation, not solar hours. */
   readonly elapsed: number;
+  /** Active noise octave count, bounded by the compiled representation. */
+  readonly bands: number;
 }
 
 /** @param material - Per-lease shader, not shared with a different scene.
@@ -31,7 +33,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     high = new Vector4(),
     weather = new Vector4(),
     detail = new Vector4(),
-    streak = new Vector2();
+    streak = new Vector3();
   material
     .setVector3("molecular", molecular)
     .setVector3("sunDir", sun)
@@ -45,7 +47,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     .setVector4("highDeck", high)
     .setVector4("weather", weather)
     .setVector4("detail", detail)
-    .setVector2("streak", streak);
+    .setVector3("streak", streak);
   const degree = Math.PI / 180;
   /** @param value - World coordinate in units of whole noise tiles.
    * @returns A positive periodic coordinate before converting to float32. */
@@ -71,7 +73,7 @@ export function opticalUniforms(material: ShaderMaterial, size: number, phase: n
     const wind = (p.north + p.bearing) * degree;
     const wx = Math.sin(wind),
       wz = -Math.cos(wind);
-    streak.set(wx, wz);
+    streak.set(wx, wz, view.bands);
     const [x, y, z] = view.position;
     const distance = p.wind * view.elapsed;
     const period = size * p.cloudScale;

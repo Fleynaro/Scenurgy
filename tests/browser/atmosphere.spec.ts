@@ -81,6 +81,7 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
       expect(stats.draws).toHaveLength(2);
       expect(stats.pickables).toBe(1);
       expect(stats.lights).toBe(3);
+      expect(stats.bands).toBe([6, 4, 3][level]);
       if (name === "night") {
         expect(stats.mean).toBeLessThan(50);
         expect(stats.sun).toBe(0);
@@ -130,6 +131,13 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     expect(Math.abs((boundary.edge[i] ?? -255) - channel)).toBeLessThanOrEqual(1);
   expect(boundary.restored).toEqual(boundary.centre);
   expect(boundary.returned).toEqual(boundary.edge);
+  const workload = await page.evaluate(() => window.skyReview.adapt());
+  expect(workload.first.bands).toBe(4);
+  expect(workload.slow.bands).toBe(2);
+  expect(workload.slow.signature).not.toBe(workload.first.signature);
+  expect(workload.slow.draws).toEqual(workload.first.draws);
+  expect(workload.slow.error).toBe(0);
+  expect(workload.recovered).toEqual(workload.first);
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

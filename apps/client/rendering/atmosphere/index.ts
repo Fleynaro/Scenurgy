@@ -11,6 +11,7 @@ import { CanopyBuilder, daylight } from "@scenurgy/atmosphere-pack";
 import type { Atmosphere, SkyFrame } from "@scenurgy/atmosphere-pack";
 import type { Vec3, WorldSeed } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import { CloudBudget } from "./budget";
 import { opticalUniforms } from "./uniforms";
 
 /** Deliberately independent of any terrain or settlement entity type. */
@@ -42,6 +43,8 @@ export interface AtmosphereLease {
   readonly settings: Atmosphere;
   /** Actual installed visual tier. */
   readonly level: number;
+  /** Current cloud work including the last, possibly fading, octave. */
+  readonly bands: number;
   /** Live snapshot, for bounded UI sampling rather than a React update per frame. */
   readonly frame: SkyFrame;
   /** @param changes - Sparse atomic overrides. Invalid edits preserve the previous field. */
@@ -133,6 +136,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     material.disableDepthWrite = true;
     material.fogEnabled = false;
     material.setTexture("lattice", texture);
+    const budget = new CloudBudget(asset.octaves, options.level === undefined);
     const bind = opticalUniforms(material, asset.size, asset.noise[0] ?? 0);
     const mesh = new Mesh("atmosphere:sky", scene);
     release.push(() => {
@@ -192,7 +196,11 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       const p = field.parameters;
       if (tick && p.daySeconds > 0) {
         // A sleeping, hidden or detached tab must not apply an unbounded jump.
-        const dt = Math.min(0.1, Math.max(0, engine.getDeltaTime() * 0.001));
+        const milliseconds = engine.getDeltaTime();
+        budget.sample(milliseconds);
+        const dt = Number.isFinite(milliseconds)
+          ? Math.min(0.1, Math.max(0, milliseconds * 0.001))
+          : 0;
         elapsed += dt;
         solarSeconds += dt;
         frame = field.sample(solarSeconds);
@@ -207,6 +215,7 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
           (eye?.z ?? 0) + (origin?.[2] ?? 0),
         ],
         elapsed,
+        bands: budget.bands,
         pixel: (camera?.fov ?? 0.8) / Math.max(1, engine.getRenderHeight()),
       });
       // Babylon light directions point from emitter to scene, the inverse
@@ -267,6 +276,9 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       level,
       sun,
       dispose,
+      get bands() {
+        return budget.bands;
+      },
       get settings() {
         return { ...field.parameters, hour: frame.hour };
       },
