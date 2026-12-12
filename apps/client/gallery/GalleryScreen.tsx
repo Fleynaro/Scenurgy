@@ -113,7 +113,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
       <main className="workspace gallery">
         <WorkspaceHeader />
         <div className="library-message" role="status">
-          {selected && visit ? "This builder is not installed." : error || "Opening model library…"}
+          {selected && visit ? "This builder is not installed." : error || "Opening Asset Browser…"}
           {error && (
             <button
               onClick={() => {
@@ -152,7 +152,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
       <WorkspaceHeader />
       <div className="library-title">
         <div>
-          <h1>Model library</h1>
+          <h1>Asset Browser</h1>
           <p>
             {items?.length} builders <span>·</span> {packs.length} asset packs
           </p>

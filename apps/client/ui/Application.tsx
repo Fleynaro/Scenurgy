@@ -37,7 +37,7 @@ function Application() {
 
   useLayoutEffect(() => {
     document.title = gallery
-      ? "Scenurgy | Model library"
+      ? "Scenurgy | Asset Browser"
       : player
         ? "Scenurgy | Explore a world"
         : probe

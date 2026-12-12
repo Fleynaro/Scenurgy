@@ -1,4 +1,4 @@
-# Model gallery rendering
+# Asset Browser rendering
 
 The [gallery](../README.md) supplies isolated, right-handed metre geometry through the [asset SDK](../../../../packages/asset-sdk/gallery.ts). Catalog cards and the full model workbench share the initial azimuth, elevation, material colors and indexed model geometry. A renamed part or a new provider requires no projection-specific registration. The renderer owns presentation and never makes a World change. The [engine architecture](../../../../docs/IMPLEMENTATION_PLAN.md) defines that boundary.
 

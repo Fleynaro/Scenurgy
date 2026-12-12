@@ -26,7 +26,7 @@ Generated output (dist, coverage, test-results, playwright-report, node_modules)
 
 Open `http://127.0.0.1:5173/` and choose **New world → Ready-made examples**. Select an input, optionally change the seed and requirements, then press **Generate world**.
 
-- Choose **Model library** for the [builder catalog and inspector](apps/client/gallery/README.md). Spin a card, open a model, edit an example and inspect its individual parts.
+- Choose **Asset Browser** for the [builder catalog and inspector](apps/client/gallery/README.md). Spin a card, open a model, edit an example and inspect its individual parts.
 - Choose **Free flight** above a generated view or in **Explore terrain demo**. Drag to look, use **WASD** to fly, **Q / E** to descend or climb and **Shift** to accelerate. Click an object to see its [inspector](apps/client/player/flight-city.png). **Esc** returns to the previous camera. [Touch controls and recovery](apps/client/player/README.md#free-flight-and-selection).
 
 - **World composer** in the main menu opens the [grid editor](apps/client/player/site-editor/README.md) directly. Paint terrain, pin key locations, add goals and spatial relations, then generate. Select **Camera target** to examine a small part, or **Walk on ground** and **Inspect ahead** for a first-person check. Try [The woodland crossing](apps/client/player/examples/coppice.json) or [Market commons](apps/client/player/examples/commons.json).
@@ -41,7 +41,7 @@ Open **World details** after generation for a list of roles, chosen forms and se
 **Optional AI prompts.** Copy [.env.example](.env.example) to `.env` at the repository root, set `SCENURGY_TRANSLATOR_API_KEY` and restart `npm run dev`. In PowerShell use `Copy-Item .env.example .env` for the first setup. The template selects MixRoute GPT-6 Luna with medium reasoning. See [OpenAI-compatible Chat Completions settings](apps/world-host/director-translation/README.md#configuring-the-host-transport) for other providers.
 
 - **New world → Create from a prompt → Review world** proposes a [fresh set of requirements](apps/client/player/world-prompt.png). Review, edit or generate with the current seed. **Describe more requirements** adds to an existing draft. A [Russian request](apps/world-host/director-translation/reviewed-intent.webp) produced [two trading points sharing one lamp](apps/world-host/director-translation/reviewed-world.jpg).
-- **Model library → open a model → Model prompt** adjusts [the current builder's parameters](apps/client/gallery/model-prompt.png). Manual controls and local generation work without a provider.
+- **Asset Browser → open a model → Model prompt** adjusts [the current builder's parameters](apps/client/gallery/model-prompt.png). Manual controls and local generation work without a provider.
 
 The reference probe remains at `/probe.html` and Studio at `/studio.html`. See the [release checklist](docs/STAGE_1_RELEASE_CHECKLIST.md#integrated-player-evidence) for the outstanding Stage 1 requirements.
 

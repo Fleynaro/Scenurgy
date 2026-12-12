@@ -2,7 +2,7 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
-[Model library](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
+[Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
 
 [Character playback](character.spec.ts) uses the installed human, a real gallery worker and its isolated Babylon viewer. The test counts outgoing build jobs, compares PNGs from paused native poses, checks all 52 sliders, edits the left eyelid independently and verifies separate resets. A single explicit near-to-mid rebuild carries the walk phase, smile and jaw settings into the new topology. A phone-sized viewport checks that the face stays visible while scrolling to the last channel. Run `npm run test:browser -- character.spec.ts` and inspect the front, portrait and mobile captures in each profile.
 
