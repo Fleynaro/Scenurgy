@@ -89,6 +89,7 @@ function assign(
   until: number,
   extents: ReadonlyMap<string, SiteBounds>,
   registry: SiteStockRegistry,
+  gap: (reason: AssessmentGap) => void,
   observation?: SiteObservation,
 ): SitePlan | undefined {
   const measured = interiorFloors(r, registry, budget);
@@ -403,10 +404,22 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
-    return verifySite(r, plan, registry, budget) &&
-      (!observation || preservesSite(r, plan, observation, registry))
-      ? plan
-      : undefined;
+    try {
+      return verifySite(r, plan, registry, budget) &&
+        (!observation || preservesSite(r, plan, observation, registry))
+        ? plan
+        : undefined;
+    } catch (error) {
+      if (
+        !(error instanceof AssessmentGap) ||
+        (error.reason !== "Unsupported" && error.reason !== "IncompleteContext")
+      )
+        throw error;
+      // A dependent reader may only be required at this particular location.
+      // Keep its diagnostic if all locations fail, without vetoing its peers.
+      gap(error);
+      return;
+    }
   };
   const select = () => {
     // Pins, small regions, scarce habitats and relatives already bound reduce the next domain.
@@ -614,7 +627,11 @@ export function solveSite(
     }
     // Each sample is a candidate for one bounded surface operation. A rejected
     // downstream placement revisits the producer without changing any hard input.
-    return negotiateSite(
+    let missing: AssessmentGap | undefined;
+    const remember = (error: AssessmentGap) => {
+      if (!missing || error.reason === "IncompleteContext") missing = error;
+    };
+    const negotiated = negotiateSite(
       request,
       budget,
       max,
@@ -623,13 +640,28 @@ export function solveSite(
           ? observedTerrain(observed.plan)
           : makeTerrain(request, paint, trial, budget, extents),
       (field, trial, until) =>
-        assign(request, field, paint, trial, budget, domains, until, extents, registry, observed),
+        assign(
+          request,
+          field,
+          paint,
+          trial,
+          budget,
+          domains,
+          until,
+          extents,
+          registry,
+          remember,
+          observed,
+        ),
       (plan) =>
         verifySite(request, plan, registry) &&
         (!observed || preservesSite(request, plan, observed, registry)),
       observed ? 1 : 6,
       options.trace,
     );
+    if (negotiated.kind === "Unresolved" && negotiated.reason === "SearchExhausted" && missing)
+      throw missing;
+    return negotiated;
   } catch (error) {
     if (error instanceof AssessmentGap)
       return {

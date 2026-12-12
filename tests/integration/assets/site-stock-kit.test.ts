@@ -529,3 +529,32 @@ it.each([47, 283])(
     expect(record.request.typeLimits).toEqual([{ type: "weather:Station", max: 1 }]);
   },
 );
+
+it("isolates errors from independent geometry and readback without swallowing work limits", () => {
+  const request = survey(73);
+  const fail = (): never => {
+    throw Error("Rejected by provider");
+  };
+  for (const failed of [
+    { ...mast, build: fail },
+    { ...mast, verify: fail },
+  ]) {
+    expect(solveSite(request, { stock: siteStockRegistry([failed]) })).toMatchObject({
+      kind: "Unresolved",
+      reason: "Unsupported",
+    });
+  }
+  const noisy = siteStockRegistry([
+    {
+      ...mast,
+      build(frame) {
+        for (let i = 0; i < 8000; i++)
+          frame.face("probe", "metal", 0xccffdd, [0, 0, 0], [0, 1, 0], [1, 0, 0]);
+      },
+    },
+  ]);
+  expect(solveSite(request, { stock: noisy, maxWork: 3000 })).toMatchObject({
+    kind: "Unresolved",
+    reason: "BudgetExceeded",
+  });
+});

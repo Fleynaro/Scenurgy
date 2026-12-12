@@ -181,3 +181,51 @@ it("counts distinct consumers, not duplicated logical proofs, against a physical
     "RejectedAssignment",
   );
 });
+
+it("reopens a location whose conditional dependency has no reader without losing feasible peers", () => {
+  const item: SiteItem = {
+    id: "staging",
+    form: "rock",
+    width: 1,
+    depth: 1,
+    floors: 1,
+    style,
+    entrance: false,
+    support: "land",
+  };
+  const request = {
+    size: 7,
+    seed: 375,
+    cellSize: 2,
+    relief: 0,
+    rivers: 0,
+    lakes: 0,
+    vegetation: 0,
+    style,
+    samples: [],
+    links: [],
+    items: [item],
+  };
+  const unmeasured = solveSite(request);
+  if (unmeasured.kind !== "Witness") throw Error("No baseline");
+  const first = unmeasured.plan.placed[0]?.at[0];
+  const probes: number[] = [];
+  const stock = siteStockRegistry(defaultSiteStock.rows, [
+    {
+      id: "probe:conditional",
+      version: "1",
+      description: "Require additional evidence on an unobserved transect.",
+      project(_, plan) {
+        const x = plan.placed[0]?.at[0];
+        if (x === undefined) throw Error("Missing placement");
+        probes.push(x);
+        if (x === first) return { goals: ["missing"], methods: new Map(), check: () => true };
+        return;
+      },
+    },
+  ]);
+  const result = solveSite(request, { stock });
+  expect(result.kind).toBe("Witness");
+  expect(probes[0]).toBe(first);
+  expect(probes.at(-1)).not.toBe(first);
+});

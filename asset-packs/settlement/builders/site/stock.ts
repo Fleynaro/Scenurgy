@@ -188,11 +188,19 @@ export function stockExtents(
     // actual openings, semantic labels and surface normals, which an AABB cannot prove.
     const mesh = recipe.verify && new SiteMesh(detail);
     const measured = { valid: true, faces: 0 };
+    // Distinguish a broken external implementation from a caller-owned abort.
+    // Neither the verifier nor the provider can reset the delivery's work limit.
+    const interrupted: { cause?: unknown } = {};
     const frame = new Stock(
       {
         detail,
         face(owner, part, material, tint, points, normals, colors) {
-          spend?.();
+          try {
+            spend?.();
+          } catch (error) {
+            interrupted.cause = error;
+            throw error;
+          }
           if (++measured.faces > 65536 || points.length > 64)
             throw RangeError("Site recipe exceeds the surface budget");
           if (owner !== item.id || !part || !points.every((p) => p.every(Number.isFinite))) {
@@ -207,13 +215,22 @@ export function stockExtents(
       item.id,
       [0, 0, 0],
     );
-    recipe.build(frame, item, item.width * step, item.depth * step, stockSeed(item.id, seed));
-    if (!measured.valid || !measured.faces) return;
-    if (
-      mesh &&
-      !recipe.verify(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
-    )
+    try {
+      recipe.build(frame, item, item.width * step, item.depth * step, stockSeed(item.id, seed));
+      if ("cause" in interrupted) throw interrupted.cause;
+      if (!measured.valid || !measured.faces) return;
+      if (
+        mesh &&
+        !recipe.verify(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
+      )
+        return;
+    } catch (error) {
+      if ("cause" in interrupted) throw interrupted.cause;
+      // Refuse this offer. An unrelated installed constructor can still
+      // satisfy the same request under its own proof and publication pin.
+      if (!recipe.verify) throw error;
       return;
+    }
   }
   return extent;
 }
