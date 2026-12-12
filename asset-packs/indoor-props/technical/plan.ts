@@ -133,6 +133,37 @@ export class Workshop {
       },
     );
   }
+  /** A tapered rectangular section, measured at its back and front lower
+   * centreline in increasing Z. End heights and widths are independent. */
+  wedge(
+    name: string,
+    stock: Finish,
+    back: Point,
+    front: Point,
+    width: number,
+    tip: number,
+    height: number,
+    endHeight: number,
+    through: Level = 2,
+  ): void {
+    if (front[2] <= back[2] || Math.min(width, tip, height, endHeight) <= 0)
+      throw Error("Invalid pressed section " + name);
+    this.record(
+      name,
+      stock,
+      [Math.min(back[0] - width / 2, front[0] - tip / 2), Math.min(back[1], front[1]), back[2]],
+      [
+        Math.max(back[0] + width / 2, front[0] + tip / 2),
+        Math.max(back[1] + height, front[1] + endHeight),
+        front[2],
+      ],
+      through,
+      () => 12,
+      (target) => {
+        target.wedge(back, front, width, tip, height, endHeight);
+      },
+    );
+  }
   /** A strip lying in XZ, trimmed between two points without two independent pose controls. */
   strip(
     name: string,

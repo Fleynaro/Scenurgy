@@ -11,6 +11,16 @@ import milkingStool from "../seating/milking-stool";
 import footstool from "../seating/footstool";
 import hallBench from "../seating/hall-bench";
 import pew from "../seating/pew";
+import sofa from "../lounge/sofa";
+import sectional from "../lounge/sectional";
+import chaise from "../lounge/chaise";
+import daybed from "../lounge/daybed";
+import bed from "../lounge/bed";
+import canopyBed from "../lounge/canopy-bed";
+import bunkBed from "../lounge/bunk-bed";
+import crib from "../lounge/crib";
+import rockingCradle from "../lounge/rocking-cradle";
+import hammock from "../lounge/hammock";
 /** Providers are discovered statically. No mesh or preset needs to be
  * constructed in order to discover the semantic capability of the pack. */
 export const designs = [
@@ -24,29 +34,58 @@ export const designs = [
   footstool,
   hallBench,
   pew,
+  sofa,
+  sectional,
+  chaise,
+  daybed,
+  bed,
+  canopyBed,
+  bunkBed,
+  crib,
+  rockingCradle,
+  hammock,
 ];
 /** Semantic types are separate from recipe-local occurrence numbers. */
 const roles = [
+  "apron",
   "arm",
   "assembly",
   "back",
   "badge",
+  "band",
   "base",
+  "blanket",
+  "bolster",
   "bolt",
   "brace",
   "bracket",
   "button",
   "column",
+  "cord",
+  "cornice",
   "crest",
+  "curtain",
+  "deck",
+  "finial",
+  "fold",
+  "foot",
   "footboard",
   "fork",
   "frame",
+  "guard",
+  "headboard",
   "headrest",
+  "hook",
+  "keel",
   "kneeler",
+  "ladder",
   "leg",
   "lumbar",
+  "mattress",
   "panel",
+  "pillow",
   "piston",
+  "pivot",
   "plank",
   "plate",
   "plinth",
@@ -54,14 +93,20 @@ const roles = [
   "rail",
   "rim",
   "rocker",
+  "rung",
   "seat",
+  "slat",
   "spindle",
   "spine",
   "spoke",
+  "spreader",
   "standard",
   "stile",
   "stretcher",
+  "strut",
   "tray",
+  "valance",
+  "weave",
   "welt",
   "wheel",
   "wing",

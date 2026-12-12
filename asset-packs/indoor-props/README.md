@@ -9,3 +9,7 @@ This pack owns loose and mounted indoor objects distinct from room-scale furnitu
 [Kettle](kitchen/kettle/README.md) · [Saucepan](kitchen/saucepan/README.md) · [Frying pan](kitchen/frying-pan/README.md) · [Stockpot](kitchen/stockpot/README.md) · [Colander](kitchen/colander/README.md) · [Cutting board](kitchen/cutting-board/README.md) · [Rolling pin](kitchen/rolling-pin/README.md) · [Whisk](kitchen/whisk/README.md) · [Ladle](kitchen/ladle/README.md) · [Grater](kitchen/grater/README.md)
 
 Each item folder records defaults, parts, geometry budgets, actual generated images and a reproducible viewer link. `npm exec vitest run tests/integration/assets/homewares.test.ts` checks the registered construction contracts and held-out combinations.
+
+## Additional categories
+
+[Tableware](tableware/README.md) · [Electronics](electronics/README.md) · [Workshop](workshop/README.md) · [Appliances](appliances/README.md)

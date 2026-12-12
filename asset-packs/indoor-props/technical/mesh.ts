@@ -162,6 +162,51 @@ export class Batch {
             this.face(rotate(sign), vertex(0, sign), vertex(1, sign), vertex(2, sign));
           }
   }
+  /** Join two rectangular stations perpendicular to Z. The projection of each
+   * outward normal includes the change in half width or height along the station
+   * interval. This gives a true pressed wedge without stepped box silhouettes. */
+  wedge(
+    back: Point,
+    front: Point,
+    width: number,
+    tip: number,
+    height: number,
+    endHeight: number,
+  ): void {
+    const corner = (end: boolean, side: number, top: number): Point =>
+      add(end ? front : back, [
+        side * (end ? tip : width) * 0.5,
+        top * (end ? endHeight : height),
+        0,
+      ]);
+    const d = delta(front, back);
+    for (const end of [false, true])
+      this.face(
+        [0, 0, end ? 1 : -1],
+        corner(end, -1, 0),
+        corner(end, 1, 0),
+        corner(end, 1, 1),
+        corner(end, -1, 1),
+      );
+    for (const side of [-1, 1])
+      this.face(
+        [side * d[2], 0, -side * d[0] + (width - tip) * 0.5],
+        corner(false, side, 0),
+        corner(true, side, 0),
+        corner(true, side, 1),
+        corner(false, side, 1),
+      );
+    for (const top of [0, 1]) {
+      const sign = top ? 1 : -1;
+      this.face(
+        [0, sign * d[2], -sign * (d[1] + top * (endHeight - height))],
+        corner(false, -1, top),
+        corner(false, 1, top),
+        corner(true, 1, top),
+        corner(true, -1, top),
+      );
+    }
+  }
   /** Join two existing, equally sampled CCW rings. The radial derivative followed by the
    * axial derivative points outwards. The last quad closes directly onto the first vertex. */
   private stitch(a: number, b: number, sides: number): void {

@@ -125,8 +125,18 @@ export class Workshop {
   }
   /** @param id - Member. @param stock - Finish. @param a - First end. @param b -
    * Second end. @param gauge - Cross section in X. @param broad - Local Z.
+   * @param last - Retained LOD. @param flat - Disable tiny end chamfers on textile strips.
    * A beam in a single vertical plane can use a single inverse tangent. */
-  rail(id: string, stock: Stock, a: V, b: V, gauge: number, broad: number, last: Lod = 2) {
+  rail(
+    id: string,
+    stock: Stock,
+    a: V,
+    b: V,
+    gauge: number,
+    broad: number,
+    last: Lod = 2,
+    flat = false,
+  ) {
     const [dx, dy, dz] = add(b, scale(a, -1));
     const pitch = Math.atan2(dz, Math.hypot(dx, dy)),
       roll = -Math.atan2(dx, dy);
@@ -137,6 +147,7 @@ export class Workshop {
       [gauge, Math.hypot(dx, dy, dz), broad],
       [pitch, 0, roll],
       last,
+      flat ? 0 : this.edge,
     );
   }
   /** @param id - Role prefix. @param stock - Surface. @param points - Polygonal

@@ -236,10 +236,20 @@ export class Batch {
           z = Math.sin(angle);
         const radius = rotate(frame, [rx * x, 0, rz * z]),
           tangent = rotate(frame, [-rx * z, 0, rz * x]);
-        this.vertex(
-          add(at, scale(radius, rad)),
-          unit(cross(add(offset, scale(radius, slope)), tangent)),
-        );
+        // On squat turned feet a narrow bead can reverse the meridian slope
+        // in less than one radius. A length-weighted secant then points into
+        // the adjacent face. At an actual reversal bisect *unit normals*,
+        // which is invariant to spacing and lies in both front hemispheres.
+        const prev = (rad - size(left)) / (station[0] - left[0] || 1);
+        const next = (size(right) - rad) / (right[0] - station[0] || 1);
+        const normal = (gradient: number) =>
+          unit(cross(add(offset, scale(radius, gradient)), tangent));
+        const outward =
+          prev * next < 0 &&
+          Math.max(rx, rz) * Math.max(Math.abs(prev), Math.abs(next)) > Math.hypot(...offset)
+            ? unit(add(normal(prev), normal(next)))
+            : normal(slope);
+        this.vertex(add(at, scale(radius, rad)), outward);
       }
       if (previous >= 0) this.wall(previous, ring, n);
       if (k === 0 || k === stops.length - 1)

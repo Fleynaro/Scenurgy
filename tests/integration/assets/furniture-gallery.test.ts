@@ -76,7 +76,7 @@ function top(model: GalleryModel, x: number, z: number) {
 }
 
 it("registers a furniture operation for every distinct editor entry", () => {
-  expect(cards).toHaveLength(10);
+  expect(cards).toHaveLength(20);
   expect(new Set(cards.map((c) => c.id)).size).toEqual(cards.length);
   for (const { id, fields, presets } of cards) {
     expect(roles.has("furniture:make." + id)).toBe(true);
@@ -147,4 +147,28 @@ it("resolves the seat before its frame, independent of tint, and removes disable
   }
   const untrimmed = await chair.build({ ...preset, buttons: 0 });
   expect([...inspect(untrimmed).owners].some((id) => id.startsWith("button."))).toBe(false);
+});
+it("mirrors the sectional, separates bunk rails and keeps a drape-free canopy honest", async () => {
+  const sectional = cards.find((c) => c.id === "sectional"),
+    bed = cards.find((c) => c.id === "bunk-bed"),
+    canopy = cards.find((c) => c.id === "canopy-bed");
+  if (!sectional || !bed || !canopy) throw Error("Missing lounge design");
+  for (const lod of ["near", "mid", "far"]) {
+    for (const end of [0, 1]) {
+      const model = await sectional.build({ ...sectional.presets[0]?.values, lod, end });
+      const x = end === 0 ? -0.85 : 0.85;
+      expect(top(model, x, 0.84)).toBe("seat.return.0");
+      expect(top(model, -x, 0.84)).toBe("");
+    }
+    const beds = await bed.build({ ...bed.presets[0]?.values, lod, steps: 7 });
+    const hits = [...inspect(beds).owners];
+    expect(hits.filter((id) => id.startsWith("rung."))).toHaveLength(7);
+    expect(hits.filter((id) => id.startsWith("mattress."))).toHaveLength(2);
+    const open = await canopy.build({ ...canopy.presets[0]?.values, lod, drape: 0, roof: 0 });
+    expect(
+      [...inspect(open).owners].some(
+        (id) => id.startsWith("curtain.") || id.startsWith("valance."),
+      ),
+    ).toBe(false);
+  }
 });

@@ -182,3 +182,174 @@ export function runners(b: Workshop, y: number, w: number, d: number, rise: numb
     b.foot(side(s), [x, y, 0]);
   }
 }
+
+/** @param b - Assembly. @param p - Ordered seat bays and split upholstery.
+ * The back shares each seat's centreline; subtract the central seam from
+ * every pitch instead of accumulating rounding errors across multiple bays. */
+export function couch(
+  b: Workshop,
+  p: {
+    n: number;
+    w: number;
+    d: number;
+    h: number;
+    arm: number;
+    feet: number;
+    seat: number;
+    loft: number;
+    back: number;
+    gap: number;
+    buttons: number;
+  },
+) {
+  const { n, w, d, h, arm, feet, seat, loft, back, gap, buttons } = p,
+    t = h * 0.135,
+    base = seat - t;
+  b.board("rail.plinth", "inset", [0, feet + h * 0.026, 0], [w * 0.97, h * 0.057, d * 0.95]);
+  b.pad(
+    "base.deck",
+    "fabric",
+    [0, (base + feet + h * 0.04) / 2, 0],
+    [w, base - feet - h * 0.04, d],
+    [0, 0, 0],
+    0.09,
+  );
+  const pitch = (w - 2 * arm) / n;
+  row(n, (w - 2 * arm - pitch) / 2, (x, i) => {
+    const width = pitch * (1 - gap),
+      id = String(i);
+    b.pad(
+      "seat." + id,
+      "fabric",
+      [x, seat - t / 2, back / 2],
+      [width, t, d - back],
+      [0, 0, 0],
+      loft,
+    );
+    b.pad(
+      "back." + id,
+      "fabric",
+      [x, (h + base) / 2, (back - d) / 2],
+      [width, h - base, back],
+      [0, 0, 0],
+      loft * 0.76,
+    );
+    b.board(
+      "welt." + id,
+      "trim",
+      [x, base + t * 0.32, d / 2],
+      [width * 0.79, t * 0.062, t * 0.043],
+      [0, 0, 0],
+      1,
+    );
+    // Tack centres stay away from the rounded ends of the back cushion.
+    row(buttons, width * 0.26, (offset, j) => {
+      const z = back - d / 2,
+        y = (h + seat) / 2,
+        r = Math.min(width, t) * 0.085;
+      b.rod(
+        "button." + id + "." + String(j),
+        "trim",
+        [x + offset, y, z - r],
+        [x + offset, y, z + r * 0.42],
+        r,
+        0.85,
+        0,
+        0,
+      );
+    });
+    b.mount("seat." + id, [x, seat, back / 2]);
+  });
+}
+/** @param b - Workshop. @param p - Outside bed envelope and plank profile.
+ * The clear mattress sits between the two side rails at a known deck height.
+ * Repeat the same construction at another elevation to create a real bunk. */
+export function bedFrame(
+  b: Workshop,
+  p: { id: string; w: number; d: number; y: number; t: number; slats: number },
+) {
+  const { id, w, d, y, t, slats } = p;
+  for (const s of sides) {
+    b.board("rail." + id + "." + side(s), "wood", [(s * (w - t)) / 2, y - t, 0], [t, 2 * t, d]);
+    b.board(
+      "apron." + id + "." + side(s),
+      "inset",
+      [0, y - t, (s * (d - t)) / 2],
+      [w - 2 * t, 2 * t, t],
+    );
+  }
+  const pitch = (d - 2 * t) / slats;
+  row(slats, (d - 2 * t - pitch) / 2, (z, i) => {
+    b.board(
+      "slat." + id + "." + String(i),
+      "inset",
+      [0, y - t * 0.37, z],
+      [w - t, t * 0.74, pitch * 0.8],
+      [0, 0, 0],
+      1,
+    );
+  });
+}
+/** @param b - Assembly. @param p - Bed clearance, mattress thickness and linen.
+ * Bedding is fixed to a horizontal deck: blankets occupy a controllable
+ * fraction from the foot, leaving a head zone for separate pillows. */
+export function bedding(
+  b: Workshop,
+  p: {
+    id: string;
+    w: number;
+    d: number;
+    y: number;
+    t: number;
+    pillows: number;
+    blanket: number;
+    loft: number;
+  },
+) {
+  const { id, w, d, y, t, pillows, blanket, loft } = p,
+    top = y + t;
+  b.pad("mattress." + id, "fabric", [0, y + t / 2, 0], [w, t, d], [0, 0, 0], 0.095);
+  b.board(
+    "welt." + id,
+    "trim",
+    [0, y + t * 0.46, 0],
+    [w * 1.004, t * 0.05, d * 1.004],
+    [0, 0, 0],
+    1,
+    0.1,
+  );
+  if (blanket > 0) {
+    const area = d * blanket,
+      fold = Math.min(area * 0.28, 0.15 * d);
+    b.pad(
+      "blanket." + id,
+      "trim",
+      [0, top + t * 0.12, (d - area) / 2],
+      [w * 1.012, t * 0.28, area],
+      [0, 0, 0],
+      0.13,
+    );
+    b.pad(
+      "fold." + id,
+      "fabric",
+      [0, top + t * 0.31, d / 2 - area + fold / 2],
+      [w, t * 0.16, fold],
+      [0, 0, 0],
+      0.14,
+    );
+  }
+  if (pillows > 0) {
+    const width = (w * 0.88) / pillows;
+    row(pillows, (w * 0.88 - width) / 2, (x, i) => {
+      b.pad(
+        "pillow." + id + "." + String(i),
+        "fabric",
+        [x, top + t * 0.31, -d * 0.36],
+        [width * 0.94, t * 0.72, d * 0.21],
+        [0, 0, 0],
+        loft,
+      );
+    });
+  }
+  b.mount("bed." + id, [0, top, 0]);
+}

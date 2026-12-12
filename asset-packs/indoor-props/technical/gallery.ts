@@ -21,6 +21,18 @@ import buildSpiritLevel from "../workshop/spirit-level";
 import buildTapeMeasure from "../workshop/tape-measure";
 import buildToolCase from "../workshop/tool-case";
 import buildWrench from "../workshop/wrench";
+import buildBlender from "../appliances/blender";
+import buildCoffeeMaker from "../appliances/coffee-maker";
+import buildCooker from "../appliances/cooker";
+import buildHairDryer from "../appliances/hair-dryer";
+import buildIron from "../appliances/iron";
+import buildMicrowave from "../appliances/microwave";
+import buildRefrigerator from "../appliances/refrigerator";
+import buildRotaryPhone from "../appliances/rotary-phone";
+import buildSewingMachine from "../appliances/sewing-machine";
+import buildTableFan from "../appliances/table-fan";
+import buildToaster from "../appliances/toaster";
+import buildWashingMachine from "../appliances/washing-machine";
 
 /** Category entries are independent factories, not aliases of one selected model. */
 export const articles = [
@@ -46,5 +58,17 @@ export const articles = [
   buildTapeMeasure,
   buildToolCase,
   buildWrench,
+  buildBlender,
+  buildCoffeeMaker,
+  buildCooker,
+  buildHairDryer,
+  buildIron,
+  buildMicrowave,
+  buildRefrigerator,
+  buildRotaryPhone,
+  buildSewingMachine,
+  buildTableFan,
+  buildToaster,
+  buildWashingMachine,
 ] as const;
 export default articles satisfies readonly GalleryBuilder[];
