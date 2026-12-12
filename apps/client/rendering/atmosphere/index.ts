@@ -156,6 +156,8 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     ambient.groundColor = new Color3(0.43, 0.39, 0.33);
     const old = {
       fogMode: scene.fogMode,
+      start: scene.fogStart,
+      end: scene.fogEnd,
       fogColor: scene.fogColor,
       density: scene.fogDensity,
       clear: scene.clearColor,
@@ -163,6 +165,8 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
     release.push(() => {
       if (scene.isDisposed) return;
       scene.fogMode = old.fogMode;
+      scene.fogStart = old.start;
+      scene.fogEnd = old.end;
       scene.fogDensity = old.density;
       scene.fogColor = old.fogColor;
       scene.clearColor = old.clear;
@@ -212,12 +216,23 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       scene.clearColor.set(scene.fogColor.r, scene.fogColor.g, scene.fogColor.b, 1);
       // The PBR fog include converts its exponential blend to linear space;
       // compensate the default gamma=2.2 to preserve the requested range.
+      scene.fogDensity = frame.extinction / 2.2;
       const radius = options.residentRadius?.();
+      const height = Math.max(0, (eye?.y ?? 0) + (origin?.[1] ?? 0));
       const sight =
         radius !== undefined && Number.isFinite(radius) && radius > 0
-          ? Math.hypot(radius, Math.max(0, (eye?.y ?? 0) + (origin?.[1] ?? 0)))
+          ? Math.hypot(radius, height)
           : Infinity;
-      scene.fogDensity = Math.max(frame.extinction, Math.log(50) / sight) / 2.2;
+      // A streaming boundary is not atmospheric extinction. Attenuating
+      // exponentially from the eye erased even the ground directly beneath
+      // a high camera. Keep near detail intact, fading only the outer ring.
+      if (radius !== undefined && sight < p.visibility) {
+        scene.fogMode = Scene.FOGMODE_LINEAR;
+        scene.fogStart = Math.hypot(0.62 * radius, height);
+        scene.fogEnd = sight;
+      } else {
+        scene.fogMode = Scene.FOGMODE_EXP;
+      }
       if (options.shadow) {
         const { center, span } = options.shadow;
         // Re-render the cached shadow only after a material angular change
@@ -231,12 +246,14 @@ export function mountAtmosphere(scene: Scene, options: AtmosphereOptions): Atmos
       }
     }
     update(false);
-    const paint = scene.onBeforeRenderObservable.add(() => {
+    // The flight controller may rebase the camera in onBeforeRender.
+    // Observe the final camera matrices, not a mix of two adjacent origins.
+    const paint = scene.onBeforeCameraRenderObservable.add(() => {
       update(true);
     });
     const end = scene.onDisposeObservable.addOnce(dispose);
     release.push(() => {
-      scene.onBeforeRenderObservable.remove(paint);
+      scene.onBeforeCameraRenderObservable.remove(paint);
       scene.onDisposeObservable.remove(end);
     });
     finish("ok", level);

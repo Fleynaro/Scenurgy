@@ -2,9 +2,9 @@ import { shouldPresent } from "../rendering/presentation";
 import type { GenerationDecision } from "@scenurgy/generation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { mountAtmosphere } from "../rendering/atmosphere";
+import { publishSkyControls } from "../rendering/atmosphere/controls";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -226,7 +226,6 @@ export async function openTerrainWindow(
     };
     scene.useRightHandedSystem = true;
     scene.skipPointerMovePicking = true;
-    scene.clearColor = new Color4(0.72, 0.81, 0.86, 1);
     const camera = new ArcRotateCamera(
       "relief-view",
       -1.28,
@@ -245,10 +244,6 @@ export async function openTerrainWindow(
     // so an unbounded default pointer-pan cannot bypass its admission policy.
     camera.panningSensibility = 0;
     camera.attachControl(canvas, true);
-    const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-    sky.intensity = 0.88;
-    const sun = new DirectionalLight("afternoon", new Vector3(0.63, -0.65, 0.32), scene);
-    sun.intensity = 1.5;
     const finish = new PBRMaterial("upland", scene);
     finish.albedoColor = Color3.White();
     finish.roughness = 0.94;
@@ -297,6 +292,19 @@ export async function openTerrainWindow(
         freeCamera.clearSelection();
       },
     });
+    // Only a displayed window changes the render origin. Keep cloud columns
+    // stationary in logical metres, including at negative cell boundaries.
+    const atmosphere = mountAtmosphere(scene, {
+      seed,
+      observe: (phase) => telemetry.observe(phase, parent),
+      origin: () => {
+        const centre = range.visibleOrigin;
+        return centre ? [centre.x * surfaceCellMetres, 0, centre.z * surfaceCellMetres] : [0, 0, 0];
+      },
+      // A five-cell moving window reaches 2.5 cells from its centre. Fade
+      // its distant boundary without introducing authoritative weather.
+      residentRadius: () => (range.visibleOrigin ? 2.35 * surfaceCellMetres : undefined),
+    });
     const freeCamera = createFlightView({
       scene,
       canvas,
@@ -308,6 +316,7 @@ export async function openTerrainWindow(
       expand: range.expand,
       observe: (phase) => telemetry.observe(phase, parent),
     });
+    scene.onDisposeObservable.addOnce(publishSkyControls(freeCamera, atmosphere));
     let ecology: ReturnType<typeof prepareUplandEcology> | undefined;
     const forestCounts = () => ({
       treeInstances: forests.reduce((sum, l) => sum + l.instanceCount, 0),

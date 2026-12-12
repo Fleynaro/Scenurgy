@@ -83,10 +83,10 @@ export function terrainRange(host: RangeHost) {
   const { source, landscape, telemetry, status } = host;
   const parent = telemetry.extract(host.trace);
   const forests: TreeTileLease[] = [];
-  let origin = zero;
+  let origin: SurfaceCell | undefined;
   let active = false;
   let saved = flightBookmark(host.saved, landscape.recipe);
-  const inspection = terrainInspector(forests, () => origin);
+  const inspection = terrainInspector(forests, () => origin ?? zero);
   const observe = (name: string) => telemetry.observe(name, parent);
   const resources = { ...host, inspection, observe };
 
@@ -237,7 +237,7 @@ export function terrainRange(host: RangeHost) {
           wanted = next;
           void reconcile();
         }
-        return { position: [eye[0], proposed[1], eye[1]], origin: [origin.x * W, origin.z * W] };
+        return { position: [eye[0], proposed[1], eye[1]], origin: [visible.x * W, visible.z * W] };
       },
       close(bookmark) {
         if (!live) return;
@@ -255,7 +255,7 @@ export function terrainRange(host: RangeHost) {
             landscape.recipe,
           );
         live = active = false;
-        origin = zero;
+        origin = undefined;
         forests.length = 0;
         void stream.close();
         status.dataset.flightStreaming = "false";
@@ -276,6 +276,11 @@ export function terrainRange(host: RangeHost) {
   return {
     expand,
     inspection,
+    /** Only the atomically installed centre participates in camera-relative effects.
+     * A requested or loading window is not yet the origin of any displayed geometry. */
+    get visibleOrigin(): SurfaceCell | undefined {
+      return origin;
+    },
     get active() {
       return active;
     },

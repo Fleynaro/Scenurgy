@@ -16,6 +16,12 @@ Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Se
 
 To reproduce the city view, choose **City on two banks** with seed **50105**, generate and focus **home2**. Enter flight, back up along the initial gaze to about **(28.9, 17.7, 27.3) m** and click the roof. The capture uses a 1360 × 850 viewport.
 
+## Daylight and weather
+
+Open **Sky** in an outdoor terrain or survey view, either before or during free flight. Scrub **Solar time** to freeze sunrise or midnight, or set **Day length** to resume. Select a cloud family and adjust coverage and visibility. Expand the lower sections for scattering, exposure, wind, cloud altitude, geographic orientation and celestial controls. **Reset sky** restores pack defaults. Closing the panel while flying returns input to the canvas.
+
+These are view-only edits: they do not regenerate the World or write weather to its checkpoint. The [control surface](SkyPanel.tsx) belongs to the open viewport and goes away with its [daylight lease](../rendering/atmosphere/README.md). The [player test](../../../tests/browser/sky-controls.spec.ts) goes through the real example picker and checks both renderers, including narrow fullscreen and disposal.
+
 ## Creating a world
 
 [Rule explorer and generation report](inspector/README.md) show the installed programs, current draft, applied effects and actual entity bindings. Try **A seated workspace** and follow the scope goal through both constructive rules to the selected table and chair.

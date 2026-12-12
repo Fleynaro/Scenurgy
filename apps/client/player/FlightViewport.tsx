@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { FlightExpansion } from "@scenurgy/player-sdk";
 import type { PlayerInspection, PlayerView } from "./capabilities/contract";
@@ -6,7 +6,11 @@ import type { FlightAction, FlightSession } from "../rendering/flight";
 import { Icon } from "../ui/Icon";
 import { expandFlight } from "./flight-mode";
 import type { FlightMode } from "./flight-mode";
+import { skyFor } from "../rendering/atmosphere/controls";
 import "./flight.css";
+
+// Lighting widgets and their pack data stay outside the cold editor bundle.
+const SkyPanel = lazy(() => import("./SkyPanel"));
 
 /** @param props - A live, camera-only session. @returns Position in the displayed frame.
  * Sample five times a second, independently of the GPU loop and React's inspector tree. */
@@ -209,6 +213,7 @@ export function FlightViewport({
   const stage = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
+  const sky = skyFor(flight);
   const current = useRef<FlightMode | null>(null);
   const [mode, change] = useState<FlightMode | null>(null);
   const [selection, select] = useState<PlayerInspection | null>(null);
@@ -279,6 +284,11 @@ export function FlightViewport({
           aria-label={hidden ? "Generated terrain window" : "Physics and PBR reference scene"}
           hidden={hidden}
         />
+        {sky && (
+          <Suspense fallback={null}>
+            <SkyPanel sky={sky} resume={resume} />
+          </Suspense>
+        )}
         {mode && (
           <>
             <div className="flight-info flight-glass">

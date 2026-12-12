@@ -102,6 +102,9 @@ function openReview() {
         pickables: scene.meshes.filter((mesh) => mesh.isPickable).length,
         lights: scene.lights.length,
         density: scene.fogDensity,
+        linear: scene.fogMode === Scene.FOGMODE_LINEAR,
+        start: scene.fogStart,
+        end: scene.fogEnd,
         sun: sky.sun.intensity,
         time: sky.frame.hour,
       };

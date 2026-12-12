@@ -99,7 +99,13 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   const actual = await render({ ...shot, z: -128 });
   expect((await render({ ...shot, origin: [0, 0, -128] })).signature).toBe(actual.signature);
   expect((await render({ ...shot, seed: 47, z: -128 })).signature).not.toBe(actual.signature);
-  expect((await render({ ...shot, radius: 150 })).density).toBeGreaterThan(actual.density);
+  const finite = await render({ ...shot, radius: 150 });
+  expect(finite.linear).toBe(true);
+  expect(finite.start).toBeCloseTo(Math.hypot(93, 14), 4);
+  expect(finite.end).toBeCloseTo(Math.hypot(150, 14), 4);
+  const dense = await render({ ...shot, radius: 150, settings: { visibility: 80 } });
+  expect(dense.linear).toBe(false);
+  expect(dense.density).toBeGreaterThan(actual.density);
   const edit = await page.evaluate(() => window.skyReview.edit());
   expect(edit.rejected).toBe(true);
   expect(edit.night).toBe(0);

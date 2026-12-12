@@ -288,6 +288,7 @@ export const site: PlayerCapability = {
       signal.throwIfAborted();
       const display = await openSiteView(canvas, geometry, {
         signal,
+        seed: journal.head().seed,
         plan,
         stock: kit.stock,
         observe,

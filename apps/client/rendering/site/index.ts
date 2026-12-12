@@ -4,14 +4,17 @@ import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { publishSkyControls } from "../atmosphere/controls";
+import { parseWorldSeed } from "@scenurgy/contracts";
+import type { WorldSeed } from "@scenurgy/contracts";
+import { mountAtmosphere } from "../atmosphere";
+import type { AtmosphereOptions } from "../atmosphere";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -124,7 +127,7 @@ function envelope(b: SiteBounds) {
   return { size, center: new Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2) };
 }
 /** CPU geometry has already crossed the worker transfer fence. The lease owns all
- * GPU resources, the fixed light rig and the display canvas controls.
+ * GPU resources, the daylight projection and the display canvas controls.
  * @param canvas - Player-owned focusable canvas. @param geometry - Measured, attributed stock.
  * @param options - Page cancellation and construction pick callback.
  * @returns Ready, disposable interactive scene after PBR and shadow shaders compile. */
@@ -136,7 +139,9 @@ export async function openSiteView(
     readonly plan?: SitePlan;
     readonly stock?: SiteStockRegistry;
     readonly onPick?: (hit: SitePartRange | null) => void;
-    readonly observe?: FlightObserver;
+    /** Preserve the original canonical seed independently of the narrower local survey draw. */
+    readonly seed?: WorldSeed;
+    readonly observe?: FlightObserver & NonNullable<AtmosphereOptions["observe"]>;
   } = {},
 ): Promise<SiteView> {
   const { signal, onPick } = options;
@@ -165,22 +170,18 @@ export async function openSiteView(
     const world = new Scene(engine);
     scene = world;
     world.useRightHandedSystem = true;
-    world.clearColor = new Color4(0.64, 0.72, 0.72, 1);
     world.skipPointerMovePicking = true;
     const full = envelope(geometry.bounds),
       span = Math.max(...full.size);
-    const sunDirection = new Vector3(0.68, -1, -0.42).normalize(),
-      sun = new DirectionalLight("afternoon sun", sunDirection, world);
-    sun.position = full.center.subtract(sunDirection.scale(span * 1.9));
-    sun.diffuse = new Color3(1, 0.929, 0.802);
-    sun.intensity = 2.73;
+    const atmosphere = mountAtmosphere(world, {
+      seed: options.seed ?? parseWorldSeed(options.plan?.seed ?? 0),
+      shadow: { center: full.center, span },
+      ...(options.observe && { observe: options.observe }),
+    });
+    const sun = atmosphere.sun;
     sun.shadowMinZ = span * 0.4;
     sun.shadowMaxZ = span * 3.6;
     sun.shadowFrustumSize = Math.hypot(...full.size) * 1.13;
-    const hemi = new HemisphericLight("sky and ground", new Vector3(0, 1, 0), world);
-    hemi.diffuse = new Color3(0.84, 0.92, 1);
-    hemi.groundColor = new Color3(0.47, 0.44, 0.36);
-    hemi.intensity = 0.92;
     const shadows = new ShadowGenerator(canvas.clientWidth >= 850 ? 2048 : 1024, sun);
     shadows.usePercentageCloserFiltering = true;
     shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
@@ -238,6 +239,15 @@ export async function openSiteView(
         uploaded = 0;
         startUpload = performance.now();
       }
+    }
+    // A lamp finish can be visually luminous after dusk without inventing
+    // a gameplay power state or allocating a point light for every emitter.
+    const lamps = mats.get("light");
+    if (lamps) {
+      world.onBeforeCameraRenderObservable.add(() => {
+        const dusk = 1 - atmosphere.frame.daylight;
+        lamps.emissiveColor.set(0.2 + 0.8 * dusk, 0.17 + 0.48 * dusk, 0.085 + 0.14 * dusk);
+      });
     }
     const [alpha, beta] = angles.perspective;
     const camera = new ArcRotateCamera(
@@ -368,6 +378,7 @@ export async function openSiteView(
       resolve: siteInspector(batches, geometry, options.plan, options.stock),
       ...(options.observe && { observe: options.observe }),
     });
+    world.onDisposeObservable.addOnce(publishSkyControls(flight, atmosphere));
     return {
       flight,
       stats: { draws: batches.size, triangles },
