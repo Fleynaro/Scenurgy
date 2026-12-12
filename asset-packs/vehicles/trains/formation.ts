@@ -173,7 +173,9 @@ function fit(p: TrainParameters, spec: CarSpec, i: number, total: number): Envel
     diameter,
     wheelbase,
     pivot,
-    deck: Math.max(q.deck, diameter + q.sillDepth + 0.04),
+    deck: ["steam", "monorail", "maglev"].includes(q.kind)
+      ? q.deck
+      : Math.max(q.deck, diameter + q.sillDepth + 0.04),
     height: q.kind === "doubleDeck" ? q.doubleHeight : q.height,
     cab: spec.cab ?? (has(engines, q.kind) || (end && has(motor, q.kind))),
     reverse: (spec.reverse ?? false) !== (custom && p.turnCar),
