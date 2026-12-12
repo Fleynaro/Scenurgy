@@ -174,6 +174,13 @@ export function crown(d: Draft, p: Apartment, id: string, boundary: readonly Poi
         "trim",
       );
   }
+  const tower = Math.max(p.towerCap, p.artDeco * 0.75);
+  // The square lantern needs bearing under all four corners, including on a
+  // rotated octagon. Its half diagonal is side / sqrt(2). Normalise by the
+  // inradius and leave a small lip outside the kerb. Only a bare spire may
+  // taper to a single point. Carry the same seat into the distant silhouette.
+  const sizeRatio = 0.18 + 0.37 * tower;
+  const seat = tower > 0.05 ? sizeRatio * 0.74 : 0;
   let peak = start;
   if (kind === "mansard") {
     peak = start + rise;
@@ -225,15 +232,19 @@ export function crown(d: Draft, p: Apartment, id: string, boundary: readonly Poi
     for (let i = 0; i < tiers; i++) {
       const s = 1 - i * 0.25,
         high = peak + rise * (i === 0 ? 0.78 : 0.54);
-      tier(i, s, i + 1 === tiers ? 0 : s - 0.34, peak, high);
+      tier(i, s, i + 1 === tiers ? seat : s - 0.34, peak, high);
       peak = high;
     }
+    if (seat) cap(seat, peak);
   } else if (kind === "hip") {
     // A shallow raised ridge keeps the roof visibly hipped on long bars too.
     peak = start + rise;
     const first = eaves[0],
       second = eaves[1];
-    if (eaves.length === 4 && first && second) {
+    if (seat) {
+      tier(0, 1, seat, start, peak);
+      cap(seat, peak);
+    } else if (eaves.length === 4 && first && second) {
       const [x, , z] = at(first, 0.52, peak),
         [u, , v] = at(second, 0.52, peak);
       const ridge: V = [(u - x) / 2 + cx, peak, (v - z) / 2 + cz],
@@ -267,8 +278,8 @@ export function crown(d: Draft, p: Apartment, id: string, boundary: readonly Poi
     peak = start + rise * (1.6 + 1.25 * p.scifi + 1.3 * p.gothic);
     tier(0, 1, 0.61, start, start + rise * 0.38);
     tier(1, 0.61, 0.46, start + rise * 0.38, start + rise * 0.75);
-    tier(2, 0.46, 0, start + rise * 0.75, peak);
-    d.box(id + ".tip", "RoofFinial", "accent", [cx, peak + 0.43, cz], [0.19, 1.5, 0.19], parent);
+    tier(2, 0.46, seat, start + rise * 0.75, peak);
+    if (seat) cap(seat, peak);
   } else {
     const h = 0.2 + 0.8 * p.parapet + 0.28 * p.brutalism;
     // Close the projecting flange with a narrow horizontal skirt. The top
@@ -342,9 +353,8 @@ export function crown(d: Draft, p: Apartment, id: string, boundary: readonly Poi
         }
     }
   }
-  const tower = Math.max(p.towerCap, p.artDeco * 0.75);
-  if (tower > 0.05) {
-    const size = radius * (0.18 + 0.37 * tower),
+  if (seat) {
+    const size = radius * sizeRatio,
       h = 1.2 + 3.6 * tower;
     d.box(
       id + ".lantern",
@@ -364,6 +374,8 @@ export function crown(d: Draft, p: Apartment, id: string, boundary: readonly Poi
     );
     peak += h;
   }
+  if (kind === "spire")
+    d.box(id + ".tip", "RoofFinial", "accent", [cx, peak + 0.43, cz], [0.19, 1.5, 0.19], parent);
   const chimneys = Math.round(3 * p.chimneys);
   for (let j = 0; j < chimneys; j++) {
     const x = cx + radius * ((j + 0.5) / chimneys - 0.5),

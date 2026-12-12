@@ -155,7 +155,11 @@ export function slab(
       }
     }
     const points = (y: number) => polygon.map(([x, z]): V => [x, y, z]);
-    d.face(id, type, finish, [0, 1, 0], points(top), options);
+    // The cutaway sees this face at almost normal incidence. Give it a diffuse
+    // floor finish instead of the fascia's bright metallic paint. Sharing the
+    // exact boundary avoids a second coplanar mesh around the wells.
+    const surface = p.interior && floor < p.floors ? "floor" : finish;
+    d.face(id, type, surface, [0, 1, 0], points(top), options);
     d.face(id, type, finish, [0, -1, 0], points(base), options);
   }
   const side = (a: Point, b: Point) => {
