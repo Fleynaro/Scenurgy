@@ -15,3 +15,4 @@ export type { HabitatQuery, HabitatStation } from "./habitat";
 export { canopyGeometry, treeSpecies, stockRadius } from "../builders/tree/canopy-form";
 export type { TreeSpecies, TreeDetail } from "../builders/tree/canopy-form";
 export { prepareCanopy, canopyVersion, growthAt } from "../builders/tree/canopy";
+export { bindCanopy } from "../builders/tree/canopy-bind";

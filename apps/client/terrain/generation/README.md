@@ -63,3 +63,32 @@ In [the worker probes](../../../../tests/integration/nature/landscape-worker.tes
 a real admitted projection reaches Havok in an **independent test**. Restoring the
 original bank closes the approach to a downward sweep. This is not a new runtime
 contact grant or a proof of general navigation.
+
+## Optional signed grove worker
+
+The separate `client:flight-range/v3` recipe binds the unchanged v2
+projection and [woody stock](../../../../asset-packs/nature/builders/tree/README.md).
+Only signed sites outside the original survey acquire an extra
+[climate stream](canopy-climate.ts). It contains exactly three bytes per
+survivor (ordinal, family, vigour), at most 144 bytes per owner. The host
+checks against the original sampler at the accepted centres. It must refuse
+a lost ordinal, an altered moisture response or a previously clipped tree.
+The cave and preserved survey do not move.
+
+[Canopy work](canopy-work.ts) cooks geometry for one requested family,
+not for each cell. A stock request names the finest needed level. Include
+its coarser fallback levels for rebasing; the smallest policy asks **only**
+for far stock. Upper transfer budgets are 104, 24 and 8 KiB per family.
+The worker returns no part labels or support claims. The
+[reader](../../../../asset-packs/nature/builders/tree/canopy-bind.ts) reconstructs
+the material ranges, checks closed-shell vertex domains and cave clearance,
+then SDK validation checks dimensions, actual counts and winding. This
+readback checks the transport contract, not an arbitrary adversarial mesh's
+equivalence to the generator.
+
+Run `npm exec -- vitest run tests/integration/nature/canopy-worker.test.ts`.
+The tests compare both recipes on the retained owners, a real cut with
+two omitted trees, a mixed warm stand and a distant signed cell, including
+after a cache change. They also probe cancellation, padding, stale recipes,
+wrong labels, reversed winding and cross-branch indices. These tests alone
+do not establish shader, visual or native execution.

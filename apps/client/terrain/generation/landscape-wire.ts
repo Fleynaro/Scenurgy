@@ -26,12 +26,10 @@ const digest = (v: unknown): v is string =>
 const interior = (n: unknown): n is number =>
   typeof n === "number" && isSurfaceIndex(n) && isSurfaceIndex(n - 1) && isSurfaceIndex(n + 1);
 
-/** @param value - Detached job. @returns True only for a single interior cell with room for
- * the ecology halo. No arbitrary feature names, origin shifts or caller-defined work budgets. */
-export function isLandscapeWork(value: unknown): value is LandscapeWork {
+/** @param value - Worker input. @returns Structural validity of the common source;
+ * the worker still resolves the parent before accepting its content digest. */
+export function isLandscapeSource(value: Readonly<Record<string, unknown>>): boolean {
   return (
-    record(value) &&
-    value.kind === "terrain.landscape" &&
     value.version === 1 &&
     typeof value.seed === "string" &&
     value.seed.length <= 64 &&
@@ -39,10 +37,20 @@ export function isLandscapeWork(value: unknown): value is LandscapeWork {
     digest(value.pin) &&
     digest(value.catalog) &&
     digest(value.recipe) &&
+    isWorkerTrace(value.trace)
+  );
+}
+
+/** @param value - Detached job. @returns True only for a single interior cell with room for
+ * the ecology halo. No arbitrary feature names, origin shifts or caller-defined work budgets. */
+export function isLandscapeWork(value: unknown): value is LandscapeWork {
+  return (
+    record(value) &&
+    value.kind === "terrain.landscape" &&
+    isLandscapeSource(value) &&
     record(value.cell) &&
     interior(value.cell.x) &&
-    interior(value.cell.z) &&
-    isWorkerTrace(value.trace)
+    interior(value.cell.z)
   );
 }
 
@@ -129,12 +137,23 @@ export function decodeLandscapeTile(value: unknown, job: LandscapeWork) {
   )
     throw Error("Invalid landscape albedo");
   const water = value.water !== undefined ? decodeWater(value.water) : undefined;
+  const growth = value.growth;
+  if (
+    growth !== undefined &&
+    (!(growth instanceof Uint8Array) ||
+      !(growth.buffer instanceof ArrayBuffer) ||
+      growth.length > 144 ||
+      growth.length % 3 !== 0 ||
+      growth.byteLength !== growth.buffer.byteLength)
+  )
+    throw Error("Invalid landscape growth");
   return {
     ...geometry,
     ...decodeTerrainCave(value.cave, job.cell, geometry, water),
     colors,
     cell: { x: job.cell.x, z: job.cell.z },
     forest: value.forest,
+    ...(growth !== undefined && { growth }),
     ...(water && { water }),
   };
 }

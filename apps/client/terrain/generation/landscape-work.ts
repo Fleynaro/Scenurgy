@@ -9,11 +9,13 @@ import {
 } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   LandscapeSampler,
+  canopyVersion,
   caveVersion,
   landscapeLayers,
   prepareLandscapeVegetation,
 } from "@scenurgy/nature-pack/landscape";
 import { prepareTerrainCave } from "./landscape-cave";
+import { encodeGrowth } from "./canopy-climate";
 import { prepareUplandEcology } from "./terrain-ecology";
 import { composeTerrainWater } from "../physics/terrain-water-profile";
 import type { LandscapeWork } from "./landscape-wire";
@@ -52,6 +54,8 @@ async function prepare({ seed, catalog, pin }: Parent) {
     z < domain.maxExclusive.z;
   return {
     recipe,
+    // Keep the exact v2 digest and projection available to recovered cameras.
+    canopyRecipe: await canonicalHash(["client:flight-range/v3", recipe, canopyVersion]),
     landscape,
     core,
     retained,
@@ -97,7 +101,8 @@ export async function runLandscapeWork(
   try {
     signal.throwIfAborted();
     const context = await prepareFlightLandscape(input);
-    if (context.recipe !== input.recipe) throw Error("Landscape recipe was superseded");
+    const stock = context.canopyRecipe === input.recipe;
+    if (!stock && context.recipe !== input.recipe) throw Error("Landscape recipe was superseded");
     signal.throwIfAborted();
     const observe = (name: string) => telemetry.observe(name, parent);
     const { landscape, core, retained } = context;
@@ -141,11 +146,13 @@ export async function runLandscapeWork(
       signal,
     });
     signal.throwIfAborted();
+    const growth = stock && !retained(cell) && forest ? encodeGrowth(landscape, forest) : undefined;
     const transfer = [
       positions,
       normals,
       indices,
       layers.colors,
+      ...(growth ? [growth] : []),
       ...buffers,
       ...(water ? [water.positions, water.normals, water.indices] : []),
     ].map((a) => {
@@ -174,6 +181,7 @@ export async function runLandscapeWork(
         water,
         cave,
         forest,
+        ...(growth && { growth }),
       },
       transfer,
     };
