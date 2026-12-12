@@ -8,6 +8,8 @@ An optional [preset selector](preset-links.ts) opens one named example. For inst
 
 Choose **Buildings → [Houses](../../../asset-packs/buildings/houses/README.md)** or open `/models.html?model=buildings%2Fhouses`. Old `houses/residential` bookmarks, favorites and settings still work. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
 
+Choose **Vehicles → Modular motorcycle** or open `/models.html?model=vehicles%2Fmotorcycle`. Browse [48 presets](../../../asset-packs/vehicles/motorcycles/thumbnails.jpg), change the engine and add a sidecar independently. The [motorcycle guide](../../../asset-packs/vehicles/motorcycles/README.md) covers clearance rules, optical parts and the three geometry levels.
+
 Choose **Vehicles → Modern car** or open `/models.html?model=vehicles%2Fmodern-car`. Choose **Browse 28 presets** to select a vehicle by its thumbnail. Old `automobiles/modern-car` links, favorites and settings still open this car. Newly saved settings use `vehicles/modern-car`. The [showroom](../../../asset-packs/vehicles/automobiles/showroom.jpg) follows the preset order. Filter by **Group** to edit stance, glass, lighting or paint without losing the rest of a design. The [builder guide](../../../asset-packs/vehicles/automobiles/README.md) explains which dimensions adjust automatically when tyre clearance and cabin length compete.
 
 The **Star Wars** pack filter contains four cruisers, a light freighter, a Republic troop transport, a battle station and a star frigate.

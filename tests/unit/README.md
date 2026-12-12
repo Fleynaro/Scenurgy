@@ -2,6 +2,8 @@
 
 [Tests](../README.md) · [Harness](../../packages/test-harness/README.md)
 
+[Motorcycle layout](motorcycle-layout.test.ts) checks wheel reserves, steering reach, independent sidecar fitting and sparse admission against 256 generated assignments. Run `npx vitest run tests/unit/motorcycle-layout.test.ts`.
+
 [Commercial buildings](../../asset-packs/buildings/commercial/README.md) share the [admission schema](commercial-parameters.test.ts) with [model prompts and all 36 previews](commercial-gallery.test.ts). The [survey](commercial-survey.test.ts) verifies the hierarchy and independent style influences. Exercise [moving footprints](commercial-massing.test.ts), [roof fitting](commercial-roof.test.ts), [street openings](commercial-facade.test.ts), [interior clearance](commercial-interior.test.ts), [bridge landings](commercial-links.test.ts) and [complete walking routes](commercial-crossings.test.ts) separately.
 
 [Industrial buildings](../../asset-packs/buildings/industrial/README.md) use independent checks for [plans](industrial-plan.test.ts), [loading and glazing](industrial-facade.test.ts), [roof skins](industrial-roof.test.ts), [inclined contacts](industrial-contact.test.ts), [interiors](industrial-interior.test.ts), [transfers](industrial-access.test.ts), [services](industrial-services.test.ts), [stock](industrial-materials.test.ts) and [all presets and model patches](industrial-gallery.test.ts). Run `npx vitest run tests/unit/industrial-*.test.ts`.

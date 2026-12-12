@@ -43,3 +43,11 @@ export {
   type TrainRecipe,
   type TrainParameters,
 } from "./trains";
+export {
+  MotorcycleBuilder,
+  decodeMotorcycleRecipe,
+  linkMotorcycle,
+  motorcyclesManifest,
+  type MotorcycleParameters,
+  type MotorcycleRecipe,
+} from "./motorcycles";

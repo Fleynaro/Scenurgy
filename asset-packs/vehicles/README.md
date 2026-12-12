@@ -4,6 +4,8 @@
 
 The workspace `@scenurgy/vehicles-pack` groups transport builders by family. Open **Vehicles → Modern car** in the model library to explore the [28 car presets](automobiles/showroom.jpg). The [automobile guide](automobiles/README.md) covers parameters, geometry, LODs and reproduction commands.
 
+Open **Vehicles → Modular motorcycle** for [48 editable motorcycles](motorcycles/thumbnails.jpg), from wire-wheel singles to electric streamliners and passenger outfits. See the [motorcycle guide](motorcycles/README.md) for control groups, inspection paths, geometry costs and [three detail levels](motorcycles/levels.jpg).
+
 Open **Vehicles → Modular truck** for [48 freight presets](trucks/thumbnails.jpg), from a short-wheelbase delivery van to a two-trailer road train. The [truck guide](trucks/README.md) covers body swaps, interior details, wheel and trailer fitting, material slots and [three levels of detail](trucks/levels.jpg).
 
 Open **Vehicles → Civil aircraft** for [48 aircraft presets](aircraft/thumbnails.jpg). The [aircraft guide](aircraft/README.md) explains gear deployment, rotor layouts, cabin configuration and the inspection matrix.

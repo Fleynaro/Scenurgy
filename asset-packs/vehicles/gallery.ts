@@ -1,3 +1,4 @@
+import motorcycles from "./motorcycles/gallery";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import trains from "./trains/gallery";
 import buses from "./buses/gallery";
@@ -9,6 +10,7 @@ import automobiles from "./automobiles/gallery";
 // their thumbnail URLs relative to the family that owns them.
 export default [
   ...automobiles,
+  ...motorcycles,
   ...trucks,
   ...buses,
   ...trains,

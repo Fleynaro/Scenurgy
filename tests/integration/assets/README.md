@@ -4,6 +4,8 @@
 
 Independent mesh, registry, light-map and authored asset checks. This folder asserts both procedural measurements and the mapping from retained asset recipes to runtime handles.
 
+[Motorcycle registry checks](motorcycle.test.ts) verify cold replay, a left electric passenger outfit, three scaled tyre contacts, optional indexed optics and negative evidence. The [motorcycle gallery matrix](motorcycle-gallery.test.ts) compares 48 unpainted silhouettes, 144 typed builds and 128 additional field combinations. Run `npx vitest run tests/integration/assets/motorcycle*.test.ts`.
+
 [Commercial buildings](commercial.test.ts) exercises cold replay through the installed registry. Indexed probes distinguish a transmissive street pane, open entrance and closed leaves at the three visual levels. The [site sweep](../../unit/commercial-crossings.test.ts) separately checks the route between the two towers through the contact hierarchy.
 
 [Apartment buildings](apartment.test.ts) checks catalog selection, restored worker geometry, durable metadata budgets and cancellation. [Street entrances](apartment-openings.test.ts) probes the two perpendicular elevations, the index ranges of the glazing and both clear and closed contacts. They share an [independent district](apartment-fixture.ts). Run `npx vitest run tests/integration/assets/apartment*.test.ts`.

@@ -73,7 +73,13 @@ export function layout(p: MotorcycleParameters) {
     seatBack = rider - p.seatLength / 2;
   // The rear datum is the last point of the painted tail. Reserve a
   // 210 mm passenger pad and a short end cap when a pillion is requested.
-  const tail = Math.min(-half - p.tailLength, seatBack - (p.passenger ? 0.245 : 0.075));
+  // Also reserve an incline rather than letting a short, tall fastback
+  // fold vertically at the rider. A rise of H needs at least 1.45 H
+  // horizontal projection, plus 85 mm for the rounded lamp cap.
+  const tail = Math.min(
+    -half - p.tailLength,
+    seatBack - Math.max(p.passenger ? 0.245 : 0.075, 0.085 + p.tailRise * 1.45),
+  );
   const tailTop = seat + p.tailRise;
   const tankBack = seatFront - 0.035,
     tankFront = Math.max(neck + 0.035, tankBack + 0.24);
