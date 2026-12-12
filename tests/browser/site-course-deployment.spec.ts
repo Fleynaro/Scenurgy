@@ -43,6 +43,7 @@ test("the installed walk survives a cold fork but not loss of native evidence", 
     timeout: 30000,
   });
   await action("Edit spatial sketch").click();
+  await expect(page.getByLabel("World composer tool")).toHaveValue("Measured walks");
   await expect(page.locator(".trip-road")).toHaveAttribute("points", /11\.5,6\.5.*5\.5,6\.5/u);
   await action("Generate world").click();
   await expect(status).toHaveText("2 objects ready", { timeout: 45000 });

@@ -44,6 +44,28 @@ for (const { capability, tools } of views) {
   }
 }
 
+/** @param selected - Exact installed author, never an ID from user input.
+ * @returns Its sibling controls, or none for a retained-only recipient.
+ * Matching the string ID would allow old forms to acquire a new contract. */
+export function authoringTools(selected: PlayerCapability) {
+  const view = views.find(
+    (v) =>
+      v.capability === selected || v.tools?.alternatives.some((a) => a.capability === selected),
+  );
+  if (!view?.tools) return;
+  return [{ label: view.tools.primary, capability: view.capability }, ...view.tools.alternatives];
+}
+
+/** @param selected - Exact basic recipient currently selected by the player.
+ * @returns One form per world type, replacing rather than merging a grammar
+ * only after explicit tool selection. A linked author cannot inject commands
+ * into the generator of an unrelated fresh prompt. */
+export function promptCapabilities(selected: PlayerCapability): readonly PlayerCapability[] {
+  if (playerCapabilities.includes(selected)) return playerCapabilities;
+  if (!authoringTools(selected)) throw Error("Unregistered prompt tool");
+  return playerCapabilities.map((c) => (c.id === selected.id ? selected : c));
+}
+
 /** @param lock - Final lock from a hash-checked bookmark, used for discovery only.
  * @param context - Independently checked root identity and canonical seed.
  * @param installed - Trusted local capability table, never supplied by an archive.

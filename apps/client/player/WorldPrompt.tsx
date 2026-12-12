@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import { ContractFault, parseWorldSeed } from "@scenurgy/contracts";
 import type { PlayerCapability } from "./capabilities/contract";
-import { playerCapabilities } from "./capabilities/registry";
+import { promptCapabilities } from "./capabilities/registry";
 import type { WorldOffer } from "./prompt-world";
 import { Icon } from "../ui/Icon";
 import "./prompt.css";
@@ -108,7 +108,7 @@ export function WorldPrompt({ bridge }: { readonly bridge: PromptBridge }) {
         text,
         seed,
         mode,
-        playerCapabilities,
+        promptCapabilities(selected),
         selected,
         transport,
         signal,

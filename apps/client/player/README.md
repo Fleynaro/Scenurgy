@@ -4,6 +4,12 @@
 
 [WorldScreen](WorldScreen.tsx) mounts the form, [requirement dialog](RequirementDialog.tsx) and [viewport](FlightViewport.tsx). [The player controller](entry.ts) owns draft validation, admission and the active World. React owns navigation and the overlay. Existing controls for spatial and semantic input stay mounted through camera changes.
 
+## Choosing a Composer tool
+
+Choose **World composer** under World type. The [requirements form](form.ts) starts on **Standard**, with the full current stock and signed map controls. Choose **Measured walks** for a local stock survey where several bridges can cross one river and an entrance-to-entrance walk must use an ordered stretch of a road. See the [drawing and selection guide](site-editor/README.md). The walking proof requires actual native contact even if you plan only to look at the result.
+
+Switching tools parks the previous field controls, undo history and any linked requirements for this editing session. The two drafts share the visible seed, but only the active one submits. Nothing is copied between incompatible catalogs. A new file, prompt handoff or world type replaces the session. Historical imports reopen on their original grant without a migration selector. For new prompts the [selection](capabilities/registry.ts) replaces only the chosen type's grammar; other world types keep their normal entry. A prompt proposal still needs explicit handoff.
+
 ## Free flight and selection
 
 Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor or extend the generated region. Terrain still streams within its installed survey.

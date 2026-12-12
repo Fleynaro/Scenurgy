@@ -1,5 +1,18 @@
-import { playerCapabilities } from "./capabilities/registry";
+import { authoringTools, playerCapabilities } from "./capabilities/registry";
 import type { LinkedPlayerFields, PlayerCapability, PlayerFields } from "./capabilities/contract";
+
+interface DraftLink {
+  readonly capability: PlayerCapability;
+  readonly fields?: LinkedPlayerFields;
+}
+
+/** The inactive tool keeps its actual controls, including in-progress shape edits,
+ * undo and linked author. No dormant value participates in validation or submit. */
+interface ParkedDraft {
+  readonly controls: readonly Element[];
+  readonly readers: Map<string, () => string>;
+  readonly author: PlayerCapability;
+}
 
 /** @param selector - Host-owned menu choice (not a free-form provider identifier).
  * @param group - Container for the active requirements only, so inactive fields do not
@@ -16,16 +29,18 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
   // Reopening a fully editable command after removing a linked row must detach the
   // previous author, but retain the exact catalog edition selected by the user.
   const registrations = new WeakMap<PlayerCapability, PlayerCapability>();
-  const installed = (): PlayerCapability => {
+  const primary = (): PlayerCapability => {
     const candidate = entries.get(selector.value);
     if (!candidate) throw Error("Unknown player capability");
     return candidate;
   };
-  const current = () => attached ?? installed();
-  const update = (
-    values?: PlayerFields,
-    link?: { capability: PlayerCapability; fields?: LinkedPlayerFields },
-  ) => {
+  const current = () => attached ?? primary();
+  const recipient = () => registrations.get(current()) ?? current();
+  // A fresh prompt replaces the draft. It needs the selected primary/tool
+  // grammar, never a hidden linked joiner or a replay-only historical grant.
+  const installed = () => (authoringTools(recipient()) ? recipient() : primary());
+  const parked = new Map<PlayerCapability, ParkedDraft>();
+  const reopen = (values?: PlayerFields, link?: DraftLink) => {
     // Only an installed, hash-checked adapter can attach a re-authoring function. A
     // preset, world switch or replacement prompt starts a clean independent session.
     const base = link ? (registrations.get(link.capability) ?? link.capability) : undefined;
@@ -40,6 +55,45 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
     }
     const next = new Map<string, () => string>();
     const controls = document.createDocumentFragment();
+    const owner = recipient();
+    const choices = authoringTools(owner);
+    if (choices) {
+      const section = document.createElement("section");
+      section.className = "authoring-tools";
+      const label = document.createElement("label"),
+        menu = document.createElement("select"),
+        note = document.createElement("p");
+      label.textContent = owner.title + " tool";
+      for (const choice of choices) menu.add(new Option(choice.label));
+      const active = choices.findIndex((v) => v.capability === owner);
+      menu.selectedIndex = active;
+      note.textContent = "Each tool keeps its own draft. Switching back restores your edits.";
+      label.append(menu);
+      section.append(label, note);
+      controls.append(section);
+      menu.addEventListener("change", () => {
+        const target = choices[menu.selectedIndex]?.capability;
+        // Reset the outgoing select before detachment. A stale event on its
+        // old tree may never reattach a draft to another World type.
+        menu.selectedIndex = active;
+        if (!target || target === owner || !group.contains(menu)) return;
+        parked.set(owner, {
+          controls: Array.from(group.children),
+          readers: fields,
+          author: current(),
+        });
+        const returning = parked.get(target);
+        if (returning) {
+          parked.delete(target);
+          attached = returning.author;
+          fields = returning.readers;
+          group.replaceChildren(...returning.controls);
+        } else reopen(undefined, { capability: target });
+        group
+          .querySelector<HTMLSelectElement>(".authoring-tools select")
+          ?.focus({ preventScroll: true });
+      });
+    }
     const explanation = document.createElement("p");
     explanation.textContent = current().requirementsHint;
     controls.append(explanation);
@@ -96,6 +150,12 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
     group.replaceChildren(controls);
     fields = next;
   };
+  // A replacement prompt, file or top-level type switch starts a fresh
+  // editing session. Reopening reviewed JSON within one session does not.
+  const update = (values?: PlayerFields, link?: DraftLink) => {
+    parked.clear();
+    reopen(values, link);
+  };
   update();
   selector.addEventListener("change", () => {
     update();
@@ -104,6 +164,7 @@ export function bindCapabilityForm(selector: HTMLSelectElement, group: HTMLEleme
     current,
     installed,
     update,
+    reopen,
     values: () => new Map([...fields].map(([id, read]) => [id, read()])),
   };
 }

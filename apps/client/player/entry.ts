@@ -410,7 +410,7 @@ export function wirePlayer(
       if (active || loadingPreset) return;
       selector.value = offer.capability.id;
       retireEditor();
-      authors.update(offer.values);
+      authors.update(offer.values, { capability: offer.capability });
       if (generate) {
         void open({
           kind: "new",
@@ -493,7 +493,7 @@ export function wirePlayer(
             "This request uses requirements outside the sketch controls. Edit it with structured requirements or Director JSON.";
           return;
         }
-        authors.update(values, {
+        authors.reopen(values, {
           capability: editor.capability,
           ...(linked && { fields: linked }),
         });

@@ -193,3 +193,72 @@ test("a reviewed woodland prompt keeps a named river through editing, launch and
   await expect(details).toContainText("meadow · clearing");
   expect(calls).toHaveLength(1);
 });
+
+test("accepts a measured walk only through the explicitly selected Composer tool", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  const guided = {
+    ...site,
+    values: {
+      sketch: {
+        size: 15,
+        items: [
+          { id: "start", form: "rest" },
+          { id: "end", form: "waterSource" },
+        ],
+        courses: [
+          {
+            id: "arc",
+            layer: "road",
+            vertices: [
+              [4, 7],
+              [4, 9],
+              [11, 9],
+            ],
+          },
+        ],
+        links: [
+          {
+            kind: "connect",
+            from: "start",
+            to: "end",
+            along: { course: "arc", first: 0, last: 2 },
+          },
+        ],
+      },
+    },
+  };
+  await page.route(endpoint, async (route) => {
+    if (route.request().method() === "POST") calls.push(route.request().postData() ?? "");
+    await answer(route, guided);
+  });
+  const ui = await start(page, "/world.html?type=site");
+  const tools = page.getByLabel("World composer tool");
+  await tools.selectOption("Measured walks");
+  await ui.text.fill("Follow the road bend between the two entrances.");
+  await ui.review.click();
+  await expect(ui.proposed).toContainText("arc", { timeout: 15000 });
+  expect(calls[0]).toContain("along:{");
+  expect(calls[0]).not.toContain("frontages[]");
+  await tools.selectOption("Standard");
+  await expect(ui.proposed).toBeHidden();
+  await ui.review.click();
+  await expect.poll(() => calls.length).toBe(2);
+  await expect(ui.review).toBeEnabled();
+  await expect(ui.proposed).toBeHidden();
+  expect(calls[1]).toContain("frontages[]");
+  expect(calls[1]).not.toContain("along:{");
+  await tools.selectOption("Measured walks");
+  await ui.review.click();
+  await expect(ui.proposed).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "Use in editor" }).click();
+  await expect(tools).toHaveValue("Measured walks");
+  await expect(page.locator(".trip-road")).toHaveCount(1);
+  await expect(page.getByRole("grid", { name: "Site grid" })).toHaveAttribute(
+    "aria-rowcount",
+    "15",
+  );
+  await expect(page.getByRole("button", { name: "Generate world", exact: true })).toBeEnabled();
+  expect(page.workers()).toHaveLength(0);
+});
