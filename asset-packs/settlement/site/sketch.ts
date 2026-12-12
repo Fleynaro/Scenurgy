@@ -1,3 +1,4 @@
+import type { ZoneField } from "./zone-fields";
 import type { FrontageZone } from "./regions/contracts";
 import type {
   SiteFeature,
@@ -116,6 +117,8 @@ export interface SiteSketch {
   readonly limits?: readonly { readonly form: SketchItem["form"]; readonly max: number }[];
   /** Optional vector shapes coexist with sparse samples; neither silently erases the other. */
   readonly zones?: readonly SketchZone[];
+  /** Optional live channel defaults, never a replacement for point paint. */
+  readonly zoneFields?: readonly ZoneField[];
   readonly courses?: readonly SketchCourse[];
   readonly samples: readonly SiteSample[];
   readonly items: readonly SketchItem[];

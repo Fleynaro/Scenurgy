@@ -18,6 +18,16 @@ The [historical reader](history.ts) starts at the actual surface owner's genesis
 
 [installSiteProviders](installation.ts) accepts separately delivered types, providers, design pins, physical descriptors and director-facing vocabulary. Each linked constructor supplies a stable edition and a verifier for its local, attributed triangles. The catalog lock covers the original settlement edition, every extension's manifest and its physical declarations. Pass the resulting installation to `siteGeneration` and `restoreSite`, and its stock registry to the geometric worker or `buildSiteGeometry`. Independent providers can realize the same output. A refused readback leaves other eligible providers in the bounded search. An explicit design pin restricts that search. The [weather-instrument fixture](../../../../tests/integration/assets/site-stock-kit.test.ts) supplies illumination to an independently requested trade use across three seeds, including cold recovery and face ownership. A changed verifier needs its own implementation edition.
 
+## Live regional fields
+
+An independent installation may include the [strata supplier](strata.ts). The ordinary and measured-walk player catalogs do not enable it. Use the same explicit `installSiteProviders([strataSitePack])` grant for genesis, the coordinator, the worker and replay. A namesake package cannot supply the projection.
+
+`sketch.zoneFields: [{ zone: "orchard", layer: "forest", value: 0.46 }]` binds the public hard operation `strata:field(shape("zone.orchard"), "forest", 0.46)`. This is a default on covered cell centres, **not** a claim that every sampled tree mesh will have the same form. Use 0–1 for forest, rock and normalized height, and exact zero or one for road, water, clear or exclusion. Only the strict sampled subsets declaring the same channel override an outer scope. See [specificity, ties and bounds](../../site/README.md#sampled-regional-fields).
+
+The [field projection](zone-paint.ts) first applies direct marks, including coarse cell-constant fields. It next supplies inherited requirements and only then checks hard paths. A required course cannot silently bypass road exclusion. No partial result is applied. The worker receives ordinary samples; the initial surface alone retains the bounded typed ticket. Both admission and recovery independently reconstruct the whole sample set from authenticated geometry. Dropping a requirement still fails if the scene remains physically valid and its recipe digest has been refreshed. This edition is genesis-only; dynamic rule-derived paint and subsequent amendments are unsupported.
+
+Run `npm exec vitest run tests/integration/settlement/site-strata.test.ts` for [actual generation and replay](../../../../tests/integration/settlement/site-strata.test.ts). The solver finds an unpinned light within a moving clearing and the same issued point remains fixed. No named premise, provider or completed map is embedded in the projection.
+
 ## Linked workrooms
 
 A trusted host can add a [workroom policy](venue.ts) without enabling it in the player or changing any existing catalog. Link the pack before opening a World:

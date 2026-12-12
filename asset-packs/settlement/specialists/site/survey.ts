@@ -1,3 +1,4 @@
+import { resolveZoneFields, type ZoneField } from "../../site/zone-fields";
 import type { RequestShape, Vec2 } from "@scenurgy/contracts";
 import { siteLayers } from "../../semantics/site-stock";
 import type { SiteSketch, SketchZone, SketchCourse } from "../../site/sketch";
@@ -89,6 +90,27 @@ export class Survey {
       for (let i = 0; i < ratio; i++)
         for (let j = 0; j < ratio; j++) this.paint(left + i, top + j, layer, v);
     }
+  }
+  /** @param fields - One exact value per zone and layer.
+   * @param masks - Cell-centre memberships computed by this survey.
+   * Debit each projection against the shared delivery, also when multiple
+   * service assignments reuse the same cached polygon coverage. Physical
+   * readback then consumes ordinary samples, never unverified rule claims. */
+  inherit(fields: readonly ZoneField[], masks: ReadonlyMap<string, ReadonlySet<number>>) {
+    const channels = new Set(fields.map((field) => field.layer));
+    this.charge(
+      this.size * this.size * (2 * masks.size + channels.size + fields.length) + this.samples.size,
+    );
+    const result = resolveZoneFields(this.size, fields, masks, [...this.samples.values()]);
+    if (result.kind === "BudgetExceeded" || result.kind === "Unsupported")
+      throw new ProjectionFault(result.kind);
+    ensure(result.kind === "Resolved", "RejectedAssignment");
+    for (const {
+      at: [x, z],
+      layer,
+      value,
+    } of result.inherited)
+      this.paint(x, z, layer, value);
   }
   /** @param path - Centreline vertices in metres. @param name - Hard coverage layer.
    * Traverse each cell boundary in segment order. Corner ties add one cardinal bridge,

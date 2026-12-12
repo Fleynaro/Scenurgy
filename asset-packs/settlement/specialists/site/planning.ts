@@ -1,3 +1,4 @@
+import { projectZonePaint } from "./zone-paint";
 import { measuredBay } from "../../site/lattice";
 import { projectRegions } from "./regional";
 import { parcelCells, parcelCost } from "../../site/parcel";
@@ -190,8 +191,9 @@ function prepare(
     } else throw new ProjectionFault("Unsupported");
     map.set(id, obj);
   };
+  const zones = projectZonePaint(calls, shape, survey);
   for (const c of calls) {
-    if (consumed.has(c) || c.op.startsWith("regional:")) continue;
+    if (zones?.has(c) || consumed.has(c) || c.op.startsWith("regional:")) continue;
     const { op, args } = c;
     if (op === "site:limit") {
       const key = args[0],

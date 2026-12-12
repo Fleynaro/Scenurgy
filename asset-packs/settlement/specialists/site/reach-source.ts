@@ -1,3 +1,4 @@
+import { projectZonePaint } from "./zone-paint";
 import { canonicalJson } from "@scenurgy/contracts";
 import type { GenerationIR, Term } from "@scenurgy/contracts";
 import type { SiteLink, SiteRequest, SiteItem } from "@scenurgy/settlement-pack";
@@ -14,7 +15,7 @@ import { ensure, Survey, type ProjectionBudget } from "./survey";
  * dry-gate roles and route identities. A map of plausible bridge coordinates alone
  * cannot justify a broader territory or the wrong user of a deck. */
 export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: SiteInstallation) {
-  ensure(request.crossings ? kit.reaches : kit.promenades || kit.packedFloors);
+  ensure(request.crossings ? kit.reaches : kit.promenades || kit.packedFloors || kit.strata);
   const budget: ProjectionBudget = { remaining: 2_000_000, regions: new WeakMap() };
   let work = 100_000;
   const result = sitePopulations(
@@ -93,7 +94,10 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
       ),
     ),
   );
-  for (const { op, args } of calls) {
+  const zones = projectZonePaint(calls, shape, survey);
+  for (const row of calls) {
+    if (zones?.has(row)) continue;
+    const { op, args } = row;
     const [a, b, c] = args;
     if (op === "site:paint") survey.field(shape(a));
     else if (op === "site:course") {

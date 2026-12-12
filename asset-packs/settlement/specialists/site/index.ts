@@ -3,6 +3,7 @@ export {
   districtSitePack,
   traverseSitePack,
   reachSitePack,
+  strataSitePack,
   venueSitePack,
   packedVenueSitePack,
   cavernSitePack,

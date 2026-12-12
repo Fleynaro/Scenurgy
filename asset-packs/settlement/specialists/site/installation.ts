@@ -1,3 +1,4 @@
+import { strataSitePack } from "./strata";
 import { feederSitePack, regionalSitePack } from "./regional";
 import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
@@ -61,6 +62,8 @@ export interface SiteInstallation {
   readonly reaches?: true;
   /** A linked genesis-only host with live course verification, never inferred from an input key. */
   readonly promenades?: true;
+  /** Exact implementation pin for live, per-channel region defaults. */
+  readonly strata?: true;
   /** The quantity-aware contact requires exact typed membership and a genesis-only reader. */
   readonly packedFloors?: true;
   /** Authenticated metadata and the stock vocabulary/terrain package's own recipe pin. */
@@ -127,6 +130,8 @@ export async function installSiteProviders(
       "/site/installation",
       "Site package or offer limit exceeded",
     );
+  if (paths.some((p) => p.namespace === strataSitePack.namespace && p !== strataSitePack))
+    fault("Region field semantics require the exact installed reader");
   if (paths.some((p) => p.namespace === promenadeSitePack.namespace && p !== promenadeSitePack))
     fault("Ordered course semantics require the exact installed reader");
   if (
@@ -381,6 +386,7 @@ export async function installSiteProviders(
     pin: core.pin,
     ...(paths.includes(regionalSitePack) && { regional: true as const }),
     ...(feeders && { feeders: true as const }),
+    ...(paths.includes(strataSitePack) && { strata: true as const }),
     ...(paths.includes(reachSitePack) && { reaches: true as const }),
     ...(paths.includes(promenadeSitePack) && { promenades: true as const }),
     ...(paths.includes(packedVenueSitePack) && { packedFloors: true as const }),

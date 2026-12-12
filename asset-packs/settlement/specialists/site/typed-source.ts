@@ -46,7 +46,23 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
     )
   )
     ensure(kit.promenades);
-  if (!kit.promenades && !kit.packedFloors && !decks) return;
+  if (
+    ir.constraints.some((c) => c.expression.kind === "call" && c.expression.op === "strata:field")
+  )
+    ensure(kit.strata);
+  // This reader can replay direct typed fields; it cannot infer the
+  // truth of a dynamic geometry guard from a post-generation snapshot.
+  if (kit.strata)
+    ensure(
+      !ir.rules.some((rule) =>
+        rule.derive.some(
+          (d) =>
+            d.expression.kind === "call" &&
+            ["strata:field", "site:paint", "site:course"].includes(d.expression.op),
+        ),
+      ),
+    );
+  if (!kit.promenades && !kit.packedFloors && !kit.strata && !decks) return;
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -74,7 +90,12 @@ export async function siteSeed(seed: WorldSeed, providerVersion: string) {
 export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
   // Use the installation itself as the marker. Otherwise a save stripped of
   // its entire typed carrier could look like ordinary road paint.
-  return kit.promenades === true || kit.packedFloors === true || request.crossings !== undefined;
+  return (
+    kit.strata === true ||
+    kit.promenades === true ||
+    kit.packedFloors === true ||
+    request.crossings !== undefined
+  );
 }
 
 /** @param source - Optional original terrain carrier, never worker-authored.
@@ -114,9 +135,14 @@ export async function checkSiteSource(
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
-  if (kit.promenades || kit.packedFloors) ensure(priorRevision === 0);
+  if (kit.promenades || kit.packedFloors || kit.strata) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently
   // fits a broader interval. A resealed construction cannot relax the ticket.
-  if (kit.packedFloors || request.crossings || (kit.promenades && requestedPassage(ir)))
+  if (
+    kit.strata ||
+    kit.packedFloors ||
+    request.crossings ||
+    (kit.promenades && requestedPassage(ir))
+  )
     checkReachSource(ir, request, kit);
 }

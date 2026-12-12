@@ -172,10 +172,10 @@ export async function siteGeneration(
         };
         admitSiteSource(ticket.ir, kit);
         const passage = kit.promenades && requestedPassage(ticket.ir);
-        // A cumulative appendix cannot yet prove each command's original
-        // count, area and density under the measured floor contact.
+        // These readers cover genesis. An appendix cannot rebind a past
+        // entrance, occupancy interval or inherited station to a newer mask.
         if (
-          ((kit.promenades || kit.packedFloors) && snapshot.head.revision !== 0) ||
+          ((kit.promenades || kit.packedFloors || kit.strata) && snapshot.head.revision !== 0) ||
           (passage && !options.course)
         )
           throw new ProjectionFault("Unsupported");

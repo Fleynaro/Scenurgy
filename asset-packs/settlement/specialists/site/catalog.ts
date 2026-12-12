@@ -22,6 +22,7 @@ export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
+export { strataSitePack } from "./strata";
 export { reachSitePack } from "./reach";
 export { packedVenueSitePack, venueSitePack } from "./venue";
 export { installedSite, installSiteProviders } from "./installation";
@@ -71,6 +72,27 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     const key = "zone." + zone.id;
     if (Object.hasOwn(shapes, key)) throw RangeError("Duplicate zone name");
     shapes[key] = siteVectorShape(zone, step);
+  }
+  // Keep the geometry reference live. A later edit can move the outline
+  // without deleting hand-painted exceptions or freezing old cell indices.
+  if (
+    sketch.zoneFields &&
+    (!sketch.zoneFields.length || sketch.zoneFields.length > 16 * siteLayers.length)
+  )
+    throw RangeError("Invalid regional field count");
+  for (const [i, rule] of (sketch.zoneFields ?? []).entries()) {
+    const target = "zone." + rule.zone;
+    if (!Object.hasOwn(shapes, target) || !siteLayers.includes(rule.layer))
+      throw RangeError("A local field requires an existing region and a known channel");
+    constraints.push(
+      author.require(
+        "stratum." + String(i),
+        "strata:field",
+        author.shape(target),
+        rule.layer,
+        rule.value,
+      ),
+    );
   }
   for (const course of sketch.courses ?? []) {
     const key = "course." + course.id;
