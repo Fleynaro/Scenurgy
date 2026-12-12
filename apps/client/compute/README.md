@@ -21,6 +21,22 @@ holds an actual terrain receipt, exercises shared resource pressure, retries an
 unavailable optical batch and drains the exact token release on the same worker.
 This is not cross-tab sharing or migration of other dedicated owners such as Site.
 
+`submitDeferred` is the opt-in backpressure path. It accepts a single metadata
+waiter per pool, with a declared credit at or below the existing byte cap and
+no transfer payload. While waiting, already admitted jobs continue to dispatch
+and no later direct request can take the credit the waiter needs. A release or
+decoder settlement can admit the factory; it then accounts as an ordinary job
+and owns its full credit before any encoding/allocation. Conversion to the
+existing queue keeps that exact credit. Once prepared it also protects its
+eventual dispatch from later admissions, without jumping already queued
+priorities. A second waiter is refused explicitly.
+Cancellation drops a waiter or revokes the active result; uncooperative async
+preparation remains charged until it settles. Only bounded cooperative factories
+are supported; the pool cannot reclaim buffers held by a never-settling caller.
+Direct `submit` behavior is unchanged outside this opt-in admission fence.
+Dispatch latches the running slot before invoking diagnostics so reentrant
+observers cannot launch a parallel worker request.
+
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 
 [Static optical snapshots](../perception/README.md#shared-worker-execution) use one bounded realm-local index. Installing, casting and releasing are ordinary read-only compute jobs with explicit trace context.

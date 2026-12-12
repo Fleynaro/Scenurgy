@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import type { OperationObservation } from "@scenurgy/telemetry";
 import { ComputePool } from "../../apps/client/compute/compute-pool";
 import type { ComputeJob, ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { ComputeCommand, ComputeReply } from "../../apps/client/compute/compute-protocol";
@@ -104,6 +105,226 @@ it("reuses the worker, transfers ownership and bounds a stable priority queue", 
     pool.dispose();
   }
   expect(worker.disposed).toBe(1);
+});
+
+it("keeps one lazy head ahead of later admissions until both earlier jobs have really decoded", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 4, bytes: 24, watchdogMs: 1000 });
+  const life = new AbortController();
+  let made: ArrayBuffer | undefined, reentrant: Promise<string> | undefined;
+  const prepare = vi.fn(() => {
+    reentrant = pool.submit(job("reentrant", 100));
+    void reentrant.catch(() => {});
+    made = new ArrayBuffer(16);
+    return {
+      input: made,
+      transfer: [made],
+      decode: (value: unknown) => job("deferred").decode(value),
+    };
+  });
+  const lane = { key: "deferred", priority: 0, reserveBytes: 24, signal: life.signal, prepare };
+  try {
+    const first = pool.submit({
+      ...job("first"),
+      decode(output) {
+        // The decoder still owns the original transfer and must not wake a factory.
+        expect(prepare).not.toHaveBeenCalled();
+        return job("first").decode(output);
+      },
+    });
+    const accepted = pool.submit(job("already-queued"));
+    const next = pool.submitDeferred(lane);
+    expect(prepare).not.toHaveBeenCalled();
+    await expect(pool.submitDeferred(lane)).rejects.toThrow("admission occupied");
+    await expect(pool.submit(job("early", 100))).rejects.toThrow("budget exceeded");
+    complete(worker, 0, "first");
+    await expect(first).resolves.toBe("first");
+    for (let i = 0; i < 10; i++)
+      await expect(pool.submit(job("later-" + String(i), 100))).rejects.toThrow("budget exceeded");
+    expect(prepare).not.toHaveBeenCalled();
+    expect(worker.sent[1]).toMatchObject({ input: "already-queued" });
+    complete(worker, 1, "accepted");
+    await expect(accepted).resolves.toBe("accepted");
+    await expect.poll(() => worker.sent.length).toBe(3);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(made?.byteLength).toBe(0);
+    await expect(reentrant).rejects.toThrow("budget exceeded");
+    await expect(pool.submit(job("while-delivery-owns-it"))).rejects.toThrow("budget exceeded");
+    complete(worker, 2, "new result");
+    await expect(next).resolves.toBe("new result");
+    const later = pool.submit({ ...job("exactly-full"), reserveBytes: 24 });
+    await expect(pool.submit(job("would-prove-double-release"))).rejects.toThrow("budget exceeded");
+    complete(worker, 3, "resumed");
+    await expect(later).resolves.toBe("resumed");
+  } finally {
+    life.abort();
+    pool.dispose();
+  }
+});
+
+it("drops cancelled metadata without allocating or blocking ordinary admissions", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 3, bytes: 16, watchdogMs: 1000 });
+  const life = new AbortController();
+  const prepare = vi.fn(() => job("unused"));
+  try {
+    const first = pool.submit(job("existing"));
+    const waiting = pool.submitDeferred({
+      ...job("waiting"),
+      reserveBytes: 16,
+      signal: life.signal,
+      prepare,
+    });
+    life.abort();
+    await expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+    const second = pool.submit(job("now-fits"));
+    expect(worker.sent).toHaveLength(1);
+    complete(worker, 0, "existing");
+    complete(worker, 1, "now-fits");
+    await expect(first).resolves.toBe("existing");
+    await expect(second).resolves.toBe("now-fits");
+    expect(prepare).not.toHaveBeenCalled();
+  } finally {
+    pool.dispose();
+  }
+});
+
+it.each([false, true])(
+  "protects a converted head with loose byte headroom (cancel=%s)",
+  async (cancel) => {
+    const worker = new FakeWorker(),
+      pool = new ComputePool(() => worker, { jobs: 5, bytes: 40, watchdogMs: 1000 });
+    const owner = new AbortController();
+    const prepare = vi.fn(() => job("protected"));
+    try {
+      const first = pool.submit(job("first"));
+      const earlier = pool.submit(job("earlier", 1));
+      const protectedJob = pool.submitDeferred({
+        ...job("protected"),
+        signal: owner.signal,
+        prepare,
+      });
+      await expect.poll(() => prepare.mock.calls.length).toBe(1);
+      expect(worker.sent).toHaveLength(1);
+      // Both queue space and bytes are available, but a perpetual stream of
+      // newly admitted priority-100 jobs must not starve this paid request.
+      for (let i = 0; i < 10; i++)
+        await expect(pool.submit(job("later-clearance-" + String(i), 100))).rejects.toThrow(
+          "budget exceeded",
+        );
+      if (cancel) {
+        owner.abort();
+        await expect(protectedJob).rejects.toMatchObject({ name: "AbortError" });
+      }
+      complete(worker, 0, "first");
+      await expect(first).resolves.toBe("first");
+      expect(worker.sent[1]).toMatchObject({ input: "earlier" });
+      complete(worker, 1, "earlier");
+      await expect(earlier).resolves.toBe("earlier");
+      const later = pool.submit(job("later", 100));
+      if (!cancel) {
+        expect(worker.sent[2]).toMatchObject({ input: "protected" });
+        complete(worker, 2, "protected");
+        await expect(protectedJob).resolves.toBe("protected");
+      }
+      complete(worker, cancel ? 2 : 3, "later");
+      await expect(later).resolves.toBe("later");
+    } finally {
+      owner.abort();
+      pool.dispose();
+    }
+  },
+);
+
+it("cancels the caller but keeps asynchronous preparation charged until its late result is discarded", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 2, bytes: 16, watchdogMs: 1000 });
+  const life = new AbortController(),
+    next = new AbortController();
+  let completePreparation = () => {};
+  const barrier = new Promise<void>((ready) => {
+    completePreparation = ready;
+  });
+  let retained: ArrayBuffer | undefined;
+  try {
+    const abandoned = pool.submitDeferred({
+      key: "late",
+      priority: 0,
+      reserveBytes: 16,
+      signal: life.signal,
+      async prepare(own) {
+        retained = new ArrayBuffer(16);
+        await barrier; // adversarial delayed hash receipt, never gets transferred
+        expect(own.aborted).toBe(true);
+        return {
+          input: retained,
+          transfer: [retained],
+          decode: (value: unknown) => job("late").decode(value),
+        };
+      },
+    });
+    await expect.poll(() => retained?.byteLength).toBe(16);
+    life.abort();
+    await expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
+    await expect(pool.submit(job("must-wait"))).rejects.toThrow("budget exceeded");
+    await expect(
+      pool.submitDeferred({
+        ...job("would-double"),
+        signal: next.signal,
+        prepare: () => job("would-double"),
+      }),
+    ).rejects.toThrow("admission occupied");
+    completePreparation();
+    await barrier;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(worker.sent).toHaveLength(0);
+    expect(retained?.byteLength).toBe(16);
+    const ordinary = pool.submit({ ...job("following"), reserveBytes: 16 });
+    await expect(pool.submit(job("cannot-overallocate"))).rejects.toThrow("budget exceeded");
+    complete(worker, 0, "following");
+    await expect(ordinary).resolves.toBe("following");
+  } finally {
+    completePreparation();
+    life.abort();
+    next.abort();
+    pool.dispose();
+  }
+});
+
+it("a deferred dispatch observation cannot reenter an idle-looking worker slot", async () => {
+  const worker = new FakeWorker(),
+    pool = new ComputePool(() => worker, { jobs: 2, bytes: 24, watchdogMs: 1000 });
+  const life = new AbortController();
+  let sibling: Promise<string> | undefined;
+  const observation: OperationObservation = { child: () => observation, finish() {} };
+  try {
+    const deferred = pool.submitDeferred({
+      key: "prepared",
+      priority: 0,
+      reserveBytes: 8,
+      signal: life.signal,
+      prepare: () => ({
+        ...job("prepared"),
+        observe() {
+          sibling = pool.submit(job("observer-sibling"));
+          void sibling.catch(() => {});
+          return observation;
+        },
+      }),
+    });
+    void deferred.catch(() => {});
+    await expect.poll(() => sibling !== undefined).toBe(true);
+    expect(worker.sent).toHaveLength(1);
+    expect(worker.sent[0]).toMatchObject({ input: "prepared" });
+    complete(worker, 0, "prepared");
+    complete(worker, 1, "observer-sibling");
+    await expect(deferred).resolves.toBe("prepared");
+    await expect(sibling).resolves.toBe("observer-sibling");
+  } finally {
+    life.abort();
+    pool.dispose();
+  }
 });
 
 it("frees queued cancellations immediately but holds a retired running slot until acknowledgement", async () => {

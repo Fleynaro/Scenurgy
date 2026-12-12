@@ -47,6 +47,33 @@ export interface ComputeJob<Result> {
   readonly observe?: () => OperationObservation;
 }
 
+/** An optional admission request. Capture only existing bounded source data,
+ * never pre-encoded packets, transfer arrays or additional resident geometry. */
+export interface DeferredComputeJob<Result>
+  extends Pick<ComputeJob<Result>, "key" | "priority" | "reserveBytes"> {
+  /** Owning caller; waiting is never independent of its scope. */
+  readonly signal: AbortSignal;
+  /** @param signal - Combined caller/pool lifetime. @returns A regular job's inputs and
+   * decoder, prepared only after its full declared credit is charged. Asynchronous hashing
+   * is allowed, but preparation must cooperate with cancellation and settle promptly. */
+  readonly prepare: (signal: AbortSignal) => DeferredInput<Result> | Promise<DeferredInput<Result>>;
+}
+
+type DeferredInput<Result> = Omit<
+  ComputeJob<Result>,
+  "key" | "priority" | "reserveBytes" | "signal"
+>;
+
+/** One metadata-only admission hold. Once started its charge is part of the ordinary ledger. */
+interface DeferredAdmission {
+  readonly bytes: number;
+  started: boolean;
+  run(): void;
+  cancel(): void;
+  /** Convert to an ordinary pending entry without dropping the owned byte credit. */
+  move(): void;
+}
+
 /** Internal erased job stores only closures that preserve the caller's result type. */
 interface Pending {
   /** Monotonic reply fence, never reused during this pool's lifetime. */
@@ -84,7 +111,9 @@ interface Running {
   /** Running watchdog owned by this exact dispatch. */
   readonly timer: ReturnType<typeof setTimeout>;
   /** Dispatch observation under the caller's context. */
-  readonly span: OperationObservation | undefined;
+  span: OperationObservation | undefined;
+  /** No result or cancel post is possible until this exact work is sent. */
+  posted: boolean;
   /** A terminal reply is being decoded; duplicates and cancel posts are no longer relevant. */
   receiving: boolean;
   /** A reentrant close/failure rejects immediately but defers accounting until validation returns. */
@@ -116,8 +145,13 @@ export class ComputePool {
   private worker: ComputeWorkerPort | undefined;
   /** Live dispatch currently owning the worker. */
   private running: Running | undefined;
-  /** Bytes charged to queued and running work. */
+  /** Bytes charged to preparing, queued and running work. */
   private reserved = 0;
+  /** At most one opt-in request before it becomes an ordinary queued job. */
+  private deferred: DeferredAdmission | undefined;
+  /** One converted head in the existing priority queue. Protect its eventual dispatch
+   * from an endless stream of later jobs while allowing already accepted work to finish. */
+  private deferredPending: Pending | undefined;
   /** Monotonic dispatch ID allocation. */
   private nextId = 1;
   /** Closing is permanent for this owner. */
@@ -148,6 +182,12 @@ export class ComputePool {
    * @returns Typed output or a failure due to admission, cancellation, watchdog or transport.
    */
   public submit<Result>(job: ComputeJob<Result>): Promise<Result> {
+    return this.enqueue(job);
+  }
+
+  /** @param job - The regular delivery task. @param admission - Existing preparation credit, if any.
+   * @returns The same running and decoder lifecycle for direct and deferred work. */
+  private enqueue<Result>(job: ComputeJob<Result>, admission?: DeferredAdmission): Promise<Result> {
     if (this.closed) return Promise.reject(new Error("Compute pool closed"));
     if (job.signal?.aborted === true)
       return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
@@ -166,14 +206,27 @@ export class ComputePool {
       new Set(transfer).size !== transfer.length
     )
       return Promise.reject(new RangeError("Invalid compute job"));
-    if (
-      this.queue.length + Number(this.running !== undefined) >= this.limits.jobs ||
-      job.reserveBytes > this.limits.bytes - this.reserved
+    // A later submitter cannot repeatedly consume freed bytes while the
+    // admitted waiter drains previously accepted work. No extra input was
+    // admitted with that waiter; the job scheduler is still this one queue.
+    if (admission) {
+      if (
+        this.deferred !== admission ||
+        !admission.started ||
+        admission.bytes !== job.reserveBytes ||
+        this.retired(job.signal)
+      )
+        return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
+    } else if (
+      this.deferredPending ||
+      (this.deferred && !this.deferred.started) ||
+      !this.fits(job.reserveBytes)
     )
       return Promise.reject(new Error("Compute pool budget exceeded"));
 
     const id = this.nextId++;
-    this.reserved += job.reserveBytes;
+    if (admission) admission.move();
+    else this.reserved += job.reserveBytes;
     return new Promise<Result>((resolve, reject) => {
       const entry: Pending = {
         id,
@@ -196,8 +249,108 @@ export class ComputePool {
         cancelled: false,
       };
       entry.signal?.addEventListener("abort", entry.onAbort, { once: true });
+      if (admission) this.deferredPending = entry;
       this.queue.push(entry);
       this.dispatch();
+    });
+  }
+
+  /**
+   * @param request - One metadata-only deferred preparation, within the same byte ceiling.
+   * @returns The ordinary typed result after credit, preparation, worker and decoder settle.
+   * Refuses a second pre-queue request. A cancelled factory remains charged until it settles.
+   */
+  public submitDeferred<Result>(request: DeferredComputeJob<Result>): Promise<Result> {
+    if (this.closed) return Promise.reject(new Error("Compute pool closed"));
+    const { key, priority, reserveBytes: bytes, signal: owner, prepare } = request;
+    if (owner.aborted)
+      return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
+    if (
+      !key.length ||
+      key.length > 256 ||
+      !Number.isSafeInteger(priority) ||
+      !Number.isSafeInteger(bytes) ||
+      bytes < 1 ||
+      bytes > this.limits.bytes ||
+      typeof prepare !== "function"
+    )
+      return Promise.reject(new RangeError("Invalid deferred compute job"));
+    if (this.deferred || this.deferredPending)
+      return Promise.reject(new Error("Deferred compute admission occupied"));
+
+    const stop = new AbortController();
+    const signal = AbortSignal.any([owner, stop.signal]);
+    return new Promise<Result>((resolve, reject) => {
+      const admission: DeferredAdmission = {
+        bytes,
+        started: false,
+        run: () => {
+          void build();
+        },
+        cancel: () => {
+          stop.abort();
+        },
+        move: () => {
+          finish(true);
+        },
+      };
+      const finish = (moved = false) => {
+        if (this.deferred !== admission) return;
+        this.deferred = undefined;
+        signal.removeEventListener("abort", cancel);
+        if (admission.started && !moved) this.reserved -= bytes;
+      };
+      const cancel = () => {
+        // Waiting did not allocate. A running factory may still own its
+        // bytes even when the caller's promise is already rejected.
+        reject(new DOMException("Compute job cancelled", "AbortError"));
+        if (!admission.started) finish();
+      };
+      const build = async () => {
+        try {
+          signal.throwIfAborted();
+          const input = await prepare(signal);
+          signal.throwIfAborted();
+          void this.enqueue(
+            { ...input, key, priority, reserveBytes: bytes, signal },
+            admission,
+          ).then(resolve, reject);
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error("Deferred compute preparation failed"));
+        } finally {
+          finish();
+        }
+      };
+      this.deferred = admission;
+      signal.addEventListener("abort", cancel, { once: true });
+      this.wakeDeferred();
+    });
+  }
+
+  /** @param signal - Exact job lifetime. @returns Whether an input callback could have retired the job. */
+  private retired(signal: AbortSignal | undefined): boolean {
+    return this.closed || signal?.aborted === true;
+  }
+
+  /** @param bytes - Proposed additional credit. @returns Whether one more job fits both caps. */
+  private fits(bytes: number): boolean {
+    return (
+      this.queue.length +
+        Number(this.running !== undefined) +
+        Number(this.deferred?.started === true) <
+        this.limits.jobs && bytes <= this.limits.bytes - this.reserved
+    );
+  }
+
+  /** Promote the existing waiter at a real capacity boundary only. The microtask
+   * runs user preparation outside a decoder, abort callback or worker event. */
+  private wakeDeferred(): void {
+    const admission = this.deferred;
+    if (this.closed || !admission || admission.started || !this.fits(admission.bytes)) return;
+    admission.started = true;
+    this.reserved += admission.bytes;
+    queueMicrotask(() => {
+      admission.run();
     });
   }
 
@@ -209,6 +362,7 @@ export class ComputePool {
   public dispose(): void {
     if (this.closed) return;
     this.closed = true;
+    this.deferred?.cancel();
     this.dropWorker();
     const error = new DOMException("Compute pool released", "AbortError");
     while (this.queue.length !== 0) {
@@ -225,7 +379,9 @@ export class ComputePool {
   /** @param job - Settled entry whose listener and admission accounting must be released exactly once. */
   private release(job: Pending): void {
     job.signal?.removeEventListener("abort", job.onAbort);
+    if (this.deferredPending === job) this.deferredPending = undefined;
     this.reserved -= job.bytes;
+    this.wakeDeferred();
   }
 
   /** @returns The released dispatch, if any, with its span left for the caller to finish. */
@@ -265,32 +421,52 @@ export class ComputePool {
     return worker;
   }
 
+  /** @returns Whether the slot is still idle, including after reentrant diagnostics. */
+  private canDispatch(): boolean {
+    return !this.closed && this.running === undefined;
+  }
+
   /** Launch the highest priority ready job if this owner has an idle slot. */
   private dispatch(): void {
-    if (this.closed || this.running !== undefined) return;
-    while (this.queue.length !== 0) {
+    while (this.canDispatch() && this.queue.length !== 0) {
       this.queue.sort(
         (a, b) => b.priority - a.priority || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.id - b.id),
       );
       const job = this.queue.shift();
       if (job === undefined) break;
-      let span: OperationObservation | undefined;
-      try {
-        span = job.observe?.();
-      } catch {
-        // Telemetry startup is independent of queue and worker ownership.
-      }
       const timer = setTimeout(() => {
         if (this.running?.job === job) this.loseWorker("Watchdog");
       }, this.limits.watchdogMs);
-      this.running = { job, timer, span, receiving: false };
+      // The shifted job already owns the slot. Even trusted observation
+      // callbacks can synchronously submit, cancel or close the pool.
+      const run: Running = { job, timer, span: undefined, posted: false, receiving: false };
+      this.running = run;
+      if (this.deferredPending === job) this.deferredPending = undefined;
       try {
-        const worker = this.getWorker();
+        run.span = job.observe?.();
+      } catch {
+        // Telemetry startup is independent of queue and worker ownership.
+      }
+      if (this.running !== run) {
+        // Reentrant teardown happened before an observation handle existed.
+        this.finish(run, "cancelled", "DispatchRetired");
+        return;
+      }
+      try {
+        const worker = job.cancelled ? undefined : this.getWorker();
+        if (this.running !== run) return;
+        if (!worker || job.cancelled) {
+          this.endRunning();
+          this.finish(run, "cancelled", "CancelledBeforeDispatch");
+          continue;
+        }
+        run.posted = true;
         worker.send(job.command, job.transfer);
         return;
       } catch {
         // A failed start or post cannot keep the slot reserved. Retry policy
         // belongs to the attempt owner because a transfer may have detached.
+        if (this.running !== run) return;
         this.failRunning("DispatchFailed");
       }
     }
@@ -301,7 +477,7 @@ export class ComputePool {
     job.cancelled = true;
     job.fail(new DOMException("Compute job cancelled", "AbortError"));
     if (this.running?.job === job) {
-      if (this.running.receiving) return;
+      if (this.running.receiving || !this.running.posted) return;
       try {
         this.worker?.send({ kind: "compute.cancel", version: 1, id: job.id }, []);
       } catch {
@@ -324,7 +500,7 @@ export class ComputePool {
     }
     const run = this.running;
     // A reply can be obsolete across dispatches or reentrant during validation.
-    if (run === undefined || value.id !== run.job.id || run.receiving) return;
+    if (run === undefined || !run.posted || value.id !== run.job.id || run.receiving) return;
     run.receiving = true;
     clearTimeout(run.timer);
     let outcome: Outcome = "ok";

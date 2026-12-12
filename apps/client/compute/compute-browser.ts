@@ -35,7 +35,7 @@ let active: { readonly pool: ComputePool; users: number } | undefined;
 
 /**
  * @param owner - Active view lifetime. An already closed view cannot acquire.
- * @returns A submit-only port and idempotent release. The first job, not the
+ * @returns Scoped submission methods and idempotent release. The first job, not the
  * loan, starts the worker. The last release retires the whole realm immediately.
  */
 export function acquireBrowserCompute(owner: AbortSignal) {
@@ -56,7 +56,7 @@ export function acquireBrowserCompute(owner: AbortSignal) {
     }
   }
   owner.addEventListener("abort", release, { once: true });
-  const port: Pick<ComputePool, "submit"> = {
+  const port: Pick<ComputePool, "submit" | "submitDeferred"> = {
     /** @param job - Same scheduling and transfer contract as direct submission.
      * @returns The owner's typed result, or cancellation if either lifetime ends. */
     submit(job) {
@@ -66,6 +66,13 @@ export function acquireBrowserCompute(owner: AbortSignal) {
       // jobs and jobs using the same transport on behalf of another view.
       const signal = job.signal ? AbortSignal.any([lifetime.signal, job.signal]) : lifetime.signal;
       return session.pool.submit({ ...job, signal });
+    },
+    /** @param job - Metadata-only deferred request. @returns The same pool receipt scoped to this loan. */
+    submitDeferred(job) {
+      if (lifetime.signal.aborted)
+        return Promise.reject(new DOMException("Compute loan released", "AbortError"));
+      const signal = AbortSignal.any([lifetime.signal, job.signal]);
+      return session.pool.submitDeferred({ ...job, signal });
     },
   };
   return { port, release };

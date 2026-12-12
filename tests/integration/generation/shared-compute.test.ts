@@ -12,6 +12,7 @@ import {
 import { acquireBrowserCompute } from "../../../apps/client/compute/compute-browser";
 import type { ComputeCommand } from "../../../apps/client/compute/compute-protocol";
 import {
+  decodeTerrainTile,
   isTerrainWork,
   runTerrainWork,
 } from "../../../apps/client/terrain/generation/terrain-work";
@@ -94,11 +95,18 @@ it("keeps terrain queued behind retiring floor work, then delivers detached terr
     // Observe actual submission after asynchronous catalog resolution. Do
     // not assume an elapsed timeout or number of microtasks means queued.
     const queued = next("queued");
+    let prepared = 0;
     const survey = terrainWorkerSurvey(
       {
         /** @param job - Actual survey job. @returns Its unmodified completion. */
         submit(job) {
-          const pending = upland.port.submit(job);
+          const pending = upland.port.submit({
+            ...job,
+            decode(value) {
+              expect(prepared).toBe(0);
+              return job.decode(value);
+            },
+          });
           events.dispatchEvent(new Event("queued"));
           return pending;
         },
@@ -142,6 +150,28 @@ it("keeps terrain queued behind retiring floor work, then delivers detached terr
     const second = sent[2];
     if (second?.kind !== "compute.run" || !isTerrainWork(second.input))
       throw Error("Missing terrain request after floor retirement");
+    // The survey result is physically held. The full-bound claimant may
+    // wait as metadata, but cannot create or dispatch a page on that credit.
+    const retired = acquireBrowserCompute(attempt.signal);
+    const input = second.input;
+    const demand = {
+      key: "terrain/deferred-east",
+      priority: 10,
+      reserveBytes: 8 * 1024 * 1024,
+      signal: attempt.signal,
+      prepare(own: AbortSignal) {
+        own.throwIfAborted();
+        prepared++;
+        const neighbor = { ...input, cell: { x: 0, z: 0 } };
+        return { input: neighbor, decode: (raw: unknown) => decodeTerrainTile(raw, neighbor) };
+      },
+    };
+    const abandoned = retired.port.submitDeferred(demand);
+    retired.release();
+    await expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
+    const held = upland.port.submitDeferred(demand);
+    expect(prepared).toBe(0);
+    await expect(upland.port.submit(probe)).rejects.toThrow("Compute pool budget exceeded");
     const tile = await runTerrainWork(second.input, telemetry, attempt.signal);
     expect(tile.transfer).toHaveLength(3);
     expect(tile.transfer.every((buffer) => buffer.byteLength > 0)).toBe(true);
@@ -159,6 +189,25 @@ it("keeps terrain queued behind retiring floor work, then delivers detached terr
     const expected = await surveyReferenceRelief(sampler, cell, attempt.signal);
     expect(expected).toBeDefined();
     expect(await result).toEqual(expected);
+    await expect.poll(() => sent.length).toBe(4);
+    expect(prepared).toBe(1);
+    const third = sent[3];
+    if (third?.kind !== "compute.run" || !isTerrainWork(third.input))
+      throw Error("Missing admitted neighboring terrain request");
+    expect(third.input.cell).toEqual({ x: 0, z: 0 });
+    const neighbor = await runTerrainWork(third.input, telemetry, attempt.signal);
+    worker.dispatchEvent(
+      new MessageEvent("message", {
+        data: {
+          kind: "compute.completed",
+          version: 1,
+          id: third.id,
+          output: structuredClone(neighbor.output, { transfer: neighbor.transfer }),
+        },
+      }),
+    );
+    expect((await held).positions.length).toBeGreaterThan(0);
+    expect(neighbor.transfer.every((buffer) => buffer.byteLength === 0)).toBe(true);
     expect(launches).toHaveLength(1);
     expect(closures).toBe(0);
     upland.release();
