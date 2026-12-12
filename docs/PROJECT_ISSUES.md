@@ -866,6 +866,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 ### P20
 
+**Road outlet review in Composer, 2026-12-12.** A [restored exact survey](../apps/client/player/README.md) now measures signed road access and exposes the reviewed request in a read-only panel. The [Chromium case](../tests/browser/road-outlet-review.spec.ts) verifies the grade, changed input, no write, and the absence of the panel on a survey without an outlet. Committed crossing display and ordinary authoring remain separate.
+
 **Reviewed upper road crossings, 2026-12-12.** One [exact host](../apps/client/composition/transport/README.md) can publish and recover an independently measured upper span from a signed outlet and a reviewed grade limit. [World tests](../tests/integration/spatial/reviewed-road-crossing.test.ts) exercise two restored surveys and refuse stale or unsupported writes. This scope does not connect the upper span to the original road or enable the ordinary editor writer.
 
 **Measured crossing alternatives, 2026-12-12.** The [transport provider](../asset-packs/settlement/transport/README.md) derives straight or single-bend proposals from bounded surveyed endpoints rather than receiving a finished road graph. [Focused checks](../tests/integration/spatial/crossing-search.test.ts) exercise an obstructed preferred turn, exact recovery and an exhausted allowance. This is a bounded proposal provider, not an ordinary Composer writer.

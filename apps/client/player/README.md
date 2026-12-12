@@ -10,6 +10,23 @@ Choose **World composer** under World type. The [requirements form](form.ts) sta
 
 Switching tools parks the previous field controls, undo history and any linked requirements for this editing session. The drafts share the visible seed, but only the active one submits. Nothing is copied between incompatible catalogs. A new file, prompt handoff or world type replaces the session. Historical imports reopen on their original grant without a migration selector. For new prompts the [selection](capabilities/registry.ts) replaces only the chosen type's grammar; other world types keep their normal entry. A prompt proposal still needs explicit handoff.
 
+## Review a signed road outlet in a checkpoint
+
+**Continue** can open an original road survey saved under the exact measured-road
+reader. If that survey has a published boundary road, open **Review a signed road
+outlet**, select it, set the maximum grade and choose **Measure and review crossing**.
+The outlet width and elevation come from real pavement in both the indexed drawing
+and collision data. The optional local 3 m traffic envelope and terrain ceiling are
+observations, not a crossing fit or approval. When review succeeds, the panel shows
+the exact admitted request and hash as text. Changing the outlet or grade retires
+that review; closing the world cancels the read.
+
+The tool cannot start a new road survey, apply a crossing, or modify a save. No panel
+appears on Standard or other editions, or on a survey without a signed outlet. A
+checkpoint with an already published crossing is refused until the ordinary viewport
+can render its verified stock. [Browser coverage](../../../tests/browser/road-outlet-review.spec.ts)
+uses the normal Continue route and a real original survey saved in IndexedDB.
+
 ## Adding to an open survey
 
 On an eligible fresh **Standard** survey, open **Add a connected parcel**, choose an existing entrance and a new building type, and optionally specify both cell coordinates. Review the actual request before applying it. The [owner](amendment.ts) can submit this approval once. Changing a field discards it. A failed or stopped attempt can retry only the original request; saving stays disabled while its command is outstanding. Save before applying if you need the old version.

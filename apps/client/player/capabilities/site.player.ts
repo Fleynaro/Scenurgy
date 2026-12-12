@@ -4,6 +4,7 @@ import {
   siteForLock,
   routeCatalog,
   routeSite,
+  roadPageCatalog,
   layeredSite,
   layeredCatalog,
   walkNetworkCatalog,
@@ -465,6 +466,72 @@ export const site: PlayerCapability = {
   },
 };
 
+/** Restore-only recipient for the exact existing measured road survey. Do not
+ * reuse the editable Site factory: preset admission could let this reader
+ * originate a new writer. Crossed Worlds require a separate stock display. */
+const roadSurvey: PlayerCapability = {
+  id: site.id,
+  title: "Road survey",
+  parameters: [],
+  requirementsHint: "Read-only checkpoint inspection.",
+  cameraHint: site.cameraHint,
+  viewportLabel: site.viewportLabel,
+  genesis(context) {
+    return Promise.resolve(playerGenesis(context, roadPageCatalog));
+  },
+  author: unavailableRoadAuthoring,
+  admission: unavailableRoadAuthoring,
+  review: unavailableRoadAuthoring,
+  async open(source, controls, telemetry, signal) {
+    if (source.kind !== "restored" || source.continueLiveEdits)
+      throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
+    const { journal } = source,
+      { head, view } = journal.snapshot();
+    if (!head.parent || head.catalog !== roadPageCatalog)
+      throw new PlayerPlanningFault("This road survey can only be opened from a checkpoint.");
+    const [{ siteRoot }, { roadChoiceAppendix }] = await Promise.all([
+      import("@scenurgy/settlement-pack"),
+      import("../../rendering/site/transport/publication"),
+    ]);
+    signal.throwIfAborted();
+    if (journal.head() !== head || journal.read() !== view) throw Error("Expired road survey");
+    const [surface] = view.byType(siteRoot, undefined, 2);
+    if (surface && view.lastConstraint(surface.id, roadChoiceAppendix))
+      throw new PlayerPlanningFault(
+        "This checkpoint contains an installed crossing that this view cannot display.",
+      );
+    const base = await site.open.call(roadSurvey, source, controls, telemetry, signal);
+    const review = new AbortController();
+    const lifetime = AbortSignal.any([signal, review.signal]);
+    const parent = controls.step.parentElement;
+    try {
+      if (parent) {
+        const { bindRoadOutletReview } = await import("../road-outlet-review");
+        await bindRoadOutletReview(journal, parent, lifetime);
+      }
+      lifetime.throwIfAborted();
+      return {
+        ...base,
+        dispose() {
+          review.abort();
+          base.dispose();
+        },
+      };
+    } catch (error) {
+      review.abort();
+      base.dispose();
+      throw error;
+    }
+  },
+};
+
+/** A retained reader cannot admit a preset or bless new Director input. */
+function unavailableRoadAuthoring(): Promise<never> {
+  return Promise.reject(
+    new PlayerPlanningFault("Road survey authoring isn't available in this view."),
+  );
+}
+
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
   order: 40,
@@ -513,9 +580,12 @@ export const registration = {
   async retained(): Promise<readonly PlayerCapability[]> {
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
-    return (await retainedSites()).map((kit) => ({
-      ...site,
-      ...siteAuthoring(() => Promise.resolve(kit)),
-    }));
+    return [
+      ...(await retainedSites()).map((kit) => ({
+        ...site,
+        ...siteAuthoring(() => Promise.resolve(kit)),
+      })),
+      roadSurvey,
+    ];
   },
 } satisfies PlayerRegistration;
