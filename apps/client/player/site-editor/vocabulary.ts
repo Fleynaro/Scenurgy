@@ -34,6 +34,9 @@ export interface SketchVocabulary {
   readonly district: boolean;
   /** The stronger opposite-bank route relation is optional and separately pinned. */
   readonly traverse: boolean;
+  /** Gates come from the exact installed programs, not a caller-supplied operation name. */
+  readonly decks?: true;
+  readonly journeys?: true;
 }
 // Established English display names that differ from the built-in catalog spelling.
 // Extensions own their display labels. Their serialized choices keep qualified identities.
@@ -132,7 +135,7 @@ export const standardVocabulary = describe(
 /** @param kit - Same digest-checked installation used for admission, construction and replay.
  * @returns UI field choices tied to that installation, with no executable provider data. */
 export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
-  const base = describe(
+  const described = describe(
     kit.stock.rows,
     kit.stock.policy.uses,
     (id, kind) =>
@@ -140,6 +143,14 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     !!kit.metadata.packPin("district"),
     !!kit.metadata.packPin("district") && !!kit.metadata.packPin("traverse"),
   );
+  const base =
+    !kit.reaches && !kit.promenades
+      ? described
+      : freezeData({
+          ...described,
+          ...(kit.reaches && { decks: true as const }),
+          ...(kit.promenades && { journeys: true as const }),
+        });
   if (!kit.regional) return base;
   // Only installed dry suppliers with their own approach can take these
   // obligations. Keep qualified type names, independent of GUI captions.

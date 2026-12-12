@@ -170,6 +170,17 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       ...(vocabulary.traverse
         ? ["On connect links, via?:river ID (crossing:true); opposite banks, one shared deck."]
         : []),
+      ...(vocabulary.decks
+        ? [
+            "decks[]:{id,river,zones} on named river; entire deck + dry ends in all zones. connect via?:deck ID.",
+          ]
+        : []),
+      ...(vocabulary.journeys
+        ? [
+            "One connect between individuals may add along:{course,first,last}: road ID + distinct 0-based vertex indices in travel order. Map ≤32; " +
+              (vocabulary.decks ? "wet: via deck including dry ends." : "dry only."),
+          ]
+        : []),
       "style={period,richness,hue} (0.2,0.58,28): 0..1 traditional→advanced,0..1 plain→ornate,0..360°. Item overrides.",
       "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,floors?,style?}. Abstract goals active; concrete stock idle unless uses given. External IDs qualified. form[width×depth cells,default/max floors]=goals (default 1×1,1): " +
         vocabulary.stockGuide,
@@ -205,6 +216,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
       const selections = s.items.filter(
         (i) => i.amount || i.density || i.coverage || i.terrain?.length,
       );
+      const trip = s.links.find((link) => link.along);
       const marks = Array.from(new Set(s.samples.map((p) => layers[p.layer])));
       return {
         Survey: `${String(span)} × ${String(span)} m · ${String(s.size)} cells per side`,
@@ -249,6 +261,25 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
                 c.id + " · " + layers[c.layer] + " · " + String(c.vertices.length) + " vertices",
             )
             .join("; "),
+        }),
+        ...(s.decks?.length && {
+          "Distinct bridges": s.decks
+            .map((d) => d.id + " over " + d.river + " in " + d.zones.join(" ∩ "))
+            .join("; "),
+        }),
+        // Do not hide the exact directed obligation in the truncated list of general links.
+        ...(trip?.along && {
+          "Required walk":
+            trip.from +
+            " → " +
+            trip.to +
+            " on " +
+            trip.along.course +
+            " · vertices " +
+            String(trip.along.first) +
+            " → " +
+            String(trip.along.last) +
+            (trip.via ? " via " + trip.via : " · dry"),
         }),
         ...(s.limits?.length && {
           "Maximum totals": s.limits.map((l) => l.form + " ≤ " + String(l.max)).join(", "),

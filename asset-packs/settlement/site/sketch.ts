@@ -65,16 +65,27 @@ export interface SketchItem {
   readonly zones?: readonly string[];
   readonly region?: readonly [number, number, number, number];
 }
+/** A required direction on an authored road. Indices address the original
+ * ordered vertices, not a generated station, waypoint ID or global cell. */
+export interface SketchPassage {
+  /** Local name of the road shape, before qualification as course.<id>. */
+  readonly course: string;
+  /** First vertex to visit, inclusive and zero based. */
+  readonly first: number;
+  /** Last vertex to visit. Smaller indices request the reverse direction. */
+  readonly last: number;
+}
 /** Service identity is directed. The stock interface supplies any required working
  * distance and orientation. A service binding carries no user-defined radius. */
 export type SketchLink =
-  | SiteLink
+  | (SiteLink & { readonly along?: SketchPassage })
   | {
       readonly kind: "servedBy";
       readonly from: string;
       readonly to: string;
       readonly distance?: never;
       readonly via?: never;
+      readonly along?: never;
     };
 /** Form state only. The gateway receives public roles, geometry and typed predicates. */
 export interface SketchFeature extends SiteFeature {
@@ -109,4 +120,45 @@ export interface SiteSketch {
   readonly samples: readonly SiteSample[];
   readonly items: readonly SketchItem[];
   readonly links: readonly SketchLink[];
+}
+
+/** @param sketch - Original goals, not expanded worker or planner data.
+ * @returns The sole directed connection and its required road, if any.
+ * Field input and direct TypeScript authors share these structural preconditions.
+ * They are necessary, not physical proof: the host still inspects the exact typed
+ * source, measures both emitted streams and walks between the real entrances. */
+export function sketchPassage(sketch: SiteSketch) {
+  const index = sketch.links.findIndex((row) => row.along !== undefined);
+  const link = sketch.links[index];
+  if (!link) return;
+  const { from, to, along, via } = link;
+  if (sketch.size > 32)
+    throw RangeError("An exact road journey needs a survey at most 32 cells wide.");
+  if (!along || link.kind !== "connect" || link.distance !== 1 || from === to)
+    throw RangeError("Follow a road between two distinct roles on a walkable route.");
+  for (const [i, row] of sketch.links.entries()) {
+    if (i === index) continue;
+    if (row.along !== undefined)
+      throw RangeError("Only one exact road journey is supported per survey.");
+    if (row.from === from && row.to === to && row.kind === "connect")
+      throw RangeError("Choose one directed walk for the exact road journey.");
+  }
+  for (const id of [from, to]) {
+    const item = sketch.items.find((entry) => entry.id === id);
+    if (!item || item.amount || item.density || item.include?.length || item.coverage)
+      throw RangeError(
+        "Choose individual roles, not population goals, for the exact road journey.",
+      );
+  }
+  if (via !== undefined && !sketch.decks?.some((d) => d.id === via))
+    throw RangeError("Name the distinct deck on this road, not the shared river crossing.");
+  const { course, first, last } = along;
+  const road = sketch.courses?.find((c) => c.id === course && c.layer === "road");
+  if (!road) throw RangeError("Choose an existing road course.");
+  if (
+    first === last ||
+    ![first, last].every((i) => Number.isInteger(i) && i >= 0 && i < road.vertices.length)
+  )
+    throw RangeError("Choose two different vertices of the selected road in travel order.");
+  return { from, to, course, first, last };
 }

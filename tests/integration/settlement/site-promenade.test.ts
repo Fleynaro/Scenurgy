@@ -1,19 +1,9 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import HavokPhysics from "@babylonjs/havok";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
-import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
-import "@babylonjs/core/Physics/v2/physicsEngineComponent";
-import { Scene } from "@babylonjs/core/scene";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { bodies, packs, session } from "./promenade-session";
 import { expect, it } from "vitest";
 import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { observeRiverSpans, type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
-  districtSitePack,
   installSiteProviders,
-  reachSitePack,
   restoreSite,
   siteDraft,
   siteGeneration,
@@ -24,21 +14,12 @@ import {
   type CourseLease,
 } from "@scenurgy/settlement-pack/specialists/course";
 import { WorldJournal } from "@scenurgy/world";
-import { Telemetry } from "@scenurgy/telemetry";
-import { courseReader } from "../../../apps/client/rendering/site/course";
 import { altered } from "./site-source";
 import { payload } from "../../../apps/client/compute/site/packet";
 import { excursion } from "./site-footpath";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { planSite, materializeSite } from "../../../apps/client/compute/site";
-import { transport } from "../assets/site-transport";
 const signal = new AbortController().signal;
-function bodies(scene: Scene) {
-  const physics = scene.getPhysicsEngine();
-  if (!(physics instanceof PhysicsEngine)) throw Error("Lost V2 engine");
-  return physics.getBodies();
-}
-const packs = [promenadeSitePack, districtSitePack, reachSitePack];
 const head = (catalog: string) => ({
   world: parseDurableId("trip:market", ""),
   timeline: parseDurableId("trip:entry", ""),
@@ -111,41 +92,6 @@ const along = (course = "arc", from = 1, to = 2) =>
 function command(root: ReturnType<typeof head>, survey: SiteSketch, which = along()) {
   const draft = siteDraft(root, survey);
   return canonicalJson({ ...draft, constraints: [...draft.constraints, which] });
-}
-
-/** A real fresh controller, empty right-handed frame and separately linked
- * worker, discarded after each challenge including rejected proposals. */
-async function session(
-  run: (
-    reader: CourseReader,
-    worker: ReturnType<typeof transport>,
-    log: Telemetry,
-    scene: Scene,
-  ) => Promise<void>,
-) {
-  const bytes = await readFile(
-    join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
-  );
-  const native = await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer });
-  const engine = new NullEngine(),
-    scene = new Scene(engine);
-  scene.useRightHandedSystem = true;
-  scene.enablePhysics(Vector3.Zero(), new HavokPlugin(false, native));
-  const log = new Telemetry("test.prom", false);
-  const span = log.start("test.prom.scene");
-  const worker = transport(log, await installSiteProviders([...packs].reverse()));
-  let ok = false;
-  try {
-    await run(courseReader(scene, worker.pool, log, log.inject(span)), worker, log, scene);
-    expect(bodies(scene)).toHaveLength(0);
-    expect(worker.detached()).toBe(true);
-    ok = true;
-  } finally {
-    worker.pool.dispose();
-    log.finish(span, ok ? "ok" : "error");
-    scene.dispose();
-    engine.dispose();
-  }
 }
 
 it.each([false, true])(

@@ -3,6 +3,7 @@ import { siteType } from "@scenurgy/settlement-pack";
 import type { GenerationDraft, OperandDraft, ShapeDraft } from "@scenurgy/contracts";
 import type {
   SketchFeature,
+  SketchCrossing,
   SketchZone,
   SketchCourse,
   SketchLink,
@@ -55,7 +56,8 @@ export function sketchCandidate(
       return index;
     };
     const limits: NonNullable<SiteSketch["limits"]>[number][] = [];
-    const features = new Map<string, SketchFeature>();
+    const features = new Map<string, SketchFeature>(),
+      decks = new Map<string, SketchCrossing>();
     const text = (arg: OperandDraft | undefined) => {
       if (typeof arg !== "string") throw Error("Expected terrain name");
       return arg;
@@ -103,6 +105,23 @@ export function sketchCandidate(
           layer,
           vertices: geometry.vertices.map(([x, z]) => [grid(x / step - 0.5), grid(z / step - 0.5)]),
         });
+        continue;
+      }
+      if (op === "reach:cross") {
+        const id = text(args[0]),
+          river = text(args[1]),
+          region = args[2],
+          prior = decks.get(id);
+        if (
+          !vocabulary.decks ||
+          (prior && prior.river !== river) ||
+          !region ||
+          typeof region !== "object" ||
+          !("shape" in region) ||
+          !region.shape.startsWith("zone.")
+        )
+          return;
+        decks.set(id, { id, river, zones: [...(prior?.zones ?? []), region.shape.slice(5)] });
         continue;
       }
       if (op === "site:limit") {
@@ -184,7 +203,7 @@ export function sketchCandidate(
         items.set(id, { ...item, uses: [...(item.uses ?? []), use as SketchUse] });
         continue;
       }
-      if (op === "traverse:via") {
+      if (op === "traverse:via" || op === "reach:via") {
         links.push({
           from: reference(args[0]),
           to: reference(args[1]),
@@ -246,6 +265,31 @@ export function sketchCandidate(
       if (op === "site:floors") items.set(id, { ...item, floors: scalar(args[1]) });
       if (op === "site:finish") items.set(id, { ...item, style: palette(args.slice(1)) });
     }
+    // A journey is an independent obligation on exactly one directed link.
+    // Decode it after the full link list: the IR need not put the pair first.
+    const journeys = wire.constraints.filter((c) => c.op === "promenade:along");
+    const journey = journeys[0];
+    if (journey) {
+      const [a, b, road, first, last] = journey.args;
+      if (
+        !vocabulary.journeys ||
+        journeys.length !== 1 ||
+        !road ||
+        typeof road !== "object" ||
+        !("shape" in road) ||
+        !road.shape.startsWith("course.")
+      )
+        return;
+      const from = reference(a),
+        to = reference(b);
+      const index = links.findIndex((l) => l.from === from && l.to === to && l.kind === "connect");
+      const link = links[index];
+      if (link?.kind !== "connect") return;
+      links[index] = {
+        ...link,
+        along: { course: road.shape.slice(7), first: scalar(first), last: scalar(last) },
+      };
+    }
     // Decode sparse signed boxes separately. Never mistake the distance
     // to a far district for the size of the local cell grid.
     const frontages: NonNullable<SiteSketch["frontages"]>[number][] = [];
@@ -281,6 +325,7 @@ export function sketchCandidate(
       lakes: scalar(land[3]),
       ...(limits.length && { limits }),
       ...(features.size && { features: [...features.values()] }),
+      ...(decks.size && { decks: [...decks.values()] }),
       ...(zones.length && { zones }),
       ...(courses.length && { courses }),
       samples,

@@ -1,3 +1,4 @@
+import { sketchPassage } from "../../site/sketch";
 import { regionalLimitM } from "../../site/regions/contracts";
 import { regionalDraft } from "./regional";
 import type { SiteInstallation } from "./installation";
@@ -267,6 +268,21 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
       ),
     );
   }
+  // A hard journey augments its paired link; it never replaces it. A
+  // course painted without this explicit request keeps the legacy meaning.
+  const journey = sketchPassage(sketch);
+  if (journey)
+    constraints.push(
+      author.require(
+        "journey",
+        "promenade:along",
+        author.ref(journey.from),
+        author.ref(journey.to),
+        author.shape("course." + journey.course),
+        journey.first,
+        journey.last,
+      ),
+    );
   return {
     schemaVersion: 1,
     op: "World.Generate",

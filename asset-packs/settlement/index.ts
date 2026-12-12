@@ -111,7 +111,9 @@ export type {
   SketchCourse,
   SketchFeature,
   SketchCrossing,
+  SketchPassage,
 } from "./site/sketch";
+export { sketchPassage } from "./site/sketch";
 export {
   siteStock,
   siteApproach,

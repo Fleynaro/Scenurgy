@@ -5,7 +5,7 @@ import {
   validatePolygon,
   GeometryBudget,
 } from "@scenurgy/contracts";
-import { siteFeatureKinds } from "@scenurgy/settlement-pack";
+import { siteFeatureKinds, sketchPassage } from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteSketch,
@@ -101,6 +101,7 @@ export function readSiteSketch(
       "zones",
       "courses",
       "limits",
+      ...(vocabulary.decks ? ["decks"] : []),
       ...(vocabulary.streetTypes ? ["frontages"] : []),
     ],
     "",
@@ -233,6 +234,31 @@ export function readSiteSketch(
       3
     )
       return invalid("/features", "At most three natural features of each water kind");
+  const deckNames = new Set<string>();
+  const decks =
+    root.decks === undefined
+      ? []
+      : list(root.decks, 16, "/decks").map((input, i) => {
+          const path = "/decks/" + String(i);
+          const row = object(input, ["id", "river", "zones"], path);
+          const id = parseLocalId(row.id, path + "/id"),
+            river = parseLocalId(row.river, path + "/river"),
+            within = selectedZones(row.zones, path + "/zones");
+          if (names.has(id) || deckNames.has(id))
+            return invalid(
+              path + "/id",
+              "Choose a deck name distinct from other decks and terrain features",
+            );
+          if (!features.some((f) => f.id === river && f.kind === "river"))
+            return invalid(path + "/river", "Choose a named river for this deck");
+          if (!within.length)
+            return invalid(
+              path + "/zones",
+              "Choose at least one region for the entire deck and both landings",
+            );
+          deckNames.add(id);
+          return { id, river, zones: within };
+        });
   const limits =
     root.limits === undefined
       ? []
@@ -303,7 +329,8 @@ export function readSiteSketch(
       });
     }
   }
-  return {
+  const sketch: SiteSketch = {
+    ...(decks.length && { decks }),
     ...(frontages.length && { frontages }),
     ...(limits.length && { limits }),
     ...(features.length && { features }),
@@ -435,7 +462,14 @@ export function readSiteSketch(
       const path = "/links/" + String(i),
         row = object(
           entry,
-          ["from", "to", "kind", "distance", ...(vocabulary.traverse ? ["via"] : [])],
+          [
+            "from",
+            "to",
+            "kind",
+            "distance",
+            ...(vocabulary.traverse || vocabulary.decks ? ["via"] : []),
+            ...(vocabulary.journeys ? ["along"] : []),
+          ],
           path,
         );
       const pair = {
@@ -448,12 +482,24 @@ export function readSiteSketch(
         via !== undefined &&
         (kind !== "connect" ||
           pair.from === pair.to ||
-          !features.some((f) => f.id === via && f.kind === "river" && f.crossing))
+          (!deckNames.has(via) &&
+            !(
+              vocabulary.traverse &&
+              features.some((f) => f.id === via && f.kind === "river" && f.crossing)
+            )))
       )
         return invalid(
           path + "/via",
-          "Connect two distinct roles via a river with a required bridge",
+          vocabulary.decks
+            ? "Choose a declared crossing for a walk between two distinct roles"
+            : "Connect two distinct roles via a river with a required bridge",
         );
+      if (row.along !== undefined && kind !== "connect")
+        return invalid(path + "/along", "Only a walkable route can follow a required road");
+      const slice =
+        row.along === undefined
+          ? undefined
+          : object(row.along, ["course", "first", "last"], path + "/along");
       if (kind === "servedBy") {
         if (row.distance !== undefined)
           return invalid(path, "Specify a distance as a separate spatial constraint");
@@ -463,6 +509,13 @@ export function readSiteSketch(
         ...pair,
         kind,
         ...(via !== undefined && { via }),
+        ...(slice && {
+          along: {
+            course: parseLocalId(slice.course, path + "/along/course"),
+            first: number(slice.first, 0, 63, path + "/along/first", true),
+            last: number(slice.last, 0, 63, path + "/along/last", true),
+          },
+        }),
         distance: number(
           row.distance,
           kind === "connect" ? 1 : 0,
@@ -473,4 +526,13 @@ export function readSiteSketch(
       };
     }),
   };
+  if (vocabulary.journeys) {
+    try {
+      sketchPassage(sketch);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return invalid("/links", error.message);
+    }
+  }
+  return sketch;
 }

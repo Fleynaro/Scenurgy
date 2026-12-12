@@ -12,15 +12,20 @@ import { linkedScopes } from "../site-editor/linked-scopes";
 import { createSiteParameter } from "../site-editor";
 import { sketchVocabulary } from "../site-editor/vocabulary";
 
-/** @param edition - Trusted, immutable stock link selected before reading authored data.
+/** @param load - Trusted, immutable stock link selected before reading authored data.
  * @returns A complete authoring recipient. Form recovery, advanced edits and the prompt
  * must agree with re-admission even when loading a preset from the previous release. */
-function authoring(
-  edition: typeof bundledSite,
+export function siteAuthoring(
+  load: typeof bundledSite,
 ): Pick<
   PlayerCapability,
   "parameters" | "genesis" | "admission" | "review" | "author" | "promptExtensions" | "editFields"
 > {
+  // Resolve lazily only once. A new optional registration is a new author;
+  // an outstanding form cannot acquire different authority between reading
+  // a prompt, publishing fields, compiling a draft and reviewing its hash.
+  let selected: ReturnType<typeof bundledSite> | undefined;
+  const edition = () => (selected ??= load());
   let cache: Promise<ReturnType<typeof sketchVocabulary>> | undefined;
   const vocabularyForEdition = () => (cache ??= edition().then(sketchVocabulary));
   const siteSketchParameter = createSiteParameter(vocabularyForEdition);
@@ -160,7 +165,7 @@ export const site: PlayerCapability = {
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
   cameraHint:
     "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
-  ...authoring(bundledSite),
+  ...siteAuthoring(bundledSite),
   async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -383,7 +388,7 @@ export const registration = {
     // multiplying top-level menu entries or borrowing the active vocabulary.
     return (await retainedSites()).map((kit) => ({
       ...site,
-      ...authoring(() => Promise.resolve(kit)),
+      ...siteAuthoring(() => Promise.resolve(kit)),
     }));
   },
 };
