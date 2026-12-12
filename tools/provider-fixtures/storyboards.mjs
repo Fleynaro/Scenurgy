@@ -8,14 +8,7 @@ import { resolve } from "node:path";
  * caller opts in. Rendering, pose sampling and worker execution stay native. */
 async function render(page, url, queue, output, angle) {
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
-    await page.addInitScript(() => {
-      Object.defineProperty(Navigator.prototype, "getGamepads", { value: () => [] });
-      const on = EventTarget.prototype.addEventListener;
-      EventTarget.prototype.addEventListener = function (type, ...args) {
-        if (type !== "gamepadconnected" && type !== "gamepaddisconnected")
-          return on.call(this, type, ...args);
-      };
-    });
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url + "models.html?model=characters%2Fhuman&motion=1&capture=1");

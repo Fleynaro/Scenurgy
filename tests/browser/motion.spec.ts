@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { MotionRequest } from "@scenurgy/asset-sdk";
 
+// Match the storyboard runner's opt-in for minimal Linux containers.
+// Leave Chromium's default input stack intact on all other hosts.
+test.beforeEach(async ({ page }) => {
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+});
+
 test("Asset Browser composes timed layers, seeks, edits, rejects and exports requirements", async ({
   page,
 }, info) => {
@@ -151,4 +158,53 @@ test("joint isolation, live diagnostics and drag-to-pin use the current inspecti
   await button("Animate").click();
   await expect(page.locator(".motion-overlay,.motion-handle")).toHaveCount(0);
   expect(failures).toEqual([]);
+});
+
+test("a brief off-centre light survives the shared camera and a backwards seek", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 292, height: 324 });
+  await page.goto("/models.html?model=characters%2Fhuman&motion=1&capture=1");
+  await page.waitForFunction(() => !!window.motionPreview);
+  const observations = await page.evaluate(async () => {
+    const api = window.motionPreview;
+    const source = document.querySelector<HTMLCanvasElement>('canvas[aria-label="3D model"]');
+    if (!api || !source) throw Error("Missing capture surface");
+    const { events } = await api.load("flash-crowd");
+    const cue = events[0];
+    if (cue === undefined) throw Error("Missing cue");
+    const read = async (time: number) => {
+      await api.frame(time, "perspective");
+      // Read the painted canvas. A correct prop matrix can still project
+      // outside the aperture or leave an unlit stale material after a seek.
+      const copy = document.createElement("canvas");
+      const w = (copy.width = source.width),
+        h = (copy.height = source.height);
+      const ctx = copy.getContext("2d");
+      if (!ctx) throw Error("Missing readback");
+      ctx.drawImage(source, 0, 0);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let count = 0,
+        margin = w;
+      for (let i = 0; i < data.length; i += 4) {
+        // The accent saturates both warm channels. Exclude white
+        // highlights on the costumes which can stay bright between cues.
+        if ((data[i] ?? 0) < 230 || (data[i + 1] ?? 0) < 220 || (data[i + 2] ?? 255) > 190)
+          continue;
+        const x = (i / 4) % w,
+          y = Math.floor(i / 4 / w);
+        count++;
+        margin = Math.min(margin, x, w - 1 - x, y, h - 1 - y);
+      }
+      return { count, margin };
+    };
+    const at = await read(cue),
+      faded = await read(cue + 0.22),
+      again = await read(cue);
+    return { at, faded, again };
+  });
+  expect(observations.at.count).toBeGreaterThan(10);
+  expect(observations.at.margin).toBeGreaterThan(2);
+  expect(observations.faded.count).toBe(0);
+  expect(observations.again).toEqual(observations.at);
 });

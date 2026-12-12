@@ -113,3 +113,5 @@ Run `npm run motion:storyboards` to open a temporary Vite server and render ever
 Run `npm run motion:benchmark` to sample [CPU costs](motion-benchmark.mjs) for compilation, independent seeks and visible batches against the current palette. This command writes no fixtures.
 
 Append `-- --sweep` to `npm run motion:benchmark` for an additional deterministic continuity and stance pass at 60 Hz. See [scope and measured timings](../../asset-packs/animations/README.md#playback-cost-and-reproducibility).
+
+After `npm run build`, run `npx playwright test motion.spec.ts` to check the editor, reversible poses and the actual painted light at the edge of a two-person shot. On minimal Linux images affected by the Chromium gamepad probe, `SCENURGY_NO_GAMEPADS=1` opts these tests and the storyboard runner into the same [input shim](no-gamepads.js). It runs only on the Playwright page. Other peripherals, Babylon, the worker and the application build are unchanged.
