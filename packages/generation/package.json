@@ -13,6 +13,7 @@
     "./routes/overpass": "./spatial/routes/overpass.ts",
     "./routes/ramp": "./spatial/routes/ramp.ts",
     "./routes/road-network": "./spatial/routes/road-network.ts",
+    "./routes/road-junction": "./spatial/routes/road-junction.ts",
     "./installation": "./planning/installation.ts"
   },
   "dependencies": {

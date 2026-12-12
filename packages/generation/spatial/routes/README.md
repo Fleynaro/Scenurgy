@@ -47,3 +47,9 @@ streams at publication. All operations are CPU-only and retain no renderer or Wo
 The [access survey](../../../../tests/integration/spatial/access-survey.test.ts) verifies both
 water clearance and whole support. The [crossing route](../../../../tests/integration/crossing/crossing-route.test.ts)
 adds separate joints and a bounded swept corridor. Run `npm exec vitest run tests/integration/crossing/crossing-route.test.ts tests/integration/spatial/access-survey.test.ts`.
+
+[Cardinal road junction survey](road-junction.ts) verifies a level pad's entire turning
+area and overhead in both materializations before confirming requested directed movements.
+Perpendicular centre strips do not by themselves prove an open turning corner. Exact
+edge ports are checked in the pad frame; exterior arms and a vehicle's steering radius
+are separate contracts.
