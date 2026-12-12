@@ -2,6 +2,8 @@
 
 [Integration suite map](../README.md)
 
+[Sampled field specificity](zone-fields.test.ts) compares a separate set-inclusion oracle on 192 arrangements at non-integral pitches. Concave, moved, equal and partly overlapping polygons exercise per-channel direct exceptions and deterministic conflict ownership. This checks projection, not an installed planner.
+
 [Named bridge World admission](site-reach-world.test.ts) sends two demanded
 crossings over one river through the production planner and geometry worker.
 After cold recovery with reversed provider registration, two physically isolated

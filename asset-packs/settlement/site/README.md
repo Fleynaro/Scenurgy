@@ -24,6 +24,14 @@ Before scanning a station domain the planner intersects its region and pin with 
 
 The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](../builders/site/README.md).
 
+## Sampled regional fields
+
+[Resolve region defaults](zone-fields.ts) is a pure projection, not a registered operation or a placement proof. Begin with the authenticated polygon masks under the same spacing as the survey. A zone is **more specific** on a channel only when its set of covered cell centres is a proper subset of another zone's set and both assign that channel. Continuous area, polygon name, declaration order, number of vertices and bounding box do not rank zones. Different outlines can select identical cells.
+
+At each cell, remove strict supersets. If the remaining declarations agree exactly, retain that value and every source name. Otherwise the station is disputed. A third nested zone can resolve an overlap. An explicit field sample (including zero) wins on its channel only. Contradictory direct samples are errors, not a priority order. A required road course, exact terrain constraint or object relationship is not a direct sample and must still be checked independently. An empty region is not a vacuous success. Changing an outline must re-evaluate the projection, never move a user's explicit cell.
+
+The resolver accepts at most 16 sampled zones and 4,096 distinct active cell/channel pairs including direct marks. One 16-bit mask per station and one containment intersection per zone avoid an all-pairs polygon test per cell. Only a `Resolved` result can be considered for placement; `Conflict` includes a diagnostic preview, not a partial grant. The [independent set oracle](../../../tests/integration/settlement/zone-fields.test.ts) compares 192 overlapping arrangements and exercises the highest mask bit, moved children, equality, contradictions and the work bound.
+
 ## Validation
 
 [Boundary and access controls](../../../tests/integration/settlement/site-reservations.test.ts) exercise an off-centre lamp against an exact parcel and survey edge, idle and active roles inside blocked approaches, and rotated or mirrored painted crossings with competing slopes. A route may revisit a painted bridge orientation when another height lock conflicts. Route search for an ordinary unpainted connection still uses a bounded least-cost proposal, so a refusal can mean unexplored alternatives.
@@ -281,7 +289,7 @@ a vehicle: [physical controls](../../../tests/integration/settlement/site-reache
 separately follow actual collision and optical surfaces from four building aprons.
 
 When several hints address **one river**, [channel guidance](channel-guides.ts)
-intersects admissible *water components*, not polygon masks. For example, two
+intersects admissible _water components_, not polygon masks. For example, two
 narrow bridge windows may be separated by many stations while a broad through-zone
 covers both their channel and unreachable water behind a dry bank. A bounded flood
 fill over hard dry paint and previously routed rivers filters out the disconnected

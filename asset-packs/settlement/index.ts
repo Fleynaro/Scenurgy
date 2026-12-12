@@ -99,6 +99,7 @@ export type {
   SiteResult,
 } from "./site/model";
 export { siteFeatureKinds, sitePedestrian } from "./site/model";
+export { resolveZoneFields, type ZoneField, type ZoneProjection } from "./site/zone-fields";
 export { siteVectorCells } from "./specialists/site/survey";
 export { sitePaintConflict } from "./site/terrain";
 export type {
