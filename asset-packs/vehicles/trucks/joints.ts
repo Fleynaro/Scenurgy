@@ -41,9 +41,9 @@ export function join(lead: Truck, tail: Truck) {
       m.rod("steel", [0, base + 0.76 * h, z], a, 0.4, m.level ? 12 : 24);
     });
     tail.box("shoe", "SkidPlate", "frame", [0, y + 0.0275, pin], [2 * rail + 0.18, 0.055, 0.95]);
-    tail.add("kingpin", "Kingpin", b, ["chrome"], (m) =>
-      m.rod("chrome", b, [0, y - 0.095, pin], 0.071, 12),
-    );
+    tail.add("kingpin", "Kingpin", b, ["chrome"], (m) => {
+      m.rod("chrome", b, [0, y - 0.095, pin], 0.071, 12);
+    });
     if (legZ !== undefined) {
       for (const sign of [-1, 1]) {
         const x = sign * rail,
@@ -64,9 +64,9 @@ export function join(lead: Truck, tail: Truck) {
     lead.add("hitch", "Coupler", a, ["frame"], (m) => {
       for (const sign of [-1, 1]) m.box("frame", [0, y + sign * 0.078, z], [0.27, 0.042, 0.32]);
     });
-    lead.add("hitch.pin", "HitchPin", a, ["chrome"], (m) =>
-      m.rod("chrome", [0, y - 0.12, z], [0, y + 0.12, z], 0.034, m.level ? 6 : 12),
-    );
+    lead.add("hitch.pin", "HitchPin", a, ["chrome"], (m) => {
+      m.rod("chrome", [0, y - 0.12, z], [0, y + 0.12, z], 0.034, m.level ? 6 : 12);
+    });
     tail.add("tongue", "Drawbar", b, ["frame", "steel"], (m) => {
       for (const s of [-1, 1])
         m.beam("frame", b, [s * rail, railBottom(tail) + 0.05, -0.08], 0.098, 0.095);

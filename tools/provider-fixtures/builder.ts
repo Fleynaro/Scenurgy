@@ -122,8 +122,8 @@ export function readFixtureSource(cwd: string) {
  * @returns Serializable observation for this run, including its source state and reproducible case IDs.
  */
 export function runBuilderCases(cwd: string, selected: readonly BuilderCase[]) {
-  if (selected.length === 0 || selected.length > 64)
-    throw new RangeError("Expected 1–64 fixture cases.");
+  if (selected.length === 0 || selected.length > 128)
+    throw new RangeError("Expected 1–128 fixture cases.");
   const before = readFixtureSource(cwd);
   const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const expression = "^(?:" + selected.map((c) => escape(c.title)).join("|") + ")$";

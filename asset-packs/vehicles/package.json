@@ -7,6 +7,7 @@
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
     "./manifest": "./manifest.ts",
+    "./trucks": "./trucks/index.ts",
     "./trucks/parameters": "./trucks/parameters.ts",
     "./trucks/layout": "./trucks/layout.ts",
     "./automobiles": "./automobiles/index.ts",

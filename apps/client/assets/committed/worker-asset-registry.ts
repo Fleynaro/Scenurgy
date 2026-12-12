@@ -43,7 +43,7 @@ export async function linkWorkerAssetRegistry(
   const links: InstalledProvider[] = [];
   const linked = new Set<string>();
   for (const pack of packs) {
-    for (const edition of [pack.current, ...(pack.retained ?? [])]) {
+    for (const edition of [pack.current, ...(pack.families ?? []), ...(pack.retained ?? [])]) {
       signal.throwIfAborted();
       const manifest = edition.manifest,
         pin = catalog.packPin(manifest.namespace);

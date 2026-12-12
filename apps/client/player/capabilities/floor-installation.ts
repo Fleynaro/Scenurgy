@@ -24,12 +24,16 @@ export async function installPlayerFloor(
 ): Promise<FloorCatalog> {
   const base = await installedFurnishing();
   const roots = packs
-    .map((pack) => pack.current.manifest)
+    .flatMap((pack) => [pack.current, ...(pack.families ?? [])].map((edition) => edition.manifest))
     .filter((manifest) => manifest.dependencies.some((pin) => matches(pin, base.pin)));
   if (!roots.length && !semantics.length) return base;
   if (new Set(roots.map((manifest) => manifest.namespace)).size !== roots.length)
     throw RangeError("Duplicate current floor pack");
-  const editions = packs.flatMap((pack) => [pack.current, ...(pack.retained ?? [])]);
+  const editions = packs.flatMap((pack) => [
+    pack.current,
+    ...(pack.families ?? []),
+    ...(pack.retained ?? []),
+  ]);
   const selected = new Map<string, { manifest: FloorManifest; pin: PackPin }>();
   const queue = [...roots];
   for (let i = 0; i < queue.length; i++) {

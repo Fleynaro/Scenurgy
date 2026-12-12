@@ -8,3 +8,11 @@ export {
   type AutomobileRecipe,
   type CarParameters,
 } from "./automobiles/index";
+export {
+  TruckBuilder,
+  decodeTruckRecipe,
+  linkTruck,
+  trucksManifest,
+  type TruckParameters,
+  type TruckRecipe,
+} from "./trucks";

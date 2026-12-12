@@ -296,7 +296,16 @@ export class Truck {
    * @param at - Centre in unit space. @param size - Full dimensions.
    * @param last - Last representation that contains the part. */
   box(id: string, type: string, paint: Paint, at: V, size: V, last = 2) {
-    this.add(id, type, at, [paint], (m) => m.box(paint, at, size), last);
+    this.add(
+      id,
+      type,
+      at,
+      [paint],
+      (m) => {
+        m.box(paint, at, size);
+      },
+      last,
+    );
   }
   /** @param id - Stable hierarchical address. @param type - Registered type.
    * @param at - Absolute asset datum, converted to parent space by construction.

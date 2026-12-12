@@ -475,6 +475,36 @@ export const builderCases: readonly BuilderCase[] = [
     probes:
       "Read indexed window and door hits in both directions, compare open and shut contact boxes, and measure foundation support, retained ports and actual mesh costs.",
   },
+  {
+    provider: "modular-truck",
+    file: "tests/integration/assets/truck.test.ts",
+    seeds: [1729],
+    name: "train",
+    title:
+      "links truck pins and preserves tyre, articulation and material evidence across all levels",
+    probes:
+      "Check tyre tangencies, opposing hitch rotations, exact surface identity, digest, triangle and byte reduction on a two-trailer assembly.",
+  },
+  {
+    provider: "modular-truck",
+    file: "tests/integration/assets/truck.test.ts",
+    seeds: [1729],
+    name: "crew",
+    title:
+      "resolves a raked crew cab, checks the bed gap and fails closed on stale or exhausted builds",
+    probes:
+      "Resolve extreme crew cab geometry, separate its bed, and reject low budgets, changed digests and cancellation.",
+  },
+  {
+    provider: "modular-truck",
+    file: "tests/integration/assets/truck.test.ts",
+    seeds: [1729],
+    name: "optics",
+    title:
+      "picks separate tank bands, door skins and transmissive panes without seeing hidden cards",
+    probes:
+      "Probe front doors, glass, hoop and paint with transverse first-hit rays through every representation.",
+  },
 ];
 
 /** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */
@@ -494,7 +524,7 @@ export function selectBuilderCases(
   const probes = new Set(cases.map((c) => c.file + "\u0000" + c.title));
   if (
     cases.length < 1 ||
-    cases.length > 64 ||
+    cases.length > 128 ||
     identity.size !== cases.length ||
     probes.size !== cases.length
   )

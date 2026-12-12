@@ -259,7 +259,10 @@ function door(
   // and a horizontal lever give the opening real depth from the seat.
   const centre = at(0.5, -0.516),
     height = (a.belt - a.base) * 0.836;
-  const card = move(centre, -s * 0.022, 0, 0);
+  // A 41 mm lining needs a window regulator cavity behind the door skin.
+  // Leaving only 1.5 mm made the lining flicker through the exterior at
+  // the whole-train perspective distance. Keep 45 mm for the mechanism.
+  const card = move(centre, -s * (0.045 + 0.041 / 2), 0, 0);
   t.add(
     id + ".card",
     "DoorCard",

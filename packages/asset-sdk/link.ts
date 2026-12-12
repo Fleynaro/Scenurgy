@@ -28,6 +28,9 @@ export interface AssetProviderEdition {
 /** A bundled pack chooses its current edition and can keep older executable editions for recovery. */
 export interface AssetProviderPack {
   readonly current: AssetProviderEdition;
+  /** Other independently pinned, current namespaces in the same installation.
+   * Each contributes its own operation list without changing older manifests. */
+  readonly families?: readonly AssetProviderEdition[];
   readonly retained?: readonly AssetProviderEdition[];
 }
 

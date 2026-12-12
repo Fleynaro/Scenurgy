@@ -132,6 +132,19 @@ test("qualified case IDs and provider-local names select exactly the same existi
     kind: "run",
     cases: [cars.cases[14]],
   });
+  const trucks = selectBuilderCases(["--list", "--provider", "modular-truck"]);
+  assert.equal(trucks.kind, "list");
+  assert.deepEqual(trucks.cases.map(caseId), [
+    "modular-truck/train",
+    "modular-truck/crew",
+    "modular-truck/optics",
+  ]);
+  const excess = Array.from({ length: 129 }, (_, i) => ({
+    ...chair,
+    title: "Fixture " + i,
+    name: "check-" + i,
+  }));
+  assert.equal(selectBuilderCases([], excess).kind, "invalid");
   const house = selectBuilderCases(["--list", "--provider", "house"]);
   assert.equal(house.kind, "list");
   assert.deepEqual(house.cases.map(caseId), ["house/openings"]);
