@@ -43,3 +43,15 @@ The [site cases](site-composition.test.ts) exercise an unusable pinned owner wit
 [Floor scheduling](furnishing-schedule.test.ts) reverses independent reference builds for two inferred service groups, checks byte-identical checkpoints and cold readback, and expires work during active measurement.
 
 [Native installed circulation](circulation-native.test.ts) enters through the [installed registry](../../../apps/client/composition/installed.ts), with an unfurnished shelter goal or a previously committed enclosure. It identifies the chosen suppliers by the recovered directed relations, adds **all** cold parts and the underlying terrain to one native chamber, sweeps the approach in both directions and reuses the [independent stair oracle](../hall/hall-native-route.ts) past the doorway, over each rise, onto the upper storey and back. Seeds 73, 8101 and 96523 require agreement between separate contact and render chambers. Seed 127 removes only the pavement's load-bearing contact faces: the still-intact picture must pass, and the contact run must fail at a named gap. Run `npm exec vitest run tests/integration/generation/circulation-native.test.ts`. This proves passage for the sampled static route and 0.7 m by 1.8 m profile, not automated gameplay stair climbing, an underground connection, or performance on physical phones.
+
+[Continuous elevated underground access](circulation-rock-native.test.ts) starts from
+two unpinned `World.Generate` commands. Only shelter and destination are declared.
+For each cold load, one Havok chamber contains the surveyed terrain and all four
+bound bodies. The native test repeats with each visible and contact triangulation.
+It advances the same 0.7 × 1.8 m capsule from approach through 16 measured rises,
+turn, door and covered rock passage and back. Consecutive sweep endpoints must
+match exactly. At lateral offsets +1.75 m and −4.5 m, expect respectively 677 and
+575 attributed floor rays, a separate cover ray, and 80 capsule sweeps per
+stream. Closing the actual cut, with the approach still open, must block on
+the rock owner in both streams. These are independent shape casts on static
+geometry, not a claim of dynamic character animation or gameplay readiness.

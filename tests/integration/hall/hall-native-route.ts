@@ -29,12 +29,18 @@ export class NativeHallGap extends Error {
 
 /** @param q - Native ray and full-volume cast against all three cold contact soups in one scene.
  * @param ids - The three public-command bindings, not names inferred from returned mesh order.
+ * @param visitLanding - Optional continuation must return to the exact current capsule centre
+ * before the existing reverse journey. All original stair and upper-space checks remain active.
  * @returns Measured rise sequence and independent native probe counts for the complete route.
  *
  * The reference stair's 16 rises and 15 goings are known independently of the route specialist.
  * Measured horizontal supports gate each movement. Testing only a centre ray, standing above a
  * synthetic ramp, or starting a new cast on the far side of every nosing could all hide a defect. */
-export function traverseNativeHall(q: HallQueries, ids: NativeHallScene["ids"]) {
+export function traverseNativeHall(
+  q: HallQueries,
+  ids: NativeHallScene["ids"],
+  visitLanding?: (centre: Vec3) => void,
+) {
   const first = 3,
     going = 0.3125,
     authoredRise = 0.1875,
@@ -121,6 +127,7 @@ export function traverseNativeHall(q: HallQueries, ids: NativeHallScene["ids"]) 
     for (const dz of [-radius, 0, radius])
       support(x, 3, z + dz, x < landingSeam ? ids.stair : ids.hall);
   walk([upperX, lastY + halfHeight + skin, z], "step-free upper seam");
+  visitLanding?.(current);
   // An upper landing with no traversable room beyond it does not satisfy this route. Exercise
   // useful upper-floor space, then reverse every exact segment (horizontal return, then descent).
   for (const dz of [z + 1, z + 2, 0])
