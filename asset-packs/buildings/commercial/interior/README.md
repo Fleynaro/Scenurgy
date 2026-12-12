@@ -18,3 +18,15 @@ The public entrance faces +Z in a right-handed, Y-up frame measured in metres. T
 | `elevator`, `atrium`, `atriumSize`                | Optional closed shaft and optional open court through upper floors. Court expansion uses spare common space. A single storey needs no vertical connection.                                                                       |
 
 The [cutaway references](../../../../docs/images/README.md#4-building-shells-rooms-furniture-and-vertical-circulation) guide the relative scale of doors, floors and stairs. The geometry checks must exercise a changing outer shell and an independently obstructed opening. A layout switch may change room count without altering the entry or vertical circulation. The controls alone grant no access or mechanical capability.
+
+## Floor reservations
+
+The [floor planner](plan.ts) receives the smallest common rectangle from [massing](../massing.ts). It runs before facade openings at every detail level. [The shared slab sweep](../../apartments/slab.ts) clips the clockwise deck around the disjoint X intervals of the wells. The caller passes no wall or shaft cuts for a disabled interior. A ground floor keeps its continuous foundation even under an atrium. Upper floor cuts continue vertically to the same stations. Only the court can extend through the roof.
+
+The smallest court is 2.5 m square. At full expansion its half-width is half the common width less 8 m. That reserve covers the guard, a narrow walk, the full switchback, wall stock, the outer aisle and usable room space. A 1.5 m strip behind the court keeps a bypass open. The stair and lift use opposite flanks and face the public crossing. Without a court, they flank the central aisle. The [shared flight formula](../../apartments/interior/README.md) uses eight to fourteen rises per half flight across both building families.
+
+Front banks open onto the central aisle. Rear banks face narrow public lanes outside the shafts. The shortest of three longitudinal chords protects a clear strip across doorways on a sloping facade. A linear bias shifts only the spare frontage, preserving jamb stock for every opening. Each cross wall continues to the real shell and reports its junction to the facade. The solver assumes convexity. Work is proportional to perimeter sides times partition endpoints, bounded here by four banks and three rooms per bank.
+
+Automatic layouts provide two front banks for offices, malls, museums and libraries, one for shops, banks and stations, and four for laboratories. Hotels and civic buildings reserve the street level for reception and have four banks above. Markets, exhibition halls and theatres keep a continuous public floor. Any explicit plan overrides the default. No fixture identity or seed selects the circulation geometry.
+
+Run `npx vitest run tests/unit/commercial-interior.test.ts` for [reservation tests](../../../../tests/unit/commercial-interior.test.ts), including a mirrored, twisting lens, opposite shell winding, a deliberately short room bank, a single storey and a wider hall with a court but no lift.
