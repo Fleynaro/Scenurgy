@@ -9,6 +9,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { SiteBatch } from "@scenurgy/settlement-pack";
+import { crossOnFoot } from "./cross-on-foot";
 import { roadSurvey } from "./site-road";
 import { Telemetry } from "@scenurgy/telemetry";
 import { expect, it, vi } from "vitest";
@@ -18,9 +19,17 @@ import type { FlightRange } from "../../../apps/client/rendering/flight";
 import { transport } from "./site-transport";
 
 const signal = new AbortController().signal;
-it.each([false, true])(
-  "reuses the same measured signed pages, not their retired bodies (north: %s)",
-  async (north) => {
+it.each(
+  ([false, true] as const).flatMap(
+    (north) =>
+      [
+        { north, mode: "turnaround" },
+        { north, mode: "walk" },
+      ] as const,
+  ),
+)(
+  "measures signed page leases, native bodies and handoffs (north: $north, $mode)",
+  async ({ north, mode }) => {
     const a = await roadSurvey(north);
     const telemetry = new Telemetry("test.region.turn", false),
       span = telemetry.start("test.region.turn.frame"),
@@ -87,6 +96,11 @@ it.each([false, true])(
         },
         present() {},
       });
+      if (mode === "walk") {
+        await crossOnFoot(north, scene, a.plan, original, status, extension, signal);
+        ok = true;
+        return;
+      }
       const eye = { position: [0, 18, 0] as const, yaw: north ? Math.PI : -Math.PI / 2, pitch: 0 };
       const project = (direction: 1 | -1) => {
         const d = direction === 1 ? 16 : 0;

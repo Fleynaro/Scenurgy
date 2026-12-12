@@ -139,3 +139,14 @@ The [cold two-axis control](../../../../tests/integration/assets/site-carry.test
 checks ordinary forward/backward steps, a cut while standing on the signed
 road, rebase, cancellation and a refused long jump. This capability neither
 opts the ordinary walker in automatically nor changes spectator flight.
+
+[Walk windows](walk-window.ts) use the ordinary transferred block provider
+and display lifecycle, but have **no spectator movement**. The original
+physical controller remains authoritative during preparation. A full
+native window is required before explicit departure. On a subsequent
+rebase, held input may change directional demand, but consumes no distance
+until the requested window is ready. It never banks steps for later.
+The [two-axis carrier](../../../../tests/integration/assets/cross-on-foot.ts)
+runs in the [real turnaround harness](../../../../tests/integration/assets/site-turnaround.test.ts),
+including 124 pending ticks per wait, an independent spectator bookmark,
+cancelled preparation and a late return from a different measured pose.

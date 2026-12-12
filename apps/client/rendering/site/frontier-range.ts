@@ -32,6 +32,8 @@ import { openFrontierReader } from "../../compute/site";
 import { geometryBytes, packetHash } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
 import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
+import type { SiteGround } from "./native-ground";
+import { walkWindow, type ResidentWindow } from "./walk-window";
 import type { FlightEye, FlightRange } from "../flight";
 import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
 
@@ -260,15 +262,24 @@ export async function openFrontier(host: DisplayHost) {
   let session = 0;
   let preparing = false,
     staging = false;
-  function expand(entry: FlightEye): FlightRange {
+  let onFoot = false;
+  function activate(entry: FlightEye, local?: SiteGround): ResidentWindow {
+    if (onFoot || (local && (preparing || staging || origin)))
+      throw Error("Occupied regional view");
+    onFoot = !!local;
     const version = ++session;
     preparing = true;
     const life = new AbortController();
     const current = () => version === session && !life.signal.aborted && host.current();
-    const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
+    const bookmark = local ? undefined : saved;
+    const resume = bookmark && {
+      position: bookmark.centre,
+      yaw: bookmark.yaw,
+      pitch: bookmark.pitch,
+    };
     const start = resume ?? entry;
     let wanted =
-      saved?.focus ??
+      bookmark?.focus ??
       flightCentre(toGrid(start.position[0], start.position[2]), [
         Math.sin(start.yaw),
         Math.cos(start.yaw),
@@ -305,7 +316,9 @@ export async function openFrontier(host: DisplayHost) {
       problem = detail;
       status.dataset.frontierRefusal = reason;
       status.dataset.frontierDetail = detail;
-      status.dataset.collisionReady = String(physical?.ready !== undefined);
+      status.dataset.collisionReady = String(
+        physical?.ready !== undefined || (!!local && !visible && !!local.current().covered),
+      );
     };
     const shift = async () => {
       if (!stream || !current() || problem) return;
@@ -360,6 +373,10 @@ export async function openFrontier(host: DisplayHost) {
           report(field.reason, field.detail);
           return;
         }
+        if (local && !field.ports.some((p) => p.kind === "road")) {
+          report("NoRoad", "No verified dry road leaves this survey.");
+          return;
+        }
         status.dataset.frontierStage = "physics";
         if (!(await enableNativePhysics(native, current))) {
           if (current())
@@ -393,7 +410,7 @@ export async function openFrontier(host: DisplayHost) {
           ),
         ]);
         if (!current()) return;
-        physical = frontierContacts(native, field, root, current);
+        physical = frontierContacts(native, field, root, current, local);
         const contacts = physical;
         let complete = 0;
         status.dataset.frontierStage = "window";
@@ -499,9 +516,14 @@ export async function openFrontier(host: DisplayHost) {
         telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
       }
     };
-    status.dataset.collisionReady = "false";
+    // The bounded walker still has its original certified ground while
+    // the signed window is pending. No signed step is permitted yet.
+    if (!local) status.dataset.collisionReady = "false";
     void begin();
     return {
+      installed: () => !!visible,
+      resident: () => (visible && current() ? physical?.ready : undefined),
+      returnToSurvey: () => !!local && current() && !!physical?.returnToSurvey(),
       ...(resume && { resume }),
       reason: () => problem,
       status: () =>
@@ -525,7 +547,8 @@ export async function openFrontier(host: DisplayHost) {
       },
       close(bookmark) {
         if (life.signal.aborted) return;
-        if (!bookmark) saved = undefined;
+        if (local) onFoot = false;
+        else if (!bookmark) saved = undefined;
         else if (visible && current())
           saved = validated({
             witness,
@@ -561,7 +584,16 @@ export async function openFrontier(host: DisplayHost) {
     get footprint() {
       return footprint;
     },
-    expand,
+    expand: (eye: FlightEye): FlightRange => activate(eye),
+    walk(local: SiteGround, yaw: number, pitch: number) {
+      const pose = local.controller.snapshot();
+      if (!host.current() || !pose || !local.current().covered || !Number.isFinite(yaw + pitch))
+        return;
+      // Walking uses +X as yaw zero; signed flight demand uses +Z. No
+      // spectator bookmark, free camera position or pitch speed is applied.
+      const initial: FlightEye = { position: pose.centre, yaw: Math.PI / 2 - yaw, pitch };
+      return walkWindow(local, activate(initial, local));
+    },
     viewpoint: () => saved,
     get origin() {
       return origin ?? noOrigin;
