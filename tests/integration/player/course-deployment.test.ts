@@ -6,11 +6,15 @@ import {
   installSiteProviders,
   restoreSite,
   siteGeneration,
+  strataSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import {
   bundledSite,
   retainedSites,
   siteForLock,
+  layeredSite,
+  layeredCatalog,
+  routeSite,
 } from "../../../apps/client/composition/site-installation";
 import { site, siteAuthoring } from "../../../apps/client/player/capabilities/site.player";
 import {
@@ -19,9 +23,10 @@ import {
 } from "../../../apps/client/player/capabilities/registry";
 import { planSite } from "../../../apps/client/compute/site";
 import { courseReader } from "../../../apps/client/rendering/site/course";
+import { altered } from "../settlement/site-source";
 import { packs, session } from "../settlement/promenade-session";
 import { transport } from "../assets/site-transport";
-import { sample, seed, suffix } from "./course-fields-input";
+import { grove, sample, seed, suffix } from "./course-fields-input";
 
 const release = "b7469e8f2295e85880911ba9f1906b884fca95e6ca6beb14434bb2c50e62d47d";
 const signal = new AbortController().signal;
@@ -54,15 +59,42 @@ it("keeps missing registrations and missing inspection authority closed", async 
   });
 });
 
-/** Deliberately no kit override: both the proposed path and its physical packet
- * must be independently recognized by the actual client worker installation. */
-it("replays a real measured path through the installed worker, with no injected worker grants", async () => {
-  const installation = await siteForLock(release);
-  const { capability, genesis: root } = await resolvePlayerCatalog(
-    release,
-    allocatePlayerDraft(seed, suffix),
+const groundFields = new Map([["sketch", JSON.stringify(grove)]]);
+it("binds the entire regional package and refuses a neighbouring or partial grant", async () => {
+  const exact = await layeredSite();
+  expect(exact.metadata.lock).toBe(
+    "98f69583f86de77c8893e280d9907380617f9abaef6a5c7c9c6410aad4af8a91",
   );
-  const draft = await capability.author(seed, suffix, fields);
+  const assembled = await installSiteProviders([strataSitePack, ...packs].reverse());
+  expect(assembled.metadata.lock).toBe(exact.metadata.lock);
+  expect(await siteForLock(exact.metadata.lock)).toBe(exact);
+  const wrong = await installSiteProviders([strataSitePack, ...packs.slice(1)]);
+  await expect(siteForLock(wrong.metadata.lock)).rejects.toThrow(/Unlinked/u);
+  await expect(siteForLock("0" + layeredCatalog.slice(1))).rejects.toThrow(/Unlinked/u);
+  const prior = await routeSite();
+  expect(prior.metadata.lock).toBe(release);
+  expect(prior.strata).toBeUndefined();
+  const basic = siteAuthoring(routeSite);
+  await expect(basic.author(seed, suffix, groundFields)).rejects.toThrow();
+  const original = await basic.author(seed, suffix, fields);
+  const candidate = siteAuthoring(layeredSite);
+  await expect(candidate.review(original, original.command)).rejects.toThrow();
+  expect((await basic.author(seed, suffix, fields)).hash).toBe(original.hash);
+});
+
+/** Deliberately no kit override: both the proposed path and its physical packet
+ * must be independently recognized by the actual client worker installation.
+ * @param catalog - Exact regional or earlier walk grant. */
+async function replay(catalog: string) {
+  const installation = await siteForLock(catalog);
+  const regional = catalog === layeredCatalog;
+  const rootFields = regional ? groundFields : fields;
+  const capability = regional
+    ? siteAuthoring(layeredSite)
+    : (await resolvePlayerCatalog(catalog, allocatePlayerDraft(seed, suffix))).capability;
+  const draft = await capability.author(seed, suffix, rootFields);
+  const root = await capability.genesis(draft);
+  expect(root.catalog).toBe(catalog);
   const world = new WorldJournal(root);
   const challenges = new Set<string>();
   for (const fresh of [true, false])
@@ -72,7 +104,7 @@ it("replays a real measured path through the installed worker, with no injected 
       const trace = log.inject(span);
       const read = courseReader(scene, transportOnly.pool, log, trace, () => Promise.resolve());
       const observe: typeof read = (job, stop) => {
-        expect(job.catalog).toBe(release);
+        expect(job.catalog).toBe(catalog);
         expect(challenges.has(job.challenge)).toBe(false);
         challenges.add(job.challenge);
         return read(job, stop);
@@ -97,6 +129,28 @@ it("replays a real measured path through the installed worker, with no injected 
             site.open({ kind: "restored", journal: fork }, {} as PlayerControls, log, signal),
           ).rejects.toThrow(/Foreign site projection/u);
           await expect(restoreSite(fork, undefined, installation)).rejects.toThrow();
+          if (regional) {
+            // The old measured authority can consume the same raw meshes.
+            // It cannot restore a field-bearing journal or impersonate the
+            // source grant by re-sealing only the terrain recipe.
+            await expect(
+              restoreSite(fork, undefined, await routeSite(), { read: observe, signal }),
+            ).rejects.toThrow(/Unsupported site edition/u);
+            const swapped = await altered(world.captureRootCheckpoint(), (data) => {
+              const source = data.siteSource;
+              if (!source) throw Error("Lost the named source");
+              return {
+                ...data,
+                siteSource: { ...source, ir: { ...source.ir, catalog: release } },
+              };
+            });
+            const wrong = WorldJournal.recover(root, swapped);
+            await expect(
+              restoreSite(wrong, undefined, installation, { read: observe, signal }),
+            ).rejects.toThrow();
+            expect(challenges.size).toBe(1);
+            expect(transportOnly.sent).toHaveLength(0);
+          }
           const observed = await restoreSite(fork, undefined, installation, {
             read: observe,
             signal,
@@ -108,6 +162,11 @@ it("replays a real measured path through the installed worker, with no injected 
             distance: 1,
             via: "west",
           });
+          if (regional) {
+            expect(observed.plan.tiles[3 * 17 + 4]?.vegetation).toBe(0.618);
+            expect(observed.plan.tiles[3 * 17 + 5]?.vegetation).toBe(0);
+            for (const x of [7, 8, 9]) expect(observed.plan.tiles[6 * 17 + x]?.road).toBe(true);
+          }
           expect(fork.head().revision).toBe(1);
           expect(fork.head().timeline).not.toBe(root.timeline);
         }
@@ -119,4 +178,10 @@ it("replays a real measured path through the installed worker, with no injected 
       }
     });
   expect(challenges.size).toBe(2);
-}, 20000);
+}
+
+it.each([release, layeredCatalog])(
+  "replays an independently registered path under %s",
+  replay,
+  20000,
+);

@@ -42,3 +42,5 @@ signed districts, exact older readers and refusal of changed grammar.
 [Map attribution](live-field-map.test.ts) checks strict containment, partial overlaps, explicit overrides, independent hard courses, capacity diagnostics and custom structured field IDs without duplicating authority.
 
 [Live fields](live-fields.test.ts) binds [an independent survey](live-field-input.ts) to the optional strata catalog. Manual form, compact input and Director review must recover the same request. A second isolated installation also measures an assigned bridge journey both before and after moving a child region. Translation responses are scripted; physical checks use the actual worker and native reader. No extra player grant is installed.
+
+[Exact worker grants](course-deployment.test.ts) use the actual worker resolver for the earlier measured walk and the independent layered edition. The [survey](course-fields-input.ts) adds outer density, a single hand exception and an inherited road through the named deck. Replacing the source catalog and rehashing the recipe must not obtain a new native lease or change the recovered world.

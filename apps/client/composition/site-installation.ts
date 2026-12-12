@@ -77,21 +77,42 @@ export function retainedSites(): Promise<readonly SiteInstallation[]> {
 /** Independent local-survey release. This is not a namespace fallback or
  * part of an automatic stock scan. Both realms check the *complete* digest. */
 export const routeCatalog = "b7469e8f2295e85880911ba9f1906b884fca95e6ca6beb14434bb2c50e62d47d";
+export const layeredCatalog = "98f69583f86de77c8893e280d9907380617f9abaef6a5c7c9c6410aad4af8a91";
 let routes: Promise<SiteInstallation> | undefined;
-/** @returns The bounded, stock-only entrance and bridge specialist. A missing
- * implementation breaks only this exact tool; it never borrows the newer stock. */
+let layered: Promise<SiteInstallation> | undefined;
+
+/** @param lock - A locally selected build recipe, not an arbitrary set of remote suppliers.
+ * @returns A checked bounded survey. Keep the older three-provider reader pinned,
+ * not an automatic upgrade just because the same worker also ships field defaults. */
+async function checkedSurvey(lock: typeof routeCatalog | typeof layeredCatalog) {
+  const [
+    { districtSitePack, installSiteProviders, reachSitePack, strataSitePack },
+    { promenadeSitePack },
+  ] = await Promise.all([
+    import("@scenurgy/settlement-pack/specialists/input"),
+    import("@scenurgy/settlement-pack/specialists/course"),
+  ]);
+  const basic = [districtSitePack, reachSitePack, promenadeSitePack];
+  const fields = lock === layeredCatalog;
+  const kit = await installSiteProviders(fields ? [...basic, strataSitePack] : basic);
+  if (
+    kit.metadata.lock !== lock ||
+    !kit.reaches ||
+    !kit.promenades ||
+    (kit.strata === true) !== fields
+  )
+    throw Error("Unlinked measured walk edition");
+  return kit;
+}
+
+/** @returns The stock-only entrance and bridge specialist. */
 export function routeSite(): Promise<SiteInstallation> {
-  return (routes ??= (async () => {
-    const [{ districtSitePack, installSiteProviders, reachSitePack }, { promenadeSitePack }] =
-      await Promise.all([
-        import("@scenurgy/settlement-pack/specialists/input"),
-        import("@scenurgy/settlement-pack/specialists/course"),
-      ]);
-    const kit = await installSiteProviders([districtSitePack, reachSitePack, promenadeSitePack]);
-    if (kit.metadata.lock !== routeCatalog || !kit.reaches || !kit.promenades)
-      throw Error("Unlinked measured walk edition");
-    return kit;
-  })());
+  return (routes ??= checkedSurvey(routeCatalog));
+}
+
+/** @returns The distinct regional field authority with measured walks. */
+export function layeredSite(): Promise<SiteInstallation> {
+  return (layered ??= checkedSurvey(layeredCatalog));
 }
 
 /** @param lock - Content identity from an authorized host or decoded worker packet.
@@ -99,6 +120,7 @@ export function routeSite(): Promise<SiteInstallation> {
  * carry a digest and can select only the original stock, never an extension. */
 export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
   if (lock === routeCatalog) return routeSite();
+  if (lock === layeredCatalog) return layeredSite();
   const original = await stockSite();
   if (lock === undefined || lock === original.metadata.lock) return original;
   const active = await bundledSite();

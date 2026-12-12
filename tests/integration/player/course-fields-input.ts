@@ -80,3 +80,14 @@ export const sample: SiteSketch = {
   ],
   links: [walk],
 };
+
+/** Keep both deck constraints and the original directed walk. The field
+ * on the outer mask deliberately disagrees with one point exception. */
+export const grove: SiteSketch = {
+  ...sample,
+  zoneFields: [
+    { zone: "shelf", layer: "forest", value: 0 },
+    { zone: "gap", layer: "road", value: 1 },
+  ],
+  samples: [...sample.samples, { at: [4, 3], layer: "forest", value: 0.618 }],
+};
