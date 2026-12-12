@@ -33,6 +33,7 @@ describe("cosmos geometry kernels",()=>{
     const count=planet.positions.length/3;
     expect(planet.elevation.length).toBe(count);
     expect(planet.oceanMask.every(v=>v>=0&&v<=1)).toBe(true);
+    expect(planet.oceanMask.reduce((sum,value)=>sum+value,0)/planet.oceanMask.length).toBeGreaterThan(0.5);
     expect(planet.iceMask.some(v=>v>0.5)).toBe(true);
     expect(planet.temperature.every(v=>v>=0&&v<=1)).toBe(true);
     expect(planet.biomeIndex.every(v=>v<=7)).toBe(true);
