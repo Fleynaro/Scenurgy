@@ -40,6 +40,8 @@ The [combined integration case](../tests/integration/settlement/interior-service
 
 ### Current recovery boundary
 
+The [combined local checks](STAGE_1_IMPLEMENTATION_STATUS.md#combined-local-checks) cover all 234 Vitest files on `820939e` and repeat the real archive schedules on `a224f07`. The review and browser checks are reproducible independently of the Stage 1 release manifest.
+
 [Writer and recovery review](../reviews/2026-12-12-p20-recovery.md#follow-up-review-of-the-writer-and-recovered-scopes) covers `c995733`, `6c445c4` and the browser tests in `820939e`. Stock that belongs to another producer can have overlapping private field names. The [foreign owner tests](../tests/integration/settlement/site-continuation-owner.test.ts) check that a real survey carrier still requires its own intact proof. An appendix received under the wrong subject or language fails. Unchanged terrain is inherited, and changed cells are individually indexed. The [browser worker](../tests/browser/site-appendix.worker.ts) saves and restores a 48 by 48 field with five cumulative ceilings on the same retained stock.
 
 For a new installation, test roles and grants together on a common pin. A separately pinned reader cannot establish support, capacity or collision freedom in a different coordinate frame. The next cross-domain release discriminator is the [T09/T11 composite](STAGE_1_WORLD_GENERATOR_PLAN.md#mandatory-goal-driven-production-discriminators). Require one independently measured path across an exterior approach, an interior change of level and an underground opening. Preserve all earlier commitments and include a missing or obstructed port. The existing indoor and cross-bank example covers no underground volume.
