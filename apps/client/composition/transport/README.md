@@ -132,8 +132,9 @@ The shared coordinator remeasures the selected support and protected
 space at F11 and on cold read. A positive grade clearance over a lower
 road cannot justify an interfering pier. Original requests and all
 historical receipts without the explicit proof policy keep their stricter
-half-space behavior. This opt-in host contract does not add an editor
-control, generalized interchanges, multi-page coverage, or a motion mode.
+half-space behavior. The [opt-in grade review](../../player/README.md#author-and-save-one-graded-road)
+can select this policy after a verified apron. It does not add generalized
+interchanges, multi-page coverage or a motion mode.
 
 [Real crossing tests](../../../../tests/integration/spatial/indexed-grade-crossing.test.ts)
 cover two rotated signed Worlds, exact original pavement, nine native

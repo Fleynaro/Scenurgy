@@ -77,8 +77,19 @@ only after independent readback. Save or replace the checkpoint explicitly
 after either edit. Stop keeps the prior unchanged revision saveable if the
 reviewed command closes without publication. **Continue** can show a saved
 approach or full grade but cannot authorize another edit or replace the saved
-root. This one-page profile supports visual inspection, not driving,
-crossing another retained lower road or generating general interchanges.
+root. This one-page profile supports visual inspection, not driving or
+general interchanges.
+
+To cross a real lower street in the same survey, draw it separately from the
+initial road and its terminal. In the second review choose **Lower road →
+Cross above an existing lower road**. Leave **Upper length** blank so the
+engine can try a few lengths with different support positions. An entered
+length is fixed and can be refused. Review verifies the chosen ramp, upper
+span, ground supports and lower traffic clearance before any write. A
+missing lower road, insufficient height or a column in the lower street
+cannot pass; the original lower street is not moved or connected to the
+upper span. The [protected crossing browser check](../../../tests/browser/graded-road-crossing-authoring.spec.ts)
+uses the normal editor and actual saved World, not a preset witness.
 The [browser proof](../../../tests/browser/graded-road-authoring.spec.ts)
 uses the ordinary controls and production save slot without a preloaded World.
 

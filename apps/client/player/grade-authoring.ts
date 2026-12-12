@@ -16,7 +16,7 @@ import {
   reviewIndexedLiteralTerminal,
 } from "../composition/transport/literal-site";
 import { completeSiteAmendment } from "./amendment-delivery";
-import { element, labeled, numberInput } from "./site-editor/controls";
+import { choices, element, labeled, numberInput } from "./site-editor/controls";
 
 const metres = (millimetres: number) => String(millimetres / 1000) + " m";
 const mm = (value?: string) => (value?.trim() ? Number(value) * 1000 : undefined);
@@ -60,15 +60,20 @@ export function gradedRoadAmendment(
         const ramp = numberInput(12, 36, 0.125, 12);
         const upper = numberInput(5, 12, 0.125, 8);
         ramp.value = upper.value = "";
+        const lowerRoad = choices({
+          separate: "No lower-road crossing",
+          protect: "Cross above an existing lower road",
+        });
         fields.append(
           element(
             "p",
-            "Set the rise and maximum grade. Leave lengths blank to let the engine choose them.",
+            "Set the rise and maximum grade. Leave lengths blank to let the engine choose them. A protected crossing must leave the existing lower road clear, including between supports.",
           ),
           labeled("Rise (m)", rise),
           labeled("Maximum grade (‰)", grade),
           labeled("Ramp length (m, optional)", ramp),
           labeled("Upper length (m, optional)", upper),
+          labeled("Lower road", lowerRoad),
         );
         return () =>
           new Map([
@@ -76,6 +81,7 @@ export function gradedRoadAmendment(
             ["rise", rise.value],
             ["ramp", ramp.value],
             ["upper", upper.value],
+            ["lowerRoad", lowerRoad.value],
           ]);
       }
       const column = numberInput(0, 63, 1, 0);
@@ -114,6 +120,7 @@ export function gradedRoadAmendment(
       if (wedge) {
         const rampRunMm = mm(fields.get("ramp"));
         const upperRunMm = mm(fields.get("upper"));
+        const protect = fields.get("lowerRoad") === "protect";
         const candidate = await reviewIndexedLiteralGrade(
           journal,
           id,
@@ -123,10 +130,16 @@ export function gradedRoadAmendment(
             riseMm: mm(fields.get("rise")) ?? 0,
             ...(rampRunMm !== undefined && { rampRunMm }),
             ...(upperRunMm !== undefined && { upperRunMm }),
+            ...(protect && { protectRetainedCrossing: true }),
           },
           stop,
         );
-        if (!candidate) throw new PlayerRefusal(refusal + " No changes made.");
+        if (!candidate)
+          throw new PlayerRefusal(
+            protect && upperRunMm !== undefined
+              ? "The protected crossing did not verify with the pinned dimensions. Leave the upper length blank to try measured alternatives. No changes made."
+              : refusal + " No changes made.",
+          );
         ({ command, hash } = candidate);
         description =
           "Verified " +
@@ -135,7 +148,9 @@ export function gradedRoadAmendment(
           metres(candidate.rampRunMm) +
           " ramp, " +
           metres(candidate.upperRunMm) +
-          " upper road and four supports. No changes made. Save first if you want to keep the approach alone.";
+          " upper road and four supports. " +
+          (protect ? "Lower road clearance verified. " : "") +
+          "No changes made. Save first if you want to keep the approach alone.";
         apply = (stopped) => applyReviewedIndexedLiteralGrade(journal, candidate, stopped, tracing);
       } else {
         const x = fields.get("column") ?? "";
