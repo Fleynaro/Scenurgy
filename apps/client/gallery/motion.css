@@ -1,0 +1,194 @@
+.inspector-tabs.with-rig {
+  grid-template-columns: 1.17fr 1fr 0.95fr;
+}
+.inspector-tabs.with-rig button {
+  gap: 5px;
+  padding-inline: 3px;
+  font-size: 0.85rem;
+}
+.rig-inspector {
+  display: grid;
+  gap: 18px;
+}
+.rig-inspector h3,
+.channel-group h4,
+.clip-time,
+.channel-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.model-inspector .rig-inspector h3,
+.channel-group h4 {
+  margin: 0;
+  font: 600 0.74rem/1.4 var(--mono);
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.07em;
+}
+.rig-inspector h3 span,
+.channel-group h4 span {
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.rig-inspector h3 span {
+  margin-left: auto;
+}
+.clip-section {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #a0e3cc33;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+}
+.pose-actions,
+.clip-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pose-actions button {
+  font-size: 0.83rem;
+  min-height: 40px;
+  padding-inline: 4px;
+}
+.pose-actions .play-clip {
+  color: var(--accent-ink);
+  background: var(--accent);
+  font-weight: 700;
+}
+.pose-actions .play-clip:enabled:hover {
+  color: var(--accent-ink);
+  background: #d0ffdf;
+}
+.clip-options {
+  grid-template-columns: minmax(0, 1fr) 5rem;
+}
+.clip-time {
+  font: 0.72rem var(--mono);
+  color: var(--muted);
+}
+.rig-inspector input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 28px;
+  cursor: pointer;
+}
+.clip-time > span {
+  white-space: nowrap;
+}
+.expression-presets {
+  margin: 12px 0 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
+}
+.expression-presets button,
+.channel-filter button {
+  min-height: 35px;
+  padding: 5px;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.channel-filter {
+  position: sticky;
+  top: calc(0px - var(--inner));
+  padding: 12px 0;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.channel-filter button {
+  flex: none;
+  min-height: 40px;
+  min-width: 80px;
+}
+.channel-group h4 {
+  margin: 16px 0 5px;
+}
+.channel-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr) 39px;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  border-bottom: 1px solid #ffffff0c;
+  scroll-margin-top: 68px;
+}
+.model-inspector .channel-control label {
+  font: 0.74rem/1.2 var(--mono);
+  overflow-wrap: anywhere;
+  letter-spacing: -0.02em;
+}
+.channel-control button {
+  min-height: 32px;
+  font: 0.76rem var(--mono);
+  border-color: transparent;
+  background: var(--accent-muted);
+  padding: 0;
+  color: var(--accent);
+}
+.channel-control button:disabled {
+  background: none;
+  color: var(--muted);
+  opacity: 1;
+}
+@media (min-width: 811px) and (max-width: 1250px),
+  (max-width: 360px),
+  (max-height: 530px) and (orientation: landscape) {
+  .inspector-tabs.with-rig svg {
+    display: none;
+  }
+}
+.model-viewer:has(.with-rig) .stage-tools {
+  bottom: 44px;
+}
+@media (max-width: 810px), (max-height: 590px) {
+  .model-viewer:has(.with-rig) .stage-tools {
+    bottom: 30px;
+    padding-block: 2px;
+  }
+  .model-viewer:has(.with-rig) .stage-info {
+    bottom: 3px;
+    padding-block: 3px;
+  }
+  .model-viewer:has(.with-rig) .stage-hint {
+    display: none;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .pose-actions button svg {
+    display: none;
+  }
+}
+/* Keep the editable face on screen while reaching the last channel on a phone. */
+@media (max-width: 810px) and (orientation: portrait) {
+  .model-viewer:has(.rig-inspector) {
+    min-height: 0;
+    height: 100dvh;
+  }
+  .model-viewer:has(.rig-inspector) .workbench {
+    display: grid;
+    grid-template-rows: minmax(0, 45dvh) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+  }
+  .model-viewer:has(.rig-inspector) .model-stage {
+    height: auto;
+  }
+  .model-viewer:has(.rig-inspector) .inspector-scroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .model-viewer:has(.with-rig) .stage-lights input {
+    width: clamp(40px, calc(100vw - 271px), 72px);
+  }
+  .model-viewer:has(.with-rig) .stage-lights button {
+    font-size: 0.78rem;
+    padding-inline: 6px;
+  }
+}

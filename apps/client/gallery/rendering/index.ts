@@ -248,7 +248,17 @@ export function createViewer(
     // Fit inside the unobscured centre. On compact stages the top light switches and
     // bottom orbit toolbar occupy a larger fraction of the same canvas. Keep the
     // horizontal aperture independent for wide buildings and landscape models.
-    const verticalFraction = canvas.clientWidth < 560 || canvas.clientHeight < 520 ? 0.59 : 0.66;
+    const compact = canvas.clientWidth < 560 || canvas.clientHeight < 520;
+    let verticalFraction = compact ? 0.59 : 0.66;
+    if (player) {
+      // A phone in Animate mode keeps the preview fixed above a second scroll pane.
+      // Reserve the toolbar footprint in CSS pixels even when the stage gets short.
+      const reserve = compact ? 76 : 98;
+      verticalFraction = Math.min(
+        verticalFraction,
+        Math.max(0.35, 1 - (2 * reserve) / Math.max(1, canvas.clientHeight)),
+      );
+    }
     const frameAspect = (aspect() * 0.88) / verticalFraction;
     if (next === "perspective") {
       const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);

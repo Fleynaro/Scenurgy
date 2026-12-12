@@ -32,6 +32,14 @@ The **Star Wars** pack filter contains four cruisers, a light freighter, a Repub
 
 [Catalog capture](library.png) · [House workbench](workbench.png) · [Camera views](rendering/camera-review.jpg)
 
+## Animate a built model
+
+Open a rigged model, let the first build finish and select [**Animate**](RigInspector.tsx). The initial front view shows the whole model at rest. **Full body** restores that view. **Face close-up** and the **Portrait** camera frame the provider's detail target. A narrow phone keeps the stage visible while you scroll through the channels.
+
+- Select a motion to play it in a loop, or press **Play** at rest for the first clip. Change the rate from 0.25× through 2×. **Pause** holds the current frame. Drag the timeline to seek and pause. **Reset pose** returns the joints to their bind positions and the speed to 1×.
+- Choose an expression to replace the current mix, then adjust individual channels from zero to one. The channel names come from the model. For an ARKit rig, try searching for `blink left` or `jawOpen`. **Active** shows only nonzero controls. Click a percentage to zero that channel or **Neutral** to clear the entire expression. Pose and expression resets work independently.
+- Changing either layer acts on the installed [Babylon rig](rendering/README.md#rigged-draws) immediately. It leaves the parameter draft and undo history intact. Regenerating with a different detail level preserves motion, normalized time and expression coefficients by ID where available. A saved PNG includes the pose. Settings JSON and gallery thumbnails use construction inputs only. Leaving the workbench disposes all playback state.
+
 ## Generate from a model prompt
 
 Open a builder, describe the change under [**Model prompt**](model-prompt.png), then choose **Generate from prompt** or press Ctrl+Enter (⌘+Enter on macOS). For example, ask for a 63 cm wide upholstered walnut chair in the joinery viewer, or closer tree spacing in the vegetation viewer. A successful reply updates the controls together and immediately sends those values to the normal gallery worker, including for a heavy builder with **Live update** off. **View parameter changes** shows previous and new values with their units or option labels. **Undo** restores the preceding draft in one step. In manual mode, **Regenerate** renders an undone or manually edited draft.
