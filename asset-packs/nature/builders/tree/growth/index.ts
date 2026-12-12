@@ -8,3 +8,11 @@ export { treeLevels } from "./build";
 export type { GrowthLevel } from "./build";
 export { prepareTree, buildTree } from "./stock";
 export type { GrowthStock } from "./stock";
+export {
+  woodlandVersion,
+  woodlandShapes,
+  woodlandLevels,
+  prepareWoodland,
+  bindWoodland,
+  treeCovered,
+} from "./forest";

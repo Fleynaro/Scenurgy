@@ -25,8 +25,8 @@ const limits = [
   [38000, 6 * 1024 * 1024],
   [14500, 2 * 1024 * 1024],
   [4200, 640 * 1024],
-  [330, 48 * 1024],
-  [88, 12 * 1024],
+  [460, 64 * 1024],
+  [152, 20 * 1024],
 ] as const;
 
 /** @param p - Admitted recipe. @returns All logical parts and per-level

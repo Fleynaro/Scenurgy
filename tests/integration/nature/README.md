@@ -40,3 +40,10 @@ returning after publication rebuilds independent coverage.
 [Tree grammar](tree-grammar.test.ts) checks round-trips, hybrids, explicit zeros and rejected pins for the new tree stock.
 
 [Growth stock](tree-growth.test.ts) reads five geometry levels back through the SDK, including bare/flowering hybrids, omitted parts and texture coverage.
+
+The [tree grammar](tree-grammar.test.ts) exercises the full parent matrix,
+[growth builds](tree-growth.test.ts) inspect real tier and coverage changes,
+and [woodland transfers](tree-woodland.test.ts) drive two 25-cell residency
+allowances, atlas ownership, corruption rejection and cold version pins.
+The CPU flight fixture explicitly models raw-texture upload completion on
+NullEngine only for the woodland edition. It does not verify a GPU draw.

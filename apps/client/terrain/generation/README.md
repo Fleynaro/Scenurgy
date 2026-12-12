@@ -183,3 +183,9 @@ holds an actual survey ahead of restored Site geometry and both a compact tree
 stock request and a later landscape demand. The 25 displayed tiles remain
 complete; the successful shift preserves 20 and admits five new tiles on the
 same worker. This is measured dispatch/resource evidence, not phone or GPU timing.
+
+[Woodland work](woodland-work.ts) answers the opt-in branching profile
+through the same canopy queue. Each family receives one shared atlas and
+only requested tiers, with separate transport caps and a checked host
+slot schedule. The [version and budgets](../../../../asset-packs/nature/builders/tree/growth/README.md#shared-woodland)
+are independent of ordinary v3/v4 terrain packets.

@@ -10,6 +10,8 @@ interface StockDemand extends Omit<LandscapeWork, "kind" | "cell"> {
 }
 export interface CanopyWork extends StockDemand {
   readonly kind: "terrain.canopy";
+  /** Explicit presentation revision. Absent is the historical opaque stock. */
+  readonly profile?: "nature:woodland-atlas/v1";
   readonly species: TreeSpecies;
 }
 export interface CoverWork extends StockDemand {
@@ -38,6 +40,7 @@ export function isCanopyWork(value: unknown): value is CanopyWork {
   return (
     record(value) &&
     value.kind === "terrain.canopy" &&
+    (value.profile === undefined || value.profile === "nature:woodland-atlas/v1") &&
     (value.species === "spruce" || value.species === "oak" || value.species === "palm") &&
     valid(value)
   );
@@ -49,6 +52,7 @@ export function isCoverWork(value: unknown): value is CoverWork {
   return (
     record(value) &&
     value.kind === "terrain.ground-stock" &&
+    value.profile === undefined &&
     (value.form === "tuft" ||
       value.form === "sedge" ||
       value.form === "heath" ||

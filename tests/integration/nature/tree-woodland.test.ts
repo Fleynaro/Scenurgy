@@ -1,0 +1,121 @@
+import { it, expect } from "vitest";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Material } from "@babylonjs/core/Materials/material";
+import { treeSpecies } from "@scenurgy/nature-pack/landscape";
+import {
+  buildTree,
+  prepareWoodland,
+  treeCovered,
+  woodlandLevels,
+  woodlandVersion,
+} from "@scenurgy/nature-pack/trees";
+import { landscapeFixture } from "./landscape-fixture";
+import { range, settle } from "./flight-fixture";
+import {
+  fullCanopyTriangles,
+  compactCanopyTriangles,
+} from "../../../apps/client/terrain/rendering/canopy-plan";
+import { decodeCanopy, runCanopyWork } from "../../../apps/client/terrain/generation/stock-work";
+import { woodlandBudget } from "../../../apps/client/terrain/generation/woodland-work";
+import type { CanopyQuality } from "../../../apps/client/terrain/rendering/flight-grove";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
+
+it("reserves a single shared battery per admitted family, validates independent ranges, transfers and masks", async () => {
+  const env = await landscapeFixture(76205);
+  try {
+    for (const species of treeSpecies) {
+      const recipe = await prepareWoodland(species, env.source.catalog);
+      for (const finest of [0, 1, 2] as const) {
+        const { input: legacy } = await env.job(species, finest);
+        const input = {
+          ...legacy,
+          profile: woodlandVersion,
+          recipe: env.land.woodlandRecipe,
+          stock: recipe.digest,
+        } as const;
+        const packet = await runCanopyWork(input, env.telemetry, env.signal);
+        const measured = packet.transfer.reduce((s, b) => s + b.byteLength, 0);
+        const value = structuredClone(packet.output, { transfer: packet.transfer });
+        expect(packet.transfer.every((b) => b.byteLength === 0)).toBe(true);
+        const result = decodeCanopy(value, input, recipe);
+        if (!("atlas" in result)) throw Error("Missing atlas");
+        expect(result.bytes).toBe(measured);
+        expect(result.bytes).toBeLessThanOrEqual(woodlandBudget(finest));
+        expect(result.batches).toHaveLength(3 - finest);
+        for (const { g, level } of result.batches) {
+          const direct = buildTree(recipe, woodlandLevels[level]);
+          expect(g.surfaces).toEqual(direct.g.surfaces);
+        }
+        expect(treeCovered(result.atlas, 0.2, 0.2)).toBe(true);
+        expect(treeCovered(result.atlas, 0.51, 0.51)).toBe(false);
+        expect(() => decodeCanopy(value, legacy, recipe)).toThrow();
+        expect(() =>
+          decodeCanopy({ ...value, atlas: new Uint8Array(256 * 256 * 4) }, input, recipe),
+        ).toThrow();
+        const bad = value.batches[0]?.[3];
+        if (!bad) throw Error("Missing indices");
+        bad[0] = 65535;
+        expect(() => decodeCanopy(value, input, recipe)).toThrow();
+      }
+    }
+  } finally {
+    await env.close();
+  }
+}, 20000);
+
+const visit = (quality: CanopyQuality, saved?: GroundViewpoint, branching = true, cover = false) =>
+  range(quality, saved, undefined, cover, undefined, undefined, undefined, branching);
+it("installs a real 25-tile forest, retains its independently pinned visual edition and changes quality on recovery", async () => {
+  const first = await visit("full");
+  let saved: GroundViewpoint | undefined;
+  try {
+    expect(await settle(first.flight)).toBe("streaming");
+    const draws = first.active();
+    expect(first.dataset["treeProfile"]).toBe("branching");
+    expect(draws.length).toBeGreaterThan(0);
+    expect(draws.length).toBeLessThanOrEqual(9);
+    const triangles = draws.reduce(
+      (n, m) => n + (m.thinInstanceCount * m.getTotalIndices()) / 3,
+      0,
+    );
+    expect(triangles).toBeLessThanOrEqual(fullCanopyTriangles);
+    expect(triangles).toBe(Number(first.dataset["canopyTriangles"]));
+    for (const mesh of draws) {
+      const m = mesh.material;
+      if (!(m instanceof PBRMaterial)) throw Error("Missing tree material");
+      expect(m.transparencyMode).toBe(Material.MATERIAL_ALPHATEST);
+      expect(m.albedoTexture?.getSize().width).toBe(256);
+      expect(mesh.isVerticesDataPresent("uv")).toBe(true);
+    }
+    expect(first.dataset["flightRecipe"]).toBe(first.landscape.woodlandRecipe);
+  } finally {
+    saved = await first.close();
+  }
+  if (!saved) throw Error("No woodland witness");
+  const cold = await visit("compact", saved, false);
+  try {
+    expect(await settle(cold.flight)).toBe("streaming");
+    expect(cold.dataset["treeProfile"]).toBe("branching");
+    expect(cold.active().length).toBeLessThanOrEqual(3);
+    expect(Number(cold.dataset["canopyTriangles"])).toBeLessThanOrEqual(compactCanopyTriangles);
+    expect(cold.dataset["flightRecipe"]).toBe(saved.witness);
+  } finally {
+    await cold.close();
+  }
+}, 40000);
+
+it("never upgrades a v3 saved witness when the fresh presentation flag is on", async () => {
+  const old = await visit("compact", undefined, false);
+  expect(await settle(old.flight)).toBe("streaming");
+  const saved = await old.close();
+  if (!saved) throw Error("Missing saved witness");
+  const restored = await visit("full", saved, true);
+  try {
+    expect(await settle(restored.flight)).toBe("streaming");
+    expect(restored.dataset["flightRecipe"]).toBe(restored.landscape.canopyRecipe);
+    expect(restored.dataset["treeProfile"]).toBeUndefined();
+    expect(restored.active().every((m) => !m.isVerticesDataPresent("uv"))).toBe(true);
+  } finally {
+    await restored.close();
+  }
+}, 40000);

@@ -37,7 +37,7 @@ export function sprays(
   const rnd = (k: number) => noise(p.seed, 900 + b.index * 8 + bud, k);
   const rgb = pigment(p, b, bud),
     blade = Math.max(p.needle, p.pinnate);
-  const count = Math.max(1, Math.round(([9, 5, 3, 2, 1][level] ?? 1) * p.leafDensity));
+  const count = Math.max(1, Math.round(([9, 5, 3, 4, 3][level] ?? 1) * p.leafDensity));
   const envelope = Math.min(p.radius, (1 - p.crownBase) * p.height * 1.3 + 0.28 * p.radius);
   const length = p.cluster * (0.23 * envelope + 0.105 * b.length) * (0.85 + 0.15 * p.leafDensity);
   const terminal = axis(1);
@@ -79,10 +79,33 @@ export function sprays(
       width = width * (1 - blade) + blade * reach * fan * (1.04 + 0.32 * p.needle + 0.11 * level);
     }
     if (level >= 3 && !bud) {
-      const amount = (level === 4 ? 1 : 0.79) * (1 - 0.71 * blade);
-      start = mix(start, axis(0.34), amount);
-      end = add(mix(end, terminal, amount), up, length * amount * (0.87 - 1.34 * p.pendant));
-      width += amount * length * 0.42;
+      // At a distance preserve projected *area*, not just the primary
+      // branch. Broader irregular silhouettes replace the missing lateral
+      // fans. The tree never has to rotate to face a particular observer.
+      const reach = length * (0.76 + 0.59 * r);
+      const veil = p.pendant * (0.9 + r);
+      const anchor = axis(0.22 + 0.43 * f);
+      const spread = radial(az + 0.94 * i);
+      const crown = add(
+        add(terminal, spread, reach * (1.01 - 0.64 * p.pendant)),
+        up,
+        reach * (1.14 - 0.78 * f - 1.59 * veil),
+      );
+      const lower = add(
+        add(terminal, radial(b.angle + (f - 0.5) * 3), 0.24 * b.length),
+        up,
+        -reach * (0.19 + 0.92 * r),
+      );
+      const spreadTip = add(axis(0), radial(b.angle + (f - 0.5) * 5.4), b.length * 1.15);
+      const curtain = level === 4 ? ([spreadTip[0], lower[1], spreadTip[2]] as const) : lower;
+      // Keep the bases of remote needle skirts touching the leader, and
+      // make the retained whorl represent the selected-out sectors.
+      const collar = add(axis(0.02), up, reach * (0.55 + 0.73 * r));
+      start = mix(mix(anchor, collar, p.needle), start, p.pinnate);
+      end = mix(mix(crown, curtain, p.needle), end, p.pinnate);
+      width =
+        (1 - p.pinnate) * (1.39 + 0.39 * r + 1.07 * p.needle) * (length + 0.076 * b.length) +
+        p.pinnate * width;
     }
     const tip: Vec3 = [end[0], Math.max(end[1], p.height * (0.018 + 0.104 * p.pendant)), end[2]];
     const along = unit(add(tip, start, -1));
@@ -94,10 +117,21 @@ export function sprays(
       width * Math.sin(roll),
     );
     const tint = (0.83 + 0.26 * b.tier) * (1 + p.variegation * (0.99 * rnd(4 * i + 4) - 0.48));
+    // Do not let one very wide diagonal substitute leaf plane bury the
+    // whole lower stem or cut through soil at low detail.
+    const verticalLimit = Math.max(
+      0.01,
+      Math.min(start[1], tip[1]) - p.height * (0.018 + 0.091 * p.pendant),
+    );
+    const delta: Vec3 = [
+      side[0],
+      Math.sign(side[1]) * Math.min(verticalLimit, Math.abs(side[1])),
+      side[2],
+    ];
     mesh.card(
       start,
       tip,
-      side,
+      delta,
       [tint * rgb[0], tint * rgb[1], tint * rgb[2]],
       1 + Math.floor(rnd(83 + i) * 3),
     );

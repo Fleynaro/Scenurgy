@@ -284,6 +284,8 @@ export async function openTerrainWindow(
       // historical camera still binds its own v2 geometry, irrespective of
       // screen width. Both new allowances share the same growth catalogue.
       canopy: engine.getRenderWidth() < 850 ? "compact" : "full",
+      // An older bookmark always wins over the optional launch preference.
+      branching: new URLSearchParams(window.location.search).get("trees") === "branching",
       compute,
       telemetry,
       trace,

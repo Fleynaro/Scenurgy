@@ -22,3 +22,8 @@ The [coarse evergreen](builders/tree/README.md) supplies bounded trunk and crown
 [Registration](manifest.ts) exposes lazy contributions to the [installed pack registry](../../packages/generation/planning/README.md). [Specialists](specialists/README.md) translate admitted obligations and independently check evidence. [Builders](builders/README.md) own physical outputs. [Inspection](inspection.ts) exposes declarations for a verified edition.
 
 [Signed landscapes](landscape/README.md) extend a relief source with an analytic watershed, continuous climate and an optional immutable legacy footprint. They are independent of camera position and asset residency.
+
+[Branching trees](builders/tree/growth/README.md) add 56 mixable numeric
+controls, 22 starting shapes, five mesh tiers and synthetic bark/foliage
+coverage. Use the separate tree Gallery entry for authoring, or opt into
+`?trees=branching` for a fresh expanded terrain flight.

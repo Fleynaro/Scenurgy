@@ -1,3 +1,4 @@
+import { runWoodlandWork, decodeWoodland } from "./woodland-work";
 import { validateBuiltAsset } from "@scenurgy/asset-sdk";
 import type { PreparedAsset } from "@scenurgy/asset-sdk";
 import {
@@ -93,6 +94,7 @@ async function cook(input: Demand, telemetry: Telemetry, signal: AbortSignal) {
  * tracing. @param signal - Lifetime fence. @returns The exact v3 envelope. */
 export async function runCanopyWork(input: CanopyWork, telemetry: Telemetry, signal: AbortSignal) {
   if (!isCanopyWork(input)) throw Error("Invalid canopy request");
+  if (input.profile) return runWoodlandWork(input, telemetry, signal);
   const { batches, transfer } = await cook(input, telemetry, signal);
   return {
     output: {
@@ -176,6 +178,9 @@ function decode(value: unknown, job: Demand, recipe: PreparedAsset) {
  * @param recipe - Local stock. @returns Checked, owner-specific tree levels. */
 export function decodeCanopy(value: unknown, job: CanopyWork, recipe: PreparedAsset) {
   if (!isCanopyWork(job)) throw Error("Invalid canopy owner");
+  if (job.profile) return decodeWoodland(value, job, recipe);
+  if (record(value) && (value.profile !== undefined || value.atlas !== undefined))
+    throw Error("Unexpected woodland stock");
   return { species: job.species, ...decode(value, job, recipe) };
 }
 /** @param value - Worker result. @param job - Captured ground request.

@@ -65,9 +65,50 @@ alpha test and CPU thumbnail both reject coverage below 0.34; preexisting
 alpha textures still blend. The SDK marks spray media as **approximate**
 transmissive groups; the mean coefficient is not leaf-level ray evidence.
 Do not interpret a plain triangle hit on a transparent gap as recognized
-foliage. At this checkpoint the new stock is not selected for pinned flight
-Worlds; automatic forest profile activation and optical gap readback remain
-separate work.
+foliage. The flight inspector also tests the bilinear base chart. A gap
+rejects this candidate, not a promise to find a second hit farther down the
+ray or mimic anisotropic or mip filtering exactly.
+
+## Shared woodland
+
+Start a fresh terrain view with `?trees=branching` (or append
+`&trees=branching` to the existing launch address) and expand flight.
+This opts into [versioned woodland](forest.ts). Plain visits remain unchanged;
+v2, v3 and v4 camera pins always win over a new URL option, and v5 visits
+restore the projection even without that flag. The separate v5 camera
+digest binds the former terrain edition plus this stock policy and numeric
+parameter sets. It does not mint new roots, species, contacts or terrain.
+The ordinary two-tile survey is not the 25-tile flight window.
+
+The climate contract still supplies three family keys. This adapter
+selects constrained numerical growth inputs **only at the stock boundary**,
+not a species-based construction path. Each accepted location contributes
+one 16-float transform plus four tint floats (80 bytes), not a vertex copy.
+The window uses inspection levels 1, 3 and 4. Its per-cell triangle
+allowances remain 52,544 / 10,752 / 7,680. A crowded cell steps down; even
+48 copies of the most expensive distant tier cost 7,296 triangles. The
+compact profile uses the coarsest tier only. There are at most nine mesh
+groups in full quality, three in compact; shadow passes are extra.
+
+[Worker](../../../../../apps/client/terrain/generation/woodland-work.ts)
+payloads measured from transferred array byte lengths, including one 256²
+atlas for the entire battery, not JS heap or graphics-driver allocations:
+
+| Family | Level 1 / 3 / 4 triangles | Full bytes |
+| --- | --- | ---: |
+| Oak | 1,656 / 194 / 120 | 405,052 |
+| Spruce | 2,136 / 338 / 152 | 449,692 |
+| Palm | 1,074 / 254 / 144 | 350,368 |
+
+One 256 KiB base texture per admitted family is shared across levels and
+two alternating instance banks. Its complete mip chain costs about 341 KiB.
+The banks have separate geometry: Babylon stores instance attributes on
+geometry, so reusing one would mutate the still-visible bank during staging.
+Off-worker readback checks independent slot boundaries, indices, plant
+envelopes, atlas classes, backings and transport bytes before publishing.
+These are bounded transfer and geometry measurements, not a mobile FPS
+claim. Authoring larger climate stock requires new clearance and budget
+evidence, not silently swapping in an open-grown Gallery specimen.
 
 ## Local verification
 
@@ -75,7 +116,7 @@ Run `npm exec -- vitest run tests/integration/nature/tree-growth.test.ts tests/i
 The [growth matrix](../../../../../tests/integration/nature/tree-growth.test.ts)
 inspects all 22 presets × 5 real requests plus extreme and unseen combinations,
 SDK readback, slot partitions, negative coverage, budgets and cold rebuild.
-The first open-grown oak has 8,620 / 3,332 / 1,036 / 210 / 88 triangles in
+The first open-grown oak has 8,620 / 3,332 / 1,036 / 290 / 152 triangles in
 one draw per level. Launch the asset browser with `npm run dev` and open
 `/models.html?model=nature%2Fbranching-tree`. Use daylight, no grid, seed
 41017 and the first preset; compare perspective and four orthographic sides.
@@ -83,5 +124,5 @@ The local 720² Chromium/SwiftShader review used that actual Gallery viewer
 and its ready-frame output. It included the five oak tiers and ten near
 specimens, using the supplied oak/baobab photographs and crown/species
 sheets as direction, never source textures. Fine roots and twigs necessarily
-disappear at distance; levels 3 and 4 currently lose substantial crown
-coverage when magnified. These are not handset timing measurements.
+disappear at distance; levels 3 and 4 coalesce leaf fans and
+are not designed for close inspection. These are not handset timing measurements.

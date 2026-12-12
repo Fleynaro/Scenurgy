@@ -8,7 +8,7 @@ import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { Scene } from "@babylonjs/core/scene";
 import { isSurfaceCell, surfaceCellMetres, surfaceGridVersion } from "@scenurgy/contracts";
-import type { LocalId, SurfaceCell, Vec3 } from "@scenurgy/contracts";
+import type { LocalId, SurfaceCell, Vec2, Vec3 } from "@scenurgy/contracts";
 import { buildCoarseTreePrototype, vegetationVersion } from "@scenurgy/nature-pack";
 import type {
   VegetationCandidate,
@@ -53,11 +53,13 @@ export interface TreeTileLease {
   /** @param mesh - Native pick candidate. @returns Whether this lease owns its prototype. */
   owns(mesh: AbstractMesh): boolean;
   /** @param mesh - Picked prototype. @param face - Mesh-local triangle. @param index - Actual thin-instance index.
+   * @param uv - Optional texture sample for cutout sprays.
    * @returns Visual feature identity, surface and rebased placement from the checked projection. */
   inspect(
     mesh: AbstractMesh,
     face: number,
     index: number,
+    uv?: Vec2,
   ):
     | {
         key: string;

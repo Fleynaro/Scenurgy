@@ -35,7 +35,7 @@ it("measures every preset at every tier, binding every real triangle to exactly 
         (g.mapping.kind === "uv0" ? g.mapping.uv.byteLength : 0);
       expect(bytes).toBe(report.bytes);
     }
-    expect(last).toBeLessThanOrEqual(88);
+    expect(last).toBeLessThanOrEqual(152);
   }
 }, 20000);
 

@@ -1,3 +1,6 @@
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { treeCovered, treeCutoff } from "@scenurgy/nature-pack/trees";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -30,6 +33,7 @@ function bind(mesh: Mesh, level: Level, material: PBRMaterial) {
   v.positions = g.positions;
   v.normals = g.normals;
   v.colors = g.colors;
+  if (g.mapping.kind === "uv0") v.uvs = g.mapping.uv;
   v.indices = g.indices;
   // Do not share a Babylon Geometry between independent instance banks:
   // thinInstanceSetBuffer also installs the four world vertex attributes
@@ -96,8 +100,10 @@ export function stockPool<
     back: Bank = new Map();
   let live = new Map<AbstractMesh, Draw>(),
     waiting: Map<AbstractMesh, Draw> | undefined;
-  let material: PBRMaterial | undefined,
-    disposed = false;
+  // Plain profiles retain their one shared material. Textured profiles
+  // own one atlas per stock, shared by both banks and every LOD.
+  const finishes = new Map<string, PBRMaterial>();
+  let disposed = false;
   let current: SurfaceCell = zero,
     display: SurfaceCell = zero,
     prepared: SurfaceCell = zero;
@@ -152,7 +158,7 @@ export function stockPool<
       return undefined;
     },
     owns,
-    inspect(mesh: AbstractMesh, face: number, index: number) {
+    inspect(mesh: AbstractMesh, face: number, index: number, uv?: Vec2) {
       if (!owns(mesh) || !Number.isInteger(index)) return;
       const group = live.get(mesh),
         entry = group?.sites[index];
@@ -160,6 +166,12 @@ export function stockPool<
       const surface = surfaceAtFace(group.level.g.surfaces, face);
       const slot = surface && group.stock.parts.get(surface.slot);
       if (!slot) return;
+      if (
+        "atlas" in group.stock &&
+        slot.optical.kind === "transmissive" &&
+        (!uv || !treeCovered(group.stock.atlas, uv[0], uv[1]))
+      )
+        return;
       return {
         ...profile.identify(entry, display),
         part: slot.part,
@@ -176,7 +188,8 @@ export function stockPool<
         for (const mesh of bank.values()) mesh.dispose();
         bank.clear();
       }
-      material?.dispose();
+      for (const finish of finishes.values()) finish.dispose(false, true);
+      finishes.clear();
       instances = triangles = 0;
     },
   };
@@ -233,6 +246,9 @@ export function stockPool<
       )
         throw Error("Invalid stock installation");
       const created: Mesh[] = [];
+      const atlas = "atlas" in stock ? stock.atlas : undefined;
+      const finishKey = atlas ? profile.family(stock) : "";
+      let material = finishes.get(finishKey);
       try {
         await paint(signal);
         signal.throwIfAborted();
@@ -243,7 +259,27 @@ export function stockPool<
           material.metallic = 0;
           material.roughness = 0.91;
           new WindowHorizon(material, () => landscapeFootprint);
-          profile.finish(material);
+          if (atlas) {
+            const albedo = RawTexture.CreateRGBATexture(
+              atlas.pixels,
+              atlas.side,
+              atlas.side,
+              scene,
+              true,
+              false,
+              Texture.TRILINEAR_SAMPLINGMODE,
+            );
+            material.albedoTexture = albedo;
+            albedo.gammaSpace = true;
+            albedo.hasAlpha = true;
+            albedo.wrapU = Texture.WRAP_ADDRESSMODE;
+            albedo.wrapV = Texture.CLAMP_ADDRESSMODE;
+            material.useAlphaFromAlbedoTexture = true;
+            material.transparencyMode = Material.MATERIAL_ALPHATEST;
+            material.alphaCutOff = treeCutoff;
+            material.backFaceCulling = false;
+            material.twoSidedLighting = true;
+          } else profile.finish(material);
         }
         for (const level of stock.batches)
           for (const bank of [front, back]) {
@@ -262,9 +298,11 @@ export function stockPool<
           await paint(signal);
           signal.throwIfAborted();
         }
+        finishes.set(finishKey, material);
         stocks.set(profile.family(stock), stock);
       } catch (error) {
         for (const mesh of created) mesh.dispose();
+        if (!finishes.has(finishKey)) material?.dispose(false, true);
         for (const bank of [front, back]) for (const level of stock.batches) bank.delete(level);
         throw error;
       }

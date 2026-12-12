@@ -256,3 +256,9 @@ actual pick was boulder-0 on 0,−2 / 120, bank face 392. This is one sun
 and two angles, not unrestricted exposure control. Distant steep faces
 in that second view still show fluting where the bank transitions and
 the sparse stones remain unshadowed.
+
+A fresh flight can select [branching woodland](../../../../asset-packs/nature/builders/tree/growth/README.md#shared-woodland)
+using `?trees=branching`. [The stock pool](stock-pool.ts) owns one
+depth-writing, alpha-tested PBR atlas per family across both banks and all
+tiers. [Inspection](inspection.ts) rejects transparent holes using actual
+hit UVs. Saved camera editions take precedence over launch preferences.

@@ -32,6 +32,17 @@ import type { CanopyQuality } from "../../../apps/client/terrain/rendering/fligh
 
 import type { FlightEye, FlightRange } from "../../../apps/client/rendering/flight";
 
+/** NullEngine stores raw bytes but has no GPU upload completion event.
+ * Simulate that event ONLY for CPU lease/ownership checks. Shader and
+ * coverage acceptance still require the independent real WebGL fixture. */
+class FlightNullEngine extends NullEngine {
+  override createRawTexture(...args: Parameters<NullEngine["createRawTexture"]>) {
+    const raw = super.createRawTexture(...args);
+    raw.isReady = true;
+    return raw;
+  }
+}
+
 export const start: FlightEye = { position: [224, 30, -32], yaw: 0, pitch: -0.34 };
 /** @param flight - One live projection. @returns Quiescent state after an
  * actual staged handoff or refusal. Yield for real hash and worker promises. */
@@ -48,6 +59,7 @@ export async function settle(flight: FlightRange) {
  * May inject a receipt-local fault even after the consumer aborts the request.
  * @param compute - Optionally send the actual production flight work through a shared pool.
  * @param archived - Independently admitted or cold recovered World; defaults to the standard fixture.
+ * @param branching - Request the new opt-in branch/atlas profile on a fresh visit.
  * @returns An admitted flight through the real worker functions, transfer
  * list, host decoder, residency and Babylon. Only transport timing is local. */
 export async function range(
@@ -58,13 +70,19 @@ export async function range(
   receive?: (cell: SurfaceCell, signal: AbortSignal) => Promise<string | undefined>,
   compute?: TerrainFlightCompute,
   archived?: WorldJournal,
+  branching = false,
 ) {
   const journal = archived ?? (await createTerrainRegion(parseWorldSeed(41017))).journal;
   const source = await readTerrainRegion(journal),
     landscape = await prepareFlightLandscape(source);
   const telemetry = new Telemetry("test.grove", false),
     span = telemetry.start("test.canopy");
-  const engine = new NullEngine();
+  const engine =
+    branching ||
+    saved?.witness === landscape.woodlandRecipe ||
+    saved?.witness === landscape.woodlandCoverRecipe
+      ? new FlightNullEngine()
+      : new NullEngine();
   engine.getCaps().instancedArrays = true;
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
@@ -86,6 +104,7 @@ export async function range(
     trace: telemetry.inject(span),
     ...(saved && { saved }),
     ...(canopy && { canopy }),
+    branching,
     cover,
     ground: new PBRMaterial("soil", scene),
     water: new PBRMaterial("pool", scene),

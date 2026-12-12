@@ -1,3 +1,5 @@
+import { prepareWoodland, woodlandVersion } from "@scenurgy/nature-pack/trees";
+import { woodlandBudget } from "../generation/woodland-work";
 import { prepareCanopy } from "@scenurgy/nature-pack/landscape";
 import type { TreeSpecies } from "@scenurgy/nature-pack/landscape";
 import type { TraceCarrier, OperationObservation } from "@scenurgy/telemetry";
@@ -22,20 +24,22 @@ export interface StockHost extends Pick<LandscapeResources, "scene" | "paint"> {
 
 /** @param host - Parent authority and existing shared compute port.
  * @param quality - Local presentation allowance, not procedural identity.
+ * @param branching - Independently pinned atlas profile.
  * @returns A per-flight stock pool. Single-flight tile loading serialises
  * stock acquisition. Bounds do not increase with world extent or trip time. */
-export function flightGrove(host: StockHost, quality: CanopyQuality) {
+export function flightGrove(host: StockHost, quality: CanopyQuality, branching = false) {
   const finest = quality === "compact" ? 2 : 0;
   const pool = canopyPool(host.scene, finest);
   const { seed, pin, catalog } = host.source;
-  const recipe = host.landscape.canopyRecipe;
+  const recipe = branching ? host.landscape.woodlandRecipe : host.landscape.canopyRecipe;
   const load = async (species: TreeSpecies, signal: AbortSignal) => {
     if (pool.has(species)) return;
     signal.throwIfAborted();
-    const prepared = await prepareCanopy(species, catalog);
+    const prepared = await (branching ? prepareWoodland : prepareCanopy)(species, catalog);
     signal.throwIfAborted();
     const input: CanopyWork = {
       kind: "terrain.canopy",
+      ...(branching && { profile: woodlandVersion }),
       version: 1,
       seed,
       pin,
@@ -51,7 +55,7 @@ export function flightGrove(host: StockHost, quality: CanopyQuality) {
       priority: 10,
       input,
       signal,
-      reserveBytes: stockBudget(finest),
+      reserveBytes: branching ? woodlandBudget(finest) : stockBudget(finest),
       decode: (value) => decodeCanopy(value, input, prepared),
       observe: () => host.observe("terrain.flight.stock.dispatch"),
     });
