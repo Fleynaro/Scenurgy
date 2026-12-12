@@ -111,3 +111,5 @@ Run `npm run test:builder -- --provider commercial` for the [commercial storefro
 Run `npm run motion:storyboards` to open a temporary Vite server and render every [score](../../asset-packs/animations/catalog/README.md) with the [real Babylon capture path](storyboards.mjs). The default queue is serial. Individual IDs can follow `--`. See [capture options and camera names](../../asset-packs/animations/previews/README.md). Install Playwright Chromium first.
 
 Run `npm run motion:benchmark` to sample [CPU costs](motion-benchmark.mjs) for compilation, independent seeks and visible batches against the current palette. This command writes no fixtures.
+
+Append `-- --sweep` to `npm run motion:benchmark` for an additional deterministic continuity and stance pass at 60 Hz. See [scope and measured timings](../../asset-packs/animations/README.md#playback-cost-and-reproducibility).
