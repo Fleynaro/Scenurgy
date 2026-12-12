@@ -33,7 +33,12 @@ import { issuedSpringField } from "../../compute/site/spring-source";
 import { fingerprint } from "./display-hash";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { enableNativePhysics } from "../../physics/native-scene";
-import { flightCentre, flightWindow, guardFlight } from "../../terrain/generation/flight-window";
+import {
+  flightCentre,
+  flightWindow,
+  guardFlight,
+  isFlightCentre,
+} from "../../terrain/generation/flight-window";
 import type { SiteGround } from "./native-ground";
 import { stableRoadLead, walkWindow, type ResidentWindow } from "./walk-window";
 import type { FlightEye, FlightRange } from "../flight";
@@ -222,6 +227,35 @@ async function prepare(
   }
 }
 
+/** @param value - Optional observer preference, not a region grant.
+ * @param witness - Digest of the restored edition, seed, request and retained survey.
+ * @param width - Block pitch in metres. @param half - Survey centre offset in metres.
+ * @returns The original bookmark only if a complete window can contain this exact eye. */
+export function siteFlightBookmark(
+  value: GroundViewpoint | undefined,
+  witness: string,
+  width: number,
+  half: number,
+): GroundViewpoint | undefined {
+  if (!value?.focus || value.frame !== frame || value.witness !== witness) return;
+  const {
+    focus,
+    yaw,
+    pitch,
+    centre: [x, y, z],
+  } = value;
+  if (
+    !isFlightCentre(focus) ||
+    ![x, y, z, yaw, pitch].every(Number.isFinite) ||
+    Math.abs(y) > 100000 ||
+    Math.abs(yaw) > Math.PI ||
+    Math.abs(pitch) > Math.PI / 2
+  )
+    return;
+  const check = guardFlight(focus, [x, z], width, half);
+  return x === check[0] && z === check[1] ? value : undefined;
+}
+
 /** @param host - Open World and original retained rendering.
  * @returns A manual signed flight continuation with a recipe-bound camera bookmark.
  * No worker, second physics scene or excess vegetation is requested until explicit G. */
@@ -256,25 +290,7 @@ export async function openFrontier(host: DisplayHost) {
     ((x + half) * surfaceCellMetres) / width,
     ((z + half) * surfaceCellMetres) / width,
   ];
-  const validated = (value?: GroundViewpoint) => {
-    if (!value?.focus || value.frame !== frame || value.witness !== witness) return;
-    const {
-      focus,
-      yaw,
-      pitch,
-      centre: [x, y, z],
-    } = value;
-    if (
-      ![focus.x, focus.z].every((v) => Number.isInteger(v) && Math.abs(v) <= 2 ** 31 - 4) ||
-      ![x, y, z, yaw, pitch].every(Number.isFinite) ||
-      Math.abs(y) > 100000 ||
-      Math.abs(yaw) > Math.PI ||
-      Math.abs(pitch) > Math.PI / 2
-    )
-      return;
-    const check = guardFlight(focus, [x, z], width, half);
-    return x === check[0] && z === check[1] ? value : undefined;
-  };
+  const validated = (value?: GroundViewpoint) => siteFlightBookmark(value, witness, width, half);
   let saved = validated(host.saved);
   let origin: Cell | undefined;
   // The low station owns one quad towards +X/+Z, so its centre is half a

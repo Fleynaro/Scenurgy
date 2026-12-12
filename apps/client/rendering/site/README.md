@@ -139,6 +139,12 @@ World revision. The [player replay](../../../../tests/browser/site-frontier.spec
 checks the original and signed indexed streams, native counts, camera, World identity,
 worker shutdown and refusal independently of the pack's numeric fixtures.
 
+A [signed bookmark](../../../../tests/integration/assets/site-edge-bookmark.test.ts)
+must fit the same two complete rings as a live request. The half-open block domain
+admits centres −2,147,483,645 through +2,147,483,644 on either axis. Revisits project
+the already authorized survey into fresh page geometry; they do not extend the
+World journal or grant a new district.
+
 ### Bank contacts at a signed spring
 
 Havok may report a nonincident triangle at a shared dry corner when two

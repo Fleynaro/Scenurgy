@@ -19,6 +19,13 @@ export const flightCellCount = width * width;
 /** Worker/host payload ceiling, including a tile's attributed vegetation and water. */
 export const flightCellBytes = 512 * 1024;
 
+/** @param centre - Proposed signed display focus.
+ * @returns Whether both complete rings fit the half-open flight domain.
+ * Its lowest legal centre is one farther from zero than its highest. */
+export function isFlightCentre(centre: SurfaceCell): boolean {
+  return [centre.x, centre.z].every((n) => Number.isInteger(n) && n >= minCentre && n <= maxCentre);
+}
+
 /**
  * @param eye - Current or proposed X/Z position in *logical* frame metres.
  * @param travel - Horizontal motion (including reverse and strafing); supply gaze when idle.
@@ -346,7 +353,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
       closed ||
       !surface.current() ||
       same(parked?.display.centre, target) ||
-      ![target.x, target.z].every((n) => Number.isInteger(n) && n >= minCentre && n <= maxCentre) ||
+      !isFlightCentre(target) ||
       Math.max(Math.abs(target.x - active.centre.x), Math.abs(target.z - active.centre.z)) !== 1
     )
       return;
