@@ -175,3 +175,40 @@ it("removes unused lifting structures and mixes elevator and rudder on the incli
     before.points.get("righttail.ruddervator"),
   );
 });
+
+it("moves the boom socket onto a forward spar when wing and tail seats coincide", () => {
+  // Both planes have a common leading station, flat mean lines and no
+  // taper. A 37% socket on a 40 cm wing exactly meets a 40% socket on
+  // a 37 cm stabiliser, giving a nominal boom length of zero.
+  const a = plan({
+    length: 1,
+    width: 0.12,
+    height: 0.1,
+    span: 1.5,
+    tailType: "twinBoom",
+    wingStation: 50,
+    tailStation: 50,
+    wingHeight: 0,
+    tailHeight: 0,
+    wingIncidence: 0,
+    wingTwist: 0,
+    wingCamber: 0,
+    sweep: 0,
+    tailSweep: 0,
+    dihedral: 0,
+    tailDihedral: 0,
+    rootChord: 40,
+    tipChord: 100,
+    tailChord: 37,
+    tailTaper: 100,
+  });
+  for (const level of [0, 1, 2]) {
+    const mesh = inspect(a, level);
+    for (const id of ["lefttail.boom", "righttail.boom"]) {
+      const depth = mesh.points.get(id)?.map((v) => Number(v[2]));
+      if (!depth) throw Error("Missing boom");
+      expect(Math.max(...depth)).toBeCloseTo(-0.4 * 0.2, 6);
+      expect(Math.min(...depth)).toBeCloseTo(-0.37 * 0.4, 6);
+    }
+  }
+});

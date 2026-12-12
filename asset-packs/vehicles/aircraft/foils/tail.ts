@@ -11,7 +11,7 @@ import { rad, wingPoint } from "./profile";
  * @param taper - Tip-to-root ratio.
  * @param slope - Chord incidence as an aft drop per projected metre.
  * @param normal - Section orientation in the transverse plane.
- * @param dorsal - Root filet of a vertical fin.
+ * @param dorsal - Root fillet of a vertical fin.
  * @returns A tail or canard sampler. These are symmetrical sections, so
  * signed elevator and rudder deflections do not also change cambers. */
 function plane(
@@ -30,13 +30,13 @@ function plane(
     // Fair the fin into the afterbody with a quadratic extension on its
     // lowest third. Moving the nose and extending the chord equally
     // preserves the rudder's trailing line and the tip attachment datum.
-    const filet = dorsal ? 0.22 * chord * Math.max(0, 1 - 3 * s) ** 2 : 0,
-      width = chord * (1 - s * (1 - taper)) + filet,
+    const fillet = dorsal ? 0.22 * chord * Math.max(0, 1 - 3 * s) ** 2 : 0,
+      width = chord * (1 - s * (1 - taper)) + fillet,
       thickness = (width * a.p.tailThickness) / 100;
     return {
       x: root[0] + s * dx,
       y: root[1] + s * dy,
-      z: root[2] - s * run + filet,
+      z: root[2] - s * run + fillet,
       chord: width,
       thickness,
       camber: 0,
@@ -231,7 +231,15 @@ export function tail(a: Aircraft) {
       // tailplane spar. The optional boom uses this same meeting point.
       fin(a, parent + ".fin", [mount[0], mount[1], mount[2] + p.length * p.finChord * 0.004], side);
       if (type === "twinBoom") {
-        const start = wingPoint(p, d.cy, (Math.abs(mount[0]) * 2) / p.span, 0.37);
+        // Overlapping wings and tails can put both sockets at exactly
+        // the same point. The boom would have no direction. If the
+        // stations are within 2% of a chord, use the forward wing spar
+        // at 20% instead of the normal 37% seat. This guarantees at
+        // least 15% chord separation in Z without moving the tail.
+        const station = (Math.abs(mount[0]) * 2) / p.span,
+          seat = wingPoint(p, d.cy, station, 0.37),
+          gap = Math.hypot(seat[1] - mount[1], seat[2] - mount[2]),
+          start = gap < d.wing(station).chord * 0.02 ? wingPoint(p, d.cy, station, 0.2) : seat;
         boom(a, parent + ".boom", [side * start[0], start[1], start[2]], mount);
       }
     }
