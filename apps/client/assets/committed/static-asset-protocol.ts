@@ -220,10 +220,13 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
       ...(floor === undefined ? {} : { floor }),
       ...(samples && {
         samples: samples.map((raw: unknown) => {
-          const entry = logicalFields(raw, ["part", "point"]);
+          const entry = logicalFields(raw, ["part", "point"], ["solidTop"]);
+          if (entry.solidTop !== undefined && entry.solidTop !== true)
+            throw new RangeError("Invalid static solid top sample");
           return {
             part: parseLocalId(entry.part, "/samples/part"),
             point: workerVec3(entry.point),
+            ...(entry.solidTop === true && { solidTop: true as const }),
           };
         }),
       }),
@@ -263,7 +266,11 @@ export function decodeStaticAssetReply(
   const tag = logicalFields(reply.result, ["kind"], ["recipe", "placement", "reason"]);
   if (tag.kind === "Witness") {
     const value = logicalFields(reply.result, ["kind", "recipe", "placement"]);
-    const placement = logicalFields(value.placement, ["kind", "bounds", "contacts"], ["sampled"]);
+    const placement = logicalFields(
+      value.placement,
+      ["kind", "bounds", "contacts"],
+      ["sampled", "unobservedSamples"],
+    );
     const sampled = placement.sampled;
     if (
       sampled !== undefined &&
@@ -272,6 +279,22 @@ export function decodeStaticAssetReply(
         sampled.some((v) => typeof v !== "boolean"))
     )
       throw RangeError("Invalid static surface observations");
+    const rawMissing = placement.unobservedSamples;
+    let unobservedSamples: number[] | undefined;
+    if (rawMissing !== undefined) {
+      if (
+        !Array.isArray(sampled) ||
+        !Array.isArray(rawMissing) ||
+        rawMissing.length > sampled.length
+      )
+        throw new RangeError("Invalid unobserved static sample indices");
+      unobservedSamples = rawMissing.map(logicalCount);
+      if (
+        unobservedSamples.some((index) => sampled[index] !== false) ||
+        new Set(unobservedSamples).size !== unobservedSamples.length
+      )
+        throw new RangeError("Invalid unobserved static sample indices");
+    }
     const bounds = logicalFields(placement.bounds, ["min", "max"]);
     if (
       placement.kind !== "Witness" ||
@@ -286,6 +309,7 @@ export function decodeStaticAssetReply(
         kind: "Witness",
         bounds: { min: workerVec3(bounds.min), max: workerVec3(bounds.max) },
         ...(sampled && { sampled }),
+        ...(unobservedSamples && { unobservedSamples }),
         contacts: placement.contacts.map((contact: unknown) =>
           parseLocalId(contact, "/placement/contacts"),
         ),

@@ -268,6 +268,7 @@ export async function measureFloor(
     const contacts = new Set(result.placement.contacts);
     if (
       (samples && result.placement.sampled?.length !== samples.length) ||
+      result.placement.unobservedSamples?.some((index) => samples?.[index]?.solidTop !== true) ||
       !ports.length ||
       contacts.size !== ports.length ||
       ports.some((s) => !contacts.has(s.id)) ||
@@ -289,6 +290,7 @@ export async function measureFloor(
       binding,
       measured: result.placement.bounds,
       sampled: result.placement.sampled,
+      unobservedSamples: result.placement.unobservedSamples,
     };
   };
 
@@ -336,7 +338,7 @@ export async function measureFloor(
     const sample = (key: LocalId, point: SurfaceSample) => {
       const rows = requests.get(key) ?? [];
       requests.set(key, rows);
-      return rows.push(point) - 1;
+      return rows.push({ ...point, solidTop: true }) - 1;
     };
     for (const role of roles) {
       const target = role.station;
@@ -400,7 +402,7 @@ export async function measureFloor(
       // producers once, then resume the same join with all measurements available.
       const reads = [...poses.keys()].map(probe).filter((key) => !inputs.has(key));
       if (reads.length) return { kind: "Needs", reads };
-      const observations = new Map<LocalId, readonly boolean[]>();
+      const observations = new Map<LocalId, readonly (boolean | null)[]>();
       const observed = new Map<LocalId, FloorMeasurement>(),
         bindings = new Map<LocalId, AssetBinding>();
       for (const role of roles) {
@@ -414,20 +416,32 @@ export async function measureFloor(
         // horizontal witness. A probe at the stock origin is never this witness.
         if (!withinBounds(checked.measured, retained?.has(role.role) ? roomScope : scope))
           return refuse("RejectedAssignment");
-        if (checked.sampled) observations.set(role.role, checked.sampled);
+        if (checked.sampled) {
+          const unavailable = new Set(checked.unobservedSamples);
+          observations.set(
+            role.role,
+            checked.sampled.map((v, i) => (unavailable.has(i) ? null : v)),
+          );
+        }
         observed.set(role.role, { pose, measured: checked.measured });
         bindings.set(role.role, checked.binding);
       }
-      const failed = uses.filter(
-        ({ seat, station, alternatives }) =>
-          !alternatives.some(
-            ([s, t]) => observations.get(seat)?.[s] && observations.get(station)?.[t],
-          ),
-      );
-      if (failed.length)
-        return refuse(
-          failed.every((use) => use.incomplete) ? "IncompleteContext" : "RejectedAssignment",
-        );
+      let missing = false;
+      for (const { seat, station, alternatives, incomplete } of uses) {
+        const seatPoints = observations.get(seat);
+        const topPoints = observations.get(station);
+        if (alternatives.some(([s, t]) => seatPoints?.[s] === true && topPoints?.[t] === true))
+          continue;
+        // An unknown on one side cannot rescue a pair already disproved
+        // by the other. But a potential pair must not become a proven miss.
+        if (
+          incomplete ||
+          alternatives.some(([s, t]) => seatPoints?.[s] !== false && topPoints?.[t] !== false)
+        )
+          missing = true;
+        else return refuse("RejectedAssignment");
+      }
+      if (missing) return refuse("IncompleteContext");
       return verifyFloorLayout(plan, observed)
         ? produced({ kind: "Measured", plan, observed, bindings })
         : refuse("RejectedAssignment");

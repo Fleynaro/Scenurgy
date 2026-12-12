@@ -871,6 +871,8 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 **Same-owner load-bearing point, 2026-12-12.** The [common static probe](../packages/generation/spatial/README.md) now measures the declared floor point against both the actual underside and a solid owned by its part. [Independent seat and table cases](../tests/integration/generation/furnishing-solid-support.test.ts) refuse unchanged render stock with one raised or sideways solid, restore the supported pair exactly and deny new display readiness for the original unsupported archive without rewriting it. This is static geometry, not a native load test.
 
+**Functional solid backing, 2026-12-12.** Independent [tabletop and seated pose witnesses](../asset-packs/interior/layout/README.md) require the named visible plane and the owning part's actual analytic solid, without changing ordinary visual-only probes. [The two-provider World test](../tests/integration/generation/furnishing-solid-support.test.ts) refuses raised/lowered slab stock and an old unsupported display, distinguishes unknown backing and keeps a separate supported patch eligible. This proves sampled static interfaces, not arbitrary 3D assembly or load capacity.
+
 ### P19
 
 **Equivalent units change admission and command identity**

@@ -16,6 +16,7 @@ import type { DurableId, LocalId, Vec2, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 
 import { checkPrimitivePlacement } from "./primitive-placement";
+import type { SolidTopProbe } from "./primitive-placement";
 
 /** Checked, solid horizontal support available in one planning frame. */
 export interface FloorEvidence {
@@ -34,6 +35,8 @@ export interface SurfaceSample {
   readonly part: LocalId;
   /** Probe position in the shared placement frame, in metres. */
   readonly point: Vec3;
+  /** Require accessible solid backing from below as well as an upward visible triangle. */
+  readonly solidTop?: true;
 }
 
 /** Assignment and external evidence submitted to the placement probe. */
@@ -58,6 +61,8 @@ export type PlacementEvidence =
       readonly bounds: AssetBounds;
       /** Positive and negative reference-face observations, one per requested sample. */
       readonly sampled?: readonly boolean[];
+      /** Opt-in probes whose visible surface was found but solid data was unavailable. */
+      readonly unobservedSamples?: readonly number[];
       /** Required interfaces with both emitted underside and same-part solid contact. */
       readonly contacts: readonly LocalId[];
     }
@@ -180,11 +185,20 @@ function measure(
   const workExhausted = { kind: "Unknown", reason: "BudgetExceeded" } as const;
   if (samples && samples.length > 128) return workExhausted;
   const probes = new Map<LocalId, number[]>();
-  const sampled = samples?.map(({ part, point }, index) => {
+  const solidTops = new Map<LocalId, SolidTopProbe[]>();
+  const solidBySample = new Map<number, SolidTopProbe>();
+  const sampled = samples?.map(({ part, point, solidTop }, index) => {
     if (!point.every(Number.isFinite)) throw RangeError("Invalid surface sample");
     const group = probes.get(part) ?? [];
     group.push(index);
     probes.set(part, group);
+    if (solidTop) {
+      const probe = { point, seen: false, backed: false, blocked: false };
+      const partProbes = solidTops.get(part) ?? [];
+      partProbes.push(probe);
+      solidTops.set(part, partProbes);
+      solidBySample.set(index, probe);
+    }
     return false;
   });
   const partById = new Map(parts.map((part) => [part.id, part]));
@@ -228,6 +242,7 @@ function measure(
     contactEpsilon,
     spend,
     supportPoints,
+    solidTops,
   );
   if (solidRefusal?.kind === "RejectedAssignment" || solidRefusal?.reason === "BudgetExceeded")
     return solidRefusal;
@@ -309,11 +324,21 @@ function measure(
   // Incomplete physical bounds cannot invalidate an independent visual cut,
   // but must not be reported as a successful placement either.
   if (solidRefusal) return solidRefusal;
+  // A visual miss is already known irrespective of backing. Preserve other
+  // independently measured alternatives when this one lacks the solid data.
+  const unobservedSamples: number[] = [];
+  if (sampled)
+    for (const [index, probe] of solidBySample) {
+      if (sampled[index] !== true) continue;
+      if (!probe.seen) unobservedSamples.push(index);
+      sampled[index] = probe.seen && probe.backed && !probe.blocked;
+    }
   return {
     kind: "Witness",
     bounds: { min, max },
     contacts: required.map((port) => port.id),
     ...(sampled && { sampled }),
+    ...(unobservedSamples.length > 0 && { unobservedSamples }),
   };
 }
 

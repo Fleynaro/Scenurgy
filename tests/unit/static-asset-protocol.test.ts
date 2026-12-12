@@ -9,8 +9,9 @@ import {
 const digest = "a".repeat(64);
 const trace = "9".repeat(32);
 
-/** @param bytes - Host-owned proposed geometry allocation. @returns Detached wire input with no runtime objects. */
-function request(bytes: number): ArrayBuffer {
+/** @param bytes - Host-owned proposed geometry allocation. @param samples - Raw scoped probe rows.
+ * @returns Detached wire input with no runtime objects. */
+function request(bytes: number, samples?: readonly unknown[]): ArrayBuffer {
   return new TextEncoder().encode(
     canonicalJson({
       type: "interior:Chair",
@@ -42,6 +43,7 @@ function request(bytes: number): ArrayBuffer {
       placement: {
         pose: { position: [0, 0, 0], rotation: [0, 0, 0, 1] },
         floor: { frame: "fixture:frame", height: 0, min: [-2, -2], max: [2, 2] },
+        ...(samples && { samples }),
       },
     }),
   ).buffer;
@@ -74,4 +76,51 @@ it("rejects a reply under a foreign request hash or trace before consuming evide
   expect(() =>
     decodeStaticAssetReply({ ...reply, result: { kind: "Refuted" } }, digest, trace),
   ).toThrow();
+});
+
+it("keeps ordinary boolean samples and bounds explicit unavailable solid evidence indices", () => {
+  const part = "tabletop",
+    point = [0, 0.75, 0];
+  const samples = [
+    { part, point },
+    { part, point, solidTop: true },
+  ];
+  expect(decodeStaticAssetInput(request(4096, samples)).placement.samples).toEqual(samples);
+  expect(() => decodeStaticAssetInput(request(4096, [{ part, point, solidTop: false }]))).toThrow(
+    "Invalid static solid top sample",
+  );
+  const reply = (unobservedSamples?: readonly number[]) => ({
+    kind: "asset.static.result",
+    version: 1,
+    requestHash: digest,
+    traceId: trace,
+    result: {
+      kind: "Witness",
+      recipe: {
+        provider: "interior:joineryChair",
+        packageDigest: digest,
+        catalog: digest,
+        dependencyFingerprint: digest,
+        recipeVersion: 1,
+        construction: {},
+        digest,
+      },
+      placement: {
+        kind: "Witness",
+        bounds: { min: [-1, 0, -1], max: [1, 1, 1] },
+        contacts: [],
+        sampled: [false, true],
+        ...(unobservedSamples && { unobservedSamples }),
+      },
+    },
+  });
+  const retained = { sampled: [false, true] };
+  expect(decodeStaticAssetReply(reply(), digest, trace)).toMatchObject({ placement: retained });
+  expect(decodeStaticAssetReply(reply([0]), digest, trace)).toMatchObject({
+    placement: { ...retained, unobservedSamples: [0] },
+  });
+  for (const bad of [[1], [2], [0, 0]])
+    expect(() => decodeStaticAssetReply(reply(bad), digest, trace)).toThrow(
+      "Invalid unobserved static sample indices",
+    );
 });

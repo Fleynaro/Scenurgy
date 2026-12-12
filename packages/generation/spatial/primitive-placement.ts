@@ -80,6 +80,14 @@ function primitiveExtents(geometry: PrimitiveShape, pose: LocalPose): PrimitiveE
   return { half, lowest };
 }
 
+/** Ephemeral probe for an explicitly load-bearing upward functional interface. */
+export interface SolidTopProbe {
+  /** Exact nominal use point in the authorized frame. */ readonly point: Vec3;
+  /** At least one measurable solid of this exact part was examined. */ seen: boolean;
+  /** Some owning solid reaches the plane from below. */ backed: boolean;
+  /** Some owning solid reaches immediately into the usable region above. */ blocked: boolean;
+}
+
 /** @param p - Specific support point projected to the independently measured floor.
  * @param shape - One explicit solid primitive of that same construction part.
  * @param pose - Collider-to-floor transform after the full ancestry.
@@ -105,7 +113,9 @@ function reachesPoint(p: Vec3, shape: PrimitiveShape, pose: LocalPose, epsilon: 
  * @param epsilon - Tolerance used at the visible contact boundary.
  * @param spend - Shared bounded evidence work and cancellation point.
  * @param supportPoints - Required floor points grouped by their exact construction part.
- * An absent entry does not add a support requirement to visual-only stock.
+ * @param solidTops - Opt-in functional surface probes. Same-part solids update their evidence;
+ * one unbacked alternative cannot reject other possible sample points on this object.
+ * Absent entries add no support requirements to visible-only stock.
  * @returns A physical refusal, or undefined when no unchecked primitive remains.
  * Trigger and explicit non-solid recipes do not occupy solid space. An opaque
  * mesh digest needs its own indexed-resource reader; a merely intersecting XZ
@@ -117,6 +127,7 @@ export function checkPrimitivePlacement(
   epsilon: number,
   spend: () => boolean,
   supportPoints?: ReadonlyMap<LocalId, readonly Vec3[]>,
+  solidTops?: ReadonlyMap<LocalId, readonly SolidTopProbe[]>,
 ): PrimitiveRefusal | undefined {
   const cached = new Map<LocalId, LocalPose>();
   const pending = new Map(
@@ -170,11 +181,29 @@ export function checkPrimitivePlacement(
     )
       return { kind: "RejectedAssignment", reason: "OutsideScope" };
     const probes = pending.get(collider.part);
-    if (!probes?.size) continue;
-    measured.add(collider.part);
-    for (const point of probes) {
+    if (probes?.size) {
+      measured.add(collider.part);
+      for (const point of probes) {
+        if (!spend()) return exhausted;
+        if (reachesPoint(point, collider.shape, world, epsilon)) probes.delete(point);
+      }
+    }
+    for (const probe of solidTops?.get(collider.part) ?? []) {
       if (!spend()) return exhausted;
-      if (reachesPoint(point, collider.shape, world, epsilon)) probes.delete(point);
+      probe.seen = true;
+      if (probe.blocked) continue;
+      const [x, y, z] = probe.point;
+      // Use the same numerical scale as floor contact, not the broad
+      // semantic tolerance of the port. A hit on a bottom or inside
+      // the solid does not leave an upward accessible plane.
+      const offset = 4 * epsilon;
+      if (reachesPoint([x, y + offset, z], collider.shape, world, epsilon)) {
+        probe.blocked = true;
+      } else if (
+        reachesPoint(probe.point, collider.shape, world, epsilon) &&
+        reachesPoint([x, y - offset, z], collider.shape, world, epsilon)
+      )
+        probe.backed = true;
     }
   }
   for (const [part, points] of pending) {

@@ -15,7 +15,7 @@ about that same region instead of a preferred anchor or an arbitrary bounding bo
 
 [Detail-unit demand and leases](detail/README.md) extend explicit surface demand with independently addressed interior, support or underground resources. Consumers share exact pinned jobs while retaining separate release, priority and readiness.
 
-The [static placement probe](static-placement.ts) also accepts up to 128 horizontal surface samples in a shared frame. Each sample names its owning part and produces a boolean from reference-level triangle winding, coplanarity and projected point containment. A missing returned sample stays unknown to the consumer. The same work and cancellation limits cover ground contact and requested surface samples.
+The [static placement probe](static-placement.ts) also accepts up to 128 horizontal surface samples in a shared frame. Each sample names its owning part and produces a boolean from reference-level triangle winding, coplanarity and projected point containment. A missing returned sample stays unknown to the consumer. For a load-bearing upward interface, the caller can opt a sample into checking the same part's analytic solid. A boundary backed from below but free immediately above certifies only that point, not the entire patch or surrounding clearance. Existing visible callers still get boolean results. An opt-in point with known visible coverage but missing solid data also returns its unobserved index, so a different measured alternative can still succeed. The same work and cancellation limits cover ground contact and requested surface samples.
 
 [Primitive placement](primitive-placement.ts) measures the solid SDK box, sphere
 or capsule in the exact authoritatively supplied placement frame. It resolves

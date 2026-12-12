@@ -8,9 +8,10 @@ import {
   canonicalJson,
   decodeStrictJson,
   parseDurableId,
+  parseLocalId,
   parseSymbol,
 } from "@scenurgy/contracts";
-import type { PackPin } from "@scenurgy/contracts";
+import type { PackPin, Vec3 } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import {
   decodeTableParameters,
@@ -29,6 +30,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import type { WorldReplayCheckpoint } from "@scenurgy/world";
 import { expect, it } from "vitest";
+import { decodeStaticAssetReply } from "../../../apps/client/assets/committed/static-asset-protocol";
 import { executeStaticAsset } from "../../../apps/client/assets/committed/static-asset-worker";
 import { installPlayerFloor } from "../../../apps/client/player/capabilities/floor-installation";
 import { floorFixture } from "./floor-fixture";
@@ -37,7 +39,14 @@ import { settlePack, settleProvider, settleType } from "./reading-settle";
 const stop = new AbortController().signal;
 const work = parseSymbol("workshop:CopyTable", ""),
   builder = parseSymbol("workshop:copyTable", "");
-type Support = "grounded" | "raised" | "shifted";
+type Support =
+  | "grounded"
+  | "raised"
+  | "shifted"
+  | "belowTop"
+  | "aboveTop"
+  | "absentTop"
+  | "partialTop";
 
 /** @param base - Exact ordinary construction interface.
  * @param support - Physical transform of one load-bearing part's solid.
@@ -49,7 +58,15 @@ function tablePack(base: PackPin, support: Support) {
       manifest: {
         schemaVersion: 1,
         namespace: "workshop",
-        version: support === "grounded" ? "1.0.0" : support === "raised" ? "1.0.1" : "1.0.2",
+        version: {
+          grounded: "1.0.0",
+          raised: "1.0.1",
+          shifted: "1.0.2",
+          belowTop: "1.1.1",
+          aboveTop: "1.1.2",
+          absentTop: "1.1.3",
+          partialTop: "1.1.4",
+        }[support],
         dependencies: [base],
         symbols: [
           { id: work, kind: "type", label: "Copy table", parents: [p.surface] },
@@ -79,6 +96,20 @@ function tablePack(base: PackPin, support: Support) {
                 } = actual.value;
                 const foot = construction.supports.find((port) => port.mode === "requiresSupport");
                 if (!foot) throw Error("Missing required support part in the independent table");
+                const top = construction.supports.find((port) => port.mode === "supports");
+                if (!top) throw Error("Missing exact tabletop use interface");
+                const target = support === "raised" || support === "shifted" ? foot.part : top.part;
+                // Two author-declared work patches on one actual slab, one
+                // without a solid and one independently backed by the right half.
+                const alternate = {
+                  ...top,
+                  id: parseLocalId("topRight", ""),
+                  clearance: { min: [-0.08, 0, -0.39], max: [0.09, 0.25, 0.39] } as const,
+                };
+                const left = {
+                  ...top,
+                  clearance: { min: [-0.2, 0, -0.39], max: [-0.13, 0.25, 0.39] } as const,
+                };
                 return {
                   kind: "Witness",
                   value: await sealAssetRecipe({
@@ -91,24 +122,50 @@ function tablePack(base: PackPin, support: Support) {
                     trim,
                     construction: {
                       ...construction,
-                      colliders: construction.colliders.map((collider) => {
+                      ...(support === "partialTop" && {
+                        supports: [
+                          ...construction.supports.map((port) => (port === top ? left : port)),
+                          alternate,
+                        ],
+                        lods: construction.lods.map((lod) => ({
+                          ...lod,
+                          ports: [...lod.ports, alternate.id],
+                        })),
+                      }),
+                      colliders: construction.colliders.flatMap((collider) => {
                         if (
                           support === "grounded" ||
-                          collider.part !== foot.part ||
+                          collider.part !== target ||
                           collider.response !== "solid"
                         )
-                          return collider;
+                          return [collider];
+                        if (support === "absentTop") return [];
                         const [x, y, z] = collider.pose.position;
-                        return {
-                          ...collider,
-                          pose: {
-                            ...collider.pose,
-                            position:
-                              support === "raised"
-                                ? ([x, y + 0.035, z] as const)
-                                : ([x + 0.12, y, z] as const),
+                        if (support === "partialTop" && collider.shape.kind === "box") {
+                          const [width, height, depth] = collider.shape.size;
+                          return [
+                            {
+                              ...collider,
+                              shape: { kind: "box", size: [width / 2 + 0.1, height, depth] },
+                              pose: { ...collider.pose, position: [x + width / 4 - 0.05, y, z] },
+                            },
+                          ];
+                        }
+                        const position: Vec3 =
+                          support === "raised" || support === "aboveTop"
+                            ? [x, y + 0.035, z]
+                            : support === "belowTop"
+                              ? [x, y - 0.035, z]
+                              : [x + 0.12, y, z];
+                        return [
+                          {
+                            ...collider,
+                            pose: {
+                              ...collider.pose,
+                              position,
+                            },
                           },
-                        };
+                        ];
                       }),
                     },
                   }),
@@ -128,8 +185,44 @@ function tablePack(base: PackPin, support: Support) {
   return { pack, visual: () => visual };
 }
 
-it.each(["raised", "shifted"] as const)(
-  "does not publish two independent providers when a visually grounded table has a %s load-bearing solid",
+/** @param tabletop - Use the second old archive, recorded as bounded byte edits against the first.
+ * @returns The exact captured prior World after independent content verification. */
+function oldArchive(tabletop: boolean): WorldReplayCheckpoint {
+  const fixture = decodeStrictJson(
+    readFileSync(new URL("./furnishing-solid-support-legacy.json", import.meta.url), "utf8"),
+  ) as {
+    readonly gzipBase64: string;
+    readonly sha256: string;
+    readonly tabletop: {
+      readonly sha256: string;
+      readonly edits: readonly (readonly [number, number, string])[];
+    };
+  };
+  const old = gunzipSync(Buffer.from(fixture.gzipBase64, "base64"), { maxOutputLength: 64 * 1024 });
+  expect(createHash("sha256").update(old).digest("hex")).toBe(fixture.sha256);
+  if (!tabletop) return decodeStrictJson(old.toString("utf8")) as WorldReplayCheckpoint;
+  let previous = 0;
+  const parts: Buffer[] = [];
+  for (const [from, to, replacement] of fixture.tabletop.edits) {
+    if (
+      !Number.isSafeInteger(from) ||
+      !Number.isSafeInteger(to) ||
+      from < previous ||
+      to < from ||
+      to > old.length
+    )
+      throw Error("Malformed old checkpoint byte edits");
+    parts.push(old.subarray(previous, from), Buffer.from(replacement, "utf8"));
+    previous = to;
+  }
+  parts.push(old.subarray(previous));
+  const recovered = Buffer.concat(parts);
+  expect(createHash("sha256").update(recovered).digest("hex")).toBe(fixture.tabletop.sha256);
+  return decodeStrictJson(recovered.toString("utf8")) as WorldReplayCheckpoint;
+}
+
+it.each(["raised", "shifted", "belowTop", "aboveTop", "absentTop", "partialTop"] as const)(
+  "binds the two independent providers only at verified ground and working planes (%s)",
   async (damaged) => {
     const stock = await installedFurnishing();
     let originalGeometry: BuiltAsset["geometry"] | undefined;
@@ -148,8 +241,11 @@ it.each(["raised", "shifted"] as const)(
       const { genesis, journal, base, operations } = await floorFixture(edition, links);
       const telemetry = new Telemetry("test.physical-port", false);
       const refusals: string[] = [];
+      const measured: (readonly boolean[])[] = [];
+      const unavailable: number[] = [];
+      let taken: Parameters<FloorOperations["measure"]>[0] | undefined;
       const measure: FloorOperations["measure"] = async (job, signal) => {
-        const { result } = await executeStaticAsset(
+        const reply = await executeStaticAsset(
           {
             kind: "asset.static",
             version: 1,
@@ -166,7 +262,15 @@ it.each(["raised", "shifted"] as const)(
           signal,
           packs,
         );
-        if (job.provider === builder && result.kind !== "Witness") refusals.push(result.reason);
+        const result = decodeStaticAssetReply(reply, reply.requestHash, reply.traceId);
+        if (job.provider === builder) {
+          if (result.kind !== "Witness") refusals.push(result.reason);
+          else if (result.placement.sampled) {
+            measured.push(result.placement.sampled);
+            unavailable.push(...(result.placement.unobservedSamples ?? []));
+            if (job.placement.samples?.some((sample) => sample.solidTop)) taken = job;
+          }
+        }
         return result;
       };
       try {
@@ -195,8 +299,15 @@ it.each(["raised", "shifted"] as const)(
         );
         const geometry = table.visual();
         if (!geometry?.length) throw Error("Expected actual indexed table stock");
-        if (support === "grounded") {
-          originalGeometry = geometry;
+        if (support === "grounded" || support === "partialTop") {
+          if (support === "grounded") originalGeometry = geometry;
+          else {
+            expect(geometry).toEqual(originalGeometry);
+            expect(
+              measured.some((results) => results.includes(false) && results.includes(true)),
+              canonicalJson({ measured, samples: taken?.placement.samples ?? [], result }),
+            ).toBe(true);
+          }
           expect(result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
           const cold = WorldJournal.recover(
             genesis,
@@ -228,35 +339,37 @@ it.each(["raised", "shifted"] as const)(
           );
         } else {
           expect(geometry).toEqual(originalGeometry);
-          expect(result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
-          expect(refusals).toContain("MissingContact");
+          expect(result).toEqual({
+            kind: "Unresolved",
+            reason: support === "absentTop" ? "IncompleteContext" : "RejectedAssignment",
+          });
+          if (support === "raised" || support === "shifted")
+            expect(refusals).toContain("MissingContact");
           expect(journal.head()).toBe(before.head);
           expect(journal.read()).toBe(before.view);
           expect(journal.batches(undefined, 2)).toEqual([]);
           expect(journal.commandReceipts(undefined, 2)).toEqual([]);
-          if (support === "raised") {
+          if (support === "absentTop") expect(unavailable.length).toBeGreaterThan(0);
+          if (support === "belowTop") {
+            // The very same actual point still has a visible indexed face.
+            // A plain visibility caller never opts into attachment backing.
+            if (!taken || !taken.placement.samples) throw Error("Missing actual use trial");
+            const received = await measure(
+              {
+                ...taken,
+                placement: {
+                  ...taken.placement,
+                  samples: taken.placement.samples.map(({ part, point }) => ({ part, point })),
+                },
+              },
+              stop,
+            );
+            expect(received).toMatchObject({ kind: "Witness", placement: { sampled: [true] } });
+          }
+          if (support === "raised" || support === "belowTop") {
             // This is the intact accepted archive generated by the previous
             // production verifier, not a forged receipt or changed recipe.
-            const source: unknown = JSON.parse(
-              readFileSync(
-                new URL("./furnishing-solid-support-legacy.json", import.meta.url),
-                "utf8",
-              ),
-            );
-            if (
-              !source ||
-              typeof source !== "object" ||
-              !("gzipBase64" in source) ||
-              typeof source.gzipBase64 !== "string" ||
-              !("sha256" in source) ||
-              typeof source.sha256 !== "string"
-            )
-              throw Error("Invalid checked-in cold support fixture");
-            const bytes = gunzipSync(Buffer.from(source.gzipBase64, "base64"), {
-              maxOutputLength: 64 * 1024,
-            });
-            expect(createHash("sha256").update(bytes).digest("hex")).toBe(source.sha256);
-            const archive = decodeStrictJson(bytes.toString("utf8")) as WorldReplayCheckpoint;
+            const archive = oldArchive(support === "belowTop");
             const cold = WorldJournal.recover(genesis, archive);
             expect(cold.read().asset(parseDurableId("layout:counter", ""))?.recipe.provider).toBe(
               builder,
