@@ -48,7 +48,22 @@ async function launch(stock: boolean, blocked = false) {
   const request = await capability.review(draft, "\n" + draft.command + " ");
   const log = new Telemetry("test.site.recipient", false);
   const worker = transport(log);
-  const bind = vi.spyOn(compute, "createBrowserComputePool").mockReturnValueOnce(worker.pool);
+  const admissions = vi.spyOn(worker.pool, "submitDeferred");
+  const dedicated = vi.spyOn(compute, "createBrowserComputePool");
+  const shared = vi.spyOn(compute, "acquireBrowserCompute");
+  /** @param receiver - Local Worker transport for either entry path. Real shared
+   * ownership under pressure is tested independently by the mixed Site/terrain probe. */
+  const bind = (receiver: ReturnType<typeof transport>) => {
+    if (stock) dedicated.mockReturnValueOnce(receiver.pool);
+    else
+      shared.mockReturnValueOnce({
+        port: receiver.pool,
+        release: () => {
+          receiver.pool.dispose();
+        },
+      });
+  };
+  bind(worker);
   const handle = vi.spyOn(InstalledLayoutRegistry.prototype, "handle");
   const spans = vi.spyOn(log, "observe");
   const trace = vi.fn<NonNullable<PlayerControls["trace"]>>();
@@ -76,6 +91,7 @@ async function launch(stock: boolean, blocked = false) {
     journal,
     stop,
     worker,
+    admissions,
     bind,
     log,
     handle,
@@ -108,6 +124,12 @@ it.each([false, true])(
       expect(host.inspect.mock.calls[0]?.[0].expanded).toBeDefined();
       expect(host.worker.detached()).toBe(true);
       expect(host.worker.packets.some((bytes) => bytes > 0)).toBe(true);
+      const credits = host.admissions.mock.calls.map(([job]) => [job.key, job.reserveBytes]);
+      if (stock) expect(credits).toEqual([]);
+      else {
+        expect(credits).toContainEqual(["site.plan", 4 * 1024 * 1024]);
+        expect(credits).toContainEqual(["site.geometry", 8 * 1024 * 1024]);
+      }
       const first = view.mock.calls[0];
       expect(first?.[1].owners.map(({ id }) => id)).toEqual(["residence"]);
       expect(first?.[2]?.frontier?.catalog).toBe(host.genesis.catalog);
@@ -119,7 +141,7 @@ it.each([false, true])(
       );
       const before = cold.read();
       const restored = transport(host.log);
-      host.bind.mockReturnValueOnce(restored.pool);
+      host.bind(restored);
       await expect(
         host.capability.open(
           { kind: "restored", journal: cold },

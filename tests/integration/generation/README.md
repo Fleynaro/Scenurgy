@@ -26,6 +26,10 @@ requirement and a soft preference to actual candidate footprint projections. Rea
 and terrain survey through the production broker, with a controlled in-process
 transport. A late cancelled result must hold its reservation without disturbing
 the other client’s indexed terrain transfer. This is not simultaneous menu rendering.
+[Initial Standard Site overlap](site-shared-compute.test.ts) submits an actual
+restored World against an already charged terrain survey and scenery queue.
+It checks detached geometry, cold readback, both cancellation boundaries and
+one-worker progress up to the application's native draw handoff.
 
 [Sparse town demand](interior-demand.test.ts) joins the [real provider fixture](detail-town.ts), bounded detail leases, a verified room reservation and cold World recovery. It counts actual materializations and measures CPU geometry bytes across 64 exterior shells, a selected room and its independently demanded underground destination.
 

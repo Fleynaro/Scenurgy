@@ -42,9 +42,37 @@ the host still verifies the complete physical survey before publication.
 
 [Shared compute pool](../README.md) · [Site construction](../../../../asset-packs/settlement/builders/site/README.md) · [Viewport](../../rendering/site/README.md)
 
-[planSite and materializeSite](index.ts) dispatch separate solving and residency requests over the player's existing persistent worker. The SHA-256 digest covers the full canonical operation, local constraints, LOD and row interval. The [worker](worker.ts) checks that digest and reconstructs a verified request/plan pair before building geometry. The main-realm decoder checks the correlation, trace, transferred array dimensions, byte charge and contiguous face attribution.
+[planSite and materializeSite](index.ts) dispatch separate solving and residency requests over an explicitly provided compute port. The SHA-256 digest covers the full canonical operation, local constraints, LOD and row interval. The [worker](worker.ts) checks that digest and reconstructs a verified request/plan pair before building geometry. The main-realm decoder checks the correlation, trace, transferred array dimensions, byte charge and contiguous face attribution.
 
 Each transfer fits the 8 MiB pool, including its encoded request and an allowance of 5 MiB for geometry. Large surveys start in strips. Dense geometry can subdivide a strip at exact row boundaries. The renderer retains these independently owned batches without copying the combined mesh. Splits preserve both requested detail and geometry by using global survey coordinates and stable owner seeds. Dense individual rows instead resume at exact polygon boundaries. Partial owner extents are merged when pages are joined.
+
+
+## Standard initial preparation
+
+The active bundled Standard recipient borrows the [common queue](../README.md)
+for initial planning and near geometry only. Its deferred request retains the
+already admitted data and one cancellation scope, not encoded packets. The
+worker's existing source allowance, the maximum 1 MiB canonical UTF-8 packet
+(with a second packet's allowance during decode), and the unchanged result
+allowance give per-operation maxima of 4 MiB for planning and 8 MiB for geometry.
+Encoding and SHA-256 start after this credit is charged. The reserved receipt
+continues through row/LOD checks, independent stock label readback and the last
+zero-copy join. An aborted or erroneous receipt never reaches the renderer.
+
+The initial loan ends before presentation. Frontier/continuation, walking,
+course, independent local readers and historical deployments still use their
+existing transport lifetimes and exact pins. Later Standard amendments do
+not reopen the initial loan. No Worker or packet field, save version, or
+spatial rule changes. This is an encoded-work reservation, not the live heap
+size of a rendered world or a mobile performance claim.
+
+The [actual cold Site and terrain workload](../../../../tests/integration/generation/site-shared-compute.test.ts)
+holds a valid terrain survey and four ordinary scenery tiles. The former
+6,356,430-byte direct Site request could not fit alongside their 2,228,224-byte
+charge. The deferred request instead waits without hashing, then delivers
+verified geometry on the same worker after the existing decoders settle.
+Retired work or a valid-looking changed part label never reaches the draw
+boundary, while the independent terrain sequence completes on the same lease.
 
 The [installation selector](../../composition/site-installation.ts) recognizes exactly the current deployment and the built-in pre-extension catalog. Pre-lock worker packets can request only the latter. A retained [player recipient](../../player/capabilities/site.player.ts) passes its own lock through review, form round-trip, planning, every geometry page and cold restore. It does not add a second menu or upgrade a historical save. Unknown pins fail before construction. Run `npm exec vitest run tests/integration/player/site-editions.test.ts tests/integration/assets/site-worker.test.ts`.
 

@@ -19,7 +19,7 @@ bounded release receipt rather than starting a second realm or terminating a sib
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)
 holds an actual terrain receipt, exercises shared resource pressure, retries an
 unavailable optical batch and drains the exact token release on the same worker.
-This is not cross-tab sharing or migration of other dedicated owners such as Site.
+This is not cross-tab sharing or migration of other dedicated deployments.
 
 `submitDeferred` is the opt-in backpressure path. It accepts a single metadata
 waiter per pool, with a declared credit at or below the existing byte cap and
@@ -36,6 +36,14 @@ are supported; the pool cannot reclaim buffers held by a never-settling caller.
 Direct `submit` behavior is unchanged outside this opt-in admission fence.
 Dispatch latches the running slot before invoking diagnostics so reentrant
 observers cannot launch a parallel worker request.
+
+
+[Standard Site preparation](site/README.md#standard-initial-preparation) borrows
+this same port only for initial planning and verified near geometry. Cold
+recovery waits behind charged terrain without allocating the Site packet or
+requiring a new World request. The loan is released after final Site readback;
+subsequent frontier, walking and continuing authority keep their existing
+separate lifetime. A dedicated realm is not started merely to hold that port.
 
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 

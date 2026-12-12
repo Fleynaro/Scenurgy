@@ -218,6 +218,7 @@ const sitePresentation: {
       released = false;
     let view: SiteView | undefined;
     let pool: ComputePool | undefined;
+    let releaseInitial: (() => void) | undefined;
     let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
     // An approved amendment retires one display, not the whole route. Remove listeners
@@ -232,6 +233,7 @@ const sitePresentation: {
       spring?.dispose();
       navigation?.dispose();
       view?.dispose();
+      releaseInitial?.();
       pool?.dispose();
     };
     try {
@@ -258,8 +260,22 @@ const sitePresentation: {
       ]);
       signal.throwIfAborted();
       spring = worker.openSpringSource(kit, root.catalog, signal);
-      const owner = compute.createBrowserComputePool();
-      pool = owner;
+      // Share only the one-shot active Standard preparation. Frontier,
+      // walking, signed/retained editions and live amendments keep their own
+      // transport and liveness rules; do not start their worker during a loan.
+      const sharedInitial =
+        !spring &&
+        !committedRoad &&
+        !liveAmendment &&
+        !retained &&
+        !kit.promenades &&
+        kit.metadata.lock === (await bundledSite()).metadata.lock;
+      signal.throwIfAborted();
+      const loan = sharedInitial ? compute.acquireBrowserCompute(signal) : undefined;
+      releaseInitial = loan?.release;
+      let initial = loan ? { prepareAfterAdmission: loan.port } : undefined;
+      const ownedCompute = () => (pool ??= compute.createBrowserComputePool());
+      const preparation = () => initial ?? ownedCompute();
       signal.addEventListener("abort", dispose, { once: true });
       const journal =
         source.kind === "restored"
@@ -273,7 +289,7 @@ const sitePresentation: {
       const course: CourseReader | undefined = kit.promenades
         ? async (job, stop) => {
             const { inspectCourse } = await import("../../rendering/site/inspect-course");
-            return inspectCourse(owner, telemetry, trace)(job, stop);
+            return inspectCourse(ownedCompute(), telemetry, trace)(job, stop);
           }
         : undefined;
       let evidence: GenerationEvidence | undefined;
@@ -288,8 +304,8 @@ const sitePresentation: {
         (source.kind === "fresh" ||
           (source.continueLiveEdits === true && !source.journal.head().parent));
       if (ownsWriter) {
-        // Redisplay replaces the old compute pool. Link the same installed recipient
-        // to this view's worker while retaining the exact root journal and writer epoch.
+        // Link the same recipient without altering the journal or writer epoch.
+        // A later amendment does not inherit the short-lived initial compute loan.
         const { InstalledLayoutRegistry } = await import("@scenurgy/generation");
         signal.throwIfAborted();
         const link = host.siteLayoutCapability(
@@ -304,7 +320,7 @@ const sitePresentation: {
                 detail: "The addition would need more than one new parcel.",
               };
             const result = await worker.planSite(
-              owner,
+              preparation(),
               request,
               telemetry,
               trace,
@@ -375,7 +391,7 @@ const sitePresentation: {
       const geometry =
         attachment?.geometry ??
         (await worker.materializeSite(
-          owner,
+          preparation(),
           request,
           plan,
           telemetry,
@@ -386,11 +402,16 @@ const sitePresentation: {
           spring?.receiver,
           recovered.readback,
         ));
+      // The materializer has finished its independent terminal readback. A
+      // no-longer-needed initial loan must not survive render or later flight.
+      initial = undefined;
+      releaseInitial?.();
+      releaseInitial = undefined;
       const opticalOnly = !!(committedRoad || attachment);
       const amendment =
         gateway && !opticalOnly
           ? liveAmendment
-            ? await liveAmendment(journal, owner, trace)
+            ? await liveAmendment(journal, ownedCompute(), trace)
             : kit.metadata.lock === (await bundledSite()).metadata.lock
               ? (await import("../site-editor/addition")).siteAddition(
                   journal,
@@ -417,7 +438,7 @@ const sitePresentation: {
             telemetry,
             trace,
             status,
-            pool: owner,
+            pool: ownedCompute(),
             catalog: kit.metadata.lock,
             seed: String(bound.seed),
             request,

@@ -38,6 +38,12 @@ import {
 export { openSpringSource } from "./spring-source";
 export { siteOutputBytes };
 
+/** Direct submission preserves the existing private-reader admission. A host
+ * that borrows shared credits explicitly opts into preparing after admission. */
+type SiteCompute =
+  | Pick<ComputePool, "submit">
+  | { readonly prepareAfterAdmission: Pick<ComputePool, "submitDeferred"> };
+
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
  * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
@@ -46,7 +52,7 @@ export { siteOutputBytes };
  * @param check - Extra live display fence for a projected spring. Cannot grant authority.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
-  pool: ComputePool,
+  pool: SiteCompute,
   input: SitePayload,
   telemetry: Telemetry,
   trace: TraceCarrier,
@@ -81,43 +87,67 @@ async function dispatch<T>(
         throw Error("Unlinked tributary receiver");
     } else if ((connector || (plan?.feeders !== undefined && plan.avenue !== undefined)) && !roads)
       throw Error("Unlinked connector receiver");
-    const lock = catalog ?? (await bundledSite()).metadata.lock;
-    const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer,
-      hash = await packetHash(packet),
-      child = telemetry.inject(span);
-    const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
     const expected = span.spanContext().traceId;
-    // Hashing was asynchronous. A retired source cannot enqueue a job
-    // or earn another full bind on the back of a legitimate compact miss.
-    check?.();
-    const result = await pool.submit({
-      key: "site." + input.op,
-      priority: 0,
-      input: job,
-      transfer: [packet],
-      // The transport also accounts for one worker-resident signed source,
-      // including on the replacement job before the prior source is retired.
-      reserveBytes:
-        defaultInputLimits.maxBytes +
-        packet.byteLength * 2 +
-        (input.op === "plan" ? 1024 * 1024 : siteOutputBytes),
-      signal,
-      observe: () => {
-        onDispatch?.();
-        return telemetry.observe("compute.dispatch", telemetry.extract(child));
-      },
-      decode: (v) => {
-        if (
-          !record(v) ||
-          v.kind !== "site.result" ||
-          v.version !== 1 ||
-          v.hash !== hash ||
-          v.traceId !== expected
-        )
-          throw Error("Uncorrelated site result");
-        return decode(v.value);
-      },
-    });
+    // Account for one worker-resident signed source alongside this operation's
+    // packet, decoding allowance and output, even while replacing that source.
+    const maxPacket = defaultInputLimits.maxBytes;
+    const fixedBytes = maxPacket + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes);
+    /** @param lifetime - The caller or its combined shared-pool preparation scope.
+     * @returns One bounded packet plus its exact correlated receiver. */
+    const prepare = async (lifetime: AbortSignal) => {
+      const lock = catalog ?? (await bundledSite()).metadata.lock;
+      lifetime.throwIfAborted();
+      check?.();
+      // canonicalJson applies the UTF-8 input cap before allocation of the
+      // worker packet. Until promotion the shared path retains only the existing
+      // request, frozen plan and their readback, not a string or wire buffer.
+      const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer;
+      const hash = await packetHash(packet);
+      // Hashing was asynchronous. A retired source cannot enqueue a job or
+      // earn another full bind on the back of a legitimate compact miss.
+      lifetime.throwIfAborted();
+      check?.();
+      const child = telemetry.inject(span);
+      const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
+      return {
+        input: job,
+        transfer: [packet],
+        observe: () => {
+          onDispatch?.();
+          return telemetry.observe("compute.dispatch", telemetry.extract(child));
+        },
+        decode: (v: unknown) => {
+          if (
+            !record(v) ||
+            v.kind !== "site.result" ||
+            v.version !== 1 ||
+            v.hash !== hash ||
+            v.traceId !== expected
+          )
+            throw Error("Uncorrelated site result");
+          return decode(v.value);
+        },
+      };
+    };
+    const admission = { key: "site." + input.op, priority: 0, signal };
+    let result: T;
+    if ("prepareAfterAdmission" in pool) {
+      // We cannot know the encoded byte length without doing the allocation we
+      // are trying to bound. The original maximum is 4 MiB for planning and
+      // 8 MiB for geometry; this credit spans preparation, transfer and decode.
+      result = await pool.prepareAfterAdmission.submitDeferred({
+        ...admission,
+        reserveBytes: fixedBytes + maxPacket * 2,
+        prepare,
+      });
+    } else {
+      const job = await prepare(signal);
+      result = await pool.submit({
+        ...admission,
+        ...job,
+        reserveBytes: fixedBytes + job.input.packet.byteLength * 2,
+      });
+    }
     signal.throwIfAborted();
     check?.();
     status = "ok";
@@ -131,7 +161,7 @@ async function dispatch<T>(
  * @param connector - Optional receiver installed locally by the host; never transferred.
  * @param trace - Explicit coordinator parent. @param signal - Attempt fence. @returns Witness or classified absence. */
 export function planSite(
-  pool: ComputePool,
+  pool: SiteCompute,
   request: SiteRequest,
   telemetry: Telemetry,
   trace: TraceCarrier,
@@ -189,7 +219,7 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
  * @param readback - Optional one-shot observer from a live terminal recovery.
  * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
 export async function materializeSite(
-  pool: ComputePool,
+  pool: SiteCompute,
   request: SiteRequest,
   plan: SitePlan,
   telemetry: Telemetry,
@@ -202,50 +232,75 @@ export async function materializeSite(
 ): Promise<SiteGeometry> {
   const reader = readback?.open(request, plan, catalog, detail, signal);
   const strips: SiteGeometry[] = [];
+  let joined: SiteGeometry | undefined;
+  /** @param begin - Inclusive admitted row. @param end - Exclusive row.
+   * @param firstSurface - Continuation point within a single row. */
   const build = async (begin: number, end: number, firstSurface = 0): Promise<void> => {
+    let refusal: Error | undefined;
     const chunk = await dispatch(
       pool,
       { op: "geometry", request, plan, detail, begin, end, firstSurface },
       telemetry,
       trace,
       signal,
-      geometryReply,
+      (reply) => {
+        const piece = geometryReply(reply);
+        try {
+          if (piece === "split") {
+            if (end - begin <= 1) throw Error("Invalid split reply");
+          } else {
+            const c = piece.coverage;
+            if (
+              piece.detail !== detail ||
+              c.size !== plan.size ||
+              c.cellSize !== plan.cellSize ||
+              c.firstRow !== begin ||
+              c.endRow !== end
+            )
+              throw Error("Incorrect site strip or LOD");
+            if (
+              piece.nextSurface !== undefined &&
+              (end - begin !== 1 || piece.nextSurface <= firstSurface)
+            )
+              throw Error("Invalid geometry page continuation");
+            // Validate actual labelled draws while the result is still charged.
+            // No sibling producer can take the credit during readback. The last
+            // receipt also verifies completeness of the zero-copy join.
+            reader?.accept(firstSurface, piece);
+            strips.push(piece);
+            if (end === plan.size && piece.nextSurface === undefined) {
+              const terminal = join(strips, detail, plan);
+              reader?.finish(terminal);
+              joined = terminal;
+            }
+          }
+        } catch (error) {
+          // Preserve local readback diagnostics after the pool classifies the
+          // rejected decoder. Raw worker errors never enter this exception path.
+          if (error instanceof Error) refusal = error;
+          throw error;
+        }
+        return piece;
+      },
       catalog,
       undefined,
       connector,
       reader?.check,
-    );
+    ).catch((error: unknown) => {
+      throw signal.aborted ? error : (refusal ?? error);
+    });
     if (chunk === "split") {
-      if (end - begin <= 1) throw Error("Invalid split reply");
       const mid = (begin + end) >>> 1;
       await build(begin, mid);
       await build(mid, end);
-    } else {
-      const c = chunk.coverage;
-      if (
-        chunk.detail !== detail ||
-        c.size !== plan.size ||
-        c.cellSize !== plan.cellSize ||
-        c.firstRow !== begin ||
-        c.endRow !== end
-      )
-        throw Error("Incorrect site strip or LOD");
-      reader?.accept(firstSurface, chunk);
-      strips.push(chunk);
-      if (chunk.nextSurface !== undefined) {
-        if (end - begin !== 1 || chunk.nextSurface <= firstSurface)
-          throw Error("Invalid geometry page continuation");
-        await build(begin, end, chunk.nextSurface);
-      }
-    }
+    } else if (chunk.nextSurface !== undefined) await build(begin, end, chunk.nextSurface);
   };
   // Start with a bounded working band on large surveys. Expensive per-owner construction
   // may require narrower bands. Every retry preserves the same coordinates and stock keys.
   const rows = plan.size > 32 ? 8 : plan.size;
   for (let begin = 0; begin < plan.size; begin += rows)
     await build(begin, Math.min(plan.size, begin + rows));
-  const joined = join(strips, detail, plan);
-  reader?.finish(joined);
+  if (!joined) throw Error("Missing terminal site geometry");
   return joined;
 }
 
