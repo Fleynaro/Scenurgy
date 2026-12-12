@@ -1,5 +1,5 @@
-import { bundledSite } from "../../composition/site-installation";
-import { installedSite, type SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
+import { siteForLock } from "../../composition/site-installation";
+import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { buildSiteGeometry, solveSite, verifySite } from "@scenurgy/settlement-pack";
@@ -21,10 +21,14 @@ export async function executeSiteWork(
     signal.throwIfAborted();
     if ((await packetHash(job.packet)) !== job.hash) throw Error("Mismatched site work digest");
     const raw = decodeBoundedJson(new TextDecoder("utf-8", { fatal: true }).decode(job.packet));
-    const kit = installation ?? (await bundledSite());
+    if (!record(raw)) throw Error("Unlinked site packet edition");
+    // A test or embedding host can supply its own independently linked installation.
+    // It still cannot use an unpinned packet to authorize that installation's extensions.
+    const kit = installation ?? (await siteForLock(raw.catalog));
     if (
-      !record(raw) ||
-      (raw.catalog ?? (await installedSite()).metadata.lock) !== kit.metadata.lock
+      installation &&
+      (raw.catalog === undefined ? (await siteForLock(undefined)).metadata.lock : raw.catalog) !==
+        installation.metadata.lock
     )
       throw Error("Unlinked site packet edition");
     const input = payload(raw);

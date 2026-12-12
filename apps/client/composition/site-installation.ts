@@ -26,3 +26,20 @@ export function bundledSite(): Promise<SiteInstallation> {
       : installedSite();
   })());
 }
+
+/** @returns The exact built-in installation before independent site packs were linked.
+ * A historical command or save must not acquire different suppliers or rule programs. */
+export async function stockSite(): Promise<SiteInstallation> {
+  return (await import("@scenurgy/settlement-pack/specialists/input")).installedSite();
+}
+
+/** @param lock - Content identity from an authorized host or decoded worker packet.
+ * @returns The linked installation at that lock. The initial packet version did not
+ * carry a digest and can select only the original stock, never an extension. */
+export async function siteForLock(lock: unknown): Promise<SiteInstallation> {
+  const original = await stockSite();
+  if (lock === undefined || lock === original.metadata.lock) return original;
+  const active = await bundledSite();
+  if (lock === active.metadata.lock) return active;
+  throw Error("Unlinked site packet edition");
+}

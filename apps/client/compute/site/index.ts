@@ -17,6 +17,7 @@ import { siteReply, geometryReply, packetHash, siteOutputBytes, type SitePayload
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
+ * @param catalog - Exact retained lock when playing a pinned edition; otherwise the active kit.
  * @param decode - Reply schema for this operation. @returns Checked result under this digest and trace. */
 async function dispatch<T>(
   pool: ComputePool,
@@ -25,15 +26,14 @@ async function dispatch<T>(
   trace: TraceCarrier,
   signal: AbortSignal,
   decode: (v: unknown) => T,
+  catalog?: string,
 ): Promise<T> {
   const span = telemetry.start("site.dispatch", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
-    const kit = await bundledSite();
-    const packet = new TextEncoder().encode(
-        canonicalJson({ ...input, catalog: kit.metadata.lock }),
-      ).buffer,
+    const lock = catalog ?? (await bundledSite()).metadata.lock;
+    const packet = new TextEncoder().encode(canonicalJson({ ...input, catalog: lock })).buffer,
       hash = await packetHash(packet),
       child = telemetry.inject(span);
     const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
@@ -66,6 +66,7 @@ async function dispatch<T>(
   }
 }
 /** @param pool - Shared bounded worker. @param request - Admitted spatial input. @param telemetry - Diagnostics.
+ * @param catalog - Exact edition of this World.
  * @param trace - Explicit coordinator parent. @param signal - Attempt fence. @returns Witness or classified absence. */
 export function planSite(
   pool: ComputePool,
@@ -74,6 +75,7 @@ export function planSite(
   trace: TraceCarrier,
   signal: AbortSignal,
   observation?: SiteObservation,
+  catalog?: string,
 ): Promise<SiteResult> {
   return dispatch(
     pool,
@@ -82,6 +84,7 @@ export function planSite(
     trace,
     signal,
     siteReply,
+    catalog,
   );
 }
 /** Zero-copy join of separately budgeted native draws. @param strips - Complete ordered row coverage.
@@ -116,6 +119,7 @@ function join(strips: readonly SiteGeometry[], detail: SiteDetail, plan: SitePla
 }
 /** @param pool - Shared bounded worker. @param request - Admitted dependency input.
  * @param plan - Measured stock and surface recipe. @param telemetry - Diagnostics. @param trace - Explicit parent.
+ * @param catalog - Exact edition, retained across every row split and resumed page.
  * @param signal - Residency lease. @param detail - Provider LOD. @returns Transferable mesh streams. */
 export async function materializeSite(
   pool: ComputePool,
@@ -125,6 +129,7 @@ export async function materializeSite(
   trace: TraceCarrier,
   signal: AbortSignal,
   detail: SiteDetail = "near",
+  catalog?: string,
 ): Promise<SiteGeometry> {
   const strips: SiteGeometry[] = [];
   const build = async (begin: number, end: number, firstSurface = 0): Promise<void> => {
@@ -135,6 +140,7 @@ export async function materializeSite(
       trace,
       signal,
       geometryReply,
+      catalog,
     );
     if (chunk === "split") {
       if (end - begin <= 1) throw Error("Invalid split reply");

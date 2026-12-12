@@ -1,4 +1,4 @@
-import { bundledSite } from "../../composition/site-installation";
+import { bundledSite, stockSite, siteForLock } from "../../composition/site-installation";
 import { installation } from "../../composition/installed-packs";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -9,84 +9,104 @@ import type { SiteView } from "../../rendering/site";
 import type { ComputePool } from "../../compute/compute-pool";
 import { siteNavigation } from "../site-navigation";
 import { siteSketchParameter } from "../site-editor";
-import { installedVocabulary } from "../site-editor/vocabulary";
+import { sketchVocabulary } from "../site-editor/vocabulary";
 
-/** @param context - Host-selected new World address, never inferred from uploaded JSON. */
-async function genesis(context: PlayerDraftContext) {
-  return playerGenesis(context, (await bundledSite()).metadata.lock);
-}
-/** @param context - Independently retained lock and root grant for every input mode. */
-async function admission(context: PlayerDraftContext) {
-  const { siteAuthority } = await import("@scenurgy/settlement-pack/specialists/input");
-  const { metadata, usage } = await bundledSite();
-  return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
-}
-/** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
- * creation command. A similarly shaped query, different lock or foreign root fails here. */
-async function review(context: PlayerDraftContext, command: string) {
-  const { metadata, authority } = await admission(context);
-  const accepted = await new GenerationGateway(metadata, authority).admit(command);
-  if (accepted.kind !== "Admitted") throw Error("Expected World.Generate");
-  return { ...context, command, hash: accepted.hash, ir: accepted.ir };
-}
+/** @param edition - Trusted, immutable stock link selected before reading authored data.
+ * @returns A complete authoring recipient. Form recovery, advanced edits and the prompt
+ * must agree with re-admission even when loading a preset from the previous release. */
+function authoring(
+  edition: typeof bundledSite,
+): Pick<
+  PlayerCapability,
+  "genesis" | "admission" | "review" | "author" | "promptExtensions" | "editFields"
+> {
+  let cache: Promise<ReturnType<typeof sketchVocabulary>> | undefined;
+  const vocabularyForEdition = () => (cache ??= edition().then(sketchVocabulary));
 
+  /** @param context - Host-selected new World address, never inferred from uploaded JSON. */
+  async function genesis(context: PlayerDraftContext) {
+    return playerGenesis(context, (await edition()).metadata.lock);
+  }
+  /** @param context - Independently retained lock and root grant for every input mode. */
+  async function admission(context: PlayerDraftContext) {
+    const { siteAuthority } = await import("@scenurgy/settlement-pack/specialists/input");
+    const { metadata, usage } = await edition();
+    return { metadata, usage, authority: siteAuthority(playerGenesis(context, metadata.lock)) };
+  }
+  /** @param context - Host grant. @param command - Exact submitted bytes. @returns Admitted
+   * creation command. A similarly shaped query, different lock or foreign root fails here. */
+  async function review(context: PlayerDraftContext, command: string) {
+    const { metadata, authority } = await admission(context);
+    const accepted = await new GenerationGateway(metadata, authority).admit(command);
+    if (accepted.kind !== "Admitted") throw Error("Expected World.Generate");
+    return { ...context, command, hash: accepted.hash, ir: accepted.ir };
+  }
+
+  return {
+    async promptExtensions() {
+      const [active, { installedSite, siteContext }, { promptExtensions }] = await Promise.all([
+        edition(),
+        import("@scenurgy/settlement-pack/specialists/input"),
+        import("./prompt-extensions"),
+      ]);
+      return promptExtensions(
+        active.metadata,
+        (await installedSite()).metadata,
+        siteContext.setting,
+      );
+    },
+    editFields: {
+      label: "Edit spatial sketch",
+      async recover(request) {
+        const [{ sketchCandidate }, { siteDraft }, grant, vocabulary] = await Promise.all([
+          import("../site-editor/from-command"),
+          import("@scenurgy/settlement-pack/specialists/input"),
+          admission(request),
+          vocabularyForEdition(),
+        ]);
+        const gate = new GenerationGateway(grant.metadata, grant.authority);
+        const original = await gate.admit(request.command);
+        if (original.kind !== "Admitted" || original.hash !== request.hash) return undefined;
+        const sketch = sketchCandidate(request.command, vocabulary);
+        if (!sketch) return undefined;
+        // The imported command ID belongs to the current authoring session. Match it solely
+        // for this semantic comparison; generating from recovered fields allocates a fresh one.
+        const roundtrip = await gate.admitDraft({
+          ...siteDraft(await genesis(request), sketch),
+          commandId: original.ir.commandId,
+        });
+        if (roundtrip.kind !== "Admitted" || roundtrip.hash !== original.hash) return undefined;
+        return new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]);
+      },
+    },
+    genesis,
+    admission,
+    review,
+    async author(seed, suffix, fields) {
+      const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
+        import("@scenurgy/settlement-pack/specialists/input"),
+        import("../site-editor/read"),
+        vocabularyForEdition(),
+      ]);
+      const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
+      const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
+      return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
+    },
+  };
+}
 /** One projection serves the installed site vocabulary, irrespective of examples, object
  * names or counts. Only the host interprets goals and commits the jointly verified result. */
 export const site: PlayerCapability = {
   id: "site",
   title: "World composer",
   viewportLabel: "Generated site",
-  async promptExtensions() {
-    const [active, { installedSite, siteContext }, { promptExtensions }] = await Promise.all([
-      bundledSite(),
-      import("@scenurgy/settlement-pack/specialists/input"),
-      import("./prompt-extensions"),
-    ]);
-    return promptExtensions(active.metadata, (await installedSite()).metadata, siteContext.setting);
-  },
   promptHint:
     "Landscapes, buildings, services, paths, named rivers, lakes, forests, clearings, proximity, groups and densities. Use sketch features and item terrain for relative location. Use zones for polygons, courses for polylines; request catalog for graphs.",
   requirementsHint: "Choose the goals, landscape and spatial relationships for this world.",
   cameraHint:
     "Drag to orbit, scroll or pinch to zoom, and select a part to inspect it. Choose Walk on ground to explore on foot.",
   parameters: [siteSketchParameter],
-  editFields: {
-    label: "Edit spatial sketch",
-    async recover(request) {
-      const [{ sketchCandidate }, { siteDraft }, grant, vocabulary] = await Promise.all([
-        import("../site-editor/from-command"),
-        import("@scenurgy/settlement-pack/specialists/input"),
-        admission(request),
-        installedVocabulary(),
-      ]);
-      const gate = new GenerationGateway(grant.metadata, grant.authority);
-      const original = await gate.admit(request.command);
-      if (original.kind !== "Admitted" || original.hash !== request.hash) return undefined;
-      const sketch = sketchCandidate(request.command, vocabulary);
-      if (!sketch) return undefined;
-      // The imported command ID belongs to the current authoring session. Match it solely
-      // for this semantic comparison; generating from recovered fields allocates a fresh one.
-      const roundtrip = await gate.admitDraft({
-        ...siteDraft(await genesis(request), sketch),
-        commandId: original.ir.commandId,
-      });
-      if (roundtrip.kind !== "Admitted" || roundtrip.hash !== original.hash) return undefined;
-      return new Map([[siteSketchParameter.id, JSON.stringify(sketch)]]);
-    },
-  },
-  genesis,
-  admission,
-  review,
-  async author(seed, suffix, fields) {
-    const [{ siteDraft }, { readSiteSketch }, vocabulary] = await Promise.all([
-      import("@scenurgy/settlement-pack/specialists/input"),
-      import("../site-editor/read"),
-      installedVocabulary(),
-    ]);
-    const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
-    const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
-    return review(context, canonicalJson(siteDraft(await genesis(context), sketch)));
-  },
+  ...authoring(bundledSite),
   async open(source, { canvas, step, status, inspect, trace: reportDecision }, telemetry, signal) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -106,12 +126,14 @@ export const site: PlayerCapability = {
       pool?.dispose();
     };
     try {
+      const root =
+        source.kind === "restored" ? source.journal.head() : await this.genesis(source.request);
       const [host, compute, worker, { WorldJournal }, kit] = await Promise.all([
         installation.resolve(siteModule),
         import("../../compute/compute-browser"),
         import("../../compute/site"),
         import("@scenurgy/world"),
-        bundledSite(),
+        siteForLock(root.catalog),
       ]);
       signal.throwIfAborted();
       const owner = compute.createBrowserComputePool();
@@ -120,7 +142,7 @@ export const site: PlayerCapability = {
       const journal =
         source.kind === "restored"
           ? source.journal
-          : new WorldJournal(await genesis(source.request), {
+          : new WorldJournal(root, {
               instrumentation: { start: observe },
             });
       let evidence: GenerationEvidence | undefined;
@@ -141,6 +163,7 @@ export const site: PlayerCapability = {
               trace,
               stop,
               observation,
+              kit.metadata.lock,
             );
             if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
             return result;
@@ -184,7 +207,16 @@ export const site: PlayerCapability = {
           .then(inspect)
           .catch(() => {});
       }
-      const geometry = await worker.materializeSite(owner, request, plan, telemetry, trace, signal);
+      const geometry = await worker.materializeSite(
+        owner,
+        request,
+        plan,
+        telemetry,
+        trace,
+        signal,
+        "near",
+        kit.metadata.lock,
+      );
       const { openSiteView } = await import("../../rendering/site");
       signal.throwIfAborted();
       const display = await openSiteView(canvas, geometry, {
@@ -241,4 +273,14 @@ export const site: PlayerCapability = {
 };
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
-export const registration = { order: 40, capability: site };
+export const registration = {
+  order: 40,
+  capability: site,
+  async retained(): Promise<readonly PlayerCapability[]> {
+    const [stock, current] = await Promise.all([stockSite(), bundledSite()]);
+    // No second menu entry and never two recipients for one exact catalog.
+    return stock.metadata.lock === current.metadata.lock
+      ? []
+      : [{ ...site, ...authoring(stockSite) }];
+  },
+};
