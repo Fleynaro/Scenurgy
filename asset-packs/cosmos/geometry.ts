@@ -92,9 +92,10 @@ export function createCosmosAsteroid(o:{segments:number;seed:number;irregularity
  const s=assertCosmosCount("asteroid segments",o.segments,8,384),rough=assertCosmosRange("irregularity",o.irregularity,0,0.45),craters=assertCosmosRange("crater density",o.craterDensity,0,1);
  validateSeed(o.seed);for(const [axis,value] of o.elongation.entries())assertCosmosRange("elongation "+axis,value,0.1,10);
  if(o.lod!==0&&o.lod!==1&&o.lod!==2)throw new RangeError("asteroid LOD must be 0, 1 or 2");
- const rows=Math.floor(s/2),count=(s+1)*(rows+1),positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6),lod=[1,0.62,0.3][o.lod];let p=0,t=0;
+ const lodScale=o.lod===0?1:o.lod===1?0.62:o.lod===2?0.3:(()=>{throw new RangeError("asteroid LOD must be 0, 1 or 2");})();
+ const rows=Math.floor(s/2),count=(s+1)*(rows+1),positions=new Float32Array(count*3),normals=new Float32Array(count*3),uvs=new Float32Array(count*2),indices=new Uint32Array(s*rows*6);let p=0,t=0;
  for(let y=0;y<=rows;y++){const lat=Math.PI*(0.5-y/rows),cl=Math.cos(lat);for(let x=0;x<=s;x++){
-  const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],n=cosmosRelief(d,o.seed,rough*lod,3.5);
+  const lon=TAU*x/s,d:CosmosVec3=[cl*Math.cos(lon),Math.sin(lat),cl*Math.sin(lon)],n=cosmosRelief(d,o.seed,rough*lodScale,3.5);
   const crater=Math.pow(Math.max(0,noise3(d[0],d[1],d[2],o.seed^0x51ed,11)),8)*craters*0.08,r=1+n-crater;
   positions[p]=d[0]*r*o.elongation[0];positions[p+1]=d[1]*r*o.elongation[1];positions[p+2]=d[2]*r*o.elongation[2];
   normals[p]=d[0]/o.elongation[0];normals[p+1]=d[1]/o.elongation[1];normals[p+2]=d[2]/o.elongation[2];uvs[t]=x/s;uvs[t+1]=y/rows;p+=3;t+=2;
