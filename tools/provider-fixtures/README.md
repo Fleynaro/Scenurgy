@@ -88,3 +88,5 @@ The site pack registers its [108-case geometry matrix](../../tests/integration/a
 The four [truck fixtures](../../tests/integration/assets/truck.test.ts) bring the registered test count above the former 64-entry CLI ceiling. Both catalog selection and dispatch now admit up to 128 unique cases. This is a test-runner limit. It does not change a provider's runtime lease or allow unregistered tests.
 
 Use `npm run test:builder -- --provider passenger-bus` for the [bus construction fixture](../../tests/integration/assets/bus.test.ts) and [entry, roof and window hit probes](../../tests/integration/assets/bus-openings.test.ts). The signed pivot case also checks tyre contacts, exact LOD owners and repeatable buffers.
+
+The [bus egress probes](../../tests/integration/assets/bus-egress.test.ts) expose `passenger-bus/exit` for the release window and `passenger-bus/leaves` for folded leaves and telescoping plug doors.

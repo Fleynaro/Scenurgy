@@ -2,6 +2,7 @@ import type { Bus, V } from "../mesh";
 import type { Deck } from "../layout";
 import { skirt } from "./skirt";
 import { windowBay } from "./glass";
+import { requested, selectWindow, type Bay } from "./egress";
 import { boarding } from "./doors";
 import { fittings } from "./service";
 
@@ -67,6 +68,7 @@ function canopy(b: Bus): void {
 /** @param b - Section. @param id - Local deck run between openings.
  * @param s - Outward sign. @param deck - Window envelope. @param a - Rear boundary.
  * @param z - Front boundary. @param cool - Whether a grille has yet to be placed.
+ * @param candidates - Deferred stock when comparing both banks for an exit.
  * @returns True if a requested engine vent still needs a longer bay.
  * Each bay is measured from the physical cut, never from a nominal door pitch.
  * Adjacent decks partition the complete wall height at the lower ceiling. */
@@ -78,6 +80,7 @@ function wall(
   a: number,
   z: number,
   cool: boolean,
+  candidates: Bay[],
 ): boolean {
   const { p, d } = b,
     { floor, sill, lintel, index } = deck;
@@ -128,7 +131,18 @@ function wall(
       !index &&
       s === (p.driveSide === "left" ? -1 : 1) &&
       end > d.front - 1.25;
-    windowBay(b, id + ".window" + String(i), s, start, end, sill, lintel, driver);
+    const bay = {
+      id: id + ".window" + String(i),
+      side: s,
+      rear: start,
+      front: end,
+      sill,
+      lintel,
+      driver,
+      deck: index,
+    };
+    if (requested(b, index)) candidates.push(bay);
+    else windowBay(b, bay);
   }
   return cool;
 }
@@ -141,6 +155,7 @@ function wall(
 export function sides(b: Bus): void {
   const { p, d } = b;
   canopy(b);
+  const candidates: Bay[] = [];
   for (const s of [-1, 1]) {
     const id = s < 0 ? "sideL" : "sideR";
     b.add(
@@ -158,11 +173,18 @@ export function sides(b: Bus): void {
       let from = d.back,
         cool = d.last && p.engineVent !== "none";
       for (const [i, door] of doors.entries()) {
-        cool = wall(b, path + String(i), s, deck, from, door.z - door.width / 2, cool);
+        cool = wall(b, path + String(i), s, deck, from, door.z - door.width / 2, cool, candidates);
         boarding(b, id + ".door" + String(door.index), door, deck.floor, top);
         from = door.z + door.width / 2;
       }
-      wall(b, path + String(doors.length), s, deck, from, d.front, cool);
+      wall(b, path + String(doors.length), s, deck, from, d.front, cool, candidates);
     }
   }
+  // Compare complete stock across both sides once. The ordinary path
+  // preserves its original order, and a missing deck contributes nothing.
+  if (candidates.length)
+    for (const deck of d.decks) {
+      const chosen = selectWindow(b, candidates, deck.index);
+      for (const bay of candidates) if (bay.deck === deck.index) windowBay(b, bay, bay === chosen);
+    }
 }

@@ -557,6 +557,22 @@ export const builderCases: readonly BuilderCase[] = [
     title: "distinguishes an interior curtain hit, a split window and both entrance lights",
     probes: "Differentiate outward and inward hits on the pane, curtain and both door lights.",
   },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus-egress.test.ts",
+    seeds: [1729],
+    name: "exit",
+    title: "keeps one marked, undivided emergency pane per selected passenger deck",
+    probes: "Compare absent and selected exit windows, optical hits and the release fittings.",
+  },
+  {
+    provider: "passenger-bus",
+    file: "tests/integration/assets/bus-egress.test.ts",
+    seeds: [1729],
+    name: "leaves",
+    title: "parks telescoping and folding leaves clear of opposing doorways",
+    probes: "Measure opposing door gaps, independently address each panel and separate tracks.",
+  },
 ];
 
 /** @param fixture Trusted test catalog entry. @returns Unique, replayable public ID. */

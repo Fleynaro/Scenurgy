@@ -531,6 +531,8 @@ export const presets: readonly GalleryPreset[] = [
       screenSill: 46,
       screenTrim: "body",
       seatPitch: 0.74,
+      foldingLeaves: "two",
+      emergencyExit: "lower",
     },
   ),
   show(
@@ -557,6 +559,7 @@ export const presets: readonly GalleryPreset[] = [
       doorWidth: 0.74,
       doorHeight: 1.83,
       doorSeal: 17,
+      emergencyExit: "lower",
     },
   ),
   show(
@@ -597,6 +600,7 @@ export const presets: readonly GalleryPreset[] = [
       fabricPaint: 0xa43e51,
       hvac: 0,
       hatches: 2,
+      emergencyExit: "both",
     },
   ),
   show(
@@ -663,6 +667,7 @@ export const presets: readonly GalleryPreset[] = [
       fanCount: 3,
       antenna: "fin",
       bumper: "accent",
+      doorLeaves: "two",
     },
   ),
   show(
@@ -836,6 +841,7 @@ export const presets: readonly GalleryPreset[] = [
       destination: "airport",
       routeNumber: 4,
       roofFairing: false,
+      doorLeaves: "four",
     },
   ),
   show(
@@ -1019,6 +1025,7 @@ export const presets: readonly GalleryPreset[] = [
       grille: "split",
       destination: "harbour",
       routeNumber: 6,
+      emergencyExit: "lower",
     },
   ),
   show(
@@ -1264,6 +1271,7 @@ export const presets: readonly GalleryPreset[] = [
       seatPitch: 0.96,
       servicePanels: "plain",
       lights: "matrix",
+      emergencyExit: "both",
     },
   ),
   show(
@@ -1358,6 +1366,7 @@ export const presets: readonly GalleryPreset[] = [
       doorWidth: 1.42,
       routeNumber: 60,
       destination: "city",
+      emergencyExit: "lower",
     },
   ),
   show(
@@ -1381,6 +1390,7 @@ export const presets: readonly GalleryPreset[] = [
       saloonLights: "panels",
       destination: "station",
       routeNumber: 17,
+      doorLeaves: "two",
     },
   ),
   show(
@@ -1428,6 +1438,7 @@ export const presets: readonly GalleryPreset[] = [
       destination: "airport",
       routeNumber: 1,
       sideSign: "curb",
+      doorLeaves: "two",
     },
   ),
   show(
@@ -1528,6 +1539,7 @@ export const presets: readonly GalleryPreset[] = [
       hvac: 0,
       destination: "express",
       sideSign: "curb",
+      emergencyExit: "upper",
     },
   ),
   show(

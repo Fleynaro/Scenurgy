@@ -5,6 +5,7 @@ import { choice, flag, range } from "../fields";
  * equal modules. Percentage controls stay local to the admitted opening. */
 export const sideGroups = {
   "Side glazing": {
+    emergencyExit: choice("Emergency window", "none", "lower", "upper", "both"),
     windowPitch: range("Target window pitch", 1.42, 0.65, 2.3, 0.01, "m"),
     pillarWidth: range("Window posts", 32),
     windowRadius: range("Corner radius", 33),
@@ -18,6 +19,8 @@ export const sideGroups = {
   },
   Boarding: {
     doorMechanism: choice("Door movement", "split", "folding", "sliding", "swing"),
+    doorLeaves: choice("Telescoping slide leaves", "single", "two", "four"),
+    foldingLeaves: choice("Folding leaves", "four", "two"),
     doorOpen: range("Door opening", 0),
     doorGlazing: choice("Door lights", "tall", "split", "high", "solid"),
     doorFinish: choice("Door surrounds", "black", "paint", "accent", "chrome"),
@@ -53,6 +56,8 @@ export const sideGroups = {
 
 /** A hidden inspector field keeps its value when its parent option changes. */
 export const sideWhen = {
+  doorLeaves: [{ doorMechanism: ["sliding"] }],
+  foldingLeaves: [{ doorMechanism: ["folding"] }],
   transomHeight: [{ transom: ["upper"] }],
   ventLatch: [{ transom: ["upper", "half", "quarter"] }],
   stripeWidth: [{ livery: ["waist", "twin", "sweep", "wave", "sash", "lightning"] }],
@@ -84,6 +89,10 @@ export const sideTypes = [
   "WindowFrame",
   "WindowSeal",
   "SideWindow",
+  "EmergencyWindow",
+  "EmergencyRelease",
+  "ExitMarker",
+  "SignLegend",
   "QuarterLight",
   "WindowLatch",
   "WindowPost",

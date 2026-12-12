@@ -43,3 +43,5 @@ The [passenger bus harness](bus-fixture.ts) links the exact vehicle family in an
 The [civil aircraft suite](aircraft.test.ts) installs the [airframe provider](../../../asset-packs/vehicles/aircraft/README.md), checks replay through the bundled worker and probes posed ports, indexed contact vertices, opaque doors and glazing at every detail level. Run `npx vitest run tests/integration/assets/aircraft.test.ts`.
 
 The [bus gallery matrix](bus-gallery.test.ts) builds 48 complete inspector assignments at three levels through the real [provider](../../../asset-packs/vehicles/buses/README.md). It compares opaque silhouette masks, continuous triangle ownership, physical inventory and declining face and byte counts. Run `npm exec vitest run tests/integration/assets/bus-gallery.test.ts`.
+
+The [exit and leaf probes](bus-egress.test.ts) check individual release handles and emergency glazing across two levels of a coach. They also measure the clear width of folding and telescoping doorways at three detail levels. Run `npm run test:builder -- --provider passenger-bus` for the complete fixture.

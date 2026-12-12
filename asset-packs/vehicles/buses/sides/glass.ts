@@ -1,4 +1,5 @@
 import type { Bus, Paint, Pen, V } from "../mesh";
+import { release, type Bay } from "./egress";
 
 /** Rectangular stock in its own frame. Both the moving doors and fixed
  * windows use this map. u runs along stock in metres, y is absolute height,
@@ -25,7 +26,7 @@ export interface Light {
 export function light(
   b: Bus,
   id: string,
-  type: "SideWindow" | "DoorGlass" | "QuarterLight",
+  type: "SideWindow" | "DoorGlass" | "QuarterLight" | "EmergencyWindow",
   panel: Light,
   trim: Paint,
   post: number,
@@ -124,21 +125,12 @@ export function light(
   });
 }
 
-/** @param b - Vehicle section. @param id - Stable opening path. @param s - Side sign.
- * @param a - Rear boundary. @param z - Front boundary. @param low - Sill height.
- * @param high - Lintel height. @param driver - Preserve a clear driver's view.
- * @returns Nothing. An optional transom replaces a portion of the main
- * aperture, leaving a real opaque mullion between independent panes. */
-export function windowBay(
-  b: Bus,
-  id: string,
-  s: number,
-  a: number,
-  z: number,
-  low: number,
-  high: number,
-  driver: boolean,
-): void {
+/** @param b - Section owner. @param bay - Whole stock between two stations.
+ * @param emergency - Reserve one full light and keep all its fittings clear.
+ * @returns Nothing. A transom replaces part of an ordinary main aperture.
+ * A designated exit keeps one complete glass sheet throughout its height. */
+export function windowBay(b: Bus, bay: Bay, emergency = false): void {
+  const { id, side: s, rear: a, front: z, sill: low, lintel: high, driver } = bay;
   const { p, d } = b,
     width = z - a,
     h = high - low,
@@ -158,6 +150,13 @@ export function windowBay(
     out,
     point: (u, y, w) => [x + s * w, y, a + start + u],
   });
+  if (emergency) {
+    // Fit the pane in place of the ordinary glazing. Do not attach a
+    // second window over an existing transom, catch, curtain or blind.
+    light(b, id, "EmergencyWindow", frame(0, width, low, high), trim, post);
+    release(b, bay);
+    return;
+  }
   const vertical = p.transom === "quarter",
     divided = p.transom !== "none";
   const crossbar = high - h * (p.transom === "upper" ? 0.15 + 0.002 * p.transomHeight : 0.5);

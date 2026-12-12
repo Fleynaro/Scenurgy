@@ -238,24 +238,35 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
     const share = neighbour && (split || travelSign(neighbour) === -direction);
     return (share ? gap / 2 : gap) + seal - 0.002;
   }
-  // Four equal chords form two opposed folding pairs. Swinging stiles
-  // stop at 83.7 degrees so the folded leaves retain finite separation.
-  // A plate first ejects 91 mm (13% travel), then translates parallel
-  // to the wall (remaining 87%) without scraping the projecting fenders.
-  const length = span / (slide && !split ? 1 : fold ? 4 : 2),
+  // A one-way sliding assembly uses equal telescoping plates. A
+  // two-leaf folder has one fixed jamb and a four-leaf one has two.
+  // Split sliders and swing pairs retain a leaf on either side.
+  const stack = mode === "sliding" ? { single: 1, two: 2, four: 4 }[p.doorLeaves] : 1;
+  const count = mode === "sliding" ? stack : fold && p.foldingLeaves === "four" ? 4 : 2;
+  // Swinging stiles stop at 83.7 degrees so the folded leaves retain
+  // finite separation. A plate first ejects 91 mm (13% travel), then
+  // translates along the wall without scraping the projecting fenders.
+  const length = span / count,
     tilt = open * Math.PI * 0.465;
   const travel = Math.max(0, (open - 0.13) / 0.87),
     lift = Math.min(1, open / 0.13) * 0.091;
   const start = z - span / 2;
-  for (let i = 0; i < (fold ? 4 : slide && !split ? 1 : 2); i++) {
+  for (let i = 0; i < count; i++) {
     const sign = i < (fold ? 2 : 1) ? -1 : 1;
     let offset = 0,
       station = start + i * length,
       angle = 0;
+    let pull = fold && (i === 0 || i === 3) ? 0 : -sign;
     if (slide) {
       const dir = split ? sign : travelSign(door);
-      station += dir * Math.min(length, limit(dir)) * travel;
-      offset = lift;
+      // Plate j starts j widths behind the leading plate. Add that run
+      // to its travel so every plate ends at the same parking station.
+      // Stack them one plug throw apart so even the 55 mm pull fittings
+      // clear the 26 mm edge returns. Only the final plate needs a pull.
+      const j = split ? 0 : dir < 0 ? i : count - 1 - i;
+      station += dir * (Math.min(length, limit(dir)) + j * length) * travel;
+      offset = lift * (1 + j);
+      if (stack > 1) pull = j === count - 1 ? -dir : 0;
     } else {
       // Alternating rotations give a two-link accordion. Both pivots stay
       // fixed; the centre joint advances by L*sin(A), the free end by zero.
@@ -267,17 +278,7 @@ export function boarding(b: Bus, id: string, door: Door, floor: number, ceiling:
     }
     const point: V = [s * (half + 0.008 + offset), base, station];
     const key = id + ".leaf" + String(i);
-    leaf(
-      b,
-      key,
-      s,
-      point,
-      length,
-      angle,
-      top - 0.036,
-      finish,
-      fold && (i === 0 || i === 3) ? 0 : -sign,
-    );
+    leaf(b, key, s, point, length, angle, top - 0.036, finish, pull);
     if (!slide) {
       // A folding inner panel hinges on the moving join while a swinging
       // leaf pivots about its fixed jamb. Reference the actual axis centre.
