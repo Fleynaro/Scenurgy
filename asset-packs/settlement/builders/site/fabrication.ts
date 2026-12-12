@@ -1,3 +1,4 @@
+import { paveFrontage, verifyFrontage, type SiteFrontage } from "./frontage";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import type { SiteProviderPack } from "../../specialists/site/installation";
@@ -37,6 +38,8 @@ export interface SiteAssetOffer {
   /** Default and maximum independent floor controls. Single-deck stock omits them. */
   readonly floors?: number;
   readonly maxFloors?: number;
+  /** Explicit local threshold or landing measured independently at both distances. */
+  readonly frontage: SiteFrontage;
   /** A load-bearing interface such as a rail bed or parking apron, charged
    * to the same owner and verified with the same independently measured mesh. */
   readonly support?: (frame: Stock) => void;
@@ -226,11 +229,14 @@ export function siteAssetPack(
       water: false,
       entrance: true,
       useApproach: false,
-      build(frame, item, _width, _depth, seed) {
+      build(frame, item, _width, depth, seed, access) {
         // The whole-site tiers use the native middle and distant meshes. LOD0
         // with fine interiors remains independently resident in the native pack.
-        offer.support?.(frame);
-        projectSiteAsset(frame, survey(item.style, item.floors, seed, frame.fine ? 1 : 2));
+        const native = survey(item.style, item.floors, seed, frame.fine ? 1 : 2);
+        if (access)
+          paveFrontage(frame, native, offer.frontage, depth / item.depth, depth, offer.support);
+        else offer.support?.(frame);
+        projectSiteAsset(frame, native);
       },
       verify(item, mesh) {
         const { min, max } = mesh.bounds;
@@ -247,6 +253,7 @@ export function siteAssetPack(
           max[2] <= halfDepth &&
           max[1] > 0 &&
           max[1] <= 256 &&
+          verifyFrontage(mesh, offer.frontage, 2 * halfDepth) &&
           inspect(item, mesh)
         );
       },

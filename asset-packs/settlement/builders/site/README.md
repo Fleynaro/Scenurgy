@@ -53,3 +53,21 @@ repeating local seeds. Both LODs retain the same contact-critical roads and bank
 The physical viewer requires near geometry; far is not a collision receipt. Reproduce
 both transposed cuts and worker transfer checks with
 `npm test -- tests/integration/settlement/site-frontier.test.ts`.
+
+## Measured frontages
+
+Native building and vehicle offers register a [door or landing](frontage.ts),
+not a guessed setback. Both local measurements include the maximum connected
+footprint. The readback checks the six indexed walking vertices against the
+physical first-storey leaf or jamb, or the real edge and elevation of the
+parking stand. One missing or pulled-back corner fails even with an unchanged
+whole-object bounding box. The path tapers within the already graded parcel
+and matches both dry road rims at their exact 45 mm lift. A vehicle panel
+can be lower; its measured slope must remain walkable. Ground contact never
+depends on an overhanging roof, side guard post or railway flange.
+
+A placed owner emits its rigid, pickable `frontage.walk` only where the
+actual same-grade front station carries a dry road. No street is inferred
+from an unconnected address. The road arm owns the other side of the seam;
+neither party may extend over an exclusion, another land claim or water.
+A path to a closed door does not certify its interior or imply that it opens.

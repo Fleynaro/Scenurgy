@@ -54,11 +54,16 @@ function era({ period }: SiteStyle) {
   return period < 0.36 ? "classic" : period > 0.72 ? "future" : "modern";
 }
 
+const pavement: SiteAssetOffer["frontage"] = {
+  kind: "landing",
+  member: (slot) => slot === "bay.paving",
+};
 const car: SiteAssetOffer = {
   name: "Car",
   label: "Parked passenger car",
   services: ["move:Transport", "move:Passenger", "move:Private", "move:Road"],
   parcel: { widthM: 3.4, depthM: 6.6, affinity: { period: 0.54, richness: 0.52 } },
+  frontage: pavement,
   support: hardstand(3.3, 6.4),
   inspect: contacts("tyre"),
   survey(style, _floors, seed, level) {
@@ -95,6 +100,7 @@ const coach: SiteAssetOffer = {
   label: "Passenger bus stand",
   services: ["move:Transport", "move:Transit", "move:Passenger", "move:Road"],
   parcel: { widthM: 4.5, depthM: 14, affinity: { period: 0.59, richness: 0.33 } },
+  frontage: pavement,
   support: hardstand(4.4, 13.8),
   inspect: contacts("tyre"),
   survey(style, _floors, seed, level) {
@@ -122,6 +128,7 @@ const delivery: SiteAssetOffer = {
   label: "Goods loading bay",
   services: ["move:Transport", "move:Freight", "move:Road"],
   parcel: { widthM: 4.5, depthM: 11, affinity: { period: 0.6, richness: 0.41 } },
+  frontage: pavement,
   support: hardstand(4.4, 10.8),
   inspect: contacts("tyre"),
   survey(style, _floors, seed, level) {
@@ -165,6 +172,7 @@ function rail(freight: boolean): SiteAssetOffer {
       depthM: 22,
       affinity: { period: 0.41, richness: freight ? 0.34 : 0.64 },
     },
+    frontage: { kind: "landing", member: (slot) => slot === "bed.platform" },
     support: siding,
     inspect: contacts("rail"),
     survey(style, _floors, seed, level) {
@@ -192,6 +200,7 @@ const plane: SiteAssetOffer = {
   label: "Airfield aircraft stand",
   services: ["move:Transport", "move:Passenger", "move:Private", "move:Air"],
   parcel: { widthM: 20, depthM: 20, affinity: { period: 0.83, richness: 0.92 } },
+  frontage: pavement,
   support: hardstand(19.8, 19.8),
   inspect: contacts("gear"),
   survey(style, _floors, seed, level) {

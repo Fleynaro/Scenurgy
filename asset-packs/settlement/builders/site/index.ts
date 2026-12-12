@@ -1,3 +1,4 @@
+import { hasFrontage } from "./frontage";
 import { sitePose } from "../../site/contact";
 import type { SitePlan } from "../../site/model";
 import { buildSiteStock, defaultSiteStock, type SiteStockRegistry } from "./stock";
@@ -74,6 +75,7 @@ export function buildSiteGeometry(
       item.depth * plan.cellSize,
       seed,
       registry,
+      hasFrontage(item, plan),
     );
   }
   return mesh.finish({ size: plan.size, cellSize: plan.cellSize, firstRow: begin, endRow: end });

@@ -2,7 +2,13 @@ import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import { Telemetry } from "@scenurgy/telemetry";
-import { parcelCells, siteSurfaceBehavior, stockExtents } from "@scenurgy/settlement-pack";
+import {
+  buildSiteGeometry,
+  parcelCells,
+  siteStockRegistry,
+  siteSurfaceBehavior,
+  stockExtents,
+} from "@scenurgy/settlement-pack";
 import type { SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import {
   installSiteProviders,
@@ -130,6 +136,7 @@ it("selects two residential suppliers by scoped context, connects them, and tran
         b.parts.filter((s) => s.owner === p.id).map((s) => ({ ...s, material: b.material })),
       );
       expect(parts.some((s) => s.part.includes(".door.") || s.part.includes(".entry."))).toBe(true);
+      expect(parts.some((s) => s.part === "frontage.walk" && s.faceCount === 2)).toBe(true);
       const pane = parts.find((s) => s.material === "glass");
       if (!pane) throw Error("Missing mapped glass");
       expect(siteSurfaceBehavior(pane.material, pane.part)).toEqual({ opaque: false, solid: true });
@@ -155,6 +162,13 @@ it("narrows business and industry by use and refuses a hard exclusion on the sam
     kit,
   );
   expect(plan.placed.map((p) => p.form).sort()).toEqual(["built:Depot", "built:Shop"]);
+  expect(plan.tiles.some((t) => t.road)).toBe(false);
+  for (const level of ["near", "far"] as const) {
+    const mesh = buildSiteGeometry(plan, level, 0, plan.size, undefined, kit.stock);
+    expect(
+      mesh.batches.some((batch) => batch.parts.some((run) => run.part === "frontage.walk")),
+    ).toBe(false);
+  }
   const failed = await generate(kit, items, {
     samples: [{ at: [7, 7], layer: "exclude", value: 1 }],
   });
@@ -239,6 +253,7 @@ it("selects passenger and goods vehicles by use in a connected working district"
         firstSurface = mesh.nextSurface;
       }
       expect(parts.has("bay.paving")).toBe(true);
+      expect(parts.has("frontage.walk")).toBe(true);
       expect(
         [...parts].filter((part) => part.endsWith(".tyre.tread.tyre")).length,
       ).toBeGreaterThanOrEqual(4);
@@ -271,3 +286,50 @@ it("measures every parked transport against its own ground datum and refuses inc
   expect(bad.result.kind).not.toBe("Committed");
   expect(bad.journal.head().revision).toBe(0);
 }, 30000);
+
+it("refuses a missing approach and a one-corner gap even if the outer pad and vehicle still fit", () => {
+  const recipe = siteVehicles.recipes.find((r) => r.form === "move:Car");
+  if (!recipe?.verify) throw Error("Missing verified car");
+  const step = 4.25;
+  const item = {
+    form: recipe.form,
+    id: "parking",
+    ...parcelCells(recipe, step),
+    style,
+    floors: 1,
+    entrance: true,
+    support: "land" as const,
+  };
+  const missing = siteStockRegistry([
+    {
+      ...recipe,
+      build(frame, owner, w, d, seed) {
+        recipe.build(frame, owner, w, d, seed, false);
+      },
+    },
+  ]);
+  expect(stockExtents(item, step, 911, undefined, missing)).toBeUndefined();
+  let changed = false;
+  const altered = siteStockRegistry([
+    {
+      ...recipe,
+      verify(owner, mesh) {
+        if (mesh.detail === "far")
+          for (const batch of mesh.batches) {
+            const strip = batch.parts.find((run) => run.part === "frontage.walk");
+            if (!strip) continue;
+            const tip = batch.indices[3 * strip.firstFace + 1];
+            if (tip === undefined) throw Error("Missing walk tip");
+            // Pull a single rim vertex backwards by 12 cm. The other rim keeps
+            // exactly the same AABB. Neither an area check nor a tag would catch it.
+            const z = tip * 3 + 2;
+            batch.positions[z] = (batch.positions[z] ?? 0) - 0.12;
+            changed = true;
+          }
+        return recipe.verify(owner, mesh);
+      },
+    },
+  ]);
+  expect(stockExtents(item, step, 911, undefined, altered)).toBeUndefined();
+  expect(changed).toBe(true);
+});

@@ -34,6 +34,9 @@ export function hardstand(width: number, length: number) {
  * open channel for the 24 mm flanges. Running rails terminate short of the
  * parcel boundary; a passenger approach is not a claim of linked rail service. */
 export function siding(frame: SiteStockFrame): void {
+  // The end landing is beyond both buffer faces and the last sleeper. Its
+  // edges stay within the running rails; no access path crosses the wheels.
+  siteSlab(frame, "bed.platform", "stone", 0x858983, [0, 0, 10.64], 1.1, 0.045, 0.52);
   for (let i = -16; i <= 16; i++)
     siteSlab(
       frame,

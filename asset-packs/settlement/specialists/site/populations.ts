@@ -3,7 +3,7 @@ import { rolePopulations } from "@scenurgy/solver";
 import type { Multiplicity } from "@scenurgy/solver";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
-import { siteRoot } from "@scenurgy/settlement-pack";
+import { parcelCells, siteRoot } from "@scenurgy/settlement-pack";
 import { ensure, gridRatio, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 
 /** @param t - One normalized, unitless scalar.
@@ -168,7 +168,13 @@ export function* sitePopulations(
       // impossible counts. Every joint choice is measured again after binding.
       const sizes = stock.rows
         .filter((s) => catalog.isSubtype(s.type, r.type))
-        .map((s) => s.width * s.depth);
+        .map((s) => {
+          // Metric suppliers describe their minimum pad in metres; their bare
+          // cell floors are only lower guards. Using those floors as area can
+          // eliminate all feasible counts before the first candidate is tried.
+          const { width, depth } = parcelCells(s, step);
+          return width * depth;
+        });
       ensure(sizes.length);
       lower = required / Math.max(...sizes);
       upper = allowed / Math.min(...sizes);

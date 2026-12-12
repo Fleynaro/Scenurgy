@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
-import { parseWorldSeed } from "@scenurgy/contracts";
+import { parseWorldSeed, parseDurableId } from "@scenurgy/contracts";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
+import { examples } from "../../../apps/client/player/examples/catalog";
 import { WorldJournal } from "@scenurgy/world";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { siteForLock } from "../../../apps/client/composition/site-installation";
+import { siteForLock, bundledSite } from "../../../apps/client/composition/site-installation";
 import { allocatePlayerDraft } from "../../../apps/client/player/capabilities/contract";
 import {
   playerCapabilities,
@@ -63,3 +65,72 @@ it("treats omitted worker pins as stock only, never as latest or arbitrary editi
     await expect(siteForLock(invalid)).rejects.toThrow(/edition/);
   }
 });
+
+// The new catalog is an actual installation, not an implementation alias for
+// the old pin. Re-authoring a stock file preserves its full declarative intent.
+const native = "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af";
+
+it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
+  const fresh = await bundledSite();
+  for (const namespace of ["built", "move"]) {
+    expect(fresh.metadata.packPin(namespace)).toBeDefined();
+    expect((await siteForLock(historical)).metadata.packPin(namespace)).toBeUndefined();
+  }
+  const concrete = await siteForLock(native);
+  const context = allocatePlayerDraft(
+    parseWorldSeed(50301),
+    "00000000-0000-4000-8000-000000000002",
+  );
+  const { capability } = await resolvePlayerCatalog(native, context);
+  const overview = await capability.promptExtensions?.();
+  expect(overview?.lock).toBe(concrete.metadata.lock);
+  expect(overview?.packs.built).toContain("Residential housing");
+  expect(overview?.packs.move).toContain("Public transit");
+  const original = await resolvePlayerCatalog(historical, context);
+  expect(await original.capability.promptExtensions?.()).toBeUndefined();
+});
+
+it.each(["market", "shift"])(
+  "replays shipped %s through its own active recipe pins",
+  async (id) => {
+    const example = examples.find((e) => e.id === id);
+    if (!example) throw Error("Missing site input");
+    const preset = readGenerationPreset(example.source);
+    const ctx = allocatePlayerDraft(preset.seed, "00000000-0000-4000-8000-000000000003");
+    const { capability, genesis } = await resolvePlayerCatalog(preset.lock, ctx);
+    const { metadata, authority } = await capability.admission(ctx);
+    const { command } = await preset.rebind(metadata, authority, parseDurableId("test:link", ""));
+    const writer = new WorldJournal(genesis);
+    const result = await (
+      await installedWorldGeneration()
+    ).handle(writer, command, new AbortController().signal);
+    expect(result.kind).toBe("Committed");
+    const cold = WorldJournal.recover(genesis, structuredClone(writer.captureRootCheckpoint()));
+    const kit = await siteForLock(cold.head().catalog);
+    const { plan } = await restoreSite(cold, undefined, kit);
+    if (id === "market") {
+      // 529 cells × 6–13% permits 32–68 cells. A metric dwelling at 3m
+      // resolution needs 25 cells, not a single placeholder cell.
+      const houses = plan.placed.filter((p) => p.form === "built:Dwelling");
+      expect(houses).toHaveLength(2);
+      expect(houses.reduce((n, p) => n + p.width * p.depth, 0)).toBe(50);
+    } else {
+      expect(plan.placed.map((p) => p.form).sort()).toEqual([
+        "built:Apartments",
+        "built:Factory",
+        "built:Shop",
+        "move:Bus",
+        "move:Car",
+        "move:Lorry",
+      ]);
+      for (const piece of plan.placed) {
+        const [owner] = piece.form.split(":");
+        expect(cold.read().asset(parseDurableId("site:" + piece.id, ""))?.recipe).toMatchObject({
+          outputType: piece.form,
+          packageDigest: kit.metadata.packPin(owner ?? "")?.digest,
+        });
+      }
+    }
+  },
+  30000,
+);

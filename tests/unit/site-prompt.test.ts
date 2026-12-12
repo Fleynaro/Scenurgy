@@ -14,7 +14,7 @@ import {
   siteDraft,
   siteGeneration,
 } from "@scenurgy/settlement-pack/specialists";
-import { site } from "../../apps/client/player/capabilities/site.player";
+import { resolvePlayerCatalog } from "../../apps/client/player/capabilities/registry";
 import { editSketchObject } from "../../apps/client/player/site-editor/objects";
 import { sitePromptField } from "../../apps/client/player/site-editor/prompt";
 import { readSiteSketch } from "../../apps/client/player/site-editor/read";
@@ -274,12 +274,11 @@ describe("world composer prompt field", () => {
       ],
     };
     const { result, journal, root, command, hash } = await submit(field, "623");
-    const fields = await site.editFields?.recover({
-      command,
-      hash,
-      seed: root.seed,
-      identity: { world: root.world, timeline: root.timeline },
-    });
+    // submit() intentionally exercises the original stock catalog. Recover
+    // through that pin, not the newer installation shown on an empty form.
+    const context = { seed: root.seed, identity: { world: root.world, timeline: root.timeline } };
+    const { capability } = await resolvePlayerCatalog(root.catalog, context);
+    const fields = await capability.editFields?.recover({ command, hash, ...context });
     const value = fields?.get("sketch");
     if (!value) throw Error("Missing editable sketch");
     const candidate = readSiteSketch(value);
@@ -458,12 +457,9 @@ describe("vector scopes in the ordinary site request", () => {
     };
     const { result, journal, root, command, hash } = await submit(field, "4062");
     expect(result).toMatchObject({ kind: "Committed" });
-    const editable = await site.editFields?.recover({
-      command,
-      hash,
-      seed: root.seed,
-      identity: { world: root.world, timeline: root.timeline },
-    });
+    const context = { seed: root.seed, identity: { world: root.world, timeline: root.timeline } };
+    const { capability } = await resolvePlayerCatalog(root.catalog, context);
+    const editable = await capability.editFields?.recover({ command, hash, ...context });
     const sketch = readSiteSketch(editable?.get("sketch") ?? "{}");
     expect(sketch).toEqual(read(field));
     expect(canonicalJson(siteDraft(root, sketch))).toBe(command);

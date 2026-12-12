@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af",
+  "setting": "site:setting",
+  "defaultSeed": "50301",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [4],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1, 0.13, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.58, 0.53, 197],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "works"
+          }
+        ],
+        "id": "use.0.0",
+        "op": "built:use.Production"
+      },
+      {
+        "args": [
+          {
+            "ref": "works"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "loading"
+          }
+        ],
+        "id": "use.1.0",
+        "op": "move:use.Road"
+      },
+      {
+        "args": [
+          {
+            "ref": "loading"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "cafe"
+          }
+        ],
+        "id": "use.2.0",
+        "op": "built:use.Retail"
+      },
+      {
+        "args": [
+          {
+            "ref": "cafe"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "coach"
+          }
+        ],
+        "id": "use.3.0",
+        "op": "move:use.Road"
+      },
+      {
+        "args": [
+          {
+            "ref": "coach"
+          },
+          {
+            "shape": "pin3"
+          }
+        ],
+        "id": "pin3",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "shape": "pin4"
+          }
+        ],
+        "id": "pin4",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          4
+        ],
+        "id": "floors4",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "tenant"
+          }
+        ],
+        "id": "use.5.0",
+        "op": "move:use.Road"
+      },
+      {
+        "args": [
+          {
+            "ref": "tenant"
+          },
+          {
+            "shape": "pin5"
+          }
+        ],
+        "id": "pin5",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "works"
+          },
+          {
+            "ref": "loading"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "loading"
+          },
+          {
+            "ref": "cafe"
+          },
+          1
+        ],
+        "id": "link1",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "works"
+          },
+          {
+            "ref": "coach"
+          },
+          1
+        ],
+        "id": "link2",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "coach"
+          },
+          {
+            "ref": "home"
+          },
+          1
+        ],
+        "id": "link3",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "ref": "tenant"
+          },
+          1
+        ],
+        "id": "link4",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "home"
+          },
+          {
+            "ref": "cafe"
+          },
+          1
+        ],
+        "id": "link5",
+        "op": "site:connect"
+      }
+    ],
+    "entities": [
+      {
+        "id": "works",
+        "reuse": "new",
+        "type": "built:Industry"
+      },
+      {
+        "id": "loading",
+        "reuse": "new",
+        "type": "move:Freight"
+      },
+      {
+        "id": "cafe",
+        "reuse": "new",
+        "type": "built:Business"
+      },
+      {
+        "id": "coach",
+        "reuse": "new",
+        "type": "move:Transit"
+      },
+      {
+        "id": "home",
+        "reuse": "new",
+        "type": "built:Housing"
+      },
+      {
+        "id": "tenant",
+        "reuse": "new",
+        "type": "move:Private"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [26, 0, 30]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [50, 0, 30]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [78, 0, 30]
+      },
+      "pin3": {
+        "kind": "point",
+        "position": [30, 0, 62]
+      },
+      "pin4": {
+        "kind": "point",
+        "position": [66, 0, 70]
+      },
+      "pin5": {
+        "kind": "point",
+        "position": [86, 0, 74]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [104, 256, 104],
+      "unit": "m"
+    },
+    "seed": "50301"
+  }
+}

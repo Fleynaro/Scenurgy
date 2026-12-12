@@ -17,6 +17,7 @@ import estate from "./estate.json?raw";
 import hollows from "./hollows.json?raw";
 import terraces from "./terraces.json?raw";
 import station from "./station.json?raw";
+import shift from "./shift.json?raw";
 import boundary from "./boundary.json?raw";
 import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
@@ -46,14 +47,14 @@ export const examples: readonly PlayerExample[] = [
     title: "Two roofs",
     description:
       "Exactly two houses in open country. No pins, no other buildings. Find where they settled.",
-    version: 1,
+    version: 2,
     source: roofs,
   },
   {
     id: "current",
     title: "Beside the current",
     description: "One house in an unmarked woodland glade, right on the bank of a winding river.",
-    version: 1,
+    version: 2,
     source: current,
   },
   {
@@ -61,7 +62,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Sheltered cove",
     description:
       "A mooring on a lake and two to five places to stay within two cells of its shore.",
-    version: 1,
+    version: 2,
     source: cove,
   },
   {
@@ -69,7 +70,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Orchard court",
     description:
       "One marked tree counts toward the orchard density. A central well and a reserved strip constrain the rest.",
-    version: 1,
+    version: 2,
     source: orchard,
   },
   {
@@ -77,7 +78,7 @@ export const examples: readonly PlayerExample[] = [
     title: "The last lantern",
     description:
       "Cool lights line a river. A single warm, traditional lamp marks an exact spot inland.",
-    version: 1,
+    version: 2,
     source: lanterns,
   },
   {
@@ -85,7 +86,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Field school",
     description:
       "Three to five outdoor workstations share a forest clearing. The supply shelf has a fixed address.",
-    version: 1,
+    version: 2,
     source: school,
   },
   {
@@ -93,7 +94,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Rock garden",
     description:
       "Rest beside a 26-cell outcrop and stay at least three steps from a grove of trees.",
-    version: 1,
+    version: 2,
     source: garden,
   },
   {
@@ -101,7 +102,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Market day",
     description:
       "Market stalls need paths to one well. Keep the homes farther out among the trees.",
-    version: 1,
+    version: 2,
     source: market,
   },
   {
@@ -109,7 +110,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Ridge district",
     description:
       "A three-storey district with a density target surrounds a single ten-storey landmark.",
-    version: 1,
+    version: 2,
     source: ridge,
   },
   {
@@ -117,7 +118,7 @@ export const examples: readonly PlayerExample[] = [
     title: "A forest port",
     description:
       "Moor a small fleet on the lake. Link lakeside storage and a riverside market to a meeting hall.",
-    version: 1,
+    version: 2,
     source: port,
   },
   {
@@ -125,28 +126,28 @@ export const examples: readonly PlayerExample[] = [
     title: "A place to make things",
     description:
       "With no objects specified, find somewhere to work and rest, with storage and a source of light.",
-    version: 5,
+    version: 6,
     source: makers,
   },
   {
     id: "coppice",
     title: "The woodland crossing",
     description: "A secluded cabin, a footpath over water and an old well in a clearing.",
-    version: 5,
+    version: 6,
     source: coppice,
   },
   {
     id: "divide",
     title: "High country",
     description: "Explore a highland camp within two cells of a lake, a river and a rocky ridge.",
-    version: 5,
+    version: 6,
     source: divide,
   },
   {
     id: "commons",
     title: "Market commons",
     description: "A group of seven shelters and three stalls need paths to a single well.",
-    version: 5,
+    version: 6,
     source: commons,
   },
   {
@@ -154,7 +155,7 @@ export const examples: readonly PlayerExample[] = [
     title: "City on two banks",
     description:
       "Eleven houses share one district and need paths to a hall. A lodge stands across the river.",
-    version: 5,
+    version: 6,
     source: quays,
   },
   {
@@ -162,14 +163,14 @@ export const examples: readonly PlayerExample[] = [
     title: "House on the hill",
     description:
       "Explore a two-storey hall, its approach, garden seats and a detached guest house.",
-    version: 5,
+    version: 6,
     source: estate,
   },
   {
     id: "hollows",
     title: "Three hollows",
     description: "Find a loop of paths between three rock entrances with a nearby field camp.",
-    version: 5,
+    version: 6,
     source: hollows,
   },
   {
@@ -177,7 +178,7 @@ export const examples: readonly PlayerExample[] = [
     title: "Glass and greenery",
     description:
       "A modern district with a protected park, a public hall and a cluster of high-rises.",
-    version: 5,
+    version: 6,
     source: terraces,
   },
   {
@@ -185,15 +186,23 @@ export const examples: readonly PlayerExample[] = [
     title: "Orbital relay",
     description:
       "A landing pad and work area share a technical outpost with a signal lamp and eight boulders.",
-    version: 5,
+    version: 6,
     source: station,
   },
   {
     id: "boundary",
     title: "The far bank",
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
-    version: 5,
+    version: 6,
     source: boundary,
+  },
+  {
+    id: "shift",
+    title: "Shift change",
+    description:
+      "Connect a production hall, shop and apartments to a loading bay, public bus and private parking.",
+    version: 1,
+    source: shift,
   },
   {
     id: "workshop",
@@ -215,7 +224,8 @@ export const examples: readonly PlayerExample[] = [
     id: "joinery",
     version: 2,
     title: "One seat turned away",
-    description: "Four seats inherit oak and upholstery. One walnut chair faces away from its table.",
+    description:
+      "Four seats inherit oak and upholstery. One walnut chair faces away from its table.",
     source: joinery,
   },
   {

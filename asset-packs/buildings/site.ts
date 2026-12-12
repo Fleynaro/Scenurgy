@@ -57,6 +57,21 @@ function finish(
   return { geometry: mesh(d), substances, palette, finishPrefix: "buildings:finish." };
 }
 
+/** Actual closing leaves at the ground storey; industrial shutters are hung
+ * between jambs. Deliberately exclude raised rails, guard posts and canopies.
+ * The joint solver rejects missing features and non-walkable jamb separation. */
+const doorway: SiteAssetOffer["frontage"] = {
+  kind: "door",
+  member(slot) {
+    return (
+      slot.includes(".f0.") &&
+      (slot.includes(".door.leaf.") ||
+        /\.entry\.(left|right)\.(glass|panel|wood)$/.test(slot) ||
+        /\.entry\.jamb[AB]\.dark$/.test(slot))
+    );
+  },
+};
+
 /** Inspect the actual first-storey entrance and supporting slab, not the declared
  * storey count alone. A closed exterior is a frontage, not a navigable interior.
  * At least one door member must stand in the positive Z half, touching grade.
@@ -96,6 +111,7 @@ const home: SiteAssetOffer = {
   parcel: { widthM: 12, depthM: 12, affinity: { period: 0.31, richness: 0.57 } },
   maxFloors: 3,
   inspect: front,
+  frontage: doorway,
   survey(style, floors, seed, level) {
     const { architecture, richness, variation } = design(style, seed);
     const p = decodeHouse({
@@ -131,6 +147,7 @@ const block: SiteAssetOffer = {
   floors: 5,
   maxFloors: 12,
   inspect: front,
+  frontage: doorway,
   survey(style, floors, seed, level) {
     const { architecture, richness, variation } = design(style, seed);
     const p = decodeApartment({
@@ -169,6 +186,7 @@ function publicBuilding(
     floors: 2,
     maxFloors: 12,
     inspect: front,
+    frontage: doorway,
     survey(style, floors, seed, level) {
       const { architecture, richness, variation } = design(style, seed);
       const p = decodeCommercial({
@@ -206,6 +224,7 @@ function works(
     parcel: { widthM: 22, depthM: 28 },
     maxFloors: 10,
     inspect: front,
+    frontage: doorway,
     survey(style, floors, seed, level) {
       const { architecture, variation, richness } = design(style, seed);
       const p = decodeIndustrial({

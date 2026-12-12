@@ -154,3 +154,4 @@ export {
   type SiteFabrication,
 } from "./builders/site/fabrication";
 export { slab as siteSlab } from "./builders/site/solids";
+export type { SiteFrontage } from "./builders/site/frontage";

@@ -102,6 +102,8 @@ export interface SiteStockRecipe {
     width: number,
     depth: number,
     seed: number,
+    /** Only the bounded planning probe and a connected dry frontage enable this. */
+    access?: boolean,
   ) => void;
   /** Independently inspect actual local triangles and attributed part ranges at this detail. */
   readonly verify?: (item: SiteItem, geometry: SiteGeometry) => boolean;
@@ -156,7 +158,8 @@ export const defaultSiteStock = siteStockRegistry(
 /** Emit the already selected, trusted recipe in the same frame used for envelope measurement.
  * @param frame - Oriented construction frame in metres. @param item - Resolved stock inputs.
  * @param width - Foundation width in metres. @param depth - Foundation depth in metres.
- * @param seed - Instance-specific construction seed. @param registry - Host-installed code. */
+ * @param seed - Instance-specific construction seed. @param registry - Host-installed code.
+ * @param access - A verified dry road terminates on this front rim. */
 export function buildSiteStock(
   frame: Stock,
   item: SiteItem,
@@ -164,10 +167,11 @@ export function buildSiteStock(
   depth: number,
   seed: number,
   registry: SiteStockRegistry = defaultSiteStock,
+  access = false,
 ): void {
   const recipe = registry.form(item.form);
   if (!recipe) throw RangeError("Missing site stock geometry");
-  recipe.build(frame, item, width, depth, seed);
+  recipe.build(frame, item, width, depth, seed, access);
 }
 /** @param item - Selected physical recipe and resolved floor count and finish.
  * @param step - Survey pitch in metres. @param seed - Survey seed.
@@ -219,7 +223,16 @@ export function stockExtents(
       [0, 0, 0],
     );
     try {
-      recipe.build(frame, item, item.width * step, item.depth * step, stockSeed(item.id, seed));
+      // Reserve and verify the maximum connected envelope. Display may omit
+      // the access surface only when the actual frontage has no road.
+      recipe.build(
+        frame,
+        item,
+        item.width * step,
+        item.depth * step,
+        stockSeed(item.id, seed),
+        true,
+      );
       if ("cause" in interrupted) throw interrupted.cause;
       if (!measured.valid || !measured.faces) return;
       if (
