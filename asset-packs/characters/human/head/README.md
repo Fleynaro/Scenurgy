@@ -79,8 +79,8 @@ head height.
 
 The shell, orbital sectors, dental arches and ear cups each reduce sample
 counts across three representations. The far recipe also omits the lower
-lash strips and corneal glints. The ungroomed head has 15,102 / 6,108 /
-2,048 triangles in the initial adult fixture. Work is linear in emitted
+lash strips and corneal glints. The first release measured 15,102 / 6,108 /
+2,048 triangles for the ungroomed head. Work is linear in emitted
 samples for a fixed channel set. Each build owns its frame, a cache of up
 to 256 sections and the requested detail's buffers. Unrecognized recipe
 fields fail validation in the parent provider.
@@ -116,7 +116,7 @@ clothing or shoulders in motion. No strand dynamics or transparency model
 is implied.
 
 [Facial hair](beard.ts) shares the upper lip and jaw deformation masks.
-`none` excludes both slots. A moustache occupies the upper lip only.
+`none` clears the jaw. Its automatic pairing leaves the lip bare. A moustache occupies the upper lip only.
 `goatee` narrows the jaw layer, `full` extends toward the sideburns and
 `stubble` uses lower relief and a swatch blended with skin. beardLength
 controls growth on the longer styles. Scalp hair and longer facial hair
@@ -174,3 +174,19 @@ lip. Explicit pencil, chevron, walrus, handlebar and horseshoe choices
 override the pairing. The beard and moustache retain separate optical
 ranges even when the same hair dye and PBR draw serve both. The shared
 length control changes their reach. No joint or expression is added.
+
+## Face paint
+
+The [pattern controls](paint-options.ts) select stripes, chevrons, a star
+constellation, festival rays, lightning or diamonds. Apply either side in
+anatomical coordinates or mirror both. Each side gets a hierarchy node
+such as `paint.left`. Its visible strokes have separate hit ranges even
+when both pigments share a colour. The default `none` allocates no coating.
+Stubble uses isotropic grain because the short hairs have no comb direction.
+
+[Projection](paint.ts) clips the stencil against the existing cheek and
+forehead triangles at the requested detail level. Each new point uses the
+same barycentric weights for the bind position and the sparse facial
+deltas. A 0.12 mm forward offset reduces depth fighting. These opaque marks
+follow facial motion and remain beneath overhanging hair. At distance a thin
+mark can alias. See the [cheek hit and motion checks](../../../../tests/integration/assets/human.test.ts).

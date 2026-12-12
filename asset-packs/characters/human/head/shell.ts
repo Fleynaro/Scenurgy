@@ -23,7 +23,7 @@ function knots(lo: number, hi: number, n: number): number[] {
  * @returns One half of the frontal chart. Denser sampling around the nose
  * catches the narrow columella. All levels include identical aperture planes.
  */
-function widths(lod: Level): number[] {
+export function widths(lod: Level): number[] {
   return [
     ...knots(0, 12, [7, 4, 2][lod] ?? 2),
     ...knots(12, 32, [8, 5, 3][lod] ?? 3),
@@ -38,7 +38,7 @@ function widths(lod: Level): number[] {
 /** @param lod - Requested representation. @returns Rings from the chin to
  * the crown. Preserve the mouth, eye and nose boundaries in every recipe.
  */
-function heights(lod: Level): number[] {
+export function heights(lod: Level): number[] {
   const oral = ([4, 3, 1] as const)[lod],
     orbit = ([5, 3, 2] as const)[lod];
   return [

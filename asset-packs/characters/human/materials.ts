@@ -14,6 +14,8 @@ export const finish = (paint: string) => key("finish." + paint);
 export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
   const paints = {
     skin: { rgb: p.skinColor, roughness: 0.55 },
+    pigment: { rgb: p.paintColor, roughness: 0.81 },
+    accent: { rgb: p.accentColor, roughness: 0.74 },
     ...bodyPaints(p),
     ...headPaints(p),
   };
@@ -25,11 +27,13 @@ export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
       const detail: GalleryFinish["detail"] =
         id === "skin" || id === "lip"
           ? { kind: "grain", strength: id === "skin" ? p.skinDetail : 0.27 }
-          : ["hair", "stubble", "brows"].includes(id)
-            ? { kind: "fibres", strength: 0.96 }
-            : substrates[id] === "textile"
-              ? { kind: "weave", strength: 0.39 }
-              : undefined;
+          : id === "stubble"
+            ? { kind: "grain", strength: 0.65 }
+            : ["hair", "brows"].includes(id)
+              ? { kind: "fibres", strength: 0.96 }
+              : substrate(p, id) === "textile"
+                ? { kind: "weave", strength: 0.39 }
+                : undefined;
       return [finish(id), detail ? { ...value, detail } : value];
     }),
   );
@@ -39,6 +43,8 @@ export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
  * can have the same dye even though their uppers use different substrates. */
 export const substrates: Readonly<Record<string, string>> = {
   skin: "tissue",
+  pigment: "cosmetic",
+  accent: "cosmetic",
   dressShirt: "textile",
   lapel: "textile",
   necktie: "textile",
@@ -68,3 +74,13 @@ export const substrates: Readonly<Record<string, string>> = {
   enamel: "dental",
   tongue: "tissue",
 };
+
+/** @param p - Decoded wardrobe. @param id - Batched finish name.
+ * @returns Physical material shared by the optical descriptor and the
+ * relief shader. A polished toe cap cannot acquire the trainers' weave
+ * merely because both leather and canvas share the footwear colour. */
+export function substrate(p: Human, id: string) {
+  return id === "footwear" && (p.shoes === "boots" || p.shoes === "oxfords")
+    ? "leather"
+    : substrates[id];
+}

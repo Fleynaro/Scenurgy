@@ -1,3 +1,4 @@
+import { facePaint } from "./paint";
 import type { Draft } from "../mesh";
 import type { Human } from "../parameters";
 import { facialHair } from "./beard";
@@ -17,6 +18,7 @@ import { skull } from "./shell";
 export function head(d: Draft, p: Human): void {
   const f = new Face(p);
   skull(d, f);
+  facePaint(d, f);
   for (const side of [-1, 1] as const) {
     ear(d, f, side);
     nostril(d, f, side);

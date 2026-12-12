@@ -333,3 +333,35 @@ it("opens the retained 1.0.0 catalog and replays the original default geometry",
   await expect(prepare({ gloves: "full" })).rejects.toThrow();
   expect(original.rig?.channels).toEqual(faceChannels);
 });
+
+it("paints the selected cheek on the live face at each detail level", async () => {
+  const { prepare, build } = await humanFixture();
+  const params = { hair: "bald", asymmetry: 0, paintSide: "left", paintScale: 1 };
+  const painted = await prepare({ ...params, facePaint: "diamonds" });
+  const plain = await prepare(params);
+  expect(plain.construction.parts.some((part) => part.id.startsWith("paint."))).toBe(false);
+  expect(painted.construction.parts.some((part) => part.id.startsWith("paint.right"))).toBe(false);
+  // The cheek centre sits 75 mm above the chin on a 230 mm reference head.
+  // Probe well inside the central diamond to avoid ambiguous shared edges.
+  const y = defaults.height * (1 - (0.134 * 155) / 230);
+  for (const level of [0, 1, 2]) {
+    const model = await build(painted, level),
+      surface = draws(painted, model);
+    expect(axisHit(surface, 0.041, y, 2, 1)?.part).toBe("paint.left.centre");
+    expect(axisHit(surface, -0.041, y, 2, 1)?.part).toBe("head");
+    for (const id of ["pigment", "accent"]) {
+      const dye = model.geometry.find((mesh) => mesh.id === id);
+      expect(
+        dye?.skin?.morphs.some((m) => m.channel === "cheekPuff" && m.deltas.some((x) => x !== 0)),
+      ).toBe(true);
+    }
+    const base = await build(plain, level);
+    expect(model.rig).toEqual(base.rig);
+    // Pigment is a separate coating. Enabling it must never deform the
+    // neutral landmark samples or create a second hidden head.
+    expect(model.geometry.find((m) => m.id === "skin")?.positions).toEqual(
+      base.geometry.find((m) => m.id === "skin")?.positions,
+    );
+  }
+  await expect(prepare({ facePaint: "festival", paintSide: "cameraLeft" })).rejects.toThrow();
+}, 15000);

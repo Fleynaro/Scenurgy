@@ -39,3 +39,17 @@ it("keeps grain on skin, fabric on clothing and a validated near-only chart on c
     expect(cheaper.meshes.every((m) => !m.detail && !m.flow)).toBe(true);
   }
 });
+
+it("keeps the fabric weave off leather uppers and uses grain on short stubble", async () => {
+  const card = gallery[0];
+  if (!card) throw Error("Missing human");
+  for (const shoes of ["boots", "oxfords", "sneakers"]) {
+    const model = await card.build({ lod: "near", shoes, beard: "stubble" });
+    const upper = model.meshes.find((mesh) => mesh.material === "characters:finish.footwear");
+    expect(upper).toBeDefined();
+    expect(upper?.detail?.kind).toBe(shoes === "sneakers" ? "weave" : undefined);
+    expect(
+      model.meshes.find((mesh) => mesh.material === "characters:finish.stubble")?.detail?.kind,
+    ).toBe("grain");
+  }
+});

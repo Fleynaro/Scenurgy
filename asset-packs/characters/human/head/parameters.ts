@@ -234,6 +234,8 @@ export function headPaints(p: Human): Record<string, GalleryFinish> {
 /** Pack vocabulary keys. Laterality and upper/lower occurrences live in IDs. */
 export const headTypes: readonly string[] = [
   "head",
+  "facePaint",
+  "paintStroke",
   "ear",
   "nose",
   "nostril",

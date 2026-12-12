@@ -1,3 +1,4 @@
+import { paintDefaults, paintFields } from "./head/paint-options";
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault, parseSymbol } from "@scenurgy/contracts";
 import { bodyDefaults, bodyFields } from "./body/parameters";
@@ -26,6 +27,7 @@ export const defaults = {
   lidFold: 0.53,
   ...bodyDefaults,
   ...headDefaults,
+  ...paintDefaults,
 };
 /** All dimensions and colours resolved, even when a layer is hidden. */
 export type Human = Readonly<typeof defaults>;
@@ -97,6 +99,7 @@ export const fields: readonly GalleryField[] = [
   },
   ...bodyFields,
   ...headFields,
+  ...paintFields,
 ];
 
 const schema = new Map(fields.map((field) => [field.key, field]));
