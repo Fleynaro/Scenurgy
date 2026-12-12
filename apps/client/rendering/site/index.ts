@@ -40,6 +40,7 @@ import type {
 import { surveyFraming } from "./framing";
 import { framingRadius } from "../../assets/preview/framing";
 import { StoneDetail } from "../stone-detail";
+import { FinishFrame } from "../finish-frame";
 import { mountSiteTraversal } from "./traversal";
 import { SiteSurfaceDetail } from "./surface-detail";
 import { createFlightView } from "../flight";
@@ -75,8 +76,9 @@ const angles: Record<SiteViewAngle, readonly [number, number]> = {
   left: [Math.PI, Math.PI / 2],
   top: [Math.PI / 2, 0.006],
 };
-/** @param slot - Pack material contract. @param scene - Native owner. @returns Shared PBR finish. */
-function finish(slot: SiteMaterial, scene: Scene): PBRMaterial {
+/** @param slot - Pack material contract. @param scene - Native owner.
+ * @param frame - Current signed material projection. @returns Shared PBR finish. */
+function finish(slot: SiteMaterial, scene: Scene, frame: FinishFrame): PBRMaterial {
   const m = new PBRMaterial("site-" + slot, scene);
   m.albedoColor = Color3.White();
   m.metallic = slot === "metal" ? 0.44 : slot === "water" ? 0.08 : 0;
@@ -101,8 +103,9 @@ function finish(slot: SiteMaterial, scene: Scene): PBRMaterial {
     m.backFaceCulling = false;
     m.twoSidedLighting = true;
   }
-  if (slot === "stone") new StoneDetail(m);
-  if (slot === "earth" || slot === "wood" || slot === "water") new SiteSurfaceDetail(m, slot);
+  if (slot === "stone") new StoneDetail(m, frame);
+  if (slot === "earth" || slot === "wood" || slot === "water")
+    new SiteSurfaceDetail(m, slot, frame);
   return m;
 }
 /** @param mesh - Native batch.
@@ -232,6 +235,7 @@ export async function openSiteView(
     floor.material = sky;
     floor.isPickable = false;
     floor.receiveShadows = true;
+    const frame = new FinishFrame();
     const batches = new Map<AbstractMesh, SiteBatch>(),
       mats = new Map<SiteMaterial, PBRMaterial>();
     let triangles = 0,
@@ -249,7 +253,7 @@ export async function openSiteView(
     const material = (label: SiteMaterial) => {
       const known = mats.get(label);
       if (known) return known;
-      const mat = finish(label, world);
+      const mat = finish(label, world, frame);
       if (options.frontier || rim) new WindowHorizon(mat, footprint);
       mat.onError = (_effect, errors) => {
         rejectShader?.(new Error(errors));
@@ -443,6 +447,7 @@ export async function openSiteView(
         material,
         present(origin) {
           flight?.clearSelection();
+          frame.move(origin);
           floor.setEnabled(!origin);
           for (const section of sections) section(origin !== undefined);
           // The cached shadow map was framed only for the unshifted survey. Do not

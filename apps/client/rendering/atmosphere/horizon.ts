@@ -35,7 +35,8 @@ export class WindowHorizon extends MaterialPluginBase {
     material: PBRMaterial,
     private readonly current: () => ResidentFootprint | undefined,
   ) {
-    super(material, "ScenurgyWindowHorizon", 182, {}, true, true);
+    // Do not let a cached plain PBR effect bypass the window's uniforms.
+    super(material, "ScenurgyWindowHorizon", 182, { SCEN_WINDOW_HORIZON: true }, true, true);
   }
 
   /** @returns Shared footprint and optional visual guard, never per-owner data. */

@@ -238,6 +238,23 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
   expect(workload.slow.draws).toEqual(workload.first.draws);
   expect(workload.slow.error).toBe(0);
   expect(workload.recovered).toEqual(workload.first);
+  const finishes = await page.evaluate(() => window.skyReview.finishes());
+  await info.attach("finish-stability.json", {
+    body: JSON.stringify(finishes),
+    contentType: "application/json",
+  });
+  expect(finishes.error).toBe(0);
+  expect(finishes.distinct).toBe(5);
+  expect(finishes.previewStone).toBe(finishes.projectedStone);
+  expect(finishes.samples).toHaveLength(16);
+  for (const trial of finishes.samples) {
+    expect(trial.restored.peak).toBe(0);
+    for (const rebase of [trial.positive, trial.negative, trial.diagonal]) {
+      expect(rebase.mean).toBeLessThan(0.05);
+      expect(rebase.peak).toBeLessThanOrEqual(4);
+    }
+    expect(trial.unrelated.mean).toBeGreaterThan(0.3);
+  }
   expect(await page.evaluate(() => window.skyReview.close())).toEqual({
     meshes: 1,
     lights: 0,

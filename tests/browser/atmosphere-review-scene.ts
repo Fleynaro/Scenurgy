@@ -1,3 +1,6 @@
+import { FinishFrame } from "../../apps/client/rendering/finish-frame";
+import { SiteSurfaceDetail } from "../../apps/client/rendering/site/surface-detail";
+import { StoneDetail } from "../../apps/client/rendering/stone-detail";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
@@ -368,6 +371,93 @@ function openReview() {
         return { first: observe(16, 0), slow: observe(60, 65), recovered: observe(16, 1600) };
       } finally {
         engine.getDeltaTime = original;
+      }
+    },
+    /** @returns Native surface readbacks along identical eye-to-ground rays.
+     * Shift the draw and camera together, undoing an equal signed origin change.
+     * Lighting, physical distances, seed and weather stay fixed. */
+    async finishes() {
+      if (!sky) throw new Error("Missing active sky");
+      sky.edit({ hour: 12, daySeconds: 0, cover: 0, visibility: 10000 });
+      const samples = [];
+      const frame = new FinishFrame();
+      const boards: ReturnType<typeof CreateGround>[] = [];
+      const programs = new Set<number>();
+      let projectedStone = 0;
+      let previewStone = 0;
+      floor.setEnabled(false);
+      try {
+        // Keep every material alive to exercise Babylon's shared shader cache.
+        // Disposing each one after its draw can hide an incompatible UBO reuse.
+        for (const slot of ["earth", "wood", "water", "stone", "plain", "preview"] as const) {
+          const board = CreateGround(slot, { width: 8, height: 8 }, scene);
+          boards.push(board);
+          const m = new PBRMaterial(slot, scene);
+          m.roughness = 1;
+          m.metallic = 0;
+          m.albedoColor = new Color3(0.25, 0.29, 0.31);
+          if (slot === "stone") new StoneDetail(m, frame);
+          else if (slot === "preview") new StoneDetail(m);
+          else if (slot !== "plain") new SiteSurfaceDetail(m, slot, frame);
+          if (slot !== "preview") new WindowHorizon(m, () => undefined);
+          board.material = m;
+          try {
+            await ready();
+            const capture = (east: number, south: number, dx = 0, dz = 0) => {
+              frame.move([east + dx, south + dz]);
+              board.position.set(-dx, 0, -dz);
+              camera.position.set(-dx, 1, 1.25 - dz);
+              camera.setTarget(board.position);
+              scene.render();
+              const pixels = new Uint8Array(192 * 128 * 4);
+              gl.readPixels(245, 150, 192, 128, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+              return pixels;
+            };
+            const difference = (a: Uint8Array, b: Uint8Array) => {
+              let total = 0,
+                peak = 0;
+              for (let i = 0; i < a.length; i++) {
+                const n = Math.abs(Number(a[i]) - Number(b[i]));
+                peak = Math.max(peak, n);
+                total += n;
+              }
+              return { mean: total / (a.length * 0.75), peak };
+            };
+            // Distinct actual pixels, not just distinct plugin names or defines.
+            const digest = capture(0, 0).reduce((n, c) => Math.imul(n ^ c, 16777619), 0);
+            programs.add(digest);
+            if (slot === "stone") projectedStone = digest;
+            if (slot === "preview") previewStone = digest;
+            if (slot === "plain" || slot === "preview") continue;
+            for (const [east, south, pitch] of [
+              [0, 0, 2],
+              // Straddle the 2048-cell wrap with different terrestrial axes.
+              [(1024 - 0.2) / 5.3, (1024 + 0.2) / 0.62, 1.5],
+              [-3900011 * 4.3, 3900097 * 4.3, 4.3],
+              [2199001701 * 8.25, -1299867111 * 8.25, 8.25],
+            ] as const) {
+              const before = capture(east, south);
+              const positive = difference(before, capture(east, south, 8 * pitch));
+              const negative = difference(before, capture(east, south, 0, -8 * pitch));
+              const diagonal = difference(before, capture(east, south, -8 * pitch, 8 * pitch));
+              const unrelated = difference(before, capture(east + 21.3, south - 3.1));
+              const restored = difference(before, capture(east, south));
+              samples.push({ slot, pitch, positive, negative, diagonal, unrelated, restored });
+            }
+          } finally {
+            board.setEnabled(false);
+          }
+        }
+        return {
+          samples,
+          distinct: programs.size,
+          previewStone,
+          projectedStone,
+          error: gl.getError(),
+        };
+      } finally {
+        for (const board of boards) board.dispose(false, true);
+        floor.setEnabled(true);
       }
     },
     /** @returns Remaining resources after explicit lease release and then full shutdown. */
