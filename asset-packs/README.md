@@ -45,4 +45,6 @@ The [Animations pack](animations/README.md) owns procedural movement. Its exampl
 
 - [Furniture](furniture/README.md): room-scale fittings with composable construction and separate versioned providers.
 
-- [Routes](routes/README.md): metric route frames and checked endpoints for transportation builders.
+- [Routes](routes/README.md): metric route frames, checked endpoints, and [bridge and viaduct builders](routes/bridges/README.md).
+
+- [Streetscape](streetscape/README.md): modular roadside fittings, including [fences and gates](streetscape/fence/README.md).

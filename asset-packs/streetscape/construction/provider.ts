@@ -1,0 +1,257 @@
+import {
+  checkedGalleryValues,
+  hashAssetRecipe,
+  linkAssetProvider,
+  sealAssetRecipe,
+  validatePreparedAsset,
+  canonicalAssetRecipe,
+  type BuildRequest,
+  type BuiltAsset,
+  type GalleryBuilder,
+  type GalleryField,
+  type GalleryValues,
+  type PreparedAsset,
+  type Provider,
+  type ProviderControl,
+  type ProviderInput,
+  type ProviderResult,
+} from "@scenurgy/asset-sdk";
+import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/contracts";
+import { Assembly } from "./assembly";
+import { key } from "./frame";
+import { type Dials, type Values } from "./inputs";
+import { palette } from "./surface";
+
+/** An installed class owns only its decisions about parts, never mutable job state. */
+interface Design<D extends Dials> {
+  /** Editor specification. */ readonly controls: D;
+  /** @param work - This job's analytic model. @param p - Admitted assignments.
+   * Only materialization can turn these records into transferable buffers. */
+  compose(work: Assembly, p: Values<D>): void;
+}
+interface Entry {
+  /** Semantic capability and its sole installed output. */ readonly operation: ReturnType<
+    typeof key
+  >;
+  readonly kind: ReturnType<typeof key>;
+  /** Public card key. */ readonly id: string;
+  /** Design weight used for required support estimates, not certification. */ readonly kg: number;
+  /** @param p - Checked input. @returns Requested geometry plan. */ plan(
+    p: GalleryValues,
+  ): Assembly;
+  /** @param raw - Untrusted assignment. @param exact - Never fill missing settings on restore. */ parse(
+    raw: unknown,
+    exact: boolean,
+  ): GalleryValues;
+}
+/** Full saved values are independent of the currently selected render level. */
+type RecordV1 = PreparedAsset & { readonly settings: GalleryValues };
+/** @param item - Immutable operation. @param raw - Durable record. Validate
+ * every saved control, even those hidden behind an optional component. */
+function unpack(item: Entry, raw: PreparedAsset): RecordV1 {
+  const r = validatePreparedAsset(raw);
+  if (
+    r.provider !== item.operation ||
+    r.outputType !== item.kind ||
+    r.recipeVersion !== 1 ||
+    !("settings" in r)
+  )
+    throw new ContractFault("InvalidAsset", "/streetscape", "Unexpected street recipe");
+  return { ...r, settings: item.parse(r.settings, true) };
+}
+/** @param control - Optional host telemetry. @param phase - Stable span key.
+ * @param task - Bounded worker operation. Observe aggregate outcomes only;
+ * a broken diagnostic adapter must not prevent the asset from being built. */
+async function observe<T>(
+  control: ProviderControl,
+  phase: string,
+  task: () => Promise<ProviderResult<T>>,
+) {
+  let span;
+  try {
+    span = control.observe?.(phase);
+  } catch {
+    /* Optional adapter. */
+  }
+  let status: "ok" | "cancelled" | "error" = "error",
+    reason = "Invalid";
+  try {
+    control.signal.throwIfAborted();
+    const result = await task();
+    control.signal.throwIfAborted();
+    status = "ok";
+    reason = result.kind === "Unknown" ? result.reason : result.kind;
+    return result;
+  } finally {
+    try {
+      span?.finish(control.signal.aborted ? "cancelled" : status, reason);
+    } catch {
+      /* Telemetry is non-authoritative. */
+    }
+  }
+}
+/** Versioned SDK adapter shared by the trusted gallery and pack installation. */
+class StreetOperation implements Provider<GalleryValues, RecordV1, BuiltAsset> {
+  /** @param e - Typed operation descriptor. @param pin - Host's installed artifact. */
+  constructor(
+    private readonly e: Entry,
+    private readonly pin: PackPin,
+  ) {}
+  /** @param input - Validated sparse request. @param control - Current worker.
+   * @returns Sealed analytical construction. No LOD mesh is prepared speculatively. */
+  prepare(input: ProviderInput<GalleryValues>, control: ProviderControl) {
+    return observe<RecordV1>(control, "streetscape.prepare", async () => {
+      if (input.outputType !== undefined && input.outputType !== this.e.kind)
+        return { kind: "Unknown", reason: "Unsupported" };
+      if (input.budget.work < 1 || input.budget.bytes < 1024)
+        return { kind: "Unknown", reason: "BudgetExceeded" };
+      const settings = input.params,
+        construction = this.e.plan(settings).describe(this.e.id, this.e.kg);
+      const value = await sealAssetRecipe({
+        provider: this.e.operation,
+        outputType: this.e.kind,
+        settings,
+        construction,
+        recipeVersion: 1,
+        packageDigest: this.pin.digest,
+        dependencyFingerprint: input.dependencyFingerprint,
+        catalog: input.catalog,
+      });
+      if (new TextEncoder().encode(canonicalAssetRecipe(value)).length > input.budget.bytes)
+        return { kind: "Unknown", reason: "BudgetExceeded" };
+      return { kind: "Witness", value };
+    });
+  }
+  /** @param request - Pinned recipe and requested resident representation.
+   * @param control - Cancellation/diagnostics. @returns Owned mesh buffers
+   * only if replayed construction actually matches the authenticated input. */
+  build(request: BuildRequest<RecordV1>, control: ProviderControl) {
+    return observe<BuiltAsset>(control, "streetscape.build", async () => {
+      const { budget, level } = request;
+      if (level !== 0 && level !== 1 && level !== 2)
+        return { kind: "Unknown", reason: "Unsupported" };
+      const { digest, ...record } = request.prepared;
+      const allowance = record.construction.lods[level];
+      if (
+        !allowance ||
+        budget.work < 2 ||
+        budget.triangles < allowance.maxTriangles ||
+        budget.bytes < allowance.maxBytes
+      )
+        return { kind: "Unknown", reason: "BudgetExceeded" };
+      const work = this.e.plan(record.settings);
+      // Hash the replayed plan rather than trusting a recomputed digest attached
+      // to an inconsistent but structurally valid saved list of visible members.
+      if (
+        record.packageDigest !== this.pin.digest ||
+        (await hashAssetRecipe(record)) !== digest ||
+        canonicalAssetRecipe(record.construction) !==
+          canonicalAssetRecipe(work.describe(this.e.id, this.e.kg))
+      )
+        throw new ContractFault("InvalidAsset", "/streetscape", "Street recipe changed");
+      return {
+        kind: "Witness",
+        value: {
+          schemaVersion: 1,
+          recipe: digest,
+          level,
+          geometry: work.emit(level, control.signal),
+        },
+      };
+    });
+  }
+}
+
+/** @param design - One domain's geometric algorithm. @param d - Editor
+ * descriptions, mass estimate, and sparse examples. @returns Pack registration
+ * plus a gallery card that calls the exact same provider and validation code. */
+export function register<D extends Dials>(
+  design: Design<D>,
+  d: {
+    id: string;
+    name: string;
+    category: string;
+    description: string;
+    kg: number;
+    sheet: string;
+    presets: readonly (readonly [string, string, Partial<Values<D>>])[];
+  },
+) {
+  const { id, name, description, category, kg, presets } = d;
+  const operation = key("make." + id),
+    kind = key("kind." + id);
+  const entries = Object.entries(design.controls);
+  const fields = entries.map(([k, v]) => v.field(k));
+  const defaults = Object.fromEntries(entries.map(([k, v]) => [k, v.initial]));
+  function parse(raw: unknown, exact = false) {
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      Array.isArray(raw) ||
+      Object.keys(raw).some((k) => !Object.hasOwn(defaults, k))
+    )
+      throw new ContractFault("InvalidAsset", "/streetscape/" + id, "Unknown street control");
+    // Domain inference comes from the same immutable schema passed to the
+    // SDK checker; no unchecked values are accepted by the geometry class.
+    return checkedGalleryValues({ fields }, exact ? raw : { ...defaults, ...raw }) as Values<D>;
+  }
+  const entry: Entry = {
+    operation,
+    kind,
+    id,
+    kg,
+    parse,
+    plan(p) {
+      const work = new Assembly();
+      design.compose(work, parse(p, true));
+      return work;
+    },
+  };
+  const link = (pin: PackPin) =>
+    linkAssetProvider({
+      pin,
+      id: operation,
+      params: (raw) => parse(raw),
+      prepared: (r) => unpack(entry, r),
+      create: () => new StreetOperation(entry, pin),
+    });
+  const symbols: SymbolDefinition[] = [
+    { id: kind, kind: "type", label: name },
+    { id: operation, kind: "provider", label: "Build " + name, outputs: [kind] },
+  ];
+  const lod: GalleryField = {
+    key: "lod",
+    kind: "select",
+    label: "Geometry detail",
+    group: "Representation",
+    options: ["near", "mid", "far"].map((value) => ({ value, label: value })),
+  };
+  function card(manifest: { namespace: string; version: string }): GalleryBuilder {
+    return {
+      id,
+      name,
+      category,
+      description,
+      tags: ["street", "outdoor", category.toLowerCase(), ...id.split("-")],
+      fields: [lod, ...fields],
+      presetSheet: { url: d.sheet, columns: 4, aspect: 44 / 39 },
+      presets: presets.map(([name, description, p]) => ({
+        name,
+        description,
+        values: { ...parse(p), lod: "near" },
+      })),
+      async build({ lod, ...input }) {
+        if (lod !== "near" && lod !== "mid" && lod !== "far")
+          throw RangeError("Unsupported street detail");
+        const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
+        const p = parse(input, true);
+        const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
+        return buildGalleryProvider(manifest, link, p, level, 0, palette(p, level), {
+          min: [-48, -48, -48],
+          max: [48, 48, 48],
+        });
+      },
+    };
+  }
+  return { id, link, card, symbols };
+}
