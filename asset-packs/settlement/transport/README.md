@@ -75,3 +75,8 @@ read measured owner stubs at their free ends, preserve exact scope and direction
 directed linked trip through the new network. Inexact Site mesh rims are not rounded into this
 lattice; a different verified boundary provider is necessary. The join does not authorize
 publication or give a new traffic right.
+
+[Joint district proposals](joined-district.ts) let one search choose stations using both
+evidence obligations. The cheapest self-supporting detached candidate is rejected when its
+actual terminal stubs cannot join. Ground and terminal evidence refer to the same accepted
+candidate; neither can move an authored pin or confer an installation grant.
