@@ -63,6 +63,10 @@ function compileLayer({ track: t, start, duration }: Interval, seed: number) {
     weight = a.scalar("weight", t.weight, 1);
   const passes = t.repeat ?? 1,
     period = duration / passes;
+  const envelope = (elapsed: number) =>
+    weight(progress(elapsed, duration, passes)) *
+    (t.fadeIn ? ease(elapsed / t.fadeIn) : 1) *
+    (t.fadeOut ? ease((duration - elapsed) / t.fadeOut) : 1);
   const meta = {
     id: t.id,
     ...(t.priority === undefined ? {} : { priority: t.priority }),
@@ -142,15 +146,21 @@ function compileLayer({ track: t, start, duration }: Interval, seed: number) {
         const fields = keys.flatMap((k) =>
           t[k] === undefined || t[k] === "auto" ? [] : [[k, a.scalar(k, t[k])] as const],
         );
-        const route = compileGait(duration, (time) => {
-          const u = progress(time, duration, passes),
-            out: GaitControls = {};
-          for (const [k, f] of fields) out[k] = f(u);
-          return out;
-        });
+        const route = compileGait(
+          duration,
+          (time) => {
+            const u = progress(time, duration, passes),
+              out: GaitControls = {};
+            for (const [k, f] of fields) out[k] = f(u);
+            return out;
+          },
+          envelope,
+        );
+        // Travel and foot anchors share one integral. Scaling the resulting
+        // position a second time would pull the actor back to the origin.
         return (_u, elapsed, _l, w) => ({
           weight: w,
-          control: { ...meta, weight: w, kind: "gait", gait: route(elapsed) },
+          control: { ...meta, weight: 1, kind: "gait", gait: route(elapsed) },
         });
       }
       default: {
@@ -182,11 +192,8 @@ function compileLayer({ track: t, start, duration }: Interval, seed: number) {
     if (age < 0 || (!t.hold && age > duration + 1e-9)) return;
     const elapsed = Math.min(age, duration),
       u = progress(elapsed, duration, passes);
-    const w =
-      weight(u) *
-      (t.fadeIn ? ease(elapsed / t.fadeIn) : 1) *
-      (t.fadeOut ? ease((duration - elapsed) / t.fadeOut) : 1);
-    return w > 0 ? layer(u, elapsed, lod, w) : undefined;
+    const w = envelope(elapsed);
+    return w > 0 || (t.kind === "gait" && t.weight !== 0) ? layer(u, elapsed, lod, w) : undefined;
   };
 }
 /** @param rig - Original palette. @param request - Validated channel mapping.
@@ -204,15 +211,16 @@ function retarget(rig: AssetRig, request: MotionRequest): AssetRig {
     : rig;
 }
 /** @param triplet - An untrusted anchor read from a replay or worker message.
+ * @param limit - Same absolute bound as the authored position or angle.
  * @returns Whether a dense finite XYZ value was supplied. Sparse arrays can
  * bypass Array.every, so read all three slots directly at the boundary. */
-function xyz(triplet: readonly number[]) {
+function xyz(triplet: readonly number[], limit: number) {
   return (
     Array.isArray(triplet) &&
     triplet.length === 3 &&
-    Number.isFinite(triplet[0]) &&
-    Number.isFinite(triplet[1]) &&
-    Number.isFinite(triplet[2])
+    [0, 1, 2].every(
+      (i) => typeof triplet[i] === "number" && Math.abs(triplet[i] ?? Infinity) <= limit,
+    )
   );
 }
 /** @param rig - Shared neutral rig. @param score - Owned normalized request.
@@ -248,7 +256,7 @@ function program(rig: AssetRig, score: MotionRequest): MotionProgram {
     sample(cursor, lod = 0, observations = []): MotionFrame {
       landmarks.clear();
       for (const o of observations) {
-        if (!props.has(o.id) || landmarks.has(o.id) || !xyz(o.at) || !xyz(o.turn))
+        if (!props.has(o.id) || landmarks.has(o.id) || !xyz(o.at, 10000) || !xyz(o.turn, 64))
           throw Error("Invalid observed motion frame " + o.id);
         landmarks.set(o.id, o);
       }

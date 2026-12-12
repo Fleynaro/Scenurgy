@@ -32,11 +32,25 @@ interface Knot {
 
 /** @param duration - Active window in seconds including all repeated passes.
  * @param controls - Pure sample at seconds since the window began.
+ * @param strength - Envelope applied to velocity before integration. A
+ * fading step shortens its remaining travel without undoing prior distance.
  * @returns Seekable integrated route. Stance samples invert accumulated cadence
  * at integer step numbers, so the same foot references the exact same point
  * even as speed, heading, width and cadence change. No dependence on render FPS.
  */
-export function compileGait(duration: number, controls: (time: number) => GaitControls) {
+export function compileGait(
+  duration: number,
+  controls: (time: number) => GaitControls,
+  strength: (time: number) => number = () => 1,
+) {
+  const atTime = (time: number) => {
+    const c = { ...defaults, ...controls(time) };
+    const gain = strength(time);
+    c.speed *= gain;
+    c.swing *= gain;
+    c.lift *= gain;
+    return c;
+  };
   // 60 quadrature intervals per second resolve steering and acceleration
   // independently of display sampling. Cap long takes at 4096 intervals.
   if (!(duration > 0)) throw RangeError("Gait requires a positive window");
@@ -47,7 +61,7 @@ export function compileGait(duration: number, controls: (time: number) => GaitCo
   knots.push(prev);
   for (let i = 1; i <= count; i++) {
     // Midpoint integration is exact for constant yaw and a linear speed ramp.
-    const c = { ...defaults, ...controls((i - 0.5) * dt) };
+    const c = atTime((i - 0.5) * dt);
     if (!(c.cadence > 0 && c.stepDepth > 0)) throw RangeError("Invalid step interval");
     const ds = c.speed * dt;
     prev = {
@@ -67,7 +81,7 @@ export function compileGait(duration: number, controls: (time: number) => GaitCo
     const a = knots[j],
       b = knots[j + 1];
     if (!a || !b) throw RangeError("Invalid gait coordinate");
-    const c = { ...defaults, ...controls(i * dt) };
+    const c = atTime(i * dt);
     const treads = (a.distance + (b.distance - a.distance) * f) / c.stepDepth;
     const elevation = c.stepHeight * (plant ? Math.round(treads) : treads);
     return {

@@ -174,3 +174,20 @@ it("leaves explicit eyelids and brows alone when secondary layers contribute not
     for (let tick = 0; tick <= 100; tick++)
       expect(player.sample(tick / 20, lod).face).toEqual({ eyeBlinkLeft: 0.74, browInnerUp: 0.44 });
 });
+
+it("integrates a locomotion envelope into speed without rewinding travel on release", () => {
+  const walk = humanMotion.compile(rig, {
+    version: 1,
+    duration: 4,
+    seed: 2,
+    roles,
+    tracks: [{ kind: "gait", id: "walk", speed: 1, cadence: 2, fadeOut: 1 }],
+  });
+  expect(walk.sample(4).positions[0]?.[2]).toBeCloseTo(3.5, 5);
+  expect(walk.sample(3.5).positions[0]?.[2]).toBeGreaterThan(3.25);
+  expect(walk.sample(3).positions[0]?.[2]).toBeCloseTo(3, 5);
+  const programme = humanMotion.compile(rig, request);
+  expect(() =>
+    programme.sample(0, 0, [{ id: "moving", at: [1e300, 1e300, 1e300], turn: [0, 0, 0] }]),
+  ).toThrow(/observed/);
+});
