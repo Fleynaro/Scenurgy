@@ -32,9 +32,9 @@ describe("cosmos physical approximations",()=>{
  });
  it("keeps binary components around their common barycentre",()=>{
   const positions=binaryBarycentricPositions(2e30,1e30,1e10,0.7);
-  const x=2e30*positions.one[0]+1e30*positions.two[0];
-  const z=2e30*positions.one[2]+1e30*positions.two[2];
-  expect(x).toBeCloseTo(0,10);expect(z).toBeCloseTo(0,10);
+  const x=(2e30*positions.one[0]+1e30*positions.two[0])/(3e30*1e10);
+  const z=(2e30*positions.one[2]+1e30*positions.two[2])/(3e30*1e10);
+  expect(x).toBeCloseTo(0,14);expect(z).toBeCloseTo(0,14);
  });
  it("uses vis-viva speed at periapsis and apoapsis",()=>{
   const mu=1.32712440018e20,a=149_597_870_700,e=0.2;
