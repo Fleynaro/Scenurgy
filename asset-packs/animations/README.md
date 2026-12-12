@@ -13,3 +13,5 @@ The lightweight [embedded clip adapter](clips.ts) bakes eight in-place examples 
 [Link geometry and resolved controls](kinematics/README.md) operate entirely in bind and actor space. The solver is independent of both the example library and Babylon.
 
 [Signal compilation](synthesis/README.md) validates a versioned score and separates authoring time from absolute playback time.
+
+[Visual review](previews/README.md) includes every preset and regeneration commands. Edit requirements in the [Asset Browser](../../apps/client/gallery/motion/README.md).

@@ -1,0 +1,24 @@
+# Visual motion review
+
+[Animations](../README.md) · [Full-size contact sheets](storyboards/README.md) · [Editor](../../../apps/client/gallery/motion/README.md)
+
+Every grid is a capture of the running Asset Browser. The interactive viewer and headless [generator](../../../tools/provider-fixtures/storyboards.mjs) share the same [framebuffer capture](../../../apps/client/gallery/motion/storyboard.ts). Twenty frames span both endpoints on a 5 × 4 grid. Labels are seconds on the score clock. Hovering on the timeline or seeking a marker in the editor gives finer timing. JPEG quality 0.90 bounds the committed size. The interactive export retains PNG.
+
+From the root, use Node 22.16 or newer 22.x, install dependencies and the matching browser, then run the generator. The generator starts and closes Vite and Chromium. No external model, TTS, camera or gamepad is needed.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run motion:storyboards
+npm run motion:storyboards -- high-five pedal
+SCENURGY_ANGLE=portrait npm run motion:storyboards -- sip count reconsider apple whisper wake
+SCENURGY_ANGLE=left npm run motion:storyboards -- button pedal crawl lever holds
+```
+
+In PowerShell, set the environment variable with `$env:SCENURGY_ANGLE="left"` before the command, then `Remove-Item Env:SCENURGY_ANGLE`. The default perspective uses the bare preset ID. Additional views append the camera name. Other options are front, right, back, top and bottom. `SCENURGY_PAGES` chooses 1–3 independent pages. `SCENURGY_NO_GAMEPADS=1` disables browser gamepad discovery in headless Linux containers where the native peripheral probe crashes. The renderer, worker, rig and timing stay unchanged.
+
+## Review notes
+
+Review at full resolution and in playback. Check the stance ankle against the tread, compare both palms near the greeting marker, look at the cup rim and jaw together, and inspect the handlebar and pedal strokes from the side. The first pass exposed stretched floor shadows, disconnected cycle tubing, a reversed painting wrist, gaps between hands and holds, and a camera losing one of the two performers. Recapture after changing pose data, rig, solver or camera. The default figure provides a stable reference across scores. Different body shapes and clothes can require fresh goal placement.
+
+The [catalog tests](../../../tests/integration/motion-catalog.test.ts) inspect the solved landmarks and independent FK between visual samples. A visible intersection on the skinned mesh may occur even when every landmark passes. The support polygon assumes foot contacts. A seated or falling figure can leave it.

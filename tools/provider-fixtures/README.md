@@ -105,3 +105,9 @@ The [bus egress probes](../../tests/integration/assets/bus-egress.test.ts) expos
 Run `npm run test:builder -- --case passenger-bus/capacity` for [detached replay and inventory limits](../../tests/integration/assets/bus.test.ts) on a three-section vehicle with two passenger decks.
 
 Run `npm run test:builder -- --provider commercial` for the [commercial storefront probe](../../tests/integration/assets/commercial.test.ts). The worker restores the exterior, street openings and atrium from the pinned building recipe and tests the same shot against a closed entrance.
+
+## Human motion
+
+Run `npm run motion:storyboards` to open a temporary Vite server and render every [score](../../asset-packs/animations/catalog/README.md) with the [real Babylon capture path](storyboards.mjs). The default queue is serial. Individual IDs can follow `--`. See [capture options and camera names](../../asset-packs/animations/previews/README.md). Install Playwright Chromium first.
+
+Run `npm run motion:benchmark` to sample [CPU costs](motion-benchmark.mjs) for compilation, independent seeks and visible batches against the current palette. This command writes no fixtures.

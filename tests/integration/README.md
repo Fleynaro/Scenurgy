@@ -116,3 +116,5 @@ separately). This is a frozen, bounded reference chamber, not a character contro
 engineering proof, dynamic bridge closure or river-town-wide routing certificate.
 
 [Player request authority](player/README.md) exercises form and raw JSON against one generation contract.
+
+The [motion catalog regression](motion-catalog.test.ts) renders poses numerically through SDK transforms, verifies event-specific expectations and independently checks an unseen composition on a renamed rig. Run `npx vitest run motion-catalog`. The [visual evidence](../../asset-packs/animations/previews/README.md) uses the same provider through Babylon.
