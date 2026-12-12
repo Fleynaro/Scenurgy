@@ -44,6 +44,8 @@ For worker deployment a pack may contribute an `AssetProviderPack` as the defaul
 
 Gallery finishes can request a studio highlight with `clearFinish` from zero to one. Omitting the field disables it. The numeric range editor supports `display: "color"` for packed sRGB8 integers from 0 through 16777215. This remains an ordinary number in a provider recipe.
 
+The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
+
 ## Articulated geometry
 
 A [rig](rig.ts) is an optional part of a built representation, shared by its skinned draws. Bind coordinates are absolute right-handed metres. Parent indices precede children. Each draw has four bone influences per vertex and sparse additive XYZ displacements applied before skinning. A corrective can use the product of two controls, such as lip closure on a displaced jaw. Morph IDs, expression shortcuts and uniformly sampled cyclic tracks travel with the built resource. Runtime selection, timing and weights remain local to the consuming instance.

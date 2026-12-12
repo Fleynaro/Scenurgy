@@ -33,7 +33,8 @@ export default {
       circulation.circulationCapability(await circulation.installedCirculation()),
       {
         catalog: survey.metadata.lock,
-        open: (journal, tracing) => site.siteGeneration(journal, undefined, tracing),
+        open: (journal, tracing) =>
+          site.siteGeneration(journal, undefined, { ...tracing, recordConstraints: true }),
       },
     ];
   },

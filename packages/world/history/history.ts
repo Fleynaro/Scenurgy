@@ -55,12 +55,17 @@ export function nextHead(head: WorldHead, eventCount: number, catalog = head.cat
  * testify to new bindings under a different catalog than the command used.
  * @param head - Exact input head used to check proposal pins and historical stamps.
  * @param proposal - Strictly decoded candidate events and role bindings.
+ * @param intent - Original normalized command hash, including during recovery.
  * @returns The previous lock or a validated successor lock.
  */
-export function catalogAfter(head: WorldHead, proposal: Proposal): string {
+export function catalogAfter(head: WorldHead, proposal: Proposal, intent: string): string {
   // Replay validates historical witness stamps against the same heads that
   // preparation used. The saved witness retains that stamp after later writes.
   for (const event of proposal.events) {
+    if (event.kind === "Constraint.Append" &&
+      (event.constraint.catalog !== head.catalog || event.constraint.revision !== head.revision + 1 ||
+       event.constraint.intent !== intent))
+      throw new WorldFault("InvalidProposal", "Constraint evidence does not match the command head");
     if (event.kind === "Reservation.Claim" &&
       (event.reservation.catalog !== head.catalog || event.reservation.verifiedRevision !== head.revision + 1))
       throw new WorldFault("InvalidProposal", "Reservation evidence does not match the accepted head");
@@ -227,7 +232,7 @@ export function replayHistory(
     const proposal = decodeProposal({ events: batch?.events ?? [], bindings: receipt.outcome.bindings });
     if (batch !== undefined && canonicalJson(proposal.events) !== canonicalJson(batch.events))
       throw new WorldFault("InvalidProposal", "Noncanonical event batch");
-    const catalog = catalogAfter(head, proposal);
+    const catalog = catalogAfter(head, proposal, outcome.hash);
     // A verified lock update changes head authority and invalidates attempts
     // without changing any already committed projection or logical identity.
     const view = batch === undefined || catalog !== head.catalog ? current.view : current.view.reduce(proposal.events);

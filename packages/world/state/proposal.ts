@@ -85,7 +85,22 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","binding"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","binding","constraint"]);
+    if(tag.kind==="Constraint.Append") {
+      const event=record(raw,["kind","constraint"]);
+      const value=record(event.constraint,["schemaVersion","owner","type","catalog","revision","intent","digest","data"]);
+      const {catalog,revision,intent,data}=value;
+      // Outer extension fields would bypass both the digest and the installed decoder.
+      // The bounded strict-JSON round trip above has already detached the entire body.
+      if(value.schemaVersion!==1||typeof revision!=="number"||!Number.isSafeInteger(revision)||revision<1||
+         !digest(catalog)||!digest(intent)||!digest(value.digest)||data===null||typeof data!=="object"||Array.isArray(data))
+        throw new WorldFault("InvalidProposal","Invalid constraint witness");
+      return {kind:tag.kind,constraint:{
+        schemaVersion:1,owner:parseDurableId(value.owner,path+"/constraint/owner"),
+        type:parseSymbol(value.type,path+"/constraint/type"),catalog,revision,intent,
+        digest:value.digest,data:data as Readonly<Record<string,unknown>>,
+      }};
+    }
     if(tag.kind==="Asset.Bind") {
       const event=record(raw,["kind","binding"]);
       return {kind:tag.kind,binding:assetBinding(event.binding,path+"/binding")};

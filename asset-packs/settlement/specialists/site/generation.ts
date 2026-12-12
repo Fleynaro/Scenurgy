@@ -13,7 +13,14 @@ import { strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type { MutationGrant, WorldJournal } from "@scenurgy/world";
-import { fitsSiteHistory, matches, prepareBatch, restoreSite, type CheckedSite } from "./history";
+import {
+  siteObligations,
+  fitsSiteHistory,
+  matches,
+  prepareBatch,
+  restoreSite,
+  type CheckedSite,
+} from "./history";
 import { availableSurvey, occupiedSite, siteIdentities, siteEdges, joinSite } from "./additions";
 export { restoreSite } from "./history";
 export type { SiteRecord } from "./history";
@@ -47,6 +54,9 @@ export async function siteGeneration(
   options: GenerationCoordinatorOptions & {
     inspect?: SiteObserver;
     installation?: SiteInstallation;
+    /** Only the installed writer may authorize persistent constraints on an existing subject.
+     * A geometry operation or director request can never opt itself into this grant. */
+    recordConstraints?: boolean;
   } = {},
 ) {
   const kit = options.installation ?? (await installedSite());
@@ -102,6 +112,11 @@ export async function siteGeneration(
       subjectGenesis: [],
       destroyIds: [],
       relationWrites: siteEdges(plan?.edges ?? [], ids),
+      ...(ids &&
+        !fresh.length &&
+        options.recordConstraints && {
+          constraintWrites: [{ owner: owner(ids.site.ground), type: siteObligations }],
+        }),
       assetBindings: fresh.map((o) => ({
         owner: ids?.bindings[o.role] ?? owner(o.role),
         frame: siteFrame,
@@ -245,6 +260,7 @@ export async function siteGeneration(
             bindings: ids.bindings,
             blocked: ids.site.observation.blocked,
           },
+          options.recordConstraints,
         );
         if (!fitsSiteHistory(snapshot, value.proposal))
           return { kind: "Unresolved", reason: "BudgetExceeded" };

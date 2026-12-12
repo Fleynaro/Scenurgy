@@ -78,6 +78,8 @@ function commonPart(
  * @param seed - Deterministic variation seed.
  * @param finishes - Pack-declared inspection colors keyed by the prepared slot appearance.
  * @param scope - Job bounds in local metres. Small standalone previews fit the default workshop.
+ * @param capacity - Explicit opt-in for multipart models. Both profiles stay within
+ * the SDK validation ceiling. Editor values cannot select their own lease.
  * @returns Validated buffers and measured construction metadata with stable part identities.
  */
 export async function buildGalleryProvider(
@@ -88,6 +90,7 @@ export async function buildGalleryProvider(
   seed: number,
   finishes: Readonly<Record<string, GalleryFinish>>,
   scope: AssetBounds = { min: [-16, -16, -16], max: [16, 16, 16] },
+  capacity: "standard" | "assembly" = "standard",
 ): Promise<GalleryModel> {
   const digest = await canonicalHash(manifest);
   const provider = link({ namespace: manifest.namespace, version: manifest.version, digest });
@@ -102,7 +105,10 @@ export async function buildGalleryProvider(
     revision: 0,
     writerEpoch: 1,
   };
-  const budget = { work: 128, bytes: 8 * 1024 * 1024, triangles: 50000 };
+  const budget =
+    capacity === "assembly"
+      ? { work: 128, bytes: 16 * 1024 * 1024, triangles: 250000 }
+      : { work: 128, bytes: 8 * 1024 * 1024, triangles: 50000 };
   const control = { signal: new AbortController().signal };
   const prepared = await operation.prepare(
     {

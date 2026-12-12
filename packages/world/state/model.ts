@@ -64,11 +64,34 @@ export interface CatalogTransition {
   readonly next: string;
 }
 
+/** A domain interpretation of an appended constraint belongs to its pinned verifier.
+ * World owns the subject, command identity and revision. A receipt alone cannot carry
+ * a durable promise that a future planning attempt must still respect. */
+export interface ConstraintWitness {
+  /** Envelope version independent of the installed proof language. */
+  readonly schemaVersion: 1;
+  /** Existing subject whose immutable evidence stream receives this record. */
+  readonly owner: DurableId;
+  /** Namespaced proof language, authorized separately for each subject. */
+  readonly type: string;
+  /** Catalog used to interpret the body when this record was admitted. */
+  readonly catalog: string;
+  /** Revision that first makes this evidence visible. */
+  readonly revision: number;
+  /** Original normalized command hash, including the director's hard pins. */
+  readonly intent: string;
+  /** Canonical hash of the detached payload. Cold readers must recompute it. */
+  readonly digest: string;
+  /** Strict JSON data with meaning checked by the installation at publication and readback. */
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
 /** Versioned logical events. No Babylon objects or runtime effects enter the journal. */
 export type WorldEvent =
   | { readonly kind: "Entity.Genesis"; readonly entity: Omit<EntityRecord,"status"> }
   | { readonly kind: "Entity.Destroy"; readonly entity: DurableId }
   | { readonly kind: "Relation.Add" | "Relation.Remove"; readonly edge:RelationRecord }
+  | { readonly kind: "Constraint.Append"; readonly constraint: ConstraintWitness }
   | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence }
   | { readonly kind: "Reservation.Claim"; readonly reservation: PlanarReservation }
   | { readonly kind: "Asset.Bind"; readonly binding: AssetBinding }

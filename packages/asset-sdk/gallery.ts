@@ -4,6 +4,12 @@ import type { SurfaceRange } from "./geometry";
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
 export type GalleryValues = Readonly<Record<string, string | number | boolean>>;
 interface Field {
+  /** Optional data-only visibility clauses. Any clause may match. Every key
+   * within that clause must match one of its allowed values. Hidden fields
+   * still participate in admission, history, preset equality and serialization. */
+  readonly visibleWhen?: readonly Readonly<
+    Record<string, readonly (string | number | boolean)[]>
+  >[];
   readonly key: string;
   readonly label: string;
   readonly help?: string;

@@ -1,4 +1,10 @@
-import { canonicalJson, freezeData, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import {
+  canonicalHash,
+  canonicalJson,
+  freezeData,
+  parseLocalId,
+  parseSymbol,
+} from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
 import type { GenerationSnapshot } from "@scenurgy/generation";
@@ -17,6 +23,7 @@ import {
 import type { SitePlan, SitePlacement, SiteRequest } from "@scenurgy/settlement-pack";
 import type {
   AssetBinding,
+  ConstraintWitness,
   Proposal,
   RelationRecord,
   WorldJournal,
@@ -29,6 +36,9 @@ import { owner } from "./planning";
 import { installedSite, siteFrame } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ProjectionFault } from "./survey";
+
+/** Protocol identifier for a retained survey without a fresh physical carrier. */
+export const siteObligations = "site:Obligations";
 
 /** Cold site recovery reads one complete page each of frame occupancy and domain batches. */
 export const siteHistoryPageSize = 100;
@@ -124,6 +134,7 @@ async function bind(
   };
 }
 /** @param ground - Scope role. @param data - Independently checked plan. @param fingerprint - Command hash.
+ * @param recordConstraints - Whether the host grants a retained-only appendix on this exact root.
  * @returns One detached event batch irrespective of how many proposals were rejected. */
 export async function prepareBatch(
   installation: SiteInstallation,
@@ -132,6 +143,7 @@ export async function prepareBatch(
   fingerprint: string,
   previous?: Pick<CheckedSite, "assets" | keyof SiteRecord>,
   delta?: SiteDelta,
+  recordConstraints = false,
 ): Promise<CheckedSite> {
   const existingOwners = new Set(previous?.assets.map((binding) => binding.owner));
   const fresh = data.plan.placed.filter((p) => !existingOwners.has(owner(p.id)));
@@ -153,6 +165,7 @@ export async function prepareBatch(
   // All-new commands retain the established recipe layout. On extension, one newly
   // bound body carries the joined witness; earlier entity/asset events remain immutable.
   let retained = data;
+  let constraint: ConstraintWitness | undefined;
   if (previous && !fresh.length) {
     // An ordinary directed relation is already a durable fact with exact endpoints. Static
     // checks over immovable bodies remain true, but a new population/ceiling is a promise
@@ -165,17 +178,30 @@ export async function prepareBatch(
     const oldActivities = new Map(
       previous.decisions.map((d) => [d.id, new Set([d.requested, ...d.uses])]),
     );
-    // A concrete owner can satisfy a new activity today. Future service requirements,
-    // however, must still see that it was activated. A receipt contains no activity data.
-    // For ordinary geometric observations, independently check the original plan: even
-    // if a worker found a different path, an already walkable surveyed route is sufficient.
+    // Reuse a measured route whenever it meets the new goal. A worker can also
+    // propose a different path, but that alone never authorizes a terrain change.
+    const satisfied = verifySite(data.request, previous.plan, installation.stock);
     if (
       canonicalJson(restrictions(data.request)) !== canonicalJson(restrictions(previous.request)) ||
       data.decisions.some((d) => d.uses.some((use) => !oldActivities.get(d.id)?.has(use))) ||
-      !verifySite(data.request, previous.plan, installation.stock)
-    )
-      throw new ProjectionFault("Unsupported");
-    retained = recordServiceFacts(previous, edges);
+      !satisfied
+    ) {
+      if (!recordConstraints || !delta) throw new ProjectionFault("Unsupported");
+      retained = satisfied ? { ...data, plan: previous.plan } : data;
+      // Keep the pinned scope and the exact aliases together. Omitting one of them
+      // would let a corrupted receipt retarget an otherwise valid physical proof.
+      const body = { ...delta, record: retained };
+      constraint = {
+        schemaVersion: 1,
+        owner: owner(ground),
+        type: siteObligations,
+        catalog: installation.metadata.lock,
+        revision: delta.revision,
+        intent: fingerprint,
+        data: body,
+        digest: await canonicalHash(body),
+      };
+    } else retained = recordServiceFacts(previous, edges);
     validateRecord(retained, installation);
   }
   const proposal: Proposal = {
@@ -192,6 +218,7 @@ export async function prepareBatch(
         };
       }),
       ...edges.map((edge) => ({ kind: "Relation.Add" as const, edge })),
+      ...(constraint ? [{ kind: "Constraint.Append" as const, constraint }] : []),
       ...added.map((binding) => ({ kind: "Asset.Bind" as const, binding })),
     ],
   };
@@ -201,6 +228,11 @@ export async function prepareBatch(
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
 export function matches(view: WorldView, trial: CheckedSite, installation: SiteInstallation) {
   if (!verifySite(trial.request, trial.plan, installation.stock)) return false;
+  for (const event of trial.proposal.events) {
+    if (event.kind !== "Constraint.Append") continue;
+    const c = event.constraint;
+    if (view.lastConstraint(c.owner, c.type)?.digest !== c.digest) return false;
+  }
   const expected = new Set(trial.edges.map((e) => canonicalJson(e)));
   const incoming = new Set(expected);
   for (const binding of trial.assets) {
@@ -244,6 +276,7 @@ export async function restoreSite(
     if (
       prior &&
       (!entry.delta ||
+        !keepsObligations(prior, entry.data) ||
         !preservesSite(
           entry.data.request,
           entry.data.plan,
@@ -259,6 +292,7 @@ export async function restoreSite(
       batch.outcome.hash,
       prior,
       entry.delta,
+      true,
     );
     if (
       canonicalJson(batch.events) !== canonicalJson(checked.proposal.events) ||
@@ -352,6 +386,18 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
       continue;
     }
     for (const event of batch.events) {
+      if (event.kind === "Constraint.Append") {
+        // Filter by the envelope before decoding anything owned by another language.
+        const c = event.constraint;
+        if (c.owner !== root.id || c.type !== siteObligations) continue;
+        const { record, ...delta } = c.data as unknown as SiteDelta & { record?: SiteRecord };
+        if (delta.revision !== batch.revision || !Array.isArray(delta.blocked) || !record)
+          throw Error("Invalid site appendix");
+        // prepareBatch independently re-encodes this witness, including its canonical
+        // digest and alias map. The entire event sequence must match during readback.
+        entries.push({ revision: batch.revision, data: record, fingerprint: c.intent, delta });
+        continue;
+      }
       if (event.kind !== "Asset.Bind" || event.binding.frame !== siteFrame) continue;
       const binding = event.binding;
       const construction = binding.recipe.construction as
@@ -381,6 +427,38 @@ export function siteHistory(view: WorldView, journal: WorldJournal) {
     throw Error("Ambiguous site history");
   return { ground: parseLocalId(root.id.slice(5), ""), entries, data: latest.data, occupancy };
 }
+/** @param before - Last verified obligations. @param next - Later proposed cumulative state.
+ * @returns Whether every published restriction, activation and service survives. A physical
+ * snapshot can remain entirely valid after someone deletes a ceiling from a damaged save.
+ * Geometry checks alone would then let a future addition exceed the original ceiling. */
+function keepsObligations(before: SiteRecord, next: SiteRecord) {
+  const retains = (prior: readonly unknown[] = [], later: readonly unknown[] = []) => {
+    const keys = new Set(later.map((item) => canonicalJson(item)));
+    return prior.every((item) => keys.has(canonicalJson(item)));
+  };
+  const a = before.request,
+    b = next.request;
+  const choices = new Map(next.decisions.map((d) => [d.id, d]));
+  return (
+    retains(a.items, b.items) &&
+    retains(a.links, b.links) &&
+    retains(a.samples, b.samples) &&
+    retains(a.features, b.features) &&
+    retains(a.featureLinks, b.featureLinks) &&
+    retains(a.populations, b.populations) &&
+    retains(a.typeLimits, b.typeLimits) &&
+    retains(before.edges, next.edges) &&
+    before.decisions.every((d) => {
+      const current = choices.get(d.id);
+      return (
+        current?.requested === d.requested &&
+        retains(d.uses, current.uses) &&
+        retains(d.supports, current.supports)
+      );
+    })
+  );
+}
+
 /** @param before - Independently established poses and provider choices. @param facts - Newly
  * published service edges. @returns A survey reconstructed solely from physical records and
  * the durable relation endpoints. A service requires its host-defined five-cell reach whether

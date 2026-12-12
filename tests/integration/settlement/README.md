@@ -21,3 +21,5 @@ pose, while a hard footprint requirement overrides a conflicting preference.
 [Site geometry](site-spatial.test.ts) checks supported spans, quarter-turns, whole-cell masks, lakes, flowing channels, fixed heights and route backtracking, including 120 deterministic seed/scale/shape variants and altered evidence.
 
 [Site reservations](site-reservations.test.ts) check transformed physical stock limits on both render levels, the access obligations of passive and operating roles, and alternative dry bearings with exact hard heights. [Native exploration](site-exploration.test.ts) walks recovered approaches in both directions at several pitches, including alongside a pinned four-metre ledge.
+
+[Retained obligations](retained-obligations.test.ts) go through the installed catalog. Compare an observation with an activated service and a ceiling over the same physical assets. The saved ceiling must still exclude a second supplier that would otherwise fit.

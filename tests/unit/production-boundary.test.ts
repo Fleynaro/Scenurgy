@@ -36,7 +36,12 @@ function bundle(path: string, worker = false) {
 it.each([
   "/checkout/apps/client/hall/generation.ts",
   "C:\\workspace\\apps\\client\\crossing\\requirements.ts?revision=2",
-  "/root/asset-packs/settlement/compatibility/river-site/river-site-generation.ts",
+  // Vite still looks for ancestor tsconfig files when our plugin supplies a
+  // virtual source. A fabricated root home directory fails for unprivileged CI.
+  resolve("asset-packs/settlement/compatibility/river-site/river-site-generation.ts").replaceAll(
+    "\\",
+    "/",
+  ),
 ])("rejects a lazy production import of a fixed request adapter at %s", async (path) => {
   await expect(bundle(path)).rejects.toThrow("Reference-only scene adapter");
 });
