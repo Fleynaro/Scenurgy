@@ -73,6 +73,15 @@ export const feederSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Shared dry trunks add a reader right without changing any street role,
+ * command vocabulary, station packet or predecessor-era disjoint recipe. */
+export const feederBranchesSitePack: SiteProviderPack = freezeData({
+  namespace: "feederbranches",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({

@@ -66,6 +66,21 @@ const historical = [
     lock: "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262",
     namespaces: ["built", "move", "district", "hollow", "habitat", "regional", "traverse"],
   },
+  {
+    // Standard before shared feeder trunks. No draft, transfer, or save
+    // under this pin acquires the successor's new topology authority.
+    lock: "1328ad37d89ee49cbe379f25eddf13b938a0e207eb711820ec1cc2ac2166c92b",
+    namespaces: [
+      "built",
+      "move",
+      "district",
+      "hollow",
+      "habitat",
+      "regional",
+      "traverse",
+      "feeder",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

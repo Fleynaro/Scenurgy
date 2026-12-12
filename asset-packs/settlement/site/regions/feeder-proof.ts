@@ -45,6 +45,7 @@ function freeEnds(request: SiteRequest, field: SiteFrontier, served: ReadonlySet
 /** @param request - Original Director requirements. @param field - Independently
  * verified local circulation and actually measured boundary ports.
  * @param stock - Authenticated provider set. @param enabled - Trusted installation.
+ * @param branches - Exact grant for a shared prefix, never a field in a receipt.
  * @returns True only for real, authorized, necessary approach arms. Removing
  * every inferred arm must leave a valid, independently rooted local network
  * with precisely its former ports. No search, elevations or synthetic locks
@@ -54,6 +55,7 @@ export function verifyFeeders(
   field: SiteFrontier,
   stock: SiteStockRegistry,
   enabled: boolean,
+  branches = false,
 ): boolean {
   const { plan } = field,
     { feeders, tiles, size: n } = plan;
@@ -72,6 +74,9 @@ export function verifyFeeders(
   )
     return false;
   const originals = tiles.slice();
+  // A predecessor is a physical claim, not a count. The same predecessor
+  // is allowed twice only along a common trunk of newly paved stations.
+  const parents = branches ? new Map<number, number>() : undefined;
   const starts = new Set<number>();
   const removed = new Set<string>();
   const rise = roadRise(plan.cellSize, false, false);
@@ -94,9 +99,12 @@ export function verifyFeeders(
     )
       return false;
     let prior = -1;
+    const visited = parents && new Set<number>();
     for (const i of feeder.cells) {
       if (!Number.isSafeInteger(i) || i < 0 || i >= tiles.length) return false;
-      const t = originals[i];
+      if (visited?.has(i)) return false;
+      visited?.add(i);
+      const t = (parents ? tiles : originals)[i];
       if (!t?.road || t.bridge || t.water || t.excluded) return false;
       const [u, v] = cell(i, n);
       if (i !== feeder.cells.at(-1) && (u === 0 || u === n - 1 || v === 0 || v === n - 1))
@@ -109,6 +117,9 @@ export function verifyFeeders(
           return false;
         for (const [du, dv] of directions)
           if (tiles[address(u + du, v + dv, n)]?.bridge) return false;
+        const agreed = parents?.get(i);
+        if (agreed !== undefined && agreed !== prior) return false;
+        parents?.set(i, prior);
         originals[i] = { ...t, road: false };
       }
       prior = i;

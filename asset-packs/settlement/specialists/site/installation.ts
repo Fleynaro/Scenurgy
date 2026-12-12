@@ -6,6 +6,7 @@ import {
   connectorSitePack,
   densePageAuthorSitePack,
   densePageSitePack,
+  feederBranchesSitePack,
   feederSitePack,
   regionalSitePack,
 } from "./regional";
@@ -16,7 +17,11 @@ import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
-import { noteConnector, noteDensePages } from "../../site/regions/connection-identity";
+import {
+  noteConnector,
+  noteDensePages,
+  noteFeederBranches,
+} from "../../site/regions/connection-identity";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -201,6 +206,14 @@ export async function installSiteProviders(
   const feeders = paths.includes(feederSitePack);
   if (feeders && !paths.includes(regionalSitePack))
     fault("Dry approaches require signed land authority");
+  const branches = paths.includes(feederBranchesSitePack);
+  if (
+    paths.some(
+      (p) => p.namespace === feederBranchesSitePack.namespace && p !== feederBranchesSitePack,
+    )
+  )
+    fault("Shared dry trunks require the exact installed reader");
+  if (branches && !feeders) fault("Shared dry trunks require signed feeder authority");
   const connectors = paths.includes(connectorSitePack);
   if (paths.some((p) => p.namespace === connectorSitePack.namespace && p !== connectorSitePack))
     fault("Road connection requires the exact installed reader");
@@ -519,6 +532,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
+  if (branches) noteFeederBranches(installation);
   if (densePages) noteDensePages(installation, denseAuthor);
   if (spring) bindTributary(installation, spring);
   return installation;

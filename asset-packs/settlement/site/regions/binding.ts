@@ -1,5 +1,5 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
-import { installedDenseAuthor } from "./connection-identity";
+import { installedDenseAuthor, installedFeederBranches } from "./connection-identity";
 import { auditDensePages, denseProofWork } from "./dense-proof";
 import { commissionTributary } from "./tributary-binding";
 import { needsTributary } from "./tributary-grant";
@@ -148,6 +148,7 @@ export function populateDistricts(
   }
   const context = authorized(kit, field);
   const dry = kit.feeders && !work?.retained;
+  const branches = installedFeederBranches(kit);
   const shortfall = new Map<string, number>();
   const dense = installedDenseAuthor(kit, kit.metadata.lock)
     ? (work?.dense ?? new SpatialBudget(denseProofWork))
@@ -173,7 +174,7 @@ export function populateDistricts(
     );
     let trials = 0;
     try {
-      for (const candidate of feederTrials(request, field, budget, context, shortfall)) {
+      for (const candidate of feederTrials(request, field, budget, context, shortfall, branches)) {
         if (++trials > 8) throw budget.exhausted;
         budget.spend(area);
         const next = planSiteFrontier(request, candidate, kit.stock);
@@ -184,7 +185,7 @@ export function populateDistricts(
           continue;
         }
         const plan = { ...candidate, districts: solved.plots };
-        if (verifyFeeders(request, { ...next, plan }, kit.stock, true))
+        if (verifyFeeders(request, { ...next, plan }, kit.stock, true, branches))
           return { kind: "Witness", work: proposal.work + budget.used, plan };
       }
     } catch (error) {
@@ -234,7 +235,10 @@ export function checkedNetwork(
       const grant = connectionGrant(request, field, kit);
       return grant && readIssuedConnection(request, field, kit, grant);
     }
-    if (!verifyFeeders(request, field, kit.stock, kit.feeders === true)) return;
+    if (
+      !verifyFeeders(request, field, kit.stock, kit.feeders === true, installedFeederBranches(kit))
+    )
+      return;
     return verifyDistrictNetwork(
       authorized(kit, field),
       request.frontages,

@@ -162,19 +162,30 @@ interior network across unoccupied stations at their measured elevations.
 Positive cover, wet ground, road bans, reservations, unsupported grades and
 new bridge bearings are not candidates. The planner intersects compatible
 transverse bands and derives independent exits for disjoint bands even on
-the same side. All arms are searched together with no overlapping new road
-cells: at most four arms, eight complete layouts and 120,000 approach-work
-units. If a common mouth for overlapping bands is physically blocked, this
-grouping does not try splitting it further. Missing circulation and exhausted
-searches remain unresolved. No failed branch publishes even a single new
-street station or exterior plot.
+the same side. Both editions search at most four arms, eight complete layouts
+and 120,000 approach-work units. The older feeder edition does not overlap
+new road cells. Current Standard also links the independently pinned
+`feederBranchesSitePack`: two arms may follow their common predecessor
+prefix before choosing different exits. Every path still spends work
+independently. Neither a copied installation nor a stored older catalog gets
+that authority. If a common mouth for overlapping bands is physically
+blocked, this grouping does not try splitting it further. Missing circulation
+and exhausted searches remain unresolved. No failed branch publishes even
+a single new street station or exterior plot.
 
 On the host, during cold recovery and before signed materialization, the
 [independent readback](feeder-proof.ts) measures the actual walk and requires
 each arm to serve a legal plot. Removing the added road flags must leave the
-original circulation and every unrelated port valid. A hanging spur is not a
-valid source. The receiver does not rerun the proposal search or trust a list
-of route labels. [World tests](../../../../tests/integration/settlement/site-regional.test.ts)
+original circulation and every unrelated port valid. Shared paths must
+agree on each overlapping station's unique predecessor and start on retained
+pavement. Cycles, mid-trunk roots and reconvergence through a second path
+fail; the union of all new stations is cleared for verification. A hanging
+spur is not a valid source. The receiver does not rerun the proposal search
+or trust a list of route labels. [Branched city proofs](../../../../tests/integration/player/metro-branch-network.test.ts)
+send actual Builder and Vehicles stock through two derived axes past one
+legal opening. They preserve a former exact Standard draft, plan and
+checkpoint and refuse a sealed opening with no write. This proves bounded
+connected dry roads, not arbitrary city meshes or new routing predicates. [World tests](../../../../tests/integration/settlement/site-regional.test.ts)
 exercise omitted bearings, blocked rims, order independence, old editions,
 authority loss and hostile shortened recipes. [Same-side bands](../../../../tests/integration/settlement/site-feeder-bands.test.ts)
 verify separate approaches, signed plot frontage, reversed order and cold

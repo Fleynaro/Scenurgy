@@ -13,6 +13,7 @@ interface Identity {
   readonly capability: Capability;
 }
 const linked = new WeakMap<RegionKit, Identity>();
+const branching = new WeakMap<RegionKit, string>();
 
 function note(kit: RegionKit, capability: Capability) {
   if (!Object.isFrozen(kit) || linked.has(kit)) throw Error("Regional installation is not sealed");
@@ -67,4 +68,19 @@ export function denseReadOnly(kit: RegionKit): boolean {
       kit.metadata.packPin?.(denseReadNamespace) || kit.metadata.packPin?.(denseAuthorNamespace)
     ) && !installedDenseAuthor(kit, kit.metadata.lock)
   );
+}
+
+/** @param kit - Frozen locally installed feeder and shared-trunk descriptors.
+ * Old disjoint readers, copied kits and received locks cannot issue a new grant. */
+export function noteFeederBranches(kit: RegionKit): void {
+  if (!Object.isFrozen(kit) || branching.has(kit))
+    throw Error("Shared feeder installation is not sealed");
+  branching.set(kit, kit.metadata.lock);
+}
+
+/** @param kit - The locally selected installation.
+ * @returns Whether this exact receiver can interpret shared road custody. */
+export function installedFeederBranches(kit: RegionKit): boolean {
+  const lock = branching.get(kit);
+  return lock !== undefined && lock === kit.metadata.lock;
 }

@@ -346,6 +346,7 @@ function* fairRanks(groups: readonly (readonly DryFeeder[])[], budget: SpatialBu
  * @param budget - One cancellation and work charge across all alternatives.
  * @param context - Optional trusted parcel hints for the ordinary joint search.
  * @param shortfall - Bound from the original street scan; not a geometric grant.
+ * @param branches - Exact installer grant for a shared predecessor trunk.
  * @returns Detached candidate layouts only. The caller must validate the
  * physical network and solve the complete set of signed goals anew. Nothing
  * from a failed branch is written to the original survey or to a World.
@@ -356,6 +357,7 @@ export function* feederTrials(
   budget: SpatialBudget,
   context?: RegionContext,
   shortfall?: ReadonlyMap<string, number>,
+  branches = false,
 ): Generator<SitePlan> {
   const demand = needs(field, request.frontages ?? [], budget, shortfall);
   if (!demand.length) return;
@@ -390,7 +392,10 @@ export function* feederTrials(
     used.clear();
     for (const arm of feeders) {
       budget.spend(arm.cells.length);
-      if (arm.cells.some((i) => used.has(i))) return;
+      // Every arm came from the same predecessor forest. Reusing a station
+      // therefore reuses its whole leading path, never a second predecessor.
+      // The independent reader still checks untrusted parent claims exactly.
+      if (!branches && arm.cells.some((i) => used.has(i))) return;
       for (const i of arm.cells.slice(1)) used.add(i);
     }
     return layout(feeders);

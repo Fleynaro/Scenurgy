@@ -639,7 +639,10 @@ it("publishes both unpinned homes through the normal actor and keeps them ground
   const { request, plan } = await restoreSite(cold, undefined, kit);
   const field = planSiteFrontier(request, plan, kit.stock, kit);
   if (field.kind !== "Planned") throw Error(field.detail);
-  expect((await bundledSite()).metadata.lock).toBe(singletonStandard);
+  const standard = await bundledSite();
+  expect(standard.densePages).toBeUndefined();
+  expect(checkDistricts(request, plan, standard)).toBe(false);
+  expect((await siteForLock(singletonStandard)).metadata.lock).toBe(singletonStandard);
   const address: Cell = [3, 1];
   const plots = field.growth?.plots(address);
   if (!plots || plots.length !== 2) throw Error("Missing exact dense source");
