@@ -15,6 +15,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import {
   buildingsManifest,
+  legacyBuildingsManifest1_0,
   legacyHousesManifest1_0,
   legacyHousesManifest1_1,
   linkHouse,
@@ -411,7 +412,12 @@ it("keeps the original pinned silhouette while mixing new frontage features in a
     interior: true,
     roomsPerFloor: 2,
   };
-  for (const edition of [legacyHousesManifest1_0, legacyHousesManifest1_1, buildingsManifest]) {
+  for (const edition of [
+    legacyHousesManifest1_0,
+    legacyHousesManifest1_1,
+    legacyBuildingsManifest1_0,
+    buildingsManifest,
+  ]) {
     const { prepare, catalog, input, build } = await fixture(edition);
     const recipe = await prepare(pins);
     const worker = await linkWorkerAssetRegistry(catalog, control.signal);

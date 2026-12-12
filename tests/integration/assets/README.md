@@ -4,6 +4,8 @@
 
 Independent mesh, registry, light-map and authored asset checks. This folder asserts both procedural measurements and the mapping from retained asset recipes to runtime handles.
 
+[Apartment buildings](apartment.test.ts) checks catalog selection, restored worker geometry, durable metadata budgets and cancellation. [Street entrances](apartment-openings.test.ts) probes the two perpendicular elevations, the index ranges of the glazing and both clear and closed contacts. They share an [independent district](apartment-fixture.ts). Run `npx vitest run tests/integration/assets/apartment*.test.ts`.
+
 **Representative test:** [asset-registry.test.ts](asset-registry.test.ts). Run the group from the repository root with `npm exec vitest run tests/integration/assets`.
 
 [Floor placement](floor-placement.test.ts) checks directed relations and exclusion zones against transformed stock, including reversed registration order and partial evidence.
