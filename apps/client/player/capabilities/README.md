@@ -109,3 +109,10 @@ surface set, not a count of fragments in view or graphics-driver bytes.
 `data-contact-revision` is a separate, transient, page-local counter of
 successful native controller activations. It is removed on retirement and
 is neither a grant nor meaningful across pages.
+
+Two [delivery controls](../../../../tests/browser/player-terrace.spec.ts)
+block or hold the optional module at the network boundary. They leave the
+World, surface data and native implementation untouched. The original
+surface must remain walkable in both cases. In the delayed case the real
+response arrives **after close**. No retired diagnostics may reappear,
+and the same page must admit a different layout on a new activation.

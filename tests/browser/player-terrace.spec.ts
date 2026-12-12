@@ -291,3 +291,94 @@ test("a portrait walker sees sky before the roof, textured cover inside and the 
   expect(await centre(status)).toEqual(inside);
   await page.getByRole("button", { name: "Close world" }).click();
 });
+
+// Gate only the optional import. Never substitute app code, mesh or contact
+// replies. Match Vite source URLs and content-hashed Rollup chunks.
+const optimisation = /\/terrace-camera(?:\.ts|-[\w-]+\.js)(?:[?#]|$)/u;
+for (const delivery of ["denied", "late"] as const) {
+  test(
+    "an optional sheet module is " +
+      delivery +
+      " without blocking the original view or its controls",
+    async ({ page }) => {
+      test.setTimeout(120000);
+      let release = () => {};
+      const waiting = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let held = 0;
+      await page.route(optimisation, async (route) => {
+        held++;
+        if (delivery === "denied") await route.abort("failed");
+        else {
+          await waiting;
+          await route.continue();
+        }
+      });
+      const status = page.getByRole("status", { name: "World status" });
+      const generate = async (seed: string, access: string) => {
+        await page
+          .getByRole("combobox", { name: "World type" })
+          .selectOption({ label: "Terraced passages" });
+        await page.getByLabel("World seed").fill(seed);
+        await page.getByLabel("Passage access").selectOption(access);
+        await page.getByRole("button", { name: "Generate world" }).click();
+        await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
+        await expect(status).toHaveAttribute("data-collision-ready", "true");
+      };
+      try {
+        await page.goto("/world.html");
+        await generate("31632", "Street level");
+        await expect.poll(() => held).toBeGreaterThan(0);
+        await expect(status).toHaveAttribute("data-terrace-detail", "static");
+        const original = await status.getAttribute("data-triangles"),
+          activation = await status.getAttribute("data-contact-revision");
+        if (!activation || !original || Number(original) <= 0) throw Error("No live source");
+        await page.getByRole("button", { name: "Walk on ground" }).click();
+        await expect(status).toHaveAttribute("data-walk-mode", "walking");
+        const here = await centre(status);
+        await holdKey(page)("w", 0, here[0] + 1);
+        await expect(status).toHaveAttribute("data-resident-triangles", original);
+        await expect(status).toHaveAttribute("data-contact-revision", activation);
+        await expect(status).toHaveAttribute("data-terrace-detail", "static");
+        await expect(page.getByRole("button", { name: "Save checkpoint" })).toBeEnabled();
+        await page.getByRole("button", { name: "Close world" }).click();
+        if (delivery === "late") {
+          const served = page.waitForResponse(optimisation);
+          release();
+          const response = await served;
+          expect(response.ok()).toBe(true);
+          expect(await response.finished()).toBeNull();
+          // Delivery occurred after release; no retired status or pose may
+          // return. The very same page can still bind an unrelated owner.
+          await page.evaluate(
+            () =>
+              new Promise<void>((done) => {
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    done();
+                  });
+                });
+              }),
+          );
+          await expect(status).toHaveAttribute("data-visual-ready", "false");
+          await expect(status).not.toHaveAttribute("data-contact-revision", /.+/u);
+          await expect(status).not.toHaveAttribute("data-resident-triangles", /.+/u);
+          await generate("42769", "Upper floor (+1.75 m)");
+          await expect(status).toHaveAttribute("data-terrace-detail", "patches", {
+            timeout: 15000,
+          });
+          expect(Number(await status.getAttribute("data-contact-revision"))).toBeGreaterThan(
+            Number(activation),
+          );
+          expect(Number(await status.getAttribute("data-resident-triangles"))).toBeLessThan(
+            Number(await status.getAttribute("data-triangles")),
+          );
+          await page.getByRole("button", { name: "Close world" }).click();
+        }
+      } finally {
+        release();
+      }
+    },
+  );
+}
