@@ -1,6 +1,8 @@
 import {
   applyPose,
   type MotionFrame,
+  type LocalPose,
+  type MotionProp,
   type MotionVec,
   type MotionRequest,
 } from "@scenurgy/asset-sdk";
@@ -40,6 +42,11 @@ export function motionBounds(
 ): ModelBounds {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  // Each actor owns a separate prop namespace. Never use a primary
+  // descriptor for an identically named part in a guest's local frame.
+  const lookup = (items: MotionRequest["props"]) => new Map(items?.map((p) => [p.id, p]));
+  const lead = lookup(props);
+  const guests = new Map(props?.filter((p) => p.actor).map((p) => [p.id, lookup(p.actor?.props)]));
   for (const frame of frames) {
     const { positions, props: poses } = frame;
     const origin = trackingPoint(frame);
@@ -51,27 +58,46 @@ export function motionBounds(
         max[i] = Math.max(max[i], at[i]);
       }
     }
+    /** @param prop - Local preview description.
+     * @param at - Local centre, metres. @param root - The owner’s hips.
+     * @param parent - Transform from an optional second stage to the main one.
+     * Keep short effects in the aperture even if the eleven-sample survey
+     * misses the lit instant. Their frames exist during dark samples too.
+     * A group centroid is not a useful distance cutoff for a wide cast. */
+    function nearby(
+      prop: MotionProp | undefined,
+      at: MotionVec,
+      root: MotionVec | undefined,
+      parent?: LocalPose,
+    ) {
+      if (!prop || !root) return;
+      const distance = Math.hypot(at[0] - root[0], at[1] - root[1], at[2] - root[2]);
+      // A flash or carried accent can be beyond arm's length. Bound
+      // scenery more tightly so a background set cannot dwarf the cast.
+      const radius = prop.emission !== undefined ? 1.1 : 0.72;
+      if (distance >= stature * radius) return;
+      const [x, y, z] = parent ? applyPose(at, parent) : at;
+      const r = Math.min(stature * 0.13, Math.max(...prop.size) / 2);
+      include(x - r, y - r, z - r);
+      include(x + r, y + r, z + r);
+    }
     for (const point of positions) include(...point);
-    for (const {
-      id,
-      at: [x, y, z],
-      rotation,
-      actorPose,
-    } of poses) {
-      const prop = props?.find((p) => p.id === id);
+    for (const { id, at, rotation, actorPose } of poses) {
+      const [x, y, z] = at;
+      const prop = lead.get(id);
       if (prop?.shape === "actor") {
         if (actorPose?.positions.length) {
-          const transform = { position: [x, y, z] as const, rotation };
+          const transform = { position: at, rotation };
           for (const point of actorPose.positions) include(...applyPose(point, transform));
+          const children = guests.get(id);
+          if (children)
+            for (const child of actorPose.props)
+              nearby(children.get(child.id), child.at, actorPose.positions[0], transform);
           continue;
         }
         include(x - stature * 0.19, y, z - stature * 0.19);
         include(x + stature * 0.19, y + stature, z + stature * 0.19);
-      } else if (prop && Math.hypot(x - origin[0], y - origin[1], z - origin[2]) < stature * 0.72) {
-        const r = Math.min(stature * 0.13, Math.max(...prop.size) / 2);
-        include(x - r, y - r, z - r);
-        include(x + r, y + r, z + r);
-      }
+      } else nearby(prop, at, positions[0]);
     }
   }
   const size: [number, number, number] = [0, 0, 0],

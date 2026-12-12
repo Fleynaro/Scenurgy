@@ -523,5 +523,51 @@ describe("procedural scene projections", () => {
     };
     expect(trackingPoint(crossing)).toEqual([0, 1, 0]);
     expect(motionBounds([crossing], [actor], 2).size[0]).toBeGreaterThan(7);
+    // Both dark effects are nearby in performer space but far from the
+    // ensemble centroid. The guest has reversed X and a larger local proxy.
+    const light = {
+      ...actor,
+      id: "spark",
+      shape: "sphere" as const,
+      opacity: 0,
+      emission: 3,
+      size: [0.1, 0.1, 0.1] as const,
+    };
+    const dark = {
+      id: light.id,
+      at: [5, 1, 0] as const,
+      rotation: [0, 0, 0, 1] as const,
+      opacity: 0,
+    };
+    const staged = {
+      ...actor,
+      actor: {
+        version: 1 as const,
+        seed: 5,
+        duration: 2,
+        tracks: [],
+        props: [{ ...light, size: [0.44, 0.44, 0.44] as const }],
+      },
+    };
+    const group: MotionFrame = {
+      ...frame(3, 0),
+      props: [
+        dark,
+        {
+          id: "p",
+          at: [1, 0, 0],
+          rotation: [0, 1, 0, 0],
+          actorPose: { ...frame(4, 0), props: [{ ...dark, at: [6, 1, 0] }] },
+        },
+      ],
+    };
+    const fit = motionBounds([group], [light, staged], 2);
+    expect(fit.size[0]).toBeCloseTo(10 + 0.05 + 0.22 + 0.28, 6);
+    expect(fit.center[0]).toBeCloseTo((0.05 - 0.22) / 2, 6);
+    const far = {
+      ...group,
+      props: [...group.props, { ...dark, id: "distant", at: [70, 1, 0] as const }],
+    };
+    expect(motionBounds([far], [light, staged, { ...light, id: "distant" }], 2)).toEqual(fit);
   });
 });
