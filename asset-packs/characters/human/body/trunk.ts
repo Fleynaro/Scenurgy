@@ -131,14 +131,24 @@ export function trunkPoint(r: Frame, u: number, t: number, extra = 0): V {
   return [x + fold * sn, r.y(t), z + fold * cs];
 }
 
-/** @param r - Admitted proportions. @returns Millimetres of outer ease.
- * A sweatshirt has a thicker shell than a jersey at equal fit. */
-const topEase = ({ p }: Frame) =>
-  p.top === "none"
-    ? 0
-    : p.top === "tank"
-      ? 3 + 4 * p.fit
-      : (p.top === "tee" ? 6 : p.top === "jacket" ? 15 : 11) + 16 * p.fit;
+/** @param r - Admitted proportions. @returns Added reference mm at the
+ * chest and sleeve root. The dry-fit tank sits against the skin, shirting
+ * adds 5–6 mm, fleece and lined jackets add 11–15 mm, and the bomber's
+ * quilted shell adds 18 mm. Each cut has independent travel for fullness. */
+export function topEase({ p }: Frame) {
+  const cuts = {
+    none: [0, 0],
+    tank: [3, 4],
+    tee: [6, 14],
+    dressShirt: [5, 13],
+    longSleeve: [11, 16],
+    jacket: [15, 16],
+    suit: [13, 12],
+    bomber: [18, 19],
+  } as const satisfies Record<typeof p.top, readonly [number, number]>;
+  const [allowance, range] = cuts[p.top];
+  return allowance + range * p.fit;
+}
 /** @param r - Admitted proportions. @returns Ease on the seat and thigh. */
 export const legEase = ({ p }: Frame) =>
   p.bottom === "none" ? 0 : p.bottom === "briefs" ? 3 : 6 + 12 * p.fit;
@@ -175,7 +185,16 @@ function strap(u: number, taper: number) {
  * opening the front on the tank. The smooth angular mask keeps the centre
  * tangent horizontal and leaves an unbroken clavicle for shoulder binding. */
 function neckline(r: Frame, u: number) {
-  const cut = { none: 0, jacket: 0, tee: 34, longSleeve: 29, tank: 114 }[r.p.top];
+  const cut = {
+    none: 0,
+    jacket: 0,
+    dressShirt: 0,
+    suit: 0,
+    bomber: 0,
+    tee: 34,
+    longSleeve: 29,
+    tank: 114,
+  }[r.p.top];
   return cut * (0.08 + Math.max(0, Math.cos(Math.PI * u)) ** (r.p.top === "tank" ? 3.2 : 5));
 }
 
@@ -242,9 +261,14 @@ export function trunk(d: Draft, r: Frame) {
   const belt = p.bottom !== "none",
     shirt = p.top !== "none";
   const base = belt ? "bottom" : "pelvis";
-  const lowerKind = { none: "Pelvis", briefs: "Briefs", shorts: "Shorts", trousers: "Trousers" }[
-    p.bottom
-  ];
+  const lowerKind = {
+    none: "Pelvis",
+    briefs: "Briefs",
+    shorts: "Shorts",
+    trousers: "Trousers",
+    slacks: "Trousers",
+    jeans: "Jeans",
+  }[p.bottom];
   const seatEnd = belt ? 99 : 129;
   d.part(base, lowerKind, "body", point([0, y(66), 0]), belt ? "pants" : "skin", 2, (m, l) => {
     const ts = l === 0 ? [0, 12, 26, 48, 67, 84, seatEnd] : [0, 26, 58, seatEnd];

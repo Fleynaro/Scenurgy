@@ -23,6 +23,15 @@ export function palette(p: Human): Record<string, GalleryFinish> {
  * can have the same dye even though their uppers use different substrates. */
 export const substrates: Readonly<Record<string, string>> = {
   skin: "tissue",
+  dressShirt: "textile",
+  lapel: "textile",
+  necktie: "textile",
+  button: "resin",
+  glove: "leather",
+  gloveTrim: "leather",
+  welt: "leather",
+  headwear: "textile",
+  hatBand: "textile",
   shirt: "textile",
   shirtTrim: "textile",
   pants: "textile",

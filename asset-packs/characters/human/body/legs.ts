@@ -13,11 +13,14 @@ import {
   type Side,
 } from "./frame";
 import { fork, hipSkin, legEase } from "./trunk";
+import { bottomCut } from "./parameters";
 
 /** @param r - Shape. @returns Distal station at the top of the shoe.
- * The ankle pivot stays in place beneath the boot shaft. */
+ * The ankle pivot stays in place beneath the boot shaft. Reserves are
+ * fractions of the shin from 1% for a low oxford opening through 4%
+ * for trainers and 13% for a high collar to 24% for a full boot shaft. */
 export const shoeLine = (r: Frame) =>
-  r.p.shoes === "boots" ? 1.76 : r.p.shoes === "sneakers" ? 1.96 : 2;
+  ({ none: 2, oxfords: 1.99, sneakers: 1.96, highTops: 1.87, boots: 1.76 })[r.p.shoes];
 
 /** @param r - Rest shape. @param s - Side.
  * @param u - Turn from front through the outer edge of the leg.
@@ -97,8 +100,9 @@ export function legs(d: Draft, r: Frame, s: Side) {
   const id = prefix(s),
     { p } = r;
   const end = shoeLine(r);
-  const long = p.bottom === "trousers";
-  const hem = { none: 0, briefs: 0.14, shorts: 0.72, trousers: end }[p.bottom];
+  const cut = bottomCut(p);
+  const long = cut === "long";
+  const hem = { none: 0, briefs: 0.14, shorts: 0.72, long: end }[cut];
   const ease = legEase(r);
   const width = long ? 0.055 : 0.034;
   /** @param m - Stream. @param l - Detail. @param start - First station.

@@ -37,6 +37,32 @@ const sole: readonly Row[] = [
   [0, 53, 195, 65],
 ];
 
+/** The dress last carries its longest point 19 mm beyond the athletic
+ * shoe. Lowering the vamp towards a thinner sole leaves room for the cap
+ * seam. The first row sits below even the lowest Oxford ankle opening. */
+const oxfordUpper: readonly Row[] = [
+  [73, 40, 65, 53],
+  [65, 42, 82, 57],
+  [57, 43, 105, 60],
+  [50, 44, 130, 61],
+  [44, 45, 159, 61],
+  [40, 47, 190, 61],
+  [32, 49, 208, 61],
+  [17, 50, 214, 61],
+];
+/** The leather welt turns out 3 mm before meeting the rubber outsole.
+ * Both share the exact last ring, including the raised shank below. */
+const welt: readonly Row[] = [
+  [17, 50, 214, 61],
+  [16, 53, 217, 64],
+  [12, 53, 217, 64],
+];
+const dressSole: readonly Row[] = [
+  [12, 53, 217, 64],
+  [3, 53, 217, 64],
+  [0, 51, 215, 62],
+];
+
 /** @param d - Inventory. @param r - Rest frame. @param s - Side.
  * Both footwear and bare foot share the ankle pivot, toe hinge and floor.
  * The leg stops at the appropriate shaft height for the selected cut. */
@@ -46,7 +72,11 @@ export function feet(d: Draft, r: Frame, s: Side) {
   const { point, ankle, foot: scale, p } = r;
   const start = shoeLine(r),
     naked = p.shoes === "none",
-    boot = p.shoes === "boots";
+    boot = p.shoes === "boots",
+    high = boot || p.shoes === "highTops",
+    oxford = p.shoes === "oxfords";
+  const vamp = oxford ? oxfordUpper : upper;
+  const outsole = oxford ? dressSole : sole;
   d.group(id, "Foot", "body", point(ankle, s));
   /** @param pos - Local foot mm. @returns Slight toe-out, anchored at ankle.
    * The 13 mm outward drift per 120 mm of forward travel matches the
@@ -64,31 +94,37 @@ export function feet(d: Draft, r: Frame, s: Side) {
       cs = Math.cos(a),
       sn = Math.sin(a);
     const z = mix(-rear, front, (cs + 1) / 2);
-    const x = width * sn * (1 + 0.27 * cs + 0.16 * cs * cs);
-    const arch = naked ? 11 * bell((z - 30) / 44) * Math.max(0, -sn) * (1 - smooth(0, 39, y)) : 0;
+    // A 12% indentation in the shank of the dress last separates a
+    // compact heel from the ball. Lift the sole 9 mm there, fading to
+    // zero before either contact patch. The ankle port sits over z = 0.
+    const shank = oxford ? smooth(10, 42, z) * smooth(107, 51, z) : 0;
+    const x = width * sn * (1 + 0.27 * cs + 0.16 * cs * cs) * (1 - 0.12 * shank);
+    const arch = naked
+      ? 11 * bell((z - 30) / 44) * Math.max(0, -sn) * (1 - smooth(0, 39, y))
+      : 9 * shank * (1 - smooth(0, 30, y));
     return [
       at([x + lift * sn, y + arch + lift, z + lift * cs]),
       pair(id, toes, smooth(99, 155, z)),
     ];
   };
   const key = id + (naked ? ".instep" : ".shoe");
+  // A padded 14 mm rim wraps the shin. Derive shaft length from the
+  // actual opening, so short legs and large feet cannot invert its rows.
+  const height = mix(r.knee[1], ankle[1], start - 1) / scale;
+  const lip: Row = [height - 5, 49, 59, 55];
+  const rim: Row = [height - 14, 46, 56, 51];
   d.part(
     key,
-    naked ? "Instep" : boot ? "Boot" : "Trainer",
+    naked ? "Instep" : boot ? "Boot" : oxford ? "Oxford" : "Trainer",
     id,
     point(ankle, s),
     naked ? "skin" : "footwear",
     2,
     (m, l) => {
       const n = 4 * panel(l);
-      const cuts = naked ? bare : upper;
-      const rows: (Row | null)[] = [null];
-      if (boot) {
-        // Interpolate the boot shaft from the true leg rather than sizing
-        // its top against the foot. This remains ordered for short legs.
-        const height = mix(r.knee[1], ankle[1], start - 1) / scale;
-        rows.push([height - 5, 48, 57, 54], [height - 15, 48, 57, 54], [104, 43, 56, 51]);
-      }
+      const cuts = naked ? bare : vamp;
+      const rows: (Row | null)[] = [high ? rim : null];
+      if (high) rows.push([mix(81, rim[0], 0.49), 43, 56, 51]);
       for (const [index, row] of cuts.entries()) {
         if (l !== 2 || index % 2 === 0 || index === cuts.length - 1) rows.push(row);
       }
@@ -131,24 +167,79 @@ export function feet(d: Draft, r: Frame, s: Side) {
     }
     return;
   }
+  if (high) {
+    d.part(
+      key + ".collar",
+      "ShoeCollar",
+      key,
+      sample(0, lip)[0],
+      boot ? "welt" : "lace",
+      2,
+      (m, l) => {
+        loft<Row | null>(
+          m,
+          4 * panel(l),
+          [null, lip, rim],
+          (u, row) => m.weld(...sample(u, row)),
+          s === 1,
+        );
+      },
+    );
+  }
+  if (oxford) {
+    d.part(key + ".welt", "Welt", key, sample(0, welt[1] ?? null)[0], "welt", 2, (m, l) => {
+      loft(m, 4 * panel(l), welt, (u, row) => m.weld(...sample(u, row)), s === 1);
+    });
+  }
   d.part(id + ".sole", "Outsole", key, at([0, 10, 61]), "sole", 2, (m, l) => {
     const n = 4 * panel(l);
-    loft(m, n, sole, (u, row) => m.weld(...sample(u, row)), s === 1);
-    // Separate vertices hold a planar bottom normal at the bevel. The
-    // centre lies at the same height as the entire ground contact loop.
-    cap(
-      m,
-      n,
-      m.vertex(at([0, 0, 0]), id),
-      (u) => m.vertex(...sample(u, [0, 53, 195, 65])),
-      s === 1,
-    );
+    loft(m, n, outsole, (u, row) => m.weld(...sample(u, row)), s === 1);
+    // A separate fan keeps the bevel sharp and preserves a contact
+    // directly beneath the ankle at every level, including dress shoes.
+    const base = outsole.at(-1);
+    if (!base) throw Error("Missing sole contact");
+    cap(m, n, m.vertex(at([0, 0, 0]), id), (u) => m.vertex(...sample(u, base)), s === 1);
   });
+  if (boot || oxford) {
+    // The cap and counter are leather overlays on the last. A raised
+    // bound edge catches a highlight, then settles onto the vamp. The
+    // larger counter sweeps over the rear quarter, opposite the cap.
+    for (const front of [true, false]) {
+      const centre = front ? 0 : 0.5;
+      const rows = front ? vamp.slice(4) : vamp.slice(1);
+      const first = rows[0];
+      if (!first) throw Error("Missing overlay section");
+      d.part(
+        key + (front ? ".cap" : ".counter"),
+        front ? "ToeCap" : "HeelCounter",
+        key,
+        sample(centre, first)[0],
+        "welt",
+        1,
+        (m, l) => {
+          m.grid(
+            2 * panel(l),
+            rows.length - 1,
+            (u, v) => {
+              const row = rows[Math.round(v * (rows.length - 1))];
+              if (!row) throw Error("Missing overlay section");
+              const span = front ? mix(0.16, 0.29, v) : mix(0.42, 0.29, v);
+              return m.vertex(...sample(centre + (u - 0.5) * span, row, v === 0 ? 2.7 : 1.7));
+            },
+            false,
+            s === 1,
+          );
+        },
+      );
+    }
+  }
   // Cross-lacing over the upper. Each crossing rests on the live
   // interpolated shoe surface, never on a separate fixed-size flat plane.
-  for (let i = 0; i < 3; i++) {
-    const from = upper[i],
-      to = upper[i + 1];
+  // Add a fourth crossing between the raised rim and the vamp. Keep
+  // IDs anchored at the toe end so a different shaft adds only one pair.
+  for (let i = 0; i < (high ? 4 : 3); i++) {
+    const from = i === 3 ? rim : vamp[i],
+      to = i === 3 ? vamp[0] : vamp[i + 1];
     if (!from || !to) throw Error("Missing lace section");
     const row = (v: number): Row => [
       mix(from[0], to[0], v),

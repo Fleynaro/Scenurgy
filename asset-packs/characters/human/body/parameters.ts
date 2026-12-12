@@ -17,14 +17,33 @@ export const bodyDefaults = {
   thighSize: 0.5,
   calfSize: 0.5,
   footSize: 0.5,
-  top: "tee" as "none" | "tank" | "tee" | "longSleeve" | "jacket",
-  bottom: "trousers" as "none" | "briefs" | "shorts" | "trousers",
-  shoes: "sneakers" as "none" | "sneakers" | "boots",
+  /** Single fitted outer shell. A suit exposes a shirt inside its lapels. */
+  top: "tee" as
+    | "none"
+    | "tank"
+    | "tee"
+    | "longSleeve"
+    | "jacket"
+    | "dressShirt"
+    | "suit"
+    | "bomber",
+  /** The pressed and denim cuts share the articulated leg seam. */
+  bottom: "trousers" as "none" | "briefs" | "shorts" | "trousers" | "slacks" | "jeans",
+  /** Shaft height determines where the shoe takes over the shin. */
+  shoes: "sneakers" as "none" | "sneakers" | "boots" | "oxfords" | "highTops",
+  /** The hand skeleton survives every degree of coverage. */
+  gloves: "none" as "none" | "fingerless" | "full",
+  /** Retained when the top has no shirt collar, like an inactive dye. */
+  neckwear: "none" as "none" | "tie",
   fit: 0.4,
   topColor: 0x427071,
   bottomColor: 0x354055,
   shoeColor: 0x352f33,
   trimColor: 0xe3ded2,
+  /** Packed sRGB for the suit's inset shirt, necktie and glove leather. */
+  shirtColor: 0xf2f3ef,
+  tieColor: 0x79313e,
+  gloveColor: 0x392c27,
 };
 
 /** @param key - Public recipe field.
@@ -57,7 +76,7 @@ const swatch = (key: string, label: string): GalleryField => ({
 /** @param key - One independently removable layer. @param label - Inspector text.
  * @param labels - Labels by wire value including the explicit omission.
  * @returns A finite selector. Type checking requires every supported cut. */
-function select<K extends "top" | "bottom" | "shoes">(
+function select<K extends "top" | "bottom" | "shoes" | "gloves" | "neckwear">(
   key: K,
   label: string,
   labels: Record<(typeof bodyDefaults)[K], string>,
@@ -93,40 +112,83 @@ export const bodyFields: readonly GalleryField[] = [
     tee: "T-shirt",
     longSleeve: "Sweatshirt",
     jacket: "Zip jacket",
+    bomber: "Bomber jacket",
+    dressShirt: "Dress shirt",
+    suit: "Suit jacket and shirt",
   }),
   select("bottom", "Bottom", {
     none: "None",
     briefs: "Briefs",
     shorts: "Shorts",
     trousers: "Trousers",
+    slacks: "Pressed trousers",
+    jeans: "Jeans",
   }),
-  select("shoes", "Footwear", { none: "Bare feet", sneakers: "Trainers", boots: "Boots" }),
+  select("shoes", "Footwear", {
+    none: "Bare feet",
+    sneakers: "Trainers",
+    highTops: "High-tops",
+    boots: "Boots",
+    oxfords: "Oxford shoes",
+  }),
+  select("gloves", "Gloves", { none: "None", fingerless: "Fingerless", full: "Full gloves" }),
+  select("neckwear", "Neckwear", { none: "None", tie: "Necktie" }),
   blend("fit", "Clothing ease", "Wardrobe"),
   swatch("topColor", "Top colour"),
+  swatch("shirtColor", "Shirt under jacket"),
+  swatch("tieColor", "Tie colour"),
+  swatch("gloveColor", "Glove colour"),
   swatch("bottomColor", "Bottom colour"),
   swatch("shoeColor", "Footwear colour"),
   swatch("trimColor", "Laces and sole"),
 ];
 
+/** @param p - Decoded garment. @returns Seam class independently of the
+ * fabric. A tank tops the shoulder but has no sleeve segment. */
+export function sleeveCut(p: Human) {
+  return p.top === "none" || p.top === "tank" ? p.top : p.top === "tee" ? "short" : "long";
+}
+
+/** @param p - Decoded garment. @returns The shared hem placement family.
+ * Long trousers end at the actual shoe opening even on a short shin. */
+export function bottomCut(p: Human) {
+  return p.bottom === "slacks" || p.bottom === "jeans" || p.bottom === "trousers"
+    ? "long"
+    : p.bottom;
+}
+
 /** @param rgb - Main sRGB dye. @returns The same dye darkened by about a
- * sixth for the denser weave of edge binding, cuffs and waistband. */
-function binding(rgb: number): GalleryFinish {
-  const shade = (shift: number) => Math.round(((rgb >> shift) & 255) * 0.83);
-  return { rgb: (shade(16) << 16) | (shade(8) << 8) | shade(0), roughness: 0.86 };
+ * sixth for the denser weave of edge binding, cuffs and waistband.
+ * @param multiplier - Factor per sRGB channel, clipped at white for satin.
+ * @param roughness - Unit microfacet roughness, largest for dry textiles. */
+function binding(rgb: number, multiplier = 0.83, roughness = 0.86): GalleryFinish {
+  const shade = (shift: number) => Math.min(255, Math.round(((rgb >> shift) & 255) * multiplier));
+  return { rgb: (shade(16) << 16) | (shade(8) << 8) | shade(0), roughness };
 }
 
 /** @param p - Validated appearance and cut choices.
  * @returns Per-instance finishes. Broad cloth highlights, smoother leather
  * and a small metal zipper are artistic approximations for studio lighting. */
 export function bodyPaints(p: Human): Record<string, GalleryFinish> {
+  // Oxford finishing follows the leather dye. The heel and outsole
+  // remain dark rubber even when the vamp is a light colour. The satin
+  // lapel has a small value shift and a tighter lobe than the suit wool.
+  const oxford = p.shoes === "oxfords";
   return {
-    shirt: { rgb: p.topColor, roughness: 0.86 },
+    shirt: { rgb: p.topColor, roughness: p.top === "bomber" ? 0.55 : 0.86 },
+    dressShirt: { rgb: p.shirtColor, roughness: 0.81 },
+    lapel: binding(p.topColor, 1.14, 0.59),
+    necktie: { rgb: p.tieColor, roughness: 0.48 },
+    button: { rgb: 0x312824, roughness: 0.37 },
+    glove: { rgb: p.gloveColor, roughness: 0.58 },
+    gloveTrim: binding(p.gloveColor, 0.73, 0.48),
     shirtTrim: binding(p.topColor),
     pants: { rgb: p.bottomColor, roughness: 0.88 },
     pantsTrim: binding(p.bottomColor),
-    footwear: { rgb: p.shoeColor, roughness: p.shoes === "boots" ? 0.58 : 0.77 },
-    sole: { rgb: p.trimColor, roughness: 0.72 },
-    lace: { rgb: p.trimColor, roughness: 0.84 },
+    footwear: { rgb: p.shoeColor, roughness: oxford ? 0.36 : p.shoes === "boots" ? 0.58 : 0.77 },
+    welt: binding(p.shoeColor, 0.74, 0.48),
+    sole: { rgb: oxford ? 0x242223 : p.trimColor, roughness: 0.72 },
+    lace: { rgb: oxford ? 0x241f1e : p.trimColor, roughness: 0.84 },
     zip: { rgb: 0xb3b4b6, roughness: 0.38, metallic: 0.8 },
   };
 }
@@ -150,7 +212,16 @@ export const bodyTypes: readonly string[] = [
   "Foot",
   "Instep",
   "Toe",
+  "Glove",
+  "GloveFinger",
+  "GloveThumb",
   "Shirt",
+  "Lapel",
+  "Necktie",
+  "Knot",
+  "Button",
+  "Placket",
+  "PocketFlap",
   "Jacket",
   "Collar",
   "Sleeve",
@@ -161,10 +232,16 @@ export const bodyTypes: readonly string[] = [
   "Briefs",
   "Shorts",
   "Trousers",
+  "Jeans",
   "Waistband",
   "TrouserLeg",
   "Pocket",
   "Trainer",
+  "Oxford",
+  "Welt",
+  "ToeCap",
+  "ShoeCollar",
+  "HeelCounter",
   "Boot",
   "Outsole",
   "Lace",

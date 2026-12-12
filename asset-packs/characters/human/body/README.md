@@ -16,9 +16,11 @@ metres and separate frame, muscle and fat blends.
 
 The top, bottom and footwear selectors each admit an explicit `none`. Available
 cuts include a cropped tank, tee, sweatshirt, zip jacket, briefs, shorts,
-trousers, trainers and boots. Clothing ease increases the space between cloth
+trousers, trainers, high-tops, boots and cap-toe Oxfords. Clothing ease increases the space between cloth
 and the figure. Dyes, laces and sole colours use 24-bit sRGB. The palette derives
 darker edge binding from the main dye, so a colour change keeps matching trim.
+The Oxford uses the chosen shoe dye on polished leather with a darker welt.
+Its lace and rubber outsole stay dark. Other shoes take `trimColor`.
 
 The design invariant is one set of landmarks shared by the skeleton and
 surface construction at all three levels. A short-legged figure with a broad
@@ -60,7 +62,11 @@ second skin hiding inside a garment.
 - [Feet](feet.ts) continue the last shin ring onto the instep or the shoe
   shaft. Bare feet have five named toes per side. A common ball pivot
   deforms the forefoot. Outsoles have hard lower edges, and the six exposed
-  lace crossings on each shoe follow the curved upper. The underside has
+  lace crossings on each low shoe follow the curved upper. Boots and
+  high-tops add a padded shaft with two more crossings. The boot and
+  Oxford have separately pickable toe caps and heel counters. A narrower
+  Oxford last lengthens the toe by 19 reference millimetres and raises
+  the underside between the heel and ball by up to 9 mm. The underside has
   a vertex directly beneath each ankle on the support plane even for a
   bare foot with a raised medial arch.
 
@@ -80,11 +86,11 @@ The trunk has six circumferential panels. Arms and legs each use four.
 Every panel has 8, 6 or 4 edges at levels 0, 1 or 2 respectively. The exact
 boundary sampling and joint assignments agree across adjoining sections.
 The lower levels also thin the station sequences, simplify the fingers and
-toes and drop the pocket welts, zipper pull and laces at level 2. Work and
+toes and drop the pocket welts, zipper pull, toe caps, counters and laces at level 2. Work and
 storage grow linearly with emitted vertices and triangles.
 
-An isolated body sweep of 120 deterministic dimension combinations including
-all 60 clothing combinations at each level checked finite positions, unit
+The original wardrobe baseline used an isolated body sweep of 120 deterministic dimension combinations including
+all 60 original clothing combinations at each level. It checked finite positions, unit
 weight sums, known part types and a minimum height of exactly zero. Maximum
 observed costs for the body alone were as follows. Byte counts include
 position, normal, triangle, joint and weight arrays. The head, rig clips
@@ -111,3 +117,13 @@ In the gallery, compare the front, back, both sides and perspective at each
 level. The squat tests hip blending, T-pose tests the shoulder seams and
 the hand-clench cycle tests the smallest articulated components. These
 desktop checks do not establish mobile performance or solve the full P02 risk.
+
+The [wardrobe tests](../../../../tests/unit/human-wardrobe.test.ts) use
+the public gallery provider. Run
+`npm exec vitest run tests/unit/human-wardrobe.test.ts`. They compare
+the actual indexed outsole extent and contacts on a 1.53 m adult with
+short legs and maximum foot size. A five-view Babylon inspection of
+Rowan in Oxfords and Mira in shorts and high-tops at all three levels
+confirmed the longer dress toe, the different shaft heights and the
+absence of a visible gap between the shin and the shoe. Compare front,
+both sides, back and perspective with studio light and the bind pose.

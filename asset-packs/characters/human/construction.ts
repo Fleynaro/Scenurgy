@@ -65,7 +65,10 @@ export function construction(d: Draft, p: Human): AssetConstruction {
     });
     if (!surface) continue;
     const paint = surface.paint;
-    const substance = paint === "footwear" && p.shoes === "boots" ? "leather" : substrates[paint];
+    const substance =
+      paint === "footwear" && (p.shoes === "boots" || p.shoes === "oxfords")
+        ? "leather"
+        : substrates[paint];
     if (!substance) throw Error("Missing human substrate " + paint);
     slots.push({
       id: part,
