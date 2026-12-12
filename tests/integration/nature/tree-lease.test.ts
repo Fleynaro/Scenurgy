@@ -89,6 +89,8 @@ it("applies exact site transforms and keeps touching cells disjoint with bounded
       }
       expect(lease.triangles).toBe(lease.instanceCount * 128);
       expect(lease.drawMeshes).toBe(2);
+      expect(lease.activeMeshes()).toHaveLength(lease.drawMeshes);
+      expect(lease.activeMeshes().every((mesh) => lease.owns(mesh))).toBe(true);
       expect(lease.inspect(m, m.getTotalIndices() / 3, 0)).toBeUndefined();
       expect(lease.inspect(m, 0, lease.instanceCount)).toBeUndefined();
     }
@@ -98,6 +100,7 @@ it("applies exact site transforms and keeps touching cells disjoint with bounded
     west.setEnabled(true);
     expect(west.keyAt(0)).toBeUndefined();
     expect(west.isReady()).toBe(false);
+    expect(west.activeMeshes()).toHaveLength(0);
     expect(s.meshes).toHaveLength(2);
     next.dispose();
     expect(s.meshes).toHaveLength(0);

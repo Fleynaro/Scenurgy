@@ -16,7 +16,7 @@ import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type { WorldSeed } from "@scenurgy/contracts";
 import type { WorldJournal } from "@scenurgy/world";
 import { planSurfaceDemand } from "@scenurgy/generation";
-import type { Telemetry } from "@scenurgy/telemetry";
+import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute/compute-pool";
 import { createFlightView } from "../rendering/flight";
 import { terrainInspector } from "./rendering/inspection";
@@ -40,6 +40,7 @@ import type { ConfirmedRelief } from "@scenurgy/nature-pack/elevation/terrain-ge
 export { TerrainGenerationRefusal } from "./terrain-region";
 import type { TerrainRootIdentity } from "./terrain-region";
 import { prepareUplandEcology } from "./generation/terrain-ecology";
+import { terrainShadows } from "./rendering/tree-shadows";
 import { installTreeTile } from "./rendering/tree-lease";
 import type { TreeTileLease } from "./rendering/tree-lease";
 import { installWaterLayer } from "./rendering/terrain-water-view";
@@ -125,6 +126,7 @@ function installMesh(tile: ViewTile, scene: Scene, ground: PBRMaterial): Mesh {
     mesh.position.set(tile.cell.x * surfaceCellMetres, 0, tile.cell.z * surfaceCellMetres);
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
     mesh.material = ground;
+    mesh.receiveShadows = true;
     mesh.setEnabled(false);
     return mesh;
   } catch (err) {
@@ -283,9 +285,11 @@ export async function openTerrainWindow(
         clearContacts();
         baseVisible(false);
       },
+      presentTrees,
       restore: () => {
         if (disposed) return;
         baseVisible(true);
+        presentTrees(forests);
         status.dataset.residentTiles = String(active.length);
         settled = undefined;
         requestWindow(wanted);
@@ -301,7 +305,9 @@ export async function openTerrainWindow(
     new WindowHorizon(waterFinish, footprint);
     // Only a displayed window changes the render origin. Keep cloud columns
     // stationary in logical metres, including at negative cell boundaries.
+    const volume = { center: Vector3.Zero(), span: surfaceCellMetres };
     const atmosphere = mountAtmosphere(scene, {
+      shadow: volume,
       seed,
       observe: (phase) => telemetry.observe(phase, parent),
       origin: () => {
@@ -309,6 +315,27 @@ export async function openTerrainWindow(
         return centre ? [centre.x * surfaceCellMetres, 0, centre.z * surfaceCellMetres] : [0, 0, 0];
       },
     });
+    const cast = terrainShadows(scene, atmosphere.sun, volume);
+    /** @param visible - All and only the now-displayed tree owners.
+     * One optical handoff per window, not one scan per camera frame. */
+    function presentTrees(visible: readonly TreeTileLease[]): void {
+      // A failed observation must not unwind a completed owner swap.
+      let span: OperationObservation | undefined;
+      try {
+        span = telemetry.observe("terrain.trees.shadows", parent);
+      } catch {
+        // Keep the visual handoff even when the sink is unavailable.
+      }
+      const mode = cast(visible);
+      try {
+        span?.finish(mode === "Incomplete" ? "error" : "ok", mode, {
+          "scenurgy.tree.pages": visible.reduce((sum, lease) => sum + lease.drawMeshes, 0),
+          "scenurgy.tree.triangles": visible.reduce((sum, lease) => sum + lease.triangles, 0),
+        });
+      } catch {
+        // The projection is independent of its telemetry sink.
+      }
+    }
     const freeCamera = createFlightView({
       scene,
       canvas,
@@ -547,6 +574,7 @@ export async function openTerrainWindow(
         waters.push(...stagedWater.splice(0));
         for (const m of active) m.dispose();
         active.splice(0, active.length, ...staged.splice(0));
+        presentTrees(forests);
         displayed = x;
         triangles = n;
         scene.render();

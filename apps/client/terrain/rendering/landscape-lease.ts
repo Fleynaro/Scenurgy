@@ -79,6 +79,9 @@ export async function uploadLandscape(
     data.applyToMesh(mesh, false);
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
     mesh.material = material;
+    // Only open ground receives forest shade. A projected crown cannot
+    // establish light paths into a cave or through the water surface.
+    mesh.receiveShadows = geometry === tile;
     bytes +=
       geometry.indices.byteLength +
       geometry.positions.byteLength +

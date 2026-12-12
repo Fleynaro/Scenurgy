@@ -7,7 +7,8 @@ import { Scene } from "@babylonjs/core/scene";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { SiteMaterial, SiteBatch } from "@scenurgy/settlement-pack";
-import { signedShadows, sizeShadows } from "../../../apps/client/rendering/site/signed-shadows";
+import { signedShadows } from "../../../apps/client/rendering/site/signed-shadows";
+import { sizeShadows } from "../../../apps/client/rendering/atmosphere/shadow-volume";
 import { SolarLight } from "../../../apps/client/rendering/atmosphere/solar-light";
 
 /** @param width - Native depth-map resolution.

@@ -14,6 +14,36 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
   const pin = await status.getAttribute("data-recipe");
   expect(pin).toMatch(/^[a-f0-9]{64}$/);
   const viewport = page.getByLabel("Generated terrain window");
+  // Borrow this canvas's live context only between the two handoffs.
+  // The probe has no post-process target. Count actual offscreen instanced
+  // work, not the proposed trees or the opaque colour pass.
+  const depth = await viewport.evaluateHandle((node) => {
+    if (!(node instanceof HTMLCanvasElement)) throw Error("Missing viewport");
+    const gl = node.getContext("webgl2");
+    if (!gl) throw Error("Missing terrain WebGL context");
+    const submit = gl.drawElementsInstanced.bind(gl);
+    const passes: [number, number][] = [];
+    let pages = 0,
+      triangles = 0;
+    gl.drawElementsInstanced = (mode, count, type, offset, instances) => {
+      submit(mode, count, type, offset, instances);
+      if (mode !== gl.TRIANGLES || !gl.getParameter(gl.FRAMEBUFFER_BINDING)) return;
+      if (!pages)
+        queueMicrotask(() => {
+          passes.push([pages, triangles]);
+          pages = triangles = 0;
+        });
+      pages++;
+      triangles += (count / 3) * instances;
+    };
+    return {
+      passes,
+      close: () => {
+        gl.drawElementsInstanced = submit;
+      },
+    };
+  });
+  const westPages = Number(await status.getAttribute("data-tree-draw-meshes"));
   const westTrees = Number(await status.getAttribute("data-tree-instances"));
   for (const x of [-1, 0] as const) {
     if (x === 0) await page.getByRole("button", { name: "View eastern terrain" }).click();
@@ -33,8 +63,12 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
     // Two shared prototypes per nonempty cell; count work drawn across
     // accepted instances rather than reporting prototype geometry alone.
     expect(Number(await status.getAttribute("data-tree-triangles"))).toBe(128 * trees);
-    expect(Number(await status.getAttribute("data-tree-draw-meshes"))).toBeLessThanOrEqual(4);
+    const pages = Number(await status.getAttribute("data-tree-draw-meshes"));
+    expect(pages).toBeLessThanOrEqual(4);
     if (x === 0) {
+      await expect
+        .poll(() => depth.evaluate((probe) => probe.passes))
+        .toContainEqual([pages, 128 * trees]);
       // This seed actually drains into a closed pond in the right tile.
       // Read uploaded triangle counts; a full-cell blue material is not water.
       await expect(status).toHaveAttribute("data-water-meshes", /^[1-2]$/);
@@ -46,10 +80,20 @@ test("renders and releases adjacent World terrain at mixed resolution", async ({
       contentType: "image/png",
     });
   }
+  await depth.evaluate((probe) => {
+    probe.passes.length = 0;
+  });
   await page.getByRole("button", { name: "View western terrain" }).click();
   await expect(status).toHaveAttribute("data-window-x", "-1");
   await expect(status).toHaveAttribute("data-tree-instances", String(westTrees));
   await expect(status).toHaveAttribute("data-resident-tiles", "2");
+  await expect
+    .poll(() => depth.evaluate((probe) => probe.passes))
+    .toContainEqual([westPages, 128 * westTrees]);
+  await depth.evaluate((probe) => {
+    probe.close();
+  });
+  await depth.dispose();
   await page.getByRole("button", { name: "Release probe resources" }).click();
   await expect(status).toHaveText("Resources released");
   await expect(status).toHaveAttribute("data-resident-tiles", "0");

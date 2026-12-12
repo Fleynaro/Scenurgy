@@ -38,6 +38,8 @@ interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
   hide(): void;
   /** Re-enter ordinary projection, rebuilding and re-verifying native contact. */
   restore(): void;
+  /** @param visible - Completed, enabled and rebased stand leases, never prepared tiles. */
+  presentTrees(visible: readonly TreeTileLease[]): void;
   /** Retire a highlighted surface before translating its source mesh. */
   clearSelection(): void;
 }
@@ -163,6 +165,7 @@ export function terrainRange(host: RangeHost) {
           waterTriangles += tile.waterTriangles;
           if (tile.waterTriangles > 0) waterMeshes++;
         }
+        host.presentTrees(forests);
         // Status is derived from installed leases, never from how many jobs were requested.
         Object.assign(status.dataset, {
           flightStreaming: "true",

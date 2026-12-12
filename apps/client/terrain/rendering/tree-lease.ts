@@ -41,6 +41,9 @@ export interface TreeTileLease {
   readonly instanceCount: number;
   readonly triangles: number;
   readonly drawMeshes: number;
+  /** @returns Borrowed instanced pages, empty after disposal. Visibility and
+   * lifetime remain with this lease; consumers never enable or retain a copy. */
+  activeMeshes(): readonly Mesh[];
   /** Polls both native instanced material variants, even while disabled. No implicit visibility change. */
   isReady(): boolean;
   /** @param cell - Nearby display origin. Translate the two prototypes, never rewrite all
@@ -284,6 +287,7 @@ export function installTreeTile(
       instanceCount: count,
       triangles,
       drawMeshes: meshes.length,
+      activeMeshes: () => meshes,
       isReady(): boolean {
         if (disposed || scene.isDisposed) return false;
         // Start/advance compilation for both materials in one polling tick. A first false result
