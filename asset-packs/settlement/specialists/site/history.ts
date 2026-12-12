@@ -1,3 +1,4 @@
+import { matchesParcel } from "../../site/parcel";
 import {
   canonicalHash,
   canonicalJson,
@@ -584,12 +585,9 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
       decision = decisions.get(item.id);
     if (
       !row ||
-      row.width !== item.width ||
-      row.depth !== item.depth ||
-      item.floors > row.maxFloors ||
+      !matchesParcel(row, item, data.request.cellSize) ||
       !decision ||
-      siteApproach(row, decision.requested, decision.uses) !== item.entrance ||
-      row.water !== (item.support === "water")
+      siteApproach(row, decision.requested, decision.uses) !== item.entrance
     )
       throw Error("Invalid site construction");
   }

@@ -73,7 +73,7 @@ function measure(
   registry: SiteStockRegistry = defaultSiteStock,
 ): boolean {
   if (
-    siteIssue(r) ||
+    siteIssue(r, registry) ||
     r.size !== plan.size ||
     r.seed !== plan.seed ||
     r.cellSize !== plan.cellSize ||

@@ -1,3 +1,4 @@
+import { parcelCells, parcelCost } from "../../site/parcel";
 import type { SiteIdentities } from "./additions";
 import { projectFeatures } from "./features";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
@@ -262,8 +263,7 @@ function prepare(
         {
           form: recipe.form,
           id: e.id,
-          width: recipe.width,
-          depth: recipe.depth,
+          ...parcelCells(recipe, step),
           style: prior?.style ?? base.style,
           floors: prior?.floors ?? recipe.floors,
           support: recipe.water ? "water" : "land",
@@ -271,7 +271,11 @@ function prepare(
         },
         demands.get(e.id),
       );
-      if (!Number.isInteger(item.floors) || item.floors < 1 || item.floors > recipe.maxFloors)
+      if (
+        !Number.isInteger(item.floors) ||
+        item.floors < (recipe.parcel?.minFloors ?? 1) ||
+        item.floors > recipe.maxFloors
+      )
         continue;
       if (item.allowedCells && item.width * item.depth > item.allowedCells.length) continue;
       // Exclude only geometrically impossible providers. A rectangular implementation
@@ -285,7 +289,12 @@ function prepare(
       )
         continue;
       // Prefer the pack's installed defaults only after intersecting all hard requirements.
-      rows.push({ ...offer, role: e.id, item, cost: stock.rows.indexOf(recipe) });
+      rows.push({
+        ...offer,
+        role: e.id,
+        item,
+        cost: parcelCost(recipe, item.style, stock.rows.indexOf(recipe)),
+      });
     }
     ensure(rows.length, "RejectedAssignment");
     return rows;
@@ -317,7 +326,7 @@ function prepare(
         ensure(
           recipe &&
             Number.isInteger(item.floors) &&
-            item.floors >= 1 &&
+            item.floors >= (recipe.parcel?.minFloors ?? 1) &&
             item.floors <= recipe.maxFloors,
           "RejectedAssignment",
         );

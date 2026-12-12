@@ -1,3 +1,5 @@
+import type { SiteStockRegistry } from "../builders/site/stock";
+import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
 import type { Cell, SiteRequest, SiteStyle } from "./model";
 
@@ -44,17 +46,17 @@ function styleOK(s: SiteStyle): boolean {
 }
 
 /** Check sizes before allocating dense arrays or iterating any caller-controlled coordinate range.
- * @param r - Typed specialist subproblem. @returns Domain error or undefined. */
-export function siteIssue(r: SiteRequest): string | undefined {
+ * @param r - Typed specialist subproblem. @param stock - Trusted metric declarations, if installed. @returns Domain error or undefined. */
+export function siteIssue(r: SiteRequest, stock?: SiteStockRegistry): string | undefined {
   try {
-    return validateInput(r);
+    return validateInput(r, stock);
   } catch {
     return "Malformed site input";
   }
 }
 
 /** @param r - An untrusted decoded request. @returns The first invalid domain, if present. */
-function validateInput(r: SiteRequest): string | undefined {
+function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | undefined {
   const int = (v: number, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
   const point = (p: readonly number[]) =>
     p.length === 2 && int(p[0] ?? NaN, 0, r.size - 1) && int(p[1] ?? NaN, 0, r.size - 1);
@@ -80,7 +82,12 @@ function validateInput(r: SiteRequest): string | undefined {
     return "Survey bounds or work domain exceeded";
   const ids = new Set<string>();
   for (const item of r.items) {
+    // Only an independently registered metric reservation may exceed nine cells.
+    // Reject compromised dimensions before allocating or iterating a projected area.
+    const row = stock?.form(item.form);
+    const maxSpan = row?.parcel ? r.size : 9;
     if (
+      (row?.parcel && !matchesParcel(row, item, r.cellSize)) ||
       ids.has(item.id) ||
       typeof item.id !== "string" ||
       !item.id ||
@@ -89,8 +96,8 @@ function validateInput(r: SiteRequest): string | undefined {
       item.form.length === 0 ||
       typeof item.entrance !== "boolean" ||
       !styleOK(item.style) ||
-      !int(item.width, 1, 9) ||
-      !int(item.depth, 1, 9) ||
+      !int(item.width, 1, maxSpan) ||
+      !int(item.depth, 1, maxSpan) ||
       item.width % 2 !== 1 ||
       item.depth % 2 !== 1 ||
       !Number.isSafeInteger(item.floors) ||

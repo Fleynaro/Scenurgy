@@ -1,3 +1,4 @@
+import type { SiteParcel } from "../../site/parcel";
 import { standardServices, type ServicePolicy } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
 import type { SiteForm, SiteItem } from "../../site/model";
@@ -80,6 +81,8 @@ export interface SiteStockRecipe {
   /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
   readonly width: number;
   readonly depth: number;
+  /** Optional metre-based minimum and selection context, sealed into the installation. */
+  readonly parcel?: SiteParcel;
   /** Default and maximum usable storeys. */
   readonly floors: number;
   readonly maxFloors: number;

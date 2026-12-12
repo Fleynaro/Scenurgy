@@ -6,6 +6,11 @@ interface Offer {
   readonly provider?: string;
   readonly type: string;
   readonly services: readonly string[];
+  readonly parcel?: {
+    readonly widthM: number;
+    readonly depthM: number;
+    readonly minFloors?: number;
+  };
   readonly width: number;
   readonly depth: number;
   readonly floors: number;
@@ -62,7 +67,11 @@ function describe(
     const key = choice(row.type);
     forms[key] = title(row.type);
     for (const type of row.services) if (type !== siteRoot) goals[choice(type)] = title(type);
-    const footprint = row.width !== 1 || row.depth !== 1 ? [row.width, row.depth].join("x") : "";
+    const footprint = row.parcel
+      ? [row.parcel.widthM, row.parcel.depthM].join("x") + "m"
+      : row.width !== 1 || row.depth !== 1
+        ? [row.width, row.depth].join("x")
+        : "";
     const floors = row.maxFloors > 1 ? "," + [row.floors, row.maxFloors].join("/") : "";
     const entry =
       key +

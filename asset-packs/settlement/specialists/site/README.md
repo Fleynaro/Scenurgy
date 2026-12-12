@@ -86,3 +86,9 @@ A retained-only appendix uses a namespaced body under `site:Obligations`. Its su
 ### Vector inputs from the player
 
 [SiteSketch](../../site/sketch.ts) optionally carries named zones, item zone memberships and courses. [siteDraft](catalog.ts) emits ordinary ordered region/path shapes in metres and hard `site:inside` / `site:course` calls. Region vertices are corner indices; paths and point pins are cell-centred. The existing survey projection intersects all masks and bounds, including for populations. There is no new save codec, planner or operation. [Authoring and limits](../../../../apps/client/player/site-editor/README.md#shared-polygons-and-courses) and [cold reconstruction tests](../../../../tests/unit/site-prompt.test.ts) describe the supported subset.
+
+### Metre-based stock
+
+An optional [parcel](../../site/parcel.ts) specifies minimum graded width and depth in **metres**, not a scaling command. An 11 m baseline needs eleven stations at 1 m resolution, seven at 2 m or three at 4 m. A cell-centred role requires odd spans. Only a linked metric declaration may reserve more than nine cells, bounded by the actual survey. Geometry still undergoes both LOD checks and spill exclusion. The worker and cold reader recompute the reservation; the lock includes clearances, minimum storeys and optional soft affinity. A preferred period/richness ranks eligible suppliers by squared distance to that role’s style. Unscored alternatives remain in registration order after scored ones. Pins, permitted footprints and hard uses outrank this ordering.
+
+Run `npm exec vitest run tests/integration/assets/site-stock-kit.test.ts`. Two instruments satisfy one abstract type, a local period override reverses their order and a small parcel eliminates the preferred supplier. Changing both the request and plan cannot shrink a metric reservation. These are site-level checks, not claims about another pack’s geometry or mobile readiness.

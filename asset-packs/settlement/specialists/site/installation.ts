@@ -1,3 +1,4 @@
+import { validParcel } from "../../site/parcel";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
@@ -121,7 +122,11 @@ export async function installSiteProviders(
         a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
       ),
       recipes: p.recipes.map((row) =>
-        Object.freeze({ ...row, services: Object.freeze([...row.services]) }),
+        Object.freeze({
+          ...row,
+          services: Object.freeze([...row.services]),
+          ...(row.parcel !== undefined && { parcel: freezeData(structuredClone(row.parcel)) }),
+        }),
       ),
     }));
   const core = await (base ??= foundation());
@@ -145,6 +150,7 @@ export async function installSiteProviders(
         typeof build !== "function" ||
         typeof verify !== "function" ||
         [row.width, row.depth].some((n) => !Number.isInteger(n) || n < 1 || n > 9 || n % 2 !== 1) ||
+        !validParcel(row.parcel, row.floors) ||
         !Number.isInteger(row.floors) ||
         !Number.isInteger(row.maxFloors) ||
         row.floors < 1 ||

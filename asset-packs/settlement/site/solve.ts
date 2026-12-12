@@ -579,7 +579,7 @@ export function solveSite(
   } = {},
 ): SiteResult {
   const registry = options.stock ?? defaultSiteStock;
-  const issue = siteIssue(request);
+  const issue = siteIssue(request, registry);
   if (issue) return { kind: "Unresolved", reason: "Unsupported", detail: issue };
   const max = options.maxWork ?? 2_000_000;
   if (!Number.isSafeInteger(max) || max < 0 || max > 20_000_000)

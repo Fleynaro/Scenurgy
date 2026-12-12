@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   buildSiteGeometry,
+  parcelCells,
   defaultSiteStock,
   siteStockRegistry,
   solveSite,
@@ -557,4 +558,113 @@ it("isolates errors from independent geometry and readback without swallowing wo
     kind: "Unresolved",
     reason: "BudgetExceeded",
   });
+});
+
+/** Both instruments implement the same public type. The traditional ground array
+ * keeps instruments apart over a long baseline; a mast can make do with less space. */
+function stations(): SiteProviderPack {
+  const base = weatherPack();
+  const recipes = base.recipes.map((r, i) => ({
+    ...r,
+    verify: mast.verify ?? r.verify,
+    parcel: {
+      widthM: i === 0 ? 11 : 2,
+      depthM: 4,
+      affinity: { period: i, richness: 0.5 },
+    },
+  }));
+  return { ...base, recipes };
+}
+
+it("covers physical clearances with the smallest admissible odd span across survey resolutions", () => {
+  const recipe = stations().recipes[0];
+  if (!recipe) throw Error("Missing test instrument");
+  for (let index = 0; index < 256; index++) {
+    const step = 1 + (index % 91) / 10;
+    const widthM = index % 3 ? 0.1 + index * 0.095 : (1 + 2 * (index % 15)) * step;
+    const stock = { ...recipe, parcel: { widthM, depthM: 4 } };
+    const { width, depth } = parcelCells(stock, step);
+    for (const [n, metres] of [
+      [width, widthM],
+      [depth, 4],
+    ] as const) {
+      expect(n % 2).toBe(1);
+      expect(n * step).toBeGreaterThanOrEqual(metres);
+      expect((n - 2) * step).toBeLessThan(metres);
+    }
+  }
+});
+
+it("ranks metric suppliers per owner and rechecks graded spans after a cold save", async () => {
+  const kit = await installSiteProviders([stations()]);
+  const root = {
+    world: parseDurableId("case:metric", ""),
+    timeline: parseDurableId("case:time", ""),
+    seed: parseWorldSeed(81),
+    catalog: kit.metadata.lock,
+    writerEpoch: 1,
+    revision: 0,
+    nextSequence: 1,
+  };
+  const journal = new WorldJournal(root);
+  const sketch = {
+    size: 21,
+    cellSize: 1,
+    style,
+    samples: [],
+    links: [],
+    relief: 0,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    items: [
+      { id: "array", form: "weather:Instrument", pin: [6, 4] },
+      { id: "tower", form: "weather:Instrument", pin: [12, 10], style: { ...style, period: 1 } },
+      { id: "compact", form: "weather:Instrument", region: [2, 13, 6, 20] },
+    ],
+  } as const;
+  const result = await (
+    await siteGeneration(journal, undefined, { installation: kit })
+  ).handle(canonicalJson(siteDraft(root, sketch)), new AbortController().signal);
+  expect(result.kind).toBe("Committed");
+  const { request, plan } = await restoreSite(
+    WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint())),
+    undefined,
+    await installSiteProviders([stations()]),
+  );
+  expect(Object.fromEntries(plan.placed.map((p) => [p.id, p.width]))).toEqual({
+    array: 11,
+    tower: 3,
+    compact: 3,
+  });
+  expect(verifySite(request, plan, kit.stock)).toBe(true);
+  // Even a self-consistent request and plan cannot shrink this package's minimum
+  // reservation or turn the nominal clearance into a one-station island.
+  const shrink = <T extends { id: string; width: number }>(p: T) =>
+    p.id === "array" ? { ...p, width: 9 } : p;
+  expect(
+    verifySite(
+      { ...request, items: request.items.map(shrink) },
+      { ...plan, placed: plan.placed.map(shrink) },
+      kit.stock,
+    ),
+  ).toBe(false);
+});
+
+it("rejects invalid metric and style declarations and seals them into the installation lock", async () => {
+  const stock = stations();
+  const changed = (widthM: number, period: number, minFloors = 1) => ({
+    ...stock,
+    recipes: stock.recipes.map((r) => ({
+      ...r,
+      parcel: { widthM, depthM: 4, affinity: { period, richness: 0 }, minFloors },
+    })),
+  });
+  for (const invalid of [changed(0, 1), changed(481, 1), changed(3, 1.1), changed(3, 0, 2)]) {
+    await expect(installSiteProviders([invalid])).rejects.toThrow(/implementation declaration/);
+  }
+  const a = await installSiteProviders([changed(2, 0)]);
+  for (const variation of [changed(2, 1), changed(3, 0)]) {
+    expect((await installSiteProviders([variation])).metadata.lock).not.toBe(a.metadata.lock);
+  }
 });
