@@ -4,6 +4,7 @@ import { address, directions, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest, SiteTile } from "./model";
 import { roadRise } from "./road-profile";
 import { freeboard } from "./flow";
+import { curvature, raisedGround, lateralLift } from "./upland";
 import { fieldProposal } from "./terrain";
 import type { SiteGroundProvider } from "./relief";
 import { verifySite } from "./verify";
@@ -190,6 +191,8 @@ export function planSiteFrontier(
   });
   const sides = directions.map((d) => ports.filter((p) => p.out[0] === d[0] && p.out[1] === d[1]));
   const dryRise = roadRise(cellSize, false, false);
+  const upland = stock?.landscape?.shoulder ? curvature(request) : 0;
+  const outletsForBanks = upland ? ports.filter((p) => p.kind === "river" && p.y > 0) : [];
   return {
     kind: "Planned",
     plan,
@@ -216,6 +219,8 @@ export function planSiteFrontier(
       let port: FrontierPort | undefined,
         shore = Infinity,
         highBank = 0,
+        uplift = 0,
+        apron = false,
         roadLow = -Infinity,
         roadHigh = Infinity;
       for (const p of sides[side] ?? []) {
@@ -228,12 +233,36 @@ export function planSiteFrontier(
           // must not empty onto a lower patch of a newly generated bank.
           if (p.y > 0 && distance <= 1)
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
+          if (upland && p.y > 0)
+            uplift = Math.max(
+              uplift,
+              lateralLift(Math.min(request.relief, p.y + freeboard(cellSize)), distance, upland),
+            );
         } else if (stock?.landscape) {
+          if (distance <= 1) apron = true;
           // Continue the retained cut/fill on both sides of a road arm.
           // Never authorize a replacement bearing or an invented crossing.
           const rise = distance * cellSize * 0.87;
           roadLow = Math.max(roadLow, p.y - rise);
           roadHigh = Math.min(roadHigh, p.y + rise);
+        }
+      }
+      if (upland && side < 0) {
+        // A bank may cross a survey corner, but its wet lane may not.
+        // Project onto each outward side separately: max(depthX,depthZ)
+        // is not the lane's phase in this quadrant. At most six river
+        // ports contribute, even at an arbitrarily distant address.
+        for (const p of outletsForBanks) {
+          const d = (x - p.at[0]) * p.out[0] + (z - p.at[1]) * p.out[1];
+          if (d <= 0) continue;
+          const c = p.out[0] === 0 ? x : z;
+          const [lo, hi] = frontierLane(p, d, seed);
+          const distance = Math.max(lo - c, c - hi, 0);
+          shore = Math.min(shore, distance);
+          uplift = Math.max(
+            uplift,
+            lateralLift(Math.min(request.relief, p.y + freeboard(cellSize)), distance, upland),
+          );
         }
       }
       const road = port?.kind === "road";
@@ -253,11 +282,13 @@ export function planSiteFrontier(
         (shore * dryRise) / 2,
       );
       const blend = (v: number, t: number) => v + mix * (t - v);
+      // Carry the retained shoulder smoothly into the infinite transverse
+      // section. The very first exterior row remains the prior measured
+      // rim, and water, road, bearing and signed plot pads take precedence.
+      const dry = apron || !uplift ? field.y : raisedGround(field.y, uplift, request.relief);
       const y = blend(
         original.y,
-        roadHigh < roadLow
-          ? (roadHigh + roadLow) / 2
-          : Math.min(roadHigh, Math.max(roadLow, field.y)),
+        roadHigh < roadLow ? (roadHigh + roadLow) / 2 : Math.min(roadHigh, Math.max(roadLow, dry)),
       );
       return {
         ...(port && { port: port.id }),

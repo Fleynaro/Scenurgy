@@ -256,5 +256,11 @@ export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDra
     constraints,
   };
 }
-export { basinSitePack, habitatSitePack, headwaterSitePack, riparianSitePack } from "./habitat";
+export {
+  basinSitePack,
+  habitatSitePack,
+  headwaterSitePack,
+  riparianSitePack,
+  foothillSitePack,
+} from "./habitat";
 export { regionalSitePack } from "./regional";

@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
+import { canonicalJson } from "@scenurgy/contracts";
 import {
   buildSiteGeometry,
   solveSite,
   type Cell,
+  type SiteGeometry,
   type SiteRequest,
   type SiteStockRegistry,
 } from "@scenurgy/settlement-pack";
@@ -12,6 +15,21 @@ import {
   planSiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { frontierReply } from "../../../apps/client/compute/site/packet";
+
+/** @param mesh - Actual worker frame. @returns A fingerprint covering every
+ * topology, optic, colour and attribution byte, in material submission order. */
+export function fingerprint(mesh: SiteGeometry) {
+  const hash = createHash("sha256");
+  for (const b of mesh.batches)
+    hash
+      .update(b.material)
+      .update(b.positions)
+      .update(b.normals)
+      .update(b.colors)
+      .update(b.indices)
+      .update(canonicalJson(b.parts));
+  return hash.digest("hex");
+}
 
 /** @param k - Independent trial number (the first 72 predate the clipping fix).
  * @param stock - One exact release.

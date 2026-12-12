@@ -13,5 +13,11 @@ export { siteGeneration, restoreSite } from "./generation";
 export type { SiteDecision } from "./decisions";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 export type { SiteOperation, SiteRecord } from "./generation";
-export { basinSitePack, habitatSitePack, headwaterSitePack, riparianSitePack } from "./habitat";
+export {
+  basinSitePack,
+  habitatSitePack,
+  headwaterSitePack,
+  riparianSitePack,
+  foothillSitePack,
+} from "./habitat";
 export { regionalSitePack } from "./regional";

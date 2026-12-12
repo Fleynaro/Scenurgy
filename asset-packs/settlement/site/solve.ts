@@ -446,7 +446,8 @@ function assign(
       rivers: terrain.rivers,
       lakes: terrain.lakes,
     };
-    if (registry.landscape?.drainage && !observation) gradeChannels(r, plan, tiles, budget);
+    if (registry.landscape?.drainage && !observation)
+      gradeChannels(r, plan, tiles, budget, !!registry.landscape.shoulder);
     try {
       return verifySite(r, plan, registry, budget) &&
         (!observation || preservesSite(r, plan, observation, registry, budget))

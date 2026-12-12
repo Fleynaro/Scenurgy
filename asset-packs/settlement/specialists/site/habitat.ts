@@ -57,3 +57,18 @@ export const riparianSitePack: SiteProviderPack = {
     drainage: "headwaters/v2",
   },
 };
+
+/** Profile the dry upland around an elevated channel without changing
+ * the original release's clips, water seats, apron or route obligations. */
+export const foothillSitePack: SiteProviderPack = {
+  ...riparianSitePack,
+  version: "1.3.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.3.0",
+    sample: habitatStation,
+    finish: "woodland/v1",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v1",
+  },
+};

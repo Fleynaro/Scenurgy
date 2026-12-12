@@ -16,6 +16,8 @@ export interface SiteGroundProvider {
   readonly finish?: "woodland/v1";
   /** Optional hydrograph owns grades, not water membership or road layout. */
   readonly drainage?: "headwaters/v1" | "headwaters/v2";
+  /** Optional height transition on free dry ground. No extra wet stations. */
+  readonly shoulder?: "upland/v1";
 }
 
 /** @param source - Registered and sealed trusted field. @param r - Metric domain.

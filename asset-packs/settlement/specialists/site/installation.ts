@@ -158,6 +158,9 @@ export async function installSiteProviders(
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||
             !p.landscape.finish)) ||
+        (p.landscape.shoulder !== undefined &&
+          (!Object.is(p.landscape.shoulder, "upland/v1") ||
+            p.landscape.drainage !== "headwaters/v2")) ||
         declared?.outputs?.length !== 1 ||
         declared.outputs[0] !== siteRoot ||
         p.recipes.some((r) => r.provider === provider)
@@ -219,6 +222,7 @@ export async function installSiteProviders(
             version: p.landscape.version,
             ...(p.landscape.finish && { finish: p.landscape.finish }),
             ...(p.landscape.drainage && { drainage: p.landscape.drainage }),
+            ...(p.landscape.shoulder && { shoulder: p.landscape.shoulder }),
           },
         }),
         usage: p.usage,

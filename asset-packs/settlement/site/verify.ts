@@ -515,6 +515,7 @@ function measure(
     }
   }
   return (
-    verifyFeatures(r, plan, overhangs) && (!registry.landscape?.drainage || checkFlow(r, plan))
+    verifyFeatures(r, plan, overhangs) &&
+    (!registry.landscape?.drainage || checkFlow(r, plan, !!registry.landscape.shoulder))
   );
 }

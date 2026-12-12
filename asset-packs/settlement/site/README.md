@@ -210,3 +210,31 @@ and compares material and height along retained-to-signed cuts. Positive
 rims exactly divisible by the block width need the last **straddling**
 quad owner, not the first complete exterior block. This is sampled boundary
 evidence, not a claim about all seeds or every point between probes.
+
+### High-bank transitions (optional habitat 1.3)
+
+Install `foothillSitePack` instead of `riparianSitePack` on a **new** survey to
+shape free dry slopes around elevated inlets. The older profile protects
+one ring of bank. At fine pitch that can leave a perched channel with an
+unnatural vertical outside wall. The additional support comes from the
+actual elevated stations, not another noise pass or a render-only skirt.
+The envelope takes the strongest nearby bank, losing height quadratically
+in square-root metres and squaring back to a compact shoulder. Two separable
+line sweeps bound retained work and memory to the survey area. Signed land
+uses the measured transverse section of each outward lane, even around a
+corner. No water is added outside the channel.
+
+Authored elevations, protected footprints, roads and bearings outrank this
+uplift. It neither sets a global slope limit nor changes the stream grade;
+steep drops can still occur at hard controls. The
+[upland checks](../../../tests/integration/settlement/site-upland.test.ts)
+compare against a direct all-pairs calculation and exercise protected
+controls, real indexed near and far geometry, and native ground contact.
+The existing wet-rim sweep also pins the pre-change 1.2.1 batch bytes.
+
+Local four-view comparisons covered both detail levels at pitches 1.131 m
+and 4.713 m on seed 3741354, retaining the same surveyed and signed
+7.71 m reach. Two stations to the side, the former exposed wall now meets
+the surrounding hillside. The compared signed neighbourhood kept 5,956
+near and 4,916 far triangles. These are measurements on one request, not
+universal budgets. Water and exposed rock can still look faceted up close.

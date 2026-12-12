@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { buildSiteGeometry, type SiteGeometry } from "@scenurgy/settlement-pack";
+import { buildSiteGeometry } from "@scenurgy/settlement-pack";
 import { WorldJournal } from "@scenurgy/world";
-import { wetRim } from "./wet-rim";
+import { fingerprint, wetRim } from "./wet-rim";
 import {
   basinSitePack,
   habitatSitePack,
@@ -13,21 +13,6 @@ import {
   siteGeneration,
   siteDraft,
 } from "@scenurgy/settlement-pack/specialists";
-
-/** @param mesh - Actual worker frame. @returns A fingerprint covering every
- * topology, optic, colour and attribution byte, in material submission order. */
-function fingerprint(mesh: SiteGeometry) {
-  const hash = createHash("sha256");
-  for (const b of mesh.batches)
-    hash
-      .update(b.material)
-      .update(b.positions)
-      .update(b.normals)
-      .update(b.colors)
-      .update(b.indices)
-      .update(canonicalJson(b.parts));
-  return hash.digest("hex");
-}
 
 // Captured on 8039659 before the 1.2.1 edit. The original provider could
 // not emit a complete mesh on five trials; there is no digest for those.

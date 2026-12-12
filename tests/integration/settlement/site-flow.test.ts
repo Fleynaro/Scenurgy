@@ -17,6 +17,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   riparianSitePack,
+  foothillSitePack,
   installSiteProviders,
   restoreSite,
   siteGeneration,
@@ -149,9 +150,13 @@ function waterAt(geometry: SiteGeometry, x: number, z: number) {
   return { y, part };
 }
 
-it.each([false, true])(
-  "cold-builds a named mountain stream: indexed lip, optical ray, native bank and signed source (transpose %s)",
-  async (transposed) => {
+it.each(
+  [riparianSitePack, foothillSitePack].flatMap((pack) =>
+    [false, true].map((transposed) => ({ pack, transposed })),
+  ),
+)(
+  "cold-builds a named mountain stream: indexed lip, optical ray, native bank and signed source ($pack.version, transpose $transposed)",
+  async ({ pack, transposed }) => {
     const size = 29,
       cellSize = transposed ? 3.125 : 1.75;
     const at = (u: number, v: number): Cell => (transposed ? [v, u] : [u, v]);
@@ -162,7 +167,7 @@ it.each([false, true])(
         if ((u === 0 || v === 0 || u === size - 1 || v === size - 1) && v !== 12)
           samples.push({ layer: "water", at: at(u, v), value: 0 });
     samples.push({ layer: "height", at: at(19, 3), value: 0.77 });
-    const install = await kit();
+    const install = await installSiteProviders([pack]);
     const root = {
       world: parseDurableId("stream:mountain", ""),
       timeline: parseDurableId("stream:valley", ""),
@@ -192,7 +197,7 @@ it.each([false, true])(
     const outcome = await host.handle(command, stop);
     if (outcome.kind !== "Committed") throw Error(JSON.stringify(outcome));
     const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
-    const fresh = await kit();
+    const fresh = await installSiteProviders([pack]);
     const { request, plan: p } = await restoreSite(cold, undefined, fresh);
     const line = p.rivers[0];
     if (!line) throw Error("Missing named course");

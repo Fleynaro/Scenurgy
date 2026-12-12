@@ -2,6 +2,7 @@ import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { address, noise } from "./lattice";
 import type { Cell, SitePlan, SiteRequest } from "./model";
 import type { Tile } from "./terrain";
+import { curvature, raisedGround, spreadBanks } from "./upland";
 
 /** @param n - Survey side. @param i - Measured station index.
  * @param visit - Receives only in-bounds corners of incident terrain quads.
@@ -56,12 +57,12 @@ function controls(r: SiteRequest, plan: SitePlan): Uint8Array {
 
 /** @param request - Static metric and solved obligations.
  * @param plan - Provisional accepted surface; water levels are deliberately ignored.
+ * @param keep - Previously derived authoritative hard control mask.
  * @returns One water stage (metres above basin datum) per station, zero off
  * the admitted course. Storage and traversal are O(survey area + actual paths).
  * Never promote an isolated painted wet cell to a river. */
-function levels(request: SiteRequest, plan: SitePlan): Float64Array {
+function levels(request: SiteRequest, plan: SitePlan, keep: Uint8Array): Float64Array {
   const { size: n, seed, cellSize: pitch, relief } = request;
-  const keep = controls(request, plan);
   const stage = new Float64Array(n * n);
   // The per-path ordinal excludes even same-stream shortcuts. A path may
   // touch itself around a bend, but a second arm three or more stations away
@@ -120,15 +121,40 @@ function levels(request: SiteRequest, plan: SitePlan): Float64Array {
  * @param pitch - Physical station spacing. @returns Minimum freeboard in metres. */
 export const freeboard = (pitch: number) => Math.min(0.07, pitch * 0.032);
 
+/** @param r - Physical scale. @param p - Routed survey. @param stage - Hydraulic datum.
+ * @param keep - Private control mask, extended here over every road apron.
+ * @returns One dry minimum in metres per station or no raised reach.
+ * A low road, painted elevation, structure or locked excavation is not an
+ * invitation to change its foundation. The wet solution never moves. */
+function shoulder(r: SiteRequest, p: SitePlan, stage: Float64Array, keep: Uint8Array) {
+  if (!stage.some((h) => h > 0)) return;
+  const bank = new Float64Array(stage.length);
+  for (const [i, h] of stage.entries()) {
+    if (p.tiles[i]?.road)
+      around(r.size, i, (j) => {
+        keep[j] = 1;
+      });
+    if (h <= 0) continue;
+    const source = Math.sqrt(Math.min(r.relief, h + freeboard(r.cellSize)));
+    around(r.size, i, (j) => {
+      bank[j] = Math.max(Number(bank[j]), source);
+    });
+  }
+  spreadBanks(bank, r.size, curvature(r));
+  for (const [i, v] of bank.entries()) bank[i] = keep[i] || p.tiles[i]?.water ? 0 : v * v;
+  return bank;
+}
+
 /** @param request - Admitted field and exact paint. @param plan - Routed survey.
  * @param tiles - Trial-private array, never a retained survey.
  * @param budget - Shared bounded work allowance.
- * Only the upstream free reach and its first free land ring may move. */
+ * @param upland - Whether the installed contract permits wider free dry transitions. */
 export function gradeChannels(
   request: SiteRequest,
   plan: SitePlan,
   tiles: Tile[],
   budget: SpatialBudget,
+  upland = false,
 ): void {
   if (!request.rivers || !request.relief) return;
   // Parcel suppliers can exceed the ordinary 9×9 stock footprint. Account
@@ -138,7 +164,17 @@ export function gradeChannels(
     0,
   );
   budget.spend(5 * tiles.length + footprints);
-  const stage = levels(request, plan);
+  const keep = controls(request, plan);
+  const stage = levels(request, plan, keep);
+  if (upland) {
+    budget.spend(12 * tiles.length);
+    const bank = shoulder(request, plan, stage, keep);
+    if (bank)
+      for (const [i, uplift] of bank.entries()) {
+        const t = tiles[i];
+        if (t && uplift > 0) t.y = raisedGround(t.y, uplift, request.relief);
+      }
+  }
   for (const [i, h] of stage.entries()) {
     const t = tiles[i];
     if (!t || !h) continue;
@@ -152,14 +188,20 @@ export function gradeChannels(
 }
 
 /** @param r - Checked survey. @param plan - Received final stations.
+ * @param upland - Whether free land is also bound by the wider geomorphic envelope.
  * @returns Whether the ordered stream pays its full prescribed head before its
  * first control, falls monotonically and has no flooding over either dry bank.
  * Contact and geometry readers still measure actual indexed construction. */
-export function checkFlow(r: SiteRequest, plan: SitePlan): boolean {
-  const expected = levels(r, plan);
+export function checkFlow(r: SiteRequest, plan: SitePlan, upland = false): boolean {
+  const keep = controls(r, plan);
+  const expected = levels(r, plan, keep);
+  const bank = upland ? shoulder(r, plan, expected, keep) : undefined;
   let agrees = true;
   for (const [i, t] of plan.tiles.entries()) {
-    if (!t.water) continue;
+    if (!t.water) {
+      if (bank && t.y + 1e-9 < Number(bank[i])) return false;
+      continue;
+    }
     if (t.y !== expected[i] || (t.bridge && t.y !== 0)) return false;
     if (!t.y) continue;
     const need = Math.min(r.relief, t.y + freeboard(r.cellSize));
