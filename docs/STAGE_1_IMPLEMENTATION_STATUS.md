@@ -4,6 +4,12 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Follow-up local verification · 2026-12-12
+
+- [`84e975f`](https://github.com/Fleynaro/Scenurgy/commit/84e975ff0c44952d9a24ea5fb1513da138b7b4c5): **2,566 Vitest tests in 439 files** passed in 881.74 s, serially on Node 22.16. Reproduce with `npx vitest run --maxWorkers=1 --no-file-parallelism --testTimeout=45000`. This does not include later commits or browser profiles.
+- [`44e1c16`](https://github.com/Fleynaro/Scenurgy/commit/44e1c16e660a078a02591963d8383f5e608cfc82): clean full `npm run typecheck` passed. The read-only `npm run verify:stage1` still exits 1: there is no manifest, the release assertion mapping and local suite profiles are not complete, and reviewed architecture, reviewed views, physical-mobile and configured-adapter evidence are unavailable. Neither test run closes these gates.
+- Later opt-in checks cover [a continuous native street circuit](../tests/integration/assets/site-avenue-walk.test.ts), [opposite orders of remote page reads](../tests/integration/assets/site-avenue-remote.test.ts) and [separately metered support discovery after a World save](../tests/integration/spatial/layered-road-offers.test.ts). These cases do not replace a continuous, shared city–bridge–cave witness in the real player path. The [mixed survey stress tests](../tests/integration/generation/director-translation/mixed-survey.test.ts) retain the original unsolved farther-bridge request without substituting the nearer bridge.
+
 ## Signed terrain, streets and caves · 2026-12-12
 
 - **Full local regression.** On clean [`79abf424`](https://github.com/Fleynaro/Scenurgy/commit/79abf4247bb98c283bd3909fbe1ae96aa4c7832b), Node 22.16 ran all **2,530 Vitest tests in 429 files**, serially in 850.03 s. Reproduce with `npx vitest run --maxWorkers=1 --no-file-parallelism --testTimeout=45000`. This count excludes newer commits and does not include the browser suite.
