@@ -53,6 +53,9 @@ export function createGroundedTraversal(
   let queries: ReturnType<typeof createUprightSweep>;
   let ray: ReturnType<typeof createSolidRayQuery>;
   let pose: GroundPose | undefined;
+  // Only the *input* height is retained, never a native hit. XZ are exactly
+  // those of the accepted pose. Capture a scalar, not a mutable caller vector.
+  let supportProbeY = 0;
   let released = false,
     moves = 0,
     blocked = 0,
@@ -101,6 +104,7 @@ export function createGroundedTraversal(
         "/physics/traversal/reset",
         "Expected a finite capsule centre",
       );
+    const probeY = proposed[1];
     const standing = groundUnder(ray, stamp, proposed, p);
     if ("kind" in standing) return hold(standing);
     // This is a restore, NOT an upward depenetration/teleport through an obstacle. The real
@@ -117,6 +121,7 @@ export function createGroundedTraversal(
     if (problem) return hold(problem);
     if (!sameStamp(stamp, current())) return hold({ kind: "Incomplete", reason: "stale" });
     pose = standing;
+    supportProbeY = probeY;
     return { kind: "Placed", pose };
   }
   return {
@@ -149,18 +154,28 @@ export function createGroundedTraversal(
       const scale = p.stepMetres / Math.max(1, magnitude),
         dx = ix * scale,
         dz = iz * scale;
-      let previous = groundUnder(ray, stamp, pose.centre, p);
+      // Remeasure the *same* vertical segment against the current snapshot.
+      // On a welded edge a ray shifted to the solved centre Y can choose the
+      // adjoining face. A different normal changes the spherical cap lift
+      // despite exactly the same physical hit point. Do not relax tolerances
+      // or cache the hit: a removed, moved or relabelled surface must still fail.
+      let previous = groundUnder(ray, stamp, [pose.centre[0], supportProbeY, pose.centre[2]], p);
       if ("kind" in previous) return hold(previous);
       // Do not silently carry an old pose up/down when bodies change at the same World revision.
       // An explicitly revalidated reset is required after lost or displaced support.
-      if (Math.abs(previous.centre[1] - pose.centre[1]) > p.endpointError * 2 + 1e-6)
+      if (
+        previous.support !== pose.support ||
+        Math.abs(previous.centre[1] - pose.centre[1]) > p.endpointError * 2 + 1e-6
+      )
         return hold({ kind: "Blocked", reason: "transition" });
       previous = pose;
+      let probeY = pose.centre[1];
       for (const fraction of [0.5, 1]) {
+        probeY = previous.centre[1];
         const next = groundUnder(
           ray,
           stamp,
-          [pose.centre[0] + fraction * dx, previous.centre[1], pose.centre[2] + fraction * dz],
+          [pose.centre[0] + fraction * dx, probeY, pose.centre[2] + fraction * dz],
           p,
         );
         if ("kind" in next) return hold(next);
@@ -183,6 +198,7 @@ export function createGroundedTraversal(
       // Commit the entire input step only after its last check. A failed second half cannot
       // expose a partial move to input handlers, save checkpoints, camera, or diagnostics.
       pose = previous;
+      supportProbeY = probeY;
       moves++;
       return { kind: "Moved", pose };
     },
