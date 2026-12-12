@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildRoadway } from "@scenurgy/routes-pack/roadway";
 import { checkJoin, routePort } from "@scenurgy/routes-pack/core";
 import {
   buildPedestrian,
@@ -134,7 +135,11 @@ function height(xyz: Float32Array, x: number, z: number) {
 /** @param values - An actual public build. @param x - Sample X. @param z -
  * Sample Z. @returns Closest emitted optical part and height. No reliance on
  * the contact digest, nominal profile or the author's internal tile layout. */
-function pick(values: Awaited<ReturnType<typeof buildPedestrian>>, x: number, z: number) {
+function pick(
+  values: Pick<Awaited<ReturnType<typeof buildPedestrian>>, "meshes">,
+  x: number,
+  z: number,
+) {
   let y = -Infinity,
     part = "";
   for (const mesh of values.meshes) {
@@ -313,5 +318,85 @@ describe("Pedestrian physical & optical evidence", () => {
     const controller = new AbortController();
     controller.abort();
     await expect(buildPedestrian({}, {}, controller.signal)).rejects.toThrow();
+  });
+});
+
+describe("Actual roadway to pedestrian seams", () => {
+  it("attaches to either asymmetric raised sidewalk, then measures both contact and optical sides", async () => {
+    const road = await buildRoadway(
+      { origin: [3.6, 4, 12], length: 22, bend: -47, rise: 0.76, easing: 1, heading: 83 },
+      {
+        lanes: 3,
+        laneWidth: 3.2,
+        walkLeft: 2.35,
+        walkRight: 1.85,
+        curb: 0.18,
+        holes: 0.3,
+        seed: 317,
+      },
+    );
+    for (const id of ["start.left", "end.right"]) {
+      const from = road.ports.find((p) => p.id === id);
+      if (!from) throw new Error("Missing sidewalk " + id);
+      const walk = await buildPedestrian(
+        {
+          length: 9.3,
+          bend: 31,
+          endWidth: 2.7,
+          rise: 0.38,
+          block: 0.34,
+          course: 0.24,
+          leftCurb: 0,
+          rightCurb: 0,
+          stock: "ceramic",
+          seed: 826,
+        },
+        { from },
+      );
+      expect(checkJoin(from, walk.ports[0])).toEqual({ ok: true });
+      expect(walk.ports[1].width).toBe(2.7);
+      expect(from.center[1]).toBeCloseTo(id === "start.left" ? 4.18 : 4.94, 6);
+      // Read the two actual single-precision solids. At ±0.2 mm along
+      // travel a ray must still find the expected raised top, not the
+      // contiguous traffic lane or a backing slab. Sample across 96% of it.
+      for (const f of [-0.48, -0.25, 0, 0.25, 0.48]) {
+        const x = from.center[0] + from.right[0] * from.width * f,
+          z = from.center[2] + from.right[2] * from.width * f;
+        const dx = from.forward[0] * 0.0002,
+          dz = from.forward[2] * 0.0002;
+        expect(height(road.contact, x - dx, z - dz)).toBeCloseTo(from.center[1], 4);
+        expect(height(walk.contact, x + dx, z + dz)).toBeCloseTo(from.center[1], 4);
+        if (Math.abs(f) < 0.4) {
+          const before = pick(road, x - dx, z - dz),
+            after = pick(walk, x + dx, z + dz);
+          expect(before.part).toMatch(/\.sidewalk$/u);
+          expect(after.part).toBe("pedestrian.pavement");
+          expect(after.y).toBeCloseTo(before.y, 4);
+        }
+      }
+      const [x, y, z] = from.center;
+      expect(() => planPedestrian({}, { from, origin: [x, y + 0.02, z] })).toThrow(/gap/iu);
+      expect(() => planPedestrian({}, { from, origin: [x + 6, y, z] })).toThrow(/gap/iu);
+    }
+  });
+  it("requires a real matching grade; a rolled or non-walkable road port does not silently flatten", async () => {
+    const road = await buildRoadway({ length: 20, rise: 1, easing: 0 }, { walkRight: 2.15 });
+    const from = road.ports.find((p) => p.id === "end.right"),
+      cars = road.ports.find((p) => p.id === "end");
+    if (!from || !cars) throw new Error("Missing section");
+    const walk = await buildPedestrian(
+      { length: 8, rise: 0.4, easing: 0, bend: 0, tiled: false },
+      { from },
+    );
+    expect(checkJoin(from, walk.ports[0]).ok).toBe(true);
+    const [x, y, z] = from.center;
+    expect(height(walk.contact, x, z + 0.5)).toBeCloseTo(y + 0.025, 5);
+    expect(height(road.contact, x, z - 0.5)).toBeCloseTo(y - 0.025, 5);
+    expect(() => planPedestrian({ steps: 4, rise: 0.68 }, { from })).toThrow(/grade/iu);
+    expect(() => planPedestrian({}, { from: cars })).toThrow(/surface/iu);
+    const banked = await buildRoadway({ length: 9, bank: -5 }, { walkLeft: 1.55 });
+    const bank = banked.ports.find((p) => p.id === "end.left");
+    if (!bank) throw new Error("Missing banked sidewalk");
+    expect(() => planPedestrian({}, { from: bank })).toThrow(/bank/iu);
   });
 });
