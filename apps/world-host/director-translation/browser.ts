@@ -74,6 +74,74 @@ function operandTitle(
   return encode(value, path);
 }
 
+/** @param row - Admitted context from the reply. @param path - Exact appended pointer.
+ * @param wire - Re-admitted command, including original hard settings and decimal tokens.
+ * @param catalog - Independent active metadata. @param scope - Admitted setting visibility.
+ * @returns The context and any direct scalar hard settings on its declared members. These
+ * are wire facts, not a claim that unmeasured geometry is feasible or defaults all apply. */
+function contextDetails(
+  row: Record<string, unknown>,
+  path: string,
+  wire: ReturnType<typeof readWire>,
+  catalog: Catalog,
+  scope: CatalogScope,
+) {
+  const { id, parent, roles, defaults } = row;
+  if (typeof id !== "string" || !Array.isArray(roles) || !Array.isArray(defaults))
+    throw Error("Expected an admitted context");
+  const members = new Set<unknown>(roles);
+  const operation = (name: unknown, at: string) => {
+    if (typeof name !== "string") throw Error("Expected an admitted parameter");
+    return catalog.resolve(name, "operation", scope, at).label;
+  };
+  const settings = defaults.map((entry: unknown, index) => {
+    const at = path + "/defaults/" + String(index),
+      { op, value } = fields(entry, at);
+    return operation(op, at + "/op") + " = " + operandTitle(value, at + "/value", wire.encode);
+  });
+  const explicit: string[] = [];
+  if (Array.isArray(wire.value.constraints))
+    for (const [i, entry] of wire.value.constraints.entries()) {
+      const at = "/constraints/" + String(i),
+        { op, args, strength } = fields(entry, at);
+      if (
+        (strength !== undefined && strength !== "hard") ||
+        !Array.isArray(args) ||
+        args.length !== 2
+      )
+        continue;
+      const [role, value] = args as readonly unknown[];
+      if (
+        typeof role !== "object" ||
+        role === null ||
+        !("ref" in role) ||
+        ("path" in role && (!Array.isArray(role.path) || role.path.length !== 0)) ||
+        typeof role.ref !== "string" ||
+        !members.has(role.ref)
+      )
+        continue;
+      if (typeof value === "object" && (value === null || !("value" in value))) continue;
+      explicit.push(
+        role.ref +
+          ": " +
+          operation(op, at + "/op") +
+          " = " +
+          operandTitle(value, at + "/args/1", wire.encode),
+      );
+    }
+  return {
+    title: [
+      id,
+      ...(typeof parent === "string" ? ["inherits " + parent] : []),
+      members.size ? "roles: " + roles.join(", ") : "shared parent",
+      ...settings,
+    ].join(" · "),
+    note:
+      "Direct hard settings override defaults." +
+      (explicit.length ? " Explicit: " + explicit.join("; ") + "." : ""),
+  };
+}
+
 /** @param candidate - Session-admitted review. @param catalog - Its independently installed metadata.
  * @param scope - Same eligible setting as admission. @returns Human-readable terms and exact wire
  * values at each source pointer, including decimals that cannot round-trip through binary64.
@@ -93,7 +161,7 @@ export function reviewItems(
       ? container[Number(key)]
       : fields(container, source.path)[key.replaceAll("~1", "/").replaceAll("~0", "~")];
     const record = fields(value, source.path);
-    let label: string, title: string;
+    let label: string, title: string, scopeNote: string | undefined;
     if (
       collection === "constraints" &&
       typeof record.op === "string" &&
@@ -142,6 +210,9 @@ export function reviewItems(
       ).label;
       label = "Local rule";
       title = record.id + " (" + type + " via " + relation + " from " + within.ref + ")";
+    } else if (collection === "contexts") {
+      label = "Scoped defaults";
+      ({ title, note: scopeNote } = contextDetails(record, source.path, wire, catalog, scope));
     } else throw Error("Review pointer does not identify an admitted addition");
     const id =
       collection === "entities" && typeof record.type === "string"
@@ -149,7 +220,7 @@ export function reviewItems(
         : collection === "constraints" && typeof record.op === "string"
           ? catalog.resolve(record.op, "operation", scope, source.path).id
           : undefined;
-    const note = id && usage && Object.hasOwn(usage, id) ? usage[id] : undefined;
+    const note = scopeNote ?? (id && usage && Object.hasOwn(usage, id) ? usage[id] : undefined);
     return {
       ...source,
       label,

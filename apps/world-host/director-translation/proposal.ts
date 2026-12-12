@@ -124,6 +124,9 @@ export function readProposal(
   // Existing rules remain ordered wire terms; only the gateway can admit the
   // merged IDs, local namespace, typed effects and current writer authority.
   let rules: string[] | undefined;
+  // Scope records use the same append discipline. Only admission can resolve
+  // the parent forest, exclusive role membership and exact scalar domains.
+  let contexts: string[] | undefined;
   const sources: SourceBinding[] = [],
     covered = new Uint8Array(prompt.length);
   for (const [i, edit] of root.edits.entries()) {
@@ -146,6 +149,10 @@ export function readProposal(
       rules ??= Object.hasOwn(wire.value, "rules") ? elements("rules") : [];
       destination = "/rules/" + String(rules.length);
       rules.push(value);
+    } else if (target === "contexts") {
+      contexts ??= Object.hasOwn(wire.value, "contexts") ? elements("contexts") : [];
+      destination = "/contexts/" + String(contexts.length);
+      contexts.push(value);
     } else if (target === "shapes") {
       const name = parseLocalId(op.name, path + "/name");
       if (shapes.has(name)) return reject("Cannot replace a draft shape", path + "/name");
@@ -166,6 +173,7 @@ export function readProposal(
   output.set("entities", "[" + entities.join(",") + "]");
   output.set("constraints", "[" + constraints.join(",") + "]");
   if (rules) output.set("rules", "[" + rules.join(",") + "]");
+  if (contexts) output.set("contexts", "[" + contexts.join(",") + "]");
   if (shapes.size > 0 || Object.hasOwn(wire.value, "shapes"))
     output.set(
       "shapes",

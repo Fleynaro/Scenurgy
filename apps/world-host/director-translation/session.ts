@@ -1,12 +1,19 @@
 import type { RuleGuide } from "@scenurgy/generation/planning";
 import { discoverTerms } from "./discovery";
 import {
+  canonicalJson,
   ContractFault,
   exportDirectorSchema,
   freezeData,
   GenerationGateway,
 } from "@scenurgy/contracts";
-import type { Catalog, FaultCode, GenerationAuthority } from "@scenurgy/contracts";
+import type {
+  Catalog,
+  Constraint,
+  FaultCode,
+  GenerationAuthority,
+  GenerationIR,
+} from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import { boundedPayload, editableIntent, readProposal, readWire } from "./proposal";
 import type { Explanation, SourceBinding } from "./proposal";
@@ -50,6 +57,42 @@ export interface ReviewOptions {
   readonly observe?: (name: string) => OperationObservation;
 }
 type Active = { readonly stop: (reason: "stale" | "cancelled" | "timeout") => void };
+
+/** @param item - One admitted inherited predicate.
+ * @returns Its origin and typed meaning independently of the generated ordinal. */
+const scopeKey = (item: Constraint) =>
+  canonicalJson({
+    expression: item.expression,
+    strength: item.strength,
+    inherited: item.inherited,
+  });
+
+/** @param before - Exact admitted original, not a model-selected draft.
+ * @param after - Re-admitted appended request. Preserve old effective defaults
+ * even if another edit in the reply tries to shadow them. A commitment can name
+ * a generated context ordinal; never let new roles redirect that older binding. */
+function protectAddedContexts(before: GenerationIR, after: GenerationIR): void {
+  const next = new Map(
+    after.constraints.filter((c) => c.inherited).map((c) => [scopeKey(c), c.id]),
+  );
+  const addressed = new Set(before.commit.groups?.flatMap(({ constraints }) => constraints));
+  for (const c of before.constraints) {
+    if (!c.inherited) continue;
+    const id = next.get(scopeKey(c));
+    if (id === undefined)
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/contexts",
+        "Cannot replace an existing scoped default",
+      );
+    if (addressed.has(c.id) && id !== c.id)
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/commit/groups",
+        "An existing commitment would change its context binding",
+      );
+  }
+}
 
 /** One editor owns one session, installation and authority. It has no writer, grant or coordinator;
  * accepted output still needs explicit human review and the ordinary generation path. */
@@ -185,7 +228,8 @@ export class TranslationSession {
       throw new ContractFault("BudgetExceeded", "/prompt", "Prompt exceeds UTF-8 budget");
     if (!prompt.trim()) throw new ContractFault("InvalidRequirement", "/prompt", "Empty text");
     const local = readWire(command);
-    if ((await this.gateway.admit(command)).kind !== "Admitted")
+    const before = await this.gateway.admit(command);
+    if (before.kind !== "Admitted")
       throw new ContractFault("InvalidRequirement", "/op", "Review requires a generation draft");
     const symbols = await discoverTerms(
       this.gateway,
@@ -212,6 +256,8 @@ export class TranslationSession {
     signal.throwIfAborted();
     if (admitted.kind !== "Admitted")
       throw new ContractFault("InvalidRequirement", "/op", "Expected generation only");
+    if (proposed.sources.some(({ path }) => path.startsWith("/contexts/")))
+      protectAddedContexts(before.ir, admitted.ir);
     return freezeData({
       kind: "review",
       command: proposed.command,

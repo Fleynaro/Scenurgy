@@ -131,8 +131,9 @@ const directorGuide = [
   "Rules: local: IDs, direct members and lexical vars. Override one replaceable effect for one local role.",
 ].join(" ");
 const appendGuide = [
-  'Add requirements to the existing draft. Keep all prior obligations. Return {"kind":"proposal","edits":[{"target":"entities"|"constraints"|"shapes"|"rules","value":role|constraint|shape|rule,"source":span}],"assumptions":[]}. A shapes edit also needs name. 1–32 edits. Use fresh IDs. Never overwrite.',
+  'Add requirements to the existing draft. Keep all prior obligations. Return {"kind":"proposal","edits":[{"target":"entities"|"constraints"|"shapes"|"rules"|"contexts","value":role|constraint|shape|rule|context,"source":span}],"assumptions":[]}. A shapes edit also needs name. 1–32 edits. Use fresh IDs. Never overwrite.',
   "Append only fresh local: rules over direct members and lexical {var:name} operands. Do not replace rules, add overrides, or weaken a hard requirement.",
+  "New context {id,parent?,roles:[id],defaults:[{op,value}]}: unscoped roles, scalar op(role,value). Inherit parent's defaults; direct hard wins. Never reassign a role or replace an older default.",
   "Every edit or diagnosis must include source. Use half-open UTF-16 offsets covering all non-whitespace prompt text across edits, or the supplied wholePrompt span for a joint interpretation.",
 ].join(" ");
 

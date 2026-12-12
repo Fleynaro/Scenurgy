@@ -2,6 +2,8 @@
 
 [Generation suites](../README.md) · [Host boundary](../../../../apps/world-host/director-translation/README.md)
 
+[Scoped defaults](scoped-contexts.test.ts) commits an independently authored Standard draft, then repeats it through ordinary additive text review. It checks actual storeys for one counted group and independently placed individuals, a direct hard setting, an untouched older scope and an unspecified sibling. Duplicating a scope, reassigning a role and changing the meaning of a retained commitment must not become a reviewable proposal. The model response is local fixture data.
+
 [Review tests](review.test.ts) feed scripted additions through real, independently authored [terrain and portal installations](fixtures.ts). They compare the actual gateway hash and World receipt, temporal/precision fidelity, source-span coverage, authorization, discovery pagination and editor lifetime. The mocks supply external output only; the admission and generation paths are production code.
 
 [Transport tests](transport.test.ts) exercise a Node HTTP round trip on ephemeral loopback and inject malformed responses and excessive payloads. The local responder is **not** evidence of a live language model. Run the suites with `npm exec -- vitest run tests/integration/generation/director-translation`; no external API credential or HTTP service is needed.
