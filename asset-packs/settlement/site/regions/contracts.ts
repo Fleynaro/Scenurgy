@@ -1,0 +1,160 @@
+import type { Catalog } from "@scenurgy/contracts";
+import type { SiteStockRegistry } from "../../builders/site/stock";
+import type { Cell, SitePlacement, SiteStyle } from "../model";
+import type { SiteFrontier } from "../frontier";
+
+/** Increment the additive regional edition when placement, budgets or readback
+ * semantics change. Historical closed surveys do not acquire a new default. */
+export const regionalVersion = "site:regional/v1";
+
+/** Half-open rectangles of signed station addresses, not floating-point metres
+ * or offsets from a session's current display centre. */
+export interface StationBox {
+  /** Inclusive west and north corner. */ readonly min: Cell;
+  /** Exclusive east and south corner. */ readonly end: Cell;
+}
+
+/** The host, not the submitted zoning data, provides this independent envelope. */
+export interface RegionalGrant extends StationBox {
+  /** Pinned semantic installation, independently linked on host and worker. */
+  readonly catalog: string;
+  /** Active signed detail generation algorithm. */
+  readonly generation: string;
+  /** Blocked by outside reservations. An empty list is explicit negative evidence. */
+  readonly excluded: readonly StationBox[];
+}
+
+/** A demand for additional, distinct **street-facing** premises. A service can
+ * be abstract; the requester need not name a recipe, a street or any coordinate
+ * inside the supplied district. It grants no power over retained owners. */
+export interface FrontageZone extends StationBox {
+  /** Local identity; unrelated claims can be reordered without reseeding a plot. */
+  readonly id: string;
+  /** Registered catalog type or service, e.g. site:Shelter. */
+  readonly type: string;
+  /** Inclusive minimum and maximum **new** premises. */
+  readonly count: Cell;
+  /** Optional storey interval. Without one use each supplier's ordinary default. */
+  readonly floors?: Cell;
+  /** Optional regional exception; absence inherits the original survey palette. */
+  readonly style?: SiteStyle;
+}
+
+/** A checked recipe in signed space. These records belong to a terrain-detail
+ * edition, not to the director's original assignment or simulation actor IDs. */
+export interface StreetPlot {
+  /** Zoning requirement realized by this plot. */ readonly zone: string;
+  /** Verified public outlet; matching just a road material never suffices. */ readonly port: string;
+  /** Exact dry landing shared with that road, in signed station units. */ readonly front: Cell;
+  /** Fully labeled, oriented construction and grading recipe. */ readonly item: SitePlacement;
+}
+
+/** Read-only references to the registered resolver and its actual constructors. */
+export interface RegionKit {
+  readonly metadata: Pick<Catalog, "lock" | "isSubtype">;
+  readonly stock: SiteStockRegistry;
+}
+
+/** Complete authority and environmental evidence. No camera, paging, worker
+ * index or world-sized station occupancy bitmap belongs in this contract. */
+export interface RegionContext {
+  /** Independently checked closed survey and signed boundary field. */
+  readonly field: SiteFrontier;
+  /** Private host capability; callers with only a survey cannot fabricate growth. */
+  readonly grant: RegionalGrant;
+  /** Trusted descriptors, type graph and local implementation registry. */
+  readonly kit: RegionKit;
+}
+
+/** A classified refusal is atomic. A partially assembled district is never returned. */
+export type DistrictOutcome =
+  | { readonly kind: "Planned"; readonly plots: readonly StreetPlot[] }
+  | {
+      readonly kind: "Unresolved";
+      readonly reason:
+        | "Authority"
+        | "InvalidZones"
+        | "NoFrontage"
+        | "BudgetExceeded"
+        | "Unsupported";
+    };
+
+/** Half-open membership: a station address on an east edge belongs to the next zone.
+ * @param box - Verified bounded declaration. @param x - Signed column. @param z - Signed row.
+ * @returns Whether this station is owned by the declaration. */
+export function containsStation(box: StationBox, x: number, z: number): boolean {
+  return x >= box.min[0] && x < box.end[0] && z >= box.min[1] && z < box.end[1];
+}
+
+/** Cheap shape and budget admission before enumerating any address interval.
+ * @param context - The host's independent scope and compiler edition.
+ * @param zones - Caller demands. The area budget counts only requested sites,
+ * never the empty region separating them. @returns Classified error, if any. */
+export function regionIssue({ grant, kit, field }: RegionContext, zones: readonly FrontageZone[]) {
+  const list = (x: unknown): boolean => Array.isArray(x);
+  const pair = (q: readonly number[]) =>
+    list(q) && q.length === 2 && q.every((v) => Number.isSafeInteger(v) && Math.abs(v) <= 2 ** 30);
+  const valid = (box: StationBox) =>
+    pair(box.min) && pair(box.end) && box.min[0] < box.end[0] && box.min[1] < box.end[1];
+  const intersects = (a: StationBox, b: StationBox) =>
+    a.min[0] < b.end[0] && a.end[0] > b.min[0] && a.min[1] < b.end[1] && a.end[1] > b.min[1];
+  const n = field.plan.size;
+  if (
+    grant.catalog !== kit.metadata.lock ||
+    grant.generation !== regionalVersion ||
+    !valid(grant) ||
+    !list(grant.excluded) ||
+    grant.excluded.length > 128 ||
+    grant.excluded.some((b) => !valid(b))
+  )
+    return "Authority";
+  if (!list(zones) || zones.length < 1 || zones.length > 16) return "InvalidZones";
+  let sites = 0,
+    limit = 0;
+  const seen: FrontageZone[] = [];
+  for (const zone of zones) {
+    if (
+      !valid(zone) ||
+      typeof zone.id !== "string" ||
+      typeof zone.type !== "string" ||
+      !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(zone.id) ||
+      !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
+      zone.type.length > 128 ||
+      !pair(zone.count) ||
+      zone.count[0] < 1 ||
+      zone.count[0] > zone.count[1] ||
+      (zone.floors &&
+        (!pair(zone.floors) ||
+          zone.floors[0] < 1 ||
+          zone.floors[0] > zone.floors[1] ||
+          zone.floors[1] > 12)) ||
+      (zone.style &&
+        (!Number.isFinite(zone.style.hue) ||
+          zone.style.hue < 0 ||
+          zone.style.hue > 360 ||
+          ![zone.style.period, zone.style.richness].every(
+            (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+          ))) ||
+      seen.some((old) => old.id === zone.id || intersects(old, zone))
+    )
+      return "InvalidZones";
+    if (
+      !containsStation(grant, ...zone.min) ||
+      !containsStation(grant, zone.end[0] - 1, zone.end[1] - 1) ||
+      intersects(zone, { min: [0, 0], end: [n, n] })
+    )
+      return "Authority";
+    seen.push(zone);
+    sites += (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
+    limit += zone.count[1];
+    if (sites > 16384 || limit > 48) return "BudgetExceeded";
+  }
+  return undefined;
+}
+
+/** A slot is a directed edge, not the number of previously successful placements.
+ * @param zone - Local stable district key. @param front - Signed landing.
+ * @param turn - Outward facade yaw. @returns Identity disjoint from local role keys. */
+export function plotId(zone: string, front: Cell, turn: number) {
+  return ["frontage", zone, front[0], front[1], turn].join(":");
+}

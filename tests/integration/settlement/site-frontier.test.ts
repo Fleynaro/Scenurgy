@@ -35,6 +35,11 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import {
   planSiteFrontier,
+  planDistricts,
+  verifyDistricts,
+  regionalVersion,
+  type FrontageZone,
+  type RegionContext,
   buildFrontierBlock,
   insideFrontier,
   frontierOrigin,
@@ -440,3 +445,173 @@ it.each([false, true])(
   },
   30000,
 );
+
+describe("explicit sparse zoning outside a closed survey", () => {
+  it.each([
+    [172, 2, false],
+    [617, 3.25, true],
+    [421, 1.5, false],
+    [824, 3.8, true],
+  ] as const)(
+    "measures facing plots, survives reordered zones and remote admission, seed %s",
+    async (seed, pitch, rotate) => {
+      const { request, plan, cold } = await declared(seed, pitch, rotate, "estuary");
+      const field = planSiteFrontier(request, plan);
+      if (field.kind !== "Planned") throw Error(field.detail);
+      const kit = await installedSite();
+      const orient = (x: number, z: number): Cell => (rotate ? [z, x] : [x, z]);
+      const authority: RegionContext = {
+        field,
+        kit,
+        grant: {
+          min: [-2_000_000, -2_000_000],
+          end: [300, 300],
+          catalog: kit.metadata.lock,
+          generation: regionalVersion,
+          excluded: [],
+        },
+      };
+      const local: FrontageZone = {
+        id: "quartier",
+        min: orient(-64, -8),
+        end: orient(-2, 15),
+        type: "site:Shelter",
+        count: [2, 4],
+        floors: [2, 3],
+      };
+      const far: FrontageZone = {
+        ...local,
+        id: "harbour",
+        min: orient(-1_000_064, -8),
+        end: orient(-1_000_000, 15),
+        type: "site:House",
+        style: { period: 0.98, richness: 0.75, hue: 281 },
+      };
+      const before = canonicalJson(plan);
+      const result = planDistricts(authority, [local, far]);
+      expect(result.kind, result.kind === "Unresolved" ? result.reason : "").toBe("Planned");
+      if (result.kind !== "Planned") return;
+      const { plots } = result;
+      expect(verifyDistricts(authority, [local, far], plots)).toBe(true);
+      const occupied = new Set<string>();
+      for (const plot of plots) {
+        const { item, front, zone } = plot;
+        const def = zone === "harbour" ? far : local;
+        expect(item.style).toEqual(def.style ?? plan.style);
+        expect(item.floors).toBeGreaterThanOrEqual(2);
+        expect(item.floors).toBeLessThanOrEqual(3);
+        if (zone === "harbour") expect(item.form).toBe("house");
+        const street = field.sample(...front);
+        expect(street.port).toBe(plot.port);
+        expect(street.road && !street.water).toBe(true);
+        expect(street.y).toBe(item.y);
+        const f = (item.depth + 1) / 2;
+        expect(front).toEqual([
+          item.at[0] + (item.turn === 1 ? f : item.turn === 3 ? -f : 0),
+          item.at[1] + (item.turn === 0 ? f : item.turn === 2 ? -f : 0),
+        ]);
+        const span =
+          item.turn % 2 ? ([item.depth, item.width] as const) : ([item.width, item.depth] as const);
+        for (let z = item.at[1] - (span[1] - 1) / 2; z <= item.at[1] + (span[1] - 1) / 2; z++)
+          for (let x = item.at[0] - (span[0] - 1) / 2; x <= item.at[0] + (span[0] - 1) / 2; x++) {
+            const key = [x, z].join(":");
+            expect(occupied.has(key)).toBe(false);
+            occupied.add(key);
+            expect(x >= def.min[0] && x < def.end[0] && z >= def.min[1] && z < def.end[1]).toBe(
+              true,
+            );
+            const t = field.sample(x, z);
+            expect(t.road || t.water || t.excluded).toBe(false);
+          }
+      }
+      const again = await restoreSite(cold);
+      const restored = planSiteFrontier(again.request, again.plan);
+      if (restored.kind !== "Planned") throw Error("Expired survey");
+      expect(planDistricts({ ...authority, field: restored }, [far, local])).toEqual(result);
+      expect(canonicalJson(plan)).toBe(before);
+      expect(plan.placed.map((p) => p.id)).toHaveLength(1);
+      const first = plots[0];
+      if (!first) throw Error("Missing first plot");
+      for (const forged of [
+        { ...first, port: "road:imaginary" },
+        { ...first, item: { ...first.item, turn: ((first.item.turn + 1) % 4) as 0 | 1 | 2 | 3 } },
+        { ...first, item: { ...first.item, floors: 4 } },
+        { ...first, item: { ...first.item, y: first.item.y + 0.04 } },
+        { ...first, item: { ...first.item, style: { ...first.item.style, hue: 91 } } },
+      ])
+        expect(verifyDistricts(authority, [local, far], [forged, ...plots.slice(1)])).toBe(false);
+      expect(verifyDistricts(authority, [local, far], [first, ...plots])).toBe(false);
+      expect(
+        verifyDistricts(
+          authority,
+          [local, far],
+          plots.filter((p) => p.zone === far.id),
+        ),
+      ).toBe(false);
+      const blocked = { ...authority, grant: { ...authority.grant, excluded: [far] } };
+      expect(verifyDistricts(blocked, [local, far], plots)).toBe(false);
+      expect(planDistricts(blocked, [local, far])).toEqual({
+        kind: "Unresolved",
+        reason: "NoFrontage",
+      });
+    },
+  );
+  it("does not invent a permit from a recipe, an impossible obligation, a cap or an unbounded scan", async () => {
+    const { request, plan } = await declared(172, 2, false, "outlet");
+    const field = planSiteFrontier(request, plan);
+    if (field.kind !== "Planned") throw Error(field.detail);
+    const kit = await installedSite();
+    const context: RegionContext = {
+      field,
+      kit,
+      grant: {
+        min: [-512, -512],
+        end: [512, 512],
+        excluded: [],
+        generation: regionalVersion,
+        catalog: kit.metadata.lock,
+      },
+    };
+    const zone: FrontageZone = {
+      id: "market",
+      type: "site:House",
+      count: [1, 2],
+      min: [-48, -9],
+      end: [-2, 12],
+    };
+    expect(planDistricts(context, [zone]).kind).toBe("Planned");
+    expect(
+      planDistricts({ ...context, grant: { ...context.grant, catalog: "changed" } }, [zone]),
+    ).toEqual({ kind: "Unresolved", reason: "Authority" });
+    expect(planDistricts(context, [{ ...zone, end: [1, 12] }])).toEqual({
+      kind: "Unresolved",
+      reason: "Authority",
+    });
+    expect(planDistricts(context, [{ ...zone, min: [-999, -5] }])).toEqual({
+      kind: "Unresolved",
+      reason: "Authority",
+    });
+    expect(planDistricts(context, [zone, { ...zone, id: "conflict" }])).toEqual({
+      kind: "Unresolved",
+      reason: "InvalidZones",
+    });
+    expect(planDistricts(context, [{ ...zone, min: [-500, -500] }])).toEqual({
+      kind: "Unresolved",
+      reason: "BudgetExceeded",
+    });
+    expect(planDistricts(context, [{ ...zone, floors: [10, 10] }])).toEqual({
+      kind: "Unresolved",
+      reason: "NoFrontage",
+    });
+    expect(planDistricts(context, [{ ...zone, min: [-48, 6] }])).toEqual({
+      kind: "Unresolved",
+      reason: "NoFrontage",
+    });
+    expect(
+      planDistricts(
+        { ...context, field: { ...field, limits: [{ type: "site:Shelter", max: 0 }] } },
+        [zone],
+      ),
+    ).toEqual({ kind: "Unresolved", reason: "NoFrontage" });
+  });
+});

@@ -1,0 +1,256 @@
+import { stockExtents, type SiteStockRecipe } from "../../builders/site/stock";
+import { directions } from "../lattice";
+import { frontierSide } from "../frontier";
+import { matchesParcel } from "../parcel";
+import { sitePathLiftM, sitePedestrian, type Cell, type SitePlacement } from "../model";
+import {
+  containsStation,
+  plotId,
+  regionIssue,
+  type FrontageZone,
+  type RegionContext,
+  type StreetPlot,
+} from "./contracts";
+
+/** Exact owning block for an integer parcel centre. Floor rather than truncation
+ * is essential for negative addresses (e.g. station -1 belongs to block -1).
+ * @param at - Signed station. @returns The canonical signed block key. */
+export const districtBlock = ([x, z]: Cell) =>
+  [Math.floor(x / frontierSide), Math.floor(z / frontierSide)].join(":");
+
+/** @param kit - Trusted provider linkage. @param zone - Required frontage use.
+ * @param row - Local provider. @returns Whether the declared service, dry support
+ * and approach contracts match. Subtractive ground joints need their own cut proof. */
+export function serves({ kit }: RegionContext, zone: FrontageZone, row: SiteStockRecipe): boolean {
+  return (
+    !row.water &&
+    !row.groundJoint &&
+    (row.entrance || row.useApproach) &&
+    kit.metadata.isSubtype(row.type, zone.type)
+  );
+}
+
+/** Enumerate the entire pad and its one-station earthwork apron. Both halves
+ * of an adjacent shared quad must see the same height even when its owner
+ * belongs to a different block. @param p - Odd, metric-checked oriented parcel.
+ * @param visit - Called at each station with integer local XZ offsets and an
+ * indication of whether this is a foundation station. @returns True on complete coverage. */
+export function visitPad(
+  p: SitePlacement,
+  visit: (x: number, z: number, foundation: boolean) => boolean,
+): boolean {
+  const [dx, dz] = directions[p.turn],
+    u = (p.width + 1) / 2,
+    v = (p.depth + 1) / 2;
+  for (let j = -v; j <= v; j++)
+    for (let i = -u; i <= u; i++) {
+      const x = p.at[0] + dz * i + dx * j,
+        z = p.at[1] - dx * i + dz * j;
+      if (!visit(x, z, Math.abs(i) < u && Math.abs(j) < v)) return false;
+    }
+  return true;
+}
+
+/** A conservative source-side fit check independent of the constructive search.
+ * @param context - Original field plus independently authorized bounds/negatives.
+ * @param zone - Required ownership. @param lot - Oriented proposed recipe.
+ * @returns True only for one dry, existing port facing a complete exterior pad. */
+export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: StreetPlot): boolean {
+  const { field, grant } = context,
+    { item: p, front, port } = lot,
+    step = field.plan.cellSize;
+  const pair = (v: readonly number[]) =>
+    Array.isArray(v) && v.length === 2 && v.every(Number.isSafeInteger);
+  const direction = directions[p.turn];
+  if (
+    p.turn < 0 ||
+    p.turn > 3 ||
+    !Number.isSafeInteger(p.turn) ||
+    !pair(p.at) ||
+    !pair(front) ||
+    p.id !== plotId(zone.id, front, p.turn) ||
+    lot.zone !== zone.id ||
+    p.width > frontierSide - 2 ||
+    p.depth > frontierSide - 2 ||
+    !containsStation(zone, ...p.at)
+  )
+    return false;
+  const far = (p.depth + 1) / 2;
+  if (front[0] !== p.at[0] + direction[0] * far || front[1] !== p.at[1] + direction[1] * far)
+    return false;
+  const target = field.sample(...front);
+  if (
+    !target.road ||
+    target.bridge ||
+    target.water ||
+    target.excluded ||
+    !target.port ||
+    target.port !== port ||
+    target.y !== p.y
+  )
+    return false;
+  const key = districtBlock(p.at),
+    n = field.plan.size;
+  return visitPad(p, (x, z, foundation) => {
+    if (
+      !containsStation(zone, x, z) ||
+      grant.excluded.some((b) => containsStation(b, x, z)) ||
+      (x >= -1 && x <= n && z >= -1 && z <= n)
+    )
+      return false;
+    // Leave a complete original halo. A signed foundation and all its geometry
+    // belong to one block. The grading apron may use the adjoining side lane.
+    if (foundation && districtBlock([x, z]) !== key) return false;
+    const t = field.sample(x, z);
+    if (t.water || t.bridge || t.excluded) return false;
+    if (t.road) return !foundation && t.port === port && t.y === p.y;
+    // A local permit does not flatten a cliff. Bound cut/fill relative to pitch
+    // and in metres, irrespective of the apparent screen-space slope.
+    return Math.abs(t.y - p.y) <= Math.min(3, step * 0.8);
+  });
+}
+
+/** Per-candidate physical verification. Both emitted tiers must fit the same
+ * rotated parcel. A recipe does not pass merely because its descriptor does.
+ * @param context - Verified pitch, seed and installed construction functions.
+ * @param p - Checked plot entry. @param spend - Independent bounded face charge.
+ * @returns True when all emitted vertices and the detail input fit the reservation. */
+export function measuredDistrict(
+  context: RegionContext,
+  p: SitePlacement,
+  spend: () => void,
+): boolean {
+  const { field, kit } = context,
+    { cellSize, seed } = field.plan;
+  const x = (p.width * cellSize) / 2,
+    z = (p.depth * cellSize) / 2;
+  // At a small pitch a sloped tile can overhang its plot by centimetres.
+  // Give overhangs part of the separately locked apron, and only above
+  // the road clearance. A low wall or leaning column is not a roof.
+  const clearance = sitePathLiftM + sitePedestrian.height + sitePedestrian.skinMetres;
+  let charge = 0;
+  const check = { safe: true };
+  const bounds = stockExtents(p, cellSize, seed, spend, kit.stock, (_part, points, detail) => {
+    // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
+    // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
+    const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;
+    if (points.some(([u, , v]) => outside(u, v))) {
+      // A sloping facade rib can have a recessed foot and an overhanging head.
+      // Clip the convex hull of its construction face at the clearance plane.
+      // Testing every low vertex and low/high segment is conservative for
+      // triangulated or concave faces, unlike just testing the vertex heights.
+      for (const [u, h, v] of points) {
+        if (h > clearance) continue;
+        if (outside(u, v)) check.safe = false;
+        for (const [a, b, c] of points)
+          if (b > clearance) {
+            const t = (clearance - h) / (b - h);
+            if (outside(u + (a - u) * t, v + (c - v) * t)) check.safe = false;
+          }
+      }
+    }
+    if (detail === "near") charge += 52 * points.length + 24 * (points.length - 2);
+  });
+  if (!bounds || !check.safe || charge > 1536 * 1024) return false;
+  const eps = cellSize * 0.2;
+  return (
+    bounds.min[0] >= -x - eps &&
+    bounds.max[0] <= x + eps &&
+    bounds.min[2] >= -z - eps &&
+    bounds.max[2] <= z + eps &&
+    p.y + bounds.min[1] >= -64 &&
+    p.y + bounds.max[1] <= 256
+  );
+}
+
+/** @param context - Exact catalog and complete retained occupancy. @param plots - New
+ * owners only. @returns Whether every previously applicable global type cap survives. */
+export function withinLimits(context: RegionContext, plots: readonly StreetPlot[]): boolean {
+  const limits = context.field.limits;
+  if (!limits?.length) return true;
+  const { stock, metadata } = context.kit;
+  const types = [...context.field.plan.placed, ...plots.map((l) => l.item)].map(
+    (p) => stock.form(p.form)?.type,
+  );
+  return limits.every(
+    (b) => types.filter((t) => t !== undefined && metadata.isSubtype(t, b.type)).length <= b.max,
+  );
+}
+
+/** Independently re-read every installed type, contact, measured envelope,
+ * aperture, occupancy and count. Never use search scores or visit order as evidence.
+ * @param context - Host scope. @param zones - Original demands. @param plots - Untrusted
+ * proposed records. @returns Whether this complete proposal is safe to bind. */
+export function verifyDistricts(
+  context: RegionContext,
+  zones: readonly FrontageZone[],
+  plots: readonly StreetPlot[],
+): boolean {
+  try {
+    const list = (x: unknown): boolean => Array.isArray(x);
+    if (regionIssue(context, zones) || !list(plots) || plots.length > 48) return false;
+    const owned = new Set<string>(),
+      locks = new Set<string>(),
+      counts = new Map<string, number>();
+    let faces = 0;
+    for (const lot of plots) {
+      const zone = zones.find((s) => s.id === lot.zone);
+      if (!zone) return false;
+      const p = lot.item,
+        stock = context.kit.stock.form(p.form),
+        step = context.field.plan.cellSize;
+      if (
+        !stock ||
+        !serves(context, zone, stock) ||
+        !matchesParcel(stock, p, step) ||
+        !Number.isSafeInteger(p.floors) ||
+        p.support !== "land" ||
+        !p.entrance ||
+        p.joint ||
+        p.bay ||
+        p.pin ||
+        p.region ||
+        p.allowedCells ||
+        (zone.floors
+          ? p.floors < zone.floors[0] || p.floors > zone.floors[1]
+          : p.floors !== stock.floors)
+      )
+        return false;
+      const style = zone.style ?? context.field.plan.style;
+      if (
+        p.style.hue !== style.hue ||
+        p.style.period !== style.period ||
+        p.style.richness !== style.richness ||
+        !fitsDistrict(context, zone, lot)
+      )
+        return false;
+      const b = districtBlock(p.at);
+      if (owned.has(b)) return false;
+      owned.add(b);
+      if (
+        !visitPad(p, (x, z) => {
+          const key = [x, z].join(":");
+          if (locks.has(key)) return false;
+          locks.add(key);
+          return true;
+        })
+      )
+        return false;
+      if (
+        !measuredDistrict(context, p, () => {
+          if (++faces > 300_000) throw Error("Exceeded readback");
+        })
+      )
+        return false;
+      counts.set(zone.id, (counts.get(zone.id) ?? 0) + 1);
+    }
+    return (
+      zones.every((zone) => {
+        const n = counts.get(zone.id) ?? 0;
+        return n >= zone.count[0] && n <= zone.count[1];
+      }) && withinLimits(context, plots)
+    );
+  } catch {
+    return false;
+  }
+}

@@ -29,6 +29,8 @@ export interface SiteFrontier {
   readonly kind: "Planned";
   readonly plan: SitePlan;
   readonly ports: readonly FrontierPort[];
+  /** Previously admitted caps must include new exterior offers. */
+  readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
    * @returns A pure sample independent of prior visits, including all retained survey stations. */
   sample(x: number, z: number): FrontierStation;
@@ -179,6 +181,7 @@ export function planSiteFrontier(
     kind: "Planned",
     plan,
     ports,
+    ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (
         !Number.isSafeInteger(x) ||
