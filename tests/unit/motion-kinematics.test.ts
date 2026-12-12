@@ -227,6 +227,81 @@ describe("coupled FK and IK", () => {
     expect(a.translations.every((t) => t.every((x) => x === 0))).toBe(true);
   });
 
+  it("preserves stronger hard local poses against IK and reports the losing layer", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const pose: Control = {
+      kind: "pose",
+      id: "brace",
+      hard: true,
+      priority: 10,
+      rotations: { leftUpperArm: [-0.71, 0.19, 0.44] },
+    };
+    const reach: Control = {
+      kind: "reach",
+      id: "handle",
+      joint: "leftHand",
+      contact: true,
+      target: { space: "world", at: [0.31, 1.23, 0.31] },
+    };
+    const locked = solver.solve({ time: 0, tracks: [pose] });
+    for (const tracks of [
+      [pose, reach],
+      [reach, pose],
+      [{ ...reach, hard: true, priority: 9 }, pose],
+    ]) {
+      const f = solver.solve({ time: 0, tracks });
+      expect(f.rotations).toEqual(locked.rotations);
+      expect(f.targets[0]?.contact).toBe(false);
+      expect(f.targets[0]?.error).toBeGreaterThan(0.03);
+      expect(f.diagnostics).toContainEqual(
+        expect.objectContaining({ code: "conflict", track: "handle" }),
+      );
+    }
+    const stronger = solver.solve({
+      time: 0,
+      tracks: [{ ...reach, hard: true, priority: 11 }, pose],
+    });
+    expect(stronger.targets[0]?.contact).toBe(true);
+    expect(stronger.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "conflict", track: "brace" }),
+    );
+    // Reused workspace must forget every lock when scrubbing away.
+    expect(solver.solve({ time: 1, tracks: [reach] }).targets[0]?.contact).toBe(true);
+  });
+
+  it("can reach a wrist position while preserving a locked local hand and shoulder", () => {
+    const rig = fixture();
+    const solver = new Kinematics(rig);
+    const wrist: V = [-0.11, 0.86, 0.22];
+    const f = solver.solve({
+      time: 0,
+      tracks: [
+        {
+          kind: "pose",
+          id: "fixed",
+          hard: true,
+          rotations: { leftHand: wrist, leftShoulder: [0, 0, 0] },
+        },
+        {
+          kind: "reach",
+          id: "turn",
+          joint: "leftHand",
+          turn: [0, 0, 0],
+          contact: true,
+          target: { space: "world", at: [0.31, 1.27, 0.48] },
+        },
+      ],
+    });
+    expect(f.rotations[rig.joints.findIndex((j) => j.id === "leftHand")]).toEqual(euler(wrist));
+    expect(f.rotations[rig.joints.findIndex((j) => j.id === "leftShoulder")]).toEqual(
+      euler([0, 0, 0]),
+    );
+    expect(f.targets[0]?.error).toBeLessThan(1e-8);
+    expect(f.targets[0]?.contact).toBe(false);
+    expect(f.diagnostics.map((d) => d.code)).toContain("conflict");
+  });
+
   it("locks feet on three different proportions and preserves every parent-child distance", () => {
     const route = compileGait(4, (t) => ({
       speed: 0.88,

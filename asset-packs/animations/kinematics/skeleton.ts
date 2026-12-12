@@ -64,6 +64,8 @@ export class Joint implements LocalPose {
   readonly role: string;
   /** Stable semantic role including laterality. */
   readonly id: string;
+  /** Strongest fully weighted, hard local pose in this sample. */
+  lock: Control | undefined;
   /** World centre, metres. */
   position: V = zero;
   /** World XYZW orientation. */
@@ -116,12 +118,28 @@ export class Joint implements LocalPose {
     this.update();
   }
 
+  /** @param source - Proposed spatial controller. @param diagnostics - Sample-local sink.
+   * @returns Whether a direct rotation outranks this spatial writer. Preserve a
+   * fully specified local pose on ties, and identify the losing constraint. */
+  protectedByPose(source: Control, diagnostics: MotionDiagnostic[]) {
+    if (!this.lock) return false;
+    const blocked = !source.hard || (this.lock.priority ?? 0) >= (source.priority ?? 0);
+    diagnostics.push({
+      code: "conflict",
+      track: blocked ? source.id : this.lock.id,
+      message: "Competing rotations at " + this.id + " from " + this.lock.id + " and " + source.id,
+    });
+    return blocked;
+  }
+
   /** @param angles - Desired local XYZ radians.
    * @param track - Source, mix weight and mask. @param diagnostics - Per-frame sink.
    * @param additive - Whether to compose onto the current pose.
    * Limit direct rotations before converting to quaternions. */
   pose(angles: V, track: Control, diagnostics: MotionDiagnostic[], additive = false) {
     if (track.mask && !track.mask.includes(this.id)) return;
+    if (track.kind === "pose" && track.hard && (track.weight ?? 1) >= 1) this.lock = track;
+    if (track.kind === "gaze" && this.protectedByPose(track, diagnostics)) return;
     const { min: a, max: b } = this.limit;
     const bounded: V = [
       clamp(angles[0], a[0], b[0]),

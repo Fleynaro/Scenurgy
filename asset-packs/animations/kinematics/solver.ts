@@ -62,6 +62,7 @@ function compose(body: Skeleton, tracks: readonly Control[], messages: MotionDia
   for (const j of body.order) {
     j.local = rest;
     j.move = zero;
+    j.lock = undefined;
   }
   let base: LocalPose = { position: zero, rotation: rest };
   let walk: Extract<Control, { kind: "gait" }> | undefined;
@@ -166,7 +167,8 @@ function compensate(refs: References, goals: readonly Goal[], fixedRoot: boolean
     const hinge = g.end.parent,
       start = hinge?.parent,
       shoulder = start?.parent;
-    if (!hinge || !start || shoulder?.role !== "Shoulder" || g.end.role !== "Hand") continue;
+    if (!hinge || !start || shoulder?.role !== "Shoulder" || shoulder.lock || g.end.role !== "Hand")
+      continue;
     const reach = length(hinge.offset) + length(g.end.offset);
     const goal = rotateVector(sub(g.at, start.position), inverse(actor.rotation));
     const excess = clamp((length(goal) / reach - 0.82) / 0.32);
@@ -337,7 +339,23 @@ export class Kinematics {
       });
     }
     goals.sort((a, b) => compare(a.source, b.source));
-    const { tasks, reads } = dependencies(refs, tracks, goals);
+    // A two-link solve needs both proximal rotations. Exclude blocked
+    // writers from dependency ordering, balance and shoulder recruitment,
+    // but retain their markers and measure their actual residuals below.
+    const allowed = goals.filter((g) => {
+      const mid = g.end.parent;
+      if (
+        mid?.parent?.protectedByPose(g.source, diagnostics) ||
+        mid?.protectedByPose(g.source, diagnostics)
+      )
+        return false;
+      if (g.turn && g.end.protectedByPose(g.source, diagnostics)) {
+        delete g.turn;
+        g.contact = false;
+      }
+      return true;
+    });
+    const { tasks, reads } = dependencies(refs, tracks, allowed);
     const active = new Map<Joint, Goal>();
     for (const g of tasks) {
       if ("kind" in g) continue;
@@ -370,7 +388,7 @@ export class Kinematics {
         const p = refs.target(t.target, t.turn);
         if (p) {
           g.at = p.position;
-          if (t.turn) g.turn = p.rotation;
+          if (g.turn && t.turn) g.turn = p.rotation;
         }
       }
       reach(g, refs);
@@ -409,7 +427,10 @@ export class Kinematics {
     for (const g of goals) {
       // Use the final frame to measure dependent contacts. A later solve
       // must not leave a stale, apparently successful marker in the report.
-      if (reads.has(g) && g.source.kind === "reach") {
+      if (
+        g.source.kind === "reach" &&
+        (g.source.target.space === "joint" || g.source.target.space === "prop")
+      ) {
         const final = refs.target(g.source.target);
         if (final) g.at = final.position;
       }

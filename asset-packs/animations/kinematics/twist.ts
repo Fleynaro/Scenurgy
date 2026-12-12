@@ -26,7 +26,12 @@ function twist(q: Q, n: V) {
 export function distributeTwist(body: Skeleton) {
   for (const side of ["left", "right"] as const) {
     const hand = body.byId.get(side + "Hand");
-    if (hand?.parent?.role === "Forearm" && hand.local !== rest) {
+    if (
+      hand?.parent?.role === "Forearm" &&
+      hand.local !== rest &&
+      !hand.lock &&
+      !hand.parent.lock
+    ) {
       const n = unit(hand.offset, [0, -1, 0]);
       // Reserve up to ~80° per side for pronation and supination. Reusing
       // the same axis on both sides avoids a bind-pose Euler approximation.
