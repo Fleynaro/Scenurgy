@@ -148,3 +148,53 @@ It cannot change active banks or rebind a camera. [Public UI tests](../../../../
 exercise the unchecked and checked paths, touch activation and the exact
 [pre-cover v3 checkpoint](../../../../tests/browser/terrain-v3-source.ts)
 recorded via the ordinary player before this control shipped.
+
+## Close signed soil
+
+Only opt-in v4 signed banks use the [soil program](soil-finish.ts).
+Unorm8 station climate enters a distinct attribute, not alpha or RGB.
+Heat and moisture vary the dry tint, frost dampens the aggregate, saturated
+sediment subdues the small-scale normal. Full evaluates three four-corner
+Hermite fields, compact two. Analytic gradients change the PBR lighting
+normal in its tangent plane, not mesh vertices, picks or native support.
+Screen derivatives attenuate undersampled bands. The logical phase changes
+only at successful handoff via the [signed frame](../../rendering/finish-frame.ts);
+each lattice corner wraps independently. No texture, separate draw or
+per-instance overlay is allocated. Each bank accounts for the 2,164-byte
+worker stream and one equal device attribute in addition to cover residency.
+
+The [material review](../../../../tests/browser/soil-review-scene.ts)
+uses equal geometry, light and albedo across a wet/dry/cold comparison.
+On 512 × 384 and 700 × 440 Chromium WebGL2/SwiftShader, the 16 m stress
+panel's mean RGB shift after a 64 m diagonal handoff was at most 0.0353/255
+(maximum 1/255); an independent oblique 4 m pitch shifted by < 0.00041/255.
+Both returned exactly. Full and compact differed by 1.34–1.48/255 at the
+close pose. At 177 m the small band vanished but the coarse one was still
+resolved. At the 1,500 m test pose no dry pigment detail remained. These
+are fixed optical probes, not a claim of pixel equality between drivers.
+The review waits for the actual scene, not just a temporary shader
+compilation: after the other sky finishes a hot effect could return early
+and produce only the clear colour. Every sampled frame must now draw
+exactly one test board with the climate attribute active and normalized.
+
+For a separate player check choose **Generate world → Free flight → Ground
+cover → G**. At 1152 × 720 the following fresh seeds in the dev player drew
+the normalized climate stream on actual visible ground (near and far counts
+are visible draws, not the 25-cell working set). Look toward each listed
+point, fly until 2–5 m from it, then pick the visible feature in the inspector.
+
+| Seed | Survey and aim (x, y, z), metres | Signed cell / station · part · bank face | Overview → close draws |
+| --- | --- | --- | --- |
+| 50203 | Desert (25.91, 1.57, −24.94) | 0,−1 / 150 · boulder-0 · 471 | 12 → 2 |
+| 52977 | Saturated tundra (21.36, 19.65, −78.34) | 0,−2 / 197 · blade-3 · 595 | 10 → 3 |
+| 110747 | Snow (38.24, 24.86, −97.68) | 0,−2 / 121 · boulder-0 · 393 | 11 → 2 |
+
+All 40 observed draws across those six frames used a live 4-component
+normalized unsigned-byte attribute. This is not a native support test or
+a handset measurement. The ground has local pigment variation but remains
+soft at close range. Individual rocks are coarse and unshadowed; wet plants
+are sparse. The snowy pose at (38.15, 27.55, −97.31) visibly loses detail:
+in the unobscured left rectangle x=[20,420), y=[160,620), the red, green
+and blue channels hit 255 on 0.8%, 66.1% and 99.7% of pixels respectively.
+That exposure needs separate correction. None of these observations imply
+photorealism, physical interaction with the plants or changed World facts.

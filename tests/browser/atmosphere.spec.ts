@@ -326,6 +326,36 @@ test("canopy lights the PBR ground through a complete day at every real LOD", as
     }
     expect(trial.unrelated.mean).toBeGreaterThan(0.3);
   }
+  const soil = await page.evaluate(() => window.skyReview.soil());
+  await info.attach("soil-response.json", {
+    body: JSON.stringify(soil),
+    contentType: "application/json",
+  });
+  expect(soil.error).toBe(0);
+  expect(soil.results).toHaveLength(4);
+  for (const trial of soil.results) {
+    expect(trial.returned.peak).toBe(0);
+    expect(trial.shifted.mean).toBeLessThan(0.05);
+    expect(trial.shifted.peak).toBeLessThanOrEqual(4);
+    expect(trial.remote.mean).toBeGreaterThan(2);
+    expect(trial.structure.mean).toBeGreaterThan(1);
+    expect(trial.wetResponse.mean).toBeGreaterThan(0.4);
+    expect(trial.snowResponse.mean).toBeGreaterThan(0.8);
+    expect(trial.filtered.peak).toBe(0);
+  }
+  expect(soil.profiles).toHaveLength(2);
+  expect(soil.oblique).toHaveLength(2);
+  for (const view of soil.oblique) {
+    expect(view.rebase.mean).toBeLessThan(0.05);
+    expect(view.rebase.peak).toBeLessThanOrEqual(4);
+    expect(view.returned.peak).toBe(0);
+  }
+  for (const profile of soil.profiles) {
+    // At this middle distance the shared 1.6m layer is resolved while
+    // the full-only six-centimetre field should no longer contribute.
+    expect(profile.near.mean).toBeGreaterThan(0.5);
+    expect(profile.far.mean).toBeLessThan(0.02);
+  }
   const water = await page.evaluate(() => window.skyReview.water());
   await info.attach("water-return.json", {
     body: JSON.stringify(water),

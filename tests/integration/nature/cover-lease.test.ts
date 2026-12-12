@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { soilAttribute } from "../../../apps/client/terrain/rendering/soil-finish";
 import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { readCover } from "@scenurgy/nature-pack/landscape";
 import { range, settle, start } from "./flight-fixture";
@@ -55,12 +56,16 @@ function budgets(a: Flight, window: SurfaceCell, low: boolean) {
   const count = visible.reduce((n, m) => n + m.thinInstanceCount, 0),
     triangles = visible.reduce((n, m) => n + (m.thinInstanceCount * m.getTotalIndices()) / 3, 0);
   let occupied = 0;
+  const required = new Set<string>();
   for (let x = window.x - 2; x <= window.x + 2; x++)
     for (let z = window.z - 2; z <= window.z + 2; z++) {
       const sites = a.counts.get([x, z].join("/"));
       if (a.landscape.retained({ x, z })) expect(sites).toBeUndefined();
       else if (sites === undefined) throw Error("Missing signed owner");
-      else occupied += sites;
+      else {
+        occupied += sites;
+        required.add(["flight", "Terrain surface", x, z].join(":"));
+      }
     }
   expect(count).toBe(occupied);
   expect(count).toBeGreaterThan(100);
@@ -82,6 +87,17 @@ function budgets(a: Flight, window: SurfaceCell, low: boolean) {
   expect(d["coverInstances"]).toBe(String(count));
   expect(d["coverTriangles"]).toBe(String(triangles));
   expect(Number(d["flightBytes"])).toBeLessThanOrEqual(25 * 512 * 1024);
+  const banks = a.scene.meshes.filter(
+    (m): m is Mesh => m instanceof Mesh && m.isEnabled() && m.isVerticesDataPresent(soilAttribute),
+  );
+  expect(banks).toHaveLength(required.size);
+  expect(new Set(banks.map((m) => m.name))).toEqual(required);
+  expect(new Set(banks.map((m) => m.material)).size).toBe(1);
+  for (const bank of banks) {
+    expect(bank.name).toMatch(/^flight:Terrain surface:/);
+    expect(bank.receiveShadows).toBe(true);
+    expect(bank.getVertexBuffer(soilAttribute)).toMatchObject({ byteStride: 4, normalized: true });
+  }
 }
 
 it.each(["full", "compact"] as const)(
@@ -154,6 +170,10 @@ it.each([2, 3, 4])(
       expect(b.counts.size > 0).toBe(edition === 4);
       expect(b.understorey().length > 0).toBe(edition === 4);
       expect(b.groundStock.length > 0).toBe(edition === 4);
+      expect(b.scene.materials.some((m) => m.name === "upland-soil")).toBe(edition === 4);
+      expect(b.scene.meshes.some((m) => m.isVerticesDataPresent(soilAttribute))).toBe(
+        edition === 4,
+      );
       expect(b.active().length > 0).toBe(edition !== 2);
     } finally {
       await b.close();
@@ -200,8 +220,8 @@ it("scopes a real preflight choice to one free camera and refuses rebinding on h
   }
 }, 45000);
 
-it.each(["ledger", "ground"])(
-  "keeps a missing %s invisible",
+it.each(["ledger", "ground", "soil"])(
+  "keeps a missing or forged %s invisible",
   async (fault) => {
     const a = await range("compact", undefined, fault, true);
     try {

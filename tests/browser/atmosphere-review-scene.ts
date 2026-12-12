@@ -1,3 +1,4 @@
+import { reviewSoil } from "./soil-review-scene";
 import { FinishFrame } from "../../apps/client/rendering/finish-frame";
 import { SiteSurfaceDetail } from "../../apps/client/rendering/site/surface-detail";
 import { StoneDetail } from "../../apps/client/rendering/stone-detail";
@@ -418,6 +419,8 @@ function openReview() {
         engine.getDeltaTime = original;
       }
     },
+    /** @returns Signed soil probes in a fresh scene on this engine. */
+    soil: () => reviewSoil(engine, gl),
     /** @returns Native surface readbacks along identical eye-to-ground rays.
      * Shift the draw and camera together, undoing an equal signed origin change.
      * Lighting, physical distances, seed and weather stay fixed. */

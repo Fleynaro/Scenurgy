@@ -12,6 +12,7 @@ import type { LandscapeTile } from "../generation/landscape-wire";
 import type { terrainInspector } from "./inspection";
 import { clearOfEntrance } from "../generation/landscape-cave";
 import { decodeTreeTile, installTreeTile } from "./tree-lease";
+import { bindSoil } from "./soil-binding";
 import type { FlightGrove } from "./flight-grove";
 import type { FlightCover } from "./flight-cover";
 import type { CoverEntry } from "./cover-plan";
@@ -64,7 +65,8 @@ export async function uploadLandscape(
   let bytes = 0;
   /** @param geometry - One full bank or its clipped water. @param title - Surface attribution.
    * @param material - Borrowed material. @param colors - Optional linear RGBA stream.
-   * @param areaM2 - Water XZ area measured by the transport decoder. */
+   * @param areaM2 - Water XZ area measured by the transport decoder.
+   * @returns The hidden mesh for any bank-specific attribute installation. */
   function install(
     geometry: Pick<LandscapeTile, "positions" | "normals"> & {
       readonly indices: Uint16Array | Uint32Array;
@@ -100,22 +102,31 @@ export async function uploadLandscape(
       ...(areaM2 !== undefined && { areaM2 }),
       ...(geometry === tile.cave && { surfaces: tile.cave.surfaces }),
     });
+    return mesh;
   }
   try {
     // One worker result per animation frame. Compiling a material before the whole window
     // is ready cannot expose an isolated island or replace the last valid inspector.
     await host.paint(signal);
     signal.throwIfAborted();
-    install(tile, "Terrain surface", host.ground, tile.colors);
-    const cave = tile.cave;
-    if (cave) install(cave, "Cave", host.ground, cave.colors);
-    if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
     const signed = host.grove && !host.grove.retained(tile.cell) ? host.grove : undefined;
     if (signed ? !expectation || !tile.growth : tile.growth !== undefined)
       throw Error("Unexpected signed vegetation");
     const plants = signed && host.understorey;
     if (plants ? !tile.cover : tile.cover !== undefined)
       throw Error("Unexpected signed ground cover");
+    const climate = tile.soil;
+    if (!!climate !== !!plants) throw Error("Unexpected signed soil");
+    const bank = install(tile, "Terrain surface", plants?.ground ?? host.ground, tile.colors);
+    if (climate) {
+      bindSoil(bank, climate);
+      // Charge both the tight CPU copy and one device attribute. Shared
+      // program and uniforms fall within the existing cover pool allowance.
+      bytes += 2 * climate.byteLength;
+    }
+    const cave = tile.cave;
+    if (cave) install(cave, "Cave", host.ground, cave.colors);
+    if (tile.water) install(tile.water, "Surface water", host.water, undefined, tile.water.areaM2);
     if (expectation) {
       // Admission of a worker-owned site requires both an independent forest
       // pin and surviving support; an uncut distribution could float on air.

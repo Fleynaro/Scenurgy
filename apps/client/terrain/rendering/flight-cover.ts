@@ -1,5 +1,7 @@
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { surfaceCellMetres } from "@scenurgy/contracts";
-import type { Vec3 } from "@scenurgy/contracts";
+import type { SurfaceCell, Vec3 } from "@scenurgy/contracts";
 import { prepareCover, readCover } from "@scenurgy/nature-pack/landscape";
 import type { CoverForm } from "@scenurgy/nature-pack/landscape";
 import type { VegetationTile } from "@scenurgy/nature-pack";
@@ -7,6 +9,9 @@ import type { LandscapeTile } from "../generation/landscape-wire";
 import type { CoverWork } from "../generation/stock-wire";
 import { coverBudget, decodeCover } from "../generation/stock-work";
 import { stockPool } from "./stock-pool";
+import { landscapeFootprint } from "./landscape-lease";
+import { WindowHorizon } from "../../rendering/atmosphere/horizon";
+import { SoilFinish } from "./soil-finish";
 import type { CanopyQuality, StockHost } from "./flight-grove";
 import { groupCover, coverMatrices, compactCoverTriangles, fullCoverTriangles } from "./cover-plan";
 
@@ -67,9 +72,28 @@ export function flightCover(host: StockHost, quality: CanopyQuality) {
     });
     await pool.install(stock, host.paint, signal);
   };
+  const ground = new PBRMaterial("upland-soil", host.scene);
+  ground.albedoColor = Color3.White();
+  ground.metallic = 0;
+  ground.roughness = 0.94;
+  new WindowHorizon(ground, () => landscapeFootprint);
+  const soil = new SoilFinish(ground, quality === "compact");
   return {
     ...pool,
     quality,
+    ground,
+    /** @param cell - Newly installed centre. @returns Displayed stock.
+     * Do not move the optical frame on request, load or admission failure. */
+    present(cell: SurfaceCell) {
+      const current = pool.present();
+      soil.frame.move([cell.x * W, cell.z * W]);
+      return current;
+    },
+    /** Retire the presentation along with both understorey banks. */
+    dispose() {
+      pool.lease.dispose();
+      ground.dispose();
+    },
     /** @param tile - Checked physical surface buffers. @param forest -
      * Actual surviving owners. @param signal - Same staging lifetime.
      * @returns Local entries detached from all wire buffers. */

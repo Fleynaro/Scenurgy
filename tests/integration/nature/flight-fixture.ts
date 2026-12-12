@@ -93,6 +93,7 @@ export async function range(
         if (isLandscapeWork(input)) {
           const { output, transfer } = await runLandscapeWork(input, telemetry, signal);
           const reply = structuredClone(output, { transfer });
+          if (fault === "soil" && reply.soil) reply.soil[1] = Number(reply.soil[1]) ^ 1;
           if (reply.cover) {
             counts.set(
               [input.cell.x, input.cell.z].join("/"),
@@ -166,6 +167,7 @@ export async function range(
       expect(active()).toHaveLength(0);
       expect(scene.meshes.filter((m) => m.name.startsWith("flight-cover:"))).toHaveLength(0);
       expect(scene.meshes.filter((m) => m.name.startsWith("flight-tree:"))).toHaveLength(0);
+      expect(scene.materials.some((m) => m.name === "upland-soil")).toBe(false);
       expect(journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
       scene.dispose();
       engine.dispose();

@@ -11,7 +11,7 @@ import {
   flightWindow,
   guardFlight,
 } from "../generation/flight-window";
-import { decodeLandscapeTile } from "../generation/landscape-wire";
+import { decodeLandscapeTile, landscapeJobKey } from "../generation/landscape-wire";
 import type { LandscapeWork } from "../generation/landscape-wire";
 import type { FlightLandscape } from "../generation/landscape-work";
 import type { TerrainAuthority } from "../terrain-region";
@@ -142,6 +142,11 @@ export function terrainRange(host: RangeHost) {
     let position: Vec2 = [start.position[0], start.position[2]];
     const grove = quality ? flightGrove(resources, quality) : undefined;
     const understorey = occupied && quality ? flightCover(resources, quality) : undefined;
+    const authority = understorey && {
+      landscape: landscape.landscape,
+      coverRecipe: landscape.coverRecipe,
+      observe,
+    };
     const projection = {
       ...resources,
       ...(grove && { grove }),
@@ -176,15 +181,16 @@ export function terrainRange(host: RangeHost) {
           pin: source.pin,
           recipe,
           cell,
+          ...(understorey && !landscape.retained(cell) && { soilVersion: 1 as const }),
           trace: host.trace,
         };
         const tile = await host.compute.submit({
-          key: ["flight", recipe, cell.x, cell.z].join("/"),
+          key: landscapeJobKey(input),
           priority: 10,
           input,
           signal,
           reserveBytes: flightCellBytes,
-          decode: (value) => decodeLandscapeTile(value, input, landscape.coverRecipe),
+          decode: (value) => decodeLandscapeTile(value, input, landscape.coverRecipe, authority),
           observe: () => observe("terrain.flight.dispatch"),
         });
         if (!current()) throw Error("Retired landscape transfer");
@@ -206,7 +212,7 @@ export function terrainRange(host: RangeHost) {
         origin = visible = centre;
         forests.length = 0;
         if (grove) forests.push(grove.present());
-        patches = understorey?.present();
+        patches = understorey?.present(centre);
         let triangles = 0,
           caveTriangles = 0,
           waterTriangles = 0,
@@ -345,7 +351,7 @@ export function terrainRange(host: RangeHost) {
         forests.length = 0;
         void stream.close();
         grove?.lease.dispose();
-        understorey?.lease.dispose();
+        understorey?.dispose();
         patches = undefined;
         status.dataset.flightStreaming = "false";
         for (const key of [
