@@ -266,6 +266,30 @@ const historical: readonly {
       "orientation",
     ],
   },
+  {
+    // Exact first pedestrian street sections, before diagonal corner ribbons.
+    lock: "f90eeb2660fa0d5cb0ce4eaa77dbae4264afd3e050beb75431d336a0342c54e8",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

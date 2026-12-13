@@ -37,10 +37,12 @@ import {
   urbanBlocksSitePack,
   parcelInfillSitePack,
   streetSectionSitePack,
+  streetRibbonSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
+import { inspectBend } from "./street-bends";
 import { inspectStreetSection } from "./street-section";
 import { expect, it } from "vitest";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
@@ -149,7 +151,9 @@ async function inspectPage(field: SiteFrontier, at: Cell) {
       {
         ...geometry,
         batches: geometry.batches.map((b) =>
-          b.parts.some((p) => p.part === "path") ? { ...b, material: "glass" as const } : b,
+          b.parts.some((p) => p.part === "path" || p.part.startsWith("street.bend."))
+            ? { ...b, material: "glass" as const }
+            : b,
         ),
       },
       ground,
@@ -162,6 +166,7 @@ async function inspectPage(field: SiteFrontier, at: Cell) {
 it("funds distinct mixed premises with connected blocks, not isolated roads or fabricated owners", async () => {
   const { field, plan, request, kit, grid, plots } = await read(await generate(sample));
   expect(plan.blockStreets).toHaveLength(1);
+  await inspectBend(field, [-48, -9], [0, 1]);
   expect(plots.filter((p) => p.item.form === "built:Apartments")).toHaveLength(13);
   expect(plots.filter((p) => p.item.form === "built:Shop")).toHaveLength(6);
   expect(new Set(plots.map((p) => pageOf(p.item.at).join(":"))).size).toBe(plots.length);
@@ -521,6 +526,23 @@ it("fits pressured mixed districts and measures actual slab occupation on every 
 it("does not infer infill policy from a matching spelling or an absent base edition", async () => {
   const base = [regionalSitePack, blockStreetSitePack];
   await expect(
+    installSiteProviders([
+      ...base,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      streetRibbonSitePack,
+    ]),
+  ).rejects.toThrow();
+  await expect(
+    installSiteProviders([
+      ...base,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      streetSectionSitePack,
+      { ...streetRibbonSitePack },
+    ]),
+  ).rejects.toThrow();
+  await expect(
     installSiteProviders([...base, urbanBlocksSitePack, streetSectionSitePack]),
   ).rejects.toThrow();
   await expect(
@@ -602,6 +624,7 @@ it("joins unequal opposing neighbourhoods to two distinct, bent street mouths", 
   const { field, plan, plots, kit } = await read(await generate(meander, 133437));
   const routes = plan.blockStreets ?? [];
   expect(routes).toHaveLength(2);
+  await inspectBend(field, [7, -34], [1, 0]);
   const domains = meander.frontages ?? [];
   const heights = new Map<string, number>(),
     shapes = new Set<string>(),

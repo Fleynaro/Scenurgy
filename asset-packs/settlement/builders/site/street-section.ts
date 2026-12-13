@@ -5,7 +5,7 @@ import { roadClearance, roadSection } from "../../site/road-profile";
 
 // All dimensions are metres. The flush edge stone is a distinct load-bearing
 // surface, not a painted line or an invisible 12 cm step at an entrance.
-const kerbWidth = 0.12;
+export const kerbWidth = 0.12;
 export const pavingTint = { lane: 0x3c4249, kerb: 0xd0cbbc, walk: 0x9e9e98 } as const;
 
 /** One horizontal, axis-aligned panel in the local coordinate frame of a dry

@@ -1,3 +1,5 @@
+import { ribbonCorner, ribbonPanels } from "./street-ribbon";
+import { roadSurface } from "../../site/road-profile";
 import { hasFootways } from "./street-section";
 import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
@@ -163,20 +165,33 @@ function writeFrontierBlock(
       if (!t) throw Error("Missing signed station");
       cover(s, local, x, z, t, [gx, gz], frontier.finish);
       if (!t.road) continue;
-      road(
-        s,
-        local,
-        x,
-        z,
-        t,
-        fronts,
-        [gx, gz],
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        hasFootways(frontier, gx, gz),
-      );
+      const paved = hasFootways(frontier, gx, gz);
+      if (paved) {
+        // The local halo, never another block's geometry, identifies the
+        // incoming directions. A real landing keeps its original straight arm.
+        let roads = 0,
+          landing = false;
+        for (const [i, [dx, dz]] of directions.entries()) {
+          if (local.tiles[(z + dz) * size + x + dx]?.road) roads |= 1 << i;
+          if (fronts.has([x, z, dx, dz].join(","))) landing = true;
+        }
+        const corner = !landing && ribbonCorner(frontier, gx, gz, roads);
+        if (corner) {
+          const frame = s.child([metres(x, local), 0, metres(z, local)]);
+          ribbonPanels(
+            local.cellSize,
+            gx,
+            gz,
+            roadSurface(t.y, false),
+            corner,
+            ({ part, tint, points }) => {
+              frame.face(part, "stone", tint, ...points);
+            },
+          );
+          continue;
+        }
+      }
+      road(s, local, x, z, t, fronts, [gx, gz], undefined, undefined, undefined, undefined, paved);
       // The old edge hub has no exterior neighbour in the closed plan. The first
       // station owns *only* that missing half-arm. Both meet at the same width and
       // exact grade; neither the hub nor its existing wheel tracks are duplicated.

@@ -2,6 +2,7 @@ import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import {
   installedUrbanBlocks,
   installedStreetSections,
+  installedStreetRibbons,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -95,6 +96,13 @@ const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 // releases its at most sixteen verified scopes. Even spreading the original
 // field cannot move this right to an anonymous sampler.
 const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: StationBox }[]>();
+
+/** @param field - The locally validated projection, not a worker's flag.
+ * @returns Only a compiled physical writer may replace corner arms. */
+export function issuedStreetRibbons(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return !!kit && sections.has(field) && installedStreetRibbons(kit, kit.metadata.lock);
+}
 
 /** @param field - Final checked projection, not a proposed road overlay.
  * @param x - Signed column. @param z - Signed row.

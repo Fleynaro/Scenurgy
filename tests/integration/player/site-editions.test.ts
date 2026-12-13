@@ -98,6 +98,18 @@ it("cannot change earlier orientation-world street surfaces on cold admission", 
   expect(prior.metadata.packPin("orientation")).toEqual(active.metadata.packPin("orientation"));
 }, 20000);
 
+it("keeps corner ribbons out of previously authored pedestrian streets", async () => {
+  const priorLock = "f90eeb2660fa0d5cb0ce4eaa77dbae4264afd3e050beb75431d336a0342c54e8";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("streetribbons")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("streetribbons")).toBeUndefined();
+  expect(prior.metadata.packPin("streetsections")).toEqual(
+    active.metadata.packPin("streetsections"),
+  );
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

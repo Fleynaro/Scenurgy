@@ -1,5 +1,6 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import { issuedBlockStreets, issuedConnection } from "../../site/regions/materialization";
+import { ribbonCorner, ribbonPanels } from "./street-ribbon";
 import { hasFootways, footways } from "./street-section";
 import { avenueLandings, dryConnection } from "./avenue-support";
 import { address, cell, directions } from "../../site/lattice";
@@ -10,7 +11,9 @@ import { observeFrontierRoadMouth, type FrontierMouthContact } from "./frontier-
 
 /** Four exact indexed corners, ordered around one CCW path panel. Bits
  * 0..3 are the missing corner of each rendered triangle. Bits 4..7 are from
- * a separate native contact stream. A camera hit is not a contact receipt. */
+ * a separate native contact stream. At the inside of a swept corner a
+ * three-corner fan is complete only with its exact upward triangle (bit 3).
+ * A camera hit is not a contact receipt. */
 interface Panel {
   readonly corners: Float32Array;
   /** The only matching visual part. Absence denotes an ordinary path. */
@@ -151,6 +154,23 @@ function demands(field: SiteFrontier, block?: Cell) {
           arms.set(turn, roadSurface(t.y, false));
         }
         const y = roadSurface(t.y, false);
+        // Never trust a transmitted curve flag: infer it from dry station
+        // evidence, authenticated bounds and independent doorway obligations.
+        const corner = paved && !fronts?.has(z * n + x) && ribbonCorner(field, gx, gz, roads);
+        if (corner) {
+          const panels: Panel[] = [];
+          const a = (x + 0.5 - n / 2) * pitch,
+            b = (z + 0.5 - n / 2) * pitch;
+          ribbonPanels(pitch, gx, gz, y, corner, ({ part, points }) => {
+            panels.push({
+              part,
+              corners: new Float32Array(points.flatMap(([u, height, v]) => [a + u, height, b + v])),
+              mask: 0,
+            });
+          });
+          stations.set(z * n + x, panels);
+          continue;
+        }
         add(x, z, y, arms);
         if (paved) {
           // Derive the grant and masks again from physical peers and the
@@ -188,7 +208,7 @@ function demands(field: SiteFrontier, block?: Cell) {
 }
 
 function corner(p: Float32Array, k: number, q: Float32Array): number {
-  for (let i = 0; i < 12; i += 3)
+  for (let i = 0; i < q.length; i += 3)
     if (q[i] === p[k] && q[i + 1] === p[k + 1] && q[i + 2] === p[k + 2]) return i / 3;
   return -1;
 }
@@ -266,6 +286,9 @@ export function supportsDryApproaches(
       if (x < 0 || z < 0 || x >= n || z >= n) continue;
       const panels = index?.get(z * n + x);
       if (!panels) continue;
+      // A swept corner owns its entire paved station. An older duplicated
+      // path hub cannot be drawn underneath its registered strips.
+      if (part === "path" && panels[0]?.part?.startsWith("street.bend.")) return false;
       for (const panel of panels) {
         if (part !== undefined && (panel.part ?? "path") !== part) continue;
         const i = corner(p, a, panel.corners);
@@ -282,10 +305,11 @@ export function supportsDryApproaches(
     return true;
   }
   let faces = 0;
-  // The additional allowance is exactly two triangles per commissioned
-  // footway rectangle, never an increase in the historical path allowance.
+  // The additional allowance is the exact triangulation of the authorized
+  // outlines, never an increase in the historical path allowance.
   let walkFaces = 0;
-  for (const panels of index.values()) for (const panel of panels) if (panel.part) walkFaces += 2;
+  for (const panels of index.values())
+    for (const panel of panels) if (panel.part) walkFaces += panel.corners.length / 3 - 2;
   for (const b of mesh.batches) {
     const behavior = siteSurfaceBehavior(b.material, "path");
     if ((b.material !== "stone" && b.material !== "earth") || !behavior.opaque || !behavior.solid)
@@ -294,7 +318,12 @@ export function supportsDryApproaches(
       if (r.owner !== null) continue;
       if (r.part === "path") faces += r.faceCount;
       else if (typeof r.part === "string" && r.part.startsWith("street.")) {
-        if (b.material !== "stone" || r.faceCount !== 2 || (walkFaces -= 2) < 0) return false;
+        if (
+          b.material !== "stone" ||
+          (r.faceCount !== 2 && (r.faceCount !== 1 || !r.part.startsWith("street.bend."))) ||
+          (walkFaces -= r.faceCount) < 0
+        )
+          return false;
       } else continue;
       const end = r.firstFace + r.faceCount;
       if (
@@ -313,6 +342,10 @@ export function supportsDryApproaches(
     return false;
   const pair = (mask: number) => (mask & 5) === 5 || (mask & 10) === 10;
   for (const ps of index.values())
-    for (const p of ps) if (!pair(p.mask) || !pair(p.mask >>> 4)) return false;
+    for (const p of ps) {
+      if (p.corners.length === 9) {
+        if (p.mask !== 0x88) return false;
+      } else if (!pair(p.mask) || !pair(p.mask >>> 4)) return false;
+    }
   return true;
 }

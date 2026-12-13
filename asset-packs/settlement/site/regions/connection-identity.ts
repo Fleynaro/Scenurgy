@@ -6,13 +6,13 @@ import type { RegionKit } from "./contracts";
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
-type Capability =
-  | "paired"
+type BlockEdition =
+  | "street-ribbons"
   | "block-streets"
   | "urban-blocks"
   | "street-sections"
-  | "parcel-infill"
-  | DenseEdition;
+  | "parcel-infill";
+type Capability = "paired" | BlockEdition | DenseEdition;
 export const denseReadNamespace = "densepages",
   denseAuthorNamespace = "denseauthor";
 interface Identity {
@@ -75,25 +75,10 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
 
 /** @param kit - Locally linked reader and writer. An exterior street can
  * cross several signed pages, but never increases their owner allowance.
- * @param urban - Separately installed instanced multi-neighbourhood reader.
- * @param infill - Optional pressure-sensitive street search policy.
- * @param sections - Exact writer of the additional indexed footway surfaces. */
-export function noteBlockStreets(
-  kit: RegionKit,
-  urban = false,
-  infill = false,
-  sections = false,
-): void {
-  note(
-    kit,
-    sections
-      ? "street-sections"
-      : infill
-        ? "parcel-infill"
-        : urban
-          ? "urban-blocks"
-          : "block-streets",
-  );
+ * @param edition - The strongest member of the validated dependency chain.
+ * No author command or receiver DTO selects this constructor. */
+export function noteBlockStreets(kit: RegionKit, edition: BlockEdition): void {
+  note(kit, edition);
 }
 
 /** @param kit - Receiver, not a serialized kit. @param catalog - Correlated lock.
@@ -117,7 +102,13 @@ export function installedParcelInfill(kit: RegionKit | undefined, catalog: unkno
 /** @param kit - Receiver-owned installation. @param catalog - Admitted lock.
  * @returns Whether this deployment owns the full-width dry street profile. */
 export function installedStreetSections(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "street-sections");
+  return installed(kit, catalog, "street-sections") || installedStreetRibbons(kit, catalog);
+}
+
+/** @param kit - Sealed local installer. @param catalog - Correlated immutable lock.
+ * @returns Whether a full-width signed section may replace a simple bend. */
+export function installedStreetRibbons(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "street-ribbons");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

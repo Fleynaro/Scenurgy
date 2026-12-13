@@ -132,6 +132,15 @@ export const streetSectionSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Both contact and rendering consumers must own this edition. A lone
+ * visual ribbon cannot replace a previous hard-edged walking receipt. */
+export const streetRibbonSitePack: SiteProviderPack = freezeData({
+  namespace: "streetribbons",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({

@@ -606,3 +606,39 @@ organic plots. The present feeder is a cardinal lattice.
 Both captures use the normal Babylon Site renderer with 25 generated pages
 centred at signed page (−6, 1), seed 11902. This is a bounded visual inspection
 of the actual indexed geometry, not an all-pages streaming benchmark.
+
+### Checked pedestrian bends
+
+The independent `streetribbons` edition requires the previous signed section
+constructor. It changes neither the route reservation nor the building recipe.
+Only a station with two perpendicular full-width dry links, no entrance and
+an authorized level section on each side can replace its square corner.
+A junction, a door, a grade transition or an uncommissioned road retains the
+original profile.
+
+The [ribbon construction](../../builders/site/street-ribbon.ts) offsets five
+straight tangents to an inscribed quarter turn. Its first and last edges are
+parallel to the incoming and outgoing links, with an actual diagonal at the
+centre. Six bands share exact local cuts; the inner corner uses triangles
+rather than collapsed quads. The writer reads the existing station halo,
+not the neighbouring page's presence, camera direction or display mesh.
+The cook reader reconstructs the same obligations independently from the
+issued field and decoded landings and requires exact upward coverage in
+**both** indexed streams. No old hub is emitted under the new surface.
+
+The [two-axis cut checks](../../../../tests/integration/settlement/street-bends.ts)
+read the real cross-sections on opposite signed pages: the 7.5 m fixture
+crosses Z at (−48, −9), and the mixed 6.4 m survey crosses X at (7, −34).
+The latter joins back-to-back turns across the page boundary. Both inspect
+the six shared bands, elevation, tangent continuity and diagonal, and reject
+a 4 cm tear in either the visual mesh or just the independent cook input.
+This rounds eligible pedestrian corners. It does **not** imply arbitrary
+building yaw, free-form parcels, vehicular lanes or banking.
+
+The same Babylon camera and signed road before and after the corner upgrade
+make the geometry change visible. The curve is represented by five tangent
+segments, not a long-radius spline.
+
+![Right-angle pedestrian street before corner ribbons](street-bend-before.jpg)
+
+![The same pedestrian street with continuous footway bends](street-bend-after.jpg)
