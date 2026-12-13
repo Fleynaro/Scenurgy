@@ -54,6 +54,7 @@ export type CurveStripProof =
 type Stream = "geometry" | "collision";
 type Bounds = readonly [min: Point, max: Point];
 interface Surface {
+  readonly original: Triple<Point>;
   readonly points: Triple<ExactPoint>;
   readonly key: string;
   readonly bounds: Bounds;
@@ -129,7 +130,7 @@ function read(batches: readonly RouteMesh[], remaining: number) {
       const points = [u, v, w] as const;
       if (normal(points).every((n) => n === 0n)) return "InvalidMesh" as const;
       const original = [a, b, c] as const;
-      out.push({ points, key: faceKey(original), bounds: bounds(original) });
+      out.push({ original, points, key: faceKey(original), bounds: bounds(original) });
     }
   }
   return out;
@@ -194,6 +195,113 @@ function disjoint(a: Footprint, b: Footprint) {
   );
 }
 
+/** @param cuts - Candidate cuts, left and right Float32 metres.
+ * @returns Complete oriented non-overlapping footprint, not a collision observation.
+ * Travel and bearing can call this independently: the native inclined soffit may
+ * have a different footprint from the drivable surface above it. */
+export function hasCurvedChordFootprint(cuts: readonly CurveCut[]) {
+  if (
+    cuts.length < 2 ||
+    cuts.length - 1 > maxBays ||
+    cuts.some((c) => c.length !== 2 || !c.every(packed) || c[0][1] !== c[1][1])
+  )
+    return false;
+  const cutPoints = cuts.map(([a, b]) => [exact(a), exact(b)] as const);
+  const footprints: Footprint[] = [];
+  for (let i = 1; i < cutPoints.length; i++) {
+    const a = cutPoints[i - 1],
+      b = cutPoints[i];
+    if (!a || !b) return false;
+    const quad = [a[0], b[0], b[1], a[1]] as const;
+    if (!convex(quad) || footprints.some((p) => !disjoint(p, quad))) return false;
+    footprints.push(quad);
+  }
+  return true;
+}
+
+/** @param points - Exactly three corners. @returns A cyclic key that
+ * preserves outward orientation, unlike the ordinary unordered floor key. */
+function orientedKey([p, q, r]: Triple<Point>) {
+  const [a, b, c] = [p.join(","), q.join(","), r.join(",")] as const;
+  return a <= b && a <= c
+    ? a + ";" + b + ";" + c
+    : b <= c
+      ? b + ";" + c + ";" + a
+      : c + ";" + a + ";" + b;
+}
+
+/** @param meshes - Independently supplied actual indexed result.
+ * @param expected - Full desired oriented set, with exactly one of each face.
+ * @param closed - Require no other faces for an exact retaining-body shell.
+ * @returns A complete cut or shell match, or a budget/mesh/coverage refusal. */
+export function routeFacetsPresent(
+  meshes: readonly RouteMesh[],
+  expected: readonly Triple<Point>[],
+  closed: boolean,
+) {
+  if (expected.length > maxFaces) return "BudgetExceeded" as const;
+  const readback = read(meshes, maxFaces);
+  if (typeof readback === "string") return readback;
+  const keys = new Set(expected.map(orientedKey));
+  if (!keys.size || keys.size !== expected.length) return "InvalidMesh" as const;
+  const covered = new Set<string>();
+  for (const { original } of readback) {
+    const key = orientedKey(original);
+    if (!keys.has(key)) {
+      if (closed) return "MissingFacet" as const;
+      continue;
+    }
+    if (covered.has(key)) return "MissingFacet" as const;
+    covered.add(key);
+  }
+  return covered.size === keys.size ? ("Covered" as const) : ("MissingFacet" as const);
+}
+
+/** @param meshes - Independently observed roadway, including actual underside and trim.
+ * @param soffit - Complete set of declared upward retaining-seat faces.
+ * @param depthMm - Conservative depth below each seat to survey, in mm.
+ * @param signal - Optional lifetime fence.
+ * @returns No roadway intrudes under the mated faces, or a typed bounded refusal.
+ * Mirroring Y makes "below the actual soffit" the same exact convex query
+ * used for "above the actual floor"; the plan-frame XZ projection is unchanged. */
+export function measureBelowCurvedSeat(
+  meshes: readonly RouteMesh[],
+  soffit: readonly Triple<Point>[],
+  depthMm: number,
+  signal?: AbortSignal,
+) {
+  if (
+    !Number.isSafeInteger(depthMm) ||
+    depthMm <= 0 ||
+    depthMm > 16_000 ||
+    soffit.length > 2 * maxBays
+  )
+    return "BudgetExceeded" as const;
+  const found = read(meshes, maxFaces);
+  if (typeof found === "string") return found;
+  const mirror = ([x, y, z]: Point): Point => [x, -y, z];
+  const reflected = found.map(({ original: [a, b, c] }) => {
+    const corners = [mirror(a), mirror(b), mirror(c)] as const;
+    return {
+      bounds: bounds(corners),
+      points: [exact(corners[0]), exact(corners[1]), exact(corners[2])] as const,
+    };
+  });
+  let checks = 0;
+  for (const [a, b, c] of soffit) {
+    signal?.throwIfAborted();
+    const points = [mirror(a), mirror(b), mirror(c)] as const;
+    const area = bounds(points),
+      plane = [exact(points[0]), exact(points[1]), exact(points[2])] as const;
+    for (const candidate of reflected) {
+      if (!plausiblyOver(area, candidate.bounds)) continue;
+      if (++checks > maxNarrowPhases) return "BudgetExceeded" as const;
+      if (intrudesAbove(plane, candidate.points, depthMm)) return "Occupied" as const;
+    }
+  }
+  return "Clear" as const;
+}
+
 /** Certify every two-sided curve bay from both native and visible triangles.
  * @param demand - Independent specialized path witness and hard physical bounds.
  * @param course - Proposed bare (single common section) indexed course.
@@ -233,14 +341,13 @@ export function measureCurvedStrip(
     headroomMm > 16000 ||
     minWidthMm > 16000 ||
     minInsideRadiusMm > 128000 ||
-    cuts.some((c) => c.length !== 2 || !c.every(packed) || c[0][1] !== c[1][1])
+    !hasCurvedChordFootprint(cuts)
   )
     return notMeasured("Profile");
 
   const expected = new Set<string>(),
     cutPoints = cuts.map(([a, b]) => [exact(a), exact(b)] as const);
   const center = exact(pivot);
-  const footprints: Footprint[] = [];
   for (let i = 1; i < cuts.length; i++) {
     const left = cuts[i - 1],
       right = cuts[i],
@@ -250,10 +357,6 @@ export function measureCurvedStrip(
     if (!enoughWidth(a, b, minWidthMm)) return notMeasured("Width");
     if (!enoughRadius(a[inside], b[inside], center, minInsideRadiusMm))
       return notMeasured("Radius");
-    const quad = [a[0], b[0], b[1], a[1]] as const;
-    if (!convex(quad) || footprints.some((previous) => !disjoint(previous, quad)))
-      return notMeasured("Profile");
-    footprints.push(quad);
     // The bare Routes strip's top uses this paired diagonal contract. Distinct
     // physical owner feeds may reorder indices but cannot choose another slope.
     for (const points of [

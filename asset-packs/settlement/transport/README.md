@@ -254,3 +254,11 @@ The [native upper connection](../../../apps/client/composition/transport/README.
 uses this as a true paved embankment with retaining faces, not as a
 floating deck, visual road overlay or judgement of long-term load
 capacity. This kernel receives no World mutation rights.
+
+## Support a native curved grade
+
+The [swept retaining bed](swept-bed/README.md) verifies a complete, irregular
+native soffit over original flat dry terrain. It has independently checked
+whole-width body contact and LOD-neutral physics, and uses the existing
+surface/grade/cut measurement before accepting stock. It is detached and
+does not install a curved World writer.

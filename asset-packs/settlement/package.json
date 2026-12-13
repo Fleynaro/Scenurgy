@@ -33,6 +33,7 @@
     "./transport/bearing-offers": "./transport/bearing-offers.ts",
     "./transport/bearing-source": "./transport/bearing-source.ts",
     "./transport/road-bed": "./transport/road-bed.ts",
+    "./transport/swept-bed": "./transport/swept-bed/index.ts",
     "./transport/grounded-district": "./transport/grounded-district.ts",
     "./transport/road-choice": "./transport/road-choice.ts",
     "./transport/road-stock": "./transport/road-stock.ts",

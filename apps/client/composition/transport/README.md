@@ -404,3 +404,15 @@ tests read the actual two meshes at each seam and through the entire
 climb, including clear capsule sweeps and an independently supported
 underpass. The tests also cover a steeper request, an already paved
 cross-street halfway up, and a hole in only the original native ground.
+
+## Read a fully supported native curve over an original dry Site
+
+[observeSupportedNativeCurve](native-curve-bed.ts) reopens an unchanged
+World's verified stock and candidate bounds under its exact catalog, owner,
+frame and revision. It can issue a **detached** source witness for a bare
+curved road, a measured [swept retaining bed](../../../../asset-packs/settlement/transport/swept-bed/README.md)
+and two independently prepared native mouths. The read refuses known wet,
+protected or occupied ground and measures the complete underlying flat soil
+before returning the owned geometry. Near and far stock differ in
+tessellation without moving any native contact. No application/editor
+operation, durable binding or solve permission is created by this adapter.
