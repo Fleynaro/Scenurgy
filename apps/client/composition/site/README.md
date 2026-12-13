@@ -349,6 +349,27 @@ region's bounded 25-page window is active. The other region remains
 signed history until inspected. Both viewpoints use the same immutable
 save, no additional residency grant or browser/mobile performance claim.
 
+## One explicit bounded regional release
+
+The opt-in [host prototype](regional-publication.ts) prepares one second
+road/dwelling pair from a separate `site:regional-publication/v1`
+Director request. It checks the exact live writer, source head and typed
+saved scope, takes only the canonical seed-paired edge, and fails rather
+than replacing an exact type, width or provider pin. Either endpoint
+produces the same native qualification and normally admitted Reserve
+command. A read result, camera address or copied approval is not a
+write grant; the original owning host must explicitly apply this review.
+
+Application runs the existing Reserve and independently verified F11
+pair release. Both owners are born in one F11 batch, but cancelling
+between the two stages leaves the first authorized hold and no new
+assets. The [integration](../../../../tests/integration/settlement/site-regional-publication.test.ts)
+uses actual retained terrain and verifies both paths. There is no UI
+registration, default catalog change, standing authorization or third
+release. The Director's narrowing request is a live host exchange,
+not a newly serialized source language or a replacement for native
+hold and binding evidence in a save.
+
 ## One owned road across the regional line
 
 The optional [through-seam marker and physical checker](regional-seam.ts)

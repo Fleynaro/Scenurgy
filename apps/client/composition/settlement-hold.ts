@@ -441,6 +441,7 @@ export async function reviewSequentialSettlementHold(
     ? Object.freeze({
         kind: "SequentialReview" as const,
         reserve: active,
+        edge: context.scope.edge,
         qualification: candidate.digest,
         placement: freezeData({
           focus: candidate.retaining.lot.sourcePage,

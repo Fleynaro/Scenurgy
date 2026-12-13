@@ -1,5 +1,6 @@
 // Detached previews only. Not part of the durable writer or resident source.
 export {
+  canonicalDiscoveryEdge,
   discoverySide,
   includesDiscoveryCell,
   siteDiscoveryPartition,
