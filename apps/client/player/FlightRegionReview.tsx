@@ -13,6 +13,8 @@ import type { FlightRegionControl } from "./flight-region-control";
 
 const refusals: Readonly<Record<string, string>> = {
   Scope: "This position and its neighboring region are outside the saved continuation scope.",
+  SplitScope:
+    "This region and its paired neighbor have different saved requirements. Move farther inside one region and review again.",
   Stale: "The World or camera region changed. Review the region again.",
   UnsupportedRole: "No compatible installed provider could serve the saved requirement.",
   NeedsEarthworks: "The saved construction limits cannot support this terrain.",

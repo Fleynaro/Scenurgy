@@ -1,5 +1,6 @@
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
+import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
 import { publishFlightRegionControl } from "../flight-region-control";
 import type { FlightRegionalAuthor } from "../../composition/site/flight-region-author";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
@@ -665,13 +666,18 @@ const sitePresentation: {
         request,
         !opticalOnly,
       );
-      if (kit.metadata.lock === regionalContinuationCatalog && !opticalOnly) {
+      const legacyRegionAuthor = kit.metadata.lock === regionalContinuationCatalog;
+      if (
+        (legacyRegionAuthor || kit.metadata.lock === scopedContinuationPreviewCatalog) &&
+        !opticalOnly
+      ) {
         const [{ centeredSiteClaimChart }, { regionAtSiteCamera }] = await Promise.all([
           import("@scenurgy/settlement-pack/frontier"),
           import("@scenurgy/settlement-pack/specialists"),
         ]);
         const chart = centeredSiteClaimChart(plan);
-        const allowAuthor = ownsWriter && !journal.head().parent && !!chart;
+        // The scoped preview shares this button, not the original live author port.
+        const allowAuthor = legacyRegionAuthor && ownsWriter && !journal.head().parent && !!chart;
         let author: FlightRegionalAuthor | undefined;
         const withdrawn = { kind: "Unresolved", reason: "Stale" } as const;
         const advertise = (revision: number, description: string) => {
@@ -1304,6 +1310,23 @@ function companionRecipient(catalog: string, load: CompanionLink): PlayerCapabil
   return recipient;
 }
 
+/** Read-only Continue for the exact native scoped preview edition. Not a
+ * new-World tool, and never a retained singleton author or a live redisplay. */
+const scopedRegionalPreview: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(scopedContinuationPreviewCatalog)),
+  async open(source, controls, telemetry, signal) {
+    if (
+      source.kind !== "restored" ||
+      source.continueLiveEdits ||
+      !source.journal.head().parent ||
+      source.journal.head().catalog !== scopedContinuationPreviewCatalog
+    )
+      throw new PlayerPlanningFault("This view only reviews an exact saved regional preview.");
+    return sitePresentation.open.call(scopedRegionalPreview, source, controls, telemetry, signal);
+  },
+};
+
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
   order: 40,
@@ -1413,6 +1436,7 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
+    if (lock === scopedContinuationPreviewCatalog) return [scopedRegionalPreview];
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
     // This exact catalog already has its ordinary author-and-read tool.

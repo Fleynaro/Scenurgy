@@ -180,7 +180,7 @@ it("walks from independent Streetscape stock through a genuine fitted Building t
     expect(way.length).toBeGreaterThan(5);
     const inside: Cell = [destination[0], destination[2]];
     const ticks = await excursion(plan, surfaces, stop, start, 0, ({ point, move, pose }) => {
-      way.forEach((p) => move(point(p)));
+      for (const p of way) move(point(p));
       move(inside);
       expect(pose().support).toBe("site:" + home.id);
       expect(surfaces.inspect(pose().centre, [0, -1, 0], 2)).toMatchObject({
