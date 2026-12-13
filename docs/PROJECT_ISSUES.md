@@ -798,7 +798,7 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 - **Subsystems:** Asset SDK / World / Physics / Navigation / Streaming / Persistence
 - **Severity:** High (proposed; before structural destruction is exposed)
 - **Status:** `OPEN`
-- **Implementation / verification evidence:** The [bounded SDK fracture preparation](../packages/asset-runtime/README.md#flat-fracture-preparation) has local D02 wear and D03 connectivity controls over real chair/table recipes and a separate graph oracle. It returns provisional mass, group, support and cap references only. Effect authorization, idempotent publication, cap materialization, rigid-body handoff, optics/clearance and split/settlement recovery remain open.
+- **Implementation / verification evidence:** The [bounded SDK fracture preparation](../packages/asset-runtime/README.md#flat-fracture-preparation) has local D02 wear and D03 connectivity controls over real chair/table recipes and a separate graph oracle. The [joinery projection](../packages/asset-runtime/README.md#verified-joinery-views) verifies existing buried triangular caps and a finite local aperture in independently rebuilt opaque stock. Effect authorization, idempotent publication, newly cut cap geometry, live rigid-body/optical handoff and split/settlement recovery remain open.
 
 **Problem:** A global damage scalar or visual-only mesh swap can lose locality, leave old colliders and invalid capabilities, duplicate fragment ownership across chunks, or resurrect intact geometry on restore. A supported roof can be mistaken for detached or vice versa; lazy interior generation may ignore a committed collapse.
 

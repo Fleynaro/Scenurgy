@@ -54,6 +54,41 @@ World still needs authorization and effect-time fences, a deduplicated
 journal transition, verified cap/body geometry and visibility, runtime leases,
 and split/settlement recovery before exposing damage.
 
+### Verified joinery views
+
+[projectJoineryFracture](fracture-view.ts) takes an independently recovered
+installed SDK recipe and rebuilds its reference geometry through the normal
+registry. Its bounded joinery profile admits one opaque closed stock draw
+and one enclosing solid primitive box for each member. It applies no mesh
+booleans. A declared joint cap has evidence only where a nondegenerate
+existing planar triangle lies strictly behind every oriented face of its
+[closed counterpart](fracture-faces.ts); exact welded edge incidence is
+checked first. An open mesh, an untagged mate or a cap owned by a different
+part cannot supply that evidence. Authoritative indices, positions and
+normals are not changed; only those existing surface ranges are attributed
+to the declared cap slot. A particular eye may still be occluded by other
+parts, so the optical observer verifies visibility separately. Contacts above the conservative support model,
+through-material fracture and new cut geometry are unsupported.
+
+The caller supplies a whole rectangular aperture and verified support
+observations. An anchored island cannot move. For this local profile the
+post-split boxes must be pairwise separated between islands; every emitted
+vertex must lie inside its original solid box, and no displaced box may
+intersect the full aperture. This is conservative: a rotated or very close
+valid placement may return incomplete rather than infer a free passage.
+The result is a bounded scratch projection using normal optical slots and
+native primitive recipes, not a provider pin, spawn event or World-wide
+clearance proof. No body is installed by this function.
+
+The [joined chair and table tests](../../tests/integration/assets/joinery-fracture-view.test.ts)
+recover the original normal World bindings, verify both real joinery caps,
+and exercise finite-width before/after ray grids in reference optics and
+actual headless Havok. Wider just-outside scope, a changed cap owner, a
+missing mate triangle, exhaustion and movement of the supported frame do
+not pass. This extends the local T06d evidence only. G22/T10a remain open
+for authorized effects, dynamic/collider lifecycle, stable optical readiness,
+newly meshed cuts, D07 split/settlement persistence, and browser/device gates.
+
 ## Timed presentation
 
 The [motion adapter](motion.ts) offers replay, timing and scheduling operations. A checkpoint binds one cursor and its observed part frames to an installed provider, version, exact host recipe and hash of rig inputs. Restore rejects mismatched bindings, then evaluates the pose with no action dispatch. For an entire replay the host must retain time-indexed external observations. A single checkpoint cannot predict future motion.

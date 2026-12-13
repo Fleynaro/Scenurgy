@@ -24,3 +24,5 @@ export type {
   FlatFractureState,
   FractureIsland,
 } from "./fracture";
+export { projectJoineryFracture } from "./fracture-view";
+export type { JoineryFragment, JoineryFractureRequest, JoineryFractureView } from "./fracture-view";
