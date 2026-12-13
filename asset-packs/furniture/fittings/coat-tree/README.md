@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 768       | 862      | 25296        | 47             | 3     | 1088                 |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "coat-tree"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fcoat-tree`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Coat tree · Vestibule · native Babylon HD](context.jpg)
+
+**Coat tree · Vestibule** · 3,728 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

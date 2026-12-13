@@ -47,3 +47,11 @@ The first preset resolves 36 surface parts under `object`, including `back`, `ri
 |   0 |              6176 |       137856 |           36 |
 |   1 |              2368 |        59040 |           36 |
 |   2 |               320 |         8832 |            8 |
+
+## Native Models review
+
+![Wall mirror · Oval walnut · native Babylon HD](context.jpg)
+
+**Wall mirror · Oval walnut** · 6,176 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

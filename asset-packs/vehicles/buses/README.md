@@ -115,3 +115,11 @@ From the repository root after `npm ci`, use these checks.
 **What if the assignment changes?** A third section with two passenger decks reuses the same pivots, bridge plates and seating constraints. A driverless standing shuttle has neither a driver nor passenger seat ports. An upper exit on a single deck creates no fictitious glass or release. A nominal fourth section, a fractional door count or an unsupported key fails input validation. Very dense legal assignments may exceed the SDK budget, for example three long double decks with six fully equipped seats per row. An additional vehicle family can link under its own catalog pin without changing the bus solver.
 
 This is a static posed asset. Opening percentages and joint angles rebuild geometry. There is no door animation, articulated driving simulation, rear-view video, live overhead contact, fracture or actor traversal test. Exit indicators, stop names and campaigns use finite choices. The emergency window is shown closed. The accessibility symbol never certifies a route. The visual review covers the inspected assignments and does not prove clearance for every possible combination or establish a mobile frame rate.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Passenger bus · Azure · Low-floor city bus**
+
+![Passenger bus, Azure · Low-floor city bus, rendered in the asset inspector](../previews/hd/passenger-bus.jpg)

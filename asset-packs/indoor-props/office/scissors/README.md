@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 203.3 × 10.6 × 107.3 mm. Pick families: `arms`
 | 0   |      2000 |        47136 |     4 |            10 |
 | 1   |       692 |        16056 |     3 |             9 |
 | 2   |       260 |         7704 |     3 |             9 |
+
+## Native Models review
+
+![Paper scissors · Stationery · native Babylon HD](context.jpg)
+
+**Paper scissors · Stationery** · 2,000 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

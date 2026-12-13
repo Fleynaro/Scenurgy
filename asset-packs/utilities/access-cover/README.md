@@ -57,3 +57,11 @@ Default rig-free recipe: 46 hierarchy records, 2 support(s), 1 reference port(s)
 | Near |      2824 |       135696 |     4 |
 | Mid  |      1304 |        63408 |     4 |
 | Far  |       248 |        12816 |     4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Utility access cover · Civic bronze**
+
+![Utility access cover, Civic bronze, rendered in the asset inspector](../previews/hd/access-cover.jpg)

@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 75.0 × 12.2 × 153.3 mm. Pick families: `case`,
 | 0   |      1080 |        41040 |     5 |            18 |
 | 1   |       336 |        12384 |     5 |            12 |
 | 2   |       108 |         4104 |     3 |             5 |
+
+## Native Models review
+
+![Smartphone · Glass handset · native Babylon HD](context.jpg)
+
+**Smartphone · Glass handset** · 1,080 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

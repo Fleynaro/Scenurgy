@@ -15,3 +15,11 @@ The caller owns the emitted buffers. Each batch binds every triangle to the decl
 ![Beveled box: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=base%2Fbeveled-box`): 588 display triangles. This is reference imagery, not a mobile measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Beveled box · Machined block**
+
+![Beveled box, Machined block, rendered in the asset inspector](../previews/hd/beveled-box.jpg)

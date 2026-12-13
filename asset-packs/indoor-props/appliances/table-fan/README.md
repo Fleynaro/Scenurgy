@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 317.9 × 404.9 × 177.1 mm. Pick families: `stan
 | 0   |      6668 |       146856 |     4 |            36 |
 | 1   |      2516 |        59256 |     4 |            36 |
 | 2   |       448 |        13152 |     3 |            19 |
+
+## Native Models review
+
+![Table fan · Desktop breeze · native Babylon HD](context.jpg)
+
+**Table fan · Desktop breeze** · 6,668 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

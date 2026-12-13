@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 325.0 × 317.2 × 129.0 mm. Pick families: `cabi
 | 0   |      2024 |        80976 |     8 |            44 |
 | 1   |       628 |        22200 |     7 |            23 |
 | 2   |       172 |         5928 |     6 |             7 |
+
+## Native Models review
+
+![Radio receiver · Transistor set · native Babylon HD](context.jpg)
+
+**Radio receiver · Transistor set** · 2,024 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

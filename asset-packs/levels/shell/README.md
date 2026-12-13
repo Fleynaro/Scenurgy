@@ -61,3 +61,14 @@ The far bend retains the rock and ground silhouette. The arcade loses individual
 - Paving fits integral counts to avoid half a tile hanging off a bend. Longitudinal subdivisions cap at 12 per passage bay with at most 18 across it; an unclipped box fits at most 24 in either direction. Chamber sectors use radial divisions instead of leaking beyond a clipped corner. These are pitch targets, not count guarantees. A continuous low service band can run below a changing sequence of clerestories; placing the same pipe inputs on a different profile requires no new geometry code.
 
 The [Gallery matrix](../../../tests/unit/assets/levels-shell.test.ts) exercises 48 entries at each of three detail levels, including 9 complete graphs, with strict decreasing triangle counts and full range partitions. [Independent geometry probes](../../../tests/unit/assets/levels-fabric.test.ts) inspect actual contact coordinates for a held-out curved, tapering flight with one glazed wall, one eroded wall and a rock chamber. They check both historical settings schemas, confirm that changing erosion but not pigment changes the physical witness, and verify bounded floor displacement independently of normal smoothing.
+
+## Inspection, not construction
+
+[Inspection](inspection.ts) evaluates the Gallery stage **after** cutting the
+projection. Its eye follows the entrance or signed sweep in model metres; a
+closed door is viewed from the approach. An intact room can show daylight
+through actual glazing. The ungrounded section view avoids a second plane over
+the shallow deck. Only surviving lit diffuser index ranges can supply the two
+live preview lights. Near mineral surfaces can add a procedural grain; no
+changes flow back to the shape, collision, semantic slots or saved recipe.
+See [native review](../README.md#native-models-review).

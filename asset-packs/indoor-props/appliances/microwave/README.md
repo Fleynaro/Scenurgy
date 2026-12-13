@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 515.5 × 305.0 × 417.0 mm. Pick families: `case
 | 0   |      1084 |        52584 |     6 |            29 |
 | 1   |       332 |        14088 |     5 |            17 |
 | 2   |       160 |         6336 |     5 |             8 |
+
+## Native Models review
+
+![Microwave oven · Countertop · native Babylon HD](context.jpg)
+
+**Microwave oven · Countertop** · 1,084 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

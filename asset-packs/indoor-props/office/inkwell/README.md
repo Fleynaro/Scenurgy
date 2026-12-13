@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 114.1 × 112.0 × 114.1 mm. Pick families: `base
 | 0   |      4924 |        94968 |     4 |            13 |
 | 1   |      1316 |        27144 |     4 |            13 |
 | 2   |       252 |         6744 |     4 |             7 |
+
+## Native Models review
+
+![Inkwell · Writing room · native Babylon HD](context.jpg)
+
+**Inkwell · Writing room** · 4,924 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

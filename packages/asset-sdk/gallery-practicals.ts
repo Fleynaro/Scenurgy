@@ -18,6 +18,8 @@ function centre(draw: GalleryMesh, start: number, count: number): Vec3 {
     !Number.isSafeInteger(count) ||
     start < 0 ||
     count < 3 ||
+    start % 3 !== 0 ||
+    count % 3 !== 0 ||
     start + count > indices.length
   )
     throw RangeError("Invalid emitter range");
@@ -52,13 +54,27 @@ export function galleryPracticals(
 ): readonly Practical[] {
   if (!Number.isFinite(reach) || reach <= 0 || reach > 1000)
     throw RangeError("Invalid preview light throw");
+  // The type controls trusted callers. Guard the runtime boundary as
+  // well, before accepting any work proportional to an input array.
+  if (targets && (!Array.isArray(targets) || targets.length < 1 || targets.length > 2))
+    throw RangeError("Expected one or two survey targets");
+  for (const target of targets ?? [])
+    if (
+      !Array.isArray(target) ||
+      target.length !== 3 ||
+      axes.some((axis) => !Number.isFinite(target[axis]))
+    )
+      throw RangeError("Invalid survey target");
   const best: { light: Practical; distance: number }[] = [];
   for (const draw of model.meshes) {
     const emission = draw.emission ?? 0;
-    if (draw.material !== material || !(emission > 0) || draw.skin || draw.background) continue;
+    if (draw.material !== material || draw.skin || draw.background) continue;
+    if (!Number.isFinite(emission) || emission < 0) throw RangeError("Invalid fixture emission");
+    if (emission === 0) continue;
     const channel = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
     const [r, g, b] = draw.color;
     const color = (channel(r) << 16) | (channel(g) << 8) | channel(b);
+    if (![r, g, b].every(Number.isFinite)) throw RangeError("Invalid emitting finish");
     if (!color) continue;
     // Inverse-square falloff: doubling all dimensions should not cost
     // four stops of brightness. Cap both the response and the SDK envelope.

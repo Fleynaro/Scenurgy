@@ -62,3 +62,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 288       | 448      | 12480        | 20             | 5     | 360                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "chaise"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fchaise`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Chaise longue · Recamier · native Babylon HD](context.jpg)
+
+**Chaise longue · Recamier** · 3,920 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

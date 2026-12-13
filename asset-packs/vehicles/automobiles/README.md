@@ -83,3 +83,11 @@ The showroom contains the actual Babylon canvas for each near preset in display 
 A short coupe with maximum wheel size exposed a reversed rear-quarter triangle at seed 79, zero-based row 5 in the odd recombination test, at far detail. The bumper return now starts after the 5 mm vertical arch runout. The regression stays in the seeded matrix. Independent rays into the SUV fixture distinguish near-side doors, side glass, roof glass and tyres at all three levels, without consulting the collider proxies. This tests the rendered part bindings. In-world recognition and gameplay decisions still belong to the host.
 
 The [preset thumbnails](thumbnails.jpg) are cropped from the same renders in four columns and seven rows. Resize each 831 × 581 frame to a width of 272 pixels, then take a centred 272 × 164 crop with a six-pixel downward offset. Keep the row-major order aligned with the preset list. Only expanding the chooser requests the bundled image, and selecting a tile applies its full assignment through the usual draft controls.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Modern car · Carmine S · Sports sedan**
+
+![Modern car, Carmine S · Sports sedan, rendered in the asset inspector](../previews/hd/modern-car.jpg)

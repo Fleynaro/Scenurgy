@@ -33,3 +33,11 @@ The catalogue is a starting set, not an exhaustive breed registry.
 ![Shepherd dog: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fdog`): 21,760 display triangles. This is reference imagery, not a mobile measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Dog · German Shepherd**
+
+![Dog, German Shepherd, rendered in the asset inspector](../previews/hd/dog.jpg)

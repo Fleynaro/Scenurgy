@@ -460,8 +460,9 @@
     {
       "pack": "indoor-props",
       "model": "pendant-light",
-      "file": "pendant-light.jpg",
-      "quality": "hd"
+      "file": "pendant-1.jpg",
+      "quality": "hd",
+      "camera": [0.6, -0.57, 1.35, 0, 0.38, 0, 0.58]
     },
     {
       "pack": "indoor-props",

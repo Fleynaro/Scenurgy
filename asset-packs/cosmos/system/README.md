@@ -71,3 +71,11 @@ Solar radii are rounded [JPL mean radii](https://ssd.jpl.nasa.gov/planets/phys_p
 Layout limit: 32768 UTF-8 bytes, depth 8, 4096 nodes and 256 fields per object. The composer validates all deferred dependencies before building any. It then builds sequentially on the calling worker and checks aggregate limits before allocating transformed buffers: 350000 triangles, 64 MiB typed streams including colours, 4096 draws and 262144 surface ranges. A failed child rejects the result, without partial publication. The budget is for output, not peak worker memory. A local view is not a streaming simulation.
 
 Meshes, material parameters, per-face ranges and vertex colours come from the installed children. Mesh parts, range owners and material slots carry the stable body prefix. This does not create colliders, damage behavior, light transport between bodies, or gameplay visibility evidence. The automated suite checks CPU geometry, identities, tiers, astronomical rebasing, custom provider injection, malformed input and actual installed recipes. It does not establish visual approval or mobile performance.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Space system · Solar System**
+
+![Space system, Solar System, rendered in the asset inspector](../previews/hd/space-system.jpg)

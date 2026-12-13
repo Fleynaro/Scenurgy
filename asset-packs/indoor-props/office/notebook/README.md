@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 170.2 × 32.3 × 242.0 mm. Pick families: `book`
 | 0   |     11080 |       212208 |     5 |            28 |
 | 1   |      1912 |        38736 |     5 |            17 |
 | 2   |        48 |         2592 |     3 |             4 |
+
+## Native Models review
+
+![Bound notebook · Travel notebook · native Babylon HD](context.jpg)
+
+**Bound notebook · Travel notebook** · 11,080 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

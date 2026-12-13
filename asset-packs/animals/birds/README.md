@@ -19,3 +19,11 @@ kinematic presentation model; no fluid or per-feather contact simulation.
 ![Bird: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fbird`): 16,156 display triangles. This is reference imagery, not a mobile measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Bird · Bald eagle**
+
+![Bird, Bald eagle, rendered in the asset inspector](../previews/hd/bird.jpg)

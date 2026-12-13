@@ -91,3 +91,11 @@ frontier, with a distinctly named but still unowned candidate.
 An isolated CPU facet probe verifies stable opaque rear-plate attribution
 on both opposing held-out poses after cold recovery. It does not prove
 whole-scene visibility, runtime mounting, light or any World publication.
+
+## Native Models review
+
+![Wall sconce · Twin wall lamps · native Babylon HD](context.jpg)
+
+**Wall sconce · Twin wall lamps** · 3,800 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

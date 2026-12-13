@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 553.0 × 59.0 × 41.5 mm. Pick families: `beam`,
 | 0   |      2376 |        59328 |     5 |            21 |
 | 1   |       660 |        17064 |     4 |            12 |
 | 2   |       204 |         7560 |     3 |             9 |
+
+## Native Models review
+
+![Spirit level · Masonry level · native Babylon HD](context.jpg)
+
+**Spirit level · Masonry level** · 2,376 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

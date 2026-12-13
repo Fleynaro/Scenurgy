@@ -70,6 +70,11 @@ describe("Bounded live practicals, independent of presentation geometry", () => 
   });
   it("does not silently turn bad optical data into a light at the origin", () => {
     expect(() => galleryPracticals({ meshes: [emitter] }, "fixture", NaN)).toThrow();
+    expect(() => galleryPracticals({ meshes: [emitter] }, "fixture", 1, [[NaN, 0, 0]])).toThrow();
+    for (const emission of [NaN, Infinity, -1])
+      expect(() =>
+        galleryPracticals({ meshes: [{ ...emitter, emission }] }, "fixture", 1),
+      ).toThrow();
     expect(() =>
       galleryPracticals(
         { meshes: [{ ...emitter, indices: new Uint16Array([1, 2, 600]) }] },
@@ -94,6 +99,36 @@ describe("Bounded live practicals, independent of presentation geometry", () => 
         [[0, 0, 0]],
       ),
     ).toThrow();
+  });
+  it("keeps inspection detail off native geometry, distal stock and metallic hardware", async () => {
+    const { articles } = await import("@scenurgy/indoor-props-pack/technical");
+    for (const [id, material, kind] of [
+      ["hammer", "wood", "grain"],
+      ["radio", "fabric", "weave"],
+    ] as const) {
+      const provider = articles.find((p) => p.id === id);
+      if (!provider) throw Error("Missing " + id);
+      const near = await show(lamps, id, { lod: 0 });
+      const far = await show(lamps, id, { lod: 2 });
+      expect(near.meshes.find((m) => m.material === material)?.detail?.kind).toBe(kind);
+      expect(
+        near.meshes.filter((m) => m.material === "steel").every((m) => m.detail === undefined),
+      ).toBe(true);
+      expect(far.meshes.every((m) => m.detail === undefined)).toBe(true);
+      expect(provider.buildNative({}, 0).meshes.every((m) => m.detail === undefined)).toBe(true);
+    }
+  });
+  it("does not put a tabletop under wall and ceiling lights, regardless of power", async () => {
+    for (const brightness of [0, 1]) {
+      const pendant = await show(lamps, "pendant-light", { brightness }),
+        sconce = await show(lamps, "wall-sconce", { brightness }),
+        floor = await show(lamps, "desk-lamp", { brightness });
+      expect(pendant.stage?.floor).toBe("none");
+      expect(pendant.stage?.elevation).toBeLessThan(0);
+      expect(sconce.stage?.floor).toBe("none");
+      expect(floor.stage?.floor).toBe("matte");
+      expect(floor.stage?.elevation).toBeUndefined();
+    }
   });
   it("tracks actual fixture switches and inverse-square scaling, never a decorative appliance display", async () => {
     const cards = lamps.filter((c) => c.fields.some((f) => f.key === "brightness"));
@@ -127,7 +162,14 @@ describe("Levels shell context", () => {
     expect(down[4]).toBeLessThan(down[1]);
     expect(gate[0]).toBeLessThan(gate[3]);
     expect(cut.stage?.camera).toBeUndefined();
+    expect(cut.stage?.floor).toBe("none");
     expect(cut.stage?.lights).toEqual([]);
+  });
+  it("selects mineral microstructure from emitted material and leaves the distant projection alone", async () => {
+    const close = await show(levels, "corridor", { lod: 0, cut: 1 }, 5),
+      far = await show(levels, "corridor", { lod: 2, cut: 1 }, 5);
+    expect(close.meshes.some((m) => m.detail?.kind === "grain")).toBe(true);
+    expect(far.meshes.every((m) => m.detail === undefined)).toBe(true);
   });
   it("derives spill after cutting and retains no phantom illumination in unpowered stock", async () => {
     const lit = await show(levels, "corridor", { cut: 1 }),

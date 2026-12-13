@@ -61,3 +61,11 @@ Default rig-free recipe: 35 hierarchy records, 1 support(s), 2 reference port(s)
 | Near |      3200 |       147984 |     4 |
 | Mid  |      1728 |        80016 |     4 |
 | Far  |       432 |        20832 |     4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Water stand · Garden brass**
+
+![Water stand, Garden brass, rendered in the asset inspector](../previews/hd/water-stand.jpg)

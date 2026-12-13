@@ -62,3 +62,11 @@ Default rig-free recipe: 64 hierarchy records, 1 support(s), 1 reference port(s)
 | Near |      2688 |       115584 |     6 |
 | Mid  |      1792 |        77952 |     6 |
 | Far  |       176 |         7920 |     4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Service cabinet · Verge cabinet**
+
+![Service cabinet, Verge cabinet, rendered in the asset inspector](../previews/hd/service-cabinet.jpg)

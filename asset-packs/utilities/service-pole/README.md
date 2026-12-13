@@ -62,3 +62,11 @@ Default rig-free recipe: 71 hierarchy records, 1 support(s), 1 reference port(s)
 | Near |      3360 |       143760 |     5 |
 | Mid  |      2048 |        88656 |     5 |
 | Far  |       576 |        25296 |     4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Utility pole · Timber line**
+
+![Utility pole, Timber line, rendered in the asset inspector](../previews/hd/service-pole.jpg)

@@ -45,3 +45,11 @@ for reproduction and [geometry tests](../../../../tests/unit/assets/cosmos-deep-
 In the inspector compare Golden bar, Collision ring and Oblique lens at fixed
 exposure; rotate the primary preset to distinguish three-dimensional thickness
 from an image on a card.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Galaxy · Blue grand design**
+
+![Galaxy, Blue grand design, rendered in the asset inspector](../../previews/hd/galaxy.jpg)

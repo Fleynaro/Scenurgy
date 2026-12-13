@@ -82,3 +82,45 @@ export function field(seed: number, frequency: number) {
       ridge(e(v)) * 0.0625) /
     1.9375;
 }
+
+/**
+ * @param seed - Same field address as the parent climate or erosion layer.
+ * @param frequency - Parent cells per unit radius.
+ * @param ceiling - Highest band resolved by the relevant equirectangular chart.
+ * @returns Four *signed* resolved bands, excluding broad continental colour.
+ *
+ * A 2048-column atlas has ~326 texels per reference radius at its equator.
+ * Stop at 160 cells/radius (80 for weather). Use the existing 2.03 scale
+ * sequence and 1013 seed stride, so the mineral streaks follow the actual
+ * landscape. Neither view, orientation nor screen position is an input.
+ */
+export function resolvedBands(seed: number, frequency: number, ceiling: 80 | 160) {
+  if (!Number.isFinite(frequency) || frequency <= 0) throw new RangeError("Invalid geology scale");
+  let f = Math.min(frequency, ceiling / (2.03 * 2.03)),
+    address = seed;
+  while (f * 2.03 * 2.03 * 2.03 <= ceiling) {
+    address += 1013;
+    f *= 2.03;
+  }
+  const low = slab(address, f);
+  const mid = slab(address + 1013, f * 2.03);
+  const high = slab(address + 2026, Math.min(ceiling, f * 2.03 * 2.03));
+  // One final octave at the chart limit. Its coefficient tapers to
+  // zero when the penultimate frequency already consumes that bandwidth.
+  const finest = slab(address + 3039, ceiling);
+  const gain = Math.min(0.27, Math.max(0, 0.58 * (1 - (f * 2.03 * 2.03) / ceiling)));
+  // Warp only the finest octaves by the coarser mineral field. Rotating
+  // their lattice would break the shared erosion sequence; this sub-cell
+  // drift keeps it continuous but removes grid-shaped crystalline lines.
+  // The private sample position never escapes this synchronous closure.
+  const warped: [number, number, number] = [0, 0, 0];
+  return (d: V) => {
+    const basin = low(d),
+      fold = mid(d);
+    warped[0] = d[0] + (0.83 * basin - 0.27 * fold) / ceiling;
+    warped[1] = d[1] + (0.41 * basin + 0.63 * fold) / ceiling;
+    warped[2] = d[2] + (0.51 * fold - 0.68 * basin) / ceiling;
+    const band = basin * 0.31 + fold * 0.34 + high(warped) * 0.35;
+    return gain > 0 ? (1 - gain) * band + gain * finest(warped) : band;
+  };
+}

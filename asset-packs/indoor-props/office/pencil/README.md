@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 199.0 × 9.1 × 9.1 mm. Pick families: `stock`, 
 | 0   |       636 |        21096 |     5 |             9 |
 | 1   |       316 |        10536 |     5 |             9 |
 | 2   |       140 |         4680 |     5 |             5 |
+
+## Native Models review
+
+![Drawing pencil · Graphite · native Babylon HD](context.jpg)
+
+**Drawing pencil · Graphite** · 636 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -90,3 +90,11 @@ These external photographs informed proportions and equipment placement. The ren
 The gallery submits a flat assignment through the same provider entry as the registry. A vintage crew cab over a dropside and a low electric cab towing two different bodies reuse the wheel envelope, attachment solve, surface grouping and part addressing. A mounted mixer has no spare saddle space. The free choice of coupling then resolves to a drawbar. A third trailer or a fractional axle count fails schema admission. Installing the additional trucks catalog makes the provider discoverable to callers that pin it. An existing car-only catalog keeps its digest. An unrelated provider can be registered independently without editing the frame solver.
 
 This verification covers the asset and gallery boundary. The generator does not infer a transport network, a driver or a navigation task from a request for cargo. The manual camera review and independent geometric probes cover the listed assignments. They cannot prove all possible intersections absent over the full continuous envelope.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Modular truck · Copperline · Highway 6×4**
+
+![Modular truck, Copperline · Highway 6×4, rendered in the asset inspector](../previews/hd/modular-truck.jpg)

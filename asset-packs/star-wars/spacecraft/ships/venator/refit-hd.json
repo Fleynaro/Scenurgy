@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-keel-hd.jpg",
+      "camera": [-905, -740, 590, 0, 0, 42, 0.566],
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "includeInteriors": false
+      }
+    }
+  ]
+}

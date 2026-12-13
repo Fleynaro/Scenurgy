@@ -46,3 +46,11 @@ The first preset resolves 9 surface parts under `object`, including `roller`, `b
 |   0 |              2192 |        51744 |            9 |
 |   1 |               768 |        21504 |            9 |
 |   2 |               192 |         5760 |            5 |
+
+## Native Models review
+
+![Rolling pin · Honey beech · native Babylon HD](context.jpg)
+
+**Rolling pin · Honey beech** · 2,192 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 470.3 × 411.0 × 196.0 mm. Pick families: `fram
 | 0   |       864 |        32832 |     4 |            12 |
 | 1   |       368 |        13152 |     4 |            12 |
 | 2   |       160 |         6336 |     4 |             8 |
+
+## Native Models review
+
+![Sewing machine · Domestic machine · native Babylon HD](context.jpg)
+
+**Sewing machine · Domestic machine** · 864 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

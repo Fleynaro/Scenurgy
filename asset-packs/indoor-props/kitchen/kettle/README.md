@@ -96,3 +96,11 @@ to the actual worktop. It repeats each dependency from the authenticated
 before-publication state when it reopens a saved kettle. A detached
 preparation still cannot publish. Neither edition simulates electricity,
 heating, structural loading or electrical connection dynamics.
+
+## Native Models review
+
+![Kettle · Lagoon enamel · native Babylon HD](context.jpg)
+
+**Kettle · Lagoon enamel** · 4,888 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

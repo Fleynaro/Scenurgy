@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 20.3 × 6.7 × 10.4 mm. Pick families: `package`
 | 0   |      1532 |        88104 |     3 |            37 |
 | 1   |       424 |        22320 |     3 |            34 |
 | 2   |       108 |         5832 |     2 |             9 |
+
+## Native Models review
+
+![Integrated circuit · Logic package · native Babylon HD](context.jpg)
+
+**Integrated circuit · Logic package** · 1,532 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

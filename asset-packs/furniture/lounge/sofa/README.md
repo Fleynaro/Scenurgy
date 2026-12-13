@@ -95,3 +95,11 @@ This checks static rest furniture, not animation or sitting simulation.
 
 Reproduce locally with
 `npx vitest run tests/integration/generation/site-native-lounge.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
+
+## Native Models review
+
+![Rolled-arm sofa · Club · native Babylon HD](context.jpg)
+
+**Rolled-arm sofa · Club** · 4,656 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

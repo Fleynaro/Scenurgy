@@ -73,3 +73,11 @@ floor, and **Continue** checks the original entered policy again. This is
 static availability for an exact imported edition, not a live power-grid or
 temperature simulation. Standard, old fitted houses, and the gallery builder
 keep their existing behavior.
+
+## Native Models review
+
+![Refrigerator · French door · native Babylon HD](context.jpg)
+
+**Refrigerator · French door** · 2,224 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

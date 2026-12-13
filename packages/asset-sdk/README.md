@@ -16,6 +16,8 @@ Use [`stagedGallery`](gallery-stage.ts) at the **Gallery entry point** to sugges
 
 Context is not model content: no stage geometry in construction meshes, colliders, budgets, selection, saved recipes or semantic tags. Preview lights stay live, not painted into albedo, vertex colours or surface maps. The viewer budgets quality independently of the generated LOD; a sharper display setting does not reconstruct missing geometry or invent detail in a low-resolution source. See [wrapper tests](../../tests/unit/gallery-staging.test.ts) and [real pack cases](../../tests/integration/assets/gallery-outdoor-contexts.test.ts).
 
+[`galleryPracticals`](gallery-practicals.ts) can add bounded **live** fixture lights to the stage. Call it once inside a trusted worker projection after clipping, with an exact emitting material and a throw in metres. With no target it groups the first matching static draw as a single lamp. One or two XYZ survey targets instead select the nearest distinct indexed emitting ranges, so a clipped or unpowered diffuser cannot leave a ghost light. This is a presentation approximation, not a photometric simulation. See [real fixture and shell tests](../../tests/integration/assets/gallery-contexts.test.ts).
+
 ## Lifecycle
 
 1. The coordinator supplies an immutable `ProviderInput` with independently resolved context, selected parameter values, exact dependency fingerprint, World seed and a separate writer/job fence. Missing context stays incomplete. A provider calls only local helpers and returns declarative dependencies when it needs another operation.

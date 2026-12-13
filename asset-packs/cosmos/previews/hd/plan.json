@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "cosmos",
+      "model": "planet",
+      "preset": 0,
+      "file": "planet.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "closeMaps": true
+      }
+    },
+    {
+      "pack": "cosmos",
+      "model": "small-body",
+      "preset": 0,
+      "file": "small-body.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "closeMaps": true
+      }
+    },
+    {
+      "pack": "cosmos",
+      "model": "star",
+      "preset": 0,
+      "file": "star.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "cosmos",
+      "model": "star-sky",
+      "preset": 0,
+      "file": "star-sky.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "cosmos",
+      "model": "galaxy",
+      "preset": 0,
+      "file": "galaxy.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "cosmos",
+      "model": "nebula",
+      "preset": 0,
+      "file": "nebula.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "cosmos",
+      "model": "space-system",
+      "preset": 0,
+      "file": "space-system.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

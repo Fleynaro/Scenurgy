@@ -45,3 +45,11 @@ and [geometry tests](../../../../tests/unit/assets/cosmos-deep-sky.test.ts).
 Inspect Veil of ejecta and Twin fans from oblique views. The approximation has
 no simulated expansion, volumetric ray marching, physical scattering solver or
 observer-specific recognition.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Nebula · Ionization front**
+
+![Nebula, Ionization front, rendered in the asset inspector](../../previews/hd/nebula.jpg)

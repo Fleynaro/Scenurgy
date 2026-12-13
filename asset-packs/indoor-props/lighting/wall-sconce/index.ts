@@ -8,6 +8,7 @@ export default article({
   description:
     "Decorative wall fixture with backplate, articulated radial branches, etched diffusers and metal bezels.",
   category: "Lighting",
+  mount: "wall",
   axes: {
     plateWidth: [63, 319, 129, 1, "mm", "Backplate width."],
     plateHeight: [124, 517, 256, 1, "mm", "Backplate height."],

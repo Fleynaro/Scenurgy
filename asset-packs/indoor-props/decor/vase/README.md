@@ -48,3 +48,11 @@ The first preset resolves 16 surface parts under `object`, including `body`, `li
 |   0 |              7900 |       153144 |           16 |
 |   1 |              2408 |        50160 |           16 |
 |   2 |               416 |         8448 |            3 |
+
+## Native Models review
+
+![Vase · Celadon relief · native Babylon HD](context.jpg)
+
+**Vase · Celadon relief** · 7,900 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

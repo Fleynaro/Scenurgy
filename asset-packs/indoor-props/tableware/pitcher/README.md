@@ -47,3 +47,11 @@ The first preset resolves 7 surface parts under `object`, including `body`, `nec
 |   0 |              4376 |        87360 |            7 |
 |   1 |              1552 |        32640 |            7 |
 |   2 |               328 |         8064 |            4 |
+
+## Native Models review
+
+![Pitcher · Terracotta jug · native Babylon HD](context.jpg)
+
+**Pitcher · Terracotta jug** · 4,376 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

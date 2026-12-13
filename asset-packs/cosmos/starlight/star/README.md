@@ -72,3 +72,11 @@ Laplacian of display luminance (within 0.28 image widths of centre) changed from
 high-frequency contrast, not physical accuracy. No screen sharpening was used.
 The extra colour bake trades worker time and some near-tier bytes for detail;
 far is intended for distant stars, not a close-up rendered at full viewport size.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Star · Sun**
+
+![Star, Sun, rendered in the asset inspector](../../previews/hd/star.jpg)

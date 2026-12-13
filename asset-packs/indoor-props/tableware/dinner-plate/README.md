@@ -47,3 +47,11 @@ The first preset resolves 29 surface parts under `object`, including `foot`, `di
 |   0 |              4992 |       116544 |           29 |
 |   1 |              2016 |        53232 |           29 |
 |   2 |               336 |         7680 |            5 |
+
+## Native Models review
+
+![Dinner plate · Bistro service · native Babylon HD](context.jpg)
+
+**Dinner plate · Bistro service** · 4,992 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

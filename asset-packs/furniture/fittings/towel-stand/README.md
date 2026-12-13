@@ -57,3 +57,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 180       | 234      | 6696         | 12             | 3     | 324                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "towel-stand"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Ftowel-stand`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Floor towel stand · Bath · native Babylon HD](context.jpg)
+
+**Floor towel stand · Bath** · 1,296 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

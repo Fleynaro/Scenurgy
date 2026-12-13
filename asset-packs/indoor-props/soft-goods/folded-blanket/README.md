@@ -47,3 +47,11 @@ The first preset resolves 13 surface parts under `object`, including `fold.0`, `
 |   0 |              1344 |        56448 |           13 |
 |   1 |               672 |        28224 |           13 |
 |   2 |               416 |        17472 |           13 |
+
+## Native Models review
+
+![Folded blanket · Cedar quilt · native Babylon HD](context.jpg)
+
+**Folded blanket · Cedar quilt** · 1,344 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

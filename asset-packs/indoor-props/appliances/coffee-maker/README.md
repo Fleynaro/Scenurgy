@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 316.0 × 422.0 × 400.2 mm. Pick families: `fram
 | 0   |      1032 |        42480 |     7 |            26 |
 | 1   |       508 |        20904 |     7 |            25 |
 | 2   |       212 |         8568 |     5 |            11 |
+
+## Native Models review
+
+![Coffee maker · Home espresso · native Babylon HD](context.jpg)
+
+**Coffee maker · Home espresso** · 1,032 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

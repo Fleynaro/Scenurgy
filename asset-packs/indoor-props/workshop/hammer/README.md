@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 355.0 × 52.0 × 121.0 mm. Pick families: `shaft
 | 0   |       724 |        22776 |     5 |            11 |
 | 1   |       388 |        12696 |     5 |            11 |
 | 2   |       140 |         4680 |     4 |             5 |
+
+## Native Models review
+
+![Workshop hammer · Joinery mallet · native Babylon HD](context.jpg)
+
+**Workshop hammer · Joinery mallet** · 724 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

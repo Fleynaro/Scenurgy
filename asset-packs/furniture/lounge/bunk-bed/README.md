@@ -61,3 +61,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 392       | 714      | 19488        | 31             | 5     | 504                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "bunk-bed"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fbunk-bed`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Bunk bed · Cabin · native Babylon HD](context.jpg)
+
+**Bunk bed · Cabin** · 9,072 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

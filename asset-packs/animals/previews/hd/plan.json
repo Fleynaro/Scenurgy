@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "animals",
+      "model": "ruminant",
+      "preset": 0,
+      "file": "ruminant.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "felid",
+      "preset": 0,
+      "file": "felid.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "crocodilian",
+      "preset": 0,
+      "file": "crocodilian.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "snake",
+      "preset": 0,
+      "file": "snake.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "bird",
+      "preset": 0,
+      "file": "bird.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "horse",
+      "preset": 0,
+      "file": "horse.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "animals",
+      "model": "dog",
+      "preset": 0,
+      "file": "dog.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

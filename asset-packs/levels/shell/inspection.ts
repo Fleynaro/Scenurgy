@@ -69,9 +69,26 @@ export function inspectShell(model: GalleryModel, module: Cell | Run, cut: numbe
   ]);
   const stage: GalleryStage = {
     profile: "interior",
+    // Keep survey views ungrounded: a second depth receiver can cover
+    // shallow slabs at the long camera distance used by a multi-room plan.
+    ...(cut < 1 ? ({ floor: "none", intensity: 1.26 } as const) : {}),
+    ...(!room && module.door !== "none" && !module.open && cut === 1
+      ? ({ floor: "matte" } as const)
+      : {}),
     ...(cut >= 1 ? { camera: [...eye, ...target, 1.08] as const } : {}),
     sky: cut >= 1 && model.meshes.some((mesh) => mesh.material === "levels:glass") ? "day" : "none",
     lights,
   };
-  return { ...model, stage };
+  // The same rock kit occurs in rooms and swept tunnels. Add microscopic
+  // grain only where the actual surface declares mineral stock; do not
+  // infer stone from the name of a preset or texture every wall in a layout.
+  const meshes =
+    model.facts?.LOD === 0
+      ? model.meshes.map((draw) => {
+          if (draw.material === "levels:basalt" || draw.material === "levels:calcite")
+            return { ...draw, detail: { kind: "grain", strength: 0.74 } as const };
+          return draw;
+        })
+      : model.meshes;
+  return { ...model, meshes, stage };
 }

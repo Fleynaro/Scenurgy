@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "cosmos",
+      "model": "planet",
+      "preset": 0,
+      "file": "planet-surface-false.png",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "closeMaps": false,
+        "clouds": 0
+      },
+      "camera": [
+        1.29,
+        0.858,
+        1.84,
+        0,
+        0,
+        0,
+        0.58
+      ]
+    },
+    {
+      "pack": "cosmos",
+      "model": "planet",
+      "preset": 0,
+      "file": "planet-surface-true.png",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "closeMaps": true,
+        "clouds": 0
+      },
+      "camera": [
+        1.29,
+        0.858,
+        1.84,
+        0,
+        0,
+        0,
+        0.58
+      ]
+    }
+  ]
+}

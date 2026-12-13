@@ -31,3 +31,19 @@ Each item folder records defaults, parts, geometry budgets, actual generated ima
 [Decor](decor/README.md) · [Soft goods](soft-goods/README.md)
 
 [Office objects](office/README.md)
+
+## Native Models review
+
+Tableware, workshop stock and soft goods share the same matte studio. Flat objects are viewed more steeply than tall ones. Wall and ceiling fittings omit the horizontal receiver. Look up into the pendant to see its lenses. A powered fixture contributes one live preview light at the centre of the indexed emitting surfaces, with intensity scaled by the square of its uniform scale. Decorative LEDs and appliance displays do not light the set. Switch brightness to zero to check the unlit finish.
+
+![Kettle · Lagoon enamel in the shared studio](kitchen/kettle/context.jpg)
+
+[100 capture recipes](context-review.json) · 100 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 11,080 triangles. The maximum observed scene draw count was 9. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+
+From the repository root, pass a **new** output directory:
+
+```sh
+node tools/provider-fixtures/asset-review.mjs review-indoor-props asset-packs/indoor-props/context-review.json
+```
+
+Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.

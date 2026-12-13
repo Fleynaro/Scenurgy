@@ -41,7 +41,14 @@ tables report **actual** default buffer costs, excluding the inspection metadata
 Run `npx vitest run tests/integration/assets/indoor-tools.test.ts` from the repository
 root. It checks the three SDK levels, default and alternate geometry, held-out
 combinations, fixed contact, actual triangle ownership and parameter admission.
-The JPEGs are CPU studio views of the default near buffers, rendered at 1280 × 1024
+The older `preview.jpg` files are CPU studio views of the default near buffers, rendered at 1280 × 1024
 then reduced to 640 × 512. Lighting, shadows and tint are illustrative, not a Babylon
 or mobile performance claim. The same inspection also checks front, rear, top and
 distant silhouette. The gallery supports arbitrary viewing angles and independent edits.
+
+The [shared native review](../README.md#native-models-review) is separate. The
+`context.jpg` in each article folder comes from Models in Babylon. The registered
+[Gallery projection](builder.ts) adds procedural grain to wood and a weave to woven
+fabric for near inspection only. Neither the raw construction nor its memory-sharing
+geometry changes. A fixture's `brightness` remains a material control. In the
+inspection context only, a nonzero emitter also supplies one live point light.

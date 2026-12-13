@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 952       | 1386     | 38976        | 67             | 3     | 1180                 |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "rolltop"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Frolltop`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Roll-top secretary · Clerk · native Babylon HD](context.jpg)
+
+**Roll-top secretary · Clerk** · 8,304 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 300       | 432      | 12168        | 21             | 3     | 348                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "linen-chest"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Flinen-chest`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Linen chest · Hope chest · native Babylon HD](context.jpg)
+
+**Linen chest · Hope chest** · 4,224 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

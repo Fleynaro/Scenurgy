@@ -6,21 +6,21 @@
       "model": "wear-wardrobe-tee",
       "file": "wear-wardrobe-tee.jpg",
       "quality": "hd",
-      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+      "camera": [0.53, 1.38, 1.55, 0, 1.26, 0, 0.724]
     },
     {
       "pack": "wardrobe",
       "model": "wear-wardrobe-jacket",
       "file": "wear-wardrobe-jacket.jpg",
       "quality": "hd",
-      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+      "camera": [0.53, 1.38, 1.55, 0, 1.26, 0, 0.724]
     },
     {
       "pack": "wardrobe",
       "model": "wear-wardrobe-trousers",
       "file": "wear-wardrobe-trousers.jpg",
       "quality": "hd",
-      "camera": [0.53, 0.75, 1.62, 0, 0.59, 0, 0.74]
+      "camera": [0.52, 0.78, 1.65, 0, 0.55, 0, 0.78]
     },
     {
       "pack": "wardrobe",
@@ -34,7 +34,7 @@
       "model": "wear-wardrobe-glasses",
       "file": "wear-wardrobe-glasses.jpg",
       "quality": "hd",
-      "camera": [0.28, 1.635, 0.75, 0, 1.617, 0.005, 0.39]
+      "camera": [0.28, 1.68, 0.75, 0, 1.635, 0.005, 0.445]
     },
     {
       "pack": "wardrobe",
@@ -48,7 +48,7 @@
       "model": "wear-wardrobe-gaiters",
       "file": "wear-wardrobe-gaiters.jpg",
       "quality": "hd",
-      "camera": [0.36, 0.4, 0.98, 0, 0.155, 0.02, 0.405]
+      "camera": [0.41, 0.45, 1.05, 0, 0.31, 0.02, 0.642]
     }
   ]
 }

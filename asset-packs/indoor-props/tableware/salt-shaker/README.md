@@ -47,3 +47,11 @@ The first preset resolves 22 surface parts under `object`, including `body`, `fl
 |   0 |              1936 |        61536 |           22 |
 |   1 |              1056 |        36048 |           22 |
 |   2 |               304 |         9408 |           10 |
+
+## Native Models review
+
+![Salt shaker · Brass and porcelain · native Babylon HD](context.jpg)
+
+**Salt shaker · Brass and porcelain** · 1,936 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -53,3 +53,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fdock-fender`, cho
 The default has 27 prepared parts including groups, 6 required supports, 2 optional markers and 3 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of quay fender](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Quay fender · Ferry berth**
+
+![Quay fender, Ferry berth, rendered in the asset inspector](../previews/hd/dock-fender.jpg)

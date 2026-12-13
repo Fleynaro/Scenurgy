@@ -81,3 +81,19 @@ Run `npm run test:builder -- --provider human` and `npx vitest run human gallery
 Active character builds use ocular PBR and anatomical contours for reflections and occlusion,
 not modelled catchlights or painted eyelid shadows. Exact pre-motion save pins retain their
 historical visual stream; its baked cues are not used for new portraits.
+
+## Native Models review
+
+The character and the wardrobe projector share one matte studio. The rig stays intact: no separate dummy, pasted-on garment or frozen light is added to the body. These are stills, not evidence for the motion library.
+
+![Alien & fantasy species · Saurian in the shared studio](species/context.jpg)
+
+[5 capture recipes](context-review.json) · 5 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 46,068 triangles. The maximum observed scene draw count was 22. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+
+From the repository root, pass a **new** output directory:
+
+```sh
+node tools/provider-fixtures/asset-review.mjs review-characters asset-packs/characters/context-review.json
+```
+
+Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.

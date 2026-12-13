@@ -47,3 +47,11 @@ The first preset resolves 10 surface parts under `object`, including `grip`, `fe
 |   0 |              1344 |        40320 |           10 |
 |   1 |               576 |        19584 |           10 |
 |   2 |               224 |         8640 |            8 |
+
+## Native Models review
+
+![Fork · Walnut service · native Babylon HD](context.jpg)
+
+**Fork · Walnut service** · 1,344 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -48,3 +48,11 @@ The first preset resolves 72 surface parts under `object`, including `reeds.0.0`
 |   0 |              7720 |       191184 |           72 |
 |   1 |              2944 |        85632 |           72 |
 |   2 |              1364 |        47784 |           72 |
+
+## Native Models review
+
+![Broom · Hearth broom · native Babylon HD](context.jpg)
+
+**Broom · Hearth broom** · 7,720 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

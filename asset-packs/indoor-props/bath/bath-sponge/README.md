@@ -47,3 +47,11 @@ The first preset resolves 40 surface parts under `object`, including `liner`, `f
 |   0 |              5040 |       128448 |           40 |
 |   1 |              2016 |        60672 |           40 |
 |   2 |               104 |         3792 |            3 |
+
+## Native Models review
+
+![Bath sponge · Ochre sponge · native Babylon HD](context.jpg)
+
+**Bath sponge · Ochre sponge** · 5,040 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

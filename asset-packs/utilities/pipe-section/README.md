@@ -59,3 +59,11 @@ Default rig-free recipe: 27 hierarchy records, 2 support(s), 2 reference port(s)
 | Near |      2640 |       139104 |     4 |
 | Mid  |      1456 |        75552 |     4 |
 | Far  |       288 |        15264 |     4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Pipe section · Pier span**
+
+![Pipe section, Pier span, rendered in the asset inspector](../previews/hd/pipe-section.jpg)

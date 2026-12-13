@@ -4,6 +4,15 @@
 
 ## Current refit in Models
 
+![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
+
+**Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
+uses the exterior only. The 1536 × 864 Babylon frame contains 38,626 hull
+triangles in 73 batches plus one sky draw. The model has no surface-map
+uploads: the repeated plate pattern is procedural. The shared inspection
+sky and reflection probe use 21,844 and 32,760 bytes respectively. These
+counts describe this camera and preset, not a frame-rate estimate.
+
 The [refit hull](refit.ts) corrects the keel plating and red recognition
 strip, inset belly openings and the dorsal shutter assembly against the
 [new reference set](https://github.com/Fleynaro/WorldGen/tree/ec24fa26addc8b4c02138ca23afe01235c11b667/model_references/star_wars/Venator-class%20Star%20Destroyer).

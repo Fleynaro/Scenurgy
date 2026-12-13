@@ -61,3 +61,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 488       | 612      | 17616        | 32             | 4     | 536                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "high-chair"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fhigh-chair`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![High chair · Nursery · native Babylon HD](context.jpg)
+
+**High chair · Nursery** · 5,280 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

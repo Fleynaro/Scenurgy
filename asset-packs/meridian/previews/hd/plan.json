@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "meridian",
+      "model": "tidemark",
+      "preset": 0,
+      "file": "tidemark.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

@@ -49,3 +49,11 @@ The first preset resolves 101 surface parts under `object`, including `pile`, `l
 |   0 |              3192 |       140688 |          101 |
 |   1 |              2216 |        99696 |          101 |
 |   2 |               284 |        16392 |           28 |
+
+## Native Models review
+
+![Rug · Caravan rug · native Babylon HD](context.jpg)
+
+**Rug · Caravan rug** · 3,192 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -47,3 +47,11 @@ The first preset resolves 8 surface parts under `object`, including `underside`,
 |   0 |               360 |        14640 |            8 |
 |   1 |               200 |         8304 |            8 |
 |   2 |               120 |         5136 |            8 |
+
+## Native Models review
+
+![Dustpan · Slate dustpan · native Babylon HD](context.jpg)
+
+**Dustpan · Slate dustpan** · 360 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

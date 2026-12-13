@@ -82,3 +82,11 @@ Scope: static, kinematic assets. The rider, hands, feet, passenger and free carr
 ## What if the example names disappear?
 
 The goal here is a stationary, independently placeable vehicle with a rider interface. A step-through utility bike with a left passenger pod and a single-seat full-fairing track bike use the same wheel, bearing, contact, material and socket contracts. Branches select actual equipment, not roles or examples. Removing a headlamp removes its indexed lens. A cargo box cannot supply a passenger port. Substituting a pod on an already sealed recipe is rejected even after recalculating its digest. The installed worker can list another compatible provider via its own exact manifest and link; this concrete editor continues to request the explicit motorcycle edition. Choosing that provider for abstract traffic roles and publishing a World placement remain the coordinator's responsibility, outside these direct-provider checks.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Modular motorcycle · Apex · Supersport**
+
+![Modular motorcycle, Apex · Supersport, rendered in the asset inspector](../previews/hd/motorcycle.jpg)

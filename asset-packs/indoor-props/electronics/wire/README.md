@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 170.0 × 25.3 × 88.5 mm. Pick families: `lead`,
 | 0   |      3452 |        69960 |     3 |             7 |
 | 1   |      1236 |        26424 |     3 |             7 |
 | 2   |       300 |         6504 |     1 |             3 |
+
+## Native Models review
+
+![Insulated wire · Patch lead · native Babylon HD](context.jpg)
+
+**Insulated wire · Patch lead** · 3,452 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -46,3 +46,11 @@ The first preset resolves 12 surface parts under `object`, including `roll`, `he
 |   0 |              2840 |        82992 |           12 |
 |   1 |              1168 |        37152 |           12 |
 |   2 |               320 |        13440 |           10 |
+
+## Native Models review
+
+![Rolled towel · Spa bundle · native Babylon HD](context.jpg)
+
+**Rolled towel · Spa bundle** · 2,840 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

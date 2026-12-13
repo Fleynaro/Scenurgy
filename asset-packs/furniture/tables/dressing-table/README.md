@@ -61,3 +61,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 312       | 540      | 14832        | 24             | 3     | 348                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "dressing-table"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fdressing-table`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Dressing table · Vanity · native Babylon HD](context.jpg)
+
+**Dressing table · Vanity** · 6,672 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

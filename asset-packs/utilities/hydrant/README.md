@@ -59,3 +59,11 @@ Default rig-free recipe: 65 hierarchy records, 1 support(s), 4 reference port(s)
 | Near |      4640 |       218592 |     3 |
 | Mid  |      1440 |        61920 |     3 |
 | Far  |       472 |        20544 |     3 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Hydrant casting · Dock red**
+
+![Hydrant casting, Dock red, rendered in the asset inspector](../previews/hd/hydrant.jpg)

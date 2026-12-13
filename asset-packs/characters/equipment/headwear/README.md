@@ -11,3 +11,11 @@ Only the hat and the compressed hairstyle are tessellated. Resolve the selected 
 The original near/mid/far pattern recipes reduce radial and axial sampling, omit the far cap button and reserve fibre flow and fine weave for near. Cost is linear in generated hat and hair geometry. Ears and horns remain visible; this is not a boolean hole cutter, proof of clearance for arbitrary appendages, independent hair dynamics or new collision geometry.
 
 Run `npx vitest run tests/unit/character-equipment-headwear.test.ts --maxWorkers=1 --minWorkers=1` from the repository root. The [suite](../../../../tests/unit/character-equipment-headwear.test.ts) compares the cap, trim and compressed braid against the original dressed build on a large horned hybrid, and checks all cuts and LODs on a small bald figure. For visual review, inspect frontal and side views of the band, brim, temple, locks and exposed ears at each level. The [standalone gallery](../../README.md#visual-review) is a reference for the historical pattern, not proof of the new composed rendering.
+
+## Native Models review
+
+![Fitted headwear · Default · native Babylon HD](context-headwear.jpg)
+
+**Fitted headwear · Default** · 34,130 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

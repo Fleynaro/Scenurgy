@@ -45,3 +45,11 @@ Default envelope (X × Y × Z): 391.0 × 376.0 × 188.0 mm. Pick families: `foot
 | 0   |      1196 |        37128 |     4 |            13 |
 | 1   |       572 |        18408 |     4 |            13 |
 | 2   |       336 |        11232 |     4 |            12 |
+
+## Native Models review
+
+![Desk lamp · Architect lamp · native Babylon HD](context.jpg)
+
+**Desk lamp · Architect lamp** · 1,196 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

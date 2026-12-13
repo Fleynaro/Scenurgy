@@ -153,3 +153,31 @@ astronomical photographs.
 ![Earth-like planet: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=cosmos%2Fplanet`): 53,840 display triangles. This is reference imagery, not a mobile measurement.
+
+## Near inspection maps
+
+For a single planet or small body in the asset inspector, turn on **Close-up maps · 2K** at near LOD. The selector resamples the procedural field, not the previous image. The separate **HD** viewer setting changes the rendering budget without rebuilding the planet. Older drafts open with the source control off. The space-system composer and World recipes do not inherit this inspection override.
+
+A near surface goes from 1024 × 512 to 2048 × 1024. Near weather, when present, goes from 512 × 256 to 1024 × 512. Mid and far still use no charts. On solid worlds the near option resolves finer drainage, dry basins, mineral deposits, snow and shoals from the same erosion and weather fields, without changing the control-defined coast or mesh. The larger weather chart can still show soft cloud fronts. No satellite maps, image sharpening, painted light or shadow masks are involved.
+
+**Fixed-camera check** · 1280 × 720 Chromium / SwiftShader, HD on for both. The same Earth recipe uses seed 156 with cloud coverage set to zero so the coast and inland colours stay visible. Open the images at their original size.
+
+| Original source maps | Close-up maps |
+| --- | --- |
+| [![Default source, cloudless](../previews/hd/planet-surface-false.png)](../previews/hd/planet-surface-false.png) | [![Resampled source, cloudless](../previews/hd/planet-surface-true.png)](../previews/hd/planet-surface-true.png) |
+
+Use [close.json](../previews/hd/close.json) instead of the main plan in the [reproduction command](../previews/hd/README.md#repeat) for this pair.
+
+With the default clouds restored, the measured model payload changes from 3,850,416 to 11,714,736 B. RGBA8 plus mip levels changes from 3,495,256 to 13,981,016 B, a separate graphics estimate. The viewer still reports 53,840 triangles, four calls including the sky. Higher source quality costs additional synthesis time and memory: leave it disabled for distant work and constrained devices.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Planets and moons · Earth · Close-up maps**
+
+![Planets and moons, Earth · Close-up maps, rendered in the asset inspector](../previews/hd/planet.jpg)
+
+**Asteroids and comets · Rocky asteroid · Close-up maps**
+
+![Asteroids and comets, Rocky asteroid · Close-up maps, rendered in the asset inspector](../previews/hd/small-body.jpg)

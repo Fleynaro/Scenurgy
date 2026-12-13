@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 141.0 × 111.0 × 129.6 mm. Pick families: `body
 | 0   |      1808 |        51168 |     5 |            17 |
 | 1   |       612 |        17112 |     5 |            12 |
 | 2   |        92 |         3816 |     3 |             5 |
+
+## Native Models review
+
+![Camera · Photo body · native Babylon HD](context.jpg)
+
+**Camera · Photo body** · 1,808 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

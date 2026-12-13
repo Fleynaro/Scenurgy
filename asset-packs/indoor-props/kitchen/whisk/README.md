@@ -47,3 +47,11 @@ The first preset resolves 9 surface parts under `object`, including `handle`, `f
 |   0 |              3690 |        73428 |            9 |
 |   1 |              1366 |        29484 |            9 |
 |   2 |               434 |        10596 |            9 |
+
+## Native Models review
+
+![Balloon whisk · Beech balloon · native Babylon HD](context.jpg)
+
+**Balloon whisk · Beech balloon** · 3,690 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

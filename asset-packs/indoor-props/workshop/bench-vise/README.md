@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 224.6 × 153.0 × 182.3 mm. Pick families: `base
 | 0   |      1908 |        58776 |     3 |            17 |
 | 1   |       476 |        13320 |     3 |            11 |
 | 2   |       172 |         6984 |     3 |             9 |
+
+## Native Models review
+
+![Bench vise · Bench blue · native Babylon HD](context.jpg)
+
+**Bench vise · Bench blue** · 1,908 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

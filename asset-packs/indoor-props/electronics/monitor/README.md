@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 585.0 × 427.0 × 194.0 mm. Pick families: `stan
 | 0   |       656 |        31584 |     6 |            28 |
 | 1   |       200 |         7920 |     5 |            10 |
 | 2   |        60 |         3240 |     4 |             5 |
+
+## Native Models review
+
+![Monitor · Studio panel · native Babylon HD](context.jpg)
+
+**Monitor · Studio panel** · 656 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

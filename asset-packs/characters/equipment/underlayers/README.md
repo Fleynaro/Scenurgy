@@ -9,3 +9,15 @@ The fit uses the SDK's indexed region cuts and four-way skin in right-handed ass
 Each region retains its own `knit.<owner>` pick identity and an independently maskable fitted-shell tag. The runtime can suppress just the portions behind a more external opaque garment. Work and temporary edge sets are bounded by the selected triangle count; LOD0/1/2 reuse the actual body tessellation and weights without building a different level. No simulation, extra World collider or new locomotion support is introduced. The offset is nominal, not a guarantee against intersections in extreme animated poses.
 
 Run `npx vitest run tests/unit/character-equipment-headwear.test.ts --maxWorkers=1 --minWorkers=1` at repository root. The [test](../../../../tests/unit/character-equipment-headwear.test.ts) checks each piece separately, the real displacement relative to the measured skin, dye editing and combined rendering inputs. Inspect front and side seams on the seated and standing figure in the gallery before visual acceptance.
+
+## Native Models review
+
+![Stretch vest · Default · native Babylon HD](context-base-top.jpg)
+
+**Stretch vest · Default** · 37,020 triangles.
+
+![Stretch shorts · Default · native Babylon HD](context-base-bottom.jpg)
+
+**Stretch shorts · Default** · 37,020 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

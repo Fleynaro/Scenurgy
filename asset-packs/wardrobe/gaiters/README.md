@@ -33,3 +33,11 @@ npx vitest run tests/unit/wearable-fit.test.ts tests/integration/assets/equipmen
 The independent verifier clips original triangles to every emitted face's height interval and checks that face's signed plane. Across both legs on standard, lean, heavy and mixed bodies at three levels, the minimum measured horizontal gap was 4.55 mm to unmasked skin and 3.94 mm to the actual trousers (rounded down). A 25 mm panel translation fails that check. The tests also exercise lateral growth, missing anatomy, too much bulk, slot conflict and removed trim.
 
 In a local gallery sweep, all 15 human and 36 species presets built the pair alone and with the starter layers at all three LODs (153 each). The five-piece outfit first built 152/153: Stonekin at mid rejected even the isolated tee. After the [body-side shoulder repair](../../characters/human/body/README.md), a targeted rerun of Alpine trail built 153/153, retaining the chest and both sleeves in original triangle order with outward winding. See [P02](../../../docs/PROJECT_ISSUES.md#p02) for local fit limits. These counts concern admission and geometry, not visual inspection of every preset. For visual review use the studio light, perspective and side views, human and Ash drake, with and without the pair. Browser preview checks inspected the two perspective views and item removal; full multi-view device acceptance remains open.
+
+## Native Models review
+
+![Trail • alpine gaiters · Summit · native Babylon HD](context-gaiters.jpg)
+
+**Trail • alpine gaiters · Summit** · 39,324 triangles.
+
+[HD settings and reproduction](../README.md#native-models-review)

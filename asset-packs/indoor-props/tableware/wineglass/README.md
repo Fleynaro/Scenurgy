@@ -48,3 +48,11 @@ The first preset resolves 5 surface parts under `object`, including `foot`, `ste
 |   0 |              4000 |        81792 |            5 |
 |   1 |              1168 |        25968 |            5 |
 |   2 |               360 |         8976 |            5 |
+
+## Native Models review
+
+![Wineglass · Etched glass · native Babylon HD](context.jpg)
+
+**Wineglass · Etched glass** · 4,000 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

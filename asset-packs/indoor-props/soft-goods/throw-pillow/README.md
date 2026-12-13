@@ -47,3 +47,11 @@ The first preset resolves 7 surface parts under `object`, including `cover.-1`, 
 |   0 |              5848 |       113856 |            7 |
 |   1 |              1648 |        34896 |            7 |
 |   2 |               424 |        10272 |            7 |
+
+## Native Models review
+
+![Throw pillow · Velvet cushion · native Babylon HD](context.jpg)
+
+**Throw pillow · Velvet cushion** · 5,848 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

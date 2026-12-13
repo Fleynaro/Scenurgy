@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 351.5 × 241.0 × 108.0 mm. Pick families: `moto
 | 0   |      1400 |        37776 |     5 |            15 |
 | 1   |       500 |        12984 |     4 |             8 |
 | 2   |       140 |         4680 |     3 |             5 |
+
+## Native Models review
+
+![Hair dryer · Home dryer · native Babylon HD](context.jpg)
+
+**Hair dryer · Home dryer** · 1,400 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

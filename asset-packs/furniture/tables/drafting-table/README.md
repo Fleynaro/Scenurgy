@@ -57,3 +57,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 144       | 246      | 6768         | 11             | 3     | 144                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "drafting-table"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fdrafting-table`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Drafting table · Architect · native Babylon HD](context.jpg)
+
+**Drafting table · Architect** · 1,872 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

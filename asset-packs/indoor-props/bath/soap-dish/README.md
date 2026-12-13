@@ -47,3 +47,11 @@ The first preset resolves 16 surface parts under `object`, including `tray`, `lo
 |   0 |              1344 |        56448 |           16 |
 |   1 |               704 |        29568 |           16 |
 |   2 |               448 |        18816 |           16 |
+
+## Native Models review
+
+![Soap dish · Glazed tray · native Babylon HD](context.jpg)
+
+**Soap dish · Glazed tray** · 1,344 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -47,3 +47,11 @@ The first preset resolves 28 surface parts under `object`, including `foundation
 |   0 |             10496 |       197472 |           28 |
 |   1 |              3904 |        75408 |           28 |
 |   2 |               704 |        15312 |           19 |
+
+## Native Models review
+
+![Woven placemat · Honey rattan · native Babylon HD](context.jpg)
+
+**Woven placemat · Honey rattan** · 10,496 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

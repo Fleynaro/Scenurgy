@@ -47,3 +47,11 @@ The first preset resolves 5 surface parts under `object`, including `shoulder.-1
 |   0 |              1040 |        26400 |            5 |
 |   1 |               416 |        12096 |            5 |
 |   2 |               144 |         4896 |            5 |
+
+## Native Models review
+
+![Clothes hanger · Oak suit hanger · native Babylon HD](context.jpg)
+
+**Clothes hanger · Oak suit hanger** · 1,040 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

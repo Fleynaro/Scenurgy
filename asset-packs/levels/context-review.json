@@ -50,7 +50,8 @@
       "pack": "levels",
       "model": "layout",
       "file": "layout.jpg",
-      "quality": "hd"
+      "quality": "hd",
+      "camera": [-3, 65, 49, 0.8, 1.4, 8, 0.657]
     },
     {
       "pack": "levels",

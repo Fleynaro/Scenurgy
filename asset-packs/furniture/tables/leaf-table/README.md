@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 184       | 312      | 8592         | 14             | 3     | 208                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "leaf-table"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fleaf-table`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Extension dining table · Banquet · native Babylon HD](context.jpg)
+
+**Extension dining table · Banquet** · 3,264 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 220       | 384      | 10536        | 17             | 2     | 256                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "console"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fconsole`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Console table · Entry · native Babylon HD](context.jpg)
+
+**Console table · Entry** · 4,128 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)
