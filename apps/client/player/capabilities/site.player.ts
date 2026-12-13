@@ -1,3 +1,4 @@
+import { hasRegionalSequence } from "../../composition/site/regional-sequence-contract";
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
@@ -856,8 +857,9 @@ const sitePresentation: {
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
       if (attachment) status.dataset.roadAttachment = attachment.kind;
+      const regionalRoster = regionalArchive || (companions && hasRegionalSequence(kit.metadata));
       const regionalOwners =
-        regionalArchive && companion
+        regionalRoster && companion
           ? new Set(companion.members.map(({ asset }) => asset.owner)).size
           : undefined;
       if (companion)
@@ -890,7 +892,7 @@ const sitePresentation: {
           " · " +
           String(regionalOwners ?? companion.members.length) +
           " verified placed objects in signed pages.";
-      if (regionalOwners && regionalArchive && source.viewpoint)
+      if (regionalOwners && regionalRoster && source.kind === "restored" && source.viewpoint)
         status.textContent += " Free flight → G opens the bookmarked region.";
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);

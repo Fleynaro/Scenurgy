@@ -107,6 +107,26 @@ export async function inspectRaisedCompanionWindow(
     }
     const field = planCompanionField(projection, kit);
     assert(field.kind === "Planned");
+    for (const page of road) {
+      const optical = buildFrontierBlock(field, page.cell, "far").geometry;
+      assert(optical);
+      const inspected = await prepareCompanionPage(
+        field,
+        page.cell,
+        optical,
+        2 * 1024 * 1024,
+        signal,
+      );
+      assert(inspected);
+      expect(await inspected.verify()).toBe(true);
+      expect(new Set(inspected.contacts.map(({ owner }) => owner))).toEqual(
+        new Set(
+          page.cell.every((n, axis) => n === home.cell[axis])
+            ? [pair.asset.owner, pair.dwelling.asset.owner]
+            : [pair.asset.owner],
+        ),
+      );
+    }
     const geometry = buildFrontierBlock(field, home.cell).geometry;
     assert(geometry?.batches[0]);
     const terrain = geometry.batches[0],

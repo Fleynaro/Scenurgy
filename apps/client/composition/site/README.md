@@ -269,8 +269,18 @@ publishes both road/house pairs on one timeline, each with its own
 separately approved Reserve and Build, then restores them from a cold
 child. The sites are 576 m apart over 7,700 km from the starting survey. Edited prior history, changed ground packets, overlap
 and a history over the 16-terminal-receipt bound are refused. This is
-a two-pair native authoring and readback proof: not a new Player button,
-available preview renderer, unlimited city expansion, or camera grant.
+a two-pair native authoring and readback proof: not a new Player tool,
+unlimited city expansion, or camera grant.
+
+Ordinary **Continue** also recognizes these exact two-pair archives.
+Its [companion loader](regional-sequence-companion.ts) projects both whole
+groups before exposing a viewport; each road must fit the existing
+one-page or one-seam/two-page native compiler. An incomplete archive or a
+road needing another splitter refuses the sequence viewport rather than
+displaying half of it. In **Free flight → G**, only the selected bookmarked
+region's bounded 25-page window is active. The other region remains
+signed history until inspected. Both viewpoints use the same immutable
+save, no additional residency grant or browser/mobile performance claim.
 
 ## One owned road across the regional line
 

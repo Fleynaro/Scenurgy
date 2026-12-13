@@ -10,5 +10,10 @@ export const loadRegionalSequenceSite = () =>
   installContinuationProfile([regionalSequencePack], ["rural-fittings"]);
 
 export default [
-  { catalog: regionalSequenceCatalog, load: loadRegionalSequenceSite },
+  {
+    catalog: regionalSequenceCatalog,
+    load: loadRegionalSequenceSite,
+    companions: () =>
+      import("./regional-sequence-companion").then((m) => m.readSequentialRegionCompanions),
+  },
 ] satisfies readonly SiteEditionLink[];

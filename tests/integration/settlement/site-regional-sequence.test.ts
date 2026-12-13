@@ -25,6 +25,12 @@ import {
 import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
 import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
 import { transport } from "../assets/site-transport";
+import { continueSaved } from "../spatial/signed-companion-continue";
+import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
+import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
+import { planCompanionField } from "../../../apps/client/rendering/site/companion-page";
+import { inspectRaisedCompanionWindow } from "./raised-companion-window";
+import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 
 const name = (id: string) => parseDurableId("sequence-check:" + id, "");
 const near: Cell = [64_100, -86_000],
@@ -190,6 +196,78 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     }
     expect(cold.snapshot()).toStrictEqual(before);
     expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+
+    const retained = await restoreSite(world, undefined, kit);
+    const viewpoints = [];
+    for (const focus of [both.first, both.second]) {
+      const view = await regionalFlightBookmark(
+        root.catalog,
+        root.seed,
+        retained.request,
+        retained.plan,
+        focus.display.lotPage,
+        focus.dwelling.asset.pose.position,
+      );
+      assert(view);
+      viewpoints.push(view);
+      const player = await continueSaved(saved, view);
+      const oldView = player.journal.snapshot();
+      assert(player.viewpoint);
+      const projected = await readPlayerSiteCompanions(player.capability, player.journal, signal, {
+        services,
+      });
+      assert(projected, "Ordinary sequence Continue failed to produce both verified groups");
+      expect(projected.members).toHaveLength(6);
+      expect(new Set(projected.members.map(({ asset }) => asset.owner))).toEqual(
+        new Set([
+          both.first.asset.owner,
+          both.first.dwelling.asset.owner,
+          both.second.asset.owner,
+          both.second.dwelling.asset.owner,
+        ]),
+      );
+      await inspectRaisedCompanionWindow(kit, projected, player.viewpoint, root.seed, focus);
+      expect(player.journal.snapshot()).toStrictEqual(oldView);
+      // A later epoch can't reuse earlier visual or native leases even
+      // when no entity or original saved bytes were changed.
+      player.journal.acquireWriter();
+      expect(projected.current()).toBe(false);
+      expect(() => planCompanionField(projected, kit)).toThrow("Foreign signed companion");
+    }
+    const [firstView, secondView] = viewpoints;
+    assert(firstView?.focus && secondView?.focus);
+    expect(Math.abs(firstView.focus.x - secondView.focus.x)).toBeGreaterThan(4);
+    const incompletePlayer = await continueSaved(reserved, secondView);
+    await expect(
+      readPlayerSiteCompanions(incompletePlayer.capability, incompletePlayer.journal, signal, {
+        services,
+      }),
+    ).resolves.toBeUndefined();
+
+    // Retire the actual cold transfer while the new projection is being
+    // verified. Receiving even an honest packet cannot create a partial view.
+    const closed = new AbortController();
+    let cancelledPacket = false;
+    const interrupted = transport(telemetry, kit, (packet) => {
+      if (!packet || typeof packet !== "object" || !("value" in packet)) return;
+      const value: unknown = packet.value;
+      if (!value || typeof value !== "object" || !("geometry" in value)) return;
+      cancelledPacket = true;
+      closed.abort();
+    });
+    const waiting = await continueSaved(saved, secondView),
+      unchanged = waiting.journal.snapshot();
+    try {
+      await expect(
+        readPlayerSiteCompanions(waiting.capability, waiting.journal, closed.signal, {
+          services: { ...services, pool: { prepareAfterAdmission: interrupted.pool } },
+        }),
+      ).rejects.toMatchObject({ name: "AbortError" });
+      expect(cancelledPacket).toBe(true);
+      expect(waiting.journal.snapshot()).toStrictEqual(unchanged);
+    } finally {
+      interrupted.pool.dispose();
+    }
 
     // Corrupt the *prior* birth witness of an otherwise internally valid
     // checkpoint. Make the document digest self-consistent; an archive
