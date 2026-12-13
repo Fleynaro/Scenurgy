@@ -87,6 +87,62 @@ compute transport](../../../../apps/client/compute/site/README.md#regional-cross
 This modal owns no separate worker pool, never swaps a resident bank and
 does not enter a writer. Ordinary `G` retains its existing source and work limits.
 
+## Detached settlement scouting
+
+[The settlement scout](discovery-settlement.ts) accepts an abstract usage,
+count and optional floors, palette and ungraded-ground slope limit under the
+same independent incident-region policy. It receives **no** lot, route or
+entrance coordinates. A broad policy defines permission, not work: each scout
+examines just the chosen incident pair, at most 512 addressed terrain reads
+per pass. Protected stations, previously observed water and missing terrain
+are different outcomes. A missing or non-finite observation returns
+`IncompleteContext` and its exact signed station; lack of a checked layout
+is not a proof that the land can never be inhabited.
+
+The producer ranks short connected dry spines by contiguous length, measured
+ground grade and a stable edge seed. It checks four at most and offers up to
+two mutually exclusive layouts. The midpoint of the actual shoulder height
+range minimizes maximum proposed cut/fill, within the existing frontage
+limit. Only private scratch receives a prospective level bearing, so every
+door apron on that frontage can meet the same datum. The original terrain
+and all signed ports remain untouched. Use the ordinary lot resolver and
+independent Native stock/door/apron verification; do not synthesize a house
+or turn an unknown field into a level pad. Each result counts the real
+planned footprint and intersected detail addresses, without emitting or
+allocating those terrain pages. Native stock charges are calibrated protocol
+allowances from the existing provider verifier, not mobile performance.
+
+[The focused cold check](../../../../tests/integration/settlement/site-regional-settlement.test.ts)
+uses seed 809253, 4.125 m pitch, and opposite orders around the edge at
+X = −1,183,872, Z ≈ 1,000,000 (about 6,392 km from start). It finds the same
+two alternatives, each with two actual Buildings lots, 76/72 footprint
+stations and 3/2 intersected pages. The observed prospective cut/fill is
+0.141/0.239 m; real adjacent grade at Z = 1,000,013 varies from 0.571600 to
+0.588841 m, which explains why an ungraded road lip cannot stand in for a
+measured frontage. On a different pair the retained river supplies 20 wet
+stations and no checked layout. A zero ungraded slope bound limits all 14
+probed spines on the dry pair. An independent 36 m relief survey (seed 154207207) limits 13 of 14 lanes under the native grade alone and offers no
+checked layout. `SCENURGY_REPORT_SETTLEMENT=1` prints the exact station and
+stock measurements during this test.
+
+The wet control retains the measured exit `(16, 24)`, outward `+Z`, stage
+0 m. The existing [field](../frontier.ts) selects its side lane only within
+the survey's transverse band, then preserves the outlet stage where the
+canonical lane distance is zero; that axial continuation supplies the
+actual wet observations near Z = 1,000,000. The held-out far corner on the
+other pair has 512 dry observations with different heights. This evidence
+does not establish that all retained river profiles propagate correctly.
+
+The [read-only application recipient](../../../../apps/client/composition/site-discovery.ts)
+reopens the exact original carrier and independently rechecks the proposal.
+It does not install a Worker operation, add a menu, or enable autonomous
+publication via flight. Existing frontage verification rejects these plots
+even if supplied a finite zone: the prospective road does not supply an
+authenticated signed outlet. A future typed admission must reserve the
+canonical new road edge, its access and the lots together against exact
+live occupancy and the admitted regional policy; sampling dry land does
+not confer that authority. No earlier revisions or World events change.
+
 The following **proposed** admission and publication contract is still needed
 for an installed feature. The detached trial does not expand signed read
 authority or add a wire format.

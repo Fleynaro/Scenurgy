@@ -23,6 +23,10 @@ import {
   type StreetPlot,
 } from "./contracts";
 
+/** Existing dry-lot cut/fill ceiling in metres. A small pitch may allow less
+ * than the engineering cap; a wider grid does not make a cliff buildable. */
+export const frontageEarthworkLimit = (pitch: number): number => Math.min(3, pitch * 0.8);
+
 /** Exact owning block for an integer parcel centre. Floor rather than truncation
  * is essential for negative addresses (e.g. station -1 belongs to block -1).
  * @param at - Signed station. @returns The canonical signed block key. */
@@ -127,7 +131,7 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
     if (t.road) return !foundation && t.port === port && t.y === p.y;
     // A local permit does not flatten a cliff. Bound cut/fill relative to pitch
     // and in metres, irrespective of the apparent screen-space slope.
-    return Math.abs(t.y - p.y) <= Math.min(3, step * 0.8);
+    return Math.abs(t.y - p.y) <= frontageEarthworkLimit(step);
   });
 }
 
@@ -289,11 +293,13 @@ export function withinLimits(context: RegionContext, plots: readonly StreetPlot[
 /** Independently re-read every installed type, contact, measured envelope,
  * aperture, occupancy and count. Never use search scores or visit order as evidence.
  * @param context - Host scope. @param zones - Original demands. @param plots - Untrusted
- * proposed records. @returns Whether this complete proposal is safe to bind. */
+ * proposed records. @param observe - Optional native measurement from this exact
+ * successful pass. @returns Whether this complete proposal is safe to bind. */
 export function verifyDistricts(
   context: RegionContext,
   zones: readonly FrontageZone[],
   plots: readonly StreetPlot[],
+  observe?: (bytes: number) => void,
 ): boolean {
   try {
     const list = (x: unknown): boolean => Array.isArray(x);
@@ -381,12 +387,17 @@ export function verifyDistricts(
       owned.set(b, page);
       counts.set(zone.id, (counts.get(zone.id) ?? 0) + 1);
     }
-    return (
+    const ready =
       zones.every((zone) => {
         const n = counts.get(zone.id) ?? 0;
         return n >= zone.count[0] && n <= zone.count[1];
-      }) && withinLimits(context, plots)
-    );
+      }) && withinLimits(context, plots);
+    if (ready && observe) {
+      let bytes = 0;
+      for (const entry of owned.values()) bytes += entry.bytes;
+      observe(bytes);
+    }
+    return ready;
   } catch {
     return false;
   }
