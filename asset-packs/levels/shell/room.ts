@@ -122,9 +122,12 @@ function annulus(s: Skin, id: string, center: Vec3, r: number, w: number, paint:
   }
 }
 /** @param skin - Material and address scope. @param c - Fitted convex room.
+ * @param owns - Optional installation boundary: the host or a neighbouring cell
+ * can already own a finished wall. Keep the edge for section and radius math
+ * but emit no overlapping wall, window, socket frame or contact at that edge.
  * @returns Exact floor/roof fan, clipped portal surrounds, wall panels
  * and concentric built-in illumination. No loose props or furniture. */
-export function chamber(skin: Skin, c: Cell) {
+export function chamber(skin: Skin, c: Cell, owns?: (a: Vec3, b: Vec3) => boolean) {
   const f = skin.style,
     h = c.height,
     roof = shift(c.at, up, h),
@@ -208,6 +211,7 @@ export function chamber(skin: Skin, c: Cell) {
     }
     const sep = (p: Vec3) => Math.cos(yaw) * (p[2] - z) - Math.sin(yaw) * (p[0] - x);
     radius = Math.min(radius, sep(c.at));
+    if (owns && !owns(a, b)) continue;
     const port = c.ports.find(
       (p) => Math.abs(sep(p.at)) < epsilon && Math.abs(Math.cos(yaw - p.yaw)) < epsilon,
     );

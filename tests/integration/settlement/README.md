@@ -342,3 +342,11 @@ operator, native walkthrough or player deployment.
 installed writer. Two different remote bands can acquire distinct lawful
 outlets on one side of an existing spine. A blocked mandatory band and the
 four-arm cap are independent no-publication controls.
+
+[Native infill](native-infill.test.ts) uses an explicitly linked Houses
+shell, Levels partitions and an independently selected desk. It checks
+both cold detail tiers and uses the actual near-only Havok player to walk
+from the street through all three bays and back. It also checks an
+unrelated five-bay shell, a replacement studio supplier, changed cold pins,
+an obstructed far port, a shifted SDK socket and a duplicate floor. See
+[the slab contract](../../../asset-packs/settlement/site/fit-out.ts).

@@ -160,3 +160,25 @@ vary the names, seed and all 256 subsets of eight optional links in a
 checks their measured dimensions. Reproduce the new checks with
 `npx vitest run tests/integration/settlement/room-stations.test.ts` and
 `npx vitest run tests/integration/player/p20-circulation.test.ts -t "measures six|measures eleven|four internal"`.
+
+## Fitting a supplied shell
+
+The [partition provider](fit-out.ts) consumes the typed
+[open slab](../../settlement/site/fit-out.ts) of another owner. The
+[Houses adapter](../../buildings/README.md#a-fitted-ground-floor) is one
+consumer. This is orthogonal to standalone `rooms:*` graph authoring.
+No Buildings symbol is required inside the Levels solver. In a compatible
+local frame the door normal is +Z, and the clearance's rear edge fixes
+the opening at the interior wall. Offset, rotated or unmatched ports do
+not silently become inferred entrances.
+
+An even number of transverse backing lines (2–14) divides the slab into
+a row of cells, each at least 2 m deep. The centred cell supplies a
+rectangular service floor and reserves the aisle. The standard
+[chamber compiler](../shell/room.ts) emits floors and ceilings for each
+cell but only one socket wall per shared edge. The host keeps its outside
+walls. Supplier style controls drive the lights, inner profile and finishes.
+The [independent reader](read-infill.ts) checks the actual jamb and transom
+triangles, clear prism, ceiling and three continuous support sections from
+the rear room to the road at both distances. See the
+[replacement-host and replacement-guest tests](../../../tests/integration/settlement/native-infill.test.ts).

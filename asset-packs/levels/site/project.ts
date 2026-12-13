@@ -29,7 +29,7 @@ const materials = {
  * Keep native slot addresses even when multiple paints share a Site draw.
  * Native Levels lining faces the visitor. A surveyed parcel can also be
  * inspected from outdoors, where a single-sided wall would disappear. */
-function project(frame: SiteStockFrame, skin: Skin) {
+export function project(frame: SiteStockFrame, skin: Skin) {
   for (const [paint, group] of skin.groups) {
     const material = materials[substance(paint, skin.style)];
     const {

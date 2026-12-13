@@ -18,7 +18,7 @@ export const clearWidth = 1.14;
  * @param seed - Stable instance address, never a district traversal counter.
  * @returns Independent native material, masonry, glazing and lighting controls.
  * In particular, changing the era does not reset the local palette or richness. */
-function lining(style: SiteStyle, seed: number): Finish {
+export function lining(style: SiteStyle, seed: number): Finish {
   const p = sitePalette(style, seed);
   const { period, richness } = style;
   return {

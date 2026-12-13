@@ -2,13 +2,14 @@ import { frontage } from "./frontage";
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
+  AttachmentPort,
   AssetConstruction,
   AssetPart,
   ColliderRecipe,
   LocalPose,
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
-import { Draft, type V } from "./draft";
+import { Draft, type V, type Shape } from "./draft";
 import { annex } from "./annex";
 import { facade } from "./facade";
 import { interior } from "./interior";
@@ -61,6 +62,45 @@ function include(d: Draft, min: number[], max: number[]) {
   }
 }
 
+/** @param p - Native controls after admission. @param symbols - Exact edition.
+ * @returns The same root-local port for SDK inventories and provider composition.
+ * A folded leaf, not a bounding-box estimate, makes this port available. */
+export function houseEntry(p: House, symbols = houses): AttachmentPort {
+  if (!p.interior) throw RangeError("A closed façade has no walkable entry");
+  return {
+    id: local("entrance"),
+    part: local("house"),
+    contract: symbols.key("entry"),
+    version: 1,
+    required: true,
+    tolerance: 0.001,
+    pose: { position: [0, p.plinth, p.depth / 2], rotation: identity },
+    clearance: { min: [-p.doorWidth / 2, 0, -0.24], max: [p.doorWidth / 2, 2.25, 0.24] },
+  };
+}
+
+/** @param s - Current physical member. @param p - Resolved recipe.
+ * @param material - Same native substrate table for the current survey.
+ * @param symbols - Pack edition. @returns Exact optical role without
+ * constructing unrequested LODs or transient interior collider inventories. */
+export function houseSlot(
+  s: Shape,
+  p: House,
+  material: ReturnType<typeof substances>,
+  symbols = houses,
+): SurfaceSlot {
+  return {
+    id: slot(s),
+    part: local(s.id),
+    appearance: symbols.paint(s.finish),
+    substance: symbols.key(material[s.finish]),
+    optical:
+      s.finish === "glass"
+        ? { kind: "transmissive", transmittance: 0.79 - 0.48 * p.abandonment }
+        : { kind: "opaque" },
+  };
+}
+
 /** @param p - Complete normalized controls. @param variation - Feature-keyed variation.
  * @param extended - Use the same pinned frontage algorithm for every measured LOD.
  * @param symbols - Vocabulary of the pinned edition, including all optical and support contracts.
@@ -73,7 +113,7 @@ export function construction(
   extended = true,
   symbols = houses,
 ): AssetConstruction {
-  const { key, paint } = symbols;
+  const { key } = symbols;
   const near = survey(p, variation, 0, extended);
   const material = substances(p);
   const parts: AssetPart[] = [
@@ -95,16 +135,7 @@ export function construction(
     const id = slot(s);
     if (!seen.has(id)) {
       seen.add(id);
-      slots.push({
-        id,
-        part: local(s.id),
-        appearance: paint(s.finish),
-        substance: key(material[s.finish]),
-        optical:
-          s.finish === "glass"
-            ? { kind: "transmissive", transmittance: 0.79 - 0.48 * p.abandonment }
-            : { kind: "opaque" },
-      });
+      slots.push(houseSlot(s, p, material, symbols));
     }
     if (s.options.solid) {
       const index = solidCount.get(s.id) ?? 0;
@@ -181,19 +212,6 @@ export function construction(
         required: true,
       },
     ],
-    attachments: p.interior
-      ? [
-          {
-            id: door,
-            part: local("house"),
-            contract: key("entry"),
-            version: 1,
-            required: true,
-            tolerance: 0.001,
-            pose: { position: [0, p.plinth, p.depth / 2], rotation: identity },
-            clearance: { min: [-p.doorWidth / 2, 0, -0.24], max: [p.doorWidth / 2, 2.25, 0.24] },
-          },
-        ]
-      : [],
+    attachments: p.interior ? [houseEntry(p, symbols)] : [],
   };
 }

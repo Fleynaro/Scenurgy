@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./fit-out": "./site/fit-out.ts",
     "./site-stock": "./site-stock.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts",

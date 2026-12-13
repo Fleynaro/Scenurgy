@@ -41,3 +41,28 @@ native inputs, geometry and inspection are independent of the address except
 for ownership labels. An owner-dependent attachment, support policy or layout
 must not opt into this contract. Standalone building presets and local site
 variation keys are unchanged.
+
+### A fitted ground floor
+
+An installation can bind the [Houses adapter](fit-out.ts) to an independent
+[interior supplier](../levels/site/fit-out.ts). Install
+`fitDwelling(partitions)` **instead of** `siteBuildings` in that catalog.
+The first offers retain their implementations. A new `built:1.1.0` recipe
+pins the guest's identity, contract and version. A journal issued with the
+exterior-only `built:1.0.0` still needs that exact reader.
+
+Ask for `{ id: "tenant", form: "built:Housing", uses: ["built:use.Habitable"] }`
+and connect its front to another dry destination. The director can request a
+desk separately with `site:servedBy(tenant, desk)`. No need to choose
+`built:OpenHouse`, a partition builder, or furniture coordinates.
+
+[The bearing](houses/open-slab.ts) retains the native near/far exterior,
+including real jambs, glass and a folded entrance leaf. The
+[SDK attachment](houses/construction.ts) specifies a 2.25 m high aperture;
+a closed house never gets this port. The floor is 45 mm above grade.
+Only the foundation's top face is recessed; the street approach, stoop,
+sill and guest floors abut instead of stacking. The exterior owns all
+four outside walls. No second parcel, duplicate outer walls, or Gallery
+interior is generated. This edition fits a single ground floor with two
+opposed partition seats, not apartment shafts, arbitrary room networks or
+dense-page replication. See the [door-to-room tests](../../tests/integration/settlement/native-infill.test.ts).
