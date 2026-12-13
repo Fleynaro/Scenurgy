@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { canonicalHash, parseWorldSeed, parseDurableId } from "@scenurgy/contracts";
-import { restoreSite, riparianSitePack, siteDraft } from "@scenurgy/settlement-pack/specialists";
+import {
+  restoreSite,
+  riparianSitePack,
+  siteDraft,
+  subalpineSitePack,
+} from "@scenurgy/settlement-pack/specialists";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
 import { installUpland } from "../settlement/joint-survey";
 import { examples } from "../../../apps/client/player/examples/catalog";
@@ -71,6 +76,17 @@ it("treats omitted worker pins as stock only, never as latest or arbitrary editi
 // the old pin. Re-authoring a stock file preserves its full declarative intent.
 const native = "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af";
 const priorStandard = "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262";
+
+it("retains the compact urban catalog without granting new orientation authority", async () => {
+  const priorLock = "690d25f9f69cc22ae275429cbe6cef4be8611306a7017ca757291c30c25f755e";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("orientation")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("orientation")).toBeUndefined();
+  expect(prior.metadata.packPin("parcelinfill")).toEqual(active.metadata.packPin("parcelinfill"));
+  expect(prior.metadata.packPin("rooms")).toEqual(active.metadata.packPin("rooms"));
+}, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
@@ -228,16 +244,16 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   expect(active.feeders).toBe(true);
   expect(former.feeders).toBeUndefined();
   expect(former.metadata.packPin("feeder")).toBeUndefined();
-  for (const packageName of [
-    "built",
-    "move",
-    "district",
-    "hollow",
-    "habitat",
-    "regional",
-    "traverse",
-  ])
+  for (const packageName of ["built", "move", "district", "hollow", "regional", "traverse"])
     expect(active.metadata.packPin(packageName)).toEqual(former.metadata.packPin(packageName));
+  // The terrain upgrade is intentional. Both editions must still select their
+  // own exact provider manifests; reopening the old World must not gain 1.5.0.
+  const oldTerrain = former.metadata.packPin("habitat"),
+    newTerrain = active.metadata.packPin("habitat");
+  expect(oldTerrain?.version).toMatch(/^1\.2\.1-[0-9a-f]{64}$/u);
+  expect(newTerrain?.version).toMatch(/^1\.5\.0-[0-9a-f]{64}$/u);
+  expect(newTerrain).toEqual((await installUpland(subalpineSitePack)).metadata.packPin("habitat"));
+  expect(newTerrain?.digest).not.toBe(oldTerrain?.digest);
   for (const edition of [historical, native, regional]) {
     const grant = await siteForLock(edition);
     expect(grant.metadata.lock).toBe(edition);

@@ -13,6 +13,7 @@ import { districtSitePack } from "./specialists/site/district";
 import { karstSitePack } from "./specialists/site/karst";
 import { cleftSitePack, foldedSitePack } from "./specialists/site/descent";
 import { scopedPaletteSitePack } from "./specialists/site/palette";
+import { siteOrientationPack } from "./specialists/site/orientation";
 
 // These independently versioned additions share a distribution package, not a
 // semantic identity. Install them through the same checked build boundary as any
@@ -32,4 +33,5 @@ export default [
   foldedSitePack,
   cleftSitePack,
   scopedPaletteSitePack,
+  siteOrientationPack,
 ] as const;

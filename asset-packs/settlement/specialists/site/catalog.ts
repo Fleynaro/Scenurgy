@@ -13,6 +13,7 @@ import type {
 import { siteLayers, siteNeed, siteType, supportRelation } from "@scenurgy/settlement-pack";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
 import { siteVectorShape } from "./survey";
+import { siteFacingOperation } from "./orientation";
 import type { WorldGenesis } from "@scenurgy/world";
 
 export const siteContext = freezeData({
@@ -231,6 +232,8 @@ export function siteDraft(head: WorldGenesis, authored: SiteSketch): GenerationD
       };
       constraints.push(author.require(key, "site:at", role, author.shape(key)));
     }
+    if (item.facing !== undefined)
+      constraints.push(author.require("facing" + suffix, siteFacingOperation, role, item.facing));
     for (const [i, zone] of (item.zones ?? []).entries())
       constraints.push(
         author.require(

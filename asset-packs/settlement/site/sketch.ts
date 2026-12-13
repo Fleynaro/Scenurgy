@@ -6,6 +6,7 @@ import type {
   FeatureConstraint,
   Cell,
   SiteForm,
+  SiteFacing,
   SiteLink,
   SiteSample,
   SiteStyle,
@@ -60,6 +61,7 @@ export interface SketchItem {
   readonly include?: readonly string[];
   readonly terrain?: readonly FeatureConstraint[];
   readonly pin?: Cell;
+  readonly facing?: SiteFacing;
   readonly style?: SiteStyle;
   readonly floors?: number;
   /** Every occupied cell must satisfy every named polygon, in addition to any rectangle.

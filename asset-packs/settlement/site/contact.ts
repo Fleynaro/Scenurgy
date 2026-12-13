@@ -1,4 +1,4 @@
-import type { Cell, SiteItem, SiteLink, SitePlacement } from "./model";
+import type { Cell, SiteItem, SiteLink, SitePlacement, SiteTurn } from "./model";
 export { usePorts } from "../semantics/services";
 
 import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
@@ -134,6 +134,24 @@ const facing = [
   [0, -1],
   [-1, 0],
 ] as const;
+/** @param turn - Front or access orientation. @param joint - A directed paired use, if present.
+ * @returns The other orientation. In a mated pair the local front points toward
+ * its mate and the public approach is behind it. Applying this twice is identity. */
+function fromOtherSide(turn: SiteTurn, joint: SiteItem["joint"]): SiteTurn {
+  return joint ? (((turn + 2) % 4) as SiteTurn) : turn;
+}
+
+/** @param item - Exact role zoning and joint. @returns The fixed access-side turn, if any. */
+export function requiredAccessTurn(item: SiteItem): SiteTurn | undefined {
+  return item.facing === undefined ? undefined : fromOtherSide(item.facing, item.joint);
+}
+
+/** @param p - Placement carrying its actual joint and reserved access orientation.
+ * @returns The front of the emitted asset, including a mated part's inversion. */
+export function siteFrontTurn(p: SitePlacement): SiteTurn {
+  return fromOtherSide(p.turn, p.joint);
+}
+
 /** @param p - A reserved envelope with an outward access station.
  * @param step - Cell spacing in metres.
  * @returns The asset pose in survey metres. The approach is behind a paired
@@ -145,7 +163,7 @@ export function sitePose(p: SitePlacement, step: number) {
   return {
     x: (p.at[0] + 0.5) * step - dx * shift,
     z: (p.at[1] + 0.5) * step - dz * shift,
-    turn: p.joint ? (((p.turn + 2) % 4) as SitePlacement["turn"]) : p.turn,
+    turn: siteFrontTurn(p),
   };
 }
 

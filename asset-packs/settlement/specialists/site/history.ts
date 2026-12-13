@@ -1,6 +1,7 @@
 import { checkDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import { checkSiteSource, needsSiteSource, type TypedSiteSource } from "./typed-source";
+import { siteFacingOperation, supportsSiteOrientation } from "./orientation";
 import { matchesParcel } from "../../site/parcel";
 import {
   canonicalHash,
@@ -648,6 +649,10 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     throw Error("Invalid site survey");
   // Historical catalogs cannot acquire the meaning of a new predicate from forged
   // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
+  if (data.request.items.some((p) => p.facing !== undefined)) {
+    if (!supportsSiteOrientation(metadata)) throw Error("Unavailable orientation authority");
+    metadata.resolve(siteFacingOperation, "operation", siteContext, "/site/facing");
+  }
   const reaches = new Set(data.request.crossings?.map((c) => c.id));
   if (reaches.size) {
     if (!kit.reaches) throw Error("Unavailable deck authority");

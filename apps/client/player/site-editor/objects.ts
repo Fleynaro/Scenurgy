@@ -1,5 +1,6 @@
 import { createJourneyControls, tripLabel } from "./journeys";
 import { parseLocalId } from "@scenurgy/contracts";
+import { isSiteFacing } from "@scenurgy/settlement-pack";
 import type { SketchUse, SiteLink, SiteSketch, SketchItem } from "@scenurgy/settlement-pack";
 import { button, choices, element, labeled, numberInput } from "./controls";
 import { addItems, relations } from "./sketch";
@@ -129,6 +130,9 @@ export function createObjects(
   rename.maxLength = 128;
   const floor = numberInput(1, 12, 1, 1);
   floor.placeholder = "Automatic";
+  const facing = vocabulary.facing
+    ? choices({ "": "Automatic", north: "North", east: "East", south: "South", west: "West" })
+    : undefined;
   const regionEnabled = element("input");
   regionEnabled.type = "checkbox";
   const bounds = element("div", undefined, "site-fields");
@@ -176,6 +180,7 @@ export function createObjects(
   );
   const objectFields = element("div", undefined, "site-fields");
   objectFields.append(labeled("Object name", rename), labeled("Floors", floor));
+  if (facing) objectFields.append(labeled("Front faces", facing));
   details.append(
     element("summary", "Object settings"),
     objectFields,
@@ -208,6 +213,7 @@ export function createObjects(
           [hue, period, richness].some((input) => !input.value || !input.checkValidity())
         )
           throw Error("Complete all three appearance values.");
+        const desiredFacing = facing?.value;
         const replacement: SketchItem = {
           id: name,
           form: current.form,
@@ -219,6 +225,7 @@ export function createObjects(
           ...(current.include && { include: current.include }),
           ...(selectedUses.size && { uses: [...selectedUses] }),
           ...(current.pin && { pin: current.pin }),
+          ...(isSiteFacing(desiredFacing) && { facing: desiredFacing }),
           ...(floor.value && { floors: floor.valueAsNumber }),
           ...(regionEnabled.checked && { region: [x0, z0, x1, z1] as const }),
           ...(custom.checked && {
@@ -334,6 +341,7 @@ export function createObjects(
     for (const { goal, checkbox } of useBoxes) checkbox.checked = selectedUses.has(goal);
     rename.value = current.id;
     floor.value = current.floors === undefined ? "" : String(current.floors);
+    if (facing) facing.value = current.facing ?? "";
     bounds.hidden = !(regionEnabled.checked = Boolean(current.region));
     regionInputs.forEach((input, index) => {
       input.max = String(sketch.size - 1);

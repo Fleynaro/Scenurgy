@@ -17,7 +17,7 @@ import {
   type SiteObservation,
 } from "./occupied";
 import { prepareFeatures } from "./features";
-import { centreRoundoff, siteCentre, sitePlacement } from "./contact";
+import { centreRoundoff, requiredAccessTurn, siteCentre, sitePlacement } from "./contact";
 import { stockSpill } from "./footprint";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
@@ -547,7 +547,9 @@ function assign(
     return next;
   };
   function* candidates(next: SiteItem) {
-    const fixed = retained.get(next.id);
+    const fixed = retained.get(next.id),
+      exact = requiredAccessTurn(next);
+    if (fixed && exact !== undefined && fixed.turn !== exact) return;
     if (next.bay) {
       // A supported body consumes space on its actual owner, never a second
       // terrain column. If the nested search fails, the same reversible stack
@@ -559,7 +561,9 @@ function assign(
       const hx = ((parent.turn % 2 ? parent.depth : parent.width) - 1) / 2;
       const hz = ((parent.turn % 2 ? parent.width : parent.depth) - 1) / 2;
       const others = [...choices.values()].map((entry) => entry.placed);
-      const pin = fixed?.at ?? next.pin;
+      const pin = fixed?.at ?? next.pin,
+        locked = fixed?.turn ?? exact,
+        turns = locked === undefined ? ([0, 1, 2, 3] as const) : [locked];
       const [left, back, right, front] = next.region ?? [0, 0, size - 1, size - 1];
       for (let z = parent.at[1] - hz; z <= parent.at[1] + hz; z++)
         for (let x = parent.at[0] - hx; x <= parent.at[0] + hx; x++) {
@@ -573,8 +577,7 @@ function assign(
             (next.allowedCells && !allowed.get(next.id)?.has(x + size * z))
           )
             continue;
-          for (const turn of [0, 1, 2, 3] as const) {
-            if (fixed && fixed.turn !== turn) continue;
+          for (const turn of turns) {
             if (budget.used >= until) return;
             budget.spend(1 + others.length + floor.obstacles.length);
             if (next.joint) {
@@ -631,6 +634,11 @@ function assign(
       const turnCount =
         needsPort || prepare || projectsOutside ? 4 : next.width === next.depth ? 1 : 2;
       for (const { at } of anchors(next, prepare)) {
+        if (exact !== undefined) {
+          if (budget.used >= until) return;
+          yield options(next, at, exact, prepare);
+          continue;
+        }
         const phase = Math.floor(noise(key ^ (at[1] * size + at[0])) * 4);
         for (let ord = 0; ord < turnCount; ord++) {
           if (budget.used >= until) return;

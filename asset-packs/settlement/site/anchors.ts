@@ -1,4 +1,5 @@
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
+import { requiredAccessTurn } from "./contact";
 import { address, directions, itemKey, noise } from "./lattice";
 import type { SiteRequest, SitePlacement } from "./model";
 import type { SiteBounds } from "../builders/site/stream";
@@ -82,7 +83,12 @@ export function protectContacts(
   );
   for (const item of r.items) {
     if (!item.pin || item.support !== "land" || !roles.has(item.id)) continue;
-    const offset = (Math.floor(4 * noise(itemKey(item.id, r.seed))) + trial) % 4;
+    const exact = requiredAccessTurn(item);
+    // The legacy probe chooses a rear bearing, so reverse an authored access side here.
+    const offset =
+      exact === undefined
+        ? (Math.floor(4 * noise(itemKey(item.id, r.seed))) + trial) % 4
+        : (exact + 2) % 4;
     const [dx, dz] = directions[offset] ?? [0, 1];
     const [x, z] = item.pin;
     const half = (item.depth - 1) / 2;

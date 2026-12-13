@@ -7,6 +7,7 @@ import {
 } from "@scenurgy/contracts";
 import {
   frontageScopesConflict,
+  isSiteFacing,
   projectRoadside,
   roadsideGapLimit,
   roadsideLimit,
@@ -427,6 +428,7 @@ export function readSiteSketch(
             "form",
             "uses",
             "pin",
+            ...(vocabulary.facing ? ["facing"] : []),
             "region",
             "zones",
             "floors",
@@ -439,6 +441,9 @@ export function readSiteSketch(
           ],
           path,
         );
+      const facing = row.facing;
+      if (facing !== undefined && !isSiteFacing(facing))
+        return invalid(path + "/facing", "Choose a cardinal front: north, east, south or west");
       const uses =
         row.uses === undefined
           ? []
@@ -509,6 +514,7 @@ export function readSiteSketch(
         form: member(row.form, vocabulary.items, path + "/form") as SketchItem["form"],
         ...(uses.length && { uses }),
         ...(row.pin !== undefined && { pin: cell(row.pin, path + "/pin") }),
+        ...(facing !== undefined && { facing }),
         ...(region && { region }),
         ...(within.length && { zones: within }),
         ...(row.floors !== undefined && {

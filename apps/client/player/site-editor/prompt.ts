@@ -207,8 +207,15 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
           ]
         : []),
       "style={period,richness,hue}=(0.2,0.58,28), [0..1] traditional→advanced/plain→ornate, [0..360]°. Per-item overrides.",
-      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active; stock idle without uses. Qualified ext IDs. Partial stock hints: form[cell W×D,default/max floors]=goals (1×1,1); lone IDs are also forms: " +
+      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?" +
+        (vocabulary.facing ? ",facing?" : "") +
+        "}. Goals active; stock idle without uses. Qualified ext IDs. Partial stock hints: form[cell W×D,default/max floors]=goals (1×1,1); lone IDs are also forms: " +
         vocabulary.stockGuide,
+      ...(vocabulary.facing
+        ? [
+            "facing: north, east, south, west. Fixes the object's front, not its position. Leave omitted if unstated.",
+          ]
+        : []),
       "amount/density/coverage=[min,max] (≥1,/ha,occupied parcel 0..1); members inherit rules. include=named IDs. count=numbered copies(1). limits:[{form,max}] incl inferred,0 forbids. eachZone:[IDs] repeats group; no zones/count/pin/include. zones intersect.",
       "Item terrain[]:{kind,feature,distance?}; near/apart=max/min Manhattan gap(1); inside=whole footprint, no distance.",
       "IDs letter-led [A-Za-z0-9_.-] ≤128; auto form-1 or batch suffix. ≤80 incl inferred. pin=[x,z] centre, region=[x0,z0,x1,z1] inclusive footprint; floors 1..12. Boats water+dry landing.",
@@ -338,6 +345,11 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
             " → " +
             String(trip.along.last + 1) +
             (trip.via ? " via " + trip.via : " · dry"),
+        }),
+        ...(s.items.some((i) => i.facing !== undefined) && {
+          "Required fronts": s.items
+            .flatMap((i) => (i.facing ? [i.id + ": " + i.facing] : []))
+            .join(" · "),
         }),
         ...(s.limits?.length && {
           "Maximum totals": s.limits.map((l) => l.form + " ≤ " + String(l.max)).join(", "),

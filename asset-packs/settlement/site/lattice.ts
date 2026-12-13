@@ -111,6 +111,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     )
       return "Invalid or duplicate stock role";
     if (item.pin && !point(item.pin)) return "Anchor outside the survey";
+    if (item.facing !== undefined && !int(item.facing, 0, 3)) return "Invalid authored facing";
     if (item.region) {
       const [x, z, xx, zz] = item.region;
       if (

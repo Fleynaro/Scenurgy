@@ -14,7 +14,7 @@ import type {
   SiteStockRegistry,
 } from "@scenurgy/settlement-pack";
 import { stockSpill } from "../../site/footprint";
-import { siteCentre } from "../../site/contact";
+import { siteCentre, siteFrontTurn } from "../../site/contact";
 import { siteHistory, siteHistoryPageSize, type SiteRecord } from "./history";
 import type { SiteInstallation } from "./installation";
 import { ensure, ProjectionFault } from "./survey";
@@ -258,6 +258,7 @@ function covers(p: SitePlacement, wanted: SiteItem, request: SiteRequest, kit: S
     p.form !== wanted.form ||
     p.floors !== wanted.floors ||
     p.entrance !== wanted.entrance ||
+    (wanted.facing !== undefined && siteFrontTurn(p) !== wanted.facing) ||
     canonicalJson(p.style) !== canonicalJson(wanted.style)
   )
     return false;

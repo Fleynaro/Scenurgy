@@ -11,6 +11,7 @@ import type { GenerationUnresolved } from "@scenurgy/generation";
 import { projectProviderAlternatives } from "@scenurgy/solver";
 import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
+import { facingTurn, siteFacingOperation, supportsSiteOrientation } from "./orientation";
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
 import {
   pairStations,
@@ -41,6 +42,7 @@ export interface Offer extends ProviderAlternative {
 }
 interface Demand extends StyleDemand {
   floors?: number;
+  facing?: SiteItem["facing"];
 }
 /** @param term - A hard, ground operand. @returns Numeric value in the declared domain. */
 function number(term: Term | undefined) {
@@ -189,7 +191,10 @@ function prepare(
     } else if (op === "site:finish") obj.style = agree(obj.style, style(args.slice(1)));
     else if (op === "site:floors") obj.floors = agree(obj.floors, number(args[1]));
     else if (op === "site:at") obj.pin = agree(obj.pin, survey.pin(shape(args[1])));
-    else if (op === "site:inside") {
+    else if (op === siteFacingOperation) {
+      ensure(supportsSiteOrientation(catalog));
+      obj.facing = agree(obj.facing, facingTurn(args[1]));
+    } else if (op === "site:inside") {
       const area = shape(args[1]);
       if (area.kind === "volume") obj.region = survey.bounds(area, obj.region);
       else {
@@ -287,11 +292,13 @@ function prepare(
   const refine = (item: SiteItem, d?: Demand): SiteItem => ({
     ...item,
     ...(d?.pin && { pin: d.pin }),
+    ...(d?.facing !== undefined && { facing: d.facing }),
     ...(d?.allowed && { allowedCells: d.allowed }),
     ...(d?.region && { region: d.region }),
     floors: d?.floors ?? item.floors,
   });
   const ranks = new Map(stock.rows.map((row, index) => [row.form, index]));
+  const supportedRoles = new Set(services.flatMap(({ from, to }) => [from, to]));
   let offerGap: "Unsupported" | "IncompleteContext" | undefined;
   const domains = ir.entities.map((e) => {
     ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
@@ -353,15 +360,17 @@ function prepare(
           (item.allowedCells && item.width * item.depth > item.allowedCells.length)
         )
           return "RejectedAssignment";
-        // Exclude only geometrically impossible providers. A rectangular implementation
-        // may fit after turning even when its default orientation crosses the boundary.
+        // Reject only proven impossibilities. A facing removes the other axis order
+        // for a free-standing parcel. A service can instead supply a measured floor;
+        // give those roles the ordinary relaxation until physical contacts are known.
         const [x, z, u, v] = item.region ?? [0, 0, survey.size - 1, survey.size - 1];
         const w = item.pin ? 2 * Math.min(item.pin[0] - x, u - item.pin[0]) + 1 : u - x + 1;
         const d = item.pin ? 2 * Math.min(item.pin[1] - z, v - item.pin[1]) + 1 : v - z + 1;
-        if (
-          Math.min(w, d) < Math.min(item.width, item.depth) ||
-          Math.max(w, d) < Math.max(item.width, item.depth)
-        )
+        const fits = (width: number, depth: number) => width <= w && depth <= d;
+        const turn = supportedRoles.has(e.id) ? undefined : item.facing;
+        const straight = turn === undefined || turn % 2 === 0,
+          side = turn === undefined || turn % 2 === 1;
+        if (!(straight && fits(item.width, item.depth)) && !(side && fits(item.depth, item.width)))
           return "RejectedAssignment";
         // Prefer the pack's installed defaults only after intersecting all hard requirements.
         return {

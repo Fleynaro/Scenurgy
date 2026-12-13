@@ -9,6 +9,14 @@ import type { TributaryRun } from "./regions/tributary-grant";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
+/** A right-handed yaw in the survey frame, starting at +Z and turning towards +X. */
+export type SiteTurn = 0 | 1 | 2 | 3;
+export const siteCardinalTurns = Object.freeze({ south: 0, east: 1, north: 2, west: 3 } as const);
+export type SiteFacing = keyof typeof siteCardinalTurns;
+/** @param value - External scalar. @returns A known direction, never an inherited object key. */
+export function isSiteFacing(value: unknown): value is SiteFacing {
+  return typeof value === "string" && Object.hasOwn(siteCardinalTurns, value);
+}
 
 /** A normalized mix. 0 is traditional timber, 0.5 contemporary and 1 advanced.
  * Richness controls finish quality independently from architectural form. */
@@ -57,6 +65,8 @@ export interface SiteItem {
   readonly floors: number;
   readonly style: SiteStyle;
   readonly pin?: Cell;
+  /** Required actual asset-local +Z orientation. Unspecified retains the whole legal domain. */
+  readonly facing?: SiteTurn;
   readonly region?: readonly [number, number, number, number];
   /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */
   readonly allowedCells?: readonly number[];
@@ -128,7 +138,7 @@ export interface SiteRequest {
  * Quarter turns rotate +Z to +X, -Z, -X. */
 export interface SitePlacement extends SiteItem {
   readonly at: Cell;
-  readonly turn: 0 | 1 | 2 | 3;
+  readonly turn: SiteTurn;
   readonly y: number;
 }
 /** Full coverage at index z*size+x. Heights are metres above the datum. */

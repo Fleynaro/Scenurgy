@@ -85,6 +85,7 @@ export type {
   FeatureConstraint,
   SitePopulation,
   SiteStyle,
+  SiteFacing,
   SiteForm,
   SiteLayer,
   SiteSample,
@@ -98,7 +99,13 @@ export type {
   SitePlan,
   SiteResult,
 } from "./site/model";
-export { siteFeatureKinds, sitePathLiftM, sitePedestrian } from "./site/model";
+export {
+  isSiteFacing,
+  siteCardinalTurns,
+  siteFeatureKinds,
+  sitePathLiftM,
+  sitePedestrian,
+} from "./site/model";
 export { roadSection } from "./site/road-profile";
 export { resolveZoneFields, type ZoneField, type ZoneProjection } from "./site/zone-fields";
 export { siteVectorCells } from "./specialists/site/survey";

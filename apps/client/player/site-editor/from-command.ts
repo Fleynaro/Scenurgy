@@ -1,5 +1,6 @@
 import { decodeStrictJson } from "@scenurgy/contracts";
-import { siteType } from "@scenurgy/settlement-pack";
+import { isSiteFacing, siteType } from "@scenurgy/settlement-pack";
+import { siteFacingOperation } from "@scenurgy/settlement-pack/specialists/site/orientation";
 import type { GenerationDraft, OperandDraft, ShapeDraft, Vec2 } from "@scenurgy/contracts";
 import type {
   Cell,
@@ -315,7 +316,10 @@ export function sketchCandidate(
         if (!layer) return undefined;
         for (const [x, z, value] of field.samples) samples.push({ at: [x, z], layer, value });
       }
-      if (!["site:at", "site:inside", "site:floors", "site:finish"].includes(op)) continue;
+      if (
+        !["site:at", "site:inside", "site:floors", "site:finish", siteFacingOperation].includes(op)
+      )
+        continue;
       const id = reference(args[0]),
         item = items.get(id),
         geometry = shape(args[1]);
@@ -362,6 +366,12 @@ export function sketchCandidate(
           return [left, top, right, bottom] as const;
         });
         if (region) items.set(id, { ...item, region });
+      }
+      if (op === siteFacingOperation) {
+        const facing = args[1];
+        if (!vocabulary.facing || !isSiteFacing(facing) || (item.facing && item.facing !== facing))
+          return undefined;
+        items.set(id, { ...item, facing });
       }
       if (op === "site:floors") items.set(id, { ...item, floors: scalar(args[1]) });
       if (op === "site:finish") items.set(id, { ...item, style: palette(args.slice(1)) });

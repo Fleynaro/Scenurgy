@@ -1,6 +1,7 @@
 import { fieldUse, projectJourneyEnds, type JourneyEnds } from "./endpoints";
 import { freezeData } from "@scenurgy/contracts";
 import { siteRoot, siteStock, siteType, siteUses } from "@scenurgy/settlement-pack";
+import { supportsSiteOrientation } from "@scenurgy/settlement-pack/specialists/site/orientation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 
 interface Offer {
@@ -44,6 +45,8 @@ export interface SketchVocabulary {
   /** Only the genesis reader with live region-default authority. */
   readonly strata?: true;
   readonly journeys?: true;
+  /** Whether the current catalog can admit an exact cardinal object front. */
+  readonly facing?: true;
   readonly journeyEnds?: JourneyEnds;
 }
 // Established English display names that differ from the built-in catalog spelling.
@@ -204,11 +207,13 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     !!kit.metadata.packPin("district"),
     !!kit.metadata.packPin("district") && !!kit.metadata.packPin("traverse"),
   );
+  const facing = supportsSiteOrientation(kit.metadata);
   const base =
-    !kit.reaches && !kit.promenades && !kit.strata
+    !kit.reaches && !kit.promenades && !kit.strata && !facing
       ? described
       : freezeData({
           ...described,
+          ...(facing && { facing: true as const }),
           ...(kit.reaches && { decks: true as const }),
           ...(kit.strata && { strata: true as const }),
           ...(kit.promenades && {

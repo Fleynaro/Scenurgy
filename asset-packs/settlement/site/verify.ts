@@ -13,7 +13,7 @@ import {
   type StockObservation,
   type SiteStockRegistry,
 } from "../builders/site/stock";
-import { centreRoundoff, checkStations, siteCentre } from "./contact";
+import { centreRoundoff, checkStations, siteCentre, siteFrontTurn } from "./contact";
 import type { Cell, SiteItem, SitePlacement, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
 import { siteIssue, measuredBay } from "./lattice";
@@ -38,6 +38,7 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
     a.depth === b.depth &&
     a.floors === b.floors &&
     a.entrance === b.entrance &&
+    a.facing === b.facing &&
     a.support === b.support &&
     sameStyle(a.style, b.style) &&
     vector(a.pin, b.pin) &&
@@ -418,6 +419,7 @@ function measure(
       return false;
     const [x, z] = p.at;
     if (item.pin && (item.pin[0] !== x || item.pin[1] !== z)) return false;
+    if (item.facing !== undefined && siteFrontTurn(p) !== item.facing) return false;
     seen.set(p.id, siteCentre(p, r.cellSize));
     // Intersect a rotated local rectangle against the mask using transformed local *cells*.
     // This deliberately uses a different construction to the solver's axis-aligned ranges.

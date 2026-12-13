@@ -6,6 +6,7 @@ import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "
 import type { RuleSupport } from "@scenurgy/solver";
 import { ensure } from "./survey";
 import { rolePaletteAxis } from "./palette";
+import { siteFacingOperation } from "./orientation";
 
 /** @param c - Admitted root or grounded rule effect. @returns Mandatory predicate for site realization. */
 export function call(c: Constraint) {
@@ -118,6 +119,7 @@ export function localEffects(
           "site:finish",
           "site:floors",
           "site:at",
+          siteFacingOperation,
           "site:inside",
           ...siteRelations.map((k) => "site:" + k),
         ].includes(c.op),

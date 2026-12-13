@@ -5,6 +5,7 @@ import {
   type Difference,
   type Interval,
 } from "@scenurgy/spatial-solver";
+import { requiredAccessTurn } from "./contact";
 import { address, directions } from "./lattice";
 import type { Cell, SiteRequest } from "./model";
 import { requiresCover, type Paint } from "./terrain";
@@ -29,8 +30,12 @@ export function stationDomains(
   for (const item of request.items) {
     budget.spend();
     const [x, z, u, v] = item.region ?? [0, 0, request.size - 1, request.size - 1];
-    // Every rotation contains its centre cell and the inscribed square.
-    const radius = (Math.min(item.width, item.depth) - 1) / 2;
+    // Without a facing pin, only the inscribed square is common to every turn.
+    // Hosted stock uses the measured floor envelope, not a full terrain pad.
+    const turn = item.bay ? undefined : requiredAccessTurn(item);
+    const radius = (Math.min(item.width, item.depth) - 1) / 2,
+      hx = turn === undefined ? radius : ((turn % 2 ? item.depth : item.width) - 1) / 2,
+      hz = turn === undefined ? radius : ((turn % 2 ? item.width : item.depth) - 1) / 2;
     if (item.pin) {
       const p = paint[item.pin[1] * request.size + item.pin[0]];
       if (!p || requiresCover(p) || (p.exclude ?? 0) > 0 || (p.road ?? 0) > 0) return;
@@ -44,12 +49,12 @@ export function stationDomains(
     // A joint is oriented later. Propagate continuous centre coordinates
     // with the full offset in either direction, never a guessed facing.
     const slack = (item.joint?.inset ?? 0) / request.cellSize;
-    const interval = (lo: number, hi: number, pin?: number): Interval => ({
-      lo: Math.max(lo + radius, pin ?? lo) - slack,
-      hi: Math.min(hi - radius, pin ?? hi) + slack,
+    const interval = (lo: number, hi: number, half: number, pin?: number): Interval => ({
+      lo: Math.max(lo + half, pin ?? lo) - slack,
+      hi: Math.min(hi - half, pin ?? hi) + slack,
     });
-    const col = interval(x, u, item.pin?.[0]),
-      row = interval(z, v, item.pin?.[1]);
+    const col = interval(x, u, hx, item.pin?.[0]),
+      row = interval(z, v, hz, item.pin?.[1]);
     // |dx| + |dz| = max(|dx + dz|, |dx - dz|). Propagating both diagonals
     // detects disjoint diamonds even when X and Z separately overlap. Continuous
     // bounds include inset uncertainty and remain conservative for rotations.
@@ -143,13 +148,15 @@ function canConnect(
     // Stock rotates with its front. For odd depth D, the body extends (D-1)/2
     // cells along that axis; its road port is one station farther, even when
     // the front points along the survey X axis. Masks constrain the body only.
-    const reach = (item.depth + 1) / 2;
+    const reach = (item.depth + 1) / 2,
+      turn = requiredAccessTurn(item),
+      approaches = turn === undefined ? directions : [directions[turn]];
     budget.spend((u - x + 1) * (v - z + 1) + (permitted?.size ?? 0));
     for (let b = z; b <= v; b++)
       for (let a = x; a <= u; a++) {
         const i = b * size + a;
         if (permitted && !permitted.has(i)) continue;
-        if (!needsPorts) {
+        if (!needsPorts && turn === undefined) {
           // With only shared obstacles the whole footprint touches its port
           // inside one component. One centre lookup then covers every facing.
           const component = labels[i];
@@ -158,8 +165,8 @@ function canConnect(
         }
         const p = paint[i];
         if (!p || p.exclude || requiresCover(p) || (p.road ?? 0) > 0) continue;
-        budget.spend(directions.length);
-        for (const [dx, dz] of directions) {
+        budget.spend(approaches.length);
+        for (const [dx, dz] of approaches) {
           const port = address(a + dx * reach, b + dz * reach, size);
           const component = labels[port];
           if (component) pool.add(component);
