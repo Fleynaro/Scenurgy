@@ -57,3 +57,18 @@ export const karstSitePack: SiteProviderPack = {
     },
   ],
 };
+
+/** A replacement only on a fresh lock. Branch topology, dry footprint,
+ * approach gradient and visibility addresses are inherited, not aliased. */
+export const erodedKarstSitePack: SiteProviderPack = {
+  ...karstSitePack,
+  version: "1.1.0",
+  recipes: karstSitePack.recipes.map((recipe) => ({
+    ...recipe,
+    version: "1.1.0",
+    verify: (item, mesh) => !!inspectKarst(item, mesh, "eroded/v1"),
+    build(s, item, w, d, seed) {
+      buildKarst(s, item, w, d, seed, s.fine ? 16 : 8, "eroded/v1");
+    },
+  })),
+};

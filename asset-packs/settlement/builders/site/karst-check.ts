@@ -2,6 +2,8 @@ import { sitePedestrian, type SiteItem } from "../../site/model";
 import type { SiteGeometry, SitePoint } from "./stream";
 import { excavation, column, type Triangle } from "./cavern-check";
 
+import { openSheet } from "./descent/sheet";
+import { separatedRibs } from "./karst-ribs";
 import { passageClaims, terminalClaim } from "./karst-claims";
 
 // 52 axial strips × at most 5 independent lanes × (4×8 + 4) faces,
@@ -104,14 +106,16 @@ function topology(slots: ReadonlySet<string>) {
 }
 
 /** @param item - Solved dry parcel. @param geometry - Real local writer output.
+ * @param profile - Additional geometric proofs on the new, notched edition.
  * @returns An independently measured set of walking branches, or no offer.
  * The verifier gets no builder seed, node records or authored endpoints.
  * It tests the floor under both shoulders and the unbroken interior roof
  * then clips all nearby faces through the full body of every walking span.
  * Native locomotion still needs the displayed survey, not this local probe. */
-export function inspectKarst(item: SiteItem, geometry: SiteGeometry) {
+export function inspectKarst(item: SiteItem, geometry: SiteGeometry, profile?: "eroded/v1") {
   const stepM = geometry.coverage.cellSize;
   if (
+    ![undefined, "eroded/v1"].includes(profile) ||
     item.form !== "karst:Karst" ||
     item.floors !== 1 ||
     item.bay ||
@@ -183,5 +187,13 @@ export function inspectKarst(item: SiteItem, geometry: SiteGeometry) {
       return;
     exits.push({ path, bend, end });
   }
+  if (
+    profile &&
+    (!openSheet(claims.get("arch") ?? [], true) ||
+      !openSheet(claims.get("mantle") ?? [], false) ||
+      !openSheet(claims.get("approach") ?? [], false) ||
+      !separatedRibs(claims, exits))
+  )
+    return;
   return { entry, gate, neck, junction, exits };
 }

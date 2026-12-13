@@ -6,16 +6,17 @@ import { withGalleryGround } from "./gallery-walk";
 
 /** @param plan - Cold, retained, oriented parcel.
  * @param mesh - Whole admitted survey with all actual solids and markers.
+ * @param profile - Installed section edition for independent local route measurement.
  * @returns Number of accepted player ticks. Start once on unmodified land,
  * enter through the aperture, walk into every measured terminal, contact
  * its cap and return from there. Nothing teleports between the daughter
  * passages and the function never mutates the contact profile. */
-export function walkKarst(plan: SitePlan, mesh: SiteGeometry) {
+export function walkKarst(plan: SitePlan, mesh: SiteGeometry, profile?: "eroded/v1") {
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const item = plan.placed.find((i) => i.form === "karst:Karst");
     if (!item) throw Error("Absent survey passage");
-    const local = materializeSiteKarst(item, plan.cellSize, plan.seed, 16);
-    const check = inspectKarst(item, local);
+    const local = materializeSiteKarst(item, plan.cellSize, plan.seed, 16, profile);
+    const check = inspectKarst(item, local, profile);
     if (!check) throw Error("Unreadable transferred network");
     const p = sitePose(item, plan.cellSize),
       angle = (p.turn * Math.PI) / 2;

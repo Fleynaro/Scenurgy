@@ -1,3 +1,4 @@
+import type { MineralField } from "./karst-mineral";
 import type { KarstPlan, Branch } from "./karst-plan";
 import { noise, mix, type Stock, type SitePoint } from "./stream";
 
@@ -43,6 +44,7 @@ export function sweep(
  * @param row - Consecutive welded contours. @param cap - Whether this passage
  * terminates here; a fork must not leave an invisible wall between children.
  * @param run - Full surveyed depth. @param seed - Shared mineral field.
+ * @param mineral - Optional field shared by every side of every junction.
  * Slot order stays contiguous per branch even when split over mesh pages. */
 function shell(
   s: Stock,
@@ -51,6 +53,7 @@ function shell(
   cap: boolean,
   run: number,
   seed: number,
+  mineral?: MineralField,
 ): void {
   const range = "passage:" + path + ":";
   const tone = (p: SitePoint, earth: boolean) => {
@@ -71,7 +74,7 @@ function shell(
         0,
         points.map((v) => s.point(v)),
         undefined,
-        points.map((v) => tone(v, earth)),
+        mineral ? undefined : points.map((v) => tone(v, earth)),
       );
     };
   }
@@ -91,7 +94,11 @@ function shell(
   const wall = (r: Ring, right: boolean) => {
     const a = vertex(r.floor, right ? 0 : r.floor.length - 1),
       b = vertex(r.roof, right ? 0 : r.roof.length - 1);
-    return a === b ? [a] : [a, b];
+    if (a === b) return [a];
+    // Keep the final cap's complete unbroken edge. The zipper transports
+    // the intermediate notch into that plane without creating T-junctions.
+    if (mineral && !(cap && r === row.at(-1))) return [a, mineral.notch(a, b), b];
+    return [a, b];
   };
   strip((r) => wall(r, true), "east", true);
   strip((r) => wall(r, false), "west");
@@ -107,6 +114,7 @@ function shell(
  * entrance, X descending. No hidden cap or overlapping floor survives.
  * @param detail - Detail of this representation, not the physical plan.
  * @param seed - Same stable stock seed as the collar.
+ * @param mineral - Optional installed section treatment, never a camera choice.
  * Each axial strip spans disjoint transverse intervals. A parent slab splits
  * by slicing its existing points, so both new surfaces meet on exactly one
  * common line. After that line each incised rib has positive thickness. */
@@ -116,10 +124,16 @@ export function extendKarst(
   ring: Edge,
   detail: 8 | 16 | 32,
   seed: number,
+  mineral?: MineralField,
 ): void {
   const { lanes, pitch, neck, advance, decline } = plan;
   const across = detail / 4,
     over = detail / 8;
+  // The support is a straight ruler across each section. In the new
+  // inspection tier four intervals per lane suffice for its pigment;
+  // spend the liberated faces on the notch. Preserve *every* axial
+  // sample, lane boundary and shared split point. Roof stays full-rate.
+  const floorAcross = mineral ? Math.min(4, across) : across;
   const toe = vertex(ring, 0),
     rim = vertex(ring, ring.length - 1);
   if (!(toe[0] > rim[0]) || toe[1] !== rim[1]) throw Error("Unexpected dry opening");
@@ -154,19 +168,22 @@ export function extendKarst(
           1.96 +
           0.68 * Math.sqrt(Math.max(0, edge)) +
           0.33 * noise(seed, Math.round((b.low + i / across) * 8), k + 371);
-        floor.push([u, y, z]);
-        roof.push([u, y + rise, z]);
+        if (i % (across / floorAcross) === 0) floor.push([u, y, z]);
+        roof.push([mineral ? u + mineral.overhang(u, z) : u, y + rise, z]);
       }
       rows.push({ floor, roof });
     }
-    shell(s, b.path, rows, !b.children, neck + 13 * advance, seed);
+    shell(s, b.path, rows, !b.children, neck + 13 * advance, seed, mineral);
     const last = rows.at(-1);
     if (!last) throw Error("Unresolved portal");
     for (const child of b.children ?? []) {
       const offset = (child.low - b.low) * across,
         length = (child.high - child.low) * across + 1;
       trace(child, {
-        floor: last.floor.slice(offset, offset + length),
+        floor: last.floor.slice(
+          (child.low - b.low) * floorAcross,
+          (child.high - b.low) * floorAcross + 1,
+        ),
         roof: last.roof.slice(offset, offset + length),
       });
     }

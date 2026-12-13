@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Eroded dry sections](eroded-karst.test.ts) compare two independently
+restored network editions at two pitches and all three isolated tiers.
+The [native walk](karst-walk.ts) reaches every terminal and returns to
+unmodified terrain. A swapped rib and a wet support are refused. See the
+[matching camera views](../../../asset-packs/settlement/builders/site/README.md#eroded-ribs-on-the-same-cut).
+
 [Dry contour checks](contour.test.ts) compare two [cold worker surveys](forest-work.ts)
 and a nine-block signed window. The [independent readback](contour-measure.ts)
 checks exposed edges, contact faces, rooted offsets and both LODs. A cave

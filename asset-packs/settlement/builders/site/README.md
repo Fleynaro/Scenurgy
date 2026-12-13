@@ -408,6 +408,63 @@ near clip 0.03 m. Five material batches, 79,616 triangles in this view.
 The upright ribs and level floor still suggest a quarry. This image
 does not establish multi-storey traversal or performance on a device.
 
+### Eroded ribs on the same cut
+
+![The same four-way junction after the rock has been undercut](karst-eroded-fork.jpg)
+
+The [1.1 installation](../../specialists/site/karst.ts) replaces the 1.0
+`karst` provider **on a new lock only**. It inherits the same service,
+25 × 35 m dry footprint minimum, orientation, radius, approach, split rules
+and part addresses. There is no style switch, encoded graph or scene
+name. Pass `"eroded/v1"` as the last argument to [the local builder](karst.ts)
+and [its reader](karst-check.ts) to inspect that edition at detail 8, 16 or
+32. Omitting the argument retains 1.0. The actual installation chooses
+the edition, not camera distance. The near triangles remain the physical
+source; the far stream is for display only.
+
+[Rock sections](karst-mineral.ts) derive a common bedding phase, notch
+height, side cut and vein colour from the signed owner seed, real section
+pitch, depth and first exposed joint. The [sweep](karst-sweep.ts)
+transports each fork's exact vertices to both daughters. A rolled crest
+and re-partitioned lintel keep the dry perimeter at grade. Fewer
+collinear samples on the inspection floor pay for the new wall rail.
+Colour and normals share vertices only within a single part, with a
+crease at sharp changes. A transfer patch has at most 32 corners and
+180 indices. No shader, translucent proxy, new material or hidden
+collision wall is involved.
+
+**What if the exit on the left belongs to another branch?** The
+[side reader](karst-ribs.ts) does not know the seed or construction
+sections. It checks the projected wall sheets, then measures separating
+rock at foot, waist and head height at the terminal survey section.
+It rejects even a swap of east/west annotations on geometrically valid
+stone. This supplements full-route body clipping and support checks.
+It is not an arbitrary solid-intersection or flooded-cave solver.
+
+The [paired cold test](../../../../tests/integration/settlement/eroded-karst.test.ts)
+installs the two versions separately alongside the same district, cavern
+and contour providers. The recovered plan and every non-cave triangle
+(including normals and colours) agree at both survey levels. The wall
+contacts change, but not the measured falls or the player's route. The
+following numbers are **whole-survey typed-array transfers** through
+local worker scheduling. The test also checks for no growth in material
+batches, page count or native contact bytes on these two inputs.
+
+| Seed | Terminals | 1.1 cave faces, near / far | Near bytes, 1.0 → 1.1 | Far bytes, 1.0 → 1.1 | Native ticks |
+| --- | --- | --- | --- | --- | --- |
+| 239709 | 2 | 1,491 / 501 | 7,174,308 → 7,070,352 | 5,319,840 → 5,289,188 | 1,008 |
+| 830159 | 4 | 2,575 / 825 | 5,630,896 → 5,452,668 | 3,866,644 → 3,815,904 | 1,718 |
+
+The image uses the same cold player setup, eye and target as the 1.0
+image above, changing only the installed `karst` namespace to
+`erodedKarstSitePack`. Chromium WebGL2 / Babylon, five direct material
+batches and 79,918 near triangles. The floor and distribution axes still
+read as regular. The isolated matrix covers 84 combinations of seven
+pitches, four worlds and three detail levels under the existing 10,752
+face ceiling. Only the near interior has been visually compared here;
+this is not a full multi-angle visual gate, device benchmark or cross-chunk
+excavation proof.
+
 ## Grading a connected interior threshold
 
 The opt-in [workroom edition](../../specialists/site/venue.ts) physically joins the last dry [road arm](landscape.ts) and the [shell](shell.ts). The ownership seam is not a change of slope. The run starts at the level hub rim, continues across the parcel boundary and ends at the plinth lip. Interpolating a single plane over both spans removes the old 45 mm step. The [half-stride limit](../../site/road-profile.ts) includes normal lift of the capsule on an incline: a height field suitable for a point can still trap the actor. A pitch too small for that bound does not receive the offer.

@@ -9,6 +9,7 @@ export {
   packedVenueSitePack,
   cavernSitePack,
   karstSitePack,
+  erodedKarstSitePack,
   descentSitePack,
   cleftSitePack,
   foldedSitePack,
