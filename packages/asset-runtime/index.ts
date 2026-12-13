@@ -15,3 +15,12 @@ export {
   type MotionCheckpoint,
 } from "./motion";
 export { composeOutfit } from "./equipment/compose";
+
+export { prepareFlatFracture } from "./fracture";
+export type {
+  BondWear,
+  FlatFractureInput,
+  FlatFracturePlan,
+  FlatFractureState,
+  FractureIsland,
+} from "./fracture";

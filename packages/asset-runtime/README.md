@@ -22,6 +22,38 @@ An [asset edition](../asset-sdk/link.ts) may also supply a bounded `surfaceProfi
 
 The [bundled GLB reader](bundled-glb.ts) accepts a pack-owned resource URL and expected length. It caps streamed bytes before copying, releases the reader even on errors and leaves digest validation to the importer. Both original courier packs use it.
 
+## Flat fracture preparation
+
+[prepareFlatFracture](fracture.ts) accepts only the common SDK's pinned local
+piece/bond policy. An owning worker supplies one coherent, detached snapshot:
+an exact instance, any previous sparse wear, a normalized effect and already
+resolved bond weights, and fixed or proved-unbound observations for every
+referenced support. The provider does not assign external anchors to itself.
+Unresolved or moving support is incomplete, not unbound; `whole`-only and
+`none` recipes do not silently enter the local algorithm.
+
+It validates the SDK references and exact recipe bytes, saturates wear, walks
+the surviving graph in linear time and sorts the bounded output by stable
+keys. Fixed ports act as boundary witnesses; they do not weld separate
+islands or establish load capacity. Openings and unsupported physics are not
+inferred from graph connectivity. The proposal has complete piece/part
+membership, mass, fixed ports, newly broken joints and prepared cap-slot
+references; a referenced cap is not proof of newly visible geometry. Wear is
+per instance, and only its `wear=1` rows represent broken joints. The output
+is detached data, or an explicit unsupported/incomplete/budget/cancellation
+outcome. The SDK record cap and a deterministic graph-work reservation bound
+the preparation; these are not timing, GPU or body-admission measurements.
+
+[Focused local tests](../../tests/integration/assets/flat-fracture.test.ts)
+use independently prepared chair and table stock with measured near/far foot
+surfaces, recover sparse wear with a fresh exact SDK materializer, and compare
+varied graphs with an independent transitive-closure oracle. Run
+`npm exec -- vitest run tests/integration/assets/flat-fracture.test.ts`.
+This is part of D02/D03, *not* a damage action or Stage 1 release pass. The
+World still needs authorization and effect-time fences, a deduplicated
+journal transition, verified cap/body geometry and visibility, runtime leases,
+and split/settlement recovery before exposing damage.
+
 ## Timed presentation
 
 The [motion adapter](motion.ts) offers replay, timing and scheduling operations. A checkpoint binds one cursor and its observed part frames to an installed provider, version, exact host recipe and hash of rig inputs. Restore rejects mismatched bindings, then evaluates the pose with no action dispatch. For an entire replay the host must retain time-indexed external observations. A single checkpoint cannot predict future motion.

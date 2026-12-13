@@ -49,6 +49,14 @@ The first [static optical query](../apps/client/perception/README.md) evaluates 
 validated construction triangles and ordered transmission. It does not make photographs or mesh
 IDs into actor knowledge, and it leaves the worker, perception protocol and joined fixture open.
 
+[Prepared fracture](../packages/asset-runtime/README.md#flat-fracture-preparation)
+evaluates bounded wear and rigid islands over exact SDK recipes. It rejects
+missing anchor evidence and a changed owner or recipe. The local controls
+measure real chair and table support surfaces in both LODs and compare the
+joint graph to an independent oracle. This covers preparation only, not G22
+or the joined fixture: actual cap geometry, authoritative effects, activation
+and cold recovery of a pending or settled split remain missing.
+
 The first [subtractive volume](../asset-packs/nature/volumetric/README.md) contributes a real
 terrain opening and independently verified collider. Native capsule sweeps distinguish the
 open and sealed mouth, and the browser review inspects actual mesh surfaces. The underground
