@@ -15,8 +15,8 @@ import { supportsRelationalSiteSource } from "./relational-source-edition";
 import {
   admitSiteSource,
   allowsCountedSiteSource,
+  checkSiteCoreProjection,
   checkSiteSource,
-  genesisSiteSource,
   needsSiteSource,
   siteSeed,
 } from "./typed-source";
@@ -332,8 +332,7 @@ export async function siteGeneration(
         };
         const joined = ids ? joinSite(branch, ids, stock) : branch;
         const request = joined.request;
-        if (successor && (request.frontages || genesisSiteSource(request, kit)))
-          throw new ProjectionFault("Unsupported");
+        if (successor) checkSiteCoreProjection(ticket.ir, request, kit, !ids);
         // Ordinary signed streets must not pay the whole-graph subdivision
         // charge. When authorized, retries share their original work account.
         if (

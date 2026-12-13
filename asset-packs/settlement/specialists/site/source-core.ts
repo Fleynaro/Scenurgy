@@ -13,14 +13,23 @@ export const countedRetainedSourceSiteCore = freezeData({
   ...retainedSourceSiteCore,
   version: "1.6.0",
 } as const);
-export type RetainedSourceCoreDeclaration =
-  | typeof retainedSourceSiteCore
-  | typeof countedRetainedSourceSiteCore;
+/** Adds one directly authorized local signed frontage at birth, never a
+ * remote continuation or permission to mutate the signed graph later. */
+export const signedRetainedSourceSiteCore = freezeData({
+  ...countedRetainedSourceSiteCore,
+  version: "1.7.0",
+} as const);
+const compiledCores = [
+  retainedSourceSiteCore,
+  countedRetainedSourceSiteCore,
+  signedRetainedSourceSiteCore,
+] as const;
+export type RetainedSourceCoreDeclaration = (typeof compiledCores)[number];
 const editions = new WeakMap<Catalog, RetainedSourceCoreDeclaration>();
 
 /** @param value - Compiled linkage, not something a recipe or command can establish. */
 export const isRetainedSourceCore = (value: unknown): value is RetainedSourceCoreDeclaration =>
-  value === retainedSourceSiteCore || value === countedRetainedSourceSiteCore;
+  compiledCores.some((edition) => value === edition);
 
 /** @param catalog - Exact linked Site metadata. @param pin - Verified compiled foundation pin.
  * @param edition - Same sealed linkage used to construct the installed foundation.
@@ -46,5 +55,11 @@ export function linkRetainedSourceCore(
 export const hasRetainedSourceCore = (catalog: Catalog) => editions.has(catalog);
 
 /** @param catalog - Immutable linked core. @returns Whether it replays a fixed direct roster. */
-export const hasCountedRetainedSourceCore = (catalog: Catalog) =>
-  editions.get(catalog) === countedRetainedSourceSiteCore;
+export const hasCountedRetainedSourceCore = (catalog: Catalog) => {
+  const core = editions.get(catalog);
+  return core === countedRetainedSourceSiteCore || core === signedRetainedSourceSiteCore;
+};
+
+/** @param catalog - Exact compiled core. @returns Its narrow signed birth eligibility. */
+export const hasSignedRetainedSourceCore = (catalog: Catalog) =>
+  editions.get(catalog) === signedRetainedSourceSiteCore;

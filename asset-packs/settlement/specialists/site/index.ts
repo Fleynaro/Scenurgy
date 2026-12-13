@@ -24,7 +24,11 @@ export {
 } from "./catalog";
 export { siteGeneration, restoreSite } from "./generation";
 export { siteSeed } from "./typed-source";
-export { countedRetainedSourceSiteCore, retainedSourceSiteCore } from "./source-core";
+export {
+  countedRetainedSourceSiteCore,
+  retainedSourceSiteCore,
+  signedRetainedSourceSiteCore,
+} from "./source-core";
 export {
   countedRelationalSourceSitePack,
   relationalSourceSitePack,

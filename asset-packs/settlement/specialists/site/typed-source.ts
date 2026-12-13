@@ -31,7 +31,11 @@ import {
   supportsRelationalSiteSource,
 } from "./relational-source-edition";
 import { sitePopulations } from "./populations";
-import { hasCountedRetainedSourceCore, hasRetainedSourceCore } from "./source-core";
+import {
+  hasCountedRetainedSourceCore,
+  hasRetainedSourceCore,
+  hasSignedRetainedSourceCore,
+} from "./source-core";
 import { admitSourceCoreAppend } from "./source-core-append";
 import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
 import type { ConstructiveChoice } from "@scenurgy/solver";
@@ -254,6 +258,41 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
   );
 }
 
+const ordinarySignedKeys = new Set(["id", "type", "min", "end", "count", "floors", "style"]);
+
+/** @param ir - Original untouched normalized command.
+ * @param request - This exact branch before physical trial, or the reopened construction.
+ * @param kit - Independently linked pin. @param birth - Authority of the initial survey.
+ * Admit one authored rectangular frontage only. A separate signed future,
+ * specialized source grammar, derived grant or retained mutation is not a
+ * consequence of a real street satisfying this finite birth request. */
+export function checkSiteCoreProjection(
+  ir: GenerationIR,
+  request: SiteRequest,
+  kit: SiteInstallation,
+  birth: boolean,
+) {
+  ensure(!genesisSiteSource(request, kit));
+  const groups = request.frontages;
+  if (groups === undefined) return;
+  const [local] = groups;
+  ensure(
+    birth &&
+      kit.regional &&
+      hasSignedRetainedSourceCore(kit.metadata) &&
+      groups.length === 1 &&
+      !request.populations?.length &&
+      local &&
+      Object.keys(local).every((key) => ordinarySignedKeys.has(key)) &&
+      ir.constraints.filter(
+        ({ expression, strength }) =>
+          strength === "hard" &&
+          expression.kind === "call" &&
+          expression.op === "regional:frontage",
+      ).length === 1,
+  );
+}
+
 /** @param request - Verified survey projection. @param kit - Exact readers.
  * @param birth - Dispatched first survey or independently indexed original surface binding.
  * @returns Whether the writer must retain the original typed intent under this edition.
@@ -315,9 +354,8 @@ export async function checkSiteSource(
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
   if (successor) {
-    ensure(
-      birth && !kit.stock.hasMeasurements && !request.frontages && !genesisSiteSource(request, kit),
-    );
+    ensure(birth && !kit.stock.hasMeasurements);
+    checkSiteCoreProjection(ir, request, kit, birth);
     // The original, normalized birth is mandatory under the core pin. The
     // shape of a saved recipe cannot choose the mode or broaden these roots.
     admitSiteSource(ir, kit, priorRevision);
