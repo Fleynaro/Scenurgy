@@ -61,6 +61,28 @@ These are import files, not new menu tools. The **Walkable interiors** tool and 
 courts** keep their original catalogue. Use **Download custom preset**
 after editing; do not replace the digest in a file.
 
+## Walk the upper loop
+
+[West-facing gallery](west-gallery.json) is an editable import, not a menu
+item. On `/world.html`, choose **Custom presets → Open preset file → Generate
+from JSON**. Use **Save checkpoint**, return home, then **Continue → Walk on
+ground**. Move with WASD and drag to look. At seed `421711`:
+
+1. You face the annex door. Go straight through the hall to the first
+   fork (`z`). The left branch ends at `b`; straight on, turn right at
+   `c` for the other end, `e`. Return to the street.
+2. Facing out, turn left and follow the paved bends. At the far end turn
+   left into the gallery. Pass the desk and chair and climb the 31 steps.
+3. At the landing `j` either side leads to `u`. The short spur off `t` ends
+   at `k`. Return down the same stair.
+
+Letters refer to the two graphs under **Edit structured requirements**.
+**Edit spatial sketch** retains them together with the furnishing requests.
+The [native test](../../../../tests/integration/player/west-gallery.test.ts)
+reopens the [original resident edition](../../composition/site/resident-rooms.edition.ts)
+and walks both branches each way without a second spawn. It does not give
+ordinary Standard stairs new movement permissions.
+
 ## Import two off-centre homes
 
 Download [Shifted homes](shifted-homes.json). At `/world.html`, choose

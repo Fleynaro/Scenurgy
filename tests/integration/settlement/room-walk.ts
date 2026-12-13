@@ -11,7 +11,11 @@ import {
   stepBodies,
   type SiteSurfaces,
 } from "../../../apps/client/rendering/site/physical-surfaces";
-import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
+import {
+  enterSiteGround,
+  siteWalker,
+  type SiteGround,
+} from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
 import { front, route } from "./site-footpath";
 
@@ -295,13 +299,15 @@ export function walkRooms(
 
 /** @param plan - Independently decoded cold survey. @param mesh - Transferred
  * near geometry with actual signed flight membership. @param hub - Origin.
- * @param annex - Other connected venue. @returns One live round trip.
+ * @param annex - Other connected venue. @param spawn - Optionally require the actual
+ * Player admission, not a chosen origin. @returns One live round trip.
  * One reset outside the first door is the entire course's only spawn. */
 export async function tourRooms(
   plan: SitePlan,
   mesh: SiteGeometry,
   hub: SitePlacement,
   annex: SitePlacement,
+  spawn?: "player",
 ) {
   const a = roomCircuit(plan, mesh, hub, true),
     b = roomCircuit(plan, mesh, annex, true);
@@ -310,10 +316,12 @@ export async function tourRooms(
   const path = [left, ...route(plan, left, right)];
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const actor = ground.controller;
-    expect(actor.reset(ground.current(), a.start)).toMatchObject({
-      kind: "Placed",
-      pose: { support: "survey:land" },
-    });
+    if (spawn === "player") expect(enterSiteGround(plan, ground)?.pose.support).toBe("survey:land");
+    else
+      expect(actor.reset(ground.current(), a.start)).toMatchObject({
+        kind: "Placed",
+        pose: { support: "survey:land" },
+      });
     let ticks = 0;
     const join = (dir: 1 | -1) => {
       for (let i = dir > 0 ? 1 : path.length - 2; i >= 0 && i < path.length; i += dir) {
