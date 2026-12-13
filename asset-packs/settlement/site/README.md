@@ -492,14 +492,24 @@ connection, even when a street and its district are already present elsewhere
 in the World. The [combined Worker test](../../../tests/integration/player/p20-delivery-bearing.test.ts)
 exercises both sides and cold replay from matching manifest pins.
 
-For a fresh fixed parcel, the search can reject one exact supplier before
-trying interior positions if _every_ permissible front is known closed. This
-requires hard no-pavement marks or a dry, paint-only transport input with no
-paint at any possible front. A routed link, possible bridge bearing, retained
-road or eligible painted front leaves normal alternatives open. The same
-bounded account pays for both native LOD reads; missing membership remains
-unresolved. A positive local read still goes through independent World and
-cold verification; this probe cannot issue geometry or consume a receipt.
+For a fresh survey, the search can classify one fixed supplier tuple before
+trying interior positions if _every_ permissible front is known closed. It
+uses either the exact pin or a small, fully scanned propagated centre domain,
+including its hard footprint and centre masks. Hard no-pavement marks rule
+out a station; when no other road producer is possible, only positive paint
+can supply an unpaved front. One candidate station that might carry a dry road,
+or an incomplete scan, leaves ordinary placement open. An occupied survey
+does not use this shortcut. Work is charged once to the shared allowance,
+including both native LOD reads. Missing membership stays unresolved; explicit
+negative physical evidence rejects only the fixed supplier. A positive floor
+read still goes through independent World and cold verification.
+
+The [mixed street and interior regression](../../../tests/integration/settlement/site-native-support.test.ts)
+uses the same closed request to compare 12,110 local provider geometry calls
+before the bounded-domain proof with two calls after it. Those are counts
+for one fixture, not browser or overall generation timings. An independent
+supplier can still use the same unpinned region, and a variant with a
+reachable painted boundary retains its prior placement and full verification.
 
 An incompatible tuple can return to ordinary provider selection without writing
 any owner, service relation or terrain. Cold readback reconstructs the same

@@ -821,7 +821,17 @@ export function solveSite(
         reason: "RejectedAssignment",
         detail: "Contradictory spatial bounds, route components or pinned support",
       };
-    if (!observed) requireHardDetachedBearing(request, paint, registry, budget);
+    // The optional whole-domain proof has a small share of what remains.
+    // It must never turn an unfinished scan into a geometric refusal.
+    if (!observed)
+      requireHardDetachedBearing(
+        request,
+        paint,
+        registry,
+        budget,
+        domains,
+        Math.min(4096, Math.floor((max - budget.used) / 32)),
+      );
     const extents = new Map<string, SiteBounds>();
 
     for (const item of request.items) {

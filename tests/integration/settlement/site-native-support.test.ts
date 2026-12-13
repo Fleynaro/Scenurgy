@@ -1,18 +1,27 @@
-import { expect, it } from "vitest";
-import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { assert, expect, it } from "vitest";
+import {
+  author,
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
 import {
   buildSiteGeometry,
   solveSite,
   stockExtents,
   type SiteStockFrame,
+  type SiteSketch,
 } from "@scenurgy/settlement-pack";
 import {
   installSiteProviders,
   restoreSite,
   siteDraft,
   siteGeneration,
+  siteLayoutCapability,
 } from "@scenurgy/settlement-pack/specialists";
 import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
+import { InstalledLayoutRegistry, type GenerationDecision } from "@scenurgy/generation";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import { planSite } from "../../../apps/client/compute/site";
@@ -36,7 +45,7 @@ const fixture = {
  * @param halfWidth - Optional measured wall extent inside the existing reservation.
  * @returns An independent rectangular room with an actual roof, rear wall and threshold. */
 function workshop(
-  bearing: (detail: "near" | "far") => boolean | undefined,
+  bearing: (detail: "near" | "far", frontage: boolean) => boolean | undefined,
   native = true,
   halfWidth?: number,
 ): SiteProviderPack {
@@ -74,7 +83,7 @@ function workshop(
         water: false,
         entrance: false,
         useApproach: false,
-        build(s, _role, width, depth) {
+        build(s, _role, width, depth, _seed, frontage = false) {
           const x = halfWidth ?? width / 2 - 0.48,
             z = depth / 2 - 0.36,
             y = 0.31;
@@ -93,7 +102,7 @@ function workshop(
             undefined,
             undefined,
             { kind: "transmissive", transmittance: 0.28 },
-            bearing(s.mesh.detail),
+            bearing(s.mesh.detail, frontage),
           );
           s.face(
             "roof",
@@ -383,3 +392,207 @@ it("reopens an unbound supplier choice after physical refusal without a partial 
     "goods:joinery",
   );
 }, 15000);
+
+/** Count actual geometry calls, not only the outer provider iteration. A missing
+ * detached slot on the preferred shell cannot be fixed by sampling another dry
+ * tile if no authorized pavement can ever front its whole centre domain. */
+function phasedShell(reads: boolean[], lost: boolean | undefined) {
+  const a = workshop((lod, frontage) => {
+    reads.push(frontage);
+    return lod === "near" || frontage ? true : lost;
+  });
+  return {
+    ...a,
+    version: lost === undefined ? "1.4.0" : "1.5.0",
+    symbols: [
+      {
+        kind: "type",
+        id: "workshop:Workspace",
+        label: "Roofed place for working",
+        parents: ["site:Shelter"],
+      } as const,
+      ...a.symbols.map((x) =>
+        x.id === "workshop:Hut" ? { ...x, parents: ["workshop:Workspace"] } : x,
+      ),
+    ],
+    recipes: a.recipes.map((recipe) => ({ ...recipe, entrance: true })),
+  } satisfies SiteProviderPack;
+}
+
+async function mixedFloor(settings: {
+  readonly open: boolean;
+  readonly exact?: boolean;
+  readonly pin?: readonly [number, number];
+  readonly lost?: false;
+}) {
+  const reads: boolean[] = [],
+    alternateReads: boolean[] = [];
+  const primary = phasedShell(reads, settings.lost);
+  const declared = await installSiteProviders([primary]);
+  const pin = declared.metadata.packPin(primary.namespace);
+  const recipe = workshop((_detail, frontage) => {
+    alternateReads.push(frontage);
+    return true;
+  }).recipes[0];
+  assert(pin && recipe);
+  // Same functional parent but a separately pinned implementation, not a
+  // disguised solver key or a second recipe magically recovered on cold.
+  const secondary: SiteProviderPack = {
+    namespace: "yardworks",
+    version: "1.0.0",
+    dependencies: [pin],
+    symbols: [
+      {
+        kind: "type",
+        id: "yardworks:Studio",
+        label: "Detached stone workshop",
+        parents: ["workshop:Workspace"],
+      },
+      {
+        kind: "provider",
+        id: "yardworks:masonry",
+        label: "Stone shell",
+        outputs: ["yardworks:Studio"],
+      },
+    ],
+    recipes: [
+      {
+        ...recipe,
+        provider: "yardworks:masonry",
+        type: "yardworks:Studio",
+        form: "yardworks:studio",
+        entrance: true,
+      },
+    ],
+  };
+  const packs = [primary, goods, secondary];
+  const kit = await installSiteProviders(packs);
+  const seed = settings.open ? 52608 : 716205;
+  const root = {
+    world: parseDurableId("district:lantern-yard", ""),
+    timeline: parseDurableId("district:survey", ""),
+    seed: parseWorldSeed(seed),
+    catalog: kit.metadata.lock,
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+  };
+  const fromNorth = Array.from({ length: 9 }, (_, i) => [3 + i, 2] as const);
+  const extension = settings.open
+    ? [
+        ...Array.from({ length: 7 }, (_, i) => [11, 3 + i] as const),
+        ...Array.from({ length: 5 }, (_, i) => [6 + i, 9] as const),
+      ]
+    : [];
+  const sketch: SiteSketch = {
+    ...fixture,
+    size: 13,
+    items: [
+      {
+        id: "atelier",
+        form: settings.exact ? "workshop:Hut" : "workshop:Workspace",
+        region: [3, 4, 9, 8],
+        ...(settings.pin && { pin: settings.pin }),
+      },
+      { id: "bundles", form: "goods:Coffer" },
+      { id: "market-lamp", form: "lamp", pin: [2, 2] },
+    ],
+    links: [
+      { from: "atelier", to: "bundles", kind: "servedBy" },
+      { from: "market-lamp", to: "atelier", kind: "near", distance: 10 },
+    ],
+    samples: [...fromNorth, ...extension].map((at) => ({ at, layer: "road", value: 1 })),
+  };
+  const journal = new WorldJournal(root),
+    original = journal.snapshot();
+  const decisions: GenerationDecision[] = [];
+  const world = new InstalledLayoutRegistry([siteLayoutCapability(kit)], {
+    trace: (message) => {
+      decisions.push(message);
+    },
+  });
+  const result = await world.handle(
+    journal,
+    canonicalJson(siteDraft(root, sketch)),
+    new AbortController().signal,
+  );
+  return { result, journal, root, original, reads, alternateReads, decisions, packs, kit };
+}
+
+it("classifies an unpinned region with no possible road-bearing phase before trying independent suppliers", async () => {
+  const missing = await mixedFloor({ open: false, exact: true });
+  expect(missing.result, "native reads: " + String(missing.reads.length)).toEqual({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
+  expect(missing.reads).toEqual([false, false]);
+  expect(missing.alternateReads).toEqual([]);
+  expect(missing.journal.head()).toBe(missing.original.head);
+  expect(missing.journal.read()).toBe(missing.original.view);
+  expect(missing.journal.batches(undefined, 1)).toEqual([]);
+  expect(missing.journal.commandReceipts(undefined, 1)).toEqual([]);
+
+  const rejected = await mixedFloor({ open: false, exact: true, lost: false });
+  expect(rejected.result).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+  expect(rejected.reads).toEqual([false, false]);
+  expect(rejected.alternateReads).toEqual([]);
+  expect(rejected.journal.read()).toBe(rejected.original.view);
+  const pinned = await mixedFloor({ open: false, exact: true, pin: [6, 7] });
+  expect(pinned.result).toEqual(missing.result);
+  expect(pinned.journal.batches(undefined, 1)).toEqual([]);
+
+  const complete = await mixedFloor({ open: false });
+  expect(complete.result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+  expect(complete.reads).toEqual([false, false]);
+  const choices = complete.decisions.flatMap(({ phase, offers }) =>
+    phase === "providers" ? (offers?.find(({ role }) => role === "atelier")?.provider ?? []) : [],
+  );
+  expect(choices).toEqual(["workshop:shell", "yardworks:masonry"]);
+  const { journal, root, packs } = complete;
+  const saved = journal.captureRootCheckpoint();
+  expect(saved.batches).toHaveLength(1);
+  expect(saved.receipts).toHaveLength(1);
+  const cold = WorldJournal.recover(root, structuredClone(saved));
+  const receiver = await installSiteProviders([...packs].reverse());
+  const { request, plan, edges } = await restoreSite(cold, undefined, receiver);
+  expect(request.items.find((p) => p.id === "atelier")?.pin).toBeUndefined();
+  const shell = plan.placed.find((p) => p.id === "atelier"),
+    coffer = plan.placed.find((p) => p.id === "bundles");
+  assert(shell && coffer);
+  expect(shell.form).toBe("yardworks:studio");
+  expect(coffer.bay?.owner).toBe(shell.id);
+  expect(plan.tiles.filter((tile) => tile.road)).toHaveLength(9);
+  expect(edges).toContainEqual({
+    from: "site:atelier",
+    to: "site:bundles",
+    relation: "site:servedBy",
+  });
+  for (const detail of ["near", "far"] as const) {
+    const geometry = buildSiteGeometry(plan, detail, 0, plan.size, undefined, receiver.stock);
+    const floor = geometry.owners.find(({ id }) => id === coffer.id)?.bounds;
+    expect(floor?.min[1]).toBeCloseTo(shell.y + 0.31, 5);
+    expect(geometry.owners.find(({ id }) => id === "market-lamp")).toBeDefined();
+  }
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+}, 30_000);
+
+it("leaves an unpinned support eligible when one boundary permits a real dry frontage", async () => {
+  const open = await mixedFloor({ open: true, exact: true });
+  expect(open.result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+  // Exact checkpoint from the baseline with a real possible frontage.
+  // Proof discovery must not open another geometry query on this path.
+  expect(await canonicalHash(open.journal.captureRootCheckpoint())).toBe(
+    "0df07ea0a811ec599af178e0e34795e1b1dbece01a96bbd552fb67f13116aaef",
+  );
+  expect(open.reads.length).toBeLessThanOrEqual(92);
+  expect(open.reads).toContain(true);
+  expect(open.alternateReads).toEqual([]);
+  const { plan, request } = await restoreSite(open.journal, undefined, open.kit);
+  const room = plan.placed.find((p) => p.id === "atelier");
+  assert(room);
+  expect(request.items.find((p) => p.id === room.id)?.pin).toBeUndefined();
+  expect(room.at[1]).toBe(7);
+  expect(room.turn).toBe(0);
+  const pavement = plan.tiles[(room.at[1] + 2) * plan.size + room.at[0]];
+  expect(pavement).toMatchObject({ road: true, water: false });
+}, 20_000);
