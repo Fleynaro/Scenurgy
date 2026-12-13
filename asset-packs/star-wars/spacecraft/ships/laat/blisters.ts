@@ -99,18 +99,44 @@ export function blisters(m: Skin): void {
     );
     rail(m, "ash", point(-2.04, 0.54, -0.32), point(-0.8, 0.09, 0), 0.055, 0.052, 6, false);
     rail(m, "trench", point(-1.03, 0, 0), point(-0.82, 0, 0), 0.245, 0.2, count(m, 16, 10, 6));
+    if (m.furnished) m.select(side < 0 ? "port.pane" : "starboard.pane");
     oval(m, "clear", c, [0.9, 0.9, 0.9], count(m, 32, 20, 8), count(m, 18, 12, 6));
-    band(m, c, 0.941, 0, 0.069);
-    band(m, c, 0.935, 1.132, 0.046, false, true);
-    band(m, c, 0.934, -1.132, 0.046, false, true);
-    if (m.level !== 2) {
-      band(m, c, 0.935, Math.PI / 2, 0.041, false, true);
-      band(m, c, 0.946, 0, 0.027, true);
+    if (m.furnished) {
+      m.select();
+      // Keep a single hoop between the side bearings. A crossed band
+      // through the middle of the viewport obstructed the empty chair.
+      band(m, c, 0.937, 0, 0.055);
+      band(m, c, 0.933, Math.PI / 2, 0.059, false, true);
+      if (m.level < 2) {
+        m.box("gold", shift(c, [-0.123, 0.887, -0.093]), shift(c, [0.123, 0.955, 0.093]));
+        for (const k of [-1, 1])
+          for (let j = 0; j < (m.level === 0 ? 5 : 2); j++) {
+            const a = 0.52 + j * 0.134;
+            rail(
+              m,
+              "steel",
+              point(k * 0.93 * Math.sin(a), 0, 0.93 * Math.cos(a)),
+              point(k * 0.944 * Math.sin(a), 0, 0.944 * Math.cos(a)),
+              0.014,
+              0.014,
+              6,
+            );
+          }
+      }
+    } else {
+      band(m, c, 0.941, 0, 0.069);
+      band(m, c, 0.935, 1.132, 0.046, false, true);
+      band(m, c, 0.934, -1.132, 0.046, false, true);
+      if (m.level !== 2) {
+        band(m, c, 0.935, Math.PI / 2, 0.041, false, true);
+        band(m, c, 0.946, 0, 0.027, true);
+      }
     }
     rail(m, "ash", point(0.84, 0, 0), point(0.958, 0, 0), 0.209, 0.203, count(m, 22, 12, 7));
     rail(m, "trench", point(0.96, 0, 0), point(1.05, 0, 0), 0.184, 0.198, count(m, 22, 12, 7));
     rail(m, "steel", point(1.051, 0, 0), point(1.078, 0, 0), 0.152, 0.124, count(m, 18, 10, 6));
     if (m.level < 2) rail(m, "seam", point(1.077, 0, 0), point(1.082, 0, 0), 0.073, 0.063, 12);
+    if (m.furnished) continue;
     m.box("trench", shift(c, [-0.32, -0.36, -0.39]), shift(c, [0.32, -0.24, 0.22]));
     m.box("steel", shift(c, [-0.275, -0.27, -0.46]), shift(c, [0.275, 0.432, -0.31]));
     if (m.level === 2) continue;

@@ -53,10 +53,19 @@ function ribs([z, w, top, b]: Frame, sign: number): Vec3[] {
  * Two-edge seam strips sit on their own ruled cell so marks cannot leave the skin when the slope changes.
  */
 function dorsal(m: Skin, variation: number) {
+  // Station 13 is the aft stop behind the elevated chair; 17 is the
+  // forward dashboard bulkhead. Keep the rim on the seventh longitudinal
+  // rail. The same point closes both the fuselage and the cockpit lining.
+  const rim = (f: Frame, sign: number) => {
+    const row = ribs(f, sign);
+    if (m.furnished && f[0] >= 2.5 && f[0] <= 6.65)
+      row[7] = [sign * Math.min(0.49, f[1] * 0.51), f[2], f[0]];
+    return row;
+  };
   for (const sign of [-1, 1])
     for (const [i, frame] of frames.entries()) {
       const next = frames[i + 1],
-        a = ribs(frame, sign);
+        a = rim(frame, sign);
       if (i === 0 || !next) {
         for (const [j, p] of a.entries()) {
           const q = a[j + 1];
@@ -65,7 +74,7 @@ function dorsal(m: Skin, variation: number) {
         }
       }
       if (!next) break;
-      const b = ribs(next, sign);
+      const b = rim(next, sign);
       const bottom: Vec3 = [0, frame[3], frame[0]],
         bot2: Vec3 = [0, next[3], next[0]];
       m.face(
@@ -81,6 +90,16 @@ function dorsal(m: Skin, variation: number) {
           r = b[j + 1],
           s = b[j];
         if (!q || !r || !s) break;
+        if (m.furnished && j === 7 && i >= 13 && i < 17) {
+          // Do not just increase the glass transmission: that would leave
+          // a solid roof across both sight lines. Turn it down at the rim.
+          const foot = (point: Vec3): Vec3 => [point[0], 3.02, point[2]];
+          m.face("trench", [-sign, 0, 0], p, s, foot(s), foot(p));
+          m.face("trench", [0, 1, 0], foot(p), foot(q), foot(r), foot(s));
+          if (i === 13) m.face("trench", bow, p, q, foot(q), foot(p));
+          if (i === 16) m.face("trench", aft, s, r, foot(r), foot(s));
+          continue;
+        }
         const normal: Vec3 = [sign * (q[1] - p[1]), sign * (p[0] - q[0]), 0];
         const idx = (i * 9 + j) * 11;
         const shade: Paint =
@@ -238,12 +257,15 @@ export function canopy(m: Skin) {
       const p = ring(row, j),
         q = ring(row, j + 1);
       if (!i || !next) m.face("stripe", i ? bow : aft, p, q, [0, row[1], row[0]]);
+      // The raised tub ends below the top of the arch. Return its lining
+      // across the two end seals so no exterior plating shows inside.
+      if (m.furnished && (i === 2 || i === 11)) m.face("trench", bow, p, q, [0, row[1], row[0]]);
       if (!next) continue;
       const t = ring(next, j),
         r = ring(next, j + 1),
         u = Math.abs((j + 0.5) / halves);
       const pane = row[4] === "glass" || row[4] === "carbon";
-      const edge = i < 8 ? 0.55 : 0.652;
+      const edge = m.furnished ? (i < 8 ? 0.608 : 0.667) : i < 8 ? 0.55 : 0.652;
       const coat: Paint =
         pane && u >= edge ? "stripe" : pane && u >= edge - 0.08 ? "carbon" : row[4];
       // Along a row, the normal follows the elliptical section. The
@@ -264,7 +286,9 @@ export function canopy(m: Skin) {
           ) / dz,
         ];
       };
+      if (m.furnished && coat === "glass") m.select(i < 8 ? "upper.pane" : "forward.pane");
       m.face(coat, [p[0] + q[0], 1 - u, 0], p, q, r, t, glazing);
+      if (m.furnished && coat === "glass") m.select();
     }
     if (next)
       for (const side of [-1, 1]) {
@@ -288,6 +312,7 @@ export function canopy(m: Skin) {
         }
       }
   }
+  if (m.furnished) return; // the inspection edition fits the four independent stations
   if (m.level !== 2)
     for (const [z, y] of [
       [5.43, 3.89],

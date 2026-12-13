@@ -34,7 +34,7 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Invisible Hand](ships/invisible-hand/README.md)                   | Invisible Hand                | orbit |    42,076 / 13,603 / 4,998 |       2,297,304 |      73 |
 | [Millennium Falcon](ships/millennium-falcon/README.md)             | Millennium Falcon             | orbit |    39,000 / 13,380 / 3,982 |       2,161,680 |      71 |
 | [Death Star](stations/death-star/README.md)                        | Death Star                    | orbit |    38,660 / 10,508 / 3,360 |       2,100,024 |      21 |
-| [Republic Gunship LAAT/i](ships/laat/README.md)                    | Republic transport            | orbit |    35,224 / 16,344 / 5,258 |       2,001,840 |      75 |
+| [Republic Gunship LAAT/i](ships/laat/README.md)                    | Republic transport            | orbit |    39,172 / 17,948 / 5,570 |       2,236,632 |      81 |
 | [Munificent-class star frigate](ships/munificent/README.md)        | Munificent-class star frigate | orbit |    34,380 / 13,598 / 5,284 |       1,870,344 |      83 |
 | [Imperial Star Destroyer](ships/star-destroyer/README.md)          | Imperial fleet                | orbit |    45,248 / 15,654 / 4,558 |       2,460,096 |      42 |
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |     16,088 / 8,000 / 4,842 |         931,392 |      18 |

@@ -14,6 +14,16 @@ export class Skin extends Plating<LaatParameters & { beam: number }, Paint, Part
   public constructor(part: Part, p: LaatParameters, level: number, sign = 1) {
     super(part, { ...p, beam: 100 }, level, sign, 17.69);
   }
+  /** Only the independently pinned Models writer opens the cockpit tub.
+   * Historical Worlds continue to draw the uninterrupted dorsal shell. */
+  public get furnished(): boolean {
+    return false;
+  }
+  /** @param name - Stable surface owner inside the current material batch.
+   * Omit the owner to return to the physical assembly. */
+  public select(name?: string): void {
+    this.owner = name ?? this.part;
+  }
   /** @param coat - Authored role. @returns Shared swatch at this LOD, preserving glass transmission. */
   protected override finish(coat: Paint | CommonPaint) {
     if (this.level === 0) return coat;
