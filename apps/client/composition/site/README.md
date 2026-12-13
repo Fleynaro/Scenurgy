@@ -401,6 +401,31 @@ catalog, Player control or F11 authority is added. A separately invoked
 can plan these same signed rows in independent realms under the existing
 shared Worker pool.
 
+## Native dry access planning from one sparse edge
+
+The optional [native receiver](regional-window-candidate.ts) borrows one
+original, still-current signed observation. Its canonical adjacent edge
+and exact authored v2 clause enter the ordinary terrain, Roads and
+Buildings solvers without address-based re-pairing or a held reservation.
+The sparse transverse sample is advisory. The actual crossing is reported
+separately, in World millimetres. An explicit transverse station can only
+narrow the bounded ranked search; a different crossing is never substituted.
+
+The [literal cut probe](regional-window-evidence.ts) verifies a one-metre
+pavement patch across the logical cut in both native and visible streams
+at both LODs, independent of the candidate's declared bounds. This is
+not the half-pitch-offset native page seam. The existing independent
+lot solver checks a one-metre passage with two metres of headroom,
+actual foundation, doorway and reach in the original terrain frame.
+The [opposite-endpoint test](../../../../tests/integration/settlement/site-regional-window-native.test.ts)
+recovers the same native crossing and 58.5 m pavement run from both cold
+neighbor reads; its advisory sample lies 40.5 m away along the edge.
+
+No geometry is published and the scoped result is never registered with
+the ordinary hold reviewer. Copy, foreign World, stale report and absent
+opportunity cannot launch a new physical read. The exact native proof is
+not a durable world record, F11 grant or default player behavior.
+
 ## One explicit bounded regional release
 
 The opt-in [host prototype](regional-publication.ts) prepares one second

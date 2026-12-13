@@ -17,6 +17,7 @@ import {
   planRegionalWindowField,
   type RegionalWindow,
   type RegionalWindowBudget,
+  type RegionalWindowResult,
 } from "../../compute/site/regional-window-plan";
 
 export {
@@ -60,6 +61,46 @@ async function openRegionalWindow(
   return { kind: "Open" as const, wanted, current, carrier, field, typed, head };
 }
 
+export type SignedRegionalWindowPlan = Extract<RegionalWindowResult, { kind: "PlanningOnly" }>;
+type AuthoredTerrain = Extract<Awaited<ReturnType<typeof openRegionalWindow>>, { kind: "Open" }>;
+const authoredWindows = new WeakMap<
+  SignedRegionalWindowPlan,
+  Pick<AuthoredTerrain, "typed" | "current"> & {
+    readonly world: WorldJournal;
+    readonly kit: SiteInstallation;
+    readonly style: AuthoredTerrain["field"]["plan"]["style"];
+  }
+>();
+
+function observeWindow(
+  world: WorldJournal,
+  kit: SiteInstallation,
+  opened: AuthoredTerrain,
+  plan: RegionalWindowResult,
+) {
+  if (!opened.current()) return windowRefusal("Stale");
+  if (plan.kind === "PlanningOnly")
+    authoredWindows.set(plan, {
+      world,
+      kit,
+      current: opened.current,
+      typed: opened.typed,
+      style: opened.field.plan.style,
+    });
+  return plan;
+}
+
+/** A measurement recipe can be borrowed only from the original window read
+ * in its original World/edition/lifetime. Not a Plan-to-World promotion. */
+export function readRegionalWindowSource(
+  world: WorldJournal,
+  kit: SiteInstallation,
+  plan: SignedRegionalWindowPlan,
+) {
+  const proof = authoredWindows.get(plan);
+  return proof?.world === world && proof.kit === kit && proof.current() ? proof : undefined;
+}
+
 /** Evaluate one explicitly demanded read-only union on an independently authenticated Site.
  * A dry observation never proves available space, continuous grade, a port or a built connector. */
 export async function planSignedRegionalWindows(
@@ -78,7 +119,7 @@ export async function planSignedRegionalWindows(
     opened.wanted,
     signal,
   );
-  return opened.current() ? plan : windowRefusal("Stale");
+  return observeWindow(world, kit, opened, plan);
 }
 
 /** Opt-in actual portable worker version of the same bounded authored read.
@@ -117,7 +158,7 @@ export async function planPortableRegionalWindows(
     );
     signal.throwIfAborted();
     return current()
-      ? verifyRegionalWindowReply(received, expected, wanted)
+      ? observeWindow(world, kit, opened, verifyRegionalWindowReply(received, expected, wanted))
       : windowRefusal("Stale");
   } catch (error) {
     signal.throwIfAborted();

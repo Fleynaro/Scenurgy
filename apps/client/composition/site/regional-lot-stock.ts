@@ -285,6 +285,9 @@ export async function measureRegionalLot(
   return measured;
 }
 
+/** Exact independently verified footprint of the regional walkway receiver. */
+export const regionalLotWalkEnvelope = Object.freeze({ widthMm: 1000, headroomMm: 2000 });
+
 type ProposedBearing = Extract<
   Awaited<ReturnType<typeof inspectRegionalCandidateBearing>>,
   { kind: "BearingCandidate" }
@@ -567,8 +570,7 @@ async function measureLotConstruction(
       bedM: (support?.bedMm ?? 0) / 1000,
       fromM: from,
       toM: target,
-      widthMm: 1000,
-      headroomMm: 2000,
+      ...regionalLotWalkEnvelope,
       gradePermille: retaining?.gradePermille ?? 150,
       ...(support &&
         retaining && {

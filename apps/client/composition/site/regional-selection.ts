@@ -19,6 +19,7 @@ import {
   trialRegionalSettlement,
   verifyRegionalSettlement,
   type DiscoveryAnchor,
+  type DiscoveryEdgeInput,
   type DiscoveryScope,
   type RegionalDiscoveryPolicy,
   type RegionalSettlementDemand,
@@ -43,9 +44,10 @@ import {
 } from "./regional-pair-profile";
 export type { RegionalRetainingSelection } from "./regional-pair-profile";
 import { certifyRegionalLotShape } from "./regional-lot-binding";
-import { measureRegionalCandidateLot } from "./regional-lot-stock";
+import { measureRegionalCandidateLot, regionalLotWalkEnvelope } from "./regional-lot-stock";
 import { hasRegionalSequence } from "./regional-sequence-contract";
 import type { readSingleRegionalPair } from "./regional-pair-occupancy";
+import { measureWindowCrossing } from "./regional-window-evidence";
 
 const edition = "site:regional-dry-selection/v1";
 const retainingEdition = "site:regional-retaining-selection/v1";
@@ -229,6 +231,39 @@ export function selectRegionalSettlement(
   return measureSelection(journal, kit, policy, region, services, signal);
 }
 
+/** The scoped planner's native read must remain detached from existing hold
+ * admission. Edge is exact; its original observed lateral station is not. */
+export interface ScopedNativeEdge {
+  readonly edge: DiscoveryEdgeInput;
+  readonly cutMm: number;
+  readonly terrain: string;
+  readonly witness: string;
+  readonly transverseStation?: number;
+  current(): boolean;
+}
+
+/** Measure a named canonical edge of an authored window rather than asking
+ * the old address-based 2x2 pairing to find a new one. Never issue a hold brand. */
+export function inspectScopedNativeSettlement(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  policy: RegionalSelectionPolicy,
+  scoped: ScopedNativeEdge,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+) {
+  return measureSelection(
+    journal,
+    kit,
+    policy,
+    scoped.edge[0],
+    services,
+    signal,
+    undefined,
+    scoped,
+  );
+}
+
 async function measureSelection(
   journal: WorldJournal,
   kit: SiteInstallation,
@@ -237,6 +272,7 @@ async function measureSelection(
   services: RegionalSelectionServices,
   signal: AbortSignal,
   surveyed?: ReadOnlyGround,
+  scoped?: ScopedNativeEdge,
 ) {
   const { telemetry, trace } = services;
   const span = telemetry.start("site.regional.selection", {}, telemetry.extract(trace));
@@ -250,8 +286,12 @@ async function measureSelection(
       { ...services, trace: telemetry.inject(span) },
       signal,
       surveyed,
+      scoped,
     );
-    span.setAttribute("site.region.selection.mode", surveyed ? "repeat-preview" : "original");
+    span.setAttribute(
+      "site.region.selection.mode",
+      scoped ? "window-preview" : surveyed ? "repeat-preview" : "original",
+    );
     span.setAttribute("site.region.selection.outcome", result.kind);
     if (result.kind === "Qualified")
       span.setAttributes({
@@ -430,6 +470,7 @@ async function select(
   services: RegionalSelectionServices,
   signal: AbortSignal,
   surveyed?: ReadOnlyGround,
+  scoped?: ScopedNativeEdge,
 ) {
   signal.throwIfAborted();
   const before = journal.snapshot(),
@@ -438,7 +479,8 @@ async function select(
     !signal.aborted &&
     journal.head() === head &&
     journal.read() === view &&
-    (surveyed?.current() ?? true);
+    (surveyed?.current() ?? true) &&
+    (scoped?.current() ?? true);
   if (!current()) return stale;
   const anchor = { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed };
   const { pavementWidthMm: width, discovery } = policy;
@@ -449,9 +491,19 @@ async function select(
   const profile = retaining ? retainingEdition : edition;
   if (!demand || !Number.isSafeInteger(width) || width < 2000 || width > 4000 || width % 250)
     return denied;
-  const scope = await pairedRegionalScope(discovery, anchor, region, signal);
+  const scope = scoped
+    ? planRegionalDiscoveryScope(discovery, anchor, regionalSettlementCapability, scoped.edge)
+    : await pairedRegionalScope(discovery, anchor, region, signal);
   if (!current()) return stale;
   if (scope.kind !== "Scoped") return scope;
+  const across = scope.edge.axis === 0 ? 1 : 0;
+  if (
+    scoped?.transverseStation !== undefined &&
+    (!Number.isSafeInteger(scoped.transverseStation) ||
+      scoped.transverseStation <= scope.bounds.min[across] ||
+      scoped.transverseStation >= scope.bounds.end[across] - 1)
+  )
+    return denied;
   // Only the matched catalogue proves a hard semantic refusal. Do this
   // before borrowing the original survey or charging the physical budget.
   if (head.catalog === kit.metadata.lock) {
@@ -465,6 +517,7 @@ async function select(
     surveyed?.source ?? (await readRegionalSettlementSource(journal, kit, before, signal));
   if (recovered.kind !== "Source") return recovered;
   const { source, carrier, reservations } = recovered;
+  if (scoped && scoped.terrain !== carrier.recipe.digest) return absent;
   const chart = centeredSiteClaimChart(source.plan);
   if (
     !chart ||
@@ -472,6 +525,8 @@ async function select(
     carrier.pose.rotation.some((n, i) => n !== Number(i === 3))
   )
     return unsupported;
+  if (scoped && scoped.cutMm !== chart.originMm[scope.edge.axis] + scope.edge.cut * chart.pitchMm)
+    return denied;
 
   const seeded = await trialRegionalSettlement(
     scope,
@@ -511,6 +566,13 @@ async function select(
   for (const [rank, choice] of seeded.alternatives.entries()) {
     signal.throwIfAborted();
     if (!current()) return stale;
+    // A specific authorized station is a hard filter on already surveyed
+    // alternatives. This bounded receiver can refuse, but never substitute.
+    if (
+      scoped?.transverseStation !== undefined &&
+      scoped.transverseStation !== choice.entrance[across]
+    )
+      continue;
     const stations = regionalSettlementFootprint(scope.edge.axis, choice);
     if (!stations || stations.length !== choice.footprintStations)
       return incomplete("IncompleteContext");
@@ -544,6 +606,12 @@ async function select(
       choice: choice.id,
       width,
       ...(retaining && { retaining }),
+      ...(scoped && {
+        observedWindowEdge: scoped.witness,
+        ...(scoped.transverseStation !== undefined && {
+          transverseStation: scoped.transverseStation,
+        }),
+      }),
     });
     const read = await borrowGround(journal, before, recovered, services);
     if (!current()) return stale;
@@ -597,6 +665,16 @@ async function select(
         outcome: "NoNativeMate",
         allowance,
         ...(retaining && { failedCheck: bearing.reason }),
+      });
+      continue;
+    }
+    const windowCrossing = scoped && measureWindowCrossing(bearing, scoped.cutMm, signal);
+    if (scoped && !windowCrossing) {
+      attempted.push({
+        choice: choice.id,
+        outcome: "NoNativeMate",
+        allowance,
+        failedCheck: "window-cut",
       });
       continue;
     }
@@ -700,6 +778,20 @@ async function select(
             },
           },
         }),
+      ...(scoped &&
+        windowCrossing && {
+          window: {
+            observation: scoped.witness,
+            crossing: windowCrossing,
+            station: choice.entrance[across],
+            ...(scoped.transverseStation !== undefined && {
+              requestedStation: scoped.transverseStation,
+            }),
+            // Both native approach tiers were verified after measuring the complete
+            // actual edge and a single complete adjoining one-page building.
+            apron: regionalLotWalkEnvelope,
+          },
+        }),
       edge: scope.edge,
       edgeKey: seeded.edgeKey,
       source: carrier.recipe.digest,
@@ -727,7 +819,7 @@ async function select(
     const qualified = freezeData({ kind: "Qualified" as const, digest, ...receipt });
     // A second fully measured body is still only an observation. Its copy
     // and its original object must both fail the exact old hold-review gate.
-    if (!surveyed) choices.set(qualified, { journal, kit, current, scope, demand });
+    if (!surveyed && !scoped) choices.set(qualified, { journal, kit, current, scope, demand });
     return qualified;
   }
   // Only actual covered source triangles with conflicting heights justify
