@@ -14,6 +14,7 @@ import {
 } from "@scenurgy/asset-sdk";
 import {
   canonicalJson,
+  freezeData,
   parseLocalId,
   parseSymbol,
   type PackPin,
@@ -83,6 +84,47 @@ export const countertopKettles: SiteProviderPack = {
     ...("requiresTechnology" in operation && { requiresTechnology: operation.requiresTechnology }),
   })),
 };
+
+/** Distinct, opt-in authoring contract. The two implementations keep exactly
+ * the published native shapes; only the independently checked placement operation
+ * and its source field are enrolled in this catalog. */
+export const countertopPlacement = freezeData({
+  clearance: key("keepUseClear"),
+  sourceField: key("placedCounterIntent.v1"),
+});
+
+export const placeCountertopKettles: SiteProviderPack = {
+  ...countertopKettles,
+  version: "1.1.0",
+  symbols: [
+    ...countertopKettles.symbols,
+    {
+      id: countertopPlacement.clearance,
+      kind: "operation",
+      label: "Keep a physical working volume clear beside a countertop appliance",
+      signature: { args: [{ kind: "entity" }, { kind: "geometry" }], result: { kind: "boolean" } },
+    },
+  ],
+};
+
+/** The installed selection offers usable electrical heat before the portable
+ * hearth form. This ordering is not a grant: local technology and all native
+ * dimensions still need their own evidence, and a concrete request stays pinned.
+ * @param pin - Exact opt-in cookware definition. @returns Linked, ordered receivers. */
+export function countertopKettleReceivers(pin: PackPin) {
+  if (!pin.version.startsWith("1.1.0-")) throw RangeError("Exact cookware authoring pin required");
+  const linked = new Map(linkCountertopKettles(pin).map((operation) => [operation.id, operation]));
+  return [...operations].reverse().map(({ provider, type: output }) => {
+    const operation = linked.get(provider);
+    if (!operation) throw Error("Missing declared countertop receiver");
+    return Object.freeze({
+      provider,
+      output,
+      sourceField: countertopPlacement.sourceField,
+      operation,
+    });
+  });
+}
 
 function readControls(raw: unknown): Controls {
   const fallback = { radius: 99, height: 134, colour: 0x705049 };
@@ -208,7 +250,10 @@ function unpack(assembly: Assembly, record: PreparedAsset): PreparedKettle {
 /** Open only selected manifest-pinned native receivers. The common placement
  * verifier, not this package, owns the floor grant and publication. */
 export function linkCountertopKettles(pin: PackPin) {
-  if (pin.namespace !== countertopKettles.namespace || !pin.version.startsWith("1.0.0-"))
+  if (
+    pin.namespace !== countertopKettles.namespace ||
+    (!pin.version.startsWith("1.0.0-") && !pin.version.startsWith("1.1.0-"))
+  )
     throw RangeError("Unlinked cookware provider edition");
   return operations.map((assembly) =>
     linkAssetProvider({

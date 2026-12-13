@@ -11,15 +11,31 @@ import {
 } from "@scenurgy/contracts";
 import type { InstalledProvider } from "@scenurgy/asset-sdk";
 import { supportRelation } from "@scenurgy/settlement-pack";
+import type { FloorRecipientSupport } from "./floor-recipient-support";
 
-/** Trusted, exact deployment link; these symbols do not come from a recipe or wire request. */
-export interface FloorRecipientLink {
+/** One exact manifest-pinned implementation; never an operation taken from a recipe. */
+export interface FloorRecipientReceiver {
   readonly provider: QualifiedSymbol;
   readonly output: QualifiedSymbol;
-  readonly clearance: QualifiedSymbol;
   readonly sourceField: QualifiedSymbol;
   readonly operation: InstalledProvider;
 }
+
+/** Retained single-implementation room-floor deployment. */
+export interface FloorRecipientLink extends FloorRecipientReceiver {
+  readonly clearance: QualifiedSymbol;
+}
+
+/** Optional independent surface reader and a bounded ordered set of linked
+ * alternatives for the same hard placement operation. The trusted deployment
+ * declares priority. A request still constrains the eligible concrete outputs. */
+export interface FloorRecipientFamily {
+  readonly clearance: QualifiedSymbol;
+  readonly receivers: readonly FloorRecipientReceiver[];
+  readonly support: FloorRecipientSupport;
+}
+
+export type FloorRecipientProgram = FloorRecipientLink | FloorRecipientFamily;
 
 type Volume = Extract<RequestShape, { kind: "volume" }>;
 type Existing = Role & { readonly worldRef: NonNullable<Role["worldRef"]> };
@@ -37,7 +53,10 @@ export interface FloorRecipientRequest {
 
 /** @param ir - Already normalized ticket. @param link - Owns the new operand.
  * @returns Whether this installed specialist owns the hard request, without inspecting role names. */
-export function wantsFloorRecipient(ir: GenerationIR, link: FloorRecipientLink) {
+export function wantsFloorRecipient(
+  ir: GenerationIR,
+  link: Pick<FloorRecipientProgram, "clearance">,
+) {
   return ir.constraints.some(
     (x) => x.expression.kind === "call" && x.expression.op === link.clearance,
   );
@@ -56,7 +75,7 @@ const isRole = (term: Term | undefined, id: Role["id"]) =>
  * are not fixed by this capability. */
 export function floorRecipientRequest(
   ir: GenerationIR,
-  link: FloorRecipientLink,
+  link: Pick<FloorRecipientProgram, "clearance">,
 ): FloorRecipientRequest | undefined {
   if (
     ir.expectedRevision === undefined ||
@@ -145,6 +164,6 @@ export function floorRecipientRequest(
 
 /** @param link - Provider-owned namespace. @param intent - Exact admitted hash (including
  * the unique fresh role). @returns Bounded deterministic fresh identity. */
-export function floorRecipientOwner(link: FloorRecipientLink, intent: string) {
+export function floorRecipientOwner(link: FloorRecipientReceiver, intent: string) {
   return parseDurableId(link.operation.pin.namespace + ":placed." + intent, "");
 }

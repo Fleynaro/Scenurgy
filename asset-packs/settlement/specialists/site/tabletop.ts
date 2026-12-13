@@ -14,7 +14,7 @@ import {
   type PlacedFloorDemand,
   type PlacedFloorUse,
 } from "@scenurgy/generation";
-import type { EventBatch, WorldHistoryReader } from "@scenurgy/world";
+import type { AssetBinding, EventBatch, WorldHistoryReader } from "@scenurgy/world";
 import { WorldJournal, WorldFault } from "@scenurgy/world";
 import { nativeGroundFixture } from "../../builders/site/fabrication";
 import { stockSeed } from "../../builders/site/stream";
@@ -22,7 +22,7 @@ import { siteRoot, supportRelation } from "../../semantics/site-stock";
 import { sitePose } from "../../site/contact";
 import { siteContext, siteFrame } from "./catalog";
 import { measureSitePrisms, type SiteFloorClearanceOptions } from "./floor-clearance";
-import { restoreSite, siteHistory } from "./history";
+import { restoreSite, siteHistory, type CheckedSite } from "./history";
 import { gridRatio, ProjectionFault, Survey } from "./survey";
 import { projectRegionalTechnology } from "./technology";
 import type { SiteInstallation } from "./installation";
@@ -37,6 +37,33 @@ type TabletopObservation =
   | GenerationUnresolved;
 type Reason = GenerationUnresolved["reason"];
 const unresolved = (reason: Reason): GenerationUnresolved => ({ kind: "Unresolved", reason });
+
+/** Derive the consumer's exact tabletop selector from an already recovered
+ * ordinary Site and its installed recipe. This is not itself a surface grant.
+ * @param site - Authenticated original placement plan.
+ * @param kit - Exact installed stock variants.
+ * @param donor - Immutable asset binding from that view.
+ * @param recipient - The separately pre-authorized fresh role identifier.
+ * @param scope - Requested metric neighbourhood, never enlarged here.
+ * @returns The declared surface to remeasure, or undefined if this donor lacks one. */
+export function siteTabletopForReceiver(
+  site: Pick<CheckedSite, "plan">,
+  kit: SiteInstallation,
+  donor: AssetBinding,
+  recipient: PlacedFloorDemand["recipient"],
+  scope: PlacedFloorDemand["scope"],
+): PlacedFloorDemand | undefined {
+  if (donor.frame !== scope.frame || donor.owner === recipient) return;
+  const placed = site.plan.placed.find((p) => owner(p.id) === donor.owner);
+  const row = placed && kit.stock.form(placed.form);
+  if (
+    !row?.horizontalDatum ||
+    row.provider !== donor.recipe.provider ||
+    row.type !== donor.recipe.outputType
+  )
+    return;
+  return { recipient, source: placedFloorSource(donor, row.horizontalDatum.surface), scope };
+}
 
 /** Reopen the actual donor independently of a builder's detached claim.
  * The retained Site record must already account for the body, its enclosing

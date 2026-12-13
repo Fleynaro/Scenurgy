@@ -116,6 +116,39 @@ issue a live lease or winner. The
 covers both native room suppliers, a too-narrow body and a forged persisted edge.
 Run the test directly with Vitest; it needs neither a browser nor a renderer.
 
+## Join an appliance to a retained native worktop
+
+The [optional tabletop edition](tabletop-recipient.edition.ts) registers an
+exact lock and the [same F11 World.Generate writer](floor-recipient.ts) as the
+room recipient. A fitted Buildings room may already service a separately
+installed Furniture Workbench in ordinary Site. An explicit follow-up names
+its retained identity, an abstract kettle, a hard directed `site:servedBy`
+edge, its occupied volume, and one to three `cookware:keepUseClear` use
+volumes at the measured support height. The outer scope cannot stand in for
+the required clear use area, and naming a surface/pose in a recipe does not
+authorize it.
+
+The [independent native surface reader](tabletop-recipient-support.ts)
+reopens the original table and qualifies each installed compatible receiver.
+Actual regional electric supply can qualify a native dock, but wealth, hue,
+an adjacent powered region, or a copied receipt cannot. The alternate
+independently modelled kettle uses three hearth feet and needs no electric
+supply; an explicit concrete electric request cannot become a hearth kettle.
+One chosen proposal publishes the entity, binding and relationship together.
+A measured geometric refusal can try another complete grant through the
+same F11 trial, with no discarded events. The cold reader authenticates the
+real before-publication prefix, repeats the installed selection and contact
+check, and compares the entire stored batch rather than trusting its claimed
+output type. Original room, table and unrelated editions are unchanged.
+
+Run [the focused joined tabletop integration](../../../../tests/integration/generation/site-joined-tabletop-recipient.test.ts)
+with one Vitest worker. It checks two real near/far models, local context vs
+copied unrelated power, explicit denial, changed native recipe and envelope,
+plus independent original Workbench custody. This bounded operation places
+one receiver, not an arbitrary layout or electrical simulation. The explicit
+host API and retained cold reader are provided; no default activation, new
+Player menu, or claim of a general shelf/worktop editor.
+
 ## Pin a retained supplier version
 
 [The Site resolver](../site-installation.ts) selects exact namespace and
