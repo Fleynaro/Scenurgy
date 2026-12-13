@@ -62,6 +62,7 @@ import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
 import { siteRoot } from "../../semantics/site-stock";
 import { sitePedestrian } from "../../site/model";
+import { nativeFloorBearing } from "../../site/floor-bearing";
 import { usePorts } from "../../site/contact";
 import { siteStock, siteUses } from "../../semantics/site-stock";
 import { siteRules, siteSymbols, siteUsage } from "../../semantics/site";
@@ -699,6 +700,7 @@ export async function installSiteProviders(
       interior &&
       (port ||
         (interior.coverage !== undefined && !Object.is(interior.coverage, "floor-union/v1")) ||
+        (interior.bearing !== undefined && !Object.is(interior.bearing, nativeFloorBearing)) ||
         !interior.surface.trim() ||
         ![interior.margin, interior.aisle, interior.headroom].every(Number.isFinite) ||
         interior.margin < 0 ||

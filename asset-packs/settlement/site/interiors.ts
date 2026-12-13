@@ -1,7 +1,12 @@
-import { stockExtents, type SiteStockRegistry } from "../builders/site/stock";
-import type { SiteBounds } from "../builders/site/stream";
+import {
+  stockExtents,
+  type SiteStockRegistry,
+  type StockObservation,
+} from "../builders/site/stock";
+import type { SiteBounds, SiteDetail } from "../builders/site/stream";
 import { sitePose } from "./contact";
 import { measuredBay } from "./lattice";
+import { nativeFloorBearing, siteFloorContact, SiteFloorBearingFailure } from "./floor-bearing";
 import type { SitePlacement, SiteRequest, SitePopulation } from "./model";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 
@@ -64,16 +69,66 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
       contract.aisle,
       contract.headroom,
       contract.coverage ?? null,
+      contract.bearing ?? null,
     ]);
     const cached = measured.get(key);
     if (cached) {
       result.set(item.id, cached);
       continue;
     }
-    const floors = new Map<string, Floor>();
+    const floors = new Map<SiteDetail, Floor>();
+    const native = contract.bearing === nativeFloorBearing;
+    const missing = new Set<SiteDetail>();
     // Union actual surfaces from both LODs. A tall roof is not evidence of free
     // headroom underneath a beam. Keep conservative bounds per individual face.
     const faces: SiteBounds[] = [];
+    const inspect: StockObservation = (
+      part,
+      points,
+      detail,
+      _material,
+      approach,
+      _optical,
+      solid,
+    ) => {
+      const range = (axis: 0 | 1 | 2) => points.map((p) => p[axis]);
+      faces.push({
+        min: [Math.min(...range(0)), Math.min(...range(1)), Math.min(...range(2))],
+        max: [Math.max(...range(0)), Math.max(...range(1)), Math.max(...range(2))],
+      });
+      if (part !== contract.surface || points.length !== 4) return;
+      const [a, b, c, d] = points;
+      // The frame triangulates a quad as ABC + ACD. Checking only ABC
+      // would admit a folded bow tie with a hole in the support.
+      if (!a || !c || !d || (c[2] - a[2]) * (d[0] - a[0]) <= (c[0] - a[0]) * (d[2] - a[2])) return;
+      if (!b || (b[2] - a[2]) * (c[0] - a[0]) <= (b[0] - a[0]) * (c[2] - a[2])) return;
+      const x = Math.abs(a[0]),
+        z = Math.abs(a[2]);
+      if (
+        !points.every((p) => p[1] === a[1] && Math.abs(p[0]) === x && Math.abs(p[2]) === z) ||
+        new Set(points.map(([u, , v]) => String(u) + "/" + String(v))).size !== 4
+      )
+        return;
+      if (native) {
+        // An incidental frontage extension cannot support a local dependent.
+        // Only the native membership of this very face counts; transparency
+        // and structural support are deliberately not inferred from each other.
+        if (approach) return;
+        const observed = siteFloorContact(solid);
+        if (observed === "IncompleteContext") missing.add(detail);
+        if (observed !== "Bearing") return;
+      }
+      const prior = floors.get(detail);
+      if (!prior || prior.y > a[1])
+        floors.set(detail, {
+          y: a[1],
+          x: x - contract.margin,
+          z: z - contract.margin,
+          headroom: contract.headroom,
+          aisle: contract.aisle,
+          obstacles: [],
+        });
+    };
     const bounds = stockExtents(
       owner,
       r.cellSize,
@@ -82,42 +137,22 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
         budget?.spend();
       },
       stock,
-      (part, points, detail) => {
-        const range = (axis: 0 | 1 | 2) => points.map((p) => p[axis]);
-        faces.push({
-          min: [Math.min(...range(0)), Math.min(...range(1)), Math.min(...range(2))],
-          max: [Math.max(...range(0)), Math.max(...range(1)), Math.max(...range(2))],
-        });
-        if (part !== contract.surface || points.length !== 4) return;
-        const [a, b, c, d] = points;
-        // The frame triangulates a quad as ABC + ACD. Checking only ABC
-        // would admit a folded bow tie with a hole in the support.
-        if (!a || !c || !d || (c[2] - a[2]) * (d[0] - a[0]) <= (c[0] - a[0]) * (d[2] - a[2]))
-          return;
-        if (!b || (b[2] - a[2]) * (c[0] - a[0]) <= (b[0] - a[0]) * (c[2] - a[2])) return;
-        const x = Math.abs(a[0]),
-          z = Math.abs(a[2]);
-        if (
-          !points.every((p) => p[1] === a[1] && Math.abs(p[0]) === x && Math.abs(p[2]) === z) ||
-          new Set(points.map(([u, , v]) => String(u) + "/" + String(v))).size !== 4
-        )
-          return;
-        const prior = floors.get(detail);
-        if (!prior || prior.y > a[1])
-          floors.set(detail, {
-            y: a[1],
-            x: x - contract.margin,
-            z: z - contract.margin,
-            headroom: contract.headroom,
-            aisle: contract.aisle,
-            obstacles: [],
-          });
-      },
+      native ? Object.assign(inspect, { slotDetail: "both" as const }) : inspect,
     );
     const a = floors.get("near"),
       b = floors.get("far");
-    if (!bounds || !a || !b || a.y !== b.y || a.y + contract.headroom > bounds.max[1] + 1e-6)
+    if (!bounds || !a || !b || a.y !== b.y || a.y + contract.headroom > bounds.max[1] + 1e-6) {
+      // This owner's local paired geometry does not depend on the sampled
+      // terrain. Stop this particular provider tuple without repeating the
+      // same missing or explicitly rejected physical proof for every field.
+      if (native && budget)
+        throw new SiteFloorBearingFailure(
+          !bounds || (!a && missing.has("near")) || (!b && missing.has("far"))
+            ? "IncompleteContext"
+            : "RejectedAssignment",
+        );
       return;
+    }
     const floor = { ...a, x: Math.min(a.x, b.x), z: Math.min(a.z, b.z) };
     if (floor.x <= floor.aisle / 2 || floor.z <= 0) return;
     floor.obstacles = faces.filter(

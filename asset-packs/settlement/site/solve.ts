@@ -18,6 +18,7 @@ import {
 } from "./occupied";
 import { prepareFeatures } from "./features";
 import { centreRoundoff, requiredAccessTurn, siteCentre, sitePlacement } from "./contact";
+import { SiteFloorBearingFailure } from "./floor-bearing";
 import { stockSpill } from "./footprint";
 import { admitsCentre } from "./centres";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
@@ -800,6 +801,12 @@ export function solveSite(
       throw missing;
     return negotiated;
   } catch (error) {
+    if (error instanceof SiteFloorBearingFailure)
+      return {
+        kind: "Unresolved",
+        reason: error.reason,
+        detail: "Missing or rejected native bearing in the assigned supporting owner",
+      };
     if (error instanceof AssessmentGap)
       return {
         kind: "Unresolved",

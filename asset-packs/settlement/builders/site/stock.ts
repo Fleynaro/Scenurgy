@@ -33,7 +33,7 @@ export type StockObservation = ((
   approachOnly?: true,
   optical?: OpticalSurface,
   solid?: boolean,
-) => void) & { readonly slotDetail?: "near" | "far" };
+) => void) & { readonly slotDetail?: "near" | "far" | "both" };
 
 type Shape = (
   s: Stock,
@@ -330,7 +330,7 @@ export function stockExtents(
     const frame = new Stock(
       {
         detail,
-        observeSlots: inspect?.slotDetail === detail,
+        observeSlots: inspect?.slotDetail === "both" || inspect?.slotDetail === detail,
         face(owner, part, material, tint, points, normals, colors, approachOnly, optical, solid) {
           try {
             spend?.();

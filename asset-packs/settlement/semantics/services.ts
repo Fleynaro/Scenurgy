@@ -22,6 +22,9 @@ export interface ServiceContact {
     readonly margin: number;
     readonly headroom: number;
     readonly aisle: number;
+    /** Prove native structural contact on the actual near and far support faces.
+     * Omission preserves the exact historical rectangular floor reader. */
+    readonly bearing?: "native-floor/v1";
     /** A measured floor can hold several separated bodies in one survey cell.
      * Legacy contacts account by individual declared foundation size. */
     readonly coverage?: "floor-union/v1";

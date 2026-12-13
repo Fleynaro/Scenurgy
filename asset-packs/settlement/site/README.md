@@ -344,3 +344,22 @@ fill over hard dry paint and previously routed rivers filters out the disconnect
 choices. The seeded trial still selects the actual course. Contact with one legal
 component does not establish a non-repeating route or a supported crossing.
 Historical single-guide rivers keep their original sampling and work charges.
+
+
+### Native bearing for an interior service
+
+A separately versioned service contact can declare `bearing: "native-floor/v1"`
+inside its `interior` policy. An independent supporting asset must emit the
+actual named upward rectangular face, with native solid contact, in its exact
+local frame at both reference detail levels. The reader checks the same owned
+face and common geometry; visible opacity is not permission to support a
+dependent. A clear structural deck can bear, and an identically shaped
+non-solid deck cannot. If the native contact stream is unavailable the trial is
+unresolved rather than a proved fit.
+
+An incompatible tuple can return to ordinary provider selection without writing
+any owner, service relation or terrain. Cold readback reconstructs the same
+physical proof from its own installed readers; an unchanged checkpoint digest
+does not imply unchanged contact. Existing editions without this admission
+policy keep their original rules. The [worker regression](../../../tests/integration/settlement/site-native-support.test.ts)
+demonstrates the rule across independently supplied room and storage stock.
