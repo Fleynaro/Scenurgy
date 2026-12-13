@@ -167,6 +167,23 @@ This uses the [explicit Civic 1.2 catalog](../../composition/site/plaza-target.e
 Standard and earlier Civics stay unchanged. The example is not a new
 menu item and contains no sports or traffic simulation.
 
+## Swap the core across two linked streets
+
+Download [East core](linked-east.json) or [West core](linked-west.json). In
+**Custom presets → Open preset file** choose **Generate from JSON**, or
+**Edit spatial sketch** to review the Director requirements first. Save a
+checkpoint and **Continue**. Follow either public lead north (negative Z)
+from the original small survey. At signed row −35 the 87.5 m transversal
+joins both streets; the editor's local grid is not the limit of the world.
+
+Both files use seed 34921. Each keeps the same two pinned local objects and
+eighteen regional addresses. What moves is permission for the taller offices,
+apartments and shops. Each catchment must independently grant its end of the
+connection. Compare the [measured plans and native floor areas](../../../../asset-packs/settlement/site/regions/images/urban-link.png);
+substantial gaps remain between buildings. These are editable inputs to the
+[exact linked-street installation](../../composition/site/urban-seam.edition.ts),
+not ready-made geometry, a new menu item or a change to Standard.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

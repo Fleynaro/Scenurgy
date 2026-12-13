@@ -1,3 +1,4 @@
+import { importedSiteSketch } from "../../../apps/client/composition/site/imported-sketches";
 import { inspectOppositeAccess, inspectSplit, occupiedPages } from "./street-seams";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { inspectCapacity, inspectFrontCuts } from "./street-capacity";
@@ -140,7 +141,10 @@ async function world(input: SiteSketch, seed: number, catalog?: string) {
   const raw = canonicalJson(siteDraft(genesis, request));
   expect(sketchCandidate(raw, vocabulary)?.frontages).toEqual(request.frontages);
   const journal = new WorldJournal(genesis);
-  const host = await installedWorldGeneration({}, catalog ? [siteLayoutCapability(kit)] : []);
+  const host = await installedWorldGeneration(
+    {},
+    catalog && !importedSiteSketch(catalog) ? [siteLayoutCapability(kit)] : [],
+  );
   const fresh = journal.snapshot();
   const result = await host.handle(journal, raw, signal);
   if (result.kind !== "Committed") {

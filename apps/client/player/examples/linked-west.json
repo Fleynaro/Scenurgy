@@ -1,0 +1,608 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "de0c9a47dda317c0627cca725c77cebf423d7684586a4f96c4fb2f4a0040669e",
+  "setting": "site:setting",
+  "defaultSeed": "34921",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [6.25],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1.8, 0.32, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.79, 0.59, 61],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "course.spine"
+          },
+          "road"
+        ],
+        "id": "course.spine",
+        "op": "site:course"
+      },
+      {
+        "args": [
+          {
+            "ref": "beacon"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "lookout"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [23],
+        "id": "surveySide",
+        "op": "regional:survey"
+      },
+      {
+        "args": [
+          "westcourts",
+          "built:Dwelling",
+          {
+            "shape": "frontage0"
+          },
+          3,
+          3
+        ],
+        "id": "frontage0",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["westcourts"],
+        "id": "frontage0Continuity",
+        "op": "urbanrims:continuity"
+      },
+      {
+        "args": [
+          "westcourts",
+          {
+            "shape": "frontage0Promenade"
+          }
+        ],
+        "id": "frontage0Promenade",
+        "op": "urbanrims:promenade"
+      },
+      {
+        "args": ["westcourts"],
+        "id": "frontage0Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["westcourts"],
+        "id": "frontage0Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["westcourts"],
+        "id": "frontage0Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["westcourts"],
+        "id": "frontage0Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["westcourts", 1, 1],
+        "id": "frontage0Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["westcourts", 0.52, 0.42, 27],
+        "id": "frontage0Palette",
+        "op": "regional:palette"
+      },
+      {
+        "args": [
+          "westresidents",
+          "built:MultiFamily",
+          {
+            "shape": "frontage1"
+          },
+          2,
+          2
+        ],
+        "id": "frontage1",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["westresidents", 0.2],
+        "id": "frontage1WallShare",
+        "op": "urbanrims:wallShare"
+      },
+      {
+        "args": ["westresidents", 1.15],
+        "id": "frontage1Sidewalk",
+        "op": "urbanrims:sidewalk"
+      },
+      {
+        "args": ["westresidents"],
+        "id": "frontage1Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["westresidents"],
+        "id": "frontage1Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["westresidents"],
+        "id": "frontage1Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["westresidents"],
+        "id": "frontage1Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["westresidents", 6, 6],
+        "id": "frontage1Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "westmarket",
+          "built:Shop",
+          {
+            "shape": "frontage2"
+          },
+          3,
+          3
+        ],
+        "id": "frontage2",
+        "op": "regional:frontage"
+      },
+      {
+        "args": [
+          "westmarket",
+          {
+            "shape": "frontage2CrossLink"
+          }
+        ],
+        "id": "frontage2CrossLink",
+        "op": "urbanrims:crossLink"
+      },
+      {
+        "args": [
+          "westmarket",
+          {
+            "shape": "frontage2Lead"
+          }
+        ],
+        "id": "frontage2Lead",
+        "op": "urbanrims:lead"
+      },
+      {
+        "args": ["westmarket"],
+        "id": "frontage2Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["westmarket"],
+        "id": "frontage2Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["westmarket"],
+        "id": "frontage2Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["westmarket"],
+        "id": "frontage2Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["westmarket", 5, 5],
+        "id": "frontage2Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "westoffice",
+          "built:Office",
+          {
+            "shape": "frontage3"
+          },
+          1,
+          1
+        ],
+        "id": "frontage3",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["westoffice"],
+        "id": "frontage3Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["westoffice"],
+        "id": "frontage3Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["westoffice"],
+        "id": "frontage3Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["westoffice"],
+        "id": "frontage3Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["westoffice", 12, 12],
+        "id": "frontage3Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["westoffice", 0.86, 0.74, 207],
+        "id": "frontage3Palette",
+        "op": "regional:palette"
+      },
+      {
+        "args": [
+          "eastcourts",
+          "built:Dwelling",
+          {
+            "shape": "frontage4"
+          },
+          3,
+          3
+        ],
+        "id": "frontage4",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["eastcourts"],
+        "id": "frontage4Continuity",
+        "op": "urbanrims:continuity"
+      },
+      {
+        "args": [
+          "eastcourts",
+          {
+            "shape": "frontage4Promenade"
+          }
+        ],
+        "id": "frontage4Promenade",
+        "op": "urbanrims:promenade"
+      },
+      {
+        "args": ["eastcourts"],
+        "id": "frontage4Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["eastcourts"],
+        "id": "frontage4Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["eastcourts"],
+        "id": "frontage4Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["eastcourts"],
+        "id": "frontage4Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["eastcourts", 1, 1],
+        "id": "frontage4Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["eastcourts", 0.52, 0.42, 27],
+        "id": "frontage4Palette",
+        "op": "regional:palette"
+      },
+      {
+        "args": [
+          "eastresidents",
+          "built:MultiFamily",
+          {
+            "shape": "frontage5"
+          },
+          2,
+          2
+        ],
+        "id": "frontage5",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["eastresidents", 0.2],
+        "id": "frontage5WallShare",
+        "op": "urbanrims:wallShare"
+      },
+      {
+        "args": ["eastresidents", 1.15],
+        "id": "frontage5Sidewalk",
+        "op": "urbanrims:sidewalk"
+      },
+      {
+        "args": ["eastresidents"],
+        "id": "frontage5Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["eastresidents"],
+        "id": "frontage5Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["eastresidents"],
+        "id": "frontage5Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["eastresidents"],
+        "id": "frontage5Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["eastresidents", 2, 2],
+        "id": "frontage5Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "eastmarket",
+          "built:Shop",
+          {
+            "shape": "frontage6"
+          },
+          3,
+          3
+        ],
+        "id": "frontage6",
+        "op": "regional:frontage"
+      },
+      {
+        "args": [
+          "eastmarket",
+          {
+            "shape": "frontage6CrossLink"
+          }
+        ],
+        "id": "frontage6CrossLink",
+        "op": "urbanrims:crossLink"
+      },
+      {
+        "args": [
+          "eastmarket",
+          {
+            "shape": "frontage6Lead"
+          }
+        ],
+        "id": "frontage6Lead",
+        "op": "urbanrims:lead"
+      },
+      {
+        "args": ["eastmarket"],
+        "id": "frontage6Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["eastmarket"],
+        "id": "frontage6Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["eastmarket"],
+        "id": "frontage6Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["eastmarket"],
+        "id": "frontage6Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["eastmarket", 1, 1],
+        "id": "frontage6Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "eastoffice",
+          "built:Office",
+          {
+            "shape": "frontage7"
+          },
+          1,
+          1
+        ],
+        "id": "frontage7",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["eastoffice"],
+        "id": "frontage7Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["eastoffice"],
+        "id": "frontage7Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["eastoffice"],
+        "id": "frontage7Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["eastoffice"],
+        "id": "frontage7Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["eastoffice", 3, 3],
+        "id": "frontage7Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["eastoffice", 0.86, 0.74, 207],
+        "id": "frontage7Palette",
+        "op": "regional:palette"
+      }
+    ],
+    "entities": [
+      {
+        "id": "beacon",
+        "reuse": "new",
+        "type": "site:Lamp"
+      },
+      {
+        "id": "lookout",
+        "reuse": "new",
+        "type": "site:House"
+      }
+    ],
+    "shapes": {
+      "course.spine": {
+        "kind": "path",
+        "vertices": [
+          [28.125, 3.125],
+          [28.125, 65.625],
+          [115.625, 65.625],
+          [115.625, 3.125]
+        ]
+      },
+      "frontage0": {
+        "kind": "volume",
+        "max": [68.75, 256, -50],
+        "min": [-137.5, -64, -381.25]
+      },
+      "frontage0Promenade": {
+        "kind": "path",
+        "vertices": [
+          [-71.875, -334.375],
+          [-34.375, -90.625]
+        ]
+      },
+      "frontage1": {
+        "kind": "volume",
+        "max": [68.75, 256, -50],
+        "min": [-137.5, -64, -381.25]
+      },
+      "frontage2": {
+        "kind": "volume",
+        "max": [68.75, 256, -50],
+        "min": [-137.5, -64, -381.25]
+      },
+      "frontage2CrossLink": {
+        "kind": "path",
+        "vertices": [
+          [28.125, -215.625],
+          [115.625, -215.625]
+        ]
+      },
+      "frontage2Lead": {
+        "kind": "path",
+        "vertices": [
+          [28.125, -334.375],
+          [28.125, -90.625]
+        ]
+      },
+      "frontage3": {
+        "kind": "volume",
+        "max": [68.75, 256, -50],
+        "min": [-137.5, -64, -381.25]
+      },
+      "frontage4": {
+        "kind": "volume",
+        "max": [281.25, 256, -50],
+        "min": [68.75, -64, -381.25]
+      },
+      "frontage4Promenade": {
+        "kind": "path",
+        "vertices": [
+          [215.625, -346.875],
+          [171.875, -90.625]
+        ]
+      },
+      "frontage5": {
+        "kind": "volume",
+        "max": [281.25, 256, -50],
+        "min": [68.75, -64, -381.25]
+      },
+      "frontage6": {
+        "kind": "volume",
+        "max": [281.25, 256, -50],
+        "min": [68.75, -64, -381.25]
+      },
+      "frontage6CrossLink": {
+        "kind": "path",
+        "vertices": [
+          [115.625, -215.625],
+          [28.125, -215.625]
+        ]
+      },
+      "frontage6Lead": {
+        "kind": "path",
+        "vertices": [
+          [115.625, -346.875],
+          [115.625, -90.625]
+        ]
+      },
+      "frontage7": {
+        "kind": "volume",
+        "max": [281.25, 256, -50],
+        "min": [68.75, -64, -381.25]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [109.375, 0, 34.375]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [40.625, 0, 40.625]
+      }
+    },
+    "extent": {
+      "min": [-137.5, -64, -381.25],
+      "max": [281.25, 256, 143.75],
+      "unit": "m"
+    },
+    "seed": "34921"
+  }
+}
