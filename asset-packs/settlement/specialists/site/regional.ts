@@ -211,6 +211,28 @@ export const urbanPairSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** The new permission authorizes only lateral dry earthworks. It never
+ * grants a larger owner count, a narrower public walk or a smaller pad.
+ * Both services opt in; it is not inherited via the common street bounds. */
+export const urbanGradeSitePack: SiteProviderPack = freezeData({
+  ...urbanPairSitePack,
+  version: "1.1.0",
+  symbols: [
+    ...urbanPairSitePack.symbols,
+    {
+      id: "urbanpairs:sidegrade",
+      kind: "operation",
+      label: "Allow a common lateral grading strip for consenting lots",
+      signature: { args: [text], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanPairSitePack.usage,
+    "urbanpairs:sidegrade":
+      "Signed frontage group key. Also request urbanpairs:subdivide for this role. Allow one lateral earthwork strip in common with another consenting lot on this exact street side and identical grade. Exclusive dry foundations and separate entrances still required. No guaranteed sharing or increase to page capacity.",
+  },
+});
+
 /** Restrict a grant with an ordinary region shape, independent of services,
  * floor counts, relative abundance, style or assumed landmark identities. */
 export const urbanRimSitePack: SiteProviderPack = freezeData({
@@ -377,6 +399,10 @@ export function regionalDraft(
         author.require(boundary, "urbanrims:boundary", zone.id, author.shape(boundary)),
       );
     }
+    if (zone.sharedGrade !== undefined) {
+      ensure(Object.is(zone.sharedGrade, true) && Object.is(zone.subdivide, true));
+      constraints.push(author.require(key + "Sidegrade", "urbanpairs:sidegrade", zone.id));
+    }
     if (zone.subdivide !== undefined) {
       ensure(Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Subdivide", "urbanpairs:subdivide", zone.id));
@@ -447,6 +473,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(Number.isSafeInteger(n) && n * step === v);
     return n;
   };
+  const grades = new Set<string>();
   const subdivisions = new Set<string>();
   const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
@@ -484,6 +511,12 @@ export function projectRegions(ir: GenerationIR, step: number) {
         key,
         region.vertices.map(([x, z]) => [cell(x), cell(z)] as const),
       );
+      continue;
+    }
+    if (t.op === "urbanpairs:sidegrade") {
+      const key = label(t.args[0]);
+      ensure(!grades.has(key));
+      grades.add(key);
       continue;
     }
     if (t.op === "urbanpairs:subdivide") {
@@ -547,6 +580,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   }
   const frontages = zones.map((z) => {
+    ensure(!grades.has(z.id) || subdivisions.has(z.id));
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
     const promenade = axes.get(z.id);
@@ -566,6 +600,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(walkWidth !== undefined && { walkWidth }),
       ...(promenade && { promenade }),
       ...(outline && { outline }),
+      ...(grades.delete(z.id) && { sharedGrade: true as const }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
       ...(transverseLane !== undefined && { transverseLane }),
@@ -577,6 +612,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     sidewalks.size === 0 &&
       axes.size === 0 &&
       outlines.size === 0 &&
+      grades.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&
       floors.size === 0 &&

@@ -11,6 +11,7 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanGradeSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -126,6 +127,8 @@ export interface SiteInstallation {
   readonly streetLanes?: true;
   /** Separately sealed, level dual-profile junction reader and author. */
   readonly streetJunctions?: true;
+  /** Separate consent to lateral grading in a subdivided volume. */
+  readonly sharedGrades?: true;
   /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
   /** Inset sidewalk and native flare reader. */ readonly urbanWalks?: true;
@@ -322,8 +325,17 @@ export async function installSiteProviders(
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
-  const subdivision = paths.includes(urbanPairSitePack);
-  if (paths.some((p) => p.namespace === urbanPairSitePack.namespace && p !== urbanPairSitePack))
+  const sharedGrades = paths.includes(urbanGradeSitePack);
+  const subdivision = sharedGrades || paths.includes(urbanPairSitePack);
+  if (
+    paths.some(
+      (p) =>
+        p.namespace === urbanPairSitePack.namespace &&
+        p !== urbanPairSitePack &&
+        p !== urbanGradeSitePack,
+    ) ||
+    paths.filter((p) => p.namespace === urbanPairSitePack.namespace).length > 1
+  )
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
@@ -760,6 +772,7 @@ export async function installSiteProviders(
     ...(urban && { blockPremises: blockPremisesLimit }),
     ...(lanes && { streetLanes: true as const }),
     ...(junctions && { streetJunctions: true as const }),
+    ...(sharedGrades && { sharedGrades: true as const }),
     ...(subdivision && { urbanPairs: true as const }),
     ...(urbanWalks && { urbanWalks: true as const }),
     ...(urbanAxes && { urbanAxes: true as const }),
@@ -811,6 +824,7 @@ export async function installSiteProviders(
                           : urban
                             ? "urban-blocks"
                             : "block-streets",
+      sharedGrades,
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

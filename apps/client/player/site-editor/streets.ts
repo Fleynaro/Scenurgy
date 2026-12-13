@@ -349,6 +349,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const common = element("input");
+  common.type = "checkbox";
+  if (vocabulary.sharedGrades)
+    optional.append(
+      labeled("Allow a common side grading strip", common),
+      element(
+        "p",
+        "This group only. Enable subdivision here and on the consenting neighbour. Only lateral margins on the same street and grade may touch. Foundations and entries remain exclusive.",
+        "site-intro",
+      ),
+    );
   let current: Zone | undefined,
     selected: (typeof sides)[number] | undefined = "West";
   const sideBar = element("div", undefined, "site-actions");
@@ -456,6 +467,10 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Enter two signed x,z coordinate pairs separated by a semicolon.";
       return;
     }
+    if (common.checked && !subdivide.checked) {
+      feedback.textContent = "Allow subdivision on this group before sharing a side margin.";
+      return;
+    }
     if (sidewalk.validity.badInput) {
       feedback.textContent = "Enter a width in metres or clear the field.";
       return;
@@ -468,6 +483,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       type: type.value,
       ...endpoints(),
       count: [count[0].valueAsNumber, count[1].valueAsNumber],
+      ...(vocabulary.sharedGrades && common.checked && { sharedGrade: true as const }),
       ...(vocabulary.urbanPairs && subdivide.checked && { subdivide: true as const }),
       ...(vocabulary.streetLanes && twoWay.checked && { collectorLane: lane.valueAsNumber }),
       ...(vocabulary.streetJunctions &&
@@ -529,6 +545,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     sidewalk.value = zone?.walkWidth === undefined ? "" : String(zone.walkWidth);
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
+    common.checked = !!zone?.sharedGrade;
     subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
     transverse.value = String(zone?.transverseLane ?? 3);
@@ -634,6 +651,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               (zone.promenade ? " · oblique promenade" : "") +
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
+              (zone.sharedGrade ? " · common side grading" : "") +
               (zone.collectorLane !== undefined
                 ? " · 2 × " + String(zone.collectorLane) + " m"
                 : "") +

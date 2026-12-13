@@ -240,7 +240,7 @@ it("retains the exact parcel edition without authored urban outlines", async () 
   expect(active.metadata.packPin("urbanrims")).toBeDefined();
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanrims")).toBeUndefined();
-  expect(prior.metadata.packPin("urbanpairs")).toEqual(active.metadata.packPin("urbanpairs"));
+  expect(prior.metadata.packPin("urbanpairs")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
 }, 20000);
 
 it("keeps the original cave stock for previously authored outlined districts", async () => {
@@ -271,6 +271,16 @@ it("retains the exact oblique edition before measured sidewalk widths", async ()
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
   expect(prior.metadata.packPin("karst")).toEqual(active.metadata.packPin("karst"));
+}, 20000);
+
+it("retains the exact measured sidewalk edition before shared side grade", async () => {
+  const priorLock = "96649ca95f301b26392010503713c38385a0a854b9f96d2e9ccf1abe8f642db3";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("urbanpairs")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("urbanpairs")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
+  expect(prior.metadata.packPin("urbanrims")).toEqual(active.metadata.packPin("urbanrims"));
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {

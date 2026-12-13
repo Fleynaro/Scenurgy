@@ -1,3 +1,4 @@
+import { gradeScopes, commonGrade } from "./side-grade";
 import { promenadeSetback } from "./promenade";
 import { commonRims } from "./urban-rim";
 import { pairedDistricts, pairPotential } from "./urban-pairs";
@@ -97,6 +98,7 @@ export function planDistricts(
       !field.plan.blockStreets
     )
       return { kind: "Unresolved", reason: "NoFrontage" };
+    const grants = gradeScopes(effective, paired);
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
     const proposals = effective.map((zone) => {
@@ -216,14 +218,16 @@ export function planDistricts(
         if (shared) group.offers.push(offers);
         if (
           pages.size < zone.count[0] &&
-          (!shared || pages.size + pairPotential(offers).pages.size < zone.count[0])
+          (!shared || pages.size + pairPotential(offers, grants).pages.size < zone.count[0])
         )
           return { kind: "Unresolved", reason: "NoFrontage" };
         for (const page of pages) group.pages.add(page);
         groups.set(key, group);
       }
       for (const group of groups.values()) {
-        const potential = group.offers.length ? pairPotential(group.offers.flat()) : undefined;
+        const potential = group.offers.length
+          ? pairPotential(group.offers.flat(), grants)
+          : undefined;
         if (group.pages.size + (potential?.pages.size ?? 0) < group.required)
           return { kind: "Unresolved", reason: "NoFrontage" };
         if (!potential?.pages.size) continue;
@@ -246,7 +250,10 @@ export function planDistricts(
     const measure = districtProof(context);
     const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
-      occupied = new Set<string>();
+      // Backtracking is a stack. A second claim never replaces the first:
+      // the two-bit role of each sample can be undone without a world copy.
+      occupied = new Map<string, StreetPlot>(),
+      sharedSamples = new Set<string>();
     const selected: StreetPlot[] = [];
     const floorRetry = { eligible: false, enabled: false, examined: new Set<Offer>() };
     const measureOffer = (offer: Offer, item: SitePlacement) => {
@@ -300,7 +307,10 @@ export function planDistricts(
       if (
         page.domain !== domain ||
         page.owners >= capacity ||
-        offer.apron.some((k) => occupied.has(k))
+        offer.apron.some((k) => {
+          const old = occupied.get(k);
+          return old && (sharedSamples.has(k) || !commonGrade(grants, old, offer.plot, field, k));
+        })
       )
         return false;
       if (!withinLimits(context, [...selected, offer.plot])) return false;
@@ -314,7 +324,10 @@ export function planDistricts(
       page.owners++;
       page.bytes += bytes;
       blocks.set(offer.block, page);
-      for (const k of offer.apron) occupied.add(k);
+      for (const k of offer.apron) {
+        if (occupied.has(k)) sharedSamples.add(k);
+        else occupied.set(k, plot);
+      }
       selected.push(plot);
       return true;
     };
@@ -325,7 +338,7 @@ export function planDistricts(
       if (--page.owners === 0) blocks.delete(offer.block);
       else page.bytes -= match.bytes;
       selected.pop();
-      for (const k of offer.apron) occupied.delete(k);
+      for (const k of offer.apron) if (!sharedSamples.delete(k)) occupied.delete(k);
     };
     const fit = () => admitted?.(selected) ?? "Fits";
     // Enumerate combinations, not permutations. No existing occupancy is

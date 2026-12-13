@@ -7,7 +7,11 @@ import {
 } from "./specialists/site/habitat";
 import { scopedPaletteSitePack } from "./specialists/site/palette";
 import { erodedKarstSitePack, karstSitePack } from "./specialists/site/karst";
-import { urbanAxisSitePack, urbanRimSitePack } from "./specialists/site/regional";
+import {
+  urbanAxisSitePack,
+  urbanPairSitePack,
+  urbanRimSitePack,
+} from "./specialists/site/regional";
 
 /** Earlier authenticated provider editions remain readers, never fresh offers. */
 export default [
@@ -21,4 +25,5 @@ export default [
   erodedKarstSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
+  urbanPairSitePack,
 ] as const;

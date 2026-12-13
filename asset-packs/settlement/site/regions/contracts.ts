@@ -14,6 +14,7 @@ import { admissibleRim, sameRim } from "./urban-rim";
 import {
   installedStreetLanes,
   installedStreetJunctions,
+  installedSharedGrade,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
@@ -77,6 +78,9 @@ export interface FrontageZone extends StationBox {
   /** Explicit permission for two measured owners on one signed page inside
    * these exact bounds. Absence preserves the single-owner contract. */
   readonly subdivide?: true;
+  /** Only this role consents to an equal-grade shared lateral shoulder.
+   * The concession is never inherited by a second service in the volume. */
+  readonly sharedGrade?: true;
   /** Optional simple signed station-corner polygon inside this grant.
    * All groups in the same exact bounds inherit its physical restrictions. */
   readonly outline?: readonly Cell[];
@@ -314,6 +318,10 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
               containsStation(old, ...zone.min) &&
               !sameRim(old.outline, zone.outline ?? []),
           ))) ||
+      (zone.sharedGrade !== undefined &&
+        (!Object.is(zone.sharedGrade, true) ||
+          !zone.subdivide ||
+          !installedSharedGrade(kit, grant.catalog))) ||
       (zone.subdivide !== undefined &&
         (!Object.is(zone.subdivide, true) || !installedUrbanPairs(kit, grant.catalog))) ||
       (zone.collectorLane !== undefined &&

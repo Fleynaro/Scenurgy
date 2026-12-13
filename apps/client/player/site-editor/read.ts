@@ -336,12 +336,18 @@ export function readSiteSketch(
           ...(vocabulary.streetLanes ? ["collectorLane"] : []),
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
+          ...(vocabulary.sharedGrades ? ["sharedGrade"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
         path,
       );
+      if (row.sharedGrade !== undefined && (row.sharedGrade !== true || row.subdivide !== true))
+        return invalid(
+          path + "/sharedGrade",
+          "Set subdivision on this role first, then opt in to lateral grading with another consenting role.",
+        );
       if (row.subdivide !== undefined && row.subdivide !== true)
         return invalid(
           path + "/subdivide",
@@ -497,6 +503,7 @@ export function readSiteSketch(
         }),
         ...(promenade && { promenade }),
         ...(outline && { outline }),
+        ...(row.sharedGrade && { sharedGrade: true as const }),
         ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),
         ...(transverse !== undefined && { transverseLane: transverse }),

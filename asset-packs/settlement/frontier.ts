@@ -43,6 +43,7 @@ export {
   installedStreetFronts,
   installedStreetLanes,
   installedStreetJunctions,
+  installedSharedGrade,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,

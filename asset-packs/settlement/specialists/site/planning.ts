@@ -271,6 +271,7 @@ function prepare(
       consumed.has(c) ||
       c.op === "streetlanes:collector" ||
       c.op === "streetjunctions:transverse" ||
+      c.op === "urbanpairs:sidegrade" ||
       c.op === "urbanpairs:subdivide" ||
       c.op === "urbanrims:sidewalk" ||
       c.op === "urbanrims:promenade" ||

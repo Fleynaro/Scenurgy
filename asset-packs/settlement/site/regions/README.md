@@ -1203,3 +1203,67 @@ construction part labels and contacts, not a new optical recognition test.
 
 Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'measured sidewalk|promenade'`
 with the 1.2.0 reader selected.
+
+### Opt-in mutual lateral grading (`urbanpairs` 1.1.0)
+
+Set both `subdivide: true` and `sharedGrade: true` on **each** consenting
+frontage group (ordinary operations `urbanpairs:subdivide(key)` and
+`urbanpairs:sidegrade(key)`). Consent belongs to one service, not to a
+whole outline, style, street or district. This is permission, not an
+instruction to force neighbours together. Missing consent keeps exclusive
+grading. A second role cannot donate the first role's clearance.
+
+Two full dry fits can share just one outer **lateral** station column,
+never a foundation, entrance or door walk. They need the same signed
+volume, public street, facing side, landing row (or one exact swept
+alignment) and identical height. Separation in the lateral dimension is
+`(widthA + widthB) / 2 + 1` stations. A corner touch, a transverse public
+lane through the side strip, a third reservation or a mismatch of even
+one millimetre is not admitted. The original public contact at the front
+tip remains intact. Both the bounded solver and cold receiver account
+for the entire footprint. No generic capability authorizes more than
+two owners on one opted-in page or changes the page, face or search budget.
+
+Local ordinary cold-read checks (`site-block-streets.test.ts -t 'shared side grade'`):
+the foundation and graded columns count **stations**, not projected building
+area. Ground area uses indexed base/floor slab triangles, not roof extents.
+The last column measures the narrowest lateral gap between indexed owner
+envelopes inclusive of their entrance walks for a sharing pair.
+
+| Seed | Pitch | Owners | Mutual strips | Foundation | Unique incl. grade | Ground area | Min gap |
+| ---- | ----- | ------ | ------------- | ---------- | ------------------ | ----------- | ------- |
+| 123  | 6 m   | 13     | 2             | 159        | 385                | 2,334 m²    | 12.96 m |
+| 157  | 6.7 m | 12     | 4             | 144        | 340                | 2,029 m²    | 15.97 m |
+| 447  | 7.5 m | 10     | 2             | 114        | 282                | 1,531 m²    | 16.85 m |
+
+Seed 157, transposed block: six houses, six apartment buildings, including
+one mutual strip between different services. These are local Chromium
+Babylon/WebGL2 software captures of the checked signed near pages, not a
+mobile benchmark. The 5×4 window drew 143,228 triangles in 81 draws.
+
+![Transposed block, overhead view of real land take](images/grade-aerial.jpg)
+![Two side neighbours, their entrance walks and street return](images/grade-bird.jpg)
+
+**What this does not fix.** In a matched cold read of `gradeAxis()` at seed
+447, removing only `sharedGrade` retained all six houses and four apartment
+buildings on the same 1:6 alignment. Both 1.18 m walks were measured at
+near and far with cooked contacts. The straight tangent between the
+transition cuts is 357.36 m on each side; the complete centreline from
+terminal cut to terminal cut is 387.41 m including two 15.026 m returns.
+No parks or deliberately reserved passages were subtracted. For each side
+the QA projected first-floor front masonry endpoints enclosing the actual
+door onto that tangent and merged overlapping spans. These are facade
+envelopes including openings, not silhouettes, roof widths or lot claims.
+Gaps include uncovered tangent ends. Arrows compare **exclusive → mutual**
+with identical counts and services, not identical lot assignments.
+
+| Side | Owners | Facade spans    | Of tangent     | Of whole       | Longest gap       |
+| ---- | ------ | --------------- | -------------- | -------------- | ----------------- |
+| +X   | 5 → 6  | 56.72 → 75.08 m | 15.87 → 21.01% | 14.64 → 19.38% | 176.32 → 130.82 m |
+| −X   | 5 → 4  | 72.23 → 54.51 m | 20.21 → 15.25% | 18.64 → 14.07% | 111.41 → 143.72 m |
+
+Total ground slabs changed from 1,522 to 1,531 m². The same 114 foundation
+stations occupied 290 → 282 distinct stations including the collars.
+The −X longest **internal** gap fell to 39.22 m, but a long unbuilt end
+replaced it. Less exclusive earthwork is not a frontage continuity
+objective and these views do not establish dense downtown development.

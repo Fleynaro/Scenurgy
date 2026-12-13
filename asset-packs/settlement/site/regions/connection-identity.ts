@@ -27,6 +27,9 @@ interface Identity {
   readonly capability: Capability;
 }
 const linked = new WeakMap<RegionKit, Identity>();
+// Side grants are orthogonal to the strongest street geometry edition:
+// a receiver can install either the cardinal or oblique street reader.
+const gradeLinks = new WeakMap<RegionKit, string>();
 const branching = new WeakMap<RegionKit, string>();
 
 function note(kit: RegionKit, capability: Capability) {
@@ -84,9 +87,17 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
  * cross several signed pages. Only the explicit subdivision grant may
  * spend a second owner slot on an independently checked page.
  * @param edition - The strongest member of the validated dependency chain.
- * No author command or receiver DTO selects this constructor. */
-export function noteBlockStreets(kit: RegionKit, edition: BlockEdition): void {
+ * No author command or receiver DTO selects this constructor.
+ * @param sideGrade - Exact installed page reader, not authored consent. */
+export function noteBlockStreets(kit: RegionKit, edition: BlockEdition, sideGrade = false): void {
   note(kit, edition);
+  if (sideGrade) gradeLinks.set(kit, kit.metadata.lock);
+}
+
+/** @param kit - Exact realm-local receiver. @param catalog - Correlated lock.
+ * @returns Whether lateral common grading may be admitted at all. */
+export function installedSharedGrade(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return !!kit && gradeLinks.get(kit) === catalog && installedUrbanPairs(kit, catalog);
 }
 
 /** @param kit - Receiver, not a serialized kit. @param catalog - Correlated lock.

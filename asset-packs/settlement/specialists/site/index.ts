@@ -48,6 +48,7 @@ export {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanGradeSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,

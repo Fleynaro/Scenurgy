@@ -1,3 +1,4 @@
+import type { GradeScope } from "./side-grade";
 import { frontierSide } from "../frontier";
 import type { SitePlacement } from "../model";
 import { installedUrbanPairs } from "./connection-identity";
@@ -60,12 +61,17 @@ function collar(p: SitePlacement) {
 }
 
 /** @param offers - All still eligible offers in one exact authorized volume.
+ * @param grades - Opt-in lateral contact; two signed side edges may
+ * coincide exactly. This remains a capacity upper bound, not permission.
  * @returns Addresses with some disjoint partner and the *optimistic* set of
  * pairable pages. Two closed station rectangles can be disjoint only along
  * at least one axis. Keeping four extreme edges per page finds every possible
  * pairing in linear time, even with mixed frontage depths and quarter turns.
  * Never establishes stock, public access, feasibility or a right to build. */
-export function pairPotential<T extends Candidate>(offers: readonly T[]) {
+export function pairPotential<T extends Candidate>(
+  offers: readonly T[],
+  grades?: ReadonlyMap<string, GradeScope>,
+) {
   const edges = new Map<string, ReturnType<typeof collar>>();
   const candidates = new Set<T>(),
     pages = new Set<string>();
@@ -85,7 +91,22 @@ export function pairPotential<T extends Candidate>(offers: readonly T[]) {
     const edge = edges.get(offer.block);
     if (!edge) continue;
     const { west, east, north, south } = collar(offer.plot.item);
-    if (edge.east < west || edge.west > east || edge.south < north || edge.north > south) {
+    // When a role consents, also admit contact at a lateral extreme.
+    // A false positive is harmless here: different grades, sides, services
+    // or missing reciprocal consent are checked at the actual reservation.
+    // Never discard a real two-lot fit before the bounded search examines it.
+    const lateral =
+      grades?.has(offer.plot.zone) &&
+      (offer.plot.item.turn % 2
+        ? edge.south === north || edge.north === south
+        : edge.east === west || edge.west === east);
+    if (
+      lateral ||
+      edge.east < west ||
+      edge.west > east ||
+      edge.south < north ||
+      edge.north > south
+    ) {
       candidates.add(offer);
       pages.add(offer.block);
     }

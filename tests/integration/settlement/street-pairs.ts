@@ -30,12 +30,15 @@ const address = (x: number, z: number): Cell => [
  * neighbour reading a changed shoulder only through its construction halo.
  * @param field - Restored Standard generation, not the original producer.
  * @param slabs - Projection of actual indexed ground plates, excluding roofs.
+ * @param common - Independently derived shared lateral samples, absent by default.
  * @returns Physical land occupation, independent native bearings and peak
  * live bytes measured from the repacked page and its cooked contacts. */
 export async function inspectPairs(
   field: SiteFrontier,
   slabs: (mesh: SiteGeometry, id: string) => { ground: number },
+  common: ReadonlySet<string> = new Set(),
 ) {
+  const second = new Set<string>();
   const pages = new Map<string, Cell>();
   // Bring independent page origins into a common metre frame. Solid plates
   // and motor strips are measured from actual indexed vertices. Axis-aligned
@@ -66,8 +69,18 @@ export async function inspectPairs(
       visitPad(item, (x, z, foundation) => {
         const station = [x, z].join(":");
         const t = field.sample(x, z);
-        if (reserved.has(station) || t.water || t.bridge || t.excluded || t.y !== item.y)
+        if (
+          t.water ||
+          t.bridge ||
+          t.excluded ||
+          t.y !== item.y ||
+          (common.has(station) && foundation)
+        )
           return false;
+        if (reserved.has(station)) {
+          if (!common.has(station) || second.has(station)) return false;
+          second.add(station);
+        }
         reserved.add(station);
         if (foundation) {
           if (t.road || address(x, z).join(":") !== home) return false;
@@ -82,6 +95,7 @@ export async function inspectPairs(
       }),
     ).toBe(true);
   }
+  expect(second).toEqual(common);
   const bytes = await readFile("node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm");
   const native = await HavokPhysics({ wasmBinary: new Uint8Array(bytes).buffer });
   const engine = new NullEngine();

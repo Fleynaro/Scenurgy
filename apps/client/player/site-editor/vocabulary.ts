@@ -37,6 +37,8 @@ export interface SketchVocabulary {
   /** Raw numeric collector widths round-trip only under the matching installation. */
   readonly streetLanes?: true;
   readonly streetJunctions?: true;
+  /** Opt-in lateral earthwork sharing per role. */
+  readonly sharedGrades?: true;
   /** Explicit opt-in block subdivision. */ readonly urbanPairs?: true;
   /** Author a simple cadastral ring inside a signed grant. */ readonly urbanRims?: true;
   /** Allow measurable widths on both sides of a signed walk. */ readonly urbanWalks?: true;
@@ -252,6 +254,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.blockPremises && { blockPremises: kit.blockPremises }),
     ...(kit.streetLanes && { streetLanes: true as const }),
     ...(kit.streetJunctions && { streetJunctions: true as const }),
+    ...(kit.sharedGrades && { sharedGrades: true as const }),
     ...(kit.urbanPairs && { urbanPairs: true as const }),
     ...(kit.urbanWalks && { urbanWalks: true as const }),
     ...(kit.urbanAxes && { urbanAxes: true as const }),

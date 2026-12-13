@@ -1,3 +1,4 @@
+import { commonGrade, gradeScopes } from "./side-grade";
 import { promenadeNormal } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
@@ -326,9 +327,12 @@ export function verifyDistricts(
     if (regionIssue(context, zones) || !list(plots) || plots.length > limit) return false;
     const effective = commonRims(zones);
     const paired = pairedDistricts(context, zones);
+    const grants = gradeScopes(effective, paired);
     const legacy = installedDensePages(context.kit, context.kit.metadata.lock);
     const owned = new Map<string, { count: number; bytes: number; domain: string | undefined }>(),
-      locks = new Set<string>(),
+      // A null value is a physically accounted strip with two owners.
+      // Reconstruct occupancy from the actual receivers, never solver order.
+      locks = new Map<string, StreetPlot | null>(),
       counts = new Map<string, number>();
     const measure = districtProof(context);
     let faces = 0;
@@ -370,10 +374,20 @@ export function verifyDistricts(
       const page = owned.get(b) ?? { count: 0, bytes: 0, domain };
       if (page.domain !== domain || page.count >= capacity) return false;
       if (
-        !visitPad(p, (x, z) => {
+        !visitPad(p, (x, z, foundation) => {
           const key = [x, z].join(":");
-          if (locks.has(key)) return false;
-          locks.add(key);
+          const previous = locks.get(key);
+          if (previous !== undefined) {
+            if (foundation || !previous || !commonGrade(grants, previous, lot, context.field, key))
+              return false;
+            // Both margins, not just one of them, must own this specific
+            // lateral sample. Neither end of a door may be co-reserved.
+            const axis = p.turn % 2 ? 1 : 0;
+            const at = axis ? z : x;
+            for (const owner of [p, previous.item])
+              if (Math.abs(at - owner.at[axis]) !== (owner.width + 1) / 2) return false;
+            locks.set(key, null);
+          } else locks.set(key, lot);
           return true;
         })
       )

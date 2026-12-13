@@ -1,3 +1,4 @@
+import { inspectGrade } from "./street-grade";
 import { inspectPromenade } from "./street-promenade";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import {
@@ -46,6 +47,7 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanGradeSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -1732,4 +1734,179 @@ it("measured sidewalk must fit, have a grant and stay pinned to the exact curren
     expect(result.kind).not.toBe("Committed");
     expect(journal.snapshot()).toEqual(before);
   }
+}, 45000);
+
+// Neither steering direction nor a combined-use service is a builder id.
+function gradeDistrict(rotated: boolean): SiteSketch {
+  const xy = rimChart(rotated),
+    base = subdivisions(rotated ? 6.7 : 6, 6, rotated ? 6 : 7);
+  return {
+    ...base,
+    style: { ...sample.style, period: rotated ? 0.66 : 0.8 },
+    courses: [{ id: "road", layer: "road", vertices: [xy([0, 11]), xy([22, 11])] }],
+    frontages: (base.frontages ?? []).map((z) => ({
+      ...z,
+      min: xy(z.min),
+      end: xy(z.end),
+      subdivide: true,
+      sharedGrade: true,
+    })),
+  };
+}
+
+function gradeAxis(): SiteSketch {
+  const base = measuredLine(true);
+  const [homes, residents] = base.frontages ?? [];
+  if (!homes || !residents) throw Error("Missing two civic roles");
+  const third = { ...homes };
+  delete third.promenade;
+  return {
+    ...base,
+    style: { ...sample.style, period: 0.61 },
+    frontages: [
+      { ...homes, subdivide: true, sharedGrade: true, floors: [1, 1], count: [4, 4] },
+      { ...residents, sharedGrade: true, walkWidth: 1.18 },
+      {
+        ...third,
+        id: "liveWork",
+        subdivide: true,
+        sharedGrade: true,
+        floors: [2, 2],
+        count: [2, 2],
+        style: { period: 0.86, hue: 52, richness: 0.68 },
+      },
+    ],
+  };
+}
+
+it.each([
+  [123, gradeDistrict(false)],
+  [157, gradeDistrict(true)],
+  [447, gradeAxis()],
+] as const)(
+  "shared side grade remains dry and measurable after cold restore, seed %i",
+  async (seed, spec) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(spec), vocabulary);
+    const data = await generate(input, seed);
+    const { field, plan, plots, request, grid, kit } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(grid.subdivide).toBe(true);
+    const evidence = inspectGrade(field);
+    const actual = await inspectPairs(field, slabAreas, evidence.rights);
+    const mixed = evidence.links.find(({ a, b }) => a.zone !== b.zone);
+    const across = mixed ?? evidence.links[0];
+    if (!across || (seed !== 123 && !mixed)) throw Error("No independently consenting services");
+    expect(actual.owners).toBe(plots.length);
+    expect(actual.shared).toBeGreaterThan(1);
+    expect(evidence.links.length).toBeGreaterThanOrEqual(2);
+    expect(evidence.minCentres).toBeCloseTo(4 * plan.cellSize);
+    const claimed = plots.reduce((sum, p) => sum + (p.item.width + 2) * (p.item.depth + 2), 0);
+    expect(claimed - actual.collar).toBe(evidence.rights.size);
+    if (grid.promenade) {
+      await inspectPromenade(field, grid, 1);
+      for (const p of plots) await inspectMetricFront(field, p);
+      expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+    } else {
+      if (mixed) expect(mixed.a.item.form).not.toBe(mixed.b.item.form);
+      // Keep the same street and a valid landing. Sliding one full step
+      // toward the adjacent owner invades a second reserved column; the
+      // new grant must not admit that even with both permissions intact.
+      const { a, b, axis } = across;
+      const delta = Math.sign(b.item.at[axis] - a.item.at[axis]);
+      const slide = ([x, z]: Cell): Cell => (axis === 0 ? [x + delta, z] : [x, z + delta]);
+      const front = slide(a.front);
+      expect(field.sample(...front)).toMatchObject({ road: true, port: a.port, y: a.item.y });
+      const moved = {
+        ...a,
+        front,
+        item: { ...a.item, at: slide(a.item.at), id: plotId(a.zone, front, a.item.turn) },
+      };
+      const torn = { ...plan, districts: plots.map((p) => (p.item.id === a.item.id ? moved : p)) };
+      expect(planSiteFrontier(request, torn, kit.stock, kit).kind).toBe("Unresolved");
+    }
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: pageOf(across.a.item.at),
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    // A second consenting group does not confer rights on its neighbour,
+    // even when both use identical volume bounds and the same public street.
+    for (const zone of new Set([across.a.zone, across.b.zone])) {
+      const withdrawn = {
+        ...request,
+        frontages: (request.frontages ?? []).map((f) => {
+          const copy = { ...f };
+          if (f.id === zone) delete copy.sharedGrade;
+          return copy;
+        }),
+      };
+      expect(checkDistricts(withdrawn, plan, kit)).toBe(false);
+      expect(planSiteFrontier(withdrawn, plan, kit.stock, kit).kind).toBe("Unresolved");
+    }
+    const a = across.a;
+    for (const item of [
+      { ...a.item, y: a.item.y + 0.001 },
+      { ...a.item, turn: ((a.item.turn + 2) % 4) as 0 | 1 | 2 | 3 },
+    ]) {
+      const torn = {
+        ...plan,
+        districts: plots.map((p) => (p.item.id === a.item.id ? { ...p, item } : p)),
+      };
+      expect(planSiteFrontier(request, torn, kit.stock, kit).kind).toBe("Unresolved");
+    }
+  },
+  45000,
+);
+
+it("shared side grade requires both linked implementation and explicit role consent", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+    siteBuildings,
+  ];
+  const prior = await installSiteProviders([...base, urbanPairSitePack]);
+  for (const providers of [
+    [...base, urbanPairSitePack, urbanGradeSitePack],
+    [...base, { ...urbanGradeSitePack }],
+  ])
+    await expect(installSiteProviders(providers)).rejects.toThrow();
+  const sample = gradeDistrict(false);
+  expect(() => readSiteSketch(canonicalJson(sample), sketchVocabulary(prior))).toThrow();
+  const grant = await bundledSite();
+  const without = {
+    ...sample,
+    frontages: (sample.frontages ?? []).map((z) => {
+      const p = { ...z };
+      delete p.subdivide;
+      return p;
+    }),
+  };
+  expect(() => readSiteSketch(canonicalJson(without), sketchVocabulary(grant))).toThrow();
+  // With the same exact count and the same finite search, exclusive margins
+  // could not supply this street. Refuse rather than quietly relax any consent.
+  const exclusive = {
+    ...sample,
+    frontages: (sample.frontages ?? []).map((z) => {
+      const p = { ...z };
+      delete p.sharedGrade;
+      return p;
+    }),
+  };
+  const { result, journal, before } = await generate(exclusive, 123);
+  expect(result.kind).not.toBe("Committed");
+  expect(journal.snapshot()).toEqual(before);
 }, 45000);
