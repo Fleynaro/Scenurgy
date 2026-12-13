@@ -1,7 +1,14 @@
 /** A color-only preview texture. The data is sRGB RGB with an optional coverage alpha
- * byte, in north-first rows. U wraps; V clamps. Vertex UVs are normalized.
+ * byte, in north-first rows. U wraps; V clamps by default. Vertex UVs are normally
+ * normalized; opt-in seamless stocks can tile in both directions.
  * This is presentation data, not the physical optical/collision contract. */
 export interface GallerySurfaceMap {
+  /** A seamless stock may use signed coordinates in [-4096, 4096] tile
+   * units on both axes. Missing retains clamped V and UV in [0,1]. */
+  readonly repeatV?: true;
+  /** Optional linear HD micro-pigment and slope amount [0,1]. Only for
+   * static, opaque repeated stocks. Never a baked normal or lighting map. */
+  readonly grain?: number;
   readonly width: number;
   readonly height: number;
   readonly rgba: Uint8Array;
@@ -17,7 +24,7 @@ export interface GallerySurfaceMap {
  * visible length of a view; compatible draws may intentionally share pixels. */
 export class GallerySurfaceMapBudget {
   readonly #counted = new Set<ArrayBuffer>();
-  readonly #layouts = new Map<Uint8Array, readonly [number, number, boolean]>();
+  readonly #layouts = new Map<Uint8Array, readonly [number, number, boolean, boolean]>();
 
   /**
    * @param map - Untrusted provider output, if a color map was emitted.
@@ -26,9 +33,12 @@ export class GallerySurfaceMapBudget {
    */
   bytes(map: GallerySurfaceMap | undefined, vertices: number): number {
     if (!map) return 0;
-    const { width, height, rgba, uv, alpha } = map;
+    const { width, height, rgba, uv, alpha, repeatV } = map;
     if (
       !optionalBoolean(alpha) ||
+      (repeatV !== undefined && repeatV !== true) ||
+      (map.grain !== undefined &&
+        (!repeatV || !!alpha || !Number.isFinite(map.grain) || map.grain < 0 || map.grain > 1)) ||
       (map.alphaCutoff !== undefined &&
         (!alpha ||
           !Number.isFinite(map.alphaCutoff) ||
@@ -43,13 +53,16 @@ export class GallerySurfaceMapBudget {
       !(uv.buffer instanceof ArrayBuffer) ||
       rgba.length !== width * height * 4 ||
       uv.length !== vertices * 2 ||
-      uv.some((x) => !Number.isFinite(x) || x < 0 || x > 1)
+      uv.some((x) => !Number.isFinite(x) || (repeatV ? Math.abs(x) > 4096 : x < 0 || x > 1))
     )
       throw new RangeError("Invalid gallery surface map");
     const prior = this.#layouts.get(rgba);
-    if (prior && (prior[0] !== width || prior[1] !== height || prior[2] !== !!alpha))
+    if (
+      prior &&
+      (prior[0] !== width || prior[1] !== height || prior[2] !== !!alpha || prior[3] !== !!repeatV)
+    )
       throw new RangeError("Gallery pixel data cannot change image dimensions");
-    if (!prior) this.#layouts.set(rgba, [width, height, !!alpha]);
+    if (!prior) this.#layouts.set(rgba, [width, height, !!alpha, !!repeatV]);
     let bytes = 0;
     for (const storage of [rgba.buffer, uv.buffer]) {
       if (!this.#counted.has(storage)) {

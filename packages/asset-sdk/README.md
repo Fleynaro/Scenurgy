@@ -10,6 +10,12 @@
 
 When a validated batch has several surface ranges with the same appearance ID, the preview uses a single draw with its original buffers. The inspector groups the draw by its nearest common ancestor, or by the batch ID across separate part trees. Each entry of `GalleryMesh.surfaces` still records the original slot and part. For a zero-based triangle number `i`, select the range where `firstIndex <= 3*i < firstIndex + indexCount`. This metadata is present only for combined draws. Single-range batches keep their original view, and mixed appearances retain per-range meshes even if their inspection colours match. The [regression test](../../tests/unit/asset-validation.test.ts) exercises these cases. The preview leaves the original construction and index partitions intact for runtime optical queries.
 
+### Shared preview stages
+
+Use [`stagedGallery`](gallery-stage.ts) at the **Gallery entry point** to suggest a context for a whole family, e.g. `export default stagedGallery(cards, { profile: "landscape" })`. A selector `(values, model) => hint` can instead inspect the actual result to omit a redundant sky, choose an indoor eye, or decline with `undefined`. Only the small data record on `GalleryModel.stage` leaves the worker, never the selector. A builder's explicit stage wins over every default. A wardrobe's fitting body uses the same projection without copying its rig or bindings.
+
+Context is not model content: no stage geometry in construction meshes, colliders, budgets, selection, saved recipes or semantic tags. Preview lights stay live, not painted into albedo, vertex colours or surface maps. The viewer budgets quality independently of the generated LOD; a sharper display setting does not reconstruct missing geometry or invent detail in a low-resolution source. See [wrapper tests](../../tests/unit/gallery-staging.test.ts) and [real pack cases](../../tests/integration/assets/gallery-outdoor-contexts.test.ts).
+
 ## Lifecycle
 
 1. The coordinator supplies an immutable `ProviderInput` with independently resolved context, selected parameter values, exact dependency fingerprint, World seed and a separate writer/job fence. Missing context stays incomplete. A provider calls only local helpers and returns declarative dependencies when it needs another operation.

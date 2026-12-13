@@ -34,7 +34,7 @@ const srgbBytes = Float32Array.from({ length: 256 }, (_, i) => linear(i / 255));
 
 /**
  * @param map - Validated north-first texture.
- * @param u - Interpolated periodic longitude. @param v - Clamped latitude.
+ * @param u - Interpolated periodic longitude. @param v - Clamped latitude or a signed stock tile.
  * @param rgba - Owned scratch for linear RGB plus independent raster alpha.
  */
 function sampleMap(map: GallerySurfaceMap, u: number, v: number, rgba: Float32Array): void {
@@ -47,8 +47,10 @@ function sampleMap(map: GallerySurfaceMap, u: number, v: number, rgba: Float32Ar
     sy = y - y0;
   const a = (x0 & (width - 1)) * 4,
     b = ((x0 + 1) & (width - 1)) * 4;
-  const first = Math.max(0, Math.min(height - 1, y0)) * width * 4;
-  const next = Math.max(0, Math.min(height - 1, y0 + 1)) * width * 4;
+  const first =
+    (map.repeatV ? y0 & (height - 1) : Math.max(0, Math.min(height - 1, y0))) * width * 4;
+  const next =
+    (map.repeatV ? (y0 + 1) & (height - 1) : Math.max(0, Math.min(height - 1, y0 + 1))) * width * 4;
   const aa = (1 - sx) * (1 - sy),
     ba = sx * (1 - sy),
     ab = (1 - sx) * sy,

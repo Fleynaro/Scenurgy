@@ -110,6 +110,40 @@ Run `npm run test:builder -- --case passenger-bus/capacity` for [detached replay
 
 Run `npm run test:builder -- --provider commercial` for the [commercial storefront probe](../../tests/integration/assets/commercial.test.ts). The worker restores the exterior, street openings and atrium from the pinned building recipe and tests the same shot against a closed entrance.
 
+## Catalog review captures
+
+The [batch CLI](asset-review.mjs) discovers the same builders and wearables
+as Models, builds their real display packets with the normal SDK and
+captures native Babylon frames. It is shared across asset packs. No
+separate scene code is necessary for a new object.
+
+    node tools/provider-fixtures/asset-review.mjs /tmp/catalog-review --list
+    node tools/provider-fixtures/asset-review.mjs /tmp/furniture-review --pack furniture 0 12
+    node tools/provider-fixtures/asset-review.mjs /tmp/review-result review-plan.json
+    node --test tools/provider-fixtures/asset-review-plan.test.mjs
+
+Enumeration exports the currently installed card/preset catalog. Pack mode
+takes a stable sorted slice by offset and count (1–256 frames). Use a new
+output directory. A review plan contains `version: 1` and `frames`; each
+frame gives `pack`, `model` and a single JPEG or PNG basename `file`. Optional
+values: zero-based `preset`, admitted editor `values`, seven-number
+`camera` (eye XYZ, target XYZ, vertical FOV radians), `quality`
+(`eco`, `standard` or `hd`) and `context` (boolean). With no camera
+override, use the common Models framing. Context changes rendering, not
+the asset's collision or source recipe. Set `SCENURGY_REVIEW_SCOPED=1` for
+pack or plan runs on a memory-constrained host: only the requested gallery
+packs and the wardrobe body dependency are bundled. Scoped results are not
+an all-catalog inventory; use unrestricted `--list` for the denominator.
+
+The report distinguishes actual captured frames needing human review from
+failures. It records revision, dirty state, measured asset buffers,
+camera, renderer and frame hash. A `progress.jsonl` journal retains each
+completed frame if the host or browser fails before the final report.
+A successful capture is not visual approval or a performance benchmark. Use lossless PNG for 1:1 inspection. HD is reported only by a renderer
+that supports the tier. Inspect the native frames and keep representative
+approved views in the relevant README. Use the gamepad diagnostic shim on
+minimal Linux only; no external resources or URLs are fetched.
+
 ## Human motion
 
 Run `npm run motion:storyboards` to open a temporary Vite server and render every [score](../../asset-packs/animations/catalog/README.md) with the [real Babylon capture path](storyboards.mjs). The default queue is serial. Individual IDs can follow `--`. See [capture options and camera names](../../asset-packs/animations/previews/README.md). Install Playwright Chromium first.

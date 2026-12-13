@@ -46,3 +46,47 @@ export function measureModel(model: GalleryModel): ModelBounds {
   }
   return { center, size, span: Math.max(...size, 0.001) };
 }
+
+/** @param items - Existing indexed subject. No allocations or support geometry.
+ * @param center - Surveyed AABB centre. @param alpha - Horizontal orbit in radians.
+ * @param beta - Polar angle from up. @param fov - Vertical field of view.
+ * @param aspect - Actual framebuffer ratio. @param fraction - Usable height.
+ * @returns Minimum radius fitting the signed frustum at the indexed vertices.
+ * Sparse silhouettes waste substantial space if all eight bounds corners
+ * have to fit. Apply once on fit, never in the camera/animation render loop. */
+export function orbitRadius(
+  items: readonly { source: GalleryModel["meshes"][number] }[],
+  center: readonly [number, number, number],
+  alpha: number,
+  beta: number,
+  fov: number,
+  aspect: number,
+  fraction: number,
+): number {
+  const u = Math.cos(alpha),
+    v = Math.sin(alpha),
+    h = Math.sin(beta),
+    k = Math.cos(beta);
+  const slope = Math.tan(fov / 2);
+  let radius = 0;
+  for (const { source } of items) {
+    if (source.background) continue;
+    for (const index of source.indices) {
+      const x = Number(source.positions[3 * index]) - center[0],
+        y = Number(source.positions[3 * index + 1]) - center[1],
+        z = Number(source.positions[3 * index + 2]) - center[2];
+      const radial = x * u + z * v;
+      const toward = radial * h + y * k;
+      radius = Math.max(
+        radius,
+        toward +
+          Math.max(
+            Math.abs(x * v - z * u) / (aspect * 0.86),
+            Math.abs(y * h - radial * k) / fraction,
+          ) /
+            slope,
+      );
+    }
+  }
+  return radius;
+}

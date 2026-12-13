@@ -1,3 +1,4 @@
+import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
@@ -142,3 +143,70 @@ const pattern: Record<GalleryDetail["kind"], string> = {
     surfaceAlbedo*=1.+detailAmount*(.18*thread.x+.37*tuft.x);
   `,
 };
+
+/** Derivative-filtered grain for static, opaque tile stocks. It is optional
+ * even for HD: decoration is a material decision, not something inferred
+ * from a name, colour, texture size or lighting. The material define excludes
+ * the calculations entirely from economy and standard programs. */
+export class StockGrain extends MaterialPluginBase {
+  /** @param material - The same PBR draw that samples the provider's pigment.
+   * @param amount - Independent authored pigment and slope scale in [0,1].
+   * @param enabled - Whether the user has requested HD on a capable device. */
+  constructor(
+    material: PBRMaterial,
+    private readonly amount: number,
+    private enabled: boolean,
+  ) {
+    super(
+      material,
+      "StockGrain",
+      193,
+      { SCENURGY_STOCK: true, SCENURGY_STOCK_HD: false },
+      true,
+      true,
+    );
+  }
+  /** @param hd - Recompile only on a quality transition, never on camera movement. */
+  setQuality(hd: boolean) {
+    if (hd === this.enabled) return;
+    this.enabled = hd;
+    this.markAllDefinesAsDirty();
+  }
+  /** @param defines - Babylon material key. No program per provider or strength. */
+  public override prepareDefines(defines: MaterialDefines) {
+    defines.SCENURGY_STOCK_HD = this.enabled;
+  }
+  /** @returns The uniform scalar, included in the same material UBO. */
+  public override getUniforms() {
+    return {
+      ubo: [{ name: "stockGrain", size: 1, type: "float" }],
+      fragment: "uniform float stockGrain;",
+    };
+  }
+  /** @param buffer - Bound material, shared across matching draw ranges. */
+  public override bindForSubMesh(buffer: UniformBuffer): void {
+    buffer.updateFloat("stockGrain", this.amount);
+  }
+  /** @param stage - Babylon stage. @returns A filtered 3D noise octave at
+   * 18 mm and a second at 4 mm. Statistics depend on real position rather
+   * than texels, mesh triangulation, UV seams, or a screen-space overlay.
+   * Only applied to unskinned stationary geometry in this local scene. */
+  public override getCustomCode(stage: string): Record<string, string> | null {
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: "#ifdef SCENURGY_STOCK_HD\n" + noise + "\n#endif\n",
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+      #ifdef SCENURGY_STOCK_HD
+        vec3 dxStock=dFdx(vPositionW),dyStock=dFdy(vPositionW);
+        float pixelStock=max(length(dxStock),length(dyStock));
+        vec3 fleck=detailBand(detailNoise(vPositionW*55.56))*(1.-smoothstep(.006,.021,pixelStock));
+        vec3 tooth=detailBand(detailNoise(vPositionW*250.))*(1.-smoothstep(.0012,.005,pixelStock));
+        surfaceAlbedo*=1.+stockGrain*(.26*fleck.x+.35*tooth.x);
+        vec2 gradStock=.12*fleck.yz+.17*tooth.yz;
+        vec3 slopeStock=normalize(dxStock+vec3(1.e-9))*gradStock.x+normalize(dyStock+vec3(1.e-9))*gradStock.y;
+        normalW=normalize(normalW-stockGrain*(slopeStock-normalW*dot(slopeStock,normalW)));
+      #endif
+      `,
+    };
+  }
+}

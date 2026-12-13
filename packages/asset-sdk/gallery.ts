@@ -160,7 +160,42 @@ export interface GalleryMesh {
   readonly emission?: number;
   readonly opacity?: number;
 }
+/** Small presentation hints in the same right-handed metre frame as the model.
+ * The host owns all lighting, stage resources, camera motion and quality budgets.
+ * Never transfer a Babylon object, external URL or extra draw as a stage hint.
+ * These hints do not become part of a recipe, part, pick or World placement. */
+export interface GalleryStage {
+  /** Four reusable treatments. Omit for the host’s category-based default. */
+  readonly profile: "orbit" | "deck" | "interior" | "landscape";
+  /** Initial eye XYZ, target XYZ, vertical field of view in radians. If absent,
+   * fit the indexed subject. Re-evaluate from the same dimensions as the build. */
+  readonly camera?: readonly [number, number, number, number, number, number, number];
+  /** Initial fitted elevation in radians above the horizontal [-1.45,1.45].
+   * Negative for overhead fittings. An explicit camera takes precedence. */
+  readonly elevation?: number;
+  /** Optional display receiver independent of the sky. A matte surface
+   * suits ordinary props, panel a workshop, and earth an outdoor subject. */
+  readonly floor?: "matte" | "panel" | "earth" | "none";
+  /** Sky visible through real openings. The orbit profile defaults to stars. */
+  readonly sky?: "stars" | "day" | "none";
+  /** Multiplier of the light rig, from 0.25 to 2; one preserves the rig's scale. */
+  readonly intensity?: number;
+  /** At most two live practical lights. Emissive materials do not automatically
+   * add bulbs, and this presentation is not a claim about optical visibility. */
+  readonly lights?: readonly {
+    /** Optical centre XYZ in local metres. */
+    readonly at: readonly [number, number, number];
+    /** Packed sRGB, 0xRRGGBB. */
+    readonly color: number;
+    /** Finite falloff cut-off in metres, strictly positive. */
+    readonly range: number;
+    /** Luminous intensity in candela, from 0 through 1,000,000. */
+    readonly intensity: number;
+  }[];
+}
 export interface GalleryModel {
+  /** Optional bounded backdrop, camera and illumination, independent of LOD. */
+  readonly stage?: GalleryStage;
   /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */
   readonly presentation?: "space";
   /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;

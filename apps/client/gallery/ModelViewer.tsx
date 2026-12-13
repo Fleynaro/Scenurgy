@@ -31,7 +31,9 @@ const cameras: readonly CameraView[] = [
 ];
 const defaultView: ViewOptions = {
   light: "studio",
-  grid: true,
+  grid: false,
+  context: true,
+  quality: "standard",
   rotate: false,
   wireframe: false,
   isolate: false,
@@ -396,6 +398,34 @@ export default function ModelViewer({
                 }}
               />
             </label>
+            <div className="light-modes treatment-controls">
+              <button
+                aria-pressed={options.context !== false}
+                aria-label="Contextual scene"
+                title={
+                  options.context !== false
+                    ? "Show the neutral inspection stage"
+                    : "Show this model in context"
+                }
+                onClick={() => configure({ ...options, context: options.context === false })}
+              >
+                Scene
+              </button>
+              <select
+                aria-label="Rendering quality"
+                title="Rendering quality · independent of model geometry"
+                value={options.quality}
+                onChange={(event) => {
+                  const quality = event.currentTarget.value;
+                  if (quality === "eco" || quality === "standard" || quality === "hd")
+                    configure({ ...options, quality });
+                }}
+              >
+                <option value="eco">Eco</option>
+                <option value="standard">Standard</option>
+                <option value="hd">HD</option>
+              </select>
+            </div>
           </div>
           <div className="stage-tools">
             <button
@@ -418,6 +448,9 @@ export default function ModelViewer({
               <option value="" disabled>
                 Views
               </option>
+              {options.context !== false && tab !== "motion" && (
+                <option value="scene">Scene view</option>
+              )}
               {displayed?.player && <option value="portrait">Portrait</option>}
               {cameras.map((c) => (
                 <option key={c} value={c}>
