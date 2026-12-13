@@ -8,6 +8,30 @@ after geometry checks. Wrong seed/frame/catalog, duplicate keys and unsupported 
 never allocate substitute geometry or widen host authority. The [browser cases](../../browser/player-world.spec.ts)
 test lazy launch, editing, cancellation and cold checkpoint resume.
 
+[Rooted upland](rooted-survey.test.ts) rebinds the actual
+[portable sketch](../../../apps/client/player/examples/highland-brook.json)
+and checks that unauthorized digests remain inert. In the initial 26 × 26
+survey, 584 stations cover four tree forms, shrubs, grass and rocks.
+Of the eligible dry strips, 250 used to have every vertex more than
+5 mm above grade. Both the fresh and cold transferred meshes seat those
+roots while preserving every contact input byte from habitat 1.13.
+Eight short Havok rays per pass hit soil beneath them.
+
+The [shared flight observer](site-flight-observer.ts) runs the real
+25-block resident window. The upland test uses a separate Node Worker on
+each side of the checkpoint. A fresh planning comparison is not replayed
+on Continue. Both views measure the river seam, prove the signed camera
+and display digests agree and verify actual indexed mesh bindings. The
+storage seam is in memory and Babylon runs on NullEngine, not WebGL or
+a phone. This does not measure arbitrary distant excavations or the full world.
+
+The nonurban view has one running page slot. By contrast, the
+[mixed banks control](mixed-banks-flight.test.ts) already schedules three
+preparations for its four urban districts. Its previous one-slot assertion
+did not match the existing scheduler. This test checks exactly three slots
+and fewer trips than page loads while retaining the delayed handoff checks.
+These are concurrency and batching counts, not a claim of three Workers.
+
 [Walkable interiors](walkable-rooms.test.ts) rebinds the published room graph
 to a fresh Player address and reopens it as an editable sketch. The review
 hash and exported preset survive. A real Site compute job crosses the local

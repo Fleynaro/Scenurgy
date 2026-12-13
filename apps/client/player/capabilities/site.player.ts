@@ -35,6 +35,7 @@ import {
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
 import { walkableRoomsCatalog } from "../../composition/site/walkable-rooms.edition";
+import { importedSiteSketches } from "../../composition/site/imported-sketches";
 import { sampledRoomsCatalog } from "../../composition/site/sampled-rooms.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { nativeBridgeCatalog } from "../../composition/site/native-bridge.edition";
@@ -1424,7 +1425,7 @@ function companionRecipient(catalog: string, load: CompanionLink): PlayerCapabil
 /** An imported sketch can be edited, generated and reopened in its exact
  * original edition. This is not a replacement for the 1.9 tool or a prompt
  * alias. Keep the same recipient identity across rebind and Continue. */
-let importedRooms: PlayerCapability | undefined;
+const importedSketches = new Map<string, PlayerCapability>();
 
 /** Read-only Continue for the exact native scoped preview edition. Not a
  * new-World tool, and never a retained singleton author or a live redisplay. */
@@ -1557,9 +1558,12 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
-    if (lock === sampledRoomsCatalog) {
-      importedRooms ??= { ...site, ...siteAuthoring(() => siteForLock(sampledRoomsCatalog)) };
-      return [importedRooms];
+    if (lock && (lock === sampledRoomsCatalog || importedSiteSketches.includes(lock))) {
+      const previous = importedSketches.get(lock);
+      if (previous) return [previous];
+      const recipient = { ...site, ...siteAuthoring(() => siteForLock(lock)) };
+      importedSketches.set(lock, recipient);
+      return [recipient];
     }
     if (lock === scopedContinuationPreviewCatalog) return [scopedRegionalPreview];
     const native = lock && nativeArchives.get(lock);

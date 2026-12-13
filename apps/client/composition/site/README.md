@@ -66,6 +66,23 @@ an authorized substrate claim and atomic, versioned replacement of the
 original draw and contacts in the player, Worker and recovery paths. The
 ordinary signed district refusal remains in force.
 
+## Authorize an imported sketch without a menu tool
+
+[Imported sketch grants](imported-sketches.ts) name exact compiled digests,
+not provider names or sketch formats. The list authorizes the standard
+sketch editor, cold Player and [lazy aggregate layout](../imported-sketch.deployment.ts).
+Each listed digest still needs a separate verified reader. Do not list an
+edition that needs extra evidence or its own writer. Neither the digest
+in an imported file nor a read-only Worker link can grant publication.
+The older sampled-room grant stays under its original deployment.
+
+[Rooted habitat](rooted-habitat.edition.ts) combines district constraints
+and [habitat 1.14](../../../../asset-packs/settlement/specialists/site/README.md)
+for [imported terrain](../../player/examples/highland-brook.json). The
+same ordinary Site author and renderer handle other valid requests under
+that lock. It does not switch Standard, interpret preset names or combine
+the other optional urban, room and excavation contracts.
+
 ## Reviewed unpainted bearing preflight
 
 [The regional bearing host](regional-bearing.ts) does not install a new edition

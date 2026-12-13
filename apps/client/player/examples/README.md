@@ -45,6 +45,21 @@ The first five [Levels](../capabilities/levels/README.md) inputs are real World 
 
 The next four Levels drafts use the same installed contract: [Karst descent](level-6.json) has a natural branch and a deep flight; [Under the cloister](level-7.json) links cut stone to a burial gallery; [North ward](level-8.json) joins a glazed medical wing to a reclaimed annex; [Converted mill](level-9.json) combines exposed services, a residential flight and a warm office. The [editable parameters](../../../../asset-packs/levels/plan/README.md#material-and-construction-channels) describe physical choices, not names like “hospital”.
 
+## Import a highland survey
+
+Download [Highland brook](highland-brook.json). In `/world.html` choose
+**Custom presets → Open preset file**, review the import and choose
+**Generate from JSON**. Use **Edit spatial sketch** to change it first.
+The 107.25 m square contains a lake, a brook, a wood near the brook and
+a rocky ridge. The requirements constrain three regions and a few samples,
+not the shoreline, trees or grass positions.
+
+Choose **Free flight → Extend terrain (G)** near the northern river outlet.
+Leave flight and save a checkpoint. **Continue → Free flight → G** reloads
+the checked field and camera. This [opt-in edition](../../composition/site/rooted-habitat.edition.ts)
+uses the actual dry facets to position eligible grass blades. It is not a
+new menu entry or an upgrade to an existing save.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

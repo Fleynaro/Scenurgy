@@ -1,21 +1,10 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry } from "@scenurgy/generation";
-import { allocatePlayerDraft, type GroundViewpoint } from "@scenurgy/player-sdk";
-import {
-  observeRiverSpans,
-  type Cell,
-  type SiteBatch,
-  type SitePlan,
-} from "@scenurgy/settlement-pack";
+import { allocatePlayerDraft } from "@scenurgy/player-sdk";
+import { observeRiverSpans, type Cell, type SitePlan } from "@scenurgy/settlement-pack";
 import {
   frontierSide,
   planSiteFrontier,
@@ -23,18 +12,18 @@ import {
   supportsFrontierArms,
   verifyFrontierStock,
 } from "@scenurgy/settlement-pack/frontier";
-import { restoreSite, siteLayoutCapability } from "@scenurgy/settlement-pack/specialists";
+import { siteLayoutCapability } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import { expect, it, vi } from "vitest";
-import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
-import { materializeSite, openFrontierReader, planSite } from "../../../apps/client/compute/site";
+import { bundledSite } from "../../../apps/client/composition/site-installation";
+import { openFrontierReader, planSite } from "../../../apps/client/compute/site";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
 import type { FlightEye, FlightRange } from "../../../apps/client/rendering/flight";
-import { openFrontier } from "../../../apps/client/rendering/site/frontier-range";
 import { readGroundViewpoint } from "../../../apps/client/world/checkpoint-slot";
 import { transport } from "../assets/site-transport";
 import { front, route } from "../settlement/site-footpath";
+import { flightEnvironment, projection, waitForFlight, windowState } from "./site-flight-observer";
 import { mixedBanks } from "./mixed-banks.fixture";
 
 const seed = parseWorldSeed(612915),
@@ -75,110 +64,6 @@ async function author(sealed: boolean, telemetry: Telemetry, stream: ReturnType<
   return { result, before, journal, genesis, draft, sketch };
 }
 
-/** The real renderer's signed demand, page uploader and native switches.
- * NullEngine replaces WebGL only; real Worker receipts and Havok shapes
- * determine admission. No fake camera UI or authored support geometry. */
-async function projection(
-  journal: WorldJournal,
-  telemetry: Telemetry,
-  stream: ReturnType<typeof transport>,
-  saved?: GroundViewpoint,
-) {
-  const root = journal.head(),
-    kit = await siteForLock(root.catalog),
-    { request, plan } = await restoreSite(journal, undefined, kit),
-    span = telemetry.start("test.mixed.projection"),
-    trace = telemetry.inject(span);
-  const original = await materializeSite(
-    stream.pool,
-    request,
-    plan,
-    telemetry,
-    trace,
-    signal,
-    "near",
-    root.catalog,
-  );
-  const engine = new NullEngine(),
-    scene = new Scene(engine),
-    material = new PBRMaterial("mixed", scene),
-    batches = new Map<AbstractMesh, SiteBatch>(),
-    status = { dataset: {} } as HTMLElement;
-  const extension = await openFrontier({
-    kit,
-    catalog: root.catalog,
-    seed: root.seed,
-    request,
-    plan,
-    stock: kit.stock,
-    pool: stream.pool,
-    borrowFrontier: () => ({ port: stream.pool, release() {} }),
-    telemetry,
-    trace,
-    status,
-    scene,
-    batches,
-    original,
-    ...(saved && { saved }),
-    current: () => journal.head() === root,
-    material: () => material,
-    upload(mesh, batch, finish) {
-      const data = new VertexData();
-      data.positions = batch.positions;
-      data.normals = batch.normals;
-      data.colors = batch.colors;
-      data.indices = batch.indices;
-      data.applyToMesh(mesh, false);
-      mesh.material = finish;
-      mesh.freezeWorldMatrix();
-    },
-    present() {},
-  });
-  return {
-    kit,
-    request,
-    plan,
-    original,
-    extension,
-    batches,
-    status,
-    trace,
-    dispose() {
-      scene.dispose();
-      engine.dispose();
-      telemetry.finish(span, "ok");
-    },
-  };
-}
-
-async function waitForFlight(range: FlightRange, status: HTMLElement) {
-  await expect
-    .poll(
-      () => {
-        const value = range.status();
-        if (value === "streaming") return status.dataset.frontierSignature;
-        // The old signature is purposely still present during a valid handoff.
-        return value === "blocked" ? range.reason?.() : undefined;
-      },
-      { timeout: 16_000 },
-    )
-    .toMatch(/^[a-f0-9]{64}$/u);
-  expect(range.status()).toBe("streaming");
-  expect(status.dataset.collisionReady).toBe("true");
-}
-const windowState = (status: HTMLElement) => {
-  const d = status.dataset;
-  return [
-    d.frontierSignature,
-    d.frontierSource,
-    d.frontierRecipe,
-    d.frontierDistricts,
-    d.frontierBodies,
-    d.frontierX,
-    d.frontierZ,
-  ];
-};
-
 it("keeps one rough, river-linked ordinary World through a delayed native flight handoff and cold fork", async () => {
   const t = new Telemetry("test.mixed.banks", false);
   const stream = transport(t);
@@ -189,21 +74,7 @@ it("keeps one rough, river-linked ordinary World through a delayed native flight
   let cold: typeof active;
   const physics = vi.spyOn(Scene.prototype, "enablePhysics");
   try {
-    const wasm = await readFile(
-      join(process.cwd(), "node_modules/@babylonjs/havok/lib/esm/HavokPhysics.wasm"),
-    );
-    vi.stubGlobal("fetch", (url: unknown) => {
-      if (!String(url).endsWith("/HavokPhysics.wasm")) throw Error(String(url));
-      return Promise.resolve(
-        new Response(new Uint8Array(wasm), { headers: { "Content-Type": "application/wasm" } }),
-      );
-    });
-    vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      queueMicrotask(() => {
-        cb(performance.now());
-      });
-    });
+    await flightEnvironment();
     const { result, journal, genesis, draft, sketch } = await author(false, t, stream);
     expect(result, canonicalJson(result)).toMatchObject({
       kind: "Committed",
@@ -323,7 +194,10 @@ it("keeps one rough, river-linked ordinary World through a delayed native flight
     expect(status.dataset.frontierPremises).toBe("2");
     expect(status.dataset.frontierDistricts).toContain("frontage:escarpment:");
     expect(status.dataset.frontierBlocks).toBe("25");
-    expect(status.dataset.frontierPeakRunning).toBe("1");
+    // Independent urban pages use three preparation slots but share
+    // bounded grouped transfers. This does not imply three Workers.
+    expect(status.dataset.frontierPeakRunning).toBe("3");
+    expect(Number(status.dataset.frontierTrips)).toBeLessThan(Number(status.dataset.frontierLoads));
     expect(stream.detached()).toBe(true);
     range.close(ahead);
     range = undefined;
