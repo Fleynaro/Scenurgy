@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { aft, bow, down, out, up } from "../cruiser/mesh";
+import { aft, bow, down, up } from "../cruiser/mesh";
 import { bulkheads } from "./decks";
 import { frames, section } from "./loft";
 import { venatorDatums, venatorSockets } from "./mounts";
@@ -275,58 +275,4 @@ export function shutters(m: RefitSkin, seed: number) {
       }
     }
   }
-}
-
-/** @param m - Starboard shoulder, replacing the twin solid "window" panels.
- * Outside the fitted opening the steel skin is always present. The inner
- * module owns its own chamfered jambs; a distant or empty ship substitutes
- * a recessed shutter so that no line of sight leads into the hollow mesh.
- */
-export function waist(m: RefitSkin) {
-  m.use("waistFrame");
-  const [cx, floor, z] = venatorDatums.aft;
-  const { depth: run, clearWidth, clearHeight } = venatorSockets.aft;
-  const x = cx + run / 2,
-    left = z - clearWidth / 2,
-    right = z + clearWidth / 2,
-    head = floor + clearHeight;
-  // At these parallel waist rails the wing edge is 14 metres high, with a
-  // 73% inset belt. This is exactly the edge created by plateWing.
-  const lip = section(z)[4] * 0.73;
-  const panel = (paint: Paint, x0: number, a: number, b: number, y0: number, y1: number) => {
-    m.face(paint, out, [x0, y0, a], [x0, y0, b], [x0, y1, b], [x0, y1, a]);
-  };
-  panel("steel", x, -157, left, -lip, lip);
-  panel("steel", x, right, -81, -lip, lip);
-  panel("ash", x, left, right, head, lip);
-  panel("ash", x, left, right, -lip, floor);
-  for (const s of [-1, 1]) {
-    const a = s < 0 ? left - 2 : right;
-    m.box("slate", [x, floor, a], [x + 1.6, head, a + 2]);
-    if (m.level === 2) continue;
-    for (let j = 0; j < 6; j++) {
-      const y = floor + 0.4 + j * 2.94;
-      const start = s < 0 ? left - 13 : right + 3;
-      m.box(j % 3 === 1 ? "steel" : "ash", [x, y, start], [x + 1.1, y + 2.3, start + 10]);
-      panel(j % 2 === 0 ? "trench" : "slate", x + 1.15, start + 1, start + 8, y + 0.4, y + 1.9);
-      if (m.level === 0)
-        panel(
-          j % 3 === 1 ? "window" : "steel",
-          x + 1.2,
-          start + 1.4,
-          start + 3.6,
-          y + 0.8,
-          y + 1.2,
-        );
-    }
-  }
-  if (m.fitted) return;
-  panel("trench", x, left, right, floor, head);
-  for (const y of [floor + 0.28, head - 0.58])
-    panel("window", x + 0.07, left + 0.2, right - 0.2, y, y + 0.3);
-  if (m.level < 2)
-    for (let j = 0; j < 12; j++) {
-      const z0 = left + j * 4;
-      panel(j % 4 === 1 ? "carbon" : "steel", x + 0.05, z0 + 0.1, z0 + 3.9, floor + 1, head - 1);
-    }
 }

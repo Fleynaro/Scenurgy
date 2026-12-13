@@ -12,6 +12,24 @@
       "values": {
         "includeInteriors": false
       }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-waist-hd.jpg",
+      "camera": [-209, 4, -100, -134, 13, -139, 1.04],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 3,
+      "file": "refit-aft.jpg",
+      "camera": [201, 3, -91, 133, 5, -138, 0.89],
+      "quality": "hd",
+      "context": true
     }
   ]
 }

@@ -7,7 +7,7 @@
 ![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
-uses the exterior only. The 1536 × 864 Babylon frame contains 38,626 hull
+uses the exterior only. The 1536 × 864 Babylon frame contains 40,774 hull
 triangles in 73 batches plus one sky draw. The model has no surface-map
 uploads: the repeated plate pattern is procedural. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
@@ -19,6 +19,17 @@ strip, inset belly openings and the dorsal shutter assembly against the
 The starboard waist mouth and command window band accept the corresponding
 [interior modules](../../../levels/venator/README.md).
 
+![Port flank with a single uninterrupted bay, chamfered rim and recessed equipment runs](refit-waist-hd.jpg)
+
+Both flanks have one clear entrance apiece. On the exterior-only model,
+a shallow deck and recessed service wall give the opening depth. The
+[waist builder](refit-waist.ts) fits panel runs to each swept edge, with
+cross-braced lids, louvers and slits controlled by **Panel density** and
+**Running lights**. The guide strips are separate emissive surfaces, not
+light painted onto the hull. Medium drops the fine seams and Far keeps
+the silhouette and recess. Exterior-only Medium and Far use 12,360 and
+4,390 triangles in 40 and 25 batches respectively.
+
 In Models, **Generate interiors** mounts both hangars and the bridge at
 Near or Medium. Far retains the exterior only. **Hangar opening** sets
 both red leaves to the requested static percentage, with or without the
@@ -29,11 +40,19 @@ a separate builder in its own metres.
 
 ![Republic carrier with the long fitted hangar under partially open red shutters](refit-flight.jpg)
 
-[Refit underside under inspection lighting](refit-belly.jpg) · [Installed aft hangar through its starboard mouth](refit-aft.jpg)
+[Refit underside under inspection lighting](refit-belly.jpg)
 
-The near fitted Republic flight deck preset uses 87,076 indexed triangles
-in 107 draws, with 6,892,392 bytes of measured geometry and texture upload.
+![Installed aft hangar visible through the open starboard mouth](refit-aft.jpg)
+
+The near fitted Republic flight deck preset uses 89,136 indexed triangles
+in 107 draws, with 7,003,728 bytes of measured geometry and texture upload.
 This is a Models packet measurement, not a claim about mobile frame rates.
+
+To reproduce the three HD views with the shared Babylon inspection rig:
+
+```sh
+SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
+```
 
 ## Retained v1
 

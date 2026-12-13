@@ -10,7 +10,7 @@ import { metres } from "../cruiser/mesh";
 import { drives } from "./drives";
 import { section } from "./loft";
 import { slots } from "./materials";
-import { venatorMounts, venatorSockets, venatorDatums } from "./mounts";
+import { venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
 import { leafEdge, roller, upperStations, well } from "./refit-deck";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { local, refitParts, socketNames } from "./refit-skin";
@@ -60,6 +60,8 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       trench.front,
       aftZ - aftWidth / 2,
       aftZ + aftWidth / 2,
+      aftZ - venatorSockets.aft.clearWidth / 2,
+      aftZ + venatorSockets.aft.clearWidth / 2,
     ]),
   ).sort((a, b) => a - b);
   for (const [i, z] of stations.entries()) {
@@ -93,6 +95,12 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       if (lateral && sign > 0) {
         side(part, "lower" + key, w, r, -e, low);
         side(part, "upper" + key, w, r, floorY + aftHeight, e);
+      } else if (Math.abs(s - aftZ) < venatorSockets.aft.clearWidth / 2) {
+        // The shallow recess is also empty in the physical proxy. The starboard
+        // installation above instead continues all the way through the wing.
+        side(part, key, inset, waistBack, -e, e);
+        side(part, "sill" + key, waistBack, r, -e, floorY);
+        side(part, "lintel" + key, waistBack, r, floorY + venatorSockets.aft.clearHeight, e);
       } else {
         side(part, key, inset, r, -e, e);
       }

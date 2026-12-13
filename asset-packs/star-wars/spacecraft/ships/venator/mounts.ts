@@ -22,6 +22,10 @@ export const venatorSockets = {
   bridge: { width: 20, depth: 22, height: 4.6, sill: 0.8, clearHeight: 2.9 },
 } as const;
 
+/** Drawing-space bulkhead of the exterior-only service recess. The lightweight
+ * reveal ends before the wing root. It is not another occupied hangar. */
+export const waistBack = venatorDatums.aft[0] + venatorSockets.aft.depth / 2 - 22;
+
 /** Mount a metrically complete local module by scaling its axes FIRST,
  * rotating around +Y in degrees (+90 sends +Z to +X), then translating.
  * Apply the inverse transpose to normals. This transform belongs only to

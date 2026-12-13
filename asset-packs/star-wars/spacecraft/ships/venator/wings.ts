@@ -97,10 +97,17 @@ function armour(m: Skin, a: Frame, b: Frame, face: number, key: number): void {
 
 /** @param m - Receiving wing. @param a - Aft frame. @param b - Forward frame.
  * @param waist - Optional fitted waist, replacing the entire original solid wall.
+ * @param service - Optional station treatment; return true after replacing the inset wall.
  * Both overhanging lips wrap the recessed wall. Interrupted repeating details give
  * the perimeter a readable metre scale even at an oblique viewing angle.
  */
-function belt(m: Skin, a: Frame, b: Frame, waist?: () => void): void {
+function belt(
+  m: Skin,
+  a: Frame,
+  b: Frame,
+  waist?: () => void,
+  service?: (a: Frame, b: Frame) => boolean,
+): void {
   const run = b[0] - a[0],
     width = b[2] - a[2],
     axis: Vec3 = [run, 0, -width];
@@ -175,6 +182,7 @@ function belt(m: Skin, a: Frame, b: Frame, waist?: () => void): void {
     waist();
     return;
   }
+  if (service?.(a, b)) return;
   wall("carbon", 0, 1, -0.73, 0.73, 0);
   if (portal) {
     // Two luminous gates recessed into the waist under the projecting deck edge.
@@ -295,6 +303,7 @@ export function wing(m: Skin, seed: number): void {
 /** @param m - Reflected or positive wing.
  * @param seed - Stable variation for the individual plates.
  * @param waist - Optional replacement for the wall under the deck lip.
+ * @param service - Optional replacement for recessed machinery between successive frames.
  * @param fin - Optional transverse recognition livery cut into the underlying plate.
  */
 export function plateWing(
@@ -302,6 +311,7 @@ export function plateWing(
   seed: number,
   waist?: () => void,
   fin?: (station: number) => boolean,
+  service?: (a: Frame, b: Frame) => boolean,
 ): void {
   for (const [i, a] of frames.entries()) {
     const b = frames[i + 1];
@@ -312,7 +322,7 @@ export function plateWing(
     }
     armour(m, a, b, 1, seed ^ (i * 11737));
     if (!fin?.(a[0])) armour(m, a, b, -1, seed ^ (i * 7199 + 5787));
-    belt(m, a, b, waist);
+    belt(m, a, b, waist, service);
   }
   markings(m);
   fittings(m);

@@ -100,3 +100,69 @@ it("looks through the installed dorsal and lateral mouths rather than through hu
   const deck = seen.filter((mesh) => mesh.part.startsWith("forebay."));
   expect(blocked(deck, [1.7, -9, 232.3], [0, -1, 0], 0.12)).toBe(true);
 }, 30000);
+
+it("keeps one continuous aperture on both waists with and without the mounted room", async () => {
+  // Probe the middle as well as both sides of the old divider. Looking
+  // through a missing wall would also pass; verify the sill, reveal back
+  // and solid service run on either side as independent positive controls.
+  for (const [lod, beam, length, includeInteriors] of [
+    ["near", 100, 1137, false],
+    ["mid", 90, 1351, false],
+    ["far", 110, 850, true],
+    ["near", 104, 1073, true],
+  ] as const) {
+    const ship = await buildVenatorInspection({ lod, beam, length, includeInteriors });
+    const surfaces = ship.meshes.filter((m) => (m.opacity ?? 1) >= 0.93);
+    const scale = length / 1000,
+      transverse = (scale * beam) / 100;
+    const ids = new Set(surfaces.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]));
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? "port" : "starboard";
+      expect(ids.has(side + "Guides")).toBe(true);
+      expect(ids.has(side + "ServiceBank")).toBe(true);
+      expect(ids.has(s < 0 ? "portWaistFrame" : "waistFrame")).toBe(true);
+      const hit = (x: number, z: number, radius: number, y = 0.73) =>
+        blocked(
+          surfaces,
+          [s * x * transverse, y * scale, z * scale],
+          [1, 0, 0],
+          radius * transverse,
+        );
+      for (const z of [-138.4, -120.4, -119, -117.6, -99.6])
+        for (const y of [-5.3, 0, 5.2]) expect(hit(108, z, 12, y)).toBe(false);
+      for (const z of [-151, -87]) expect(hit(116, z, 4)).toBe(true);
+      expect(hit(116, -119, 4, -9.57)).toBe(true);
+      const occupied = includeInteriors && lod !== "far" && s > 0;
+      expect(hit(93, -119, 0.7)).toBe(!occupied);
+    }
+  }
+}, 30000);
+
+it("keeps cladding batched and bounded at maximum panel and shutter density", async () => {
+  // Explicit caps below the SDK lease prevent silently turning a surface
+  // improvement into a second high-poly room or one draw per light.
+  for (const [lod, cap, draws] of [
+    ["near", 44000, 74],
+    ["mid", 13000, 41],
+    ["far", 4700, 26],
+  ] as const) {
+    const input = {
+      lod,
+      seed: 37091,
+      panelDensity: 100,
+      doorRibs: 48,
+      bayOpening: 73,
+      runningLights: false,
+    };
+    const { meshes } = await buildVenatorInspection(input);
+    expect(meshes.length).toBeLessThanOrEqual(draws);
+    expect(meshes.reduce((n, m) => n + m.indices.length / 3, 0)).toBeLessThan(cap);
+    const guides = meshes.filter(
+      (m) =>
+        m.surfaces?.some((r) => r.part.endsWith("Guides") && r.slot.endsWith(".window")) ||
+        (m.part.endsWith("Guides") && m.material.endsWith("-glass")),
+    );
+    expect(guides.length).toBeGreaterThan(0);
+    expect(guides.every((m) => !m.emission)).toBe(true);
+  }
+}, 30000);

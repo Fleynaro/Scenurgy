@@ -16,7 +16,7 @@ import type { Part } from "../cruiser/materials";
 import { engineBank } from "./drives";
 import { venatorSockets } from "./mounts";
 import { refitConstruction, refitLimits } from "./refit-construction";
-import { shutters, upperHull, waist } from "./refit-deck";
+import { shutters, upperHull } from "./refit-deck";
 import {
   decodeVenatorRefitParameters,
   venatorRefitDesign,
@@ -24,8 +24,8 @@ import {
 } from "./refit-parameters";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { RefitSkin } from "./refit-skin";
-import { stripedFin, ventral } from "./ventral";
-import { plateWing } from "./wings";
+import { ventral } from "./ventral";
+import { refitWing } from "./refit-waist";
 
 export {
   decodeVenatorRefitParameters,
@@ -101,27 +101,8 @@ export class VenatorRefitBuilder
       RefitSkin,
       [
         ["hull", upperHull],
-        [
-          "portWing",
-          (m, seed) => {
-            plateWing(m, seed, undefined, (z) => stripedFin(m, z));
-          },
-          -1,
-        ],
-        [
-          "starboardWing",
-          (m, seed) => {
-            plateWing(
-              m,
-              seed,
-              () => {
-                waist(m);
-                m.use("starboardWing");
-              },
-              (z) => stripedFin(m, z),
-            );
-          },
-        ],
+        ["portWing", refitWing, -1],
+        ["starboardWing", refitWing],
         ["hangar", shutters],
         ["bridge", towers],
         ["keel", ventral],
