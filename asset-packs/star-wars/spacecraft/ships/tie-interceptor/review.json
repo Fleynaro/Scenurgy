@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-deck.jpg",
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-pilot.jpg",
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-side.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [-12.4, 4.23, 4.8, 0, 2.69, 1.21, 0.68]
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-standard.jpg",
+      "preset": 0,
+      "quality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-mid.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "tie-interceptor",
+      "file": "tie-in-far.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}

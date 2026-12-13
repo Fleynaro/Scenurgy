@@ -1827,6 +1827,16 @@
       "sha256": "524537037cc41b42792293eb67c92f951ae8545a19733762ed5f2e167f71749c"
     },
     {
+      "key": "star-wars/tie-fighter",
+      "image": "asset-packs/star-wars/spacecraft/ships/tie-fighter/tie-ln.jpg",
+      "sha256": "686923f1a7f4b4cc3afd757130e2f9d7dcad4e46c316350a3e9cc848f179f405"
+    },
+    {
+      "key": "star-wars/tie-interceptor",
+      "image": "asset-packs/star-wars/spacecraft/ships/tie-interceptor/tie-in.jpg",
+      "sha256": "a0e39f91c935c5c57fe78854e156225c51809e1b05e0deb8f448aca54b1af485"
+    },
+    {
       "key": "star-wars/venator",
       "image": "asset-packs/star-wars/spacecraft/ships/venator/refit-keel-hd.jpg",
       "sha256": "9d662f6359eef1c8ca717d4073091267f018c39e11107ee8e22e6c7dde74bc5b"
