@@ -36,3 +36,42 @@ appearance, part or port cannot borrow the original recipe digest. The
 publishes stock from an independent pack, checks near and far draw buffers,
 and alters only the transferred attribution while keeping those buffers and the
 committed lock unchanged. No visual result grants collision authority.
+
+## Opt-in retained joinery wear
+
+[joinery-wear](joinery-wear.ts) exposes the typed host-only
+`Asset.RecordJoineryWear` command for one already bound owner, full catalog
+and provider pin, expected writer/revision and previous wear digest. This is
+not part of `World.Generate`, a public player RPC, or automatic damage on
+generation. The caller must opt in with an exact host grant and a trusted
+installed materializer plus stable, scoped floor observations. The original
+stock and authored bounds are checked by the ordinary SDK and floor verifier;
+when a cut separates an island, the
+[existing joinery projection](../../../../packages/asset-runtime/README.md#verified-joinery-views)
+must also verify its prospective local geometry. A bounded worker adapter
+can provide the source read; there is no new worker pool.
+
+A successful command uses the same World `begin → prepare → commit` and
+an explicit owner/language `Constraint.Append` grant. The versioned body
+retains sparse cumulative bond wear and the provider/recipe and predecessor
+pins only. Wear exactly 1 is the broken-bond record; there is no duplicate
+mutable list, geometry, pose, support, saved aperture, settlement, or body.
+Unsupported, unchanged and stale preflight work claims no command and
+produces no event or receipt. This entry reuses ordinary writer retirement
+and cancellation if a claimed command races a later head; handling an
+unresolved stale claim before saving remains the host's existing lifecycle
+responsibility. An exact redelivery verifies the original batch and returns
+its receipt without invoking the effect.
+
+The [cold reader](joinery-wear-record.ts) rechecks the original provider
+recipe, the exact paired receipt/body and monotonic immediate predecessor
+via the bounded revision indexes. It does not execute historic effects or
+scan unrelated World history. The storage adapter still owns whole-archive
+integrity. Inspecting a separated fragment requires a fresh explicitly
+supplied static layout; the sparse state cannot recreate unrecorded motion.
+The [local integration](../../../../tests/integration/assets/joinery-wear.test.ts)
+starts with ordinary furnishing generation, records two distinct wear
+actions, then restores the original source geometry under a new exact
+reader. It rejects unrelated owner, stale authority, missing physical
+evidence and a rehashed wear reversal. This is a T06d persistence slice,
+not dynamic G22/D07/T10a, player activation or device evidence.
