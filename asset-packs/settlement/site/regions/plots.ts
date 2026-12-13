@@ -4,10 +4,11 @@ import { promenadeNormal } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
-import { FrontEnvelope, angledFaceBytes } from "../../builders/site/oblique-front";
+import { FrontEnvelope, angledFaceBytes, frontSweep } from "../../builders/site/oblique-front";
 import { rigidVariant } from "../../builders/site/rigid-variant";
 import {
   installedStreetFronts,
+  installedUrbanSupport,
   installedUrbanBlocks,
   installedDensePages,
 } from "./connection-identity";
@@ -167,6 +168,7 @@ export function districtProof(context: RegionContext) {
   const { field, kit } = context;
   const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
   const angles = active && installedStreetFronts(context.kit, context.grant.catalog);
+  const support = angles && installedUrbanSupport(kit, context.grant.catalog);
   const sizes = new Map<string, { bytes: number; envelope: FrontEnvelope | undefined }>();
   const proof = (
     p: SitePlacement,
@@ -180,6 +182,9 @@ export function districtProof(context: RegionContext) {
     // Y participates in absolute envelope limits. Translation in XZ and a
     // quarter turn are rigid isometries; the solver always re-checks their
     // actual apron, support, door, port and ownership independently.
+    // Cache supports only in the exact pad bearing. Translating a stock
+    // prototype is free; a new sweep pays the full native measurement debit.
+    const sweep = support && normal && inset ? frontSweep(p, normal) : undefined;
     const key = JSON.stringify([
       p.form,
       p.width,
@@ -190,10 +195,11 @@ export function districtProof(context: RegionContext) {
       p.style.hue,
       p.y,
       variant,
+      sweep,
     ]);
     let measuredStock = sizes.get(key);
     if (measuredStock === undefined) {
-      const envelope = angles ? new FrontEnvelope() : undefined;
+      const envelope = angles ? new FrontEnvelope(sweep) : undefined;
       let measured = 0;
       if (
         !measuredDistrict(

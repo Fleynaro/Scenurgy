@@ -690,3 +690,11 @@ export function projectRegions(ir: GenerationIR, step: number) {
   );
   return { size, frontages };
 }
+
+/** Signed sidewalk scopes can prove a diagonal exterior against the actual
+ * native body instead of the corners of its axis-aligned bounding box.
+ * No new author symbol and no added right to share land or consume work. */
+export const urbanSupportSitePack: SiteProviderPack = freezeData({
+  ...urbanContinuitySitePack,
+  version: "1.4.0",
+});

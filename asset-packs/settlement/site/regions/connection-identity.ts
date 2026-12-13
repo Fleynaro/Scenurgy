@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-support"
   | "urban-continuity"
   | "urban-walks"
   | "urban-axes"
@@ -191,7 +192,13 @@ export function installedPromenadeWalk(kit: RegionKit | undefined, catalog: unkn
  * @returns Permission to interpret the optional gap-balancing policy.
  * Earlier plans keep their original proposal sequence. */
 export function installedUrbanContinuity(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-continuity");
+  return installed(kit, catalog, "urban-continuity") || installedUrbanSupport(kit, catalog);
+}
+
+/** @param kit - Actual, locally linked native reader. @param catalog - Bound World lock.
+ * @returns Permission to measure a facade against a pad using native support points. */
+export function installedUrbanSupport(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-support");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

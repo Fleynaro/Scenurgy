@@ -19,6 +19,7 @@ import {
   urbanAxisSitePack,
   urbanWalkSitePack,
   urbanContinuitySitePack,
+  urbanSupportSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -352,7 +353,10 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanContinuity = paths.includes(urbanContinuitySitePack);
+  const urbanSupport = paths.includes(urbanSupportSitePack);
+  if (urbanSupport && !pageSeams)
+    fault("Native support requires the matching signed foundation receiver");
+  const urbanContinuity = urbanSupport || paths.includes(urbanContinuitySitePack);
   const urbanWalks = urbanContinuity || paths.includes(urbanWalkSitePack);
   const urbanAxes = urbanWalks || paths.includes(urbanAxisSitePack);
   const rims = urbanAxes || paths.includes(urbanRimSitePack);
@@ -363,7 +367,8 @@ export async function installSiteProviders(
         p !== urbanRimSitePack &&
         p !== urbanAxisSitePack &&
         p !== urbanWalkSitePack &&
-        p !== urbanContinuitySitePack,
+        p !== urbanContinuitySitePack &&
+        p !== urbanSupportSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -872,31 +877,33 @@ export async function installSiteProviders(
   if (streets)
     noteBlockStreets(
       installation,
-      urbanContinuity
-        ? "urban-continuity"
-        : urbanWalks
-          ? "urban-walks"
-          : urbanAxes
-            ? "urban-axes"
-            : rims
-              ? "urban-rims"
-              : subdivision
-                ? "urban-pairs"
-                : junctions
-                  ? "street-junctions"
-                  : lanes
-                    ? "street-lanes"
-                    : fronts
-                      ? "street-fronts"
-                      : ribbons
-                        ? "street-ribbons"
-                        : footways
-                          ? "street-sections"
-                          : infill
-                            ? "parcel-infill"
-                            : urban
-                              ? "urban-blocks"
-                              : "block-streets",
+      urbanSupport
+        ? "urban-support"
+        : urbanContinuity
+          ? "urban-continuity"
+          : urbanWalks
+            ? "urban-walks"
+            : urbanAxes
+              ? "urban-axes"
+              : rims
+                ? "urban-rims"
+                : subdivision
+                  ? "urban-pairs"
+                  : junctions
+                    ? "street-junctions"
+                    : lanes
+                      ? "street-lanes"
+                      : fronts
+                        ? "street-fronts"
+                        : ribbons
+                          ? "street-ribbons"
+                          : footways
+                            ? "street-sections"
+                            : infill
+                              ? "parcel-infill"
+                              : urban
+                                ? "urban-blocks"
+                                : "block-streets",
       sharedGrades,
       pageSeams,
     );

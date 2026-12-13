@@ -1425,3 +1425,70 @@ device memory or frame-time estimates. A missing peer, duplicate home,
 Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'signed page seam'`.
 
 ![Cold signed promenade, seed 11902; the three-storey apartment spans two chunks.](../../builders/site/site-split-frontage.jpg)
+
+## Fitting native side streets without imaginary corners
+
+The opt-in **urbanrims 1.4.0** reader requires the authenticated **urbanpairs
+1.2.0** foundation reader. It does not activate itself in the default catalog.
+No new author syntax: only a measured promenade with an explicit clear
+sidewalk may use this narrower proof. The same roles, provider choices, hard
+pins, station ownership, setback policy and work limits remain in force.
+
+The first refusal in the 6 m residential survey was not a packed page.
+The apartment proposals were discarded **before** the first owner could
+be reserved. Combining the furthest X of one eave with the furthest Z
+of a different component created a fictitious corner. For one candidate
+the old box needed 9.210 m of half-depth. The native body instead reached
+8.936 m behind the centre and 8.414 m forward. Rebuilding those discarded
+offers at other storey counts exhausted the 300,000-face allowance before
+the final multi-page audit could even start.
+
+- Keep the old computation whenever the centred box fits. Otherwise,
+  project **every** referenced corner onto the pad's signed axes in the
+  existing charged stock observation, including roof and optical surfaces.
+  Every triangle is convex. Reject if its exact support leaves less than
+  0.1 mm numerical reserve. The inward check is before any advance. A shift
+  cannot rescue a rear overrun. An uncached bearing pays the full debit.
+- The loaded page recomputes these extrema, including when only one half
+  of the building is resident. It cannot inherit a frontier DTO's permission.
+  On one identical 30 × 18 m pad two actual five-storey variants reach
+  8.925 m and 9.039 m toward the street. Only the first is admitted.
+- The forward access still turns beyond the entire native body and
+  preserves the original public lip. For the new fit, compare both walk
+  centre segments with all four **finite** sides, not a fictitious line
+  continuing behind the doorway. Both quadrilaterals must remain strictly
+  convex. The required radius is still 0.337 m including skin and margin.
+  A steeper reversed 447 survey is refused at 6 m but succeeds at 6.25 m.
+  At 7.5 m the 11902 and 447 comparison plans kept their original plots.
+
+### Same eleven required services at two physical scales
+
+Seed 11902, one older detached home, six apartment buildings with three
+to seven storeys allowed and four shops, three material palettes. Same
+signed endpoints and station counts, 1.18 m clear sidewalk on each side.
+The original reader fails atomically at 6 m. The earlier **7.5 m** success
+is the comparison, not a claim of infill on the same metric land.
+
+| Side | Owners | Ground-floor facade | Covered tangent |      Longest gap |
+| ---- | -----: | ------------------: | --------------: | ---------------: |
+| −Z   |      5 |     98.04 → 98.04 m |  27.60 → 34.50% | 109.83 → 84.18 m |
+| +Z   |      6 |   117.11 → 115.48 m |  32.97 → 40.63% |  53.99 → 40.46 m |
+
+The tangent per side shortens from 355.24 to 284.19 m (385.27 to
+308.22 m including transitions). No gaps or parks were deducted. Combined
+facade coverage rises from **30.28% to 37.57%**. Absolute ground slabs
+fall slightly, 3,395.63 → 3,373.30 m². Within the same 199 foundation
+cells this changes actual slab coverage from 30.34% to 47.09%, excluding
+aprons and shoulders. The minimum native body distance outside the clear
+walk changes from 5.30 to 3.39 m. This is not continuous downtown frontage.
+
+The [physical check](../../../../tests/integration/settlement/street-support.ts)
+rebuilds uncut native stock independently of the pad projection, checks
+both indexed tiers and matches every nominated oriented solid triangle
+to the independently cooked near input. Far displays are **not** licensed
+for physics. The common width is checked along both centre segments with a
+distance lower bound. A real 5 × 5 near Havok window around the cut
+apartment peaks at 1,582,868 bytes per page including contact and display
+key. This is a packet check, not a GPU or mobile performance measurement.
+
+Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'native support|signed page seam'`.

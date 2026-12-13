@@ -17,6 +17,7 @@ import {
   installedUrbanPairs,
   installedPromenadeWalk,
   installedPageSeam,
+  installedUrbanSupport,
 } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
@@ -146,6 +147,16 @@ export function issuedPromenade(
   z: number,
 ): PromenadeBand | undefined {
   return promenades.get(field)?.get(String(x) + ":" + String(z));
+}
+/** @param field - Locally replayed field. @param front - Verified public landing.
+ * @returns Whether actual exterior support is allowed on this measured walk.
+ * Neither a normal in a packet nor a copied plot grants this authority. */
+export function issuedUrbanSupport(field: SiteFrontier, front: Cell): boolean {
+  const kit = signedSources.get(field);
+  return (
+    installedUrbanSupport(kit, kit?.metadata.lock) &&
+    issuedPromenade(field, front[0], front[1])?.walkWidth !== undefined
+  );
 }
 // Keep author intents beside the issued section. A raster contact window
 // may cover thousands of stations but must not re-scan all district owners

@@ -10,6 +10,7 @@ import {
   issuedBlockStreets,
   issuedDensePages,
   issuedPageSeams,
+  issuedUrbanSupport,
 } from "../../site/regions/materialization";
 import { buildSiteStock } from "./stock";
 import {
@@ -53,7 +54,7 @@ export function buildFrontierStock(
       }
     : mesh;
   const pitch = plan.cellSize;
-  for (const { item, frontNormal, advanceMm } of plots) {
+  for (const { item, frontNormal, advanceMm, front } of plots) {
     // Subtract integer stations before applying the non-integral pitch. Neither
     // the renderer nor Havok should ever see a million-station absolute transform.
     const cut = foundationCut(item);
@@ -73,7 +74,16 @@ export function buildFrontierStock(
     if (frontNormal !== undefined) {
       const variant = rigidVariant(growth.stock, item, plan.seed);
       if (variant === undefined || !issuedStreetFronts(field)) throw Error("Unlinked metric front");
-      buildAngledStock(frame, item, pitch, frontNormal, variant, growth.stock, advanceMm);
+      buildAngledStock(
+        frame,
+        item,
+        pitch,
+        frontNormal,
+        variant,
+        growth.stock,
+        advanceMm,
+        issuedUrbanSupport(field, front),
+      );
       split?.check();
       continue;
     }

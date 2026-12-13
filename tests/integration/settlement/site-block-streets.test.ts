@@ -1,10 +1,14 @@
-import { urbanSeamCatalog } from "../../../apps/client/composition/site/urban-seam.edition";
+import {
+  urbanSeamCatalog,
+  urbanSupportCatalog,
+} from "../../../apps/client/composition/site/urban-seam.edition";
 import {
   inspectPriorLane,
   inspectSplit,
   inspectSplitContacts,
   occupiedPages,
 } from "./street-seams";
+import { inspectSupport, nativeDepth } from "./street-support";
 import { inspectContinuity } from "./street-continuity";
 import { inspectGrade } from "./street-grade";
 import { inspectPromenade } from "./street-promenade";
@@ -38,6 +42,7 @@ import {
   frontierLane,
   planSiteFrontier,
   verifyFrontierStock,
+  verifyDistricts,
   visitPad,
 } from "@scenurgy/settlement-pack/frontier";
 import {
@@ -66,6 +71,7 @@ import {
   urbanAxisSitePack,
   urbanWalkSitePack,
   urbanContinuitySitePack,
+  urbanSupportSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -134,7 +140,7 @@ async function generate(input: SiteSketch, seed = 11902, lock?: string) {
   // Keep ordinary and historic dispatch intact. In particular the terrain
   // receiver alone must not install a writer for every new World.
   const extension =
-    lock === urbanSeamCatalog &&
+    (lock === urbanSeamCatalog || lock === urbanSupportCatalog) &&
     kit !== bundled &&
     !(await retainedSites()).some((s) => s.metadata.lock === lock);
   const host = await installedWorldGeneration({}, extension ? [siteLayoutCapability(kit)] : []);
@@ -2131,10 +2137,13 @@ it.each([
     const vocabulary = sketchVocabulary(await siteForLock(urbanSeamCatalog));
     const input = readSiteSketch(canonicalJson(alongSeam(spec)), vocabulary);
     const data = await generate(input, seed, urbanSeamCatalog);
+    const exact = await read(await generate(input, seed, urbanSupportCatalog));
     const { field, plan, kit, request, grid, plots } = await read(data);
     expect(
       sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
     ).toEqual(input.frontages);
+    // Neither a new facade policy nor a tighter scale was requested.
+    expect(exact.plots).toEqual(plots);
     const all = plots.filter((p) => occupiedPages(p.item).length > 1);
     expect(all.length).toBeGreaterThan(0);
     const proofs = [];
@@ -2236,6 +2245,9 @@ it("a signed page seam needs the exact local reader, explicit subdivision and an
   for (const providers of [
     [...base, urbanGradeSitePack, urbanSeamSitePack],
     [...base, { ...urbanSeamSitePack }],
+    [...base, urbanGradeSitePack, urbanSupportSitePack],
+    [...base, urbanSeamSitePack, { ...urbanSupportSitePack }],
+    [...base, urbanSeamSitePack, urbanSupportSitePack, urbanContinuitySitePack],
   ])
     await expect(installSiteProviders(providers)).rejects.toThrow();
   const requested = alongSeam(measuredLine(false));
@@ -2260,4 +2272,155 @@ it("a signed page seam needs the exact local reader, explicit subdivision and an
   await expect(generate(requested, 11902, priorStreetCatalog)).rejects.toMatchObject({
     code: "UnknownVocabulary",
   });
+}, 45000);
+
+/** Same demand and materials at two metric survey scales. All building
+ * choices still flow through independently registered stock services. */
+function mixedWalk(pitch: number): SiteSketch {
+  const input = alongSeam(measuredLine(false));
+  const [home, apartments] = input.frontages ?? [];
+  if (!home || !apartments) throw Error("Missing commercial street");
+  return {
+    ...input,
+    cellSize: pitch,
+    frontages: [
+      {
+        ...home,
+        sharedGrade: true,
+        count: [1, 1],
+        style: { period: 0.24, richness: 0.68, hue: 28 },
+      },
+      {
+        ...apartments,
+        sharedGrade: true,
+        count: [6, 6],
+        style: { period: 0.89, richness: 0.9, hue: 198 },
+      },
+      {
+        id: "retail",
+        type: "built:Shop",
+        min: home.min,
+        end: home.end,
+        count: [4, 4],
+        style: { hue: 67, richness: 0.75, period: 0.75 },
+        subdivide: true,
+        sharedGrade: true,
+        pageSeam: true,
+      },
+    ],
+  };
+}
+
+it("native support: keep both clear sidewalks and real 5:6 storefronts at a tighter pitch", async () => {
+  const old = await read(await generate(mixedWalk(7.5), 11902, urbanSeamCatalog));
+  const input = mixedWalk(6);
+  const failed = await generate(input, 11902, urbanSeamCatalog);
+  expect(failed.result).toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
+  expect(failed.journal.snapshot()).toEqual(failed.before);
+  const { field, plots, plan, request, kit } = await read(
+    await generate(input, 11902, urbanSupportCatalog),
+  );
+  expect(checkDistricts(request, plan, kit)).toBe(true);
+  expect(checkDistricts(request, plan, old.kit)).toBe(false);
+  expect(plan.placed.find((s) => s.id === "beacon")?.at).toEqual([2, 6]);
+  expect(plots).toHaveLength(11);
+  expect(plots.filter((p) => p.item.form === "built:Shop")).toHaveLength(4);
+  expect(plots.filter((p) => p.item.form === "built:Dwelling")).toHaveLength(1);
+  const homes = plots.filter((p) => p.item.form === "built:Apartments");
+  expect(homes).toHaveLength(6);
+  expect(new Set(homes.map((p) => p.item.floors)).size).toBeGreaterThan(2);
+  for (const p of homes) {
+    await inspectSupport(field, p);
+    if (occupiedPages(p.item).length === 1) await inspectMetricFront(field, p);
+  }
+  const split = homes.find((p) => occupiedPages(p.item).length === 2);
+  if (!split) throw Error("Missing cross-page apartment");
+  const survey = await inspectSplit(field, split, slabAreas);
+  const peak = await inspectSplitContacts(field, survey);
+  expect(peak).toBeLessThanOrEqual(densePageBytes);
+  const before = inspectContinuity(old.field, 0, slabAreas);
+  const after = inspectContinuity(field, 0, slabAreas);
+  expect(after.length / before.length).toBeCloseTo(6 / 7.5, 8);
+  const cells = (lots: typeof plots) =>
+    lots.reduce((sum, p) => sum + p.item.width * p.item.depth, 0);
+  expect(cells(plots)).toBe(cells(old.plots));
+  expect(after.plates / (cells(plots) * plan.cellSize ** 2)).toBeGreaterThan(
+    before.plates / (cells(old.plots) * old.plan.cellSize ** 2),
+  );
+  expect([after.minus.owners, after.plus.owners]).toEqual([5, 6]);
+  // Absolute facades and slabs may be a little smaller. Measure the new
+  // physical occupancy per metre separately on BOTH sides, not lot count.
+  for (const side of ["minus", "plus"] as const) {
+    expect(after[side].owners).toBe(before[side].owners);
+    expect(after[side].eligible.occupied / after.length).toBeGreaterThan(
+      before[side].eligible.occupied / before.length,
+    );
+    expect(after[side].eligible.longest).toBeLessThan(before[side].eligible.longest);
+  }
+  expect(after.plates / after.length).toBeGreaterThan(before.plates / before.length);
+  expect(after.minClear).toBeGreaterThan(0);
+}, 60000);
+
+it("native support: a real five-storey overhang still fails the same pad, not the entire alternative set", async () => {
+  const base = alongSeam(measuredLine(false));
+  const input = {
+    ...base,
+    cellSize: 6,
+    frontages: base.frontages?.map((z) => ({ ...z, sharedGrade: true as const })) ?? [],
+  };
+  const boxed = await generate(input, 11902, urbanSeamCatalog);
+  expect(boxed.result).toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
+  expect(boxed.journal.snapshot()).toEqual(boxed.before);
+  const { request, field, plots, kit } = await read(
+    await generate(input, 11902, urbanSupportCatalog),
+  );
+  const house = plots.find((p) => p.zone === "homes");
+  const neighbor = plots.find((p) => p.zone === "residents" && p.front[0] === -52);
+  if (!house || !neighbor || !request.frontages)
+    throw Error("Missing disjoint house and apartment");
+  const context = {
+    kit,
+    field,
+    grant: {
+      generation: regionalVersion,
+      catalog: kit.metadata.lock,
+      min: [-200, -200],
+      end: [200, 200],
+      excluded: [],
+    },
+  } as const;
+  expect(verifyDistricts(context, request.frontages, plots)).toBe(true);
+  const front: Cell = [-51, -17],
+    at: Cell = [-51, -19];
+  // Changing only the role key chooses another ordinary stock variant
+  // on precisely the same station, floor count, clearance, slope and pad.
+  for (const id of ["lofts", "residents"]) {
+    const approved = id === "lofts";
+    const proposal = {
+      ...neighbor,
+      zone: id,
+      front,
+      item: { ...neighbor.item, id: plotId(id, front, neighbor.item.turn), at, floors: 5 },
+    };
+    const zones = request.frontages.map((z) => ({
+      ...z,
+      id: z.id === "residents" ? id : z.id,
+      count: [1, 1] as const,
+    }));
+    expect(regionIssue(context, zones)).toBeUndefined();
+    const actual = nativeDepth(field, proposal);
+    expect(actual.box).toBeGreaterThan(9);
+    expect(actual.nose).toBeCloseTo(approved ? 8.925207 : 9.039134, 5);
+    expect(verifyDistricts(context, zones, [house, proposal])).toBe(approved);
+  }
+}, 45000);
+
+it("native support: reversed steeper frontage maintains genuine rejection and exact metre controls", async () => {
+  const common = alongSeam(gradeAxis());
+  const refused = await generate({ ...common, cellSize: 6 }, 447, urbanSupportCatalog);
+  expect(refused.result.kind).toBe("Unresolved");
+  expect(refused.journal.snapshot()).toEqual(refused.before);
+  const wider = await read(await generate({ ...common, cellSize: 6.25 }, 447, urbanSupportCatalog));
+  expect(wider.plots).toHaveLength(10);
+  expect(inspectContinuity(wider.field, 1, slabAreas).minClear).toBeGreaterThan(0);
 }, 45000);

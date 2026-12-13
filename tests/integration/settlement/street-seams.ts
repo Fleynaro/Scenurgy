@@ -66,7 +66,10 @@ const area = (p: Point, q: Point, r: Point) => {
 /** Rebuild the admitted stock at the origin. No street rotation, trimming,
  * normal translation or secondary page lookup. All of those must preserve
  * the original area per slot, not just the aggregate footprint. */
-function nativeAreas(field: SiteFrontier, lot: StreetPlot) {
+/** Independent build of the exact uncut exterior. @param field - Cold projection.
+ * @param lot - Original or counterfactual frontage. @param visit - Optional raw
+ * point witness for every face, excluding only the regenerated entrance walk. */
+export function nativeAreas(field: SiteFrontier, lot: StreetPlot, visit?: (point: Point) => void) {
   const { item } = lot,
     { cellSize, seed } = field.plan,
     stock = field.growth?.stock;
@@ -91,6 +94,7 @@ function nativeAreas(field: SiteFrontier, lot: StreetPlot) {
         const [a, b, c] = points;
         if (!a || !b || !c || points.length !== 3)
           throw Error("Expected independent exact triangles");
+        if (visit) for (const p of points) visit(p);
         const key = [material, part].join(":");
         output.set(key, (output.get(key) ?? 0) + area(a, b, c));
       },

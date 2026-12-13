@@ -32,7 +32,7 @@ function uncovered(spans: readonly Interval[], ranges: readonly Interval[]) {
   return { occupied, longest, available };
 }
 
-/** Independent QA for the two actual structural families in the fixture,
+/** Independent QA for the indexed structural families in the fixture,
  * never a writer policy. Project ground-floor masonry jambs, including the
  * door opening between their endpoints. A roof, apron or nominal width
  * must not increase measured frontage. @param field - Cold signed world.
@@ -83,7 +83,10 @@ export function inspectContinuity(
       for (const batch of geometry.batches)
         for (const part of batch.parts) {
           if (part.owner !== item.id || part.part.startsWith("frontage.")) continue;
-          const wall = /^(front\.f0\.pier\d+\.|w0\.f0\.e0\.(?:pier\d+|end)\.wall$)/.test(part.part);
+          const wall =
+            /^(front\.f0\.pier\d+\.|(?:w0\.f0\.e0|t0\.f0\.e1)\.(?:pier\d+|end)\.wall$)/.test(
+              part.part,
+            );
           const door =
             part.part.includes(".f0.") &&
             (/\.entry\.(left|right)\.(glass|panel|wood)$/.test(part.part) ||
