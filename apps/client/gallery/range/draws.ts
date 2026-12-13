@@ -68,7 +68,10 @@ const capacity = 40;
 /** @param host - Owns the original draws and the shared PBR material cache.
  * @param scale - One model length in the engine's coordinates.
  * @returns Replacement meshes, debris and their common cleanup path. */
-export function fragments(host: FlightHost, scale: number) {
+export function fragments(
+  host: Pick<FlightHost, "scene" | "original" | "upload" | "wake">,
+  scale: number,
+) {
   const altered = new Map<number, Mesh>();
   const pool: Piece[] = [];
   let cursor = 0,
