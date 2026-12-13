@@ -50,11 +50,20 @@ export interface VergeSelection {
   readonly window: NonNullable<ReturnType<typeof vergeWindow>>;
   readonly groups: readonly { readonly role: LocalId; readonly ids: readonly LocalId[] }[];
   readonly placements: readonly FixturePlacement[];
-  readonly bodies: readonly WitnessBody[];
+  readonly bodies: readonly Omit<WitnessBody, "physical">[];
 }
 
 type Result = ProviderTrial<VergeSelection>;
-function unresolved(reason: Extract<Result, { kind: "Unresolved" }>["reason"]): Result {
+/** Extra custody used only when rebuilding an explicit review in the same
+ * realm. The old advisory witness's version, serializable shape and digest
+ * are unchanged: the physical seal intentionally has no World owner. */
+type QualifiedSelection = ProviderTrial<{
+  readonly advisory: VergeSelection;
+  readonly physical: readonly Pick<WitnessBody, "role" | "provider" | "type" | "physical">[];
+}>;
+function unresolved(
+  reason: Extract<Result, { kind: "Unresolved" }>["reason"],
+): Extract<Result, { kind: "Unresolved" }> {
   return { kind: "Unresolved", reason };
 }
 
@@ -104,6 +113,19 @@ export async function selectSidewalkVerge(
   signal: AbortSignal,
   observation?: OperationObservation,
 ): Promise<Result> {
+  const result = await qualifySidewalkVerge(journal, command, input, signal, observation);
+  return result.kind === "Witness" ? { kind: "Witness", value: result.value.advisory } : result;
+}
+
+/** Fresh measurement for explicit author review; public detached previews
+ * carry exactly the old serialized advisory subset. */
+export async function qualifySidewalkVerge(
+  journal: WorldJournal,
+  command: string,
+  input: VergeSelectionWindow,
+  signal: AbortSignal,
+  observation?: OperationObservation,
+): Promise<QualifiedSelection> {
   const span = observation?.child("site.sidewalk.verge.selection");
   const spent: Meter = { inventory: 0, reads: 0, measures: 0, nodes: 0, proofs: 0 };
   const debit = (meter: keyof Meter, units = 1) => {
@@ -137,7 +159,7 @@ export async function selectSidewalkVerge(
     });
   }
 
-  async function select(): Promise<Result> {
+  async function select(): Promise<QualifiedSelection> {
     if (!current()) return unresolved("Stale");
     const { head } = snap;
     const authorizedWindow = vergeWindow(input);
@@ -233,12 +255,31 @@ export async function selectSidewalkVerge(
         return {
           kind: "Witness",
           value: freezeData({
-            edition,
-            intent: hash,
-            window,
-            groups: entry.value.groups.map(({ role, ids }) => ({ role, ids })),
-            placements: proof.placements,
-            bodies: proof.bodies,
+            advisory: {
+              edition,
+              intent: hash,
+              window,
+              groups: entry.value.groups.map(({ role, ids }) => ({ role, ids })),
+              placements: proof.placements,
+              bodies: proof.bodies.map(
+                ({ role, source, provider, type, pose, occupied, chargedBytes, seal }) => ({
+                  role,
+                  source,
+                  provider,
+                  type,
+                  pose,
+                  occupied,
+                  chargedBytes,
+                  seal,
+                }),
+              ),
+            },
+            physical: proof.bodies.map(({ role, provider, type, physical }) => ({
+              role,
+              provider,
+              type,
+              physical,
+            })),
           }),
         };
 

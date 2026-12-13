@@ -160,5 +160,38 @@ barriers, one a named Fence. Both original 1.20 m sidewalks remain unchanged;
 the exact readback recovers the chosen offers and world-local poses. An
 explicit 1 mm larger walk demand, too-short envelope for the pinned Fence,
 unrelated unsupported predicate and cancelled read do not authorize any
-mutation. No planner-generated append, selection in the live Composer,
-unknown street creation, lighting simulation or mobile result is claimed.
+mutation. Selection does not publish. No live Composer integration, automatic
+street creation, lighting simulation or mobile result is claimed.
+
+### Approve a measured selection explicitly
+
+[Review and apply](index.ts) let a caller separately approve a detached
+population and submit its exact concrete V3 command through the installed
+World coordinator. Review re-admits the original abstract input, reproduces
+the advisory selection, and pins each independently remeasured provider,
+materialization, pose and whole scope. This seal omits the command-derived
+owner so it can compare abstract selection with concrete admission. The exact
+original V3 recipe and its owner-dependent identity are unchanged. If the
+ordinary explicit operation cannot select that exact output/provider, review
+refuses rather than inventing a second writer or a new World.Generate grammar.
+
+The live review envelope is immutable, single use and tied to its issuing
+journal, catalog, writer epoch, source and authority. It is not a durable token;
+a JSON clone, transferred object or revoked lifetime cannot spend it. Apply
+has its own ordinary admissions and narrowed grants; both planning and the
+independent F11 check open the native tiers again and compare the pinned
+support, clearance, visual and contact evidence. A stale base cannot claim
+anything. If already in F11 and its sole clock renderer disappears, the whole
+review terminates without creating an owner or partial geometry. The existing
+auditable cancellation receipt remains. On success there is one ordinary V3
+receipt for the explicit reviewed roles, not a persisted advisory planning
+graph. Old manual authoring and all earlier V1–V3 readers still use their
+existing operation and formats.
+
+The [same held-out integration](../../../../../tests/integration/spatial/signed-verge-selection.test.ts)
+checks that a copied or wrong-journal envelope cannot spend the selection,
+a new writer invalidates an existing review, and removing the sole native
+clock after the solver has proposed the set still changes no event batch.
+An independent normal Continue shows distinct provider identities, native
+display and contacts at near and far. Mere camera movement and a detached
+read never publish; no default menu or catalog is activated.

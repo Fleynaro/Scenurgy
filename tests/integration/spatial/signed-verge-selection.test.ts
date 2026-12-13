@@ -1,4 +1,4 @@
-import { assert, expect, it } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 import {
   author,
   canonicalJson,
@@ -8,7 +8,8 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
-import { promenadeFrame } from "@scenurgy/settlement-pack/frontier";
+import * as installedStock from "@scenurgy/settlement-pack";
+import { buildFrontierBlock, promenadeFrame } from "@scenurgy/settlement-pack/frontier";
 import {
   restoreSite,
   siteContext,
@@ -18,13 +19,24 @@ import {
 import { WorldJournal } from "@scenurgy/world";
 import { sidewalkVergeGroupCatalog } from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
-import { sidewalkFixtureGeneration } from "../../../apps/client/composition/transport/sidewalk-fixtures";
+import {
+  applyReviewedSidewalkVerge,
+  reviewSelectedSidewalkVerge,
+  sidewalkFixtureGeneration,
+} from "../../../apps/client/composition/transport/sidewalk-fixtures";
 import { openSidewalkRead } from "../../../apps/client/composition/transport/sidewalk-receiver";
 import {
   selectSidewalkVerge,
   verifySidewalkVergeSelection,
+  type VergeSelection,
 } from "../../../apps/client/composition/transport/sidewalk-fixtures/selection";
 import type { VergeSelectionWindow } from "../../../apps/client/composition/transport/sidewalk-fixtures/selection-demand";
+import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
+import {
+  planCompanionField,
+  prepareCompanionPage,
+} from "../../../apps/client/rendering/site/companion-page";
+import { continueSaved } from "./signed-companion-continue";
 
 const signal = new AbortController().signal;
 const id = (s: string) => parseDurableId("verge-selection:" + s, "");
@@ -35,8 +47,8 @@ const id = (s: string) => parseDurableId("verge-selection:" + s, "");
 async function source() {
   const genesis = {
     catalog: sidewalkVergeGroupCatalog,
-    world: id("survey"),
-    timeline: id("original"),
+    world: parseDurableId("player:world-d073cb55-0c00-4350-a441-c012b3f082aa", ""),
+    timeline: parseDurableId("player:root-d073cb55-0c00-4350-a441-c012b3f082aa", ""),
     seed: parseWorldSeed(238),
     writerEpoch: 1,
     nextSequence: 1,
@@ -98,8 +110,156 @@ async function source() {
   return { genesis, world, street, original: world.captureRootCheckpoint() };
 }
 
-it("chooses a mixed contracted population without positions and retains its concrete named member", async () => {
-  const { genesis, world, street, original } = await source();
+/** Exercise the public installed path, not direct fixture construction. The
+ * only mock takes away one real renderer during the independent F11 check. */
+async function approveAndReplay(
+  base: Awaited<ReturnType<typeof source>>,
+  draft: GenerationDraft,
+  window: VergeSelectionWindow,
+  chosen: VergeSelection,
+) {
+  const { world, original, genesis } = base;
+  const command = canonicalJson(draft);
+  const review = (journal: WorldJournal) =>
+    reviewSelectedSidewalkVerge(journal, command, window, chosen, signal);
+
+  const stale = WorldJournal.recover(genesis, structuredClone(original));
+  const staleReview = await review(stale);
+  assert(staleReview.kind === "Reviewed", canonicalJson(staleReview));
+  stale.acquireWriter();
+  const replacement = stale.captureRootCheckpoint();
+  expect(await applyReviewedSidewalkVerge(stale, staleReview, signal)).toEqual({
+    kind: "Unresolved",
+    reason: "Stale",
+  });
+  expect(stale.captureRootCheckpoint()).toStrictEqual(replacement);
+
+  const lost = WorldJournal.recover(genesis, structuredClone(original));
+  const lostReview = await review(lost);
+  assert(lostReview.kind === "Reviewed", canonicalJson(lostReview));
+  const kit = await siteForLock(genesis.catalog);
+  const clocks = kit.stock.rows.filter(
+    (row) => row.type === "civic-fixtures:Clock" && installedStock.nativeGroundFixture(row),
+  );
+  expect(clocks).toHaveLength(1);
+  const renderer = installedStock.nativeGroundFixture;
+  const prepare = lost.prepare.bind(lost);
+  // The solver submits a genuine proposal with all roles. Withdraw the only
+  // clock after preparation reaches its independent verification callback.
+  // This distinguishes actual physical rechecking from reusing the review.
+  const cut = vi.spyOn(lost, "prepare").mockImplementation((attempt, proposal, verify) =>
+    prepare(attempt, proposal, async (candidate) => {
+      const omission = vi
+        .spyOn(installedStock, "nativeGroundFixture")
+        .mockImplementation((r) => (r.type === "civic-fixtures:Clock" ? undefined : renderer(r)));
+      try {
+        const verdict = await verify(candidate);
+        expect(omission).toHaveBeenCalled();
+        return verdict;
+      } finally {
+        omission.mockRestore();
+      }
+    }),
+  );
+  try {
+    expect(await applyReviewedSidewalkVerge(lost, lostReview, signal)).toEqual({
+      kind: "Unresolved",
+      reason: "RejectedAssignment",
+    });
+    expect(cut).toHaveBeenCalledOnce();
+  } finally {
+    cut.mockRestore();
+  }
+  const refused = lost.captureRootCheckpoint();
+  expect(refused.batches).toStrictEqual(original.batches);
+  expect(refused.head.revision).toBe(1);
+  expect(lost.receipt(parseDurableId(draft.commandId, ""))?.kind).toBe("Cancelled");
+
+  const changedScope = canonicalJson({
+    ...draft,
+    scope: {
+      ...draft.scope,
+      max: [draft.scope.max[0] - 0.5, draft.scope.max[1], draft.scope.max[2]],
+    },
+  });
+  expect(await reviewSelectedSidewalkVerge(world, changedScope, window, chosen, signal)).toEqual({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+  });
+  const approved = await review(world);
+  assert(approved.kind === "Reviewed", canonicalJson(approved));
+  expect(approved.intent).toBe(chosen.intent);
+  expect(approved.hash).not.toBe(approved.intent);
+  expect(world.captureRootCheckpoint()).toStrictEqual(original);
+  expect(await applyReviewedSidewalkVerge(world, structuredClone(approved), signal)).toEqual({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  expect(await applyReviewedSidewalkVerge(lost, approved, signal)).toEqual({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  expect(world.captureRootCheckpoint()).toStrictEqual(original);
+  const result = await applyReviewedSidewalkVerge(world, approved, signal);
+  assert(result.kind === "Committed", canonicalJson(result));
+  expect(result.outcome.hash).toBe(approved.hash);
+  const saved = world.captureRootCheckpoint();
+  expect(saved.head.revision).toBe(2);
+  expect(saved.batches[0]).toStrictEqual(original.batches[0]);
+  expect(saved.batches[1]?.events.map(({ kind }) => kind)).toEqual(
+    chosen.bodies.flatMap(() => ["Entity.Genesis", "Asset.Bind"]),
+  );
+  expect(await applyReviewedSidewalkVerge(world, approved, signal)).toEqual({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+
+  const opened = await continueSaved(saved);
+  const cold = opened.journal.snapshot();
+  const view = await readPlayerSiteCompanions(opened.capability, opened.journal, signal);
+  assert(view);
+  expect(view.members).toHaveLength(chosen.bodies.length);
+  const expected = new Map<string, (typeof view.members)[number]["cell"]>();
+  for (const body of chosen.bodies) {
+    const owner = result.outcome.bindings[body.role];
+    const member = view.members.find(({ asset }) => asset.owner === owner);
+    assert(member?.native && owner);
+    expect(member.asset.pose).toEqual(body.pose);
+    expect(member.asset.recipe.provider).toBe(body.provider);
+    expect(member.asset.recipe.outputType).toBe(body.type);
+    expect(member.native.near.geometry.length).toBeGreaterThan(0);
+    expect(member.native.far.geometry.length).toBeGreaterThan(0);
+    expect(member.cell).toEqual(body.source.page);
+    expected.set(owner, member.cell);
+  }
+  const field = planCompanionField(view, kit);
+  assert(field.kind === "Planned");
+  const pages = new Map([...expected.values()].map((cell) => [cell.join(":"), cell]));
+  for (const [key, cell] of pages) {
+    const owners = new Set([...expected].filter(([, c]) => c.join(":") === key).map(([id]) => id));
+    for (const tier of ["near", "far"] as const) {
+      const ground = buildFrontierBlock(field, cell, tier).geometry;
+      const projected = await prepareCompanionPage(field, cell, ground, 1.5 * 1024 * 1024, signal);
+      assert(projected && (await projected.verify()));
+      expect(
+        new Set(projected.display.flatMap(({ parts }) => parts.map(({ owner }) => owner))),
+      ).toEqual(owners);
+      expect(
+        new Set(
+          projected.contacts
+            .filter(({ contact }) => contact.indices.length)
+            .map(({ owner }) => owner),
+        ),
+      ).toEqual(owners);
+    }
+  }
+  expect(opened.journal.snapshot()).toStrictEqual(cold);
+}
+
+it("chooses a mixed population without positions, publishes only the approved native offer, and opens both cold tiers", async () => {
+  const base = await source();
+  const { genesis, world, street, original } = base;
   const draft: GenerationDraft = {
     schemaVersion: 1,
     op: "World.Generate",
@@ -260,4 +420,5 @@ it("chooses a mixed contracted population without positions and retains its conc
   });
   expect(world.captureRootCheckpoint()).toStrictEqual(original);
   expect(cold.captureRootCheckpoint()).toStrictEqual(original);
-}, 60_000);
+  await approveAndReplay(base, draft, window, value);
+}, 100_000);

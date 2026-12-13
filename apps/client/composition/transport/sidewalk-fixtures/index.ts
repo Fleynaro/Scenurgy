@@ -1,22 +1,26 @@
 import {
   canonicalJson,
+  ContractFault,
   GenerationGateway,
   parseSymbol,
   type GenerationIR,
+  type LocalId,
 } from "@scenurgy/contracts";
 import type {
   GenerationExecution,
   GenerationSnapshot,
+  GenerationResult,
+  GenerationUnresolved,
   InstalledLayoutCapability,
-  InstalledLayoutRegistry,
 } from "@scenurgy/generation";
+import { InstalledLayoutRegistry } from "@scenurgy/generation";
 import {
   siteAuthority,
   siteFrame,
   siteGeneration,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import type { WorldHead, WorldJournal } from "@scenurgy/world";
+import { WorldFault, type WorldHead, type WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../../installed";
 import {
   sidewalkFixtureCatalog,
@@ -37,11 +41,45 @@ import {
   type FixtureEdition,
 } from "./contract";
 import { admittedBirth } from "./custody";
-import { buildSidewalkFixtures, eligibleFixtures } from "./stock";
+import { qualifySidewalkVerge, type VergeSelection } from "./selection";
+import type { VergeSelectionWindow } from "./selection-demand";
+import { buildSidewalkFixtures, eligibleFixtures, type FixtureNomination } from "./stock";
 
 type Review = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]>;
 const commandVersion = (edition: FixtureEdition, demand: FixtureCommand) =>
   demand.placements.every(({ verge }) => (verge !== undefined) === edition > 1);
+
+interface SelectedStock extends FixtureNomination {
+  readonly physical: string;
+}
+interface SelectedApproval {
+  readonly hash: string;
+  readonly stock: ReadonlyMap<LocalId, SelectedStock>;
+}
+
+/** A detached review can be displayed, but reference identity, exact issuing
+ * journal and immutable live base are required to spend it. No world view,
+ * grant, or mutable provider object is returned to the caller. */
+export interface ReviewedVergeSelection {
+  readonly kind: "Reviewed";
+  readonly intent: string;
+  readonly hash: string;
+  readonly command: string;
+}
+const issuedSelections = new WeakMap<
+  ReviewedVergeSelection,
+  {
+    readonly journal: WorldJournal;
+    readonly kit: SiteInstallation;
+    readonly review: Review;
+    readonly selected: SelectedApproval;
+    readonly lifetime: AbortSignal;
+  }
+>();
+const refuse = (reason: GenerationUnresolved["reason"]): GenerationUnresolved => ({
+  kind: "Unresolved",
+  reason,
+});
 
 /** @param kit - Exact stock. @param head - Immutable origin. @param id - Command identity.
  * @param input - Normalized draft operands. @param hash - Expected hash.
@@ -68,24 +106,53 @@ async function prepare(
   ir: GenerationIR,
   hash: string,
   signal: AbortSignal,
+  selection?: SelectedApproval,
 ) {
   const edition = sidewalkFixtureEdition(snap.head.catalog);
   const demand = edition && readFixtureCommand(ir, edition);
   if (
     !edition ||
     !demand ||
+    (selection && (edition !== 3 || selection.hash !== hash)) ||
     snap.head.revision !== 1 ||
     snap.head.parent ||
     !(await exactAdmission(kit, snap.head, ir.commandId, demand, hash))
   )
     return;
-  return buildSidewalkFixtures(journal, snap, kit, hash, demand, signal, edition);
+  const proof = await buildSidewalkFixtures(
+    journal,
+    snap,
+    kit,
+    hash,
+    demand,
+    signal,
+    edition,
+    undefined,
+    selection !== undefined,
+  );
+  if (!proof || !selection) return proof;
+  if (proof.bodies.length !== selection.stock.size) return;
+  const byOwner = new Map(
+    [...selection.stock].map(([role, pin]) => [sidewalkFixtureOwner(hash, role), pin]),
+  );
+  return proof.bodies.every(({ asset, physical }) => {
+    const pin = byOwner.get(asset.owner);
+    return (
+      !!pin &&
+      pin.provider === asset.recipe.provider &&
+      pin.type === asset.recipe.outputType &&
+      pin.physical === physical
+    );
+  })
+    ? proof
+    : undefined;
 }
 
 function composed(
   journal: WorldJournal,
   kit: SiteInstallation,
   base: GenerationExecution,
+  selection?: SelectedApproval,
 ): GenerationExecution {
   return {
     specialist: "site:composition",
@@ -97,6 +164,10 @@ function composed(
       if (
         !edition ||
         !demand ||
+        (selection &&
+          (edition !== 3 ||
+            selection.hash !== ticket.intent.hash ||
+            selection.stock.size !== demand.placements.length)) ||
         head.parent ||
         head.revision !== 1 ||
         head.catalog !== kit.metadata.lock ||
@@ -107,7 +178,11 @@ function composed(
       const permissions = [];
       for (const { role, capability } of demand.placements) {
         const owner = sidewalkFixtureOwner(ticket.intent.hash, role);
-        const stock = eligibleFixtures(kit, capability);
+        const pin = selection?.stock.get(role);
+        if (selection && (!pin || capability !== pin.type)) return;
+        const stock = eligibleFixtures(kit, capability).filter(
+          (row) => !pin || (row.type === pin.type && row.provider === pin.provider),
+        );
         if (view.entity(owner) || !stock.length || stock.length > 16) return;
         for (const row of stock) {
           const pin = kit.metadata.packPin(row.provider.split(":")[0] ?? "");
@@ -142,6 +217,7 @@ function composed(
         ctx.ticket.ir,
         ctx.ticket.intent.hash,
         ctx.signal,
+        selection,
       );
       return proof
         ? { kind: "Candidate", proposal: proof.proposal }
@@ -153,7 +229,7 @@ function composed(
         candidate.before !== ctx.snapshot.view ||
         candidate.resultingCatalog !== kit.metadata.lock
       )
-        return false;
+        return selection ? refuse("Stale") : false;
       const proof = await prepare(
         journal,
         kit,
@@ -161,8 +237,9 @@ function composed(
         ctx.ticket.ir,
         ctx.ticket.intent.hash,
         ctx.signal,
+        selection,
       );
-      return (
+      const matches =
         !!proof &&
         proof.originalOwners.every(
           (id) => candidate.before.asset(id) === candidate.after.asset(id),
@@ -170,8 +247,8 @@ function composed(
         proof.bodies.every(
           ({ asset }) => canonicalJson(candidate.after.asset(asset.owner)) === canonicalJson(asset),
         ) &&
-        canonicalJson(candidate.proposal) === canonicalJson(proof.proposal)
-      );
+        canonicalJson(candidate.proposal) === canonicalJson(proof.proposal);
+      return !matches && selection ? refuse("RejectedAssignment") : matches;
     },
     committed(outcome, ctx) {
       if (!wantsSidewalkFixtures(ctx.ticket.ir)) return base.committed?.(outcome, ctx);
@@ -179,7 +256,7 @@ function composed(
   };
 }
 
-function layout(kit: SiteInstallation): InstalledLayoutCapability {
+function layout(kit: SiteInstallation, selection?: SelectedApproval): InstalledLayoutCapability {
   const reviewed = ({ ir }: { readonly ir: GenerationIR }) => wantsSidewalkFixtures(ir);
   return {
     catalog: kit.metadata.lock,
@@ -188,7 +265,7 @@ function layout(kit: SiteInstallation): InstalledLayoutCapability {
         ...trace,
         installation: kit,
         recordConstraints: true,
-        compose: (base) => composed(journal, kit, base),
+        compose: (base) => composed(journal, kit, base, selection),
         requireGenerationReview: reviewed,
         finalizeUnpublishedReview: reviewed,
       }),
@@ -230,6 +307,136 @@ export async function reviewSidewalkFixtures(
   if (admitted.kind !== "Admitted") return;
   const proof = await prepare(journal, kit, snap, admitted.ir, admitted.hash, signal);
   return proof && isCurrent(journal, snap, signal) ? { ...snap, hash: admitted.hash } : undefined;
+}
+
+/** Re-admit the original abstract roles and independently reproduce every
+ * selected stock seal before lowering to the unchanged explicit V3 grammar.
+ * Only resulting roles/places are durable in that grammar; the abstract
+ * request, counts and claim do not become a second saved world projection.
+ * @param journal - Immutable original retained World, never a Continue fork.
+ * @param abstract - Original typed count/role draft.
+ * @param window - Exact signed promenade and hard physical read bounds.
+ * @param inspected - An advisory selection, possibly decoded from JSON.
+ * @param signal - Review lifetime; expiry cannot be renewed at dispatch. */
+export async function reviewSelectedSidewalkVerge(
+  journal: WorldJournal,
+  abstract: string,
+  window: VergeSelectionWindow,
+  inspected: VergeSelection,
+  signal: AbortSignal,
+): Promise<ReviewedVergeSelection | GenerationUnresolved> {
+  const snap = journal.snapshot();
+  const { head } = snap;
+  const current = () => isCurrent(journal, snap, signal);
+  if (!current()) return refuse("Stale");
+  if (head.catalog !== sidewalkVergeGroupCatalog || head.revision !== 1 || head.parent)
+    return refuse("Unsupported");
+  // Capture prior to async work. Later code uses only the freshly reproduced
+  // result, never provider selectors or poses from the caller's advisory copy.
+  const seen = canonicalJson(inspected),
+    intended = inspected.intent;
+  try {
+    const kit = await siteForLock(head.catalog);
+    const gateway = new GenerationGateway(kit.metadata, siteAuthority(head, kit));
+    const original = await gateway.admit(abstract);
+    if (!current()) return refuse("Stale");
+    if (original.kind !== "Admitted" || original.hash !== intended)
+      return refuse("RejectedAssignment");
+    const selected = await qualifySidewalkVerge(journal, abstract, window, signal);
+    if (!current()) return refuse("Stale");
+    if (selected.kind !== "Witness") return selected;
+    if (canonicalJson(selected.value.advisory) !== seen) return refuse("RejectedAssignment");
+    const rows = new Map<LocalId, SelectedStock>(
+      selected.value.physical.map(({ role, provider, type, physical }) => [
+        role,
+        { provider, type, physical },
+      ]),
+    );
+    const placements = selected.value.advisory.placements.flatMap((p) => {
+      const pin = rows.get(p.role);
+      return pin ? [{ ...p, capability: pin.type }] : [];
+    });
+    if (
+      placements.length !== selected.value.advisory.placements.length ||
+      rows.size !== placements.length
+    )
+      return refuse("RejectedAssignment");
+    const command = canonicalJson(
+      placeSidewalkFixtureDraft(head, original.ir.commandId, {
+        bounds: { min: original.ir.scope.min, max: original.ir.scope.max },
+        placements,
+      }),
+    );
+    const admitted = await gateway.admit(command);
+    if (!current()) return refuse("Stale");
+    if (admitted.kind !== "Admitted") return refuse("Unsupported");
+    const restriction = { hash: admitted.hash, stock: rows };
+    const proof = await prepare(
+      journal,
+      kit,
+      snap,
+      admitted.ir,
+      admitted.hash,
+      signal,
+      restriction,
+    );
+    if (!current()) return refuse("Stale");
+    // Refuse a nomination that the historical concrete operation could not
+    // express (for example, a different renderer for an equal type).
+    if (!proof) return refuse("RejectedAssignment");
+    const review = Object.freeze({
+      kind: "Reviewed" as const,
+      intent: original.hash,
+      hash: admitted.hash,
+      command,
+    });
+    issuedSelections.set(review, {
+      journal,
+      kit,
+      review: { ...snap, hash: admitted.hash },
+      selected: restriction,
+      lifetime: signal,
+    });
+    return review;
+  } catch (error) {
+    if (!current()) return refuse("Stale");
+    if (error instanceof ContractFault)
+      return refuse(error.code === "BudgetExceeded" ? "BudgetExceeded" : "RejectedAssignment");
+    throw error;
+  }
+}
+
+/** Spend a host-issued envelope exactly once. A narrower exact receipt is
+ * passed to the same installed V3 layout, gateway, coordinator and F11 writer
+ * used by manual review. Authorization and both physical reads run again. */
+export async function applyReviewedSidewalkVerge(
+  journal: WorldJournal,
+  approval: ReviewedVergeSelection,
+  signal: AbortSignal,
+): Promise<GenerationResult> {
+  const bound = issuedSelections.get(approval);
+  if (!bound || bound.journal !== journal) return refuse("Unsupported");
+  issuedSelections.delete(approval);
+  const stop = AbortSignal.any([signal, bound.lifetime]);
+  const current = () => isCurrent(journal, bound.review, stop);
+  if (!current() || journal.head().catalog !== sidewalkVergeGroupCatalog) return refuse("Stale");
+  // Same exact existing layout factory. This host-only instance additionally
+  // narrows the approved provider and physical result; it cannot parse another
+  // command or install a new edition on a journal.
+  const dispatcher = new InstalledLayoutRegistry([layout(bound.kit, bound.selected)]);
+  try {
+    return await dispatcher.handle(journal, approval.command, stop, bound.review);
+  } catch (error) {
+    if (error instanceof WorldFault && error.code === "Unauthorized")
+      return refuse(current() ? "IncompleteContext" : "Stale");
+    if (
+      stop.aborted ||
+      (error instanceof WorldFault &&
+        ["StaleWriter", "StaleRevision", "StaleObservation"].includes(error.code))
+    )
+      return refuse("Stale");
+    throw error;
+  }
 }
 
 /** @param journal - Replayed archive or its same-cut Continue child.

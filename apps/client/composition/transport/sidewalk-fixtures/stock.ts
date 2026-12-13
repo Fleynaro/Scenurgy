@@ -49,6 +49,8 @@ interface Body {
   readonly otherClear?: Envelope;
   readonly verge?: Envelope;
   readonly chargedBytes: number;
+  /** Detached cross-admission stock seal; never added to a historic V3 asset recipe. */
+  readonly physical?: string;
 }
 
 const translate = ([x, y, z]: Vec3, [a, b]: Cell): Vec3 => [x + a, y, z + b];
@@ -173,6 +175,7 @@ async function assembleSidewalkFixtures(
   edition: FixtureEdition,
   after?: readonly DurableId[],
   nominations?: ReadonlyMap<LocalId, FixtureNomination>,
+  measureReceipt = false,
 ) {
   const prefix = fixtureSitePrefix(journal, snapshot, after);
   const current = () => isCurrent(journal, snapshot, signal);
@@ -239,15 +242,11 @@ async function assembleSidewalkFixtures(
       canonicalJson(native.near.construction) !== canonicalJson(native.far.construction)
     )
       return;
-    const proof = await canonicalHash({
-      policy:
-        edition === 3
-          ? "signed-sidewalk-verge-group-bind/3"
-          : p.verge
-            ? "signed-sidewalk-verge-bind/2"
-            : "signed-sidewalk-fixture-bind/1",
+    // The same measured premises feed the historic owner-bound recipe and
+    // the optional review seal. Only the latter omits the command-derived
+    // owner so abstract admission can be compared with concrete admission.
+    const evidence = {
       source,
-      owner,
       provider,
       outputType,
       occupied,
@@ -266,6 +265,16 @@ async function assembleSidewalkFixtures(
           Promise.all(rows.map(seal)),
         ),
       ),
+    };
+    const proof = await canonicalHash({
+      policy:
+        edition === 3
+          ? "signed-sidewalk-verge-group-bind/3"
+          : p.verge
+            ? "signed-sidewalk-verge-bind/2"
+            : "signed-sidewalk-fixture-bind/1",
+      owner,
+      ...evidence,
     });
     if (!current() || !sidewalkReceiverCurrent(lease)) return;
     const recipe = await sealAssetRecipe({
@@ -312,6 +321,17 @@ async function assembleSidewalkFixtures(
       boxes * 2 * (8 * 12 + 36 * 2) +
       2 * canonicalAssetRecipe(recipe).length +
       frontierOwnerHeaderBytes(1);
+    const physical =
+      measureReceipt || nominations
+        ? await canonicalHash({
+            policy: "signed-sidewalk-physical-stock/1",
+            frame: measured.frame,
+            packageDigest: pin.digest,
+            construction: native.near.construction,
+            pose: asset.pose,
+            ...evidence,
+          })
+        : undefined;
     if (bytes > allowance || !current() || !sidewalkReceiverCurrent(lease)) return;
     pages.set(page, { owners: allocated.owners + 1, bytes: allocated.bytes + bytes });
     bindings[p.role] = owner;
@@ -324,6 +344,7 @@ async function assembleSidewalkFixtures(
       ...candidate,
       measured,
       chargedBytes: bytes,
+      ...(physical && { physical }),
     });
   }
   return {
@@ -344,8 +365,21 @@ export function buildSidewalkFixtures(
   signal: AbortSignal,
   edition: FixtureEdition,
   after?: readonly DurableId[],
+  /** Collect the detached evidence for explicit approval, not an alternate provider choice. */
+  measureReceipt = false,
 ) {
-  return assembleSidewalkFixtures(journal, snapshot, kit, hash, demand, signal, edition, after);
+  return assembleSidewalkFixtures(
+    journal,
+    snapshot,
+    kit,
+    hash,
+    demand,
+    signal,
+    edition,
+    after,
+    undefined,
+    measureReceipt,
+  );
 }
 
 export interface FixtureNomination {
@@ -381,9 +415,9 @@ export async function inspectFixtureSelection(
   const roles = new Map(
     demand.placements.map(({ role }) => [sidewalkFixtureOwner(hash, role), role]),
   );
-  return result.bodies.map(({ asset, measured, occupied, chargedBytes }) => {
+  return result.bodies.map(({ asset, measured, occupied, chargedBytes, physical }) => {
     const role = roles.get(asset.owner);
-    if (!role) throw new Error("Measured fixture lost its admitted local role");
+    if (!role || !physical) throw new Error("Measured fixture lost its admitted role or evidence");
     return {
       role,
       source: measured.source,
@@ -393,6 +427,7 @@ export async function inspectFixtureSelection(
       occupied,
       chargedBytes,
       seal: asset.recipe.digest,
+      physical,
     };
   });
 }
