@@ -1,4 +1,11 @@
-import { canonicalHash, ContractFault, parseDurableId, type DurableId } from "@scenurgy/contracts";
+import {
+  canonicalHash,
+  ContractFault,
+  parseDurableId,
+  planarOverlaps,
+  planarTicks,
+  type DurableId,
+} from "@scenurgy/contracts";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   restoreSite,
@@ -17,7 +24,14 @@ import {
   type BearingFootprint,
   type BearingSource,
 } from "@scenurgy/settlement-pack/transport/bearing-source";
-import { WorldFault, type EventBatch, type WorldJournal } from "@scenurgy/world";
+import {
+  WorldFault,
+  type AssetBinding,
+  type EventBatch,
+  type PlanarReservation,
+  type WorldJournal,
+  type WorldView,
+} from "@scenurgy/world";
 import { siteOutputBytes } from "../../../compute/site/packet";
 import type { SiteContactSource } from "../physical-surfaces";
 import { measureRoadSource } from "./evidence";
@@ -265,6 +279,66 @@ export function openRoadSource(
   return readSource(journal, kit, scope, signal, budget, inherited);
 }
 
+/** Narrow internal read mode for a caller about to verify one named existing
+ * hold. It supplies live indexed World records, not IDs copied from a draft.
+ * An optional already-used asset is for exact cold restoration only. */
+export interface HeldRoadObservation {
+  readonly claim: PlanarReservation;
+  readonly restored?: AssetBinding;
+}
+
+function retainedHoldFits(
+  view: WorldView,
+  owner: DurableId,
+  catalog: string,
+  scope: HeldRoadObservation,
+  inventory: readonly PlanarReservation[],
+) {
+  const { claim, restored } = scope;
+  if (
+    view.reservation(claim.id) !== claim ||
+    claim.owner !== owner ||
+    claim.catalog !== catalog ||
+    claim.frame !== siteFrame
+  )
+    return false;
+  const protectedArea = planarTicks(claim.bounds, "/road/held");
+  // The complete frame survey is still mandatory. Other holds remain
+  // immutable, and must not occupy any part of this exact held scope.
+  if (
+    inventory.some(
+      (record) =>
+        record !== claim &&
+        planarOverlaps(protectedArea, planarTicks(record.bounds, "/road/other")),
+    )
+  )
+    return false;
+  if (!restored) return true;
+  const use = view.reservationUse(restored.owner);
+  return (
+    view.asset(restored.owner) === restored &&
+    view.entity(restored.owner)?.status === "live" &&
+    use?.claims.length === 1 &&
+    use.claims[0] === claim.id &&
+    use.witness === claim.witness &&
+    use.frame === claim.frame &&
+    use.catalog === catalog &&
+    use.recipe === restored.recipe.digest
+  );
+}
+
+/** The original source has the same geometric proof. Only the named hold
+ * and (during replay) its own exact used asset are admitted by this mode. */
+export function openHeldRoadSource(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  scope: RoadSourceScope,
+  held: HeldRoadObservation,
+  signal: AbortSignal,
+): Promise<RoadSourceResult> {
+  return readSource(journal, kit, scope, signal, {}, undefined, undefined, held);
+}
+
 /** The sole non-empty page admitted here is the exact, verified original
  * publication. This gate is private; its address cannot cross an RPC. */
 async function readSource(
@@ -275,6 +349,7 @@ async function readSource(
   budget: RoadSourceBudget,
   inherited: InheritedRoadOrigin | undefined,
   group?: { readonly batch: EventBatch; readonly count: number; readonly active: () => boolean },
+  held?: HeldRoadObservation,
 ): Promise<RoadSourceResult> {
   signal.throwIfAborted();
   const publication = roadPublication(journal, kit, scope, inherited);
@@ -312,8 +387,13 @@ async function readSource(
     );
     const old = view.occupancy(siteFrame, 100),
       page = view.occupancy(frame, 100);
+    if (held) {
+      if (group || !retainedHoldFits(view, binding.owner, head.catalog, held, old.reservations))
+        return refuse("Occupied");
+      if (held.restored) locals.add(held.restored.owner);
+    }
     if (
-      old.reservations.length ||
+      (!held && old.reservations.length > 0) ||
       old.assets.some((a) => !locals.has(a.owner)) ||
       // The proof already matched each birth and live recipe in the same
       // immutable view. Matching cardinality and the sole birth batch now

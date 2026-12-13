@@ -33,7 +33,13 @@ import { frontierPacketBytes } from "../../../compute/site/packet";
 import { fingerprint } from "../display-hash";
 import { frontierBasis } from "../frontier-basis";
 import { readSiteSurfaces } from "../physical-surfaces";
-import { openRoadSource, roadSourceCurrent, type RoadSourceScope } from "./source";
+import {
+  openRoadSource,
+  openHeldRoadSource,
+  roadSourceCurrent,
+  type HeldRoadObservation,
+  type RoadSourceScope,
+} from "./source";
 import { sheetHashes, splitRoadSheets } from "./streams";
 
 const release = "site:retained-pavement-port/v1";
@@ -202,7 +208,13 @@ export async function readPavementPort(
     pool,
     telemetry,
     trace,
-  }: { readonly pool: SiteCompute; readonly telemetry: Telemetry; readonly trace: TraceCarrier },
+    held,
+  }: {
+    readonly pool: SiteCompute;
+    readonly telemetry: Telemetry;
+    readonly trace: TraceCarrier;
+    readonly held?: HeldRoadObservation;
+  },
   signal: AbortSignal,
 ) {
   const { upper: selection, halfWidthMm } = input;
@@ -214,7 +226,9 @@ export async function readPavementPort(
   )
     return refused("Scope");
   const upper: Cell = [selection[0], selection[1]];
-  const opening = await openRoadSource(journal, kit, scope, signal);
+  const opening = held
+    ? await openHeldRoadSource(journal, kit, scope, held, signal)
+    : await openRoadSource(journal, kit, scope, signal);
   if (opening.kind !== "Ready")
     return refused(
       opening.reason === "Stale"

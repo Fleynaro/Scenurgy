@@ -281,10 +281,11 @@ clearance or doorway claim. The port refers to the existing Terrain
 carrier; temporary native page owner IDs are not new durable road
 entities. It neither creates a street in previously unpainted land
 nor attaches a sparse hold, emits an event, changes a roster or drives
-a player. The required original source reader still refuses a frame
-with other live claims. A new region needs its own verified native
-dry collar, authenticated source and compatible exact occupancy
-before any verified reservation can be realized.
+a player. The ordinary source reader still refuses a frame with other
+live claims. A separate [held access recipient](../../../composition/transport/README.md#opt-in-to-one-held-dry-far-approach)
+checks a named claim against a complete occupancy census and remeasures
+its actual side rim and bed before it can publish a small approved spur.
+This does not authorize a new unpainted region's road.
 
 ## Publishing one measured local crossing
 

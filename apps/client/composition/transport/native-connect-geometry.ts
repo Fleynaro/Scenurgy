@@ -32,7 +32,7 @@ const maxSpanM = 64;
  * Float32 lattice, not just endpoints of the authored 125 mm section. Native
  * Routes may split a long slab at non-lattice longitudinal station vertices.
  * Never snap those indexed vertices or replace a missing face with a box. */
-function supportedNativeDeck(
+export function supportedNativeDeck(
   candidate: BearingContributor,
   soil: BearingContributor,
   rect: HorizontalPatch,

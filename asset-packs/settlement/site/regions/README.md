@@ -205,10 +205,13 @@ The World now exposes a generic [exact reservation-use link](../../../../package
 from an existing claim to an independently verified same-batch physical
 asset, tested on already supported **local** Routes geometry. It is not
 connected to this far settlement hold. The detached bearing still has
-no built/authenticated approach port, and the retained local publisher
-requires existing indexed ends. A far provider must establish supported
-dry grade/collars in bounded indexed local coordinates and an exact
-signed source/port readback before asking for durable use of the hold.
+no built/authenticated approach port. There is now a separate opted-in
+[held far access recipient](../../../../apps/client/composition/transport/README.md#opt-in-to-one-held-dry-far-approach)
+at an existing authorized pavement outlet. It proves and uses its own
+explicit centered hold, not the sparse scout's separate road and lot
+hold: dry grade/collars, retained signed stock and true occupancy are
+rechecked through publication. An existing signed road does not confer
+that authority on unpainted land.
 
 The following **proposed** admission and physical publication contract
 is still needed for an installed feature. Neither the trial nor the

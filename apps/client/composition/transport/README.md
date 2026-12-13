@@ -416,3 +416,57 @@ protected or occupied ground and measures the complete underlying flat soil
 before returning the owned geometry. Near and far stock differ in
 tessellation without moving any native contact. No application/editor
 operation, durable binding or solve permission is created by this adapter.
+
+## Opt in to one held dry far approach
+
+The [held access recipient](far-access.ts) is separate from default
+Standard and the camera. It links exact installed
+`regionhold` 2.0, `faraccess` 1.0 and the existing native Routes
+provider. Both the centered-hold and construction commands require
+their own explicit live host review. They use the ordinary Site
+`World.Generate` coordinator, World CAS, independent F11 and
+terminal receipts; they do not create a second writer.
+
+The [stock proof](far-access-stock.ts) starts from a separately
+authenticated existing far pavement port. The seam itself is already
+occupied. On one measured page it finds the actual **side** rim of
+that road and proves an uncovered footprint beside it. The old
+pavement's real rim is never snapped. Complete visible and collision
+sheets must prove a flat dry bed, clearance, the precise rim aperture,
+and the two new native members: the existing literal approach wedge
+and a 125 mm Routes slab. A changed source or unsupported present
+bed refuses construction even if a logical hold is still intact.
+
+The hold is an exact centered world rectangle; its integer boundaries
+include any fractional millimetre at the existing rim. Actual geometry
+only touches the old pavement at the measured seam. All mesh vertices
+remain in a bounded page-local metric frame. Only the rigid
+`Asset.Bind` placement is stored in absolute Binary64 World metres.
+The original Terrain binding and its already built pavement are not
+replaced or remeshed.
+
+The scoped source read requires the exact live named hold and a
+complete frame census. Independent disjoint holds stay unchanged;
+unverified Asset bindings remain a refusal. During cold readback only
+the exact same already-used asset can be admitted as an additional
+owner. The publication batch contains `Reservation.Use`, the new
+entity and its binding together, and retries do not acquire the same
+footprint again. The hold still records the original scope; use the
+linked asset and use record to discover the realized subarea.
+
+The [focused World test](../../../../tests/integration/settlement/site-far-access-world.test.ts)
+publishes a 2 m-wide strip and its roughly 0.58 m approach at 6,392 km.
+Four local native rays hit the original pavement, supported wedge and
+two places on the new slab at 44.92, 75.19, 125 and 125 mm. In the
+same test cold replay reconstructs the actual mesh streams, and a
+single changed worker face after review prevents F11 publication.
+The refusal leaves the World unchanged apart from a terminal command
+receipt. The test also refuses a stale review, a copied live claim, a
+different outlet or hold, and an authentic road on unsuitable ground.
+
+This is an explicitly commissioned small access spur on **already
+authorized** dry road stock, not an automatic new local road graph.
+The bounded flat-bed profile is intentional; arbitrary cut/fill,
+crossings, player activation and building the unpainted settlement
+scout's reserved plots remain separate work. An embedding host can
+restore the meshes; ordinary Player flight does not activate them.
