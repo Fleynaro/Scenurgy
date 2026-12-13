@@ -5,15 +5,48 @@ import { canonicalJson, type DurableId } from "@scenurgy/contracts";
 import type { SiteGeometry, SitePartRange, SitePlan, SitePoint } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import type { WorldJournal } from "@scenurgy/world";
+import { nativeBridgeCatalog } from "../../../composition/site/native-bridge.edition";
 import { nativeConnectCatalog } from "../../../composition/site/native-connect.edition";
 import { routeConnect } from "../../../composition/transport/native-connect-contract";
-import { restoreNativeConnection } from "../../../composition/transport/native-connect";
+import { routeBridge } from "../../../composition/transport/native-bridge-contract";
 import { geometryBytes, siteOutputBytes } from "../../../compute/site/packet";
 import { roadDraws } from "./draws";
+
+/** The same viewer only recognises these two exact retained recipe owners.
+ * Geometry code stays lazy; no writer mode or new catalog can opt itself in. */
+const editions = new Map([
+  [
+    nativeConnectCatalog,
+    {
+      type: routeConnect.type,
+      description: "Verified native road",
+      recover: async (journal: WorldJournal, owner: DurableId, signal: AbortSignal) =>
+        (await import("../../../composition/transport/native-connect")).restoreNativeConnection(
+          journal,
+          owner,
+          signal,
+        ),
+    },
+  ],
+  [
+    nativeBridgeCatalog,
+    {
+      type: routeBridge.type,
+      description: "Verified native bridge",
+      recover: async (journal: WorldJournal, owner: DurableId, signal: AbortSignal) =>
+        (await import("../../../composition/transport/native-bridge")).restoreNativeBridge(
+          journal,
+          owner,
+          signal,
+        ),
+    },
+  ],
+]);
 
 export interface NativeRouteAttachment {
   readonly kind: "native-route";
   readonly geometry: SiteGeometry;
+  readonly description: string;
   /** A current logical snapshot, not a grant to open collision or a writer. */
   current(): boolean;
   /** Independently query the actual selected static collider below its pick.
@@ -25,7 +58,9 @@ export interface NativeRouteAttachment {
  * resolving a saved edition. A genuine base survey has none. */
 export function selectNativeRouteDisplay(journal: WorldJournal) {
   const { head, view } = journal.snapshot();
-  const [entry, other] = view.byType(routeConnect.type, undefined, 2);
+  const edition = editions.get(head.catalog);
+  if (!edition) return { kind: "Invalid" } as const;
+  const [entry, other] = view.byType(edition.type, undefined, 2);
   if (!entry && head.revision === 1) return { kind: "Original" } as const;
   return head.revision !== 2 || other || entry?.status !== "live"
     ? ({ kind: "Invalid" } as const)
@@ -48,8 +83,9 @@ export async function restoreNativeRouteDisplay(
   signal.throwIfAborted();
   const { head, view } = journal.snapshot();
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
-  if (head.catalog !== nativeConnectCatalog || head.catalog !== kit.metadata.lock) return;
-  const proved = await restoreNativeConnection(journal, owner, signal);
+  const edition = editions.get(head.catalog);
+  if (!edition || head.catalog !== kit.metadata.lock) return;
+  const proved = await edition.recover(journal, owner, signal);
   if (!proved || !current() || canonicalJson(proved.plan) !== canonicalJson(plan)) return;
   const { asset, geometry, contacts, original } = proved;
   const construction = validatePreparedAsset(asset.recipe).construction;
@@ -96,6 +132,7 @@ export async function restoreNativeRouteDisplay(
   } as const;
   return {
     kind: "native-route",
+    description: edition.description,
     current,
     geometry: {
       ...original,

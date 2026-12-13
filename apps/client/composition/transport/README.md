@@ -264,7 +264,19 @@ interrupted seam is not repaired by rewriting the old World.
 This bounded local policy supports one straight level pierless span up to 64 m.
 A nonzero pier count is refused because this Site does not have submerged solid
 bearing strata. No piers, structural load certification, guided motion or Player
-activation are inferred. [Focused World tests](../../../../tests/integration/spatial/native-bridge-world.test.ts)
+walking are inferred. Ordinary **Continue** recognises the exact wet pin with the
+same read-only Native Route viewport. Both approaches and the bridge expose
+measured solid contact on their existing part keys. The original water is
+still visible and can be selected, but is not a rigid surface. No new menu,
+writer, or automatic traffic is activated.
+[Focused World tests](../../../../tests/integration/spatial/native-bridge-world.test.ts)
 cover two axes and pitches, cold child replay, atomic refusal and negative
 controls that move actual water or native ground while retaining the same
 coarse wet flags.
+
+The [Chromium Continue proof](../../../../tests/browser/native-bridge-continue.spec.ts)
+opens a saved bridge, picks both approaches, the deck and actual water, checks
+the unchanged checkpoint, and independently tests the cold native terrain
+against a short ray through the picked optical water face.
+
+![Minimal measured bridge reopened from the opt-in World checkpoint](native-bridge-continue.png)

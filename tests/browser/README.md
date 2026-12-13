@@ -8,6 +8,8 @@
 
 [Pinned native Route](native-connect-continue.spec.ts) publishes an opt-in v1 paved connection into an ordinary World journal, recovers it through **Continue**, picks both transitions and the native road, checks measured solid contact, and verifies unchanged archive and no writer or walking. Run `npm run test:browser -- native-connect-continue.spec.ts --project chromium-reference`; inspect `native-route-v1-cold.png`.
 
+[Pinned wet bridge](native-bridge-continue.spec.ts) opens a real reviewed bridge in ordinary **Continue**. It picks the deck and both sloping approaches, compares the optical water with a miss in the independently extracted native terrain, and requires no walking, menu action, or changed save. Run `npm run test:browser -- native-bridge-continue.spec.ts --project chromium-reference`; inspect `native-wet-bridge-cold.png`.
+
 [Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
 
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).

@@ -19,6 +19,7 @@ import {
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
+import { nativeBridgeCatalog } from "../../composition/site/native-bridge.edition";
 import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
@@ -631,7 +632,7 @@ const sitePresentation: {
         ? attachment.kind === "grade"
           ? "Verified road grade · Visual inspection only."
           : attachment.kind === "native-route"
-            ? "Verified native road · Select a piece to inspect its solid surface."
+            ? attachment.description + " · Select a piece to inspect its solid surface."
             : "Verified terminal and landing · Visual inspection only."
         : committedRoad
           ? "Published crossing · Visual inspection only."
@@ -928,36 +929,45 @@ const gradeSurvey: PlayerCapability = {
 
 /** Exact archive-only recipient. It never adds a menu choice or opens a
  * World writer. Player Continue resolves its known digest, not a UI label. */
-const retainedNativeRoute: PlayerCapability = {
-  ...site,
-  ...siteAuthoring(() => siteForLock(nativeConnectCatalog)),
-  title: "Saved native connection",
-  async open(source, controls, telemetry, signal) {
-    if (
-      source.kind !== "restored" ||
-      source.continueLiveEdits ||
-      !source.journal.head().parent ||
-      source.journal.head().catalog !== nativeConnectCatalog
-    )
-      throw new PlayerPlanningFault(
-        "This saved native road view does not own the requested World.",
+function nativeArchiveRecipient(catalog: string, title: string): PlayerCapability {
+  const archived: PlayerCapability = {
+    ...site,
+    ...siteAuthoring(() => siteForLock(catalog)),
+    title,
+    cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a route part to inspect it.",
+    async open(source, controls, telemetry, signal) {
+      if (
+        source.kind !== "restored" ||
+        source.continueLiveEdits ||
+        !source.journal.head().parent ||
+        source.journal.head().catalog !== catalog
+      )
+        throw new PlayerPlanningFault(
+          "This saved native route view does not own the requested World.",
+        );
+      const { selectNativeRouteDisplay, restoreNativeRouteDisplay } = await import(
+        "../../rendering/site/transport/native-connect-display"
       );
-    const { selectNativeRouteDisplay, restoreNativeRouteDisplay } = await import(
-      "../../rendering/site/transport/native-connect-display"
-    );
-    signal.throwIfAborted();
-    const selected = selectNativeRouteDisplay(source.journal);
-    const retainedFault = "The saved native route could not be completely verified.";
-    if (selected.kind === "Invalid") throw new PlayerPlanningFault(retainedFault);
-    return sitePresentation.open.call(retainedNativeRoute, source, controls, telemetry, signal, {
-      ...(selected.kind === "Retained" && {
-        retained: (world, kit, plan, stop) =>
-          restoreNativeRouteDisplay(world, kit, plan, selected.owner, stop),
-        retainedFault,
-      }),
-    });
-  },
-};
+      signal.throwIfAborted();
+      const selected = selectNativeRouteDisplay(source.journal);
+      const retainedFault = "The saved native route could not be completely verified.";
+      if (selected.kind === "Invalid") throw new PlayerPlanningFault(retainedFault);
+      return sitePresentation.open.call(archived, source, controls, telemetry, signal, {
+        ...(selected.kind === "Retained" && {
+          retained: (world, kit, plan, stop) =>
+            restoreNativeRouteDisplay(world, kit, plan, selected.owner, stop),
+          retainedFault,
+        }),
+      });
+    },
+  };
+  return archived;
+}
+
+const nativeArchives = new Map([
+  [nativeConnectCatalog, nativeArchiveRecipient(nativeConnectCatalog, "Saved native connection")],
+  [nativeBridgeCatalog, nativeArchiveRecipient(nativeBridgeCatalog, "Saved native bridge")],
+]);
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
@@ -1039,7 +1049,8 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
-    if (lock === nativeConnectCatalog) return [retainedNativeRoute];
+    const native = lock && nativeArchives.get(lock);
+    if (native) return [native];
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
     const previous = (await retainedSites()).map((kit) => ({
