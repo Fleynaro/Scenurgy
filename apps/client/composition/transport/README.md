@@ -237,6 +237,12 @@ unavailable bedding, stale commands and a stopped F11 write. The
 opens a real saved World, picks all three parts, independently checks their
 visible/paving contact agreement and leaves the source checkpoint unchanged.
 
+## Measure a multi-strip wet crossing without a writer
+
+The [detached collector reader](collector-span/README.md) checks an actual
+two-lane Routes span, both walking surfaces and two bank modules. It
+cannot open existing streets or broaden the separate narrow edition below.
+
 ## Opt in to a measured wet clear span
 
 [The separate wet edition](../site/native-bridge.edition.ts) keeps the same exact

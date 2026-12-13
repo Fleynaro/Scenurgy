@@ -5,7 +5,16 @@ export const cases = [
   { seed: 55861, pitch: 4.5, rotate: false, size: 20, widthMm: 2000, height: 1.25, slabMm: 250 },
   { seed: 89343, pitch: 5.25, rotate: true, size: 19, widthMm: 2500, height: 1.5, slabMm: 375 },
 ] as const;
-export type Profile = (typeof cases)[number];
+/** Survey controls are not limited to the two historical wire examples. */
+export interface Profile {
+  readonly seed: number;
+  readonly pitch: number;
+  readonly rotate: boolean;
+  readonly size: number;
+  readonly widthMm: number;
+  readonly height: number;
+  readonly slabMm: number;
+}
 
 export function wetBridgeSketch(profile: Profile, material: "wet" | "dry" = "wet") {
   const { pitch, rotate, size, widthMm, height, slabMm } = profile;
