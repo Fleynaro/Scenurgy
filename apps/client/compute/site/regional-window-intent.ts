@@ -30,6 +30,7 @@ export function regionalWindowIntent(
     },
     windows: window.captured,
     budget: window.budget,
+    ...(window.reconnaissance && { reconnaissance: window.reconnaissance }),
   });
 }
 export type RegionalWindowIntent = ReturnType<typeof regionalWindowIntent>;
@@ -38,7 +39,7 @@ export type RegionalWindowIntent = ReturnType<typeof regionalWindowIntent>;
 export function readRegionalWindowIntent(raw: unknown, catalog: string) {
   if (!record(raw) || !record(raw.origin) || !record(raw.head) || !Array.isArray(raw.windows))
     throw Error("Malformed portable regional window");
-  const window = captureRegionalWindows(raw.windows, raw.budget);
+  const window = captureRegionalWindows(raw.windows, raw.budget, raw.reconnaissance);
   const { head, origin } = raw;
   if (
     window.kind !== "Captured" ||

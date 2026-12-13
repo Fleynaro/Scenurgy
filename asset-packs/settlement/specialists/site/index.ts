@@ -34,7 +34,7 @@ export type {
 } from "./floor-clearance";
 export { siteFloorForReceiver } from "./floor-support";
 export type { SiteFloorDemand, SiteFloorRead } from "./floor-support";
-export { siteSeed } from "./typed-source";
+export { needsSiteSource, siteSeed } from "./typed-source";
 export {
   countedRetainedSourceSiteCore,
   disjointSignedRetainedSourceSiteCore,

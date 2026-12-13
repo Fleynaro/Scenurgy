@@ -15,6 +15,8 @@ export const regionalPageInputLimits = Object.freeze({
   maxArrayItems: 1024,
   maxObjectFields: 128,
 });
+/** Maximum original carrier work in either portable Site inspection mode. */
+export const regionalPageSourceLimits = Object.freeze({ size: 32, samples: 2048 });
 /** A single ownerless native page, including its reply envelope. */
 export const regionalPageOutputBytes = 128 * 1024;
 // Two encoded source copies, bounded cold field verification/halo scratch,

@@ -18,6 +18,7 @@ import {
 } from "./wire";
 import { buildRegionalPage } from "./regional-page-output";
 import { planRegionalWindowField } from "./regional-window-plan";
+import { examineRegionalTerrain } from "./regional-reconnaissance";
 import { regionalWindowEnvelopeBytes } from "./regional-window-reply";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
@@ -144,18 +145,20 @@ export async function executeSiteWork(
       const [sourceCheck, reviewed, originalCommand, seed] = await Promise.all([
         hashAssetRecipe(metadata),
         canonicalHash(intent),
-        canonicalHash(ir, { ...regionalPageInputLimits, maxBytes: 64 * 1024 }),
+        ir && canonicalHash(ir, { ...regionalPageInputLimits, maxBytes: 64 * 1024 }),
         siteSeed(origin.seed, kit.pin.version),
       ]);
       signal.throwIfAborted();
       if (
         sourceCheck !== digest ||
         reviewed !== intentHash ||
-        originalCommand !== recipe.dependencyFingerprint ||
+        (ir
+          ? originalCommand !== recipe.dependencyFingerprint
+          : input.op !== "frontier.regional-window" || !input.window.reconnaissance) ||
         seed !== request.seed
       )
         throw Error("Changed portable survey, charter or page identity");
-      const charter = projectRegionalContinuation(ir, kit, plan);
+      const charter = ir && projectRegionalContinuation(ir, kit, plan);
       // After charter proof, reconstruct a small field without installing
       // or reading the primary memo, another journal or a new owner.
       const field = () => {
@@ -164,15 +167,18 @@ export async function executeSiteWork(
         return found;
       };
       if (input.op === "frontier.regional-window") {
-        if (!charter || !("kind" in charter))
-          throw Error("Window requires the retained scoped charter");
-        const readback = await planRegionalWindowField(
-          charter,
-          field(),
-          digest,
-          input.window,
-          signal,
-        );
+        // A detached unchartered observation cannot silently bypass an
+        // existing protected directive, or be decoded as an authored window.
+        let readback;
+        if (input.window.reconnaissance) {
+          if (charter)
+            throw Error("Unchartered terrain scout conflicts with the original directive");
+          readback = await examineRegionalTerrain(origin, field(), digest, input.window, signal);
+        } else {
+          if (!charter || !("kind" in charter))
+            throw Error("Window requires the retained scoped charter");
+          readback = await planRegionalWindowField(charter, field(), digest, input.window, signal);
+        }
         const packed = new TextEncoder().encode(
           canonicalJson(readback, {
             ...regionalPageInputLimits,

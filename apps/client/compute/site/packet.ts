@@ -64,8 +64,14 @@ import type {
   SiteRequest,
   SiteResult,
 } from "@scenurgy/settlement-pack";
-import { record, regionalPageProfile, regionalWindowProfile } from "./wire";
+import {
+  record,
+  regionalPageProfile,
+  regionalPageSourceLimits,
+  regionalWindowProfile,
+} from "./wire";
 import { readRegionalPageIntent, type RegionalPageIntent } from "./regional-page-intent";
+import { needsSiteSource } from "@scenurgy/settlement-pack/specialists";
 import { readRegionalWindowIntent, type RegionalWindowIntent } from "./regional-window-intent";
 import type { CapturedRegionalWindows } from "./regional-window-plan";
 import type { DiscoveryAnchor } from "@scenurgy/settlement-pack/regional-discovery";
@@ -105,7 +111,7 @@ type PortableTerrain = {
   readonly recipe: AssetRecipeRecord;
   readonly request: SiteRequest;
   readonly plan: SitePlan;
-  readonly ir: GenerationIR;
+  readonly ir?: GenerationIR;
 };
 type DecodedRegionalPage = RegionalPageWork & PortableTerrain;
 /** A portable field-only plan under the same authenticated small source contract. */
@@ -413,6 +419,7 @@ function portableTerrain(
   kit: SiteInstallation,
   origin: DiscoveryAnchor,
   timeline: string,
+  uncharteredSurvey = false,
 ): PortableTerrain {
   const recipe = decodeAssetRecipeRecord(raw);
   const { construction } = recipe;
@@ -438,8 +445,8 @@ function portableTerrain(
   // new owners, authored frontage volumes and measured/district plans still
   // require the original general Site read path.
   if (
-    original.size > 32 ||
-    original.samples.length > 2048 ||
+    original.size > regionalPageSourceLimits.size ||
+    original.samples.length > regionalPageSourceLimits.samples ||
     original.items.length ||
     original.links.length ||
     original.measurements !== undefined ||
@@ -452,7 +459,15 @@ function portableTerrain(
     field.avenue !== undefined ||
     field.tributary !== undefined ||
     field.crossings !== undefined ||
-    field.feeders !== undefined ||
+    field.feeders !== undefined
+  )
+    throw Error("Portable read requires a bounded original terrain carrier");
+  // Simple Standard surveys normally omit typed intent. Allow precisely
+  // that original shape for nonpublishing terrain evidence only; stripping
+  // a required archived charter/source cannot obtain this compatibility.
+  if (uncharteredSurvey && siteSource === undefined && !needsSiteSource(original, kit, true))
+    return { recipe, request: original, plan: field };
+  if (
     !record(siteSource) ||
     siteSource.priorRevision !== 0 ||
     Object.keys(siteSource).length !== 3 ||
@@ -516,7 +531,7 @@ function portablePayload(
   }
   const { intent, window } = readRegionalWindowIntent(v.intent, kit.metadata.lock);
   return {
-    ...portableTerrain(v.recipe, kit, intent.origin, intent.head.timeline),
+    ...portableTerrain(v.recipe, kit, intent.origin, intent.head.timeline, !!window.reconnaissance),
     op,
     version: regionalWindowProfile,
     intent,

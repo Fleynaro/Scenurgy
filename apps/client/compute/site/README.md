@@ -311,3 +311,49 @@ Cancel retires the receipt even when the original Worker still owns the
 slot. The [browser check](../../../../tests/browser/site-regional-discovery-preview.spec.ts)
 interleaves a preview with the real `G` window, aborts a posted proposal,
 and restores the same candidate from an unchanged saved World.
+
+## Read-only reconnaissance without a continuation charter
+
+[The bounded scout](../../composition/site/regional-window.ts) explicitly
+screens an ordinary unchartered terrain survey; it does not turn a missing
+Director policy into permission. Call `scoutPortableRegionalWindows` with
+finite signed coarse windows, a grade ceiling, one to four transverse probes
+per edge and the normal existing pool. A fresh or independently restored
+root must still prove the original terrain recipe and its admitted birth.
+The first portable reader supports only the original small terrain carrier
+and refuses other live assets, outstanding reservations or a saved charter.
+The bare Standard recipe has no typed intent bytes. Only the reconnaissance
+mode accepts that normally valid shape. Worker checks cover installed stock,
+terrain digest and seed; the host checks actual World ownership and verifies
+the returned quantitative evidence. The old typed window/page paths still
+require the original authorized typed carrier.
+
+Inside each requested union, both readers of a shared edge get the same
+seeded transverse stations and four ground samples per probe (two each
+side). The scout ranks observed dry, unprotected strips by sampled grade.
+A protected station, wet station, unknown height or too-steep sample makes
+that strip ineligible. `NoSupportedSample` means none of the tested strips
+passed, not that the whole region is unusable. The result carries no native
+pavement, collision surface, port, vacancy claim, reservation or publication
+receipt. It cannot enter the authored window or native F11 write sequence.
+The scouting operation does not build or open any visual/physical pages.
+
+[The integration](../../../../tests/integration/settlement/site-regional-reconnaissance.test.ts)
+checks two shared edges more than 2,000 km from the initial survey. The X
+cut is −2,244,577.5 m with transverse Z in [4,224,742.5, 4,224,808.5) m;
+the Z cut is −5,095,447.5 m with transverse X in [2,469,340.5, 2,469,406.5) m.
+Each request covers two coarse cells with eight incident edges. Its 24 strips
+(96 station samples and zero detail pages) all passed the 215‰ dry-sample
+screen, not a continuous bearing or construction check. Across opposite
+demands there are 42 distinct strips. The dry trial had no wet, unknown,
+protected or over-grade strips. Setting the grade ceiling to zero rejected
+all 24 as over grade; the inner survey separately classified protected
+samples. The larger measured reply was 11,025 bytes, with two 3 MiB
+admissions overlapping under the unchanged shared 8 MiB ceiling.
+
+The checks deliver the two Worker replies in the opposite order and repeat
+both from independent cold worlds with one Worker and no prior memo.
+Mismatched transport mode, altered source/reply, cancellation or superseding
+the read clock produce no authority. The admitted typed source cannot be
+stripped and rehashed to fit the bare survey contract. No UI, default mode,
+signed bank rule or saved World is changed.

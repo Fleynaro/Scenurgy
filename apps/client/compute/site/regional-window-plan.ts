@@ -11,6 +11,7 @@ import {
   type SiteRegionalContinuationPolicies,
 } from "@scenurgy/settlement-pack/specialists";
 import { record, regionalWindowProfile as edition } from "./wire";
+import { readRegionalReconnaissance, reconnaissanceEdgeCharge } from "./regional-reconnaissance";
 
 const addressLimit = 2 ** 27;
 // Include both SHA strings, authored symbol IDs and dimensions, and two
@@ -119,15 +120,24 @@ function incidentEdges(windows: readonly RegionalWindow[], cap: number) {
 }
 
 /** Validate both host and Worker local resource admission before touching terrain. */
-export function captureRegionalWindows(windows: readonly unknown[], budget: unknown) {
+export function captureRegionalWindows(
+  windows: readonly unknown[],
+  budget: unknown,
+  probe?: unknown,
+) {
+  const reconnaissance = probe === undefined ? undefined : readRegionalReconnaissance(probe);
+  if (probe !== undefined && !reconnaissance) return windowRefusal("Scope");
   const wanted = boundWindows(windows, budget);
   if (wanted.kind !== "Window") return wanted;
   const incident = incidentEdges(wanted.captured, wanted.budget.edges);
   if (incident.kind !== "Incident") return incident;
   // Reserve each possible field sample and typed wire row before opening
   // the signed source. A SplitScope or out-of-charter edge uses less.
-  const reservedSamples = 2 * incident.edges.length;
-  const reservedBytes = wireHeaderBytes + wireEdgeBytes * incident.edges.length;
+  const perEdge = reconnaissance
+    ? reconnaissanceEdgeCharge(reconnaissance)
+    : { samples: 2, bytes: wireEdgeBytes };
+  const reservedSamples = perEdge.samples * incident.edges.length;
+  const reservedBytes = wireHeaderBytes + perEdge.bytes * incident.edges.length;
   if (reservedSamples > wanted.budget.samples || reservedBytes > wanted.budget.bytes)
     return windowRefusal("BudgetExceeded");
   return freezeData({
@@ -137,6 +147,7 @@ export function captureRegionalWindows(windows: readonly unknown[], budget: unkn
     incident,
     reservedSamples,
     reservedBytes,
+    ...(reconnaissance && { reconnaissance }),
   });
 }
 

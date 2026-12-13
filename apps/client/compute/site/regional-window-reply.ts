@@ -1,5 +1,5 @@
 import { canonicalJson, decodeBoundedJson, freezeData } from "@scenurgy/contracts";
-import type { CapturedRegionalWindows, RegionalWindowResult } from "./regional-window-plan";
+import type { CapturedRegionalWindows } from "./regional-window-plan";
 import { record, regionalPageInputLimits, regionalPageOutputBytes } from "./wire";
 
 /** Original plan body plus a bounded hexadecimal hash, counters and refusal envelope. */
@@ -32,13 +32,13 @@ export function receiveRegionalWindow(
 /** This exact small comparison is a verifier, not a second job, memo or
  * grant: a Worker cannot invent an edge, station, hard policy or its counters.
  * Return the independently checked transferred data, not a host substitute. */
-export function verifyRegionalWindowReply(
+export function verifyRegionalWindowReply<T>(
   value: unknown,
-  proved: RegionalWindowResult,
+  proved: T,
   window: CapturedRegionalWindows,
-): RegionalWindowResult {
+): T {
   const limits = { ...regionalPageInputLimits, maxBytes: regionalWindowEnvelopeBytes(window) };
   if (canonicalJson(value, limits) !== canonicalJson(proved, limits))
     throw Error("Changed portable regional window observation");
-  return freezeData(value as RegionalWindowResult);
+  return freezeData(value as T);
 }
