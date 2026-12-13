@@ -96,6 +96,26 @@ The old seam corners stood 0.659 m and 1.034 m below the channel; both now
 clear it by 70 mm. The highest draw + contact packet in these checks stayed
 at 393,440 bytes. These are local measurements, not mobile results.
 
+[Independent road and river envelopes](river-escrow.test.ts) repeat the
+193-point section on two further cold windows. The road and stream both
+leave the same survey edge. Over 1,296 sampled stations per case the
+independent wet-neighbour check found 61 and 47 elevations to correct.
+
+| Seed | Axis | Pitch | Flush dry area, 1.16 → 1.17 | Road pages | Road / open-water probes | Peak bytes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 496861 | −X | 4.25 m | 19.183 → 0 m² | 8 | 123 / 51 | 411,350 |
+| 499609 | −Z | 5.25 m | 6.271 → 0 m² | 5 | 85 / 49 | 577,506 |
+
+Area counts only projected `bank` faces exactly at the channel elevation,
+not the whole shore. The tested dry corners now stand 70 mm above it.
+Both mesh tiers keep the water buffers and every road page byte-identical;
+the peak draw + contact input also stays unchanged. Native contact is
+checked on the shared solid, not inferred from optical water. Overlapping
+controls (496887, 498903) retain both full windows, including the known
+low corner. A separately commissioned street also retains its prior grade.
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/river-escrow.test.ts --minWorkers=1 --maxWorkers=1`
+for the local readings. No GPU or mobile memory measurement is implied.
+
 [Clipped riverbank rocks](bank-mineral.test.ts) exercise both river axes,
 a protected cave, jagged wet and road collars, and two remote windows.
 [The receiver](bank-read.ts) checks directed shells, matching contact

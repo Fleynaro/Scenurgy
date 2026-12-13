@@ -79,10 +79,13 @@ export async function bendWindow(
   const near: Page[] = [],
     far: Page[] = [];
   const archive = createHash("sha256"),
-    sheet = createHash("sha256");
+    sheet = createHash("sha256"),
+    streets = createHash("sha256");
   let done = false,
     peak = 0,
     area = 0,
+    streetPages = 0,
+    roadProbes = 0,
     wetProbes = 0,
     maxError = 0;
   try {
@@ -120,8 +123,17 @@ export async function bendWindow(
       for (const land of [fine, low]) expect(matchingFaces(land, body)).toBe(land.facets.length);
       expect(fine.ground).toBe(low.ground);
       expect(fine.fixed).toBe(low.fixed);
+      // Hash the ENTIRE road-bearing page, including non-road surfaces,
+      // station cover, ownership and neighbouring normal contributions.
+      const paved = mesh.batches.some((b) => b.parts.some((p) => p.part === "path"));
+      if (paved) {
+        streetPages++;
+        streets.update(page.join(":"));
+      }
       for (const source of [mesh, coarse]) {
-        archive.update(fingerprint(source));
+        const stamp = fingerprint(source);
+        archive.update(stamp);
+        if (paved) streets.update(stamp);
         sheet.update(
           fingerprint({ ...source, batches: source.batches.filter((b) => b.material === "water") }),
         );
@@ -187,6 +199,7 @@ export async function bendWindow(
         expect(contacts.admit(centre, leases), contacts.rejection).toBe(true);
         const ready = contacts.ready;
         assert(ready);
+        roadProbes = ready.roads;
         wetProbes = ready.water;
         expect(wetProbes).toBeGreaterThan(8);
         const { ground, shift } = ready,
@@ -240,6 +253,9 @@ export async function bendWindow(
       peak,
       intervals,
       wetProbes,
+      streetPages,
+      roadProbes,
+      streets: streets.digest("hex"),
       maxError,
     };
   } finally {

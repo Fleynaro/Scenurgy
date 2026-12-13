@@ -709,6 +709,14 @@ The 1.16 seal includes `bendCollar: "diagonal/v1"` and requires
 with a road outlet or a signed street or plot reservation keeps its prior
 grading. This is not a Standard change or an upgrade of saved Worlds.
 
+### Independent bank and road envelopes
+
+[`screenedBankSitePack`](habitat.ts) offers habitat 1.17 as an opt-in
+alternative to 1.16. Its `bendCollar: "screened/v2"` requires both
+`headwaters/v2` drainage and `upland/v2` shoulders. A disjoint road need
+not disable a [dry corner repair](../../site/README.md#freeboard-beside-a-separate-road).
+No change to Standard, imported recipes, or earlier catalog locks.
+
 ### Requiring a route across the declared river
 
 A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.

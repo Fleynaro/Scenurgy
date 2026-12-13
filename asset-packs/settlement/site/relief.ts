@@ -33,7 +33,7 @@ export interface SiteGroundProvider {
   readonly bladeSeat?: "facet/v1";
   /** Include the diagonal wet neighbours at bends of a free exterior
    * stream. No change to the original survey's hydrograph or reservations. */
-  readonly bendCollar?: "diagonal/v1";
+  readonly bendCollar?: "diagonal/v1" | "screened/v2";
   /** Optional measured dry mineral support beside clipped water. */
   readonly bankSeat?: "clipped/v1";
   /** Resolve jittered stations on the actual half-quad diagonals of signed

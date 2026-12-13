@@ -330,3 +330,11 @@ export const bendSitePack: SiteProviderPack = {
   version: "1.16.0",
   landscape: { ...shoreProfile, version: "1.16.0", bendCollar: "diagonal/v1" },
 };
+
+/** A disjoint public outlet no longer strands a distant stream at a
+ * submerged dry corner. No extra permission on road or parcel pages. */
+export const screenedBankSitePack: SiteProviderPack = {
+  ...bendSitePack,
+  version: "1.17.0",
+  landscape: { ...shoreProfile, version: "1.17.0", bendCollar: "screened/v2" },
+};

@@ -14,6 +14,8 @@ import { verifySite } from "./verify";
 export const siteFrontierVersion = "site:frontier/v1";
 /** Local station blocks, not a new scale for the signed global surface grid. */
 export const frontierSide = 8;
+/** Shared read-only station halo used by normal, bank and road-bed stencils. */
+export const frontierHalo = 2;
 /** Bounded owner count for the separately installed dense-page reader only. */
 export const densePageOwnerLimit = 2;
 
@@ -126,6 +128,50 @@ function diagonalBank(
   for (let d = depth - 1; d <= depth + 1; d += 2) {
     const [lo, hi] = frontierLane(port, d, seed);
     if (lo <= cross + 1 && hi >= cross - 1) return true;
+  }
+  return false;
+}
+
+/** Maximum admitted normal rise of natural ground away from the
+ * centre of a public lane, in vertical metres per horizontal metre. */
+const roadGrade = 0.87;
+
+/** @param p - Signed outlet. @param axis - One of its world station axes.
+ * @returns Closed interval containing every possible occupied station
+ * on that axis, including the connecting elbows. Along the flow the
+ * outlet starts one station outside the survey; across it the linear
+ * guide, integer rounding and its joins all stay within ±swing. */
+function reach(p: FrontierPort, axis: 0 | 1): Cell {
+  const d = p.out[axis],
+    at = p.at[axis];
+  if (d === 0) return [at - p.swing, at + p.swing];
+  return d > 0 ? [at + 1, Infinity] : [-Infinity, at - 1];
+}
+
+/** @param stream - Elevated signed mouth. @param road - Dry public outlet.
+ * @param bank - Proposed freeboard elevation, in metres above datum.
+ * @param pitch - Station spacing, in metres.
+ * @returns True only if the entire first ring of the stream is disjoint
+ * from every possible page serving this road, including its read halo.
+ *
+ * Compare the full rays ONCE at compilation, not the few stations that
+ * happen to be resident. Integer page bounds work in both signed
+ * directions and need no limit on traversal depth. Expanding the wet
+ * rectangle by one admits both axial and diagonal bank candidates. */
+function separateBank(stream: FrontierPort, road: FrontierPort, bank: number, pitch: number) {
+  if (stream.out[0] === road.out[0] && stream.out[1] === road.out[1]) {
+    // The road's existing grade ceiling applies even beyond its page.
+    // Use the tightest possible gap, subtracting the bank's one station.
+    const cross = road.out[0] === 0 ? 0 : 1;
+    const gap = Math.abs(stream.at[cross] - road.at[cross]) - stream.swing - road.swing - 1;
+    if (gap <= 0 || bank > road.y + gap * pitch * roadGrade) return false;
+  }
+  for (const i of [0, 1] as const) {
+    const [a, b] = reach(stream, i),
+      [lo, hi] = reach(road, i);
+    const first = Math.floor(lo / frontierSide) * frontierSide - frontierHalo;
+    const last = (Math.floor(hi / frontierSide) + 1) * frontierSide - 1 + frontierHalo;
+    if (b + 1 < first || a - 1 > last) return true;
   }
   return false;
 }
@@ -257,21 +303,36 @@ export function planSiteFrontier(
     }
   }
   const sides = directions.map((d) => ports.filter((p) => p.out[0] === d[0] && p.out[1] === d[1]));
-  // Apply only to unreserved exterior water. Signed streets, pads and
-  // secondary channels own their own grading proofs. Do not reinterpret
-  // a naked boundary during their planning or their later revalidation.
-  const bends =
-    stock?.landscape?.bendCollar === "diagonal/v1" &&
+  // Old diagonal freeboard applied to whole road-free surveys only.
+  // Preserve that contract. A screened edition may also qualify single
+  // mouths if every dry outlet proves disjoint. Commissioned districts
+  // and secondary channels still need their own reservation evidence.
+  const collar = stock?.landscape?.bendCollar;
+  const unreserved =
     request.frontages === undefined &&
     plan.districts === undefined &&
     plan.feeders === undefined &&
     plan.avenue === undefined &&
     plan.blockStreets === undefined &&
-    plan.tributary === undefined &&
-    ports.every((p) => p.kind === "river");
+    plan.tributary === undefined;
   const dryRise = roadRise(cellSize, false, false);
   const upland = stock?.landscape?.shoulder ? curvature(request) : 0;
   const outletsForBanks = upland ? ports.filter((p) => p.kind === "river" && p.y > 0) : [];
+  const shoulders =
+    unreserved && (collar === "diagonal/v1" || collar === "screened/v2") && outletsForBanks.length
+      ? new Set<FrontierPort>()
+      : undefined;
+  if (shoulders) {
+    const roads = ports.filter((p) => p.kind === "road");
+    for (const stream of outletsForBanks) {
+      const h = Math.min(request.relief, stream.y + freeboard(cellSize));
+      if (
+        !roads.length ||
+        (collar === "screened/v2" && roads.every((p) => separateBank(stream, p, h, cellSize)))
+      )
+        shoulders.add(stream);
+    }
+  }
   return {
     kind: "Planned",
     plan,
@@ -320,7 +381,10 @@ export function planSiteFrontier(
           // must not empty onto a lower patch of a newly generated bank.
           if (
             p.y > 0 &&
-            (distance <= 1 || (bends && diagonalBank(p, depth, cross, seed, distance)))
+            (distance <= 1 ||
+              (distance === 2 &&
+                shoulders?.has(p) &&
+                diagonalBank(p, depth, cross, seed, distance)))
           )
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           if (upland && p.y > 0)
@@ -332,7 +396,7 @@ export function planSiteFrontier(
           if (distance <= 1) apron = true;
           // Continue the retained cut/fill on both sides of a road arm.
           // Never authorize a replacement bearing or an invented crossing.
-          const rise = distance * cellSize * 0.87;
+          const rise = distance * cellSize * roadGrade;
           roadLow = Math.max(roadLow, p.y - rise);
           roadHigh = Math.min(roadHigh, p.y + rise);
         }
@@ -351,7 +415,11 @@ export function planSiteFrontier(
           shore = Math.min(shore, distance);
           // A lane at the transverse edge may own one dry neighbour in
           // this quadrant. Keep both original join rows exactly as signed.
-          if (bends && d >= 3 && (distance <= 1 || diagonalBank(p, d, c, seed, distance)))
+          if (
+            shoulders?.has(p) &&
+            d >= 3 &&
+            (distance <= 1 || diagonalBank(p, d, c, seed, distance))
+          )
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           uplift = Math.max(
             uplift,

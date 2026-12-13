@@ -563,7 +563,8 @@ export async function installSiteProviders(
         (p.landscape.bladeSeat !== undefined &&
           (!Object.is(p.landscape.bladeSeat, "facet/v1") || !p.landscape.rockBurial)) ||
         (p.landscape.bendCollar !== undefined &&
-          (!Object.is(p.landscape.bendCollar, "diagonal/v1") ||
+          ((!Object.is(p.landscape.bendCollar, "diagonal/v1") &&
+            !Object.is(p.landscape.bendCollar, "screened/v2")) ||
             p.landscape.shoulder !== "upland/v2" ||
             p.landscape.drainage !== "headwaters/v2")) ||
         (p.landscape.bankSeat !== undefined &&

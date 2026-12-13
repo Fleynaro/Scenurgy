@@ -392,6 +392,28 @@ to its diagonal wet neighbour. The dashed profile shows the previous shelf.
 The reported area covers all dry `bank` triangles whose three submitted
 heights equal the water level, projected onto XZ over 25 pages per window.
 
+### Freeboard beside a separate road
+
+A survey can also have a dry outlet in an unrelated valley. The optional
+[`screenedBankSitePack`](../specialists/site/habitat.ts) 1.17 checks each
+elevated mouth once against every such road before allowing the [same
+diagonal correction](frontier.ts). The decision does not depend on camera
+distance, current residency, or which bank was generated first.
+
+Each outlet describes a half-infinite interval along its outward axis and
+a finite interval across it (station ± maximum swing, including elbows).
+Expand the stream by one station for the dry ring. Round the road out to
+whole signed page boundaries, then include the builder's two-station read
+halo. The intervals must be strictly separate on at least one world axis.
+For parallel outlets on the same face, the proposed bank must also fit the
+road's grade ceiling even at the closest possible approach.
+
+Touching envelopes or an excessive rise leave that mouth on the previous
+profile. A frontage request, district, side-street plan or tributary still
+disqualifies the entire survey. Nothing here admits a crossing, moves a
+road or changes the retained terrain. Version 1.16 still uses its stricter
+whole-survey rule. See the [mixed checks](../../../tests/integration/settlement/river-escrow.test.ts).
+
 ## Distinct pedestrian crossings on a shared river
 
 A [resolved survey](model.ts) may supply 1–16 additional `crossings`, each

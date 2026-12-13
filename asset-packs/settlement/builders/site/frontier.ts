@@ -7,7 +7,7 @@ import { hasFootways } from "./street-section";
 import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
-import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { frontierHalo, frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import { runnelAt } from "./runnel";
 import { contourField } from "./contour";
 import { cover, elevation, road } from "./landscape";
@@ -15,8 +15,9 @@ import { roadBed } from "./roadbed";
 import { SiteMesh, Stock, type SiteGeometry } from "./stream";
 import { metres, sample, terrainQuad, type GroundSample } from "./terrain-surface";
 
-/** Read-only station halo used by normal, shore and road-bed stencils. */
-export const frontierHalo = 2;
+// Preserve the builder entry point. Planning must protect the same
+// read envelope as the actual signed page constructor.
+export { frontierHalo } from "../../site/frontier";
 
 export interface FrontierBlock {
   /** Signed survey-block address, deliberately not an index into the retained array. */
