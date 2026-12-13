@@ -38,8 +38,13 @@ export function decodeImperialRecipe(record: PreparedAsset): ImperialRecipe {
 
 /** Worker-local shipyard. The prepared ship is independent of the resident level of detail. */
 export class ImperialBuilder implements Provider<ImperialParameters, ImperialRecipe, BuiltAsset> {
-  /** @param packageDigest - Registry-verified digest of the installed pack. */
-  public constructor(private readonly packageDigest: string) {}
+  /** @param packageDigest - Registry-verified digest of the installed pack.
+   * @param writer - Projection fixed by that installation, never by saved inputs. */
+  public constructor(
+    private readonly packageDigest: string,
+    // Only the isolated Models link supplies an alternate projection.
+    private readonly writer: typeof ImperialMesh = ImperialMesh,
+  ) {}
   /** @param input - Assigned fleet member. @param control - Cancellation and budget fence.
    * @returns A sealed exterior with stable part addresses, contacts, slots and one dock datum.
    */
@@ -53,7 +58,7 @@ export class ImperialBuilder implements Provider<ImperialParameters, ImperialRec
   public build(input: BuildRequest<ImperialRecipe>, control: ProviderControl) {
     return buildAssemblies<ImperialParameters, ImperialMesh, Part>(
       edition,
-      ImperialMesh,
+      this.writer,
       [
         ["hull", hull],
         ["transom", transom],

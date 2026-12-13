@@ -147,10 +147,18 @@ export function extents(surfaces: readonly Draw[], axis: 0 | 1 | 2): [number, nu
   return [low, high];
 }
 
+/** Minimum optical evidence for an indexed ray. A native Models draw
+ * need not invent a worker batch ID, slot or coordinate mapping to share
+ * the same independent intersection test as a durable construction. */
+type RayDraw = Pick<Draw, "part" | "appearance"> & {
+  readonly mesh: Pick<GeometryBatch, "positions" | "indices">;
+  readonly range: Pick<SurfaceRange, "firstIndex" | "indexCount">;
+};
+
 /** @param surfaces - Selected triangle ranges. @param visit - Receives positions, coordinate offsets and the owning draw. */
 function visitTriangles(
-  surfaces: readonly Draw[],
-  visit: (p: Float32Array, a: number, b: number, c: number, draw: Draw) => void,
+  surfaces: readonly RayDraw[],
+  visit: (p: Float32Array, a: number, b: number, c: number, draw: RayDraw) => void,
 ) {
   for (const draw of surfaces) {
     const { mesh, range } = draw;
@@ -211,7 +219,7 @@ export function dorsalHit(surfaces: readonly Draw[], x: number, z: number) {
  * @returns Nearest intersection along the chosen ray, including occupied interiors.
  */
 export function axisHit(
-  surfaces: readonly Draw[],
+  surfaces: readonly RayDraw[],
   x: number,
   z: number,
   axis: 0 | 1 | 2,

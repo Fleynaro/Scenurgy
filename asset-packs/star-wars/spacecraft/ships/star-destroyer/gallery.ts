@@ -6,7 +6,7 @@ import { defaults, imperialDesign, ranges } from "./parameters";
 /** Match the pack's fleet seed and keep plating fixed when comparing doors or lighting. */
 const standard = { ...defaults, seed: 1729, lod: "near" } as const;
 
-/** The gallery owns editable examples. Every preview goes through the installed cruiser operation. */
+/** The inspection edition shares the cruiser controls and budget but has its own digest. */
 export default {
   id: "star-destroyer",
   name: "Imperial Star Destroyer",
@@ -82,16 +82,19 @@ export default {
    * @returns Validated, transferable meshes in local metres, with their original surface bindings.
    */
   async build(values) {
-    const [{ starWarsManifest, linkImperial }, { finishes }] = await Promise.all([
+    const [{ starWarsManifest }, { finishes }, { linkInspection }] = await Promise.all([
       import("../../../index"),
       import("./materials"),
+      import("./refit"),
     ]);
     const { seed, lod, ...params } = values;
     // One ship length on either side of the origin encloses the full silhouette at every scale.
     const extent = Number(params.length);
     return buildGalleryProvider(
-      starWarsManifest,
-      linkImperial,
+      // Same control and slot vocabulary, distinct installation digest:
+      // a historical world must never silently acquire the new geometry.
+      { ...starWarsManifest, version: starWarsManifest.version + "-imperial.2" },
+      linkInspection,
       { ...params, design: imperialDesign },
       levels.findIndex((level) => level.value === lod),
       Number(seed),

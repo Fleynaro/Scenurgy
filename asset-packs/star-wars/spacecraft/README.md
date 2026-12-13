@@ -33,7 +33,7 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Death Star](stations/death-star/README.md)                        | Death Star                    | orbit |    38,660 / 10,508 / 3,360 |       2,100,024 |      21 |
 | [Republic Gunship LAAT/i](ships/laat/README.md)                    | Republic transport            | orbit |    35,224 / 16,344 / 5,258 |       2,001,840 |      75 |
 | [Munificent-class star frigate](ships/munificent/README.md)        | Munificent-class star frigate | orbit |    34,380 / 13,598 / 5,284 |       1,870,344 |      83 |
-| [Imperial Star Destroyer](ships/star-destroyer/README.md)          | Imperial fleet                | orbit |    45,074 / 15,228 / 4,198 |       2,458,812 |      42 |
+| [Imperial Star Destroyer](ships/star-destroyer/README.md)          | Imperial fleet                | orbit |    45,248 / 15,654 / 4,558 |       2,460,096 |      42 |
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |      9,886 / 5,256 / 1,824 |         557,988 |      11 |
 | [Vulture Droid · Droid Starfighter](ships/vulture-droid/README.md) | Invisible Hand                | deck  |      7,108 / 2,968 / 1,032 |         396,312 |      10 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Theed · Royal hangar          | deck  |     28,624 / 9,992 / 2,480 |         584,256 |       6 |

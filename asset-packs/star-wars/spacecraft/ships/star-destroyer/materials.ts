@@ -94,7 +94,7 @@ const palette = {
   steel: { rgb: 0x4d5968, roughness: 0.56, metallic: 0.34 },
   dark: { rgb: 0x293341, roughness: 0.69, metallic: 0.26 },
   void: { rgb: 0x0e151e, roughness: 0.82, metallic: 0.09 },
-  window: { rgb: 0xe1f0ff, roughness: 0.32, emission: 1.36 },
+  window: { rgb: 0xffd49a, roughness: 0.32, emission: 2.06 },
   red: { rgb: 0xff6845, roughness: 0.31, emission: 1.32 },
   ion: { rgb: 0x5eb9ff, roughness: 0.3, emission: 1.11 },
   core: { rgb: 0xe2faff, roughness: 0.28, emission: 2.55 },
@@ -104,14 +104,15 @@ export type Paint = keyof typeof palette;
 const coats = Object.keys(palette) as Paint[];
 const pigment = (role: Paint) => starKey("imperial-" + role);
 /** The same physical pitch of panel wear spans the armour on all hull faces.
- * A third of the default frequency gives roughly 42 m maintenance courses.
+ * A 0.58 frequency gives roughly 25 m maintenance courses. Only the
+ * discrete running lenses get a warm colour, not the adjacent metal.
  */
 export const finishes: Readonly<Record<string, GalleryFinish>> = Object.fromEntries(
   coats.map((key) => [
     pigment(key),
     {
       ...palette[key],
-      ...("emission" in palette[key] ? {} : { weathering: 0.72, weatheringScale: 0.34 }),
+      ...("emission" in palette[key] ? {} : { weathering: 0.74, weatheringScale: 0.58 }),
     },
   ]),
 );

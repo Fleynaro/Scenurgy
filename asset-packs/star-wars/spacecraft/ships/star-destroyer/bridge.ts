@@ -58,6 +58,10 @@ function pylon(m: ImperialMesh, seed: number, lower: Section, upper: Section): v
     m.face(bevel ? "pearl" : "ash", out, ...wall);
     m.face("plate", [0, 1, 0], d, c, apex);
     if (bevel || m.level === 2) continue;
+    if (m.refit) {
+      m.refit.pylonCladding(m, wall, out, i);
+      continue;
+    }
     // Pair of full-height rails flanks a darker inset. The longer aft
     // service spine fits more crosspieces at the same 12 m interval.
     const recess = plate(m, "steel", out, inset(wall, 0.15, 0.06, 0.85, 0.94), 0.35);
@@ -126,18 +130,20 @@ function sensor(m: ImperialMesh, side: number): void {
     const theta = (2 * Math.PI * i) / segments;
     return [x + r * Math.cos(theta), h, axis + r * Math.sin(theta)];
   };
-  for (let i = 0; i < segments; i++) {
-    // Seat below the pitched wing at 291 m, narrow into a 22 m stem,
-    // then meet the lower hemisphere at 315 m. The skirt remains visible
-    // between the changing wing slope and the horizontal stem collar.
-    const a = ring(i, 16, 291),
-      b = ring(i + 1, 16, 291);
-    const out: Vec3 = [a[0] - x, 0, a[2] - axis];
-    const c = ring(i + 1, 11, 302),
-      d = ring(i, 11, 302);
-    m.face("ash", out, a, b, c, d);
-    m.face(i % 3 === 0 ? "slate" : "plate", out, d, c, ring(i + 1, 11, 315), ring(i, 11, 315));
-  }
+  if (m.refit && m.level !== 2) m.refit.domeCage(m, ring, segments);
+  else
+    for (let i = 0; i < segments; i++) {
+      // Seat below the pitched wing at 291 m, narrow into a 22 m stem,
+      // then meet the lower hemisphere at 315 m. The skirt remains visible
+      // between the changing wing slope and the horizontal stem collar.
+      const a = ring(i, 16, 291),
+        b = ring(i + 1, 16, 291);
+      const out: Vec3 = [a[0] - x, 0, a[2] - axis];
+      const c = ring(i + 1, 11, 302),
+        d = ring(i, 11, 302);
+      m.face("ash", out, a, b, c, d);
+      m.face(i % 3 === 0 ? "slate" : "plate", out, d, c, ring(i + 1, 11, 315), ring(i, 11, 315));
+    }
 
   /** @param v - Unit direction. @returns The corresponding sphere point in metres. */
   const point = (v: Vec3): Vec3 => [x + radius * v[0], y + radius * v[1], axis + radius * v[2]];
@@ -274,12 +280,23 @@ function bar(m: ImperialMesh, seed: number): void {
           const out: Vec3 =
             k === 0 || k === 5 ? [0, -1, 0] : k === 3 || k === 8 ? [0, 1, 0] : front;
           m.face(
-            galleryWall ? "slate" : k === 1 || k === 7 ? "pearl" : k === 0 ? "ash" : "plate",
+            galleryWall
+              ? m.refit
+                ? "dark"
+                : "slate"
+              : k === 1 || k === 7
+                ? "pearl"
+                : k === 0
+                  ? "ash"
+                  : "plate",
             out,
             ...skin,
           );
-          if (galleryWall) gallery(m, seed, address, front, skin);
-          if ((k === 8 || k === 0) && m.level !== 2) {
+          if (galleryWall) {
+            if (m.refit) m.refit.serviceBands(m, seed, address, front, skin, true);
+            else gallery(m, seed, address, front, skin);
+          }
+          if ((k === 8 || k === 0) && m.level !== 2 && !m.refit) {
             // Four interleaved cover plates along each large rib interval.
             // Reserve the centre of the roof for the aerial and dome feet.
             for (let j = 0; j < 4; j++) {
@@ -300,7 +317,20 @@ function bar(m: ImperialMesh, seed: number): void {
             const u: Vec3 = [tipX, stop[2] - 8, axis];
             if (k < 3) m.face("ash", normal, b, c, t);
             else if (k > 5) m.face("ash", normal, b, c, u);
-            else m.face("plate", normal, b, c, u, t);
+            else {
+              m.face("plate", normal, b, c, u, t);
+              // The two end cheeks each carry three ventilation slits.
+              if (m.refit && m.level !== 2 && end === 1)
+                for (const z of [-12, -5, 2]) {
+                  const slot: Skin = [
+                    [tipX, 270, axis + z],
+                    [tipX, 270, axis + z + 2.3],
+                    [tipX, 281, axis + z + 2.3],
+                    [tipX, 281, axis + z],
+                  ];
+                  plate(m, "dark", normal, slot, 0.18);
+                }
+            }
           }
         }
       }
@@ -321,7 +351,9 @@ function fittings(m: ImperialMesh): void {
   m.block("dark", [0, 284, -447.2], [30, 4.5, 1.5]);
   m.block("pearl", [0, 287, -447.5], [32, 1.5, 3]);
   m.use("bridgeWindows");
-  const panes = m.level === 2 ? 5 : 11;
+  // More, smaller panes read as a distant command deck, not a glowing sign.
+  const panes = m.level === 2 ? 5 : m.refit ? 19 : 11;
+  const paneRadius = m.refit ? 0.58 : 1.3;
   const stride = 28 / panes;
   for (let i = 0; i < panes; i++) {
     // A fifth of each pitch is reserved for unlit mullions. The 28 m
@@ -331,10 +363,10 @@ function fittings(m: ImperialMesh): void {
     m.face(
       "window",
       [0, 0, 1],
-      [a, 282.7, -446.3],
-      [b, 282.7, -446.3],
-      [b, 285.3, -446.3],
-      [a, 285.3, -446.3],
+      [a, 284 - paneRadius, -446.3],
+      [b, 284 - paneRadius, -446.3],
+      [b, 284 + paneRadius, -446.3],
+      [a, 284 + paneRadius, -446.3],
     );
   }
   m.use("bridgeAerial");
@@ -376,6 +408,7 @@ export function bridge(m: ImperialMesh, seed: number): void {
   pylon(m, seed ^ 512, [198, 33, -566, -454, 10], [253, 26, -555, -465, 8]);
   bar(m, seed);
   fittings(m);
+  m.refit?.commandFittings(m);
   sensor(m, -1);
   sensor(m, 1);
 }

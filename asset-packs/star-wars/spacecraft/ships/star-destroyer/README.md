@@ -2,19 +2,39 @@
 
 ![Imperial Star Destroyer · Imperial fleet · Babylon HD, orbit](hd.jpg)
 
-The top of the forward wedge is shallow. Inspect the fine panel breaks there before zooming into the stepped bridge and the darker recessed belt.
+Open **Model library → Star Wars → Imperial Star Destroyer** at `/models.html?model=star-wars%2Fstar-destroyer`. The **Imperial fleet**, **Sealed hangar** and **Silent running** presets share a seed. Use **Bottom** to inspect shutter travel and **Back** to see the three luminous and four dark drive outlets.
 
-![Imperial Star Destroyer · Imperial fleet · Babylon HD, detail](hd-detail.jpg)
+The [Models refit](refit.ts) keeps the original ship card, controls, part addresses and `star-wars:imperialCruiser` provider ID. Its [gallery link](gallery.ts) hashes a distinct inspection manifest. Worlds still resolve their signed version of the [builder](builder.ts), including the original v1 drawing. The refit does not change existing saves or introduce a second selectable ship.
 
-The upper bridge has narrow luminous windows in recessed bays. Compare the lit outer rim with the shadow on the plated superstructure below.
+![Imperial Star Destroyer · Imperial fleet · Babylon HD, bridge detail](hd-detail.jpg)
 
-[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+## Reference pass
 
-The [builder](builder.ts) fabricates a repeatable Imperial fleet member. The three supplied views establish the shallow diamond at the stern, the stepped island under a T-shaped bridge and an illuminated recess behind the keel. Dimensions other than the nominal 1,600 m length are estimates from those views. No film still, painted window map or imported ship mesh ships with the builder.
+The four additional views show a shallow wedge, a dark recessed belt and stepped shoulders beneath a short T-shaped bridge. The proportions are estimates, not surveyed dimensions. No reference image or imported ship mesh is embedded in the model.
 
-![Imperial fleet hull seen from the forward quarter](star-destroyer.jpg)
+![Three stepped shoulders and the dorsal service strip](refit-fleet.jpg)
 
-Open **Model library → Star Wars → Imperial Star Destroyer** at `/models.html?model=star-wars%2Fstar-destroyer`. The [gallery](gallery.ts) uses the same `star-wars:imperialCruiser` operation as the worker. **Imperial fleet**, **Sealed hangar** and **Silent running** share a seed. Change the camera to **Bottom** to see the shutters and **Back** to inspect the three luminous and four dark outlets.
+[Deck plans](refit-island.ts) widen in steps rather than scaling the bow outline. Each pitched roof meets its own recessed fascia. The pylon, split dome supports and aerial remain visible above it.
+
+![Forward bridge face, central windows and dome cages](refit-bridge.jpg)
+
+[Service bands](refit-bands.ts) stagger projecting cases, vent slots and groups of tiny viewport panes. The [finish table](materials.ts) gives the lenses a warm emission and the armour a finer procedural plate pitch. The surrounding metal has no painted highlights, glow or shadows. Switching off both lighting circuits leaves the geometry intact.
+
+![Recessed flank lights below the projecting armour](refit-trench.jpg)
+
+[Hull strakes](refit-hull.ts) follow the sloped armour and stop short of both openings. Three illuminated banks on each flank sit behind the outer lip. The central shutter closes only the large aperture.
+
+![Underside with the main hangar open, forward shuttle bay and aft bulb](refit-keel.jpg)
+
+![Sealed hangar preset with the shuttle recess still open](refit-sealed.jpg)
+
+The [capture list](refit-hd.json) specifies ten native Babylon HD views, including a fixed-camera comparison across all three levels and the silent variant. Run from the repository root with a fresh output directory:
+
+```sh
+SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs review-isd asset-packs/star-wars/spacecraft/ships/star-destroyer/refit-hd.json
+```
+
+The first two captures are stored here as `hd.jpg` and `hd-detail.jpg`. The fleet, bar, trench, keel and sealed views appear above with a `refit-` prefix (`bar.jpg` becomes `refit-bridge.jpg`). [Shared camera and cost review](../../README.md#native-gallery-review).
 
 ## Drawing and controls
 
@@ -41,21 +61,25 @@ The kinematic exterior uses 126 primitive contact proxies. Strip approximations 
 
 Each request builds just one level. Near retains fine service racks, panel lips and radial seams. Medium shortens the lists of station samples, simplifies gallery frames and merges close metal tones. Far keeps the mouths, shutters, lights, tower, seven drives and essential axial profiles with fewer radial sectors. The declared triangle ceilings are 50,000, 23,000 and 8,500. Each budget allows 78 bytes per independent triangle. Scale and contacts stay fixed.
 
-Measured at seed 1,729, 1,600 m, 85% panel density and fully open doors. Buffer bytes count positions, normals and indices once per provider batch.
+Measured for the Models refit at seed 1,729, 1,600 m, 85% panel density and fully open doors. Buffer bytes count positions, normals and indices once per provider batch.
 
 | Level  | Triangles | Vertices | Buffer bytes | Draws | Slot ranges | Parts |
 | ------ | --------: | -------: | -----------: | ----: | ----------: | ----: |
-| Near   |    45,074 |   91,182 |    2,458,812 |    42 |         252 |    62 |
-| Medium |    15,228 |   30,860 |      832,008 |    37 |         226 |    62 |
-| Far    |     4,198 |    8,624 |      232,164 |    25 |         129 |    62 |
+| Near   |    45,248 |   91,192 |    2,460,096 |    42 |         266 |    62 |
+| Medium |    15,654 |   31,716 |      855,108 |    37 |         238 |    62 |
+| Far    |     4,558 |    9,348 |      251,700 |    25 |         135 |    62 |
 
 The [finish table](materials.ts) reserves only coatings that the relevant kind of component may use. This brought the default construction record from 603 bindings to 286 and from 129,233 to 81,958 UTF-8 bytes in compact JSON. Each draw retains its original surface ranges.
 
-The local sweep exercised 101 combinations per level. It covered every integer door opening, both ends of the length and density ranges, varied seeds and independent lighting states. The highest observed counts were 46,984 / 15,600 / 4,232 triangles. All 303 builds passed SDK validation. These are sample maxima. Software rendering on a desktop does not establish mobile frame time.
+The local sweep exercised 101 combinations per level. It covered every integer door opening, both ends of the length and density ranges, varied seeds and independent lighting states. The highest observed counts were 46,852 / 15,812 / 4,566 triangles. All 303 builds passed SDK validation. These are sample maxima. Software rendering on a desktop does not establish mobile frame time.
+
+Run `npx vitest run tests/integration/assets/star-destroyer-refit.test.ts` for [Models checks](../../../../../tests/integration/assets/star-destroyer-refit.test.ts). Rays compare the new shoulder against the original drawing, resolve both rail lips and each lens bank and check the open keel. Two other tests vary lighting, dimensions, density and seeds, and measure real output against all three limits.
 
 Run `npm run test:builder -- --provider star-destroyer` for the [ship fixtures](../../../../../tests/integration/assets/star-destroyer.test.ts). The five cases check transverse sections, the port, door travel and contact clearance, bridge and drive hits, appearance-only changes, replay, budget refusal and cancellation. Run `npm run test:builder -- --case star-destroyer/hangar` for the isolated bay check.
 
-## Render review
+## Original drawing, retained for World replay
+
+The [original forward view](star-destroyer.jpg) and comparisons below predate the inspection refit. The default v1 worker emits 45,074 / 15,228 / 4,198 triangles. At near detail, the refit adds 174 triangles without increasing the 42 material batches.
 
 ![Recessed transom with three luminous main drives and four auxiliaries](stern.jpg)
 
@@ -63,7 +87,7 @@ The supplied stern view sets the spacing of the three bright discs, the relative
 
 - [Six workbench views](views.jpg) show front and back, port and starboard, then top and bottom. The [preset comparison](presets.jpg) shows powered and silent drives above matched crops of the open and sealed hangar.
 - [Near, medium and far](levels.jpg) use the same camera, from top to bottom. The central tower silhouette, long belt and foredeck angle survive. Fine panel relief and many scattered windows disappear at distance.
-- The space views use the actual Babylon gallery mesh and finishes in an off-gallery inspection scene with a static star field, no ground and a grazing key light. The comparison camera looks from (−790, 350, 1730) toward (53, 77, −5) with a vertical field of view of 0.397 radians. The background and lighting are presentation choices. The neutral inspection mode retains its own grid and studio lighting. The contextual Gallery shot above is a separate, live render.
+- The space views use the actual Babylon gallery mesh and finishes in an off-gallery inspection scene with a static star field, no ground and a grazing key light. The comparison camera looks from (−790, 350, 1730) toward (53, 77, −5) with a vertical field of view of 0.397 radians. The background and lighting are presentation choices. The neutral inspection mode retains its own grid and studio lighting. The contextual HD frames at the top show the new edition.
 
 Run `npm run build`, then `npx playwright test tests/browser/star-destroyer.spec.ts`. The [browser fixture](../../../../../tests/browser/star-destroyer.spec.ts) exports seven standard gallery angles and four comparison frames per environment. Both the development server and production build were checked locally in Chromium 133 with SwiftShader. These images serve as inspection evidence. They are not pixel comparison baselines.
 

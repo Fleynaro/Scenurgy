@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "star-destroyer.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "star-destroyer-detail.jpg",
+      "camera": [305, 384, -102, 0, 263, -510, 0.445],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "bar.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [30, 283, -137, 0, 277, -500, 0.555]
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "keel.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [1215, -365, 1485, 0, 26, 20, 0.488]
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "fleet.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [1635, 512, 1760, 0, 58, -90, 0.402]
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "trench.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [535, 15, 390, 250, 0, -10, 0.415]
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "fleet-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [1635, 512, 1760, 0, 58, -90, 0.402],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "fleet-far.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [1635, 512, 1760, 0, 58, -90, 0.402],
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 1,
+      "file": "sealed.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [555, -599, 431, 0, -39, 99, 0.742]
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 2,
+      "file": "silent.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-1370, 473, 1750, 0, 35, -163, 0.408]
+    }
+  ]
+}

@@ -157,9 +157,10 @@ function roof(
 export function terraces(m: ImperialMesh, seed: number): void {
   for (const [deckIndex, deck] of decks.entries()) {
     m.use(deck.owner);
+    const outline = m.refit?.deckEnds[deck.owner] ?? deck.outline;
     for (const side of [-1, 1]) {
-      for (const [i, a] of deck.outline.entries()) {
-        const b = deck.outline[i + 1];
+      for (const [i, a] of outline.entries()) {
+        const b = outline[i + 1];
         if (!b) break; // The mirrored half closes both ends on X=0.
         // A ninety-degree turn in the XZ plane points away from the ridge
         // on the front, the side and the aft bevel. Normalize for relief.
@@ -200,8 +201,9 @@ export function terraces(m: ImperialMesh, seed: number): void {
         // station edits without renumbering the other side or deck.
         const address = deckIndex * 64 + (side < 0 ? 32 : 0) + i;
         const wall: Skin = [...lo, hi[1], hi[0]];
-        m.face("slate", out, ...wall);
-        gallery(m, seed, address, out, wall);
+        m.face(m.refit ? "dark" : "slate", out, ...wall);
+        if (m.refit) m.refit.serviceBands(m, seed, address, out, wall, false);
+        else gallery(m, seed, address, out, wall);
         roof(m, seed, address, deck.ceiling, ...top);
       }
     }

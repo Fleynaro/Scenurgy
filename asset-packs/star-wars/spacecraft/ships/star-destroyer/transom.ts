@@ -44,7 +44,9 @@ export function transom(m: ImperialMesh, seed: number) {
       if (m.level === 2) continue;
       // Place the small fittings in bands outside the circular nacelle
       // envelopes. Z relief is limited by the short wingtip projection.
-      for (let i = 0; i < (m.level === 0 ? 50 : 17); i++) {
+      // Concentrate high-detail fabrication on the command bar and the
+      // trench. The inspection stern still keeps 28 boxes per quadrant.
+      for (let i = 0; i < (m.level === 0 ? (m.refit ? 28 : 50) : 17); i++) {
         const r = (k: number) => sample(seed, 4100000 + i * 12 + k + (sign < 0 ? 2000 : 0));
         const x = 265 + r(0) * 172;
         const y = (skin(x, stern) - 10) * r(1);

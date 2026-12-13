@@ -100,7 +100,9 @@ function quadrant(m: ImperialMesh, side: number, face: number, seed: number) {
         // Each of the 552 eligible near sites can spend at most 12 triangles
         // (four two-triangle covers and one four-triangle raised rim). Keeping
         // this bound local avoids cutting off the last side of a dense hull.
-        const count = m.level === 0 ? 3 + Math.floor(2 * r(4)) : 1;
+        // Transfer two small cover sites per tile into the continuous edge
+        // and ventral relief in the close inspection edition.
+        const count = m.level === 0 ? (m.refit ? 1 : 3) + Math.floor(2 * r(4)) : 1;
         const raised = Math.floor(r(40) * count);
         for (let n = 0; n < count; n++) {
           const q = 5 + n * 6;
@@ -127,6 +129,7 @@ function quadrant(m: ImperialMesh, side: number, face: number, seed: number) {
       }
     }
   }
+  m.refit?.strakes(m, side, face, seed);
   // The longitudinal ridge and the four pairs of hatch covers remain when
   // optional detail is disabled. The keel stops before the narrow tip.
   if (face > 0) {
@@ -185,6 +188,10 @@ function belt(m: ImperialMesh, side: number, seed: number) {
         point(b, y, 0),
       );
     }
+  }
+  if (m.refit) {
+    m.refit.railWorks(m, side, seed, point);
+    return;
   }
   // Segment count falls by roughly half per LOD. The large frames span
   // the whole recess while the little blocks nest between the two lips.
