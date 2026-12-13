@@ -39,6 +39,21 @@ a wet outlet, changed Worker colours, invalid replay data and a writer
 fence. Neither a live terrain edit nor a published remote chamber results.
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/excavation-review.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Detached neighbour crossing](excavation-seam.ts) extends this review
+from a second, unmodified signed page. The original dry collar stays
+intact: neither cut touches a page edge. At (−163841, 64073) facing east
+(4.5 m pitch) and (220653, −58274) facing north (4.25 m), the cold run
+reverses pack registration and page order. Two 16,128-byte transfers
+suffice per run. Independent visible and solid strips verify 1 m of
+width, 1.8 m of headroom and 1 m of reach on either side. Each native
+walk crosses the seam, descends under a rock ceiling and returns to
+the original neighbour without a reset (612 / 578 ticks per tier).
+The far check reuses the authoritative ground, not another live lease.
+Removing 16 neighbour triangles without moving vertices rejects either
+stream independently; missing contact also blocks Havok at tick 43 / 41.
+These are detached probes, not a multi-page excavation, a terrain write
+or a persistent remote portal. The same command above runs both cases.
+
 [Fitted rock checks](mineral-bed.test.ts) hold 1.12 and 1.13 against
 [independent rays and shear recovery](mineral-read.ts), paired native
 contacts and distant neighbouring supports. Run

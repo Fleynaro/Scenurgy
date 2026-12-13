@@ -1,3 +1,6 @@
+import { crossPage } from "./excavation-seam";
+import { fingerprint } from "./wet-rim";
+import { openFrontierReader } from "../../../apps/client/compute/site";
 import { assert, expect, it } from "vitest";
 import {
   author,
@@ -11,6 +14,7 @@ import {
 import { type Cell, siteRoot } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
+  frontierOrigin,
   frontierSide,
   planSiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -418,3 +422,76 @@ it("does not borrow a second occupant's own placement or accept a foreign catalo
     f.dispose();
   }
 }, 20000);
+
+it.each([
+  [528931, 4.5, [-163841, 64073], "east", [1, 0]],
+  [719783, 4.25, [220653, -58274], "north", [0, -1]],
+] as const)(
+  "crosses from an independently loaded neighbour into a detached reviewed gallery %i",
+  async (seed, pitch, cell, facing, axis) => {
+    const f = await terrain(seed, pitch);
+    const kit = await installSiteProviders([...packs].reverse());
+    const cold = f.cold(),
+      worker = transport(f.services.telemetry, kit);
+    const peer: Cell = [cell[0] + axis[0], cell[1] + axis[1]];
+    const neighbouring = async (journal: WorldJournal, k: typeof kit, pool: typeof worker.pool) => {
+      const { plan, request } = await restoreSite(journal, undefined, k);
+      const field = planSiteFrontier(request, plan, k.stock, k);
+      assert(field.kind === "Planned");
+      const open = await openFrontierReader(
+        pool,
+        request,
+        field,
+        f.services.telemetry,
+        f.services.trace,
+        k.metadata.lock,
+      );
+      const mesh = (await open(peer, signal)).geometry,
+        far = buildFrontierBlock(field, peer, "far").geometry;
+      assert(mesh && far && !mesh.owners.length && !far.owners.length);
+      expect(fingerprint(mesh)).toBe(fingerprint(far));
+      const [x, z] = frontierOrigin(plan, cell),
+        [a, b] = frontierOrigin(plan, peer);
+      return { cell: peer, mesh, offset: [a - x, b - z] as Cell };
+    };
+    try {
+      const { approval, command } = await f.review(cell, "adit", facing);
+      const first = await neighbouring(f.world, f.kit, f.services.pool);
+      const warm = await reviewSignedDryPad(f.world, f.kit, approval, command, f.services, signal);
+      assert(warm.kind === "Measured", warm.kind);
+      const reread = await reviewSignedDryPad(
+        cold,
+        kit,
+        approval,
+        command,
+        { ...f.services, pool: worker.pool },
+        signal,
+        warm.archive,
+      );
+      assert(reread.kind === "Measured", reread.kind);
+      const last = await neighbouring(cold, kit, worker.pool);
+      expect(warm.digest).toBe(reread.digest);
+      expect(fingerprint(first.mesh)).toBe(fingerprint(last.mesh));
+      expect(first.offset).toEqual(last.offset);
+      for (const t of [f.worker, worker]) {
+        expect(t.packets.filter((n) => n > 0)).toHaveLength(2);
+        expect(t.detached()).toBe(true);
+      }
+      const near = await crossPage(warm, "near", first),
+        far = await crossPage(reread, "far", last);
+      expect(near).toEqual(far);
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+        console.info(
+          "Cross-page cut",
+          seed,
+          JSON.stringify({ cell, peer, near, far, packets: worker.packets }),
+        );
+      expect(cold.captureRootCheckpoint()).toEqual(f.saved);
+      expect(f.world.captureRootCheckpoint()).toEqual(f.saved);
+    } finally {
+      worker.pool.dispose();
+      f.dispose();
+    }
+  },
+  30000,
+);
