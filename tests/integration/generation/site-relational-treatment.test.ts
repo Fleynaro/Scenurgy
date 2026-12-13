@@ -30,8 +30,10 @@ import {
   countedRelationalSourceSitePack,
   installSiteProviders,
   relationalSourceSitePack,
+  retainedSourceSiteCore,
   restoreSite,
   siteDraft,
+  siteFrame,
   siteLayoutCapability,
   type SiteInstallation,
   type SiteProviderPack,
@@ -56,9 +58,9 @@ const work = "worktop",
   distant = "a-reserve",
   reachable = "z-accessible";
 
-async function kits() {
-  const providers = [furniture, props, support];
-  const plain = await installSiteProviders(providers);
+const providers = [furniture, props, support];
+
+async function workStorage(plain: SiteInstallation) {
   const contact = plain.metadata.packPin(support.namespace);
   assert(contact);
   const top = entity("worktop", "site:Work");
@@ -96,7 +98,12 @@ async function kits() {
         },
       ]),
   };
-  const linked = await installGenerationPacks([program]).semantics("site:setting");
+  return installGenerationPacks([program]).semantics("site:setting");
+}
+
+async function kits() {
+  const plain = await installSiteProviders(providers);
+  const linked = await workStorage(plain);
   return {
     plain,
     installed: await installSiteProviders(providers, linked),
@@ -117,6 +124,7 @@ async function kits() {
  * @param conflict - Retain a contradictory authored finish and disallow extra storage.
  * @param count - Optional exact population containing both native storage positions.
  * @param storageLimit - Independent concrete provider cap intersected with the population interval.
+ * @param retainedFixtures - Extra idle, explicitly pinned owners for the appendix test.
  * @returns Result and true local verifier observations, before independent F11. */
 async function run(
   kit: SiteInstallation,
@@ -124,6 +132,7 @@ async function run(
   conflict = false,
   count?: readonly [number, number],
   storageLimit?: number,
+  retainedFixtures = false,
 ) {
   const root = {
     world: parseDurableId("relational-treatment:world", ""),
@@ -149,6 +158,13 @@ async function run(
       { id: seat, form: "bench", pin: [6, 6] },
       { id: distant, form: "furnish:LinenChest", pin: [12, 11] },
       { id: reachable, form: "props:Hamper", pin: [4, 5] },
+      ...(retainedFixtures
+        ? [
+            { id: "retained-stall", form: "stall" as const, pin: [9, 5] as const },
+            { id: "retained-lamp", form: "lamp" as const, pin: [9, 8] as const },
+            { id: "unused-seat", form: "bench" as const, pin: [9, 11] as const },
+          ]
+        : []),
       ...(count
         ? [
             {
@@ -235,7 +251,7 @@ async function run(
     { trace: (event) => trace.push(event) },
   );
   const result = await host.handle(world, canonicalJson(draft), signal);
-  return { result, world, before, root, probes, trace };
+  return { result, world, before, root, probes, trace, host, draft };
 }
 
 it("retains the exact explicit archive and refuses an unauthenticated legacy premise", async () => {
@@ -512,3 +528,176 @@ it("retains both endpoints of a ranged count and never spends the lower bound to
   expect(denied.world.read()).toBe(denied.before.view);
   expect(denied.world.batches(undefined, 1)).toEqual([]);
 }, 18_000);
+
+it("retains the exact grounded birth through one ordinary successor appendix from cold", async () => {
+  const baseKit = await installSiteProviders(providers, [], retainedSourceSiteCore);
+  const programs = await workStorage(baseKit);
+  const kit = await installSiteProviders(providers, programs, retainedSourceSiteCore);
+  expect(kit.pin.namespace).toBe("site");
+  expect(kit.pin.version).toMatch(/^1\.5\.0-/u);
+  expect(kit.metadata.packPin(relationalSourceSitePack.namespace)).toBeUndefined();
+  const first = await run(kit, false, false, undefined, undefined, true);
+  expect(first.result, canonicalJson(first.trace.slice(-8))).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1 },
+  });
+  expect(first.probes[0]?.outcome).toBe("RejectedAssignment");
+  const savedBirth = first.world.captureRootCheckpoint();
+  const exact = await installSiteProviders(
+    [...providers].reverse(),
+    programs,
+    retainedSourceSiteCore,
+  );
+  expect(exact.metadata.lock).toBe(kit.metadata.lock);
+  const open = WorldJournal.recover(first.root, structuredClone(savedBirth));
+  const birth = await restoreSite(open, undefined, exact);
+  const supportDecision = birth.decisions.find((d) => d.id === reachable);
+  const grounded = supportDecision?.supports[0];
+  assert(grounded);
+  expect(grounded).toMatchObject({
+    rule: "safehandling:seated",
+    grounding: { owner: work, member: seat },
+  });
+  expect(birth.plan.placed.find((r) => r.id === reachable)).toMatchObject({
+    form: "props:Hamper",
+    style: finish,
+    at: [4, 5],
+  });
+  const allAssets = open.read().occupancy(siteFrame, 20).assets;
+  const [terrain] = open.read().byType("site:Surface", undefined, 2);
+  assert(terrain);
+  const append = {
+    ...first.draft,
+    commandId: "source-core:activate-light",
+    expectedRevision: 1,
+    shapes: {},
+    entities: [
+      { id: "surface", type: "site:Surface", reuse: "existing-only", worldRef: terrain.id },
+      {
+        id: "stall-alias",
+        type: "site:Stall",
+        reuse: "existing-only",
+        worldRef: "site:retained-stall",
+      },
+      {
+        id: "lamp-alias",
+        type: "site:Lamp",
+        reuse: "existing-only",
+        worldRef: "site:retained-lamp",
+      },
+    ],
+    constraints: [
+      author.require(
+        "relate",
+        supportRelation,
+        author.ref("stall-alias"),
+        author.ref("lamp-alias"),
+      ),
+      author.require("use", "site:use.light", author.ref("lamp-alias")),
+    ],
+  };
+  const host = new InstalledLayoutRegistry([siteLayoutCapability(exact)]);
+  const refused = WorldJournal.recover(first.root, structuredClone(savedBirth));
+  const before = refused.snapshot();
+  const invalid = {
+    ...append,
+    commandId: "source-core:unproved-new-grounding",
+    entities: [
+      { id: "surface", type: "site:Surface", reuse: "existing-only", worldRef: terrain.id },
+      { id: "table-alias", type: "site:Table", reuse: "existing-only", worldRef: "site:" + work },
+      {
+        id: "seat-alias",
+        type: "site:Bench",
+        reuse: "existing-only",
+        worldRef: "site:unused-seat",
+      },
+    ],
+    constraints: [
+      author.require("activate-work", "site:use.work", author.ref("table-alias")),
+      author.require(
+        "attach-new-seat",
+        supportRelation,
+        author.ref("table-alias"),
+        author.ref("seat-alias"),
+      ),
+    ],
+  };
+  expect(await host.handle(refused, canonicalJson(invalid), signal)).toMatchObject({
+    kind: "Unresolved",
+    reason: "Unsupported",
+  });
+  expect(refused.read()).toBe(before.view);
+  expect(refused.head()).toBe(before.head);
+  expect(refused.batchAtRevision(2)).toBeUndefined();
+
+  const added = await host.handle(open, canonicalJson(append), signal);
+  expect(added, canonicalJson(added)).toMatchObject({
+    kind: "Committed",
+    outcome: {
+      revision: 2,
+      bindings: { "stall-alias": "site:retained-stall", "lamp-alias": "site:retained-lamp" },
+    },
+  });
+  const saved = open.captureRootCheckpoint();
+  expect(saved.batches[0]).toEqual(savedBirth.batches[0]);
+  expect(saved.batches[1]?.events.map(({ kind }) => kind).sort()).toEqual([
+    "Constraint.Append",
+    "Relation.Add",
+  ]);
+  const cold = WorldJournal.recover(first.root, structuredClone(saved));
+  const result = await restoreSite(cold, undefined, exact);
+  expect(result.plan).toEqual(birth.plan);
+  expect(result.decisions.find((d) => d.id === reachable)).toEqual(supportDecision);
+  expect(result.decisions.find((d) => d.id === "retained-lamp")?.uses).toContain("site:Light");
+  expect(cold.read().occupancy(siteFrame, 20).assets).toEqual(allAssets);
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+
+  const stripped = await altered(savedBirth, (record) => {
+    const copy = { ...record };
+    delete copy.siteSource;
+    return copy;
+  });
+  await expect(
+    restoreSite(WorldJournal.recover(first.root, stripped), undefined, exact),
+  ).rejects.toThrow("Unsupported");
+
+  const [genesis, appendix] = saved.batches;
+  assert(genesis && appendix);
+  // Reseal a physically consistent forbidden addition. Even an authentic
+  // old grounding cannot authorize a second support with a fresh source ID.
+  // The retained proof check rejects it after the ordinary survey validation.
+  const events = await Promise.all(
+    appendix.events.map(async (event) => {
+      if (event.kind !== "Constraint.Append") return event;
+      const name = "site:Obligations";
+      const body = event.constraint.data[name] as { readonly facts: Omit<SiteRecord, "plan"> };
+      expect(Object.hasOwn(body.facts, "siteSource")).toBe(false);
+      const data = {
+        [name]: {
+          ...body,
+          facts: {
+            ...body.facts,
+            decisions: body.facts.decisions.map((decision) =>
+              decision.id === reachable
+                ? {
+                    ...decision,
+                    supports: [...decision.supports, { ...grounded, source: "unverified-reason" }],
+                  }
+                : decision,
+            ),
+          },
+        },
+      };
+      const { facts } = data[name];
+      expect(verifySite(facts.request, birth.plan, exact.stock)).toBe(true);
+      return {
+        ...event,
+        constraint: { ...event.constraint, data, digest: await canonicalHash(data) },
+      };
+    }),
+  );
+  const forged = { ...saved, batches: [genesis, { ...appendix, events }] };
+  await expect(
+    restoreSite(WorldJournal.recover(first.root, forged), undefined, exact),
+  ).rejects.toThrow("RejectedAssignment");
+}, 20_000);

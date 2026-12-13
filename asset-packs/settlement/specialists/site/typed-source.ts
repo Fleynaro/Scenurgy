@@ -31,6 +31,8 @@ import {
   supportsRelationalSiteSource,
 } from "./relational-source-edition";
 import { sitePopulations } from "./populations";
+import { hasRetainedSourceCore } from "./source-core";
+import { admitSourceCoreAppend } from "./source-core-append";
 import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
 import type { ConstructiveChoice } from "@scenurgy/solver";
 
@@ -116,6 +118,7 @@ function countedRelationalInventory(
  * @param revision - Generation's exact captured World head.
  * @returns Whether a paired measurement needs the exact replayable closure. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
+  const successor = hasRetainedSourceCore(kit.metadata);
   const decks = ir.constraints.some(
     (c) => c.expression.kind === "call" && c.expression.op === "reach:cross",
   );
@@ -184,9 +187,15 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
         !kit.stock.hasMeasuredRules &&
         !measurements.some(({ peer }) => peer !== undefined),
     );
+  if (successor) {
+    ensure(!kit.stock.hasMeasurements && !decks);
+    countedRelationalRoots(ir);
+    if (revision !== 0) admitSourceCoreAppend(ir, kit.stock, revision);
+  }
   if (supportsCountedRelationalSiteSource(kit.metadata)) countedRelationalRoots(ir);
   if (occupied) ensure(measurements.length > 0, "RejectedAssignment");
   if (
+    !successor &&
     !relational &&
     !portals &&
     !kit.promenades &&
@@ -242,10 +251,15 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
 }
 
 /** @param request - Verified survey projection. @param kit - Exact readers.
+ * @param birth - Dispatched first survey or independently indexed original surface binding.
  * @returns Whether the writer must retain the original typed intent under this edition.
  * Use the installation itself as the marker: stripping the carrier cannot look like a legacy save. */
-export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
-  return kit.stock.hasMeasurements || genesisSiteSource(request, kit);
+export function needsSiteSource(request: SiteRequest, kit: SiteInstallation, birth: boolean) {
+  return (
+    (birth && hasRetainedSourceCore(kit.metadata)) ||
+    kit.stock.hasMeasurements ||
+    genesisSiteSource(request, kit)
+  );
 }
 
 /** @param source - Optional original terrain carrier, never worker-authored.
@@ -268,11 +282,13 @@ export async function checkSiteSource(
   retained?: RetainedMeasureSource,
   survey?: ProjectionBudget,
 ) {
-  if (!needsSiteSource(request, kit)) {
+  const successor = hasRetainedSourceCore(kit.metadata);
+  const birth = retained === undefined;
+  if (!needsSiteSource(request, kit, birth)) {
     ensure(source === undefined);
     return;
   }
-  const relational = supportsRelationalSiteSource(kit.metadata);
+  const relational = supportsRelationalSiteSource(kit.metadata) || (successor && birth);
   ensure(source && Object.keys(source).length === (relational ? 4 : 3));
   const { ir, priorRevision, ground, choices } = source;
   ensure(relational ? Array.isArray(choices) : !Object.hasOwn(source, "choices"));
@@ -294,6 +310,14 @@ export async function checkSiteSource(
       canonicalJson(ir.context) === canonicalJson(siteContext),
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
+  if (successor) {
+    ensure(
+      birth && !kit.stock.hasMeasurements && !request.frontages && !genesisSiteSource(request, kit),
+    );
+    // The original, normalized birth is mandatory under the core pin. The
+    // shape of a saved recipe cannot choose the mode or broaden these roots.
+    admitSiteSource(ir, kit, priorRevision);
+  }
   if (retained) {
     ensure(
       !genesisSiteSource(request, kit) &&

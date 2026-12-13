@@ -4,10 +4,12 @@ import {
   countedRelationalSourceSitePack,
   installSiteProviders,
   relationalSourceSitePack,
+  retainedSourceSiteCore,
   restoreSite,
   siteContext,
   siteDraft,
   siteFrame,
+  siteLayoutCapability,
   type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
@@ -131,4 +133,57 @@ it("refuses the extra counted source at the actual Standard package limit withou
   expect(restored.plan).toEqual(old.plan);
   expect(reopened.read().occupancy(siteFrame, 10).assets).toEqual(beforeAssets);
   expect(reopened.captureRootCheckpoint()).toEqual(after);
+}, 15_000);
+
+it("links the successor core with all existing Standard slots and no default registration", async () => {
+  const [declared, programs, active] = await Promise.all([
+    Promise.all(providers.map((load) => load())),
+    installation.semantics(siteContext.setting),
+    bundledSite(),
+  ]);
+  const packs = declared.flat();
+  expect(packs.length + programs.length).toBe(32);
+  const staged = await installSiteProviders(packs, programs, retainedSourceSiteCore);
+  const exact = await installSiteProviders([...packs].reverse(), programs, retainedSourceSiteCore);
+  expect(staged.metadata.lock).toBe(exact.metadata.lock);
+  expect(staged.pin.version).toMatch(/^1\.5\.0-/u);
+  expect(staged.metadata.lock).not.toBe(active.metadata.lock);
+  expect(staged.metadata.packPin(relationalSourceSitePack.namespace)).toBeUndefined();
+  expect(staged.stock.rows).toEqual(active.stock.rows);
+  expect((await bundledSite()).metadata.lock).toBe(active.metadata.lock);
+  await expect(siteForLock(staged.metadata.lock)).rejects.toThrow("Unlinked site packet edition");
+  await expect(
+    installSiteProviders(packs, programs, { ...retainedSourceSiteCore }),
+  ).rejects.toThrow("An exact compiled Site core is required");
+
+  const root = {
+    world: parseDurableId("ordinary:successor-source-audit", ""),
+    timeline: parseDurableId("ordinary:successor-source-audit-live", ""),
+    catalog: staged.metadata.lock,
+    seed: parseWorldSeed(17413),
+    writerEpoch: 1,
+    revision: 0,
+    nextSequence: 1,
+  };
+  const journal = new WorldJournal(root);
+  const draft = siteDraft(root, {
+    cellSize: 2,
+    size: 16,
+    style: { period: 0.4, richness: 0.6, hue: 43 },
+    relief: 0,
+    vegetation: 0,
+    lakes: 0,
+    rivers: 0,
+    samples: [],
+    links: [],
+    items: [{ id: "lamp", form: "lamp", pin: [4, 10] }],
+  });
+  const byExplicitLink = await installedWorldGeneration({}, [siteLayoutCapability(staged)]);
+  const result = await byExplicitLink.handle(journal, canonicalJson(draft), signal);
+  expect(result, canonicalJson(result)).toMatchObject({ kind: "Committed" });
+  const snapshot = journal.captureRootCheckpoint();
+  const reopened = WorldJournal.recover(root, structuredClone(snapshot));
+  const cold = await restoreSite(reopened, undefined, exact);
+  expect(cold.plan.placed).toMatchObject([{ id: "lamp", at: [4, 10], form: "lamp" }]);
+  expect(reopened.captureRootCheckpoint()).toEqual(snapshot);
 }, 15_000);

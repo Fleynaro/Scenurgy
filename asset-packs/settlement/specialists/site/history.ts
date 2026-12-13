@@ -48,13 +48,15 @@ import type {
   WorldView,
 } from "@scenurgy/world";
 import { checkSiteDecisions, type SiteDecision } from "./decisions";
+import { hasRetainedSourceCore } from "./source-core";
+import { checkSourceCoreAppend } from "./source-core-append";
 import { inspectSite } from "./inspection";
 import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
 import { collectReadback, type ReadbackDemand, type SiteReadback } from "./readback";
 import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
-import { ProjectionFault } from "./survey";
+import { ensure, ProjectionFault } from "./survey";
 
 /** Protocol identifier for a retained survey without a fresh physical carrier. */
 export const siteObligations = "site:Obligations";
@@ -226,6 +228,12 @@ export async function prepareBatch(
     } else retained = recordServiceFacts(previous, edges);
     validateRecord(retained, installation);
   }
+  if (previous && hasRetainedSourceCore(installation.metadata)) {
+    // Only the already supported sparse amendment can follow this narrower
+    // birth mode. The old reader, not a serialized flag, authenticates it.
+    ensure(delta && constraint, "RejectedAssignment");
+    checkSourceCoreAppend(previous, retained, delta, ground);
+  }
   const proposal: Proposal = {
     bindings: delta?.bindings ?? Object.fromEntries(assets.map((b) => [b.owner.slice(5), b.owner])),
     events: [
@@ -320,7 +328,7 @@ export async function restoreSite(
     cold = ColdDistrictMeasurements.open(entry.data.request, entry.data.plan, kit);
     validateRecord(entry.data, kit, cold);
     const prior = checked;
-    if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit))
+    if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit, !prior))
       await checkSiteSource(
         entry.data.siteSource,
         entry.data.request,

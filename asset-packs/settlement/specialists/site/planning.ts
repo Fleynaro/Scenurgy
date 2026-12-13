@@ -19,6 +19,7 @@ import type { GenerationUnresolved } from "@scenurgy/generation";
 import { projectProviderAlternatives, providerAssignmentRowLimit } from "@scenurgy/solver";
 import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
+import { hasRetainedSourceCore } from "./source-core";
 import { supportsRelationalSiteSource } from "./relational-source-edition";
 import { facingTurn, siteFacingOperation, supportsSiteOrientation } from "./orientation";
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
@@ -514,7 +515,8 @@ function prepare(
     decisions: explainSite(
       expanded,
       demanded,
-      supportsRelationalSiteSource(catalog) ||
+      (hasRetainedSourceCore(catalog) && identities === undefined) ||
+        supportsRelationalSiteSource(catalog) ||
         (stock.hasMeasuredPairRules && measured.some(({ peer }) => peer !== undefined))
         ? stock.policy.rules
         : undefined,

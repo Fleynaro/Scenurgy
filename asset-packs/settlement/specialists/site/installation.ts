@@ -1,5 +1,6 @@
 import { shoulderAssessment } from "./hillside";
 import { portalSitePack } from "./portals";
+import { linkRetainedSourceCore, retainedSourceSiteCore } from "./source-core";
 import {
   countedRelationalSourceSitePack,
   relationalSourceSitePack,
@@ -188,8 +189,9 @@ async function artifact(manifest: {
   };
   return { bytes, pin };
 }
-/** @returns Historical site edition. Installing no extensions preserves its original lock. */
-async function foundation() {
+/** @param core - Optional exact compiled successor.
+ * @returns The existing core namespace. Omission retains the original manifest and seed version. */
+async function foundation(core?: typeof retainedSourceSiteCore) {
   const hash = await canonicalHash({
     rules: siteRules,
     stock: siteStock,
@@ -197,15 +199,17 @@ async function foundation() {
     ports: usePorts,
     pedestrian: sitePedestrian,
     construction: 4,
+    ...(core && { sourceRouting: core.sourceRouting }),
   });
   return artifact({
     namespace: "site",
-    version: "1.4.0-" + hash,
+    version: (core?.version ?? "1.4.0") + "-" + hash,
     dependencies: [],
     symbols: siteSymbols,
   });
 }
 let base: ReturnType<typeof foundation> | undefined;
+let retainedSourceBase: ReturnType<typeof foundation> | undefined;
 // Install more independent offers than any ordinary role may search. The
 // projection caps inspection and eligible domains separately, while the
 // coordinator still budgets actual measurements and publication trials.
@@ -214,16 +218,20 @@ const maxInstalledSiteLinks = 32;
 
 /** @param paths - Independently delivered trusted link modules. Caller order is immaterial.
  * @param semantics - Site-targeted SDK declarations from the common trusted module registry.
+ * @param sourceCore - Optional exact linked core edition, never a Director request or runtime switch.
  * @returns An immutable host/worker installation, bound to all manifests, physical dimensions
  * and implementation editions. Foreign providers can realize an existing concrete output.
  * A declaration without its exact physical link cannot acquire permission to publish. */
 export async function installSiteProviders(
   paths: readonly SiteProviderPack[],
   semantics: readonly LinkedSemantics[] = [],
+  sourceCore?: typeof retainedSourceSiteCore,
 ): Promise<SiteInstallation> {
   const fault = (message: string): never => {
     throw new ContractFault("InvalidAsset", "/site/installation", message);
   };
+  if (sourceCore !== undefined && sourceCore !== retainedSourceSiteCore)
+    fault("An exact compiled Site core is required");
   const linked = paths.length + semantics.length;
   if (linked > maxInstalledSiteLinks)
     throw new ContractFault(
@@ -248,6 +256,7 @@ export async function installSiteProviders(
   const relationReaders = paths.filter((p) => p.namespace === relationalSourceSitePack.namespace);
   if (
     relationReaders.length > 1 ||
+    (sourceCore !== undefined && relationReaders.length > 0) ||
     relationReaders.some(
       (p) => p !== relationalSourceSitePack && p !== countedRelationalSourceSitePack,
     ) ||
@@ -458,7 +467,9 @@ export async function installSiteProviders(
     }));
   const fields = extensions.flatMap((p) => (p.landscape ? [p.landscape] : []));
   if (fields.length > 1) fault("Conflicting survey terrain owners");
-  const core = await (base ??= foundation());
+  const core = sourceCore
+    ? await (retainedSourceBase ??= foundation(sourceCore))
+    : await (base ??= foundation());
   const artifacts = [core];
   const access = extensions.filter((p) => p.shellAccess !== undefined);
   if (access.length > 1 || access.some((p) => !Object.is(p.shellAccess, "paved-sill/v1")))
@@ -919,6 +930,7 @@ export async function installSiteProviders(
       metadata,
     ),
   });
+  if (sourceCore) linkRetainedSourceCore(metadata, core.pin);
   if (connectors) noteConnector(installation);
   if (streets)
     noteBlockStreets(

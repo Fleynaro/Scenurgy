@@ -15,7 +15,14 @@ import {
   supportsCountedRelationalSiteSource,
   supportsRelationalSiteSource,
 } from "./relational-source-edition";
-import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
+import {
+  admitSiteSource,
+  checkSiteSource,
+  genesisSiteSource,
+  needsSiteSource,
+  siteSeed,
+} from "./typed-source";
+import { hasRetainedSourceCore } from "./source-core";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type {
@@ -88,7 +95,8 @@ export async function siteGeneration(
   const realize: SiteOperation =
     operation ?? ((r, signal, observation) => executeSiteOperation(kit, r, signal, observation));
   const logic = siteConstructiveAuthority(stock);
-  const relational = supportsRelationalSiteSource(metadata);
+  const standaloneRelational = supportsRelationalSiteSource(metadata);
+  const successor = hasRetainedSourceCore(metadata);
   const countedRelational = supportsCountedRelationalSiteSource(metadata);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),
@@ -104,7 +112,7 @@ export async function siteGeneration(
   });
   const expand = goalAlternativesPlanner(metadata, logic.rules, logic.maxRoles, siteLogicalLimit, {
     ...logic.interfaces,
-    ...(relational && { retainChoices: true as const }),
+    ...((standaloneRelational || successor) && { retainChoices: true as const }),
   });
   type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
   type Trial = CheckedSite & {
@@ -190,6 +198,7 @@ export async function siteGeneration(
           cost.grounding -= units;
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
+        const relational = standaloneRelational || (successor && snapshot.head.revision === 0);
         const pairedMeasurement = admitSiteSource(ticket.ir, kit, snapshot.head.revision);
         const exactClosure = stock.hasMeasuredRules || pairedMeasurement;
         // The independent host must refuse an authoring bypass even if an
@@ -221,7 +230,7 @@ export async function siteGeneration(
             }
           : ticket.ir;
         const context = occupiedSite(snapshot, journal);
-        if (stock.hasMeasurements && snapshot.head.revision !== 0 && !context)
+        if ((stock.hasMeasurements || successor) && snapshot.head.revision !== 0 && !context)
           throw new ProjectionFault("IncompleteContext");
         for (const inventory of sitePopulations(basis, metadata, stock, cost.survey, debit)) {
           if (examined >= 32) {
@@ -261,6 +270,8 @@ export async function siteGeneration(
           examined += Math.max(1, batch.attempts);
           if (batch.reason) reason = stronger(reason, batch.reason);
           for (const expansion of batch.alternatives) {
+            if (successor && context && expansion.ir !== ticket.ir)
+              throw new ProjectionFault("Unsupported");
             const before = choices.length;
             for (const ids of siteIdentities(expansion, ticket.ir, context, snapshot, kit, debit)) {
               if (choices.length >= 32) {
@@ -276,6 +287,8 @@ export async function siteGeneration(
                 ids,
               );
               if (plan.kind === "Ready") {
+                if (successor && ids && plan.decisions.some((d) => d.supports.length))
+                  throw new ProjectionFault("Unsupported");
                 choices.push(plan);
                 if (plan.offerGap) reason = stronger(reason, plan.offerGap);
               } else reason = stronger(reason, plan.reason);
@@ -321,6 +334,8 @@ export async function siteGeneration(
         };
         const joined = ids ? joinSite(branch, ids, stock) : branch;
         const request = joined.request;
+        if (successor && (request.frontages || genesisSiteSource(request, kit)))
+          throw new ProjectionFault("Unsupported");
         // Ordinary signed streets must not pay the whole-graph subdivision
         // charge. When authorized, retries share their original work account.
         if (
@@ -382,9 +397,10 @@ export async function siteGeneration(
         // Source authority is copied from this writer ticket, never from a
         // placement reply. Confirm a future reader can reproject it before publication.
         const ground = ids?.site.ground ?? plan.ground;
+        const relational = standaloneRelational || (successor && !ids);
         const choices = relational ? retainedConstructiveChoices(plan.expanded) : undefined;
         if (relational && !choices) throw new ProjectionFault("IncompleteContext");
-        const siteSource = needsSiteSource(request, kit)
+        const siteSource = needsSiteSource(request, kit, !ids)
           ? {
               ir: ticket.ir,
               priorRevision: snapshot.head.revision,

@@ -10,6 +10,7 @@ import type { SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 import { ensure } from "./survey";
 import { supportsRelationalSiteSource } from "./relational-source-edition";
+import { hasRetainedSourceCore } from "./source-core";
 
 interface SiteActivation {
   /** The role operands of the referenced source constraint, not its own ID. */
@@ -160,6 +161,7 @@ export function checkSiteDecisions(
     )
       return false;
   const allowGrounding =
+    hasRetainedSourceCore(catalog) ||
     supportsRelationalSiteSource(catalog) ||
     (stock.hasMeasuredPairRules &&
       request.measurements?.some(({ peer }) => peer !== undefined) === true);

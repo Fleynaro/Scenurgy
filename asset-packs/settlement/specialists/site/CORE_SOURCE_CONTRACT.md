@@ -1,8 +1,9 @@
 # Co-deploying Site source readers under one exact core pin
 
-**Design only.** The existing Standard, the two standalone relational readers,
-the installed measured reader, and the occupied appendix retain their current
-pins, codecs and authority. None is activated or broadened by this design.
+The [compiled successor](source-core.ts) is a nondefault proof of a small
+versioned contract. Standard, the two standalone relational readers,
+the installed measured reader and legacy append retain their current pins
+and codecs. The successor is not registered with the player or default dispatcher.
 
 ## Existing boundaries
 
@@ -18,11 +19,11 @@ committed to the `site` core `PackPin`: its hash includes the program,
 stock and `construction: 4`. It owns the common writer contract. In contrast,
 `shellAccess`, `roadProfile`, terrain and [stock capabilities](installation.ts)
 commit a provider's geometry only. A [catalog material profile](../../../../packages/contracts/catalogue/manifest.ts)
-also cannot authorize a writer. The current core descriptor has **no**
+also cannot authorize a writer. The historical core descriptor has **no**
 source-routing field. The standalone editions' namespace pins do not compose
 their grammars by being present together.
 
-At present the [source reader](typed-source.ts) uses a catalog-wide
+The standalone [source readers](typed-source.ts) use a catalog-wide
 `genesisSiteSource`/`needsSiteSource` distinction. It uses the same predicate
 both to require the original admitted carrier and to decide whether an
 occupied delta can follow that root. The [history loop](history.ts) rejects
@@ -38,12 +39,12 @@ original request hash, origin and catalogue, but contains no per-genesis
 source-mode stamp or original normalized IR. A party able to reseal a
 recipe must not get a weaker reader by removing or adding fields.
 
-## Smallest compatible ABI to prove next
+## Pin-owned source routing
 
-Extend the **compiled** foundation descriptor with one versioned Site
-source-routing contract included in the `site` core digest. Keep the same
-namespace and existing package ceiling. The installation must link the exact
-implementation at that pin before reading any command or archive. The original
+The **compiled** foundation descriptor has one versioned source-routing
+contract included in the successor's `site` core digest. It keeps the same
+namespace and existing package ceiling. The installer links the exact compiled
+implementation before reading any command or archive. The original
 hashing path omits the field, rather than hashing an explicit legacy value.
 The minimum versioned data addition can be a single typed literal:
 
@@ -53,18 +54,19 @@ type SiteFoundationSourceRouting = "typed-birth-retained-append/v1";
 
 A request, client flag, stock supplier or worker cannot set the descriptor.
 Within that successor, make the **birth carrier and append eligibility
-separate decisions**. Use the surveyed owner's actual birth batch and the
-verified previous record, not `revision === 0` alone: a first Site survey
-can follow unrelated World work.
+separate decisions**. The reader uses the surveyed owner's actual birth batch and the verified
+previous record, not an optional recipe key. New writes are deliberately
+limited to a revision-zero, ordinary direct survey; a successor birth
+following unrelated World work is not yet supported.
 
-| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For the exact direct/count profile replay one selected constructive branch. Where paired or rule-derived measurement is required, keep the old unique-closure proof and its existing scope restrictions; do not accept a `choices` field or let a failed pair fall through to the direct reader. |
-| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.                                                 |
-| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                                                                        |
+| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For unmeasured direct roots replay one selected constructive branch. Counts, signed authorities, paired and rule-derived measurements remain outside the successor. Their existing installations retain their own exact, independently pinned readers. |
+| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.       |
+| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                              |
 
-Routing every successor birth through a required original IR avoids a
-World receipt ABI change. The first proof should cover only documented,
+Routing every supported successor birth through a required original IR avoids
+a World receipt ABI change. The first proof should cover only documented,
 already-supported genesis classes and ordinary retained-only additions.
 If a later rollout requires **optional** birth carriers under the same core
 pin, then an independently verified origin record must also commit the
@@ -86,10 +88,19 @@ derivations for all existing roots.
   before physical scouting and emits no prefix; the old archive also
   cannot be opened with that different lock.
 - The [Standard occupied control](../../../../tests/integration/generation/site-relational-deployment.test.ts)
-  retains exact prior bodies and append authorization after recovery.
-- Before enabling a successor: require a real exact selection at birth,
-  keep the paired control independently valid, then prove a permitted
-  occupied update and cold read on the same new dispatcher. Reject stripped
-  birth IR, changed context or selected peer, changed appendix aliases,
-  missing original owner, and scope or budget exhaustion without writes.
-  Keep all existing limits; no default or release change is implied.
+  retains exact prior bodies and append authorization after recovery. The
+  pre-change and successor-aware binaries produced the same prior Standard
+  lock, core pin and canonical two-revision archive for the cold comparison.
+- The [successor world](../../../../tests/integration/generation/site-relational-treatment.test.ts)
+  rejects one native alternative, retains the chosen grounded birth, loads
+  it independently, then commits an ordinary sparse update without changing
+  prior bindings or geometry. Removing its birth source and resealing a
+  physically valid appendix with an extra grounding both fail. A live
+  request to derive a new grounded prerequisite writes nothing.
+- The [full inventory check](../../../../tests/integration/generation/site-relational-deployment.test.ts)
+  builds all 32 Standard stock links under the same new core with no proof
+  package. It can write only through an explicitly installed recipient.
+  A separate [measurement test](../../../../tests/integration/generation/site-paired-measurements.test.ts)
+  confirms a paired demand stops before geometry under this core. Counts,
+  broader amendments and an active menu, builder registry or release
+  migration have not been enabled.
