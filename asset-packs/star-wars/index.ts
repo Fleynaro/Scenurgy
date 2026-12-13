@@ -52,6 +52,7 @@ export {
   starWarsManifest1_7,
   starWarsManifest1_8,
   starWarsManifest1_9,
+  starWarsManifest1_10,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -199,3 +200,5 @@ export { linkNabooRoyalStarship } from "./spacecraft/ships/naboo-royal-starship"
 export { linkNabooN1 } from "./spacecraft/ships/naboo-n1-starfighter";
 
 export { linkPalaceProps } from "./props/theed-palace";
+
+export { linkHandProps } from "./props/invisible-hand";

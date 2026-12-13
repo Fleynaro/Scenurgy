@@ -2,6 +2,8 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { observationDeckSymbols } from "./levels/invisible-hand/kit/identity";
+import { handSymbols } from "./props/invisible-hand/identity";
 import { palaceInteriorSymbols } from "./levels/theed-palace-interiors/identity";
 import { terminalSymbols } from "./levels/theed-palace/terminal-identity";
 import { palaceSymbols } from "./props/theed-palace/identity";
@@ -297,7 +299,7 @@ export const starWarsManifest1_9 = {
 } as const;
 
 /** Furnish and assemble Theed without changing the fixtures in retained Star Wars editions. */
-export const starWarsManifest = {
+export const starWarsManifest1_10 = {
   ...starWarsManifest1_9,
   version: "1.10.0",
   symbols: [
@@ -312,6 +314,13 @@ export const starWarsManifest = {
     },
     ...palaceSymbols,
   ],
+} as const;
+
+/** The observation furnishings are independently linked providers. */
+export const starWarsManifest = {
+  ...starWarsManifest1_10,
+  version: "1.11.0",
+  symbols: [...starWarsManifest1_10.symbols, ...handSymbols, ...observationDeckSymbols],
 } as const;
 
 /** @param pin - Exact installation approved by the worker, including its manifest digest.
@@ -345,6 +354,11 @@ function operations1_9(pin: PackPin, pack: typeof Providers) {
   return [...operations1_8(pin, pack), pack.linkNabooRoyalStarship(pin), pack.linkNabooN1(pin)];
 }
 
+/** Preserve the precise provider set for saved Theed Palace recipes. */
+function operations1_10(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_9(pin, pack), ...pack.linkPalaceProps(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -352,10 +366,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_9(pin, pack), ...pack.linkPalaceProps(pin)];
+      return [...operations1_10(pin, pack), ...pack.linkHandProps(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_10,
+      link: async (pin) => operations1_10(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_9,
       link: async (pin) => operations1_9(pin, await import("./index")),

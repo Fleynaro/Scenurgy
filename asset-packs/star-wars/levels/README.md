@@ -16,3 +16,7 @@ The [Theed Palace hangar](naboo-hangar/README.md) uses a vault bay, docking alco
 ## Theed Royal Palace
 
 [Theed Royal Palace](theed-palace/README.md) links the hangar, Core and four palace interiors by real Levels passages. Use the complete preview to inspect the routes or edit the room graph. Unused pedestrian mouths and the flight opening are sealed by explicit doors in the assembled example; individual component cards keep their original editable ports. The [interiors](theed-palace-interiors/README.md) and [palace furniture](../props/theed-palace/README.md) can be built without constructing the entire palace.
+
+## Invisible Hand
+
+The [observation deck kit](invisible-hand/kit/README.md) provides the dais, modular pads, stairs and light lanes. Place the independent [Invisible Hand furnishings](../props/invisible-hand/README.md) through their matching floor mounts.

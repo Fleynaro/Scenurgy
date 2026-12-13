@@ -37,6 +37,7 @@ import {
   starWarsManifest1_5,
   starWarsManifest1_6,
   starWarsManifest1_7,
+  starWarsManifest1_10,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -150,7 +151,7 @@ it("discovers four cruiser designs and the named Invisible Hand within their set
 
 it("binds the Imperial class to the cruiser operation and rejects a Venator pin", async () => {
   const { catalog, registry } = await install(atlasManifest, starWarsManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.10.0");
+  expect(catalog.packPin("star-wars")?.version).toBe(starWarsManifest.version);
   expect(imperialDesign).toBe("star-wars:imperial-v1");
   expect(imperialProvider).toBe("star-wars:imperialCruiser");
   for (const name of ["Imperial Star Destroyer", "imperial-star-destroyer", imperialDesign]) {
@@ -350,7 +351,7 @@ it("discovers the LAAT/i design and opens its gunship operation in the Star Wars
 
 it("offers a repeatable Munificent class only for frigates in the Star Wars setting", async () => {
   const { catalog, registry } = await install(starWarsManifest, atlasManifest);
-  expect(catalog.packPin("star-wars")?.version).toBe("1.10.0");
+  expect(catalog.packPin("star-wars")?.version).toBe(starWarsManifest.version);
   const type = "star-wars:Frigate";
   expect(catalog.resolve("frigate", "type", scope, "").id).toBe(type);
   expect(munificentDesign).toBe("star-wars:munificent-v1");
@@ -856,4 +857,37 @@ it("restores the pinned Imperial ship from the last catalog without level props"
   expect(hash.digest("hex")).toBe(
     "fa996bc03a68a336d07f33145269f0d32fa7cc47b610dab9c774c923d517d79b",
   );
+});
+
+it("keeps the shipped Theed edition and does not link any Invisible Hand prop through it", async () => {
+  const { catalog, registry } = await install(starWarsManifest1_10);
+  expect(catalog.packPin("star-wars")?.digest).toBe(
+    "8584860960c70a41fee1eaadd70228ac8a5b2df512b4c5112c007c64bdc4a8c4",
+  );
+  expect(
+    typeof registry.open("star-wars:palace.Throne", "star-wars:palace.makeThrone", scope).build,
+  ).toBe("function");
+  expect(() => catalog.resolve("star-wars:hand.deckMount", "value", scope, "")).toThrow();
+
+  const current = await install(starWarsManifest);
+  // Every advertised Hand furnishing must link to a real operation; the room
+  // and architecture contribute vocabulary only, never fake World providers.
+  const props = starWarsManifest.symbols.filter(
+    (symbol) => symbol.kind === "provider" && symbol.id.startsWith("star-wars:hand."),
+  );
+  expect(props).toHaveLength(4);
+  for (const prop of props) {
+    if (prop.kind !== "provider") throw Error("Expected a furnishing provider.");
+    const output = prop.outputs?.[0];
+    if (output === undefined) throw Error("Furnishing provider must declare an output.");
+    expect(typeof current.registry.open(output, prop.id, scope).build).toBe("function");
+    expect(() => registry.open(output, prop.id, scope)).toThrow();
+  }
+  expect(current.catalog.resolve("star-wars:hand.deckMount", "value", scope, "").id).toBe(
+    "star-wars:hand.deckMount",
+  );
+  expect(
+    typeof current.registry.open("star-wars:palace.Throne", "star-wars:palace.makeThrone", scope)
+      .build,
+  ).toBe("function");
 });
