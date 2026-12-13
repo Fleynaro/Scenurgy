@@ -38,6 +38,8 @@ export interface ScopedWindowReleaseApproval {
   readonly kind: "ScopedWindowReleaseApproval";
   readonly edge: string;
   readonly qualification: string;
+  /** Hash of physical output independent of the qualification's pin provenance. */
+  readonly output: string;
   readonly transverseStation: number;
 }
 interface Prepared {
@@ -174,10 +176,13 @@ export function createScopedWindowReleaseHost(
       if (measured.kind !== "NativeWindowCandidate") return measured;
       if (measured.native.venue.provider !== witness.provider)
         return { kind: "Refused", reason: "HardProviderPin" } as const;
+      const output = measured.native.retaining?.output;
+      if (!output) return incomplete;
       const receipt = freezeData({
         kind: "ScopedWindowReleaseApproval" as const,
         edge: row.id,
         qualification: measured.native.digest,
+        output,
         transverseStation: witness.transverseStation,
       });
       const initial = {

@@ -173,6 +173,41 @@ receipts; it never resurrects write permission. The [browser smoke](../../../tes
 submits real Director JSON and checks cancellation, out-of-scope status and
 unchanged G controls at the actual camera, not positive far publication.
 
+### Approve one scoped sparse expansion
+
+Select **Scoped regional expansion (experimental)** from the Composer's
+Tools and submit Director JSON with a hard `continuation:region` and
+`continuation:retaining`. Optional non-overlapping `continuation:override`
+volumes refine the same original charter. World coordinates and retaining
+limits use the units above. Neither an ordinary **Standard** world nor a
+previously saved v2 preview is converted to this exact edition.
+
+In **Free flight**, select **Review next region** inside the authored
+scope. An explicit review asks one Worker for at most four incident
+boundary hints of that coarse cell (eight signed terrain samples), then
+checks one eligible edge with the native regional bearing and entrance
+solver. The result shows the actual measured crossing and selected
+provider, not just the coarse hint. No intermediate map cells are
+generated. A refusal is not evidence that every possible edge is blocked.
+
+**Approve reserve and build** is a separate explicit action that pins the
+displayed provider and transverse station to the current World and
+coarse region. It does not use the legacy reserve/build controls. The
+ordinary writer records the checked hold, then revalidates it before
+committing the road and dwelling together. Cancellation or movement before
+Reserve leaves the original survey alone. After Reserve it can leave that
+hold but never one half of the pair. This edition does not resume a held
+release from a checkpoint or offer another pair. **G** never writes.
+
+After a successful commit, **Save checkpoint → Continue → Free flight → G**
+opens the building bookmark if available. Continue independently verifies
+both retained owners and their signed optical and native-contact pages;
+it does not restart placement or authoring. It shows the old survey
+without an added pair when the native evidence cannot be recovered.
+The [headless Player integration](../../../tests/integration/settlement/site-regional-window-flight.test.ts)
+uses the normal Composer admission, exact saved recipient, signed pages
+and native Havok. No Chromium or phone performance check is implied.
+
 ### Review two regions in one live World
 
 Choose **Reviewed two-region expansion (experimental)** in **World

@@ -9,6 +9,7 @@ import type {
   RegionalBuildResult,
   RegionalHoldResult,
 } from "../composition/site/flight-region-author";
+import type { ScopedFlightReleaseResult } from "../composition/site/flight-window-release";
 import type { FlightRegionControl } from "./flight-region-control";
 
 const refusals: Readonly<Record<string, string>> = {
@@ -22,13 +23,20 @@ const refusals: Readonly<Record<string, string>> = {
   OverlapsPriorReservation: "This region overlaps a prior reservation. Review another region.",
   ReadOnlySequence: "This saved sequence is read-only. Continue does not reopen authoring.",
   SequenceAlreadyHeld: "Land is already reserved. Use the recorded reservation in this live World.",
+  NoRaisedOpportunity: "No dry edge with the saved retaining limits was found in this review.",
+  WindowReleaseComplete:
+    "This edition supports only one hold and build approval in the live World.",
   SequenceComplete:
     "Both reviewed regions are already recorded. No third region is supported by this edition.",
 };
 
 type Receipt = QualifiedFlightRegion | FlightRegionalHold;
-type Reply = FlightRegionReview | RegionalHoldResult | RegionalBuildResult;
-type Action = "review" | "reserve" | "build" | "renew";
+type Reply =
+  | FlightRegionReview
+  | RegionalHoldResult
+  | RegionalBuildResult
+  | ScopedFlightReleaseResult;
+type Action = "review" | "reserve" | "build" | "renew" | "release";
 type Attempt = {
   readonly what: Action;
   readonly lifetime: AbortController;
@@ -49,6 +57,10 @@ function describe(result: Reply, previous?: Receipt) {
     return result.bookmarkReady
       ? "Both pairs are recorded. Save a checkpoint, then Continue and use Free flight → G to view the latest region."
       : "Both pairs are recorded. Save a checkpoint to keep them; the latest camera bookmark was not available.";
+  if (result.kind === "Built" && result.bookmarkReady)
+    return "Road and building recorded. Save a checkpoint, then Continue and use Free flight → G to view them.";
+  if (result.kind === "Reserved")
+    return `Land reserved at revision ${String(result.revision)}. No road or building was added. The reservation remains.`;
   if (result.kind === "Built")
     return `Road and building recorded at revision ${String(result.revision)}. This flight shows the earlier survey. Save a checkpoint to keep the new revision.`;
   if (result.kind === "Recorded")
@@ -61,6 +73,10 @@ function describe(result: Reply, previous?: Receipt) {
         : " Nothing was built.")
     );
   const { measured, planned, region, type, provider } = result;
+  if (result.window) {
+    const cross = result.window.crossingMm.map((n) => (n / 1000).toFixed(3));
+    return `Region ${region.join(", ")} · ${type} via ${provider}. Crossing (metres): ${cross.join(", ")}; station ${String(result.window.station)}. Approval reserves land, then builds one road and one building. Nothing was built yet.`;
+  }
   return `Region ${region.join(", ")} · ${type}: ${String(planned)} planned, ${String(measured)} measured with ${provider}. Nothing was built.`;
 }
 
@@ -79,7 +95,11 @@ export function FlightRegionReviewControl({
   const [busy, setBusy] = useState<Action>();
   const [receipt, store] = useState<Receipt>();
   const [recorded, remember] = useState<FlightRegionalHold>();
-  const author = control.author;
+  const { author, release } = control;
+  const eligible = (approval: Receipt, point: ReturnType<FlightSession["position"]>) =>
+    approval.kind === "Qualified" && approval.window
+      ? release?.current(approval, point)
+      : author?.current(approval, point);
   const camera = () => session.position();
   useLayoutEffect(() => {
     setBusy(undefined);
@@ -109,7 +129,7 @@ export function FlightRegionReviewControl({
           announce("The camera region changed. Review it again. Nothing was built.");
         }
       }
-      if (!active.current && receipt && author && !author.current(receipt, point)) {
+      if (!active.current && receipt && !eligible(receipt, point)) {
         store(undefined);
         announce(
           receipt.kind === "Held"
@@ -123,7 +143,7 @@ export function FlightRegionReviewControl({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [author, busy, control, receipt, session]);
+  }, [author, busy, control, receipt, release, session]);
 
   function stop() {
     const prior = active.current;
@@ -158,7 +178,9 @@ export function FlightRegionReviewControl({
           ? "Checking and recording the exclusive land reservation…"
           : what === "renew"
             ? "Reopening the already recorded reservation…"
-            : "Rechecking the reserved road, foundation and entrance…",
+            : what === "release"
+              ? "Rechecking the approved crossing, reservation and native pair…"
+              : "Rechecking the reserved road, foundation and entrance…",
     );
     void run(attempt.lifetime.signal)
       .then((result) => {
@@ -166,11 +188,12 @@ export function FlightRegionReviewControl({
         if (result.kind === "Held") remember(result);
         if (result.kind === "Built") remember(undefined);
         if (result.kind === "Qualified" || result.kind === "Held")
-          store(author?.current(result, camera()) ? result : undefined);
+          store(eligible(result, camera()) ? result : undefined);
         else if (
           result.kind === "Built" ||
           result.kind === "Recorded" ||
-          (receipt && !author?.current(receipt, camera()))
+          result.kind === "Reserved" ||
+          (receipt && !eligible(receipt, camera()))
         )
           store(undefined);
         announce(describe(result, receipt ?? recorded));
@@ -180,9 +203,11 @@ export function FlightRegionReviewControl({
         const cancelled = attempt.lifetime.signal.aborted;
         announce(
           (cancelled ? "Regional action cancelled." : "The regional action did not finish.") +
-            (receipt?.kind === "Held" || recorded
-              ? " Your recorded reservation remains."
-              : " No assets were added."),
+            (what === "release"
+              ? " Check the saved revision; any recorded reservation remains."
+              : receipt?.kind === "Held" || recorded
+                ? " Your recorded reservation remains."
+                : " No assets were added."),
         );
       })
       .finally(() => {
@@ -212,6 +237,17 @@ export function FlightRegionReviewControl({
             ? "Cancel regional action"
             : "Review next region"}
       </button>
+      {release && receipt?.kind === "Qualified" && receipt.window && (
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => {
+            start("release", (signal) => release.approve(receipt, camera, signal));
+          }}
+        >
+          Approve reserve and build
+        </button>
+      )}
       {author && receipt?.kind === "Qualified" && (
         <button
           type="button"

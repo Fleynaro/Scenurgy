@@ -428,7 +428,11 @@ record). Each visits 3 coarse cells and 12 terrain stations more than
 catalog, Player control or F11 authority is added. A separately invoked
 [portable receiver](../../compute/site/README.md#portable-sparse-regional-window)
 can plan these same signed rows in independent realms under the existing
-shared Worker pool.
+shared Worker pool. The separately installed [one-shot Flight author](flight-window-release.ts)
+uses this portable read in the existing regional panel. Only a new explicit
+approval can bind the measured provider and station for the ordinary
+writer. Its [Player checkpoint path](../../player/README.md#approve-one-scoped-sparse-expansion)
+independently verifies both native owners on a read-only fork.
 
 ## Native dry access planning from one sparse edge
 

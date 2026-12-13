@@ -35,5 +35,10 @@ export async function loadScopedWindowWriteSite() {
 }
 
 export default [
-  { catalog: scopedWindowWriteCatalog, load: loadScopedWindowWriteSite },
+  {
+    catalog: scopedWindowWriteCatalog,
+    load: loadScopedWindowWriteSite,
+    companions: () =>
+      import("./regional-raised-companion").then((m) => m.readRegionalRaisedCompanions),
+  },
 ] satisfies readonly SiteEditionLink[];

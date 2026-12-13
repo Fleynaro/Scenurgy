@@ -6,8 +6,13 @@ import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { sidewalkFenceCatalog } from "../../composition/site/sidewalk-fixtures.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
+import { scopedWindowWriteCatalog } from "../../composition/site/regional-window-write-contract";
+import type {
+  FlightRegionalAuthor,
+  FlightRegionalBuilt,
+} from "../../composition/site/flight-region-author";
+import type { ScopedFlightWindowAuthor } from "../../composition/site/flight-window-release";
 import { publishFlightRegionControl } from "../flight-region-control";
-import type { FlightRegionalAuthor } from "../../composition/site/flight-region-author";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import {
   bundledSite,
@@ -329,7 +334,9 @@ export async function readPlayerSiteCompanions(
       ? regionalContinuationCatalog
       : capability === regionalSequenceTool
         ? regionalSequenceCatalog
-        : undefined;
+        : capability === scopedWindowReleaseTool
+          ? scopedWindowWriteCatalog
+          : undefined;
   const continuation = toolLock && installedSiteCompanion(toolLock);
   const link = continuation
       ? { catalog: toolLock, load: continuation }
@@ -561,8 +568,11 @@ const sitePresentation: {
           ? undefined
           : ({ detail: "near", maxBytes: worker.siteOutputBytes, signal } as const);
       const courseOption = course ? { read: course, signal } : undefined;
+      const scopedWriter = this === scopedWindowReleaseTool;
       const regionalArchive =
-        this === regionalContinuationTool && source.kind === "restored" && !!journal.head().parent;
+        (this === regionalContinuationTool || scopedWriter) &&
+        source.kind === "restored" &&
+        !!journal.head().parent;
       let companion;
       if (companions || regionalArchive) {
         try {
@@ -727,6 +737,7 @@ const sitePresentation: {
       if (
         (legacyRegionAuthor ||
           sequenceRegionAuthor ||
+          (scopedWriter && ownsWriter) ||
           kit.metadata.lock === scopedContinuationPreviewCatalog) &&
         !opticalOnly
       ) {
@@ -742,11 +753,44 @@ const sitePresentation: {
           !journal.head().parent &&
           !!chart;
         let author: FlightRegionalAuthor | undefined;
+        let scoped: ScopedFlightWindowAuthor | undefined;
+        const allowScoped = scopedWriter && ownsWriter && !!chart;
+        const services = (trace: TraceCarrier) => ({
+          pool: { prepareAfterAdmission: activeCompute() },
+          telemetry,
+          trace,
+        });
         const withdrawn = { kind: "Unresolved", reason: "Stale" } as const;
         const advertise = (revision: number, description: string) => {
           if (controls.signal.aborted) return;
           status.dataset.worldRevision = String(revision);
           status.textContent = description;
+        };
+        /** Update only the bookmark, not the earlier displayed survey. */
+        const rememberRegion = async (accepted: FlightRegionalBuilt) => {
+          try {
+            const { regionalFlightBookmark } = await import("../../rendering/site/frontier-range");
+            const value = await regionalFlightBookmark(
+              kit.metadata.lock,
+              journal.head().seed,
+              request,
+              plan,
+              accepted.focus,
+              journal.read().asset(accepted.dwelling)?.pose.position,
+            );
+            if (value && !controls.signal.aborted && journal.head().revision === accepted.revision)
+              authoredBookmark = { revision: accepted.revision, value };
+          } catch {
+            // A presentation-only camera preference cannot undo a durable pair.
+          }
+          const bookmarkReady = authoredBookmark?.revision === accepted.revision;
+          advertise(
+            accepted.revision,
+            bookmarkReady
+              ? "Regional pair recorded. Save checkpoint, then Continue and use Free flight → G to view it."
+              : "Regional pair recorded. This view shows the earlier survey; save a checkpoint to keep the new revision.",
+          );
+          return bookmarkReady;
         };
         const actions: FlightRegionalAuthor = {
           current: (receipt, eye) => author?.current(receipt, eye) ?? false,
@@ -785,36 +829,7 @@ const sitePresentation: {
                 accepted.revision,
                 "First regional pair recorded. Stay in this live World and review a different authorized region. This viewport still shows the earlier survey.",
               );
-            } else if (accepted?.kind === "Built") {
-              try {
-                const { regionalFlightBookmark } = await import(
-                  "../../rendering/site/frontier-range"
-                );
-                const value = await regionalFlightBookmark(
-                  kit.metadata.lock,
-                  journal.head().seed,
-                  request,
-                  plan,
-                  accepted.focus,
-                  journal.read().asset(accepted.dwelling)?.pose.position,
-                );
-                if (
-                  value &&
-                  !controls.signal.aborted &&
-                  journal.head().revision === accepted.revision
-                )
-                  authoredBookmark = { revision: accepted.revision, value };
-              } catch {
-                // A presentation-only camera preference may not undo a
-                // World command which has already committed both residents.
-              }
-              advertise(
-                accepted.revision,
-                authoredBookmark?.revision === accepted.revision
-                  ? "Regional pair recorded. Save checkpoint, then Continue and use Free flight → G to view it."
-                  : "Regional pair recorded. This view shows the earlier survey; save a checkpoint to keep the new revision.",
-              );
-            }
+            } else if (accepted?.kind === "Built") await rememberRegion(accepted);
             if (accepted?.kind === "Recorded")
               advertise(
                 accepted.revision,
@@ -832,25 +847,64 @@ const sitePresentation: {
         releaseReview = publishFlightRegionControl(display.flight, {
           ...(chart && { positionKey: (eye) => regionAtSiteCamera(chart, eye)?.join(":") }),
           ...(allowAuthor && { author: actions }),
+          ...(allowScoped && {
+            release: {
+              current: (approval, eye) => scoped?.current(approval, eye) ?? false,
+              async approve(approval, eye, attempt) {
+                const accepted = await scoped?.approve(
+                  approval,
+                  eye,
+                  AbortSignal.any([attempt, controls.signal]),
+                );
+                if (accepted?.kind === "Built" && (await rememberRegion(accepted)))
+                  return { ...accepted, bookmarkReady: true };
+                if (accepted?.kind === "Reserved")
+                  advertise(
+                    accepted.revision,
+                    "Regional land remains reserved; no road or building was placed.",
+                  );
+                if (accepted?.kind === "Recorded")
+                  advertise(
+                    accepted.revision,
+                    "Regional build recorded, but its result could not be reopened in this view.",
+                  );
+                return accepted ?? withdrawn;
+              },
+            },
+          }),
           async review(eye, attempt) {
-            const { reviewSavedFlightRegion } = await import(
-              "../../composition/site/flight-region-review"
-            );
             const lifetime = AbortSignal.any([attempt, controls.signal]);
             const review = telemetry.start("player.site.review-region", {}, parent);
-            const services = (trace: TraceCarrier) => ({
-              pool: { prepareAfterAdmission: activeCompute() },
-              telemetry,
-              trace,
-            });
             try {
-              const result = await reviewSavedFlightRegion(
-                journal,
-                kit,
-                eye,
-                () => services(telemetry.inject(review)),
-                lifetime,
-              );
+              let result;
+              if (allowScoped) {
+                const { createScopedFlightWindowAuthor } = await import(
+                  "../../composition/site/flight-window-release"
+                );
+                lifetime.throwIfAborted();
+                scoped ??= createScopedFlightWindowAuthor(
+                  journal,
+                  kit,
+                  chart,
+                  () => services(trace),
+                  () => !controls.signal.aborted,
+                );
+                result = (await scoped?.review(eye, lifetime)) ?? {
+                  kind: "Refused" as const,
+                  reason: "Stale",
+                };
+              } else {
+                const { reviewSavedFlightRegion } = await import(
+                  "../../composition/site/flight-region-review"
+                );
+                result = await reviewSavedFlightRegion(
+                  journal,
+                  kit,
+                  eye,
+                  () => services(telemetry.inject(review)),
+                  lifetime,
+                );
+              }
               if (result.kind === "Qualified" && allowAuthor && !author && !lifetime.aborted) {
                 const { createFlightRegionalAuthor } = await import(
                   "../../composition/site/flight-region-author"
@@ -967,6 +1021,8 @@ const sitePresentation: {
           " verified placed objects in signed pages.";
       if (regionalOwners && regionalRoster && source.kind === "restored" && source.viewpoint)
         status.textContent += " Free flight → G opens the bookmarked region.";
+      if (scopedWriter && regionalArchive && !companion)
+        status.textContent += " · No additional verified regional construction in this view.";
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
@@ -1037,6 +1093,22 @@ const regionalSequenceTool: PlayerCapability = {
       signal,
       completeSequence ? { companions: true } : undefined,
     );
+  },
+};
+
+/** The sparse writer is explicit and one-shot. Continue reuses the normal
+ * cold native companion but does not reinstate this tool's live authority. */
+const scopedWindowReleaseTool: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(scopedWindowWriteCatalog)),
+  requirementsHint:
+    "Author one scoped Director continuation and retaining limits. Review a far crossing, then explicitly approve its land reservation and one raised road with one building.",
+  promptHint:
+    "Use continuation:region for a coarse scope and optional continuation:override for distinct inner scopes. Use continuation:retaining to permit a supported road and dwelling; leave their positions to the engine. Continue is read-only.",
+  open(source, controls, telemetry, signal) {
+    if (source.kind === "restored" && (source.continueLiveEdits || !source.journal.head().parent))
+      throw new PlayerPlanningFault("This regional checkpoint only has a read-only receiver.");
+    return sitePresentation.open.call(this, source, controls, telemetry, signal);
   },
 };
 
@@ -1544,6 +1616,11 @@ export const registration = {
         capability: regionalSequenceTool,
       },
       {
+        label: "Scoped regional expansion (experimental)",
+        catalog: scopedWindowWriteCatalog,
+        capability: scopedWindowReleaseTool,
+      },
+      {
         label: "Mixed-use signed blocks",
         catalog: mixedFrontageCatalog,
         capability: {
@@ -1597,7 +1674,12 @@ export const registration = {
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
     // This exact catalog already has its ordinary author-and-read tool.
-    if (lock === regionalContinuationCatalog || lock === regionalSequenceCatalog) return [];
+    if (
+      lock === regionalContinuationCatalog ||
+      lock === regionalSequenceCatalog ||
+      lock === scopedWindowWriteCatalog
+    )
+      return [];
     const companion = lock && installedSiteCompanion(lock);
     if (lock && companion) return [companionRecipient(lock, companion)];
     // Older commands, fields and catalogs stay bound to the same grant without

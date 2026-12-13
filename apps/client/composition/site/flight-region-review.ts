@@ -53,6 +53,12 @@ export type FlightRegionReview =
       readonly measured: number;
       /** Scoped editions can name the exact charter and adjacent read; neither is a grant. */
       readonly scope?: FlightReviewedScope;
+      /** Exact native offer shown by the one-shot author, never a write receipt. */
+      readonly window?: {
+        readonly edge: string;
+        readonly station: number;
+        readonly crossingMm: Vec3;
+      };
     };
 
 /** Exact ordinary review shape; only the original object can index private evidence. */
