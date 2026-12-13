@@ -1,3 +1,4 @@
+import type { SignedPlanTrace } from "./decision-trace";
 import type { ColdDistrictMeasurements } from "./cold-measurement";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { tryBlockStreets } from "./block-search";
@@ -39,7 +40,7 @@ interface AuthorizedKit extends RegionKit {
   readonly connectors?: true;
 }
 
-function authorized(kit: AuthorizedKit, field: SiteFrontier) {
+function authorized(kit: AuthorizedKit, field: SiteFrontier, decisions?: SignedPlanTrace) {
   // Use the same projected metres as the command scope on both signed
   // edges. Binary division can put an exactly fitting endpoint just below
   // its station number. With 1–10 m pitch only the nearest integer and its
@@ -50,6 +51,7 @@ function authorized(kit: AuthorizedKit, field: SiteFrontier) {
   return {
     kit,
     field,
+    ...(decisions && { decisions }),
     grant: {
       catalog: kit.metadata.lock,
       generation: regionalVersion,
@@ -115,6 +117,7 @@ export function populateDistricts(
     readonly signal: AbortSignal;
     readonly retained: boolean;
     readonly dense?: SpatialBudget;
+    readonly decisions?: SignedPlanTrace;
   },
 ): SiteResult {
   if (proposal.kind !== "Witness") return proposal;
@@ -124,30 +127,40 @@ export function populateDistricts(
     proposal.plan.blockStreets !== undefined ||
     proposal.plan.avenue !== undefined ||
     (kit.avenues && request.frontages && work?.retained)
-  )
+  ) {
+    work?.decisions?.record("scope_denied");
     return {
       kind: "Unresolved",
       reason: "Unsupported",
       detail: "New street planning requires empty signed land",
     };
+  }
   if (request.frontages === undefined) return proposal;
-  if (!kit.regional || proposal.plan.districts !== undefined || proposal.plan.feeders !== undefined)
+  if (
+    !kit.regional ||
+    proposal.plan.districts !== undefined ||
+    proposal.plan.feeders !== undefined
+  ) {
+    work?.decisions?.record("scope_denied");
     return {
       kind: "Unresolved",
       reason: "Unsupported",
       detail: "No signed growth grant for this installation",
     };
+  }
   const field = planSiteFrontier(request, proposal.plan, kit.stock);
   if (field.kind !== "Planned")
     return { kind: "Unresolved", reason: "RejectedAssignment", detail: field.detail };
   if (kit.connectors) {
     const grant = connectionGrant(request, field, kit);
-    if (!grant)
+    if (!grant) {
+      work?.decisions?.record("scope_denied");
       return {
         kind: "Unresolved",
         reason: "Unsupported",
         detail: "Missing independent connection authority",
       };
+    }
     // Resolve a missing bearing before asking an exterior solver for
     // capacity on that nonexistent street. One complete outcome or no
     // applicable gap; never retry a failed solve on the same placement.
@@ -155,10 +168,11 @@ export function populateDistricts(
       { request, survey: proposal.plan, kit, grant },
       proposal.work,
       work?.signal,
+      work?.decisions,
     );
     if (result) return result;
   }
-  const context = authorized(kit, field);
+  const context = authorized(kit, field, work?.decisions);
   const dry = kit.feeders && !work?.retained;
   const branches = installedFeederBranches(kit);
   const shortfall = new Map<string, number>();
@@ -182,6 +196,7 @@ export function populateDistricts(
       );
     } catch (error) {
       if (error !== streets.exhausted) throw error;
+      work?.decisions?.record("work_limit");
       return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
     }
   };
@@ -225,7 +240,8 @@ export function populateDistricts(
         const next = planSiteFrontier(request, candidate, kit.stock);
         if (next.kind !== "Planned") continue;
         const missing: string[] = [];
-        const source = authorized(kit, next);
+        const source = authorized(kit, next, work?.decisions);
+        work?.decisions?.record("route_alternative");
         const solved: DistrictNetwork =
           grid(source) ??
           planDistricts(
@@ -256,6 +272,7 @@ export function populateDistricts(
       }
     } catch (error) {
       if (error !== budget.exhausted) throw error;
+      work?.decisions?.record("work_limit");
       return {
         kind: "Unresolved",
         reason: "BudgetExceeded",

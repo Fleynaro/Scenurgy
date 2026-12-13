@@ -2,6 +2,7 @@ import {
   fitFrontierBlocks,
   issuedDensePages,
   executeSiteOperation,
+  SignedPlanTrace,
   checkDistricts,
   planSiteFrontier,
   type SiteFrontier,
@@ -150,7 +151,15 @@ export async function executeSiteWork(
       }
       value = { reviewHash, source: digest, trial };
     } else if (input.op === "plan") {
-      const assignment = await executeSiteOperation(kit, input.request, signal, input.observation);
+      const decisions =
+        input.request.frontages && span.isRecording() ? new SignedPlanTrace() : undefined;
+      const assignment = await executeSiteOperation(
+        kit,
+        input.request,
+        signal,
+        input.observation,
+        decisions,
+      );
       if (assignment.kind === "Witness" && assignment.plan.feeders)
         span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);
       if (assignment.kind === "Witness" && assignment.plan.tributary)
@@ -165,6 +174,13 @@ export async function executeSiteWork(
         );
       value = assignment;
       canonicalJson(value);
+      signal.throwIfAborted();
+      if (decisions)
+        span.addEvent("site.signed-plan", {
+          "scenurgy.site.signed.result":
+            assignment.kind === "Witness" ? assignment.kind : assignment.reason,
+          ...decisions.attributes(),
+        });
     } else if (input.op === "frontier" || compact) {
       let next: Region | undefined;
       if (input.op === "frontier") {

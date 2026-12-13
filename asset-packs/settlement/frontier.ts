@@ -26,6 +26,7 @@ export * from "./site/regions";
 export { promenadeFrame, type PromenadeFrame } from "./site/regions/promenade";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";
 export { executeSiteOperation } from "./specialists/site/operation";
+export { SignedPlanTrace } from "./site/regions/decision-trace";
 export {
   planDistrictNetwork,
   verifyDistrictNetwork,

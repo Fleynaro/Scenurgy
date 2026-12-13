@@ -357,6 +357,25 @@ choices. The seeded trial still selects the actual course. Contact with one lega
 component does not establish a non-repeating route or a supported crossing.
 Historical single-guide rivers keep their original sampling and work charges.
 
+### Live signed-plan decisions
+
+An ordinary signed district attempt adds one `site.signed-plan` event to its
+existing `site.worker` span when that span is sampled. The result names the
+actual terminal planning class, not a World commit. Nonzero counts distinguish
+missing dry frontage or road graph, trial-local parcel fit, incomplete or
+declined native stock proof, fixed storeys, a fitting storey alternative, route
+alternatives, and specific work or page limits. A count is what was observed
+in that attempt, not a claim that every possible route or design failed. This
+is especially useful when a worker exhausts its remaining search after one or
+more distinct rejected offers.
+
+These diagnostics share the dispatch trace and disappear with it. The worker
+does not put the counters in the plan, transport reply, receipt or history,
+and the cold receiver does not need the trace to reopen a World. The
+[combined signed-world tests](../../../tests/integration/player/p20-district-floor-retry.test.ts)
+check a closed road, an actual over-wide native shell, and a legal same-lot
+substitution without changing the old accepted archive.
+
 ### Native bearing for an interior service
 
 A separately versioned service contact can declare `bearing: "native-floor/v1"`

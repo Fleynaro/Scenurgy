@@ -81,9 +81,13 @@ export function planDistricts(
   const spend = () => {
     if (++faces > faceLimit) throw budget;
   };
+  const decisions = context.decisions;
   try {
     const issue = regionIssue(context, zones);
-    if (issue) return { kind: "Unresolved", reason: issue };
+    if (issue) {
+      decisions?.record(issue === "BudgetExceeded" ? "work_limit" : "scope_denied");
+      return { kind: "Unresolved", reason: issue };
+    }
     const { field, kit } = context,
       { plan } = field;
     const effective = commonRims(zones);
@@ -99,8 +103,10 @@ export function planDistricts(
           (z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade,
         )) &&
       !field.plan.blockStreets
-    )
+    ) {
+      decisions?.record("road_graph_missing");
       return { kind: "Unresolved", reason: "NoFrontage" };
+    }
     const grants = gradeScopes(effective, paired);
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
@@ -113,12 +119,14 @@ export function planDistricts(
       const offers: Offer[] = [];
       const possible = shortfall && new Map<string, Set<string>>();
       let possibleCount = 0;
+      let dryFrontage = false;
       // Visit only declared sites. A zoning box a million stations away costs
       // the same as one immediately outside the retained survey.
       for (let z = zone.min[1]; z < zone.end[1]; z++)
         for (let x = zone.min[0]; x < zone.end[0]; x++) {
           const t = field.sample(x, z);
           if (!t.road || t.bridge || !t.port || t.water || t.excluded) continue;
+          dryFrontage = true;
           const front: Cell = [x, z];
           for (const row of available) {
             const { width, depth } = parcelCells(row, plan.cellSize);
@@ -194,6 +202,8 @@ export function planDistricts(
             }
           }
         }
+      if (!dryFrontage) decisions?.record("no_dry_frontage");
+      else if (!offers.length) decisions?.record("parcel_fit_declined");
       if (possible && possibleCount < zone.count[0])
         shortfall(zone.id, zone.count[0] - possibleCount);
       offers.sort(
@@ -271,6 +281,9 @@ export function planDistricts(
       sharedSamples = new Set<string>();
     const selected: StreetPlot[] = [];
     const floorRetry = { eligible: false, enabled: false, examined: new Set<Offer>() };
+    const exactStoreys =
+      decisions &&
+      new Set(zones.filter(({ floors }) => floors && floors[0] === floors[1]).map(({ id }) => id));
     const measureOffer = (offer: Offer, item: SitePlacement) => {
       let plot = item === offer.plot.item ? offer.plot : { ...offer.plot, item };
       const candidate = streetChord(context, effective, plot);
@@ -295,7 +308,11 @@ export function planDistricts(
       if (match === undefined) {
         match = measureOffer(offer, offer.plot.item);
         checks.set(offer, match);
-        if (!match && offer.floorRange) floorRetry.eligible = true;
+        if (!match) {
+          decisions?.record("stock_proof_declined");
+          if (exactStoreys?.has(offer.plot.zone)) decisions?.record("exact_storey_fixed");
+          if (offer.floorRange) floorRetry.eligible = true;
+        }
       }
       if (!match && floorRetry.enabled && offer.floorRange && !floorRetry.examined.has(offer)) {
         floorRetry.examined.add(offer);
@@ -305,11 +322,14 @@ export function planDistricts(
         for (let offset = 1; offset < count; ++offset) {
           probe();
           const floors = lo + ((item.floors - lo + offset) % count);
+          decisions?.record("alternate_storey_tried");
           match = measureOffer(offer, { ...item, floors });
           if (match) {
+            decisions?.record("alternate_storey_fit");
             checks.set(offer, match);
             break;
           }
+          decisions?.record("stock_proof_declined");
         }
       }
       return match;
@@ -333,6 +353,7 @@ export function planDistricts(
       if (!match) return false;
       const { bytes, plot } = match;
       if (page.bytes + bytes > stockPageBytes) {
+        decisions?.record("page_allowance");
         fitState.resourceRefused = true;
         return false;
       }
@@ -369,7 +390,10 @@ export function planDistricts(
       if (!group) {
         const result = fit();
         if (result === "Exhausted") throw budget;
-        if (result === "TooLarge") fitState.resourceRefused = true;
+        if (result === "TooLarge") {
+          decisions?.record("page_allowance");
+          fitState.resourceRefused = true;
+        }
         return result === "Fits";
       }
       if (achieved === group.zone.count[0]) return place(i + 1, 0, 0, guided);
@@ -431,6 +455,7 @@ export function planDistricts(
           // Exhaustion leaves the last checked prefix intact. Do not reset
           // the account or hide a different physical or contract failure.
           if (error !== budget) throw error;
+          decisions?.record("work_limit");
           break optional;
         }
         if (!added) continue;
@@ -440,13 +465,18 @@ export function planDistricts(
           refresh = true;
         } else {
           undo(offer);
-          if (result === "Exhausted") break optional;
+          if (result === "Exhausted") {
+            decisions?.record("work_limit");
+            break optional;
+          }
         }
       }
     }
     const plots = selected.sort((a, b) => (a.item.id < b.item.id ? -1 : 1));
-    if (!verifyDistricts(context, zones, plots))
+    if (!verifyDistricts(context, zones, plots)) {
+      decisions?.record("readback_declined");
       return { kind: "Unresolved", reason: "Unsupported" };
+    }
     // The caller retains its own zone styling and must be free to edit a new
     // request. Freeze only detached records, never user-provided objects.
     return {
@@ -456,6 +486,7 @@ export function planDistricts(
       ),
     };
   } catch (error) {
+    if (error === budget) decisions?.record("work_limit");
     return { kind: "Unresolved", reason: error === budget ? "BudgetExceeded" : "Unsupported" };
   }
 }

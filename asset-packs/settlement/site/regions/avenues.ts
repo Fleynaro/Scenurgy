@@ -81,13 +81,21 @@ export function planDistrictNetwork(
   shortfall?: DistrictShortfall,
   pageFit?: DistrictPageFit,
 ): DistrictNetwork {
-  if (context.field.plan.avenue !== undefined) return { kind: "Unresolved", reason: "Authority" };
+  if (context.field.plan.avenue !== undefined) {
+    context.decisions?.record("scope_denied");
+    return { kind: "Unresolved", reason: "Authority" };
+  }
   if (context.grant.network !== avenueVersion)
     return planDistricts(context, zones, shortfall, pageFit);
   const denied = regionIssue(context, zones);
-  if (denied) return { kind: "Unresolved", reason: denied };
-  if (context.field.growth || context.field.plan.districts || context.field.plan.feeders)
+  if (denied) {
+    context.decisions?.record(denied === "BudgetExceeded" ? "work_limit" : "scope_denied");
+    return { kind: "Unresolved", reason: denied };
+  }
+  if (context.field.growth || context.field.plan.districts || context.field.plan.feeders) {
+    context.decisions?.record("scope_denied");
     return { kind: "Unresolved", reason: "Authority" };
+  }
   // At most 16,384 stations. Bound even discarded charts and graph waves
   // separately from the parcel solver's existing independent face budget.
   const budget = new SpatialBudget(360_000, signal);
@@ -111,6 +119,7 @@ export function planDistrictNetwork(
       if (!field) continue;
       budget.spend(area);
       if (needsAvenue(field, required)) continue;
+      context.decisions?.record("route_alternative");
       const result = planDistricts({ ...context, field }, zones);
       if (result.kind !== "Planned") {
         if (result.reason !== "NoFrontage") return result;
@@ -127,6 +136,7 @@ export function planDistrictNetwork(
     return { kind: "Unresolved", reason: "NoFrontage" };
   } catch (error) {
     if (error !== budget.exhausted) throw error;
+    context.decisions?.record("work_limit");
     return { kind: "Unresolved", reason: "BudgetExceeded" };
   }
 }

@@ -98,7 +98,7 @@ export function districtWorldPacks(calls: number[], rooms: SiteProviderPack = le
 
 /** @param seed - Stable combined survey seed.
  * @param floors - The author's exact district interval within one real landing.
- * @param options - Explicit room provider, optional hard exit route, exact room location or authored paint.
+ * @param options - Independent rooms, explicit placements/paving and optional real Worker telemetry.
  * @returns Ordinary worker and terminal World evidence under separately linked editions. */
 export async function runDistrictWorld(
   seed: number,
@@ -108,6 +108,8 @@ export async function runDistrictWorld(
     readonly joinExit?: true;
     readonly hallPin?: Cell;
     readonly samples?: SiteSketch["samples"];
+    readonly courses?: SiteSketch["courses"];
+    readonly telemetry?: Telemetry;
   } = {},
 ) {
   const trials: number[] = [];
@@ -154,7 +156,7 @@ export async function runDistrictWorld(
         ? [{ from: "hall", to: "well", kind: "connect" as const, distance: 1 }]
         : []),
     ],
-    courses: [
+    courses: options.courses ?? [
       {
         id: "spine",
         layer: "road",
@@ -175,7 +177,7 @@ export async function runDistrictWorld(
       },
     ],
   };
-  const telemetry = new Telemetry("test.signed-height", false);
+  const telemetry = options.telemetry ?? new Telemetry("test.signed-height", false);
   const parent = telemetry.start("test.signed-height");
   const trace = telemetry.inject(parent);
   const worker = transport(telemetry, kernel);

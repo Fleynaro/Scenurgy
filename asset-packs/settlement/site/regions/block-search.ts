@@ -132,6 +132,7 @@ export function tryBlockStreets(
   budget.spend(area * 3);
   const next = readBlockStreets(context, zones, selected);
   if (!next) return;
+  context.decisions?.record("route_alternative");
   const result = planDistricts(
     { ...context, field: next },
     zones,

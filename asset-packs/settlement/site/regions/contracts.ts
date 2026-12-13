@@ -1,3 +1,4 @@
+import type { SignedPlanTrace } from "./decision-trace";
 import type { ColdDistrictMeasurements } from "./cold-measurement";
 import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
@@ -197,6 +198,8 @@ export interface RegionContext {
   readonly kit: RegionKit;
   /** Optional one-reopen native proof memo, never supplied by the wire or planner. */
   readonly coldGeometry?: ColdDistrictMeasurements;
+  /** Attempt-local diagnostics; ignored by independent/cold source binding. */
+  readonly decisions?: SignedPlanTrace;
 }
 
 /** A classified refusal is atomic. A partially assembled district is never returned. */

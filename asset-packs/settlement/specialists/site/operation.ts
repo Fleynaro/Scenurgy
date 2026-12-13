@@ -1,3 +1,4 @@
+import type { SignedPlanTrace } from "../../site/regions/decision-trace";
 import type { SiteRequest, SiteResult } from "../../site/model";
 import type { SiteObservation } from "../../site/occupied";
 import { populateDistricts } from "../../site/regions/binding";
@@ -28,6 +29,7 @@ const maxContinuationChecks = 4;
  * @param request - Immutable, branch-local survey after semantic projection.
  * @param signal - Job lifetime. The coordinator separately fences its World revision.
  * @param observation - Protected local occupancy and terrain, including exclusions.
+ * @param decisions - Optional sampled diagnostics, owned by this compute attempt.
  * @returns A complete checked candidate, or a classified refusal without a local prefix.
  */
 export async function executeSiteOperation(
@@ -35,17 +37,20 @@ export async function executeSiteOperation(
   request: SiteRequest,
   signal: AbortSignal,
   observation?: SiteObservation,
+  decisions?: SignedPlanTrace,
 ): Promise<SiteResult> {
   // Keep the async delivery boundary even though both specialists run on the
   // same compute slot. An already retired job never begins local work.
   await Promise.resolve();
   signal.throwIfAborted();
-  if (denseReadOnly(kit))
+  if (denseReadOnly(kit)) {
+    decisions?.record("scope_denied");
     return {
       kind: "Unresolved",
       reason: "Unsupported",
       detail: "Signed page edition is read-only",
     };
+  }
 
   const dense =
     installedDenseAuthor(kit, kit.metadata.lock) ||
@@ -67,6 +72,7 @@ export async function executeSiteOperation(
       acceptCandidate(plan) {
         signal.throwIfAborted();
         if (attempts >= maxContinuationChecks) {
+          decisions?.record("work_limit");
           terminal = {
             kind: "Unresolved",
             reason: "BudgetExceeded",
@@ -80,6 +86,7 @@ export async function executeSiteOperation(
         const result = populateDistricts(request, { kind: "Witness", plan, work: 0 }, kit, {
           signal,
           retained: !!observation,
+          ...(decisions && { decisions }),
           ...(dense && { dense }),
         });
         if (result.kind === "Witness") {
@@ -98,6 +105,7 @@ export async function executeSiteOperation(
             }
           }
           rejectedDetail = result.detail;
+          decisions?.record("surface_reopened");
           return false;
         }
         // Missing authority or exhausted dependent work cannot be repaired by

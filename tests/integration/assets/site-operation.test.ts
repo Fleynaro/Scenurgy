@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { canonicalJson } from "@scenurgy/contracts";
 import { solveSite, type SiteObservation, type SiteRequest } from "@scenurgy/settlement-pack";
-import { executeSiteOperation, populateDistricts } from "@scenurgy/settlement-pack/frontier";
+import {
+  executeSiteOperation,
+  populateDistricts,
+  SignedPlanTrace,
+} from "@scenurgy/settlement-pack/frontier";
 import { installedSite, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import { siteReply } from "../../../apps/client/compute/site/packet";
 import { connectorGoal } from "../settlement/connector-goal";
@@ -13,8 +17,14 @@ import { connectorTransfer } from "./connector-transfer";
  * optional recipe field and refusal detail, not just a successful layout.
  * @param kit - Installed public readers. @param request - Bounded local obligations.
  * @param observation - Host-owned retained terrain and exclusion cells.
+ * @param trace - Optional real proposal diagnostics; the historical oracle ignores it.
  * @returns The result delivered from the actual worker operation. */
-async function compare(kit: SiteInstallation, request: SiteRequest, observation?: SiteObservation) {
+async function compare(
+  kit: SiteInstallation,
+  request: SiteRequest,
+  observation?: SiteObservation,
+  trace?: SignedPlanTrace,
+) {
   const signal = new AbortController().signal;
   const body = {
     op: "plan",
@@ -29,7 +39,7 @@ async function compare(kit: SiteInstallation, request: SiteRequest, observation?
     ...(observation && { observation }),
   });
   const prior = populateDistricts(request, local, kit, { signal, retained: !!observation });
-  const direct = await executeSiteOperation(kit, request, signal, observation);
+  const direct = await executeSiteOperation(kit, request, signal, observation, trace);
   const received = siteReply(await signedJob(kit, body), request, kit, body.catalog);
   expect(canonicalJson(direct)).toBe(canonicalJson(prior));
   expect(canonicalJson(received)).toBe(canonicalJson(prior));
@@ -63,10 +73,12 @@ it("preserves plain stock, retained cells and both stages' distinct refusals", a
 
 it("keeps the signed dependency on a separately installed worker's cold road recipe", async () => {
   const { request, plan, kit } = await connectorTransfer(true);
-  const actual = await compare(kit, request);
+  const trace = new SignedPlanTrace();
+  const actual = await compare(kit, request, undefined, trace);
   if (actual.kind !== "Witness") throw Error(actual.detail);
   expect(actual.plan).toEqual(plan);
   expect(actual.plan.avenue?.cells.length).toBeGreaterThan(1);
+  expect(trace.attributes()["scenurgy.site.signed.route_alternative"]).toBeGreaterThan(0);
 });
 
 it("also applies a required extension without frontage paint on the fallback World path", async () => {
@@ -83,9 +95,11 @@ it("retires a cancelled delivery before returning any local witness", async () =
   const { sketch, seed } = connectorGoal();
   const stop = new AbortController();
   const reason = Error("Retired survey");
-  const run = () => executeSiteOperation(kit, { ...sketch, seed }, stop.signal);
+  const trace = new SignedPlanTrace();
+  const run = () => executeSiteOperation(kit, { ...sketch, seed }, stop.signal, undefined, trace);
   const active = run();
   stop.abort(reason);
   await expect(active).rejects.toBe(reason);
   await expect(run()).rejects.toBe(reason);
+  expect(trace.attributes()).toEqual({});
 });

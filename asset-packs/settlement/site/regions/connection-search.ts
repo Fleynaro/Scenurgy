@@ -1,4 +1,5 @@
 import { freezeData } from "@scenurgy/contracts";
+import type { SignedPlanTrace } from "./decision-trace";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import type { SitePlan, SiteResult } from "../model";
 import { planDistricts } from "./index";
@@ -52,6 +53,7 @@ export function planConnection(source: ConnectionSource, signal?: AbortSignal): 
 /** @param source - Trusted fresh placement and bounded signed grant.
  * @param prior - Work already spent reaching this placement.
  * @param signal - Cancellation shared with the placement search.
+ * @param decisions - Ephemeral counts on the parent attempt, not connection authority.
  * @returns A complete outcome, or undefined *only* outside the single
  * unserved-band scope. No quota reset on failure, no fallback to an
  * already exhausted street search. */
@@ -59,8 +61,9 @@ export function commissionConnection(
   source: ConnectionSource,
   prior: number,
   signal?: AbortSignal,
+  decisions?: SignedPlanTrace,
 ): SiteResult | undefined {
-  const trial = attempt(source, true, signal);
+  const trial = attempt(source, true, signal, decisions);
   if (!trial) return;
   if (trial.kind === "Unresolved")
     return { ...trial, detail: "Signed connection: " + trial.reason };
@@ -71,11 +74,13 @@ export function commissionConnection(
  * @param acceptDirect - The writer can accept an ordinary feeder instead
  * of a second axis, whereas the standalone dual-delta API cannot.
  * @param signal - Cancellation across both solvers.
+ * @param decisions - Optional sampled signed-search observations.
  * @returns At most one checked approach. All choices share the same meter. */
 function attempt(
   source: ConnectionSource,
   acceptDirect: boolean,
   signal?: AbortSignal,
+  decisions?: SignedPlanTrace,
 ): Attempt | undefined {
   const budget = new SpatialBudget(120_000, signal);
   try {
@@ -85,7 +90,8 @@ function attempt(
     const { request, kit, grant } = source;
     const { field, zones, area, missing } = scope;
     budget.spend(area);
-    let tested = 0;
+    let tested = 0,
+      offeredDry = false;
     for (const trial of feederTrials(request, field, budget)) {
       if (++tested > 8) throw budget.exhausted;
       const feeder = trial.feeders?.[0];
@@ -93,11 +99,14 @@ function attempt(
       budget.spend(field.plan.tiles.length + area);
       const next = newBoundary(source, field, missing, feeder);
       if (!next) continue;
+      offeredDry = true;
+      decisions?.record("route_alternative");
+      const context = { field: next, kit, grant, ...(decisions && { decisions }) };
       // If direct stock might fit, decline the extra licence. Failure to
       // find a plot alone is not permission to cut another street.
       if (!needsAvenue(next, missing)) {
         if (!acceptDirect) return unsupported;
-        const direct = planDistricts({ field: next, kit, grant }, zones);
+        const direct = planDistricts(context, zones);
         if (direct.kind !== "Planned") {
           if (direct.reason === "BudgetExceeded") throw budget.exhausted;
           continue;
@@ -107,7 +116,7 @@ function attempt(
           return { kind: "Planned", plan, work: budget.used };
         continue;
       }
-      const result = planDistrictNetwork({ field: next, kit, grant }, zones, signal);
+      const result = planDistrictNetwork(context, zones, signal);
       if (result.kind !== "Planned") {
         if (result.reason === "BudgetExceeded") throw budget.exhausted;
         return result.reason === "NoFrontage" ? exhausted : unsupported;
@@ -124,9 +133,11 @@ function attempt(
         work: budget.used + (result.streetWork ?? 0),
       };
     }
+    if (!offeredDry) decisions?.record("no_dry_frontage");
     return exhausted;
   } catch (error) {
     signal?.throwIfAborted();
+    if (error === budget.exhausted) decisions?.record("work_limit");
     return error === budget.exhausted
       ? { kind: "Unresolved", reason: "BudgetExceeded" }
       : unsupported;
