@@ -214,6 +214,12 @@ neighbourhood and a signed river bend. No item, crossing, seed or region
 name grants access. The plain imported sketch uses no extra port or
 separate generation path.
 
+[Thicket trail](thicket-trail.edition.ts) links district and habitat 1.18
+only for their exact imported catalog. [The editable survey](../../player/examples/thicket-trail.json)
+uses ordinary land, paint and feature constraints. Its trail ends on dry
+terrain by the lake. No extra pack, revision grant, menu entry or Standard
+upgrade is needed; older surveys keep their own readers.
+
 [Rooted habitat](rooted-habitat.edition.ts) combines district constraints
 and [habitat 1.14](../../../../asset-packs/settlement/specialists/site/README.md)
 for [imported terrain](../../player/examples/highland-brook.json). The

@@ -23,6 +23,19 @@ water at [11, -7]. The displayed water batch matches the old upstream
 packet. The check uses the storage seam and NullEngine, not a WebGL
 capture or a mobile performance claim.
 
+[Thicket trail](thicket-trail.test.ts) rebinds an [editable lake survey](../../../apps/client/player/examples/thicket-trail.json)
+and rejects a foreign digest. A vegetation edit round-trips without changing
+the paint. One committed World is checkpointed and reopened through Continue.
+A single Node Worker rebuilds its retained geometry without planning again.
+The indexed tip in the [shrub section](../../../asset-packs/settlement/builders/site/thicket.png)
+remains 69.3 cm above the earth among 457 Nature stations.
+
+Starting at the ordinary ground entry, 798 native Havok steps visit both
+ends of the path and return across a 4.53 m range of capsule heights.
+The final dry cell reads as path; a short ray across the next cell's visible
+shallows misses solid ground. This checks a terrain path, not a Roads asset,
+with an in-memory checkpoint and Babylon NullEngine, not a browser run.
+
 [Rooted upland](rooted-survey.test.ts) rebinds the actual
 [portable sketch](../../../apps/client/player/examples/highland-brook.json)
 and checks that unauthorized digests remain inert. In the initial 26 × 26

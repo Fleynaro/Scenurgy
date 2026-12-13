@@ -1019,6 +1019,8 @@ the lease off spawn. Standard and the raised Rock ledge are separate.
 This does not authorize digging on remote pages or arbitrary edits to a
 retained substrate; mobile and first-person browser evidence remain open.
 
+**Editable thicket survey · 2026-12-13 · P20 IN_PROGRESS.** The [lake trail](../apps/client/player/examples/thicket-trail.json) now binds district and habitat 1.18 as an exact imported catalog, without migrating existing worlds. [Cold replay](../tests/integration/player/thicket-trail.test.ts) checks Worker geometry, the measured shrub blade and a continuous walk to the dry shore and back. This is a painted terrain path within one survey, not a Roads crossing or a new regional grant. Browser and mobile performance remain unmeasured.
+
 **Shrubs buried in dry hillsides · 2026-12-13 · P20 IN_PROGRESS.** Older dry fans adjusted trees but left connected shrub blades up to 2.005 m below measured grade. [Optional habitat 1.18](../asset-packs/settlement/builders/site/README.md#connected-understory-on-dry-facets) adjusts growth and spread, not placements. [Two remote watersheds and one retained lake](../tests/integration/settlement/thicket.test.ts) verify both tiers, actual contacts and unchanged protected surfaces. Extreme relief, split half-lines and clipped banks retain the old response; no Standard or mobile claim.
 
 **Dry rift support at aligned grades · 2026-12-13 · P20 IN_PROGRESS.**

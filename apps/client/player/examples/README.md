@@ -135,6 +135,25 @@ show measured positions, not a camera view. The [imported edition](../../composi
 cuts the local hillside only. The optional signed road extends walking
 coverage, not the excavation or the house.
 
+## Import the thicket trail
+
+Download [Thicket trail](thicket-trail.json). In `/world.html` choose
+**Custom presets → Open preset file**, then **Generate from JSON**.
+Use **Edit spatial sketch** first to change the terrain or trace a different
+path. These directions apply to the original file.
+
+**Save checkpoint → Continue → Walk on ground** starts you partway along
+the trail, facing east. Keep that heading. Hold **D** for about 23 m to the
+last dry patch next to the lake. **A** takes you back up the slope; continue
+about 19 m past the start to the other end. The thicket shown in the
+[measured leaf section](../../../../asset-packs/settlement/builders/site/thicket.png)
+is northwest of that end.
+
+This 102.87 m square uses [habitat 1.18](../../composition/site/thicket-trail.edition.ts)
+and district constraints. Twelve painted cells mark a path in the terrain,
+not a separate Roads asset. There is no crossing into the water or into a
+neighbouring district.
+
 ## Import a highland survey
 
 Download [Highland brook](highland-brook.json). In `/world.html` choose

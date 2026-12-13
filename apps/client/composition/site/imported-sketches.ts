@@ -10,6 +10,7 @@ import { urbanLinkCatalog, urbanContactCatalog } from "./urban-seam.edition";
 import { residentRoomsCatalog } from "./resident-rooms.edition";
 import { rockLedgeCatalog } from "./rock-ledge.edition";
 import { rootedHabitatCatalog } from "./rooted-habitat.edition";
+import { thicketTrailCatalog } from "./thicket-trail.edition";
 import { metricRiftCatalog } from "./metric-rift.edition";
 import { walkApproachCatalog } from "./walk-approach.edition";
 import { nativeLoungeCatalog } from "./native-lounge.edition";
@@ -41,6 +42,7 @@ interface ImportedSiteSketch {
  * remains separately deployed, as do Standard and every menu tool. */
 export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze([
   Object.freeze({ catalog: rootedHabitatCatalog }),
+  Object.freeze({ catalog: thicketTrailCatalog }),
   Object.freeze({ catalog: metricRiftCatalog }),
   Object.freeze({ catalog: residentRoomsCatalog }),
   Object.freeze({ catalog: rockLedgeCatalog }),
