@@ -3,10 +3,12 @@ import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenu
 import { allocatePlayerDraft } from "@scenurgy/player-sdk";
 import {
   buildSiteGeometry,
+  measureDryLanding,
   sitePathLiftM,
   sitePedestrian,
   siteRangeBehavior,
   type Cell,
+  type DryLandingResult,
   type SiteGeometry,
   type SitePlacement,
   type SitePlan,
@@ -14,6 +16,8 @@ import {
 } from "@scenurgy/settlement-pack";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
+import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
@@ -162,6 +166,155 @@ async function checkSeams(
   );
 }
 
+const profile = { widthM: 1.18, headroomM: 2.05, runM: 0.8 };
+
+function rehearsalOwner(id: string | null) {
+  return parseDurableId(id === null ? "survey:land" : "site:" + id, "");
+}
+
+/** Only the detached two-triangle plate is new. Keep the accepted contact
+ * scene and the actual grounded controller, including boundary handoffs.
+ * Three walks across the width leave room for the same physical capsule. */
+async function rehearse(
+  plan: SitePlan,
+  physical: SiteSurfaces,
+  p: SitePlacement,
+  measured: Extract<DryLandingResult, { kind: "Measured" }>,
+) {
+  const [dx, dz] = dirs[p.turn];
+  const [sx, sz] = front(p);
+  const m = (i: number) => (i + 0.5 - plan.size / 2) * plan.cellSize;
+  const size = plan.size * plan.cellSize * 0.5;
+  await withNativeContacts(
+    {
+      frame: parseDurableId("rehearsal:landing", ""),
+      covered: { min: [-size, -16, -size], max: [size, 45, size] },
+      bodies: [
+        ...physical.contacts.map((c) => ({ owner: rehearsalOwner(c.owner), contact: c })),
+        { owner: rehearsalOwner(measured.owner), contact: measured.plate },
+      ],
+      profile: { ...siteWalker, maxDistance: 4 },
+    },
+    ({ ray }, { scene, domain }) => {
+      // At the middle of the sloped plate the real collision surface is well
+      // above the underlying soil and attributed to the selected authority.
+      const length = plan.cellSize * 0.5 + profile.runM * 0.5,
+        mx = m(sx) - dx * length,
+        mz = m(sz) - dz * length;
+      for (const cross of [-0.54, 0, 0.54]) {
+        const x = mx + dz * cross,
+          z = mz - dx * cross;
+        expect(ray([x, p.y + 0.1, z], [x, p.y - 0.1, z])).toMatchObject({
+          kind: "Hit",
+          owner: rehearsalOwner(p.id),
+          position: [
+            expect.closeTo(x, 3),
+            expect.closeTo(p.y + sitePathLiftM / 2, 3),
+            expect.closeTo(z, 3),
+          ],
+        });
+      }
+      const controller = createGroundedTraversal(scene, () => domain, siteWalker);
+      try {
+        const n = Math.ceil(((p.depth + 1) * plan.cellSize) / (2 * siteWalker.stepMetres)),
+          span = ((p.depth + 1) * plan.cellSize) / (2 * n * siteWalker.stepMetres);
+        for (const lateral of [-0.21, 0, 0.21]) {
+          const start: Vec3 = [m(sx) + dz * lateral, p.y + 1.15, m(sz) - dx * lateral];
+          expect(controller.reset(domain, start).kind).toBe("Placed");
+          const supported = new Set<string>();
+          for (const sign of [-1, 1])
+            for (let i = 0; i < n; i++) {
+              const step = controller.step(domain, [sign * dx * span, sign * dz * span]);
+              assert(step.kind === "Moved", canonicalJson({ lateral, i, sign, step }));
+              supported.add(step.pose.support);
+            }
+          expect(supported).toEqual(new Set(["survey:land", rehearsalOwner(p.id)]));
+          const finish = controller.snapshot();
+          expect(finish?.centre[0]).toBeCloseTo(start[0], 5);
+          expect(finish?.centre[2]).toBeCloseTo(start[2], 5);
+        }
+      } finally {
+        controller.dispose();
+      }
+    },
+  );
+}
+
+/** Locate one actual soil triangle overlapping the interior proof window. The
+ * perturbation keeps the other stream and all neighboring stock unchanged. */
+function soilFace(
+  part: Pick<SiteGeometry["batches"][number], "positions" | "indices">,
+  origin: Vec3,
+  from: number,
+  to: number,
+) {
+  const { positions, indices } = part;
+  for (let i = from; i < to; i += 3) {
+    const points = [i, i + 1, i + 2].map((index) => {
+      const k = Number(indices[index]) * 3;
+      return [Number(positions[k]), Number(positions[k + 1]), Number(positions[k + 2])] as const;
+    });
+    if (
+      points.every((v) => v[1] === Math.fround(origin[1])) &&
+      ([0, 2] as const).every((axis) => {
+        const values = points.map((p) => p[axis]);
+        return origin[axis] >= Math.min(...values) && origin[axis] <= Math.max(...values);
+      })
+    )
+      return i;
+  }
+  return undefined;
+}
+
+function dropFace(indices: Uint16Array | Uint32Array, at: number) {
+  const next = indices.slice(0, indices.length - 3);
+  next.set(indices.subarray(at + 3), at);
+  return next;
+}
+
+function groundGap(cols: SiteSurfaces["contacts"], origin: Vec3) {
+  let removed = false;
+  const changed = cols.map((part) => {
+    if (part.owner !== null) return part;
+    const i = soilFace(part, origin, 0, part.indices.length);
+    if (i === undefined) return part;
+    removed = true;
+    return { ...part, indices: dropFace(part.indices, i) };
+  });
+  expect(removed).toBe(true);
+  return changed;
+}
+
+function opticalGap(mesh: SiteGeometry, origin: Vec3): SiteGeometry {
+  let removed = false;
+  return {
+    ...mesh,
+    batches: mesh.batches.map((batch) => {
+      if (removed) return batch;
+      for (const [row, part] of batch.parts.entries()) {
+        if (part.owner !== null || part.part !== "ground" || part.faceCount < 2) continue;
+        const i = soilFace(
+          batch,
+          origin,
+          3 * part.firstFace,
+          3 * (part.firstFace + part.faceCount),
+        );
+        if (i === undefined) continue;
+        removed = true;
+        const parts = batch.parts.map((p, index) =>
+          index === row
+            ? { ...p, faceCount: p.faceCount - 1 }
+            : index > row
+              ? { ...p, firstFace: p.firstFace - 1 }
+              : p,
+        );
+        return { ...batch, parts, indices: dropFace(batch.indices, i) };
+      }
+      return batch;
+    }),
+  };
+}
+
 it.each(trials)(
   "keeps a native public pergola on cold Standard but detects its unwalkable road rim ($seed)",
   async (trial) => {
@@ -183,6 +336,7 @@ it.each(trials)(
     }
     expect(distinct.size).toBe(3);
     const before = cold.snapshot();
+    let far: SiteGeometry | undefined;
     let lastHeight: number | undefined;
     for (const tier of ["far", "near"] as const) {
       const { plan, request, readback } = await restoreSite(cold, undefined, kit, undefined, {
@@ -223,7 +377,10 @@ it.each(trials)(
       expect(top - canopy.y).toBeGreaterThan(2.6);
       if (lastHeight !== undefined) expect(top).toBeCloseTo(lastHeight, 5);
       lastHeight = top;
-      if (tier === "far") continue;
+      if (tier === "far") {
+        far = mesh;
+        continue;
+      }
 
       const physical = await readSiteSurfaces(mesh, plan, stop);
       assert(physical);
@@ -282,6 +439,49 @@ it.each(trials)(
         },
       );
       expect(steps).toBeGreaterThan(100);
+
+      assert(far);
+      const measured = measureDryLanding(
+        plan,
+        { near: mesh, far, contacts: physical.contacts },
+        shade,
+        profile,
+      );
+      assert(measured.kind === "Measured", JSON.stringify(measured));
+      expect(measured.widthM).toBeGreaterThanOrEqual(profile.widthM);
+      expect(measured.roadM - measured.floorM).toBeCloseTo(sitePathLiftM, 6);
+      // The real separately retained bench has no clear inner route even
+      // though its stock role could equally reserve a nearby road station.
+      const seated = measureDryLanding(
+        plan,
+        { near: mesh, far, contacts: physical.contacts },
+        rest,
+        profile,
+      );
+      expect(seated).toMatchObject({ kind: "Refused", reason: "Obstruction" });
+      const centre = (i: number) => (i + 0.5 - plan.size / 2) * plan.cellSize;
+      const brokenAt: Vec3 = [
+        centre(canopy.at[0]) + dx * 0.18,
+        canopy.y,
+        centre(canopy.at[1]) + dz * 0.18,
+      ];
+      const gap = groundGap(physical.contacts, brokenAt);
+      const unsupported = measureDryLanding(
+        plan,
+        { near: mesh, far, contacts: gap },
+        shade,
+        profile,
+      );
+      expect(unsupported).toEqual({ kind: "Refused", reason: "Coverage", stream: "contact" });
+      expect(
+        measureDryLanding(
+          plan,
+          { near: mesh, far: opticalGap(far, brokenAt), contacts: physical.contacts },
+          shade,
+          profile,
+        ),
+      ).toEqual({ kind: "Refused", reason: "Coverage", stream: "far" });
+      await rehearse(plan, physical, canopy, measured);
 
       // Separate probe intentionally starts in the yard: roof and posts
       // are actual geometry, but they do not block the open interior.

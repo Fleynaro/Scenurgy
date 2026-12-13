@@ -179,6 +179,14 @@ export type { SiteReadback } from "./specialists/site/readback";
 export { checkInteriorReceipt } from "./specialists/site/interior-receipt";
 export { siteFlights, type SiteFlight, type SiteStepBody } from "./specialists/site/steps";
 export { siteRangeBehavior } from "./builders/site/optics";
+/** Detached read of a fully measured local dry landing; never a World grant. */
+export {
+  measureDryLanding,
+  type DryLandingContact,
+  type DryLandingProfile,
+  type DryLandingResult,
+  type DryLandingSource,
+} from "./builders/site/dry-landing";
 export {
   buildSiteGeometry,
   buildSiteRowPage,

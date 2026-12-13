@@ -84,3 +84,33 @@ Run locally: `npx vitest run tests/integration/player/p20-civic-shade.test.ts --
 The cold test uses Babylon NullEngine and native Havok, not Chromium or
 a mobile performance measurement. Its green result records the current
 physical blocker; it is not acceptance of the public approach.
+
+### Opt-in landing preflight (no World publication)
+
+The detached [`measureDryLanding`](../../asset-packs/settlement/builders/site/dry-landing.ts)
+measurement starts with those same cold public surveys and all accepted local
+owners. It proves continuous support over the entire requested width from exact
+indexed rectangles, requiring separate upright ground and pavement coverage in
+both optical LODs and in near native contacts. A bounded exact triangle/prism
+query excludes every intersecting opaque surface or rigid obstacle, including
+obstructions away from the centreline. The same controller's grade and capsule
+allowance bounds the panel before it is returned.
+
+The rehearsal uses an unchanged 45 mm road and a 0.8 m long, 1.18 m wide panel
+on that fixture's existing yard, rather than grading or cutting the old road.
+With only this candidate locally present, the unmodified Havok controller
+walks two directions at three lateral offsets in both cold surveys. The test
+independently observes contact near both edges, a conservative 5.625% grade and
+handoff between the native stock owner and land. An actual retained seating
+fixture blocks the same capability. Removing a single ground triangle from
+one native stream or from the distant draw tier refuses the independently
+otherwise complete view.
+
+The returned two-triangle surface is deliberately not a builder recipe,
+physical body, World receipt or Continue permission. This is a finite local,
+cardinal, dry and flat bearing profile with a complete source census; an
+unavailable or over-budget input cannot mint a grant. A subsequent separately
+pinned provider/frontage installation must bind its profile at admission,
+independently authenticate support, ownership and delivered coordinates before
+publishing, and reconstruct the exact plate on cold Continue. Existing
+Standard still has the original blocked edge.
