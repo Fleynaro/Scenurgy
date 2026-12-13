@@ -3,6 +3,7 @@ import type {
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
 import { connectRelay } from "./site/exchange";
+import { withFootprints } from "./site/footprints";
 import { calibrateRelay } from "./site/calibration";
 import { clearWidth, nativeStorey, serviceFloor, stairCount } from "./site/plan";
 import { buildWing } from "./site/project";
@@ -507,6 +508,10 @@ export const residentRooms: SiteProviderPack = {
   version: "1.12.0",
   recipes: sampledRooms.recipes.map((row) => (row === supported ? measuredInterior : row)),
 };
+
+/** Explicit optional supplier. Registering this pack does not upgrade a
+ * saved room, add a menu or change the rights of a player or worker. */
+export const profiledRooms = withFootprints(residentRooms, measuredInterior);
 
 /** A two-cut graph does not imply a horizontal bend. Use an additional
  * three-storey-only footprint, not an enlarged reservation for compact

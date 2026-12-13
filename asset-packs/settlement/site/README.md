@@ -177,6 +177,16 @@ charged to the aggregate allowance and the complete compact selection
 still fits the per-owner packet. See the [source join](../specialists/site/topology.ts)
 and [two named turns](../../levels/site/README.md#pinning-individual-turns).
 
+An optional `graphFootprint` qualifies one owner's graph with hard
+`(entity, node, profile, width, depth)` constraints. The two text arguments
+are a local graph ID and an installed supplier's profile key. Lengths
+normalize to metres before duplicate comparison. The packet contains
+unique pins in node order under the same byte limits. An exact native
+reader must accept the base graph and all its pins together. The
+[Levels implementation](../../levels/site/README.md#hard-chamber-dimensions)
+checks the actual supplied floor fans; other rows do not inherit this
+operation by sharing a graph shape or symbol.
+
 ### Nested placement
 
 [Supported volumes](interiors.ts) participate in the ordinary placement search. An

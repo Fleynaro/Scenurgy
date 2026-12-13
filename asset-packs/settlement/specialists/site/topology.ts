@@ -91,6 +91,75 @@ export function componentGraphs(ir: GenerationIR, catalog: Catalog, stock: SiteS
     ensure(topologySize(qualified), "BudgetExceeded");
     attached.set(id, qualified);
   }
+  // Apply dimensions only after resolving selectors and full graphs, so
+  // constraint order can never select a different owner or physical member.
+  const footprints = new Set(
+    stock.rows.flatMap((r) => (r.graphFootprint ? [r.graphFootprint] : [])),
+  );
+  if (footprints.size) {
+    type Pin = NonNullable<Commitment["footprints"]>["nodes"][number];
+    const demands = new Map<string, { operation: string; nodes: Map<string, Pin> }>();
+    for (const { expression, strength } of ir.constraints) {
+      if (expression.kind !== "call" || !footprints.has(expression.op)) continue;
+      const { op, args } = expression;
+      const [target, name, profile, width, depth] = args;
+      const id = role(target),
+        owner = attached.get(id);
+      ensure(
+        owner &&
+          strength === "hard" &&
+          args.length === 5 &&
+          name?.kind === "literal" &&
+          typeof name.value === "string" &&
+          owner.graph.nodes.some((node) => node === name.value) &&
+          profile?.kind === "literal" &&
+          typeof profile.value === "string" &&
+          width?.kind === "quantity" &&
+          width.value.unit === "m" &&
+          width.value.value > 0 &&
+          depth?.kind === "quantity" &&
+          depth.value.unit === "m" &&
+          depth.value.value > 0,
+        "RejectedAssignment",
+      );
+      const pin = {
+        node: name.value,
+        profile: profile.value,
+        widthM: width.value.value,
+        depthM: depth.value.value,
+      };
+      const record = demands.get(id) ?? { operation: op, nodes: new Map<string, Pin>() };
+      const old = record.nodes.get(pin.node);
+      // No unit-dependent rounding, tolerance or last-value-wins at this
+      // boundary. A millimetre authored twice in different units is still
+      // the same pin only if the normalized quantities actually agree.
+      ensure(
+        record.operation === op &&
+          (!old ||
+            (old.profile === pin.profile &&
+              old.widthM === pin.widthM &&
+              old.depthM === pin.depthM)),
+        "RejectedAssignment",
+      );
+      record.nodes.set(pin.node, pin);
+      demands.set(id, record);
+    }
+    for (const [id, record] of demands) {
+      const owner = attached.get(id);
+      ensure(owner);
+      const nodes = [...record.nodes.values()].sort((a, b) => (a.node < b.node ? -1 : 1));
+      const qualified = { ...owner, footprints: { operation: record.operation, nodes } };
+      ensure(
+        stock.rows.some((r) => acceptsGraph(r, qualified)),
+        "RejectedAssignment",
+      );
+      const n = topologySize(qualified);
+      // Charge the extra canonical payload once, preserving the historical
+      // accounting of the uncompressed primary and edge selector graphs.
+      ensure(n && (bytes += n - topologySize(owner)) <= topologyBytes, "BudgetExceeded");
+      attached.set(id, qualified);
+    }
+  }
   return attached;
 }
 

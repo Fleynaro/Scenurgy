@@ -96,6 +96,14 @@ refuse unmatched, closed and incorrectly directed requests atomically.
 The same test installs an independent [rock receiver](../../../asset-packs/settlement/specialists/site/README.md#raised-rock-ledge), rebuilds both providers before restore and compares the five shelf cells to one unbroken upper lip at Y = 6 m. It walks the near contact stream through the shelter and back. The far tier is read independently, not walked. A shifted or optical-only lip, missing cover, changed edition and closed or legacy counterpart each refuse.
 Run `npx vitest run tests/integration/player/raised-receiver.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Hard chamber footprints](room-footprints.test.ts) registers an optional
+Levels supplier for the existing authoring interface, not a Player menu.
+A west-facing, two-floor fork and a south-facing loop both retain their
+metric box and circular terminal through re-editing and cold reconstruction
+at both details. The first case walks to three sealed ends and back on
+native ground. A centimetre of substituted width invalidates either
+witness. Conflicting or out-of-policy requests leave the journal empty.
+
 [Neighbouring venues](neighbouring-rooms.test.ts) joins a cyclic hub to a
 branching annex. They reuse local node and edge names; their entrances,
 desk-and-chair pair and hamper remain owner-scoped. One cold actor walks

@@ -155,6 +155,10 @@ export interface SiteStockRecipe {
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
   readonly graphOperation?: string;
+  /** Hard (owner, node, profile, width, depth) -> Boolean predicate.
+   * No node is independently addressable as a World item. An opted-in
+   * native reader must measure the dimensions in both delivered tiers. */
+  readonly graphFootprint?: string;
   /** Optional hard (entity, graph) predicate. Its graph must be a strict
    * projection of named edges in this recipe's main graph, never an overlay
    * that silently changes endpoints or authorizes additional geometry. */
@@ -312,6 +316,18 @@ export function siteStockRegistry(
         ))
     )
       throw RangeError("Unowned graph operation");
+    const footprint = recipe.graphFootprint;
+    if (
+      footprint !== undefined &&
+      (!recipe.graphOperation ||
+        recipe.verifySlots !== "native/v1" ||
+        !parseSymbol(footprint, "").startsWith(
+          recipe.provider.slice(0, recipe.provider.indexOf(":") + 1),
+        ) ||
+        fullGraphs.has(footprint) ||
+        footprint === recipe.graphSelection?.operation)
+    )
+      throw RangeError("Unbound graph footprint");
     const selection = recipe.graphSelection;
     if (
       selection !== undefined &&

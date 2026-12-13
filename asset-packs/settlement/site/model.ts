@@ -79,6 +79,18 @@ export interface SiteItem {
      * Its endpoints and direction must agree with the complete graph;
      * only their sorted local IDs need to cross the worker boundary. */
     readonly selection?: { readonly operation: string; readonly edges: readonly string[] };
+    /** Sparse hard dimensions in the owner's local X/Z plane. No poses,
+     * semantic entities or callable builders travel with these quantities.
+     * A profile belongs to its installed supplier, not a Site style enum. */
+    readonly footprints?: {
+      readonly operation: string;
+      readonly nodes: readonly {
+        readonly node: string;
+        readonly profile: string;
+        readonly widthM: number;
+        readonly depthM: number;
+      }[];
+    };
   };
   readonly region?: readonly [number, number, number, number];
   /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */

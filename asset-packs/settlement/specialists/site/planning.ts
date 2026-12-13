@@ -310,7 +310,12 @@ function prepare(
     const { op, args } = c;
     if (args[0]?.kind === "role") {
       const graph = graphs.get(args[0].ref);
-      if (graph?.operation === op || graph?.selection?.operation === op) continue;
+      if (
+        graph?.operation === op ||
+        graph?.selection?.operation === op ||
+        graph?.footprints?.operation === op
+      )
+        continue;
     }
     if (args[1]?.kind === "role" && targets.get(args[1].ref)?.operation === op) continue;
     if (op === "site:limit") {

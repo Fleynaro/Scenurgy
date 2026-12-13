@@ -454,6 +454,41 @@ install [Hollow's carved ledge](../../settlement/specialists/site/README.md#rais
 and request `hollow:RockLedge` instead. No extra placement grant or
 rear street access follows. Omitting the fourth argument retains 1.15.
 
+### Hard chamber dimensions
+
+Install [profiledRooms](footprints.ts) instead of `residentRooms` in a
+**new**, opt-in 1.17.0 catalog. Keep the usual `rooms:circulation`
+graph. Add one hard predicate per named chamber that needs an exact plan:
+
+```ts
+author.require(
+  "size",
+  "rooms:footprint",
+  author.ref("courts"),
+  "a",
+  "round",
+  { value: 4875, unit: "mm" },
+  { value: 4875, unit: "mm" },
+);
+```
+
+The two lengths are local X and Z spans before the building turns. Use
+`box` for independent lengths, `round` for one diameter supplied twice.
+Each span must be 4.6–5.2 m: the existing station reserve and doorway
+shoulders still apply. The straight one- or two-floor solver reserves
+one free, horizontal terminal for the circular room. It assigns omitted
+dimensions and all positions, ducts, finish and stair sockets. A pin
+cannot move a landing into that terminal or force a second drum.
+Without any pins the original 1.12 builder and reader run unchanged.
+
+[Readback](footprints.ts) checks the four actual rectangular corners
+or the clipped 48-sided rim and its two chord ends in each detail.
+The nominal round diameter is the distance between opposite flats
+before the cut, not the post-cut bounding box. The Float32 observation
+tolerance is 0.03 mm; it never reconciles two differing source values.
+See the [authored and cold tests](../../../tests/integration/player/room-footprints.test.ts).
+No new Player registration, exterior access or permission follows.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

@@ -870,6 +870,27 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
+  // Generic member pins qualify one owner's graph. No second type,
+  // entity or implicit permission to mutate a generated item is created.
+  for (const op of new Set(
+    recipes.flatMap((row) => (row.graphFootprint ? [row.graphFootprint] : [])),
+  )) {
+    const sig = metadata.resolve(op, "operation", context, "/site/footprint").signature;
+    if (
+      operations.has(op) ||
+      sig?.args.length !== 5 ||
+      sig.args[0]?.kind !== "entity" ||
+      sig.args[1]?.kind !== "text" ||
+      sig.args[2]?.kind !== "text" ||
+      !sig.args.slice(3).every((a) => a.kind === "number" && a.dimension === "length") ||
+      sig.result.kind !== "boolean" ||
+      sig.binder ||
+      sig.connective ||
+      sig.relation
+    )
+      fault("Invalid graph footprint operation");
+    operations.add(op);
+  }
   // One operation may be implemented by several host recipes. It must
   // never shadow a goal, a use, or another supplier's measurement.
   for (const op of new Set(

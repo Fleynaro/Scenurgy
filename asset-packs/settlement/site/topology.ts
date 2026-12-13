@@ -16,7 +16,7 @@ const nodeCap = 16,
 const packet = { ...defaultInputLimits, maxBytes: 1536, maxArrayItems: edgeCap };
 type GraphOffer = Pick<
   SiteStockRecipe,
-  "graphOperation" | "graphNodeLimit" | "graphEdgeLimit" | "graphSelection"
+  "graphOperation" | "graphNodeLimit" | "graphEdgeLimit" | "graphSelection" | "graphFootprint"
 >;
 
 /** @param row - One immutable catalog recipe, not worker data.
@@ -50,6 +50,10 @@ export function acceptsGraph(row: GraphOffer | undefined, value?: Topology) {
     (value === undefined ||
       (value.graph.nodes.length <= (row?.graphNodeLimit ?? 8) &&
         value.graph.edges.length <= (row?.graphEdgeLimit ?? 8) &&
+        (value.footprints === undefined ||
+          (row?.graphFootprint !== undefined &&
+            !Object.is(value.footprints, null) &&
+            value.footprints.operation === row.graphFootprint)) &&
         (value.selection === undefined ||
           (row?.graphSelection?.operation === value.selection.operation &&
             value.selection.edges.length <= row.graphSelection.maxEdges))))
@@ -62,11 +66,12 @@ export function acceptsGraph(row: GraphOffer | undefined, value?: Topology) {
  * provider, not this common boundary, decides which graphs are embeddable. */
 export function topologySize(value: Topology): number {
   try {
-    const { operation, graph, selection } = value;
+    const { operation, graph, selection, footprints } = value;
     const kind: unknown = graph.kind;
     if (
       parseSymbol(operation, "").length > 192 ||
-      Object.keys(value).length !== (selection === undefined ? 2 : 3) ||
+      Object.keys(value).length !==
+        2 + Number(selection !== undefined) + Number(footprints !== undefined) ||
       kind !== "graph" ||
       typeof graph.directed !== "boolean" ||
       Object.keys(graph).length !== 4 ||
@@ -114,8 +119,35 @@ export function topologySize(value: Topology): number {
         if (cursor++ >= graph.edges.length) return 0;
       }
     }
-    // Symbol and local identifiers are ASCII, and the only other values
-    // here are boolean and fixed wire keys, so code units equal bytes.
+    if (footprints !== undefined) {
+      if (
+        Object.keys(footprints).length !== 2 ||
+        parseSymbol(footprints.operation, "").length > 192 ||
+        footprints.operation === operation ||
+        footprints.operation === selection?.operation ||
+        !array(footprints.nodes) ||
+        !footprints.nodes.length ||
+        footprints.nodes.length > nodes.size
+      )
+        return 0;
+      before = "";
+      for (const entry of footprints.nodes) {
+        if (
+          Object.keys(entry).length !== 4 ||
+          !nodes.has(entry.node) ||
+          entry.node <= before ||
+          !parseLocalId(entry.profile, "") ||
+          !Number.isFinite(entry.widthM) ||
+          entry.widthM <= 0 ||
+          !Number.isFinite(entry.depthM) ||
+          entry.depthM <= 0
+        )
+          return 0;
+        before = entry.node;
+      }
+    }
+    // Identifiers, profiles, canonical lengths and the fixed wire keys are
+    // all ASCII; code units therefore equal the actual UTF-8 byte count.
     return canonicalJson(value, packet).length;
   } catch {
     return 0;
