@@ -51,3 +51,33 @@ collision simulation. Its intensity controls have no real-world units.
    and exit/reset. Capture real Babylon frames of impact, detached pieces
    and the persistent damaged state. Note observed budgets and distinguish
    desktop render checks from mobile performance.
+
+## Follow-up — permanent dents and contact footprint
+
+The owner requested a second form of damage: a fictional contact can deform
+a surface without opening it. This extends the same transient Models
+session; it does not authorize World state changes or model a real collision.
+
+The builder may add relative compliance to an existing component response.
+The common runtime applies the dent to current vertex positions and refreshes
+picking and normals for affected geometry. It must not add a crack decal as
+a substitute for displacement, close already opened holes, or mutate the
+original asset. Preserve stable owner ranges, UVs, and shared seams as the
+surface stretches. Hard stock with no suitable response does not silently
+become soft. Current impact controls use abstract gameplay values, not
+engineering estimates.
+
+The contact profile separates **intensity** (depth) from **relative contact
+area** (footprint). Area is linear in the control value; the corresponding
+length scales with its square root. Projectile blast controls retain their
+existing meaning. A compact visual contact cue does not decide the hit or
+substitute for a dent. Deformation and fracture share the same current
+mesh, picking and reset path.
+
+**Verification:** Re-hit a displaced panel and prove a changed surface depth
+with a ray; vary area at fixed strength and strength at fixed area. Test
+welded/coincident render vertices, rigid adjacent parts, and a later fracture
+through the bent surface. In Models, compare the same plate and camera
+before and after the ram and verify that the reset matches the clean panel.
+Do not infer ship-wide rigid-body collision, stress propagation, mobile
+performance or persistent World support from this pilot.
