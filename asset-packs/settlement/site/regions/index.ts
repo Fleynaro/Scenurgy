@@ -125,7 +125,8 @@ export function planDistricts(
     if (
       (large ||
         zones.some(
-          (z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade,
+          (z) =>
+            z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade || z.footprint,
         )) &&
       !field.plan.blockStreets
     ) {
@@ -308,6 +309,9 @@ export function planDistricts(
     const inset = new Set(effective.filter((z) => z.walkWidth !== undefined).map((z) => z.id));
     const walls = path || share ? new WeakMap<SitePlacement, FrontSpan>() : undefined;
     const measure = districtProof(context, walls);
+    const footprints = new Map(
+      effective.filter((zone) => zone.footprint).map((zone) => [zone.id, zone.footprint] as const),
+    );
     const checks = new WeakMap<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
       // Backtracking is a stack. A second claim never replaces the first:
@@ -333,6 +337,7 @@ export function planDistricts(
         },
         candidate,
         inset.has(plot.zone),
+        footprints.get(plot.zone),
       ) &&
         (!alignments.has(plot.zone) || !!plot.frontNormal)
         ? { bytes, plot }

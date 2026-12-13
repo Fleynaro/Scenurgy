@@ -100,6 +100,7 @@ export {
   urbanGapSitePack,
   urbanLinkSitePack,
   urbanContactSitePack,
+  urbanFootprintSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

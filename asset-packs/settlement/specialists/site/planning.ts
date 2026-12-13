@@ -1,3 +1,4 @@
+import { footprintOperation } from "../../site/regions/massing";
 import { projectRegionalContinuation, regionalContinuationClause } from "./regional-continuation";
 import {
   fittedServicePairs,
@@ -301,6 +302,7 @@ function prepare(
       c.op === "urbanrims:continuity" ||
       c.op === "urbanrims:maxWallGap" ||
       c.op === "urbanrims:wallShare" ||
+      c.op === footprintOperation ||
       c.op === "urbanrims:sidewalk" ||
       c.op === "urbanrims:promenade" ||
       c.op === "urbanrims:boundary" ||

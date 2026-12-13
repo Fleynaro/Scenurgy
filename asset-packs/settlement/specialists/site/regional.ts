@@ -1,3 +1,8 @@
+import {
+  footprintOperation,
+  validStreetFootprint,
+  type StreetFootprint,
+} from "../../site/regions/massing";
 import { author, freezeData } from "@scenurgy/contracts";
 import type {
   ConstraintDraft,
@@ -551,6 +556,10 @@ export function regionalDraft(
       );
     if (zone.floors)
       constraints.push(author.require(key + "Levels", "regional:levels", zone.id, ...zone.floors));
+    if (zone.footprint)
+      constraints.push(
+        author.require(key + "Footprint", footprintOperation, zone.id, ...zone.footprint),
+      );
     if (zone.style)
       constraints.push(
         author.require(
@@ -618,9 +627,19 @@ export function projectRegions(ir: GenerationIR, step: number) {
     transverses = new Map<string, number>();
   const styles = new Map<string, SiteStyle>(),
     floors = new Map<string, Cell>();
+  const footprints = new Map<string, StreetFootprint>();
   let surveys = 0;
-  for (const { expression: t } of ir.constraints) {
+  for (const clause of ir.constraints) {
+    const { expression: t } = clause;
     if (t.kind !== "call") continue;
+    if (t.op === footprintOperation) {
+      const key = label(t.args[0]);
+      const bounds = t.args.slice(1).map(number);
+      ensure(clause.strength === "hard" && !clause.inherited && !t.connective);
+      ensure(!footprints.has(key) && validStreetFootprint(bounds));
+      footprints.set(key, bounds);
+      continue;
+    }
     if (
       t.op === "streetjunctions:bank" ||
       t.op === "urbanrims:crossLink" ||
@@ -786,8 +805,11 @@ export function projectRegions(ir: GenerationIR, step: number) {
       levels = floors.get(z.id);
     styles.delete(z.id);
     floors.delete(z.id);
+    const footprint = footprints.get(z.id);
+    footprints.delete(z.id);
     return {
       ...z,
+      ...(footprint && { footprint }),
       ...(wallShare !== undefined && { wallShare }),
       ...(maxWallGap !== undefined && { maxWallGap }),
       ...(walkWidth !== undefined && { walkWidth }),
@@ -824,7 +846,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
       styles.size === 0 &&
       floors.size === 0 &&
       collectors.size === 0 &&
-      transverses.size === 0,
+      transverses.size === 0 &&
+      footprints.size === 0,
   );
   return { size, frontages };
 }
@@ -969,4 +992,25 @@ export const urbanLinkSitePack: SiteProviderPack = freezeData({
 export const urbanContactSitePack: SiteProviderPack = freezeData({
   ...urbanLinkSitePack,
   version: "1.12.0",
+});
+
+/** New typed group constraint on already measurable native bodies. Buildings,
+ * parcel and page authorities still come from their exact installed contracts. */
+export const urbanFootprintSitePack: SiteProviderPack = freezeData({
+  ...urbanContactSitePack,
+  version: "1.13.0",
+  symbols: [
+    ...urbanContactSitePack.symbols,
+    {
+      id: footprintOperation,
+      kind: "operation",
+      label: "Bound the native building width and depth of each frontage premise",
+      signature: { args: [text, scalar, scalar, scalar, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanContactSitePack.usage,
+    [footprintOperation]:
+      "Signed frontage group, minimum and maximum width, then minimum and maximum depth. Positive integer millimetres, inclusive. Width follows the local façade; depth follows its approach direction. Bounds each actual native building body including bays and overhangs, not its plot, sidewalk or access strip. Specify once per group.",
+  },
 });

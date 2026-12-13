@@ -1,6 +1,7 @@
 import { regionalTechnologySitePack, technologyAvailability } from "./technology";
 import { projectRegionalContinuation, supportsRegionalContinuation } from "./regional-continuation";
 import { projectRegions } from "./regional";
+import { installedUrbanFootprint } from "../../site/regions/connection-identity";
 import { frontageScopesConflict, frontageZoneLimit } from "../../site/regions/contracts";
 import {
   socketTargets,
@@ -139,6 +140,21 @@ function countedRelationalInventory(
  * and whether a simple local birth may use an unrecorded scope alternative. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
   const successor = hasRetainedSourceCore(kit.metadata);
+  const footprint = installedUrbanFootprint(kit, kit.metadata.lock);
+  if (footprint)
+    ensure(
+      revision === 0 &&
+        kit.regional &&
+        !ir.rules.some(({ derive }) =>
+          derive.some(
+            ({ expression }) =>
+              expression.kind === "call" &&
+              /^(?:regional|urbanrims|urbanpairs|streetlanes|streetjunctions):/u.test(
+                expression.op,
+              ),
+          ),
+        ),
+    );
   if (kit.metadata.packPin(regionalTechnologySitePack.namespace))
     ensure(
       revision === 0 &&
@@ -244,6 +260,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     !kit.strata &&
     !kit.walkNetworks &&
     !continuation &&
+    !footprint &&
     !kit.stock.hasMeasurements &&
     !decks &&
     !scoped &&
@@ -290,6 +307,7 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
   return (
     supportsRelationalSiteSource(kit.metadata) ||
     supportsRegionalContinuation(kit.metadata) ||
+    installedUrbanFootprint(kit, kit.metadata.lock) ||
     kit.strata === true ||
     kit.promenades === true ||
     kit.packedFloors === true ||
@@ -474,6 +492,17 @@ export async function checkSiteSource(
   }
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
   if (supportsRegionalContinuation(kit.metadata)) ensure(priorRevision === 0 && kit.regional);
+  if (installedUrbanFootprint(kit, kit.metadata.lock)) {
+    // Keep the original birth contract, not merely the durable assignment.
+    // A geometrically valid lot cannot compensate for removing its group
+    // width, changing a role floor interval, or moving the obligation to a peer.
+    admitSiteSource(ir, kit, priorRevision);
+    ensure(
+      canonicalJson(projectRegions(ir, request.cellSize).frontages) ===
+        canonicalJson(request.frontages ?? []),
+      "RejectedAssignment",
+    );
+  }
   if (
     kit.promenades ||
     kit.packedFloors ||

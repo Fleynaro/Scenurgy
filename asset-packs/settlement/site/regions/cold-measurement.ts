@@ -1,4 +1,5 @@
 import type { FrontSpan } from "./wall-read";
+import type { StreetFootprint } from "./massing";
 import { rigidExterior } from "../../builders/site/fabrication";
 import type { SiteStockRecipe } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SitePlan, SiteRequest } from "../model";
@@ -12,6 +13,7 @@ type DistrictMeasure = (
   report: Report,
   direction?: Cell,
   inset?: boolean,
+  footprint?: StreetFootprint,
 ) => boolean;
 
 interface ExactReading {
@@ -20,6 +22,7 @@ interface ExactReading {
   readonly bytes: number;
   readonly angle: Cell | undefined;
   readonly inset: boolean;
+  readonly footprint: StreetFootprint | undefined;
   readonly advanceMm: number | undefined;
   readonly faces: number;
   /** Local rigid prototype extremes only. No side, grouping or pass verdict. */
@@ -141,14 +144,15 @@ export class ColdDistrictMeasurements {
     // Shape validation and this index both run inside the district reader’s
     // refusal boundary; a malformed archive is never a memo authority.
     const owners = new Set(this.plan.districts?.map(({ item }) => item));
-    return (plot, spend, report, normal, inset = false) => {
+    return (plot, spend, report, normal, inset = false, footprint) => {
       const recipe = kit.stock.form(plot.form);
       if (!owners.has(plot) || plot.pavedEntry !== undefined || !recipe || !rigidExterior(recipe))
-        return direct(plot, spend, report, normal, inset);
+        return direct(plot, spend, report, normal, inset, footprint);
       const seen = this.readings.get(plot);
       if (
         seen?.recipe === recipe &&
         seen.inset === inset &&
+        seen.footprint === footprint &&
         (!walls || seen.wall !== undefined) &&
         sameDirection(seen.direction, normal)
       ) {
@@ -179,6 +183,7 @@ export class ColdDistrictMeasurements {
         },
         normal,
         inset,
+        footprint,
       );
       const wall = walls?.get(plot);
       if (accepted && result && !seen)
@@ -188,6 +193,7 @@ export class ColdDistrictMeasurements {
           bytes: result.bytes,
           angle: result.angle,
           inset,
+          footprint,
           advanceMm: result.advanceMm,
           faces: faceCount,
           ...(wall && { wall: Object.freeze([wall[0], wall[1]] as const) }),

@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-footprint"
   | "urban-contact"
   | "urban-link"
   | "urban-gap"
@@ -284,7 +285,13 @@ export function installedUrbanLink(kit: RegionKit | undefined, catalog: unknown)
  * @param catalog - Original World authorization, not an asserted packet width.
  * @returns Permission for an uncut rigid frontage to prove its contact index stride. */
 export function installedUrbanContact(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-contact");
+  return installed(kit, catalog, "urban-contact") || installedUrbanFootprint(kit, catalog);
+}
+
+/** @param kit - Actual locally sealed installation. @param catalog - Full sender lock.
+ * @returns Authority to read the ground-plan dimensions of native signed stock. */
+export function installedUrbanFootprint(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-footprint");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

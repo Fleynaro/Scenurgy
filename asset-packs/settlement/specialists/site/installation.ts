@@ -41,6 +41,7 @@ import {
   urbanGapSitePack,
   urbanLinkSitePack,
   urbanContactSitePack,
+  urbanFootprintSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -472,7 +473,8 @@ export async function installSiteProviders(
   if (banks && !subdivision) fault("Dry bank approaches require the exact signed page verifier");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanContact = paths.includes(urbanContactSitePack);
+  const urbanFootprint = paths.includes(urbanFootprintSitePack);
+  const urbanContact = urbanFootprint || paths.includes(urbanContactSitePack);
   const urbanLink = urbanContact || paths.includes(urbanLinkSitePack);
   const urbanGap = urbanLink || paths.includes(urbanGapSitePack);
   const urbanBearing = urbanGap || paths.includes(urbanBearingSitePack);
@@ -504,7 +506,8 @@ export async function installSiteProviders(
         p !== urbanBearingSitePack &&
         p !== urbanGapSitePack &&
         p !== urbanLinkSitePack &&
-        p !== urbanContactSitePack,
+        p !== urbanContactSitePack &&
+        p !== urbanFootprintSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -1109,7 +1112,9 @@ export async function installSiteProviders(
                 ? urbanGap
                   ? urbanLink
                     ? urbanContact
-                      ? "urban-contact"
+                      ? urbanFootprint
+                        ? "urban-footprint"
+                        : "urban-contact"
                       : "urban-link"
                     : "urban-gap"
                   : "urban-bearing"

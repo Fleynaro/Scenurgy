@@ -8,7 +8,8 @@ import { streetChord } from "./street-chord";
 import { FrontEnvelope, angledFaceBytes, frontSweep } from "../../builders/site/oblique-front";
 import { wallDemand } from "./wall-share";
 import { WallRead, type FrontSpan } from "./wall-read";
-import { rigidOpening } from "../../builders/site/fabrication";
+import { NativeFootprint, matchesStreetFootprint, type StreetFootprint } from "./massing";
+import { rigidExterior, rigidOpening } from "../../builders/site/fabrication";
 import { rigidVariant } from "../../builders/site/rigid-variant";
 import {
   installedStreetFronts,
@@ -49,7 +50,9 @@ export const districtBlock = ([x, z]: Cell) =>
  * @param row - Local provider. @returns Whether the declared service, dry support
  * and approach contracts match. Subtractive ground joints need their own cut proof. */
 export function serves({ kit }: RegionContext, zone: FrontageZone, row: SiteStockRecipe): boolean {
-  return suppliesDryFrontage(kit.metadata, zone.type, row);
+  return (
+    (!zone.footprint || rigidExterior(row)) && suppliesDryFrontage(kit.metadata, zone.type, row)
+  );
 }
 
 /** @param catalog - Exact active type hierarchy. @param role - Requested abstract type.
@@ -186,6 +189,7 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
       corners: number;
       envelope: FrontEnvelope | undefined;
       wall: FrontSpan | undefined;
+      body: ReturnType<NativeFootprint["span"]>;
     }
   >();
   const proof = (
@@ -194,8 +198,12 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
     size: (bytes: number, angle?: Cell, advanceMm?: number) => void,
     normal?: Cell,
     inset = false,
+    footprint?: StreetFootprint,
   ): boolean => {
     const variant = active ? rigidVariant(kit.stock, p, field.plan.seed) : undefined;
+    // An unproven silhouette is not a fit. The historical nonrigid path
+    // remains eligible only when the director did not ask for this evidence.
+    if (footprint && variant === undefined) return false;
     if (variant === undefined)
       return measuredDistrict(context, p, spend, (n) => {
         size(n);
@@ -217,12 +225,14 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
       p.y,
       variant,
       sweep,
+      ...(footprint ? ["body"] : []),
     ]);
     let measuredStock = sizes.get(key);
     if (measuredStock === undefined) {
       const envelope = angles ? new FrontEnvelope(sweep) : undefined;
       const door = walls && sweep ? rigidOpening(kit.stock.form(p.form)) : undefined;
       const gauge = door?.wall && door.kind === "door" ? new WallRead(door) : undefined;
+      const body = footprint ? new NativeFootprint() : undefined;
       let measured = 0,
         corners = 0;
       if (
@@ -237,13 +247,21 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
           variant,
           envelope,
           gauge,
+          body,
         )
       )
         return false;
-      measuredStock = { bytes: measured, corners, envelope, wall: gauge?.span() };
+      measuredStock = {
+        bytes: measured,
+        corners,
+        envelope,
+        wall: gauge?.span(),
+        body: body?.span(),
+      };
       sizes.set(key, measuredStock);
     }
-    const { bytes, envelope } = measuredStock;
+    const { bytes, envelope, body } = measuredStock;
+    if (footprint && (!body || !matchesStreetFootprint(body, footprint))) return false;
     if (
       normal &&
       envelope &&
@@ -288,6 +306,7 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
  * @param variant - A local-space template variant, never a placement ID.
  * @param envelope - Optional attempt-local doorway and full body evidence.
  * @param gauge - Observe masonry on the same charged compact prototype.
+ * @param body - If required, observe the actual exterior but never its generated approach.
  * @returns True when all emitted vertices and the detail input fit the reservation. */
 function measuredDistrict(
   context: RegionContext,
@@ -297,6 +316,7 @@ function measuredDistrict(
   variant?: number,
   envelope?: FrontEnvelope,
   gauge?: WallRead,
+  body?: NativeFootprint,
 ): boolean {
   const { field, kit } = context,
     { cellSize, seed } = field.plan;
@@ -318,7 +338,10 @@ function measuredDistrict(
     kit.stock,
     (part, points, detail, _material, approach) => {
       envelope?.add(points, approach);
-      if (!approach) gauge?.add(part, points);
+      if (!approach) {
+        gauge?.add(part, points);
+        body?.add(points);
+      }
       // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
       // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
       const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;
@@ -387,7 +410,10 @@ export function verifyDistricts(
     const list = (x: unknown): boolean => Array.isArray(x);
     if (
       !context.field.plan.blockStreets &&
-      zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade)
+      zones.some(
+        (z) =>
+          z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade || z.footprint,
+      )
     )
       return false;
     const limit =
@@ -492,6 +518,7 @@ export function verifyDistricts(
           },
           streetChord(context, effective, lot),
           zone.walkWidth !== undefined,
+          zone.footprint,
         ) ||
         advanceMm !== lot.advanceMm ||
         (zone.promenade && !normal) ||

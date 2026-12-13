@@ -2161,3 +2161,41 @@ the near contact grants movement.
 ```sh
 SCENURGY_REPORT_SETTLEMENT=1 npx vitest run tests/integration/settlement/city-directions.test.ts -t 'additional approved frontage' --maxWorkers=1 --minWorkers=1
 ```
+
+## Native footprint bands per frontage group (`urbanrims@1.13.0`, opt-in)
+
+`urbanrims:footprint(group, minWidthMm, maxWidthMm, minDepthMm, maxDepthMm)`
+sets one hard, inclusive interval per axis for **each** requested premise in
+that group. Width runs parallel to the native façade. Depth is measured along
+its approach direction. The indexed building body, including bays and roof
+overhangs, counts. The grade reserve, street approach and sidewalk do not.
+Nothing requires two groups in the same district to request the same interval,
+storeys, purpose or palette. A conflicting exact type is not substituted.
+
+The [body probe](massing.ts) observes the already charged compact native
+exterior; a certified pad size or a missing observation cannot establish a
+footprint. Its measured span is unchanged by rotating the frontage, advancing
+the doorway or splitting the body between signed pages. The existing signed
+reader uses that same exterior in both delivered tiers. Shared placement tries
+other ordinary eligible stock/poses, under the same face and search budgets.
+The independent verifier checks the original projection and measurements
+before F11, and cold recovery binds both to the authenticated direct genesis
+request. No extra owner, seam, surface mutation or retained amendment follows
+from a dimension requirement.
+
+The ordinary [portable-input test](../../../../tests/integration/player/urban-footprint.test.ts)
+uses the existing generation recipient through a separate trusted host link.
+This is not a Standard/private preset migration or a menu registration. It
+controls the selection of existing native designs, not arbitrary resizing of
+stock or an unrestricted downtown layout.
+
+At seed 486201 both two-storey housing groups choose detached stock when the
+width and depth are omitted. The two bands instead select two 10.17–10.50 m
+wide by 9.89–9.92 m deep dwellings and two 20.38 × 15.93 m apartments.
+Both 3-storey shops remain, as do the surveyed walk and exact lamp pin. The
+test reconstructs the dimensions from indexed near and far pages in the real
+oblique façade frames. It repeats with an impossible depth on a fixed house
+and verifies no group writes. A transposed 918283 survey accepts seven
+premises without the bands but exhausts the same page/search allowance when
+the broader group must use apartments. It writes nothing; this is a resource
+refusal, not a proof that such a neighbourhood cannot exist.

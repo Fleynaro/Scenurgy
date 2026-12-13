@@ -1,4 +1,5 @@
 import { validBankPair, type BankPair } from "./collector-banks";
+import { validStreetFootprint, type StreetFootprint } from "./massing";
 import { crossLinks } from "./cross-link";
 import { validPublicLead, type PublicLead } from "./public-lead";
 import { exactSeamPitch } from "./page-seam";
@@ -31,6 +32,7 @@ import {
   installedUrbanWallShare,
   installedUrbanBearing,
   installedUrbanGap,
+  installedUrbanFootprint,
   installedUrbanLink,
   installedPublicLead,
   installedUrbanBlocks,
@@ -126,6 +128,7 @@ export interface FrontageZone extends StationBox {
   readonly maxWallGap?: number;
   /** Exact minimum clear width in metres on either side, normal to the axis. */
   readonly walkWidth?: number;
+  /** Exact native shell dimensions for this named group only. */ readonly footprint?: StreetFootprint;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -358,6 +361,8 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       (zone.wallShare !== undefined && !installedUrbanWallShare(kit, grant.catalog)) ||
       (zone.maxWallGap !== undefined && !installedUrbanGap(kit, grant.catalog)) ||
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
+      (zone.footprint !== undefined &&
+        (!installedUrbanFootprint(kit, grant.catalog) || !validStreetFootprint(zone.footprint))) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||
           !validPromenade(zone, field, bearing) ||
