@@ -1,3 +1,4 @@
+import { dryArm, sameBank, validBank } from "./collector-banks";
 import { validPublicLead, sameLead } from "./public-lead";
 import { leadBearing } from "./lead-bearing";
 import { fitsPromenadeWalk, promenadeFrame, samePromenade } from "./promenade";
@@ -96,6 +97,7 @@ export function collectorAgreement(
           r.zone === g.id &&
           !!r.spans === (!!g.outline && !g.promenade) &&
           sameLead(r.publicLead, g.publicLead) &&
+          sameBank(r.bank, g.bank) &&
           sameLead(r.crossLink, g.crossLink) &&
           samePromenade(r.promenade, g.promenade) &&
           r.walkWidth === g.walkWidth &&
@@ -140,6 +142,7 @@ export function blockStreetShape(
             Number(r.transverseLane !== undefined) +
             Number(r.subdivide !== undefined) +
             Number(r.publicLead !== undefined) +
+            Number(r.bank !== undefined) +
             Number(r.crossLink !== undefined) +
             Number(r.promenade !== undefined) +
             Number(r.walkWidth !== undefined) +
@@ -155,6 +158,8 @@ export function blockStreetShape(
         positions(r.rows) &&
         positions(r.columns) &&
         (r.publicLead === undefined || validPublicLead(r.publicLead)) &&
+        (r.bank === undefined ||
+          (validBank(r.bank) && r.transverseLane !== undefined && r.subdivide === true)) &&
         (r.crossLink === undefined ||
           (r.publicLead !== undefined &&
             r.promenade !== undefined &&
@@ -210,6 +215,7 @@ function validSpans(
 interface RoadMap {
   readonly streets: Map<string, Pick<FrontierPort, "id" | "y">>;
   readonly clearance: Set<string>;
+  readonly reserved: Set<string>;
 }
 
 /** Reconstruct the street graph from arithmetic progress along the *actual*
@@ -323,6 +329,19 @@ function trace(
     for (let c = Math.min(west, lo); c <= Math.max(hi, east); ++c)
       if ((c < lo || c > hi) && !put(...land(i, c))) return false;
   }
+  if (route.bank) {
+    // These nine dry samples cover the entire extension and both lips,
+    // including ground on the other side of the page or the terminal cut.
+    const arm = dryArm(field, route);
+    if (!arm || arm.cells.some((c) => map.reserved.has(c.join(":")))) return false;
+    for (const cell of arm.cells) {
+      const owner = map.streets.get(cell.join(":"));
+      if (owner && (owner.id !== p.id || cell[cross] !== arm.at(0)[cross])) return false;
+      if (!owner && cell[cross] === arm.at(0)[cross]) return false;
+    }
+    if (!put(...arm.at(1))) return false;
+    for (const cell of arm.cells) map.reserved.add(cell.join(":"));
+  }
   // A block grid must really provide additional frontage in its own grant.
   // Even a real stock item on the old artery does not certify a branch.
   return (
@@ -357,13 +376,14 @@ export function readBlockStreets(
   )
     return;
   const domains = new Map(blockDomains(zones).map((zone) => [zone.id, zone]));
-  const map: RoadMap = { streets: new Map(), clearance: new Set() };
+  const map: RoadMap = { streets: new Map(), clearance: new Set(), reserved: new Set() };
   for (const route of routes) {
     const zone = domains.get(route.zone);
     if (
       !zone ||
       (!!zone.outline && !zone.promenade) !== !!route.spans ||
       !sameLead(route.publicLead, zone.publicLead) ||
+      !sameBank(route.bank, zone.bank) ||
       !sameLead(route.crossLink, zone.crossLink) ||
       !samePromenade(route.promenade, zone.promenade) ||
       zone.walkWidth !== route.walkWidth ||
@@ -379,6 +399,14 @@ export function readBlockStreets(
     )
       return;
     domains.delete(route.zone);
+  }
+  // One isolated trial may choose its row, but a joint solve and every
+  // reprojection must see BOTH commissioned arms at one measured level.
+  if ((plots || routes.length > 1) && zones.some((z) => z.bank)) {
+    const banks = routes.filter((r) => r.bank).map((r) => dryArm(field, r));
+    const [a, b] = banks;
+    if (banks.length !== 2 || !a || !b || a.sign === b.sign || a.p.id === b.p.id || a.p.y !== b.p.y)
+      return;
   }
   // Prospective one-domain trials know no neighbours. Full candidate
   // reads and all received plans must recover every authorized handoff.
@@ -404,6 +432,14 @@ export function readBlockStreets(
       const t = field.sample(x, z),
         key = [x, z].join(":");
       const owner = map.streets.get(key);
+      if (map.reserved.has(key))
+        return {
+          ...t,
+          ...(owner && { road: true, port: owner.id, y: owner.y }),
+          streetReserve: true,
+          vegetation: 0,
+          rock: 0,
+        };
       if (owner) return { ...t, road: true, port: owner.id, y: owner.y, vegetation: 0, rock: 0 };
       return map.clearance.has(key) ? { ...t, vegetation: 0, rock: 0 } : t;
     },

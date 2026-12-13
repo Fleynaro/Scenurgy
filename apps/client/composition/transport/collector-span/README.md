@@ -103,3 +103,51 @@ Float32 cut without rounding up to the nominal width; the small difference
 in the strict minimum test is numerical, not a distinct sidewalk design.
 The observed ground is level 750 mm **along** each side of the join,
 45 mm below the existing running surface. This is not a test of a new slab.
+
+## Reserve two open dry ends in a fresh Site
+
+This is a **different, opt-in street provider**, not a reinterpretation of
+the occupied T junctions above. The [exact installation](../../site/urban-seam.edition.ts)
+`collectorBankCatalog` pins `streetjunctions@1.1.0`; Standard and every prior
+lock retain their closed returns. Use `siteDraft` on the original World
+generation request. On each of the two frontage declarations supply
+`subdivide: true`, `collectorLane`, `transverseLane`, and the same
+`bank: { river: "brook", between: [[-19, 15], [-19, 24]] }`. The coordinates
+here are the example's outer junction centres, **not** water or bridge ends.
+This projects to two `streetjunctions:bank(group, path, river)` demands.
+Order and path reversal are immaterial. There is no menu or default change.
+
+- [The paired reservation](../../../../../asset-packs/settlement/site/regions/collector-banks.ts)
+  accepts one bilateral pair on adjacent disjoint signed rectangular grants.
+  Both name the real intervening river and the same transverse lane width.
+  The aligned junctions are 9 or 17 stations apart, face out from page
+  edges and retain the necessary lateral collar on each page. Pitches are
+  multiples of 0.5 m within the existing collector domain.
+- Each side needs a fully dry, naturally level three-by-three collar at
+  the same original road bed. A plot, landing, prior road, forbidden
+  station or unsupported grade cannot supply it. No bank earthworks or
+  automatic cutting back of an already-built sidewalk. The ordinary
+  receiver charges the actual junction and terminal pages (no other
+  building owner on them), still within 3 MiB each and the unchanged
+  300k work ceiling. These are bounded signed reads, not a map scan.
+- The actual Routes network now clips an additional transverse arm from
+  each four-way hub to **one** new dry station. The outward ends stop at
+  their far edges with two running strips, two continuous footways and
+  flush edging. The opposite ends are **not joined across the water**.
+  These surface preparations give no span authority, structural bearing,
+  freeboard, retaining walls, loading, or traffic simulation.
+
+[Cold tests](../../../../../tests/integration/spatial/collector-banks.test.ts)
+check both outward cuts and inward page seams independently, from indexed
+near, far and native collision data. On level terrain, seeds 31007 (Z) and
+7376 (X) preserve two apartments and two shops per World. Their two lanes
+are 3 m and 3.25 m each respectively, with 1.12999 m or more of measured
+clear walking width per side in both cases. Both samples have a 45 mm
+surface rise on a zero datum and 750 mm of verified, level ground on
+each side of each free rim. The unconnected distance is 51 and 54 m
+respectively. Turning on untreated relief is refused, not silently graded.
+
+Negative requests leave the immutable head and view untouched, with no
+event batch and no terminal command receipt. An unresolved command may
+still have a live retry claim. This is not a successful checkpoint, and
+the test never drops the claim to force an apparent save.

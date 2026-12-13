@@ -1,3 +1,4 @@
+import { linkChart } from "./cross-link";
 import { promenadeGraph } from "./promenade-network";
 import { clipCollectors } from "./rim-search";
 import { freezeData } from "@scenurgy/contracts";
@@ -51,7 +52,26 @@ function grid(
       : tight && trial < 2
         ? infillBands(zone.min[direction], zone.end[direction], trial === 0 ? 0 : -1)
         : bands(zone.min[direction], zone.end[direction], cellSize, salt);
-  const rows = lines(axis, skew);
+  let rows = lines(axis, skew);
+  if (zone.bank) {
+    const chart = linkChart(zone.bank.between),
+      row = chart.point(0)[axis];
+    const first = rows[0],
+      last = rows.at(-1);
+    // The Director pins an actual outlet, not a new field of intersections.
+    // Keep both terminal returns and all compatible trial rows fixed.
+    if (
+      chart.cross !== axis ||
+      first === undefined ||
+      last === undefined ||
+      row - first < blockSeparation ||
+      last - row < blockSeparation
+    )
+      return;
+    rows = rows.filter((t) => Math.abs(t - row) >= blockSeparation);
+    rows.push(row);
+    rows.sort((a, b) => a - b);
+  }
   const columns = lines(cross, skew ^ 0x62e2b6a5).filter(
     (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
   );
@@ -60,6 +80,7 @@ function grid(
     zone: zone.id,
     ...(zone.subdivide && { subdivide: true as const }),
     port: port.id,
+    ...(zone.bank && { bank: zone.bank }),
     ...(zone.publicLead && { publicLead: zone.publicLead }),
     rows,
     columns,
@@ -100,6 +121,7 @@ export function tryBlockStreets(
     leadCharge += work;
     // Both grants pay for their share of the three-station survey on
     // both complete reads. The nominal lead account remains unchanged.
+    if (zone.bank) leadCharge += 32;
     if (zone.crossLink) {
       const [a, b] = zone.crossLink;
       leadCharge += 3 * (1 + Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]));
@@ -133,7 +155,7 @@ export function tryBlockStreets(
         if (zone.outline) budget.spend(cells * 3);
         const candidate = grid(context, zone, p, attempt, pressure.has(zone.id));
         if (!candidate) continue;
-        budget.spend(cells * 3 + work);
+        budget.spend(cells * 3 + work + (zone.bank ? 32 : 0));
         if (readBlockStreets(context, zones, [candidate])) {
           route = candidate;
           break;

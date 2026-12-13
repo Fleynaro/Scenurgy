@@ -154,7 +154,7 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
   return visitPad(p, (x, z, foundation) => {
     if (grant.excluded.some((b) => containsStation(b, x, z))) return false;
     const t = field.sample(x, z);
-    if (t.water || t.bridge || t.excluded) return false;
+    if (t.water || t.bridge || t.excluded || t.streetReserve) return false;
     if (t.road) return !foundation && t.port === port && t.y === p.y;
     // A local permit does not flatten a cliff. Bound cut/fill relative to pitch
     // and in metres, irrespective of the apparent screen-space slope.

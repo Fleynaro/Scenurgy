@@ -22,6 +22,7 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  collectorBankSitePack,
   urbanGradeSitePack,
   urbanSeamSitePack,
   urbanLateralSitePack,
@@ -423,11 +424,16 @@ export async function installSiteProviders(
   if (paths.some((p) => p.namespace === streetLaneSitePack.namespace && p !== streetLaneSitePack))
     fault("Street lanes require the exact urban collector reader");
   if (lanes && !fronts) fault("Street lanes require installed signed street fronts");
-  const junctions = paths.includes(streetJunctionSitePack);
+  const banks = paths.includes(collectorBankSitePack);
+  const junctions = banks || paths.includes(streetJunctionSitePack);
   if (
     paths.some(
-      (p) => p.namespace === streetJunctionSitePack.namespace && p !== streetJunctionSitePack,
-    )
+      (p) =>
+        p.namespace === streetJunctionSitePack.namespace &&
+        p !== streetJunctionSitePack &&
+        p !== collectorBankSitePack,
+    ) ||
+    (banks && paths.includes(streetJunctionSitePack))
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
@@ -447,6 +453,7 @@ export async function installSiteProviders(
     paths.filter((p) => p.namespace === urbanPairSitePack.namespace).length > 1
   )
     fault("Urban subdivision requires the exact issued page constructor");
+  if (banks && !subdivision) fault("Dry bank approaches require the exact signed page verifier");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
   const urbanContact = paths.includes(urbanContactSitePack);
@@ -1123,6 +1130,7 @@ export async function installSiteProviders(
       sharedGrades,
       pageSeams,
       sideSeams,
+      banks,
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

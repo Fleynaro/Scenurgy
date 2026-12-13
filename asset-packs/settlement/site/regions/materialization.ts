@@ -448,6 +448,7 @@ export function planSiteFrontier(
             detail: "Unverified signed motor junction",
           };
         const { transverse, across } = graph;
+        if (graph.terminal) table.set(graph.terminal.at.join(":"), graph.terminal.profile);
         const crossing = Object.freeze({ ...transverse, crosswalk: true as const });
         for (const [row, junctions] of across) {
           for (let c = transverse.first; c <= transverse.last; c++) {

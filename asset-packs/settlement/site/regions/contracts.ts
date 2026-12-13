@@ -1,3 +1,4 @@
+import { validBankPair, type BankPair } from "./collector-banks";
 import { crossLinks } from "./cross-link";
 import { validPublicLead, type PublicLead } from "./public-lead";
 import { exactSeamPitch } from "./page-seam";
@@ -80,6 +81,8 @@ export interface RegionalGrant extends StationBox {
  * be abstract; the requester need not name a recipe, a street or any coordinate
  * inside the supplied district. It grants no power over retained owners. */
 export interface FrontageZone extends StationBox {
+  /** One reciprocal grant for two dry outward termini; no water or earthworks. */
+  readonly bank?: BankPair;
   /** Signed transverse between two actual public approaches. Requires
    * a matching declaration inside the neighbouring district. */
   readonly crossLink?: PublicLead;
@@ -182,6 +185,8 @@ export interface DryFeeder {
  * junction coordinates are read at each signed row, never extrapolated from
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
+  /** Opposite enrolled hub centres, never an inferred opening on a retained graph. */
+  readonly bank?: BankPair;
   /** Both recipients retain this exact transverse, never a guessed path. */
   readonly crossLink?: PublicLead;
   /** Finite axial demand on this exact measured outlet. */ readonly publicLead?: PublicLead;
@@ -456,7 +461,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
   )
     return "InvalidZones";
-  if (!crossLinks(seen)) return "InvalidZones";
+  if (!validBankPair({ grant, kit, field }, seen) || !crossLinks(seen)) return "InvalidZones";
   if (!validPromenadeWalks(seen, field.plan.cellSize, bearing)) return "InvalidZones";
   // Mixed-use groups may provide the two axes independently. After the
   // disjoint-or-identical scope proof, this minimum identifies one volume.

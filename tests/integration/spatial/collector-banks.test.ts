@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import { siteDraft, restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { siteDraft, restoreSite, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import {
   type Cell,
   type SiteSketch,
@@ -23,7 +23,11 @@ import {
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { bundledSite } from "../../../apps/client/composition/site-installation";
+import {
+  collectorBankCatalog,
+  urbanContactCatalog,
+} from "../../../apps/client/composition/site/urban-seam.edition";
+import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import {
   splitCollectorSheets,
@@ -58,6 +62,16 @@ async function bankWorld(seed: number, pitch: number, lane: number, rotate: bool
     nextSequence: 1,
   };
   const journal = new WorldJournal(genesis);
+  const { xy, site } = bankSketch(pitch, lane, rotate, relief);
+  const outcome = await host.handle(journal, canonicalJson(siteDraft(genesis, site)), signal);
+  if (outcome.kind !== "Committed") throw Error(canonicalJson(outcome));
+  const saved = journal.captureRootCheckpoint();
+  const cold = WorldJournal.recover(genesis, structuredClone(saved));
+
+  return { kit, xy, journal, cold, saved };
+}
+
+function bankSketch(pitch: number, lane: number, rotate: boolean, relief: number) {
   const xy = (x: number, z: number): Cell => (rotate ? [z, x] : [x, z]);
   const size = 33;
   const samples: SiteSample[] = [];
@@ -102,14 +116,8 @@ async function bankWorld(seed: number, pitch: number, lane: number, rotate: bool
       { ...zone, id: "shops", min: xy(-34, 20), end: xy(-2, 48), type: "built:Shop" },
     ],
   };
-  const outcome = await host.handle(journal, canonicalJson(siteDraft(genesis, site)), signal);
-  if (outcome.kind !== "Committed") throw Error(canonicalJson(outcome));
-  const saved = journal.captureRootCheckpoint();
-  const cold = WorldJournal.recover(genesis, structuredClone(saved));
-
-  return { kit, xy, journal, cold, saved };
+  return { xy, site };
 }
-
 async function verifyBanks(seed: number, pitch: number, lane: number, rotate: boolean) {
   const { kit, xy, journal, cold, saved } = await bankWorld(seed, pitch, lane, rotate);
   // Resolve from a new signed field twice: once from the committing journal,
@@ -486,3 +494,213 @@ it.each([
   },
   45000,
 );
+
+// The author controls junction centres and both independent service demands.
+// No draft carries a pre-fabricated road, finished height or surveyed token.
+function bankRequest(
+  pitch: number,
+  lane: number,
+  rotate: boolean,
+  reverse = false,
+  row = -19,
+  relief = 0,
+) {
+  const { xy, site } = bankSketch(pitch, lane, rotate, relief);
+  const zones = site.frontages;
+  if (!zones) throw Error("No authorized volumes");
+  const edge = (flip: boolean): readonly [Cell, Cell] =>
+    flip ? [xy(row, 24), xy(row, 15)] : [xy(row, 15), xy(row, 24)];
+  const uses = zones.map((z, i) => ({
+    ...z,
+    bank: { river: "brook", between: edge(reverse !== (i === 0)) },
+  }));
+  return { xy, site: { ...site, frontages: reverse ? uses.reverse() : uses } };
+}
+
+async function birth(seed: number, site: SiteSketch) {
+  const kit = await siteForLock(collectorBankCatalog);
+  const genesis = {
+    world: id("head"),
+    timeline: id("branch"),
+    seed: parseWorldSeed(seed),
+    catalog: kit.metadata.lock,
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const journal = new WorldJournal(genesis);
+  const host = await siteGeneration(journal, undefined, { installation: kit });
+  const before = journal.snapshot();
+  const result = await host.handle(canonicalJson(siteDraft(genesis, site)), signal);
+  if (result.kind !== "Committed") {
+    // An unresolved attempt can retain a retryable command claim. It
+    // cannot publish even one arm or advance the durable event cursor.
+    expect(result.kind).toBe("Unresolved");
+    expect(journal.head()).toBe(before.head);
+    expect(journal.read()).toBe(before.view);
+    expect(journal.batches(undefined, 1)).toEqual([]);
+    expect(journal.batchAtRevision(1)).toBeUndefined();
+    expect(journal.commandReceipts(0, 1)).toEqual([]);
+    return;
+  }
+  const saved = journal.captureRootCheckpoint();
+  const cold = WorldJournal.recover(genesis, structuredClone(saved));
+  const { plan, request } = await restoreSite(cold, undefined, kit);
+  const field = planSiteFrontier(request, plan, kit.stock, kit);
+  if (field.kind !== "Planned") throw Error("No complete recovery");
+  return { kit, field, cold, saved, request, plan };
+}
+
+it.each([
+  [31007, 8.5, 3, false],
+  [7376, 9, 3.25, true],
+] as const)(
+  "prepares both dry outward rims on one fresh grant and leaves the named river open, seed %i",
+  async (seed, pitch, lane, rotate) => {
+    async function inspect(reverse: boolean) {
+      const { xy, site } = bankRequest(pitch, lane, rotate, reverse);
+      const created = await birth(seed, site);
+      if (!created) throw Error("No paired publication");
+      const { kit, field, cold, saved, request, plan } = created;
+      const streets = plan.blockStreets;
+      if (!streets || streets.length !== 2) throw Error("Incomplete network");
+      expect(plan.districts).toHaveLength(4);
+      for (const r of streets)
+        expect(r.bank).toEqual({ river: "brook", between: [xy(-19, 15), xy(-19, 24)] });
+      // An unapproved reader or a torn receipt cannot reproduce even one lip.
+      const old = await siteForLock(urbanContactCatalog);
+      expect(planSiteFrontier(request, plan, old.stock, old).kind).toBe("Unresolved");
+      const damaged = structuredClone(streets);
+      const broken = damaged[1];
+      if (!broken) throw Error("No second arm");
+      Reflect.deleteProperty(broken, "bank");
+      expect(
+        planSiteFrontier(request, { ...plan, blockStreets: damaged }, kit.stock, kit).kind,
+      ).toBe("Unresolved");
+
+      const row = -19,
+        axis = rotate ? 0 : 2,
+        across = rotate ? 2 : 0;
+      const mid = xy(Math.floor(row / M), 2);
+      const { near, far, body } = await read(field, mid);
+      const faces = [];
+      for (const [zone, c, sign] of [
+        ["homes", 15, 1],
+        ["shops", 24, -1],
+      ] as const) {
+        const hub = xy(row, c),
+          tip = xy(row, c + sign);
+        expect(issuedCollector(field, ...hub)?.junction?.arms).toBe(15);
+        expect(issuedCollector(field, ...tip)?.dryEnd).toBe(sign);
+        expect(field.sample(...xy(row, c + 2 * sign)).road).toBe(false);
+        // Verify the already mated hub edge independently, including both
+        // labelled lanes, both footways and their cross-page native contact.
+        const joint = await inspectCollectorJoint(
+          cold,
+          {
+            zone,
+            pair: reverse ? [tip, hub] : [hub, tip],
+            minimumLaneMm: lane * 1000,
+            minimumWalkMm: 1120,
+            bearingMm: 750,
+          },
+          signal,
+        );
+        if (!joint) throw Error("No measured inward joint");
+        expect(joint.axis).toBe(axis);
+        expect(joint.lanes).toEqual([lane, lane]);
+        expect(joint.bed).toBe(0);
+        expect(joint.clearWalks.every((w) => w > 1.12999)).toBe(true);
+        expect(joint.bytes.every((q) => q < densePageBytes)).toBe(true);
+        // Then survey the OTHER end. This is in the same middle signed page
+        // for both banks. The half-open terrain owns the whole seat, not an
+        // extrapolated centre sample. Cover the complete station up to the
+        // free rim and actual untouched ground 750 mm on both sides of it.
+        const rim = pitch / 2,
+          cut = sign * (1 - M / 2) * pitch;
+        const s: Section = {
+          axis,
+          center: (row + 0.5 - (Math.floor(row / M) + 0.5) * M) * pitch,
+          bed: 0,
+          top: Math.fround(0.045),
+          lane,
+          walk: rim - lane,
+        };
+        const [lo, hi] = sign > 0 ? [cut - pitch, cut] : [cut, cut + pitch];
+        const section = box(s, lo, hi),
+          seat = box(s, cut - 0.75, cut + 0.75);
+        const survey = new Survey();
+        const streams = [];
+        for (const detail of [near, far]) {
+          const span = splitCollectorSheets(detail, body, tip);
+          if (!span) throw Error("No measured open end");
+          const keys = [...span.selected].map((m) => m.part.split(".").slice(4).join(".")).sort();
+          expect(keys).toEqual([
+            "kerb.left.pass",
+            "kerb.right.pass",
+            "lane.left",
+            "lane.left.divider",
+            "lane.right",
+            "lane.right.divider",
+            "walk.left.pass",
+            "walk.right.pass",
+          ]);
+          for (const channel of ["geometry", "collision"] as const) {
+            const road = survey.read(span.sheets.path[channel], section);
+            const soil = survey.read(span.sheets.ground[channel], seat);
+            if (!road || !soil) throw Error("Unmeasurable road or bearing");
+            expect(full(road.faces, section, s.top)).toBe(true);
+            expect(full(soil.faces, seat, s.bed)).toBe(true);
+            const points = road.faces.flatMap((f) => f.points);
+            // Force the REAL strip endpoints, each lane edge and both kerb cuts.
+            for (const end of [lo, hi]) {
+              const coords = [
+                ...new Set(points.filter((p) => p[axis] === end * L).map((q) => q[across] / L)),
+              ].sort((a, b) => a - b);
+              expect(coords).toEqual(
+                [-rim, -lane - 0.12, -lane, -0.06, 0, 0.06, lane, lane + 0.12, rim].map((u) =>
+                  Math.fround(s.center + u),
+                ),
+              );
+            }
+            expect(points.every((p) => p[axis] >= lo * L && p[axis] <= hi * L)).toBe(true);
+          }
+          streams.push(await sheetHashes(span.sheets.path));
+        }
+        expect(streams[1]).toEqual(streams[0]);
+        faces.push(streams[0]);
+      }
+      const open = Array.from({ length: 6 }, (_, i) => field.sample(...xy(row, 17 + i)));
+      expect(open.some((t) => t.water)).toBe(true);
+      expect(open.every((t) => !t.road && !t.bridge)).toBe(true);
+      expect(cold.captureRootCheckpoint()).toEqual(saved);
+      return { streets, faces };
+    }
+    const straight = await inspect(false);
+    expect(await inspect(true)).toEqual(straight);
+  },
+  45000,
+);
+
+it("refuses unpaired, out-of-page, occupied, mismatched or ungraded bank grants atomically", async () => {
+  const { site, xy } = bankRequest(8.5, 3, false);
+  const [a, b] = site.frontages;
+  if (!a || !b) throw Error("No bilateral request");
+  const unilateral = { ...b };
+  Reflect.deleteProperty(unilateral, "bank");
+  for (const attempt of [
+    { ...site, frontages: [a, unilateral] },
+    bankRequest(8.5, 3, false, false, -16).site, // lateral soil would require a third page
+    { ...site, frontages: [a, { ...b, transverseLane: 3.125 }] },
+    { ...site, frontages: [a, { ...b, bank: { ...b.bank, river: "another" } }] },
+    {
+      ...site,
+      courses: [
+        ...(site.courses ?? []),
+        { id: "occupied", layer: "road" as const, vertices: [xy(0, 16), xy(13, 16)] },
+      ],
+    },
+    bankRequest(8.5, 3, false, false, -19, 2).site,
+  ])
+    expect(await birth(31007, attempt)).toBeUndefined();
+}, 35000);

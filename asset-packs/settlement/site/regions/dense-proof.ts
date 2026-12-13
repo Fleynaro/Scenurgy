@@ -1,4 +1,5 @@
 import { canonicalJson } from "@scenurgy/contracts";
+import { bankPages } from "./collector-banks";
 import { installedUrbanCapacity } from "./connection-identity";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { fitFrontierBlocks, frontierHalo } from "../../builders/site/frontier";
@@ -147,6 +148,14 @@ function inspect(
         : undefined;
     const dirty = new Set<string>();
     const cells = new Map<string, Cell>();
+    // Pay for both junctions AND the exposed native station on each
+    // bank, even when neither belongs to a page with an ordinary lot.
+    const banks = bankPages(field.plan.blockStreets ?? []);
+    if (!banks) return "Rejected";
+    for (const [id, page] of banks) {
+      if (field.growth?.plots(page).length) return "Rejected";
+      cells.set(id, page);
+    }
     for (const [index, { item }] of (field.plan.districts ?? []).entries()) {
       // Grading can change the road, ground or cover of a neighbouring page
       // with no stock owner. Include every owner whose mesher halo can read
@@ -201,7 +210,7 @@ function inspect(
       if (!page) return "TooLarge";
       const { geometry } = page;
       if (!geometry) {
-        if (owners.length) return "Rejected";
+        if (owners.length || banks.has(id)) return "Rejected";
         proof?.pages.set(id, { owners: stamp, work: pageAttempt, bytes: 0 });
         continue;
       }

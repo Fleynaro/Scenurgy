@@ -33,6 +33,8 @@ export interface FrontierPort {
   readonly swing: number;
 }
 export interface FrontierStation extends SiteTile {
+  /** Only the revalidated dry collar is unavailable to every plot and apron. */
+  readonly streetReserve?: true;
   /** Port ID, not a rendering or loader address. */
   readonly port?: string;
 }

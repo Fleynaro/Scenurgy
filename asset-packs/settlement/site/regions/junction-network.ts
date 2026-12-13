@@ -5,6 +5,7 @@ import {
   type RoadLink,
   type RoadNode,
 } from "@scenurgy/routes-pack/roadway";
+import { bankArm } from "./collector-banks";
 import { roadSection } from "../road-profile";
 import { collectorSection, collectorSettings, type CollectorSection } from "./collector";
 import type { BlockStreets } from "./contracts";
@@ -12,6 +13,7 @@ import type { BlockStreets } from "./contracts";
 /** A junction owns the square omitted by each adjacent clipped road, not
  * four overlapping continuations. Arm bits use world +Z,+X,-Z,-X. */
 export interface MotorStation extends CollectorSection {
+  /** Exactly one exposed rim on a freshly reserved dry arm. */ readonly dryEnd?: -1 | 1;
   readonly junction?: {
     readonly transverse: CollectorSection;
     readonly arms: number;
@@ -36,13 +38,15 @@ const key = (i: number, j: number) => ["v", i, j].join("_");
 export function junctionNetwork(route: BlockStreets, axis: 0 | 1, pitch: number) {
   const { columns, rows, collectorLane, transverseLane } = route;
   const count = rows.length * columns.length;
+  // The extra node and edge spend the same finite Routes graph account.
+  const outlets = Number(route.bank !== undefined);
   if (
     collectorLane === undefined ||
     transverseLane === undefined ||
     rows.length < 3 ||
     columns.length < 2 ||
-    count > 96 ||
-    count - columns.length + (rows.length - 2) * (columns.length - 1) > 128
+    count + outlets > 96 ||
+    count + outlets - columns.length + (rows.length - 2) * (columns.length - 1) > 128
   )
     return;
   const cross = axis === 0 ? 1 : 0;
@@ -82,6 +86,27 @@ export function junctionNetwork(route: BlockStreets, axis: 0 | 1, pitch: number)
           },
         });
     }
+  }
+  const terminal = bankArm(route, axis);
+  if (route.bank && !terminal) return;
+  // There is no speculative edge to a second district. Trim the fourth
+  // arm exactly at the far rim of the ONE newly reserved full station;
+  // Roadway issues its own road and two walk ports at that cut.
+  if (terminal) {
+    const { index, j, row, sign, tip } = terminal;
+    const hub = key(index, j),
+      id = "bank";
+    nodes.push({ id, at: point((row - a) * pitch, (tip + sign * 0.5 - c) * pitch) });
+    edges.push({
+      id: "dry",
+      from: sign > 0 ? hub : id,
+      to: sign > 0 ? id : hub,
+      section: {
+        laneWidth: transverseLane,
+        walkLeft: branch.walkLeft,
+        walkRight: branch.walkRight,
+      },
+    });
   }
   const arms = new Map<string, number>();
   try {
@@ -134,7 +159,8 @@ export function junctionNetwork(route: BlockStreets, axis: 0 | 1, pitch: number)
           : j === columns.length - 1
             ? 1 << (cross === 0 ? 1 : 0)
             : 0;
-      if (mask !== (15 ^ missing)) return;
+      const outlet = terminal && terminal.index === i && terminal.j === j;
+      if (mask !== (outlet ? 15 : 15 ^ missing)) return;
       row.set(
         t,
         Object.freeze({ ...through, junction: Object.freeze({ transverse, arms: mask }) }),
@@ -142,5 +168,18 @@ export function junctionNetwork(route: BlockStreets, axis: 0 | 1, pitch: number)
     }
     across.set(r, row);
   }
-  return { transverse, across };
+  return {
+    transverse,
+    across,
+    ...(terminal && {
+      terminal: {
+        at: terminal.at(1),
+        profile: Object.freeze({
+          ...transverse,
+          dryEnd: terminal.sign,
+          ...(terminal.sign === 1 ? { last: terminal.tip } : { first: terminal.tip }),
+        }),
+      },
+    }),
+  };
 }

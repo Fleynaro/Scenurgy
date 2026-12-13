@@ -35,7 +35,11 @@ export const urbanLinkCatalog = "de0c9a47dda317c0627cca725c77cebf423d7684586a4f9
 /** A bounded physical proof of the per-owner native input encoding. */
 export const urbanContactCatalog =
   "70d6845840209bb32c8e204ec530a412b2382e90ef36002ced42142a21941e18";
+/** Fresh paired dry terminals only. No existing lock changes permissions. */
+export const collectorBankCatalog =
+  "1812a53838930a75f349f89cce6cb31d2b6ee342952f5d9a01bc80633f5c5541";
 type Survey =
+  | "banks"
   | "contact"
   | "link"
   | "gap"
@@ -51,6 +55,7 @@ async function load(survey: Survey) {
   const [
     { installPinnedSiteProviders },
     {
+      collectorBankSitePack,
       urbanSeamSitePack,
       urbanSupportSitePack,
       urbanLateralSitePack,
@@ -80,11 +85,12 @@ async function load(survey: Survey) {
     gap: urbanGapSitePack,
     link: urbanLinkSitePack,
     contact: urbanContactSitePack,
+    banks: urbanContactSitePack,
   };
   // A joint crossing needs no additional building budget. Use the
   // separately measured compact commercial provider for this opt-in
   // installation only; keep every previous materializer unchanged.
-  const joint = survey === "link" || survey === "contact";
+  const joint = survey === "banks" || survey === "link" || survey === "contact";
   const linked = joint
     ? [(await import("@scenurgy/buildings-pack/site")).compactCommercialSiteBuildings]
     : [];
@@ -115,7 +121,7 @@ async function load(survey: Survey) {
       ["station-fixtures", "1.0.0"],
       ["street-fixtures", "1.1.0"],
       ["streetfronts", "1.0.0"],
-      ["streetjunctions", "1.0.0"],
+      ...(survey === "banks" ? [] : [["streetjunctions", "1.0.0"] as const]),
       ["streetlanes", "1.0.0"],
       ["streetribbons", "1.0.0"],
       ["streetsections", "1.0.0"],
@@ -126,10 +132,16 @@ async function load(survey: Survey) {
     ],
     survey === "seam"
       ? [urbanSeamSitePack]
-      : [survey === "support" ? urbanSeamSitePack : urbanLateralSitePack, rim[survey], ...linked],
+      : [
+          survey === "support" ? urbanSeamSitePack : urbanLateralSitePack,
+          rim[survey],
+          ...linked,
+          ...(survey === "banks" ? [collectorBankSitePack] : []),
+        ],
   );
 }
 export default [
+  { catalog: collectorBankCatalog, load: () => load("banks") },
   { catalog: urbanSeamCatalog, load: () => load("seam") },
   { catalog: urbanSupportCatalog, load: () => load("support") },
   { catalog: urbanLateralCatalog, load: () => load("lateral") },

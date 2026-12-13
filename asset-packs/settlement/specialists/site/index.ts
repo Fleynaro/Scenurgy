@@ -82,6 +82,7 @@ export {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  collectorBankSitePack,
   urbanGradeSitePack,
   urbanSeamSitePack,
   urbanLateralSitePack,

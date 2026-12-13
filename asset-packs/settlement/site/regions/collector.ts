@@ -13,7 +13,7 @@ import { kerbWidth } from "./street-profile";
 export interface CollectorSection {
   /** World X (0) or Z (1) along the two opposite flows. */
   readonly axis: 0 | 1;
-  /** Inclusive end stations. At each terminal the two lanes meet a flush return. */
+  /** Inclusive end stations. A dryEnd grant alone omits the ordinary flush return. */
   readonly first: number;
   readonly last: number;
   /** Half carriageway including the inlaid half stripe; no shoulder. */

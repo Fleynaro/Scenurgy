@@ -191,6 +191,26 @@ export const streetJunctionSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Fresh bilateral consent. Retained T junctions never implicitly acquire
+ * a fourth arm, even if their measured heights happen to agree. */
+export const collectorBankSitePack: SiteProviderPack = freezeData({
+  ...streetJunctionSitePack,
+  version: "1.1.0",
+  symbols: [
+    ...streetJunctionSitePack.symbols,
+    {
+      id: "streetjunctions:bank",
+      kind: "operation",
+      label: "Opposing dry collector termini",
+      signature: { args: [text, { kind: "geometry" }, text], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...streetJunctionSitePack.usage,
+    "streetjunctions:bank":
+      "Frontage key, two opposing outer junction centres and the intervening named river. Use once in each of two adjacent subdivided collector districts. Both must request the same transverse lane width and already level dry ground. The two short road ends stop before the water; no span, earthworks or retained edits.",
+  },
+});
 /** The permission applies only to the exact named land, not every page in
  * this world. Counts, native dimensions and independent entrances still bind. */
 export const urbanPairSitePack: SiteProviderPack = freezeData({
@@ -456,6 +476,16 @@ export function regionalDraft(
       constraints.push(
         author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
       );
+    if (zone.bank !== undefined) {
+      const path = key + "Bank";
+      shapes[path] = {
+        kind: "path",
+        vertices: zone.bank.between.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+      };
+      constraints.push(
+        author.require(path, "streetjunctions:bank", zone.id, author.shape(path), zone.bank.river),
+      );
+    }
     if (zone.crossLink !== undefined) {
       const path = key + "CrossLink";
       shapes[path] = {
@@ -564,6 +594,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
   const outlines = new Map<string, readonly Cell[]>();
+  const banks = new Map<string, readonly [Cell, Cell]>();
+  const rivers = new Map<string, string>();
   const links = new Map<string, readonly [Cell, Cell]>();
   const leads = new Map<string, readonly [Cell, Cell]>();
   const axes = new Map<string, readonly [Cell, Cell]>();
@@ -590,12 +622,19 @@ export function projectRegions(ir: GenerationIR, step: number) {
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
     if (
+      t.op === "streetjunctions:bank" ||
       t.op === "urbanrims:crossLink" ||
       t.op === "urbanrims:promenade" ||
       t.op === "urbanrims:lead"
     ) {
       const lines =
-        t.op === "urbanrims:crossLink" ? links : t.op === "urbanrims:lead" ? leads : axes;
+        t.op === "streetjunctions:bank"
+          ? banks
+          : t.op === "urbanrims:crossLink"
+            ? links
+            : t.op === "urbanrims:lead"
+              ? leads
+              : axes;
       const key = label(t.args[0]),
         ref = t.args[1];
       ensure(!lines.has(key) && ref?.kind === "shape");
@@ -608,7 +647,10 @@ export function projectRegions(ir: GenerationIR, step: number) {
       };
       const [a, b] = path.vertices.map(([x, z]) => [station(x), station(z)] as const);
       ensure(a && b);
-      lines.set(key, [a, b]);
+      if (t.op === "streetjunctions:bank") {
+        rivers.set(key, label(t.args[2]));
+        lines.set(key, a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? [a, b] : [b, a]);
+      } else lines.set(key, [a, b]);
       continue;
     }
     if (t.op === "urbanrims:boundary") {
@@ -725,6 +767,9 @@ export function projectRegions(ir: GenerationIR, step: number) {
     shares.delete(z.id);
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
+    const between = banks.get(z.id),
+      river = rivers.get(z.id);
+    banks.delete(z.id);
     const crossLink = links.get(z.id);
     links.delete(z.id);
     const publicLead = leads.get(z.id);
@@ -746,6 +791,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(wallShare !== undefined && { wallShare }),
       ...(maxWallGap !== undefined && { maxWallGap }),
       ...(walkWidth !== undefined && { walkWidth }),
+      ...(between && river !== undefined && { bank: { between, river } }),
       ...(crossLink && { crossLink }),
       ...(publicLead && { publicLead }),
       ...(promenade && { promenade }),
@@ -765,6 +811,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     gaps.size === 0 &&
       shares.size === 0 &&
       sidewalks.size === 0 &&
+      banks.size === 0 &&
       links.size === 0 &&
       leads.size === 0 &&
       axes.size === 0 &&

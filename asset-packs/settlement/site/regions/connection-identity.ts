@@ -42,6 +42,7 @@ const linked = new WeakMap<RegionKit, Identity>();
 const gradeLinks = new WeakMap<RegionKit, string>();
 const lateralLinks = new WeakMap<RegionKit, string>();
 const seamLinks = new WeakMap<RegionKit, string>();
+const bankLinks = new WeakMap<RegionKit, string>();
 const branching = new WeakMap<RegionKit, string>();
 
 function note(kit: RegionKit, capability: Capability) {
@@ -102,6 +103,7 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
  * No author command or receiver DTO selects this constructor.
  * @param sideGrade - Exact installed page reader, not authored consent.
  * @param split - Local stock slicing and verification implementation.
+ * @param banks - Exact independent outward dry-arm authority.
  * @param lateral - Independent registered mouth and side-cut reader. */
 export function noteBlockStreets(
   kit: RegionKit,
@@ -109,11 +111,20 @@ export function noteBlockStreets(
   sideGrade = false,
   split = false,
   lateral = false,
+  banks = false,
 ): void {
   note(kit, edition);
+  if (banks) bankLinks.set(kit, kit.metadata.lock);
   if (sideGrade) gradeLinks.set(kit, kit.metadata.lock);
   if (lateral) lateralLinks.set(kit, kit.metadata.lock);
   if (split) seamLinks.set(kit, kit.metadata.lock);
+}
+
+/** @param kit - Installed implementation, never a wire flag.
+ * @param catalog - Full matching Stage1 lock.
+ * @returns Permission to commission the dry shoulders on a fresh signed survey. */
+export function installedCollectorBanks(kit: RegionKit | undefined, catalog: unknown) {
+  return !!kit && bankLinks.get(kit) === catalog && installedUrbanPairs(kit, catalog);
 }
 
 /** @param kit - Exact realm-local receiver. @param catalog - Correlated lock.

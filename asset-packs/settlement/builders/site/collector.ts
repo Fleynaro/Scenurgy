@@ -37,8 +37,8 @@ export function collectorPanels(
   const along = axis === 0 ? x : z,
     rim = pitch / 2,
     p = roadSection(pitch).pathHalf;
-  const lo = along === first ? -p : -rim,
-    hi = along === last ? p : rim;
+  const lo = along === first && section.dryEnd !== -1 ? -p : -rim,
+    hi = along === last && section.dryEnd !== 1 ? p : rim;
   const name = ["street.collector", x, z, ""].join(".");
   const point = (u: number, v: number): SitePoint => (axis === 0 ? [v, y, -u] : [u, y, v]);
   function panel(key: string, tint: number, a: number, b: number, c: number, d: number) {
@@ -90,8 +90,10 @@ export function collectorPanels(
   }
   // A terminal does not claim another station beyond the surveyed cross
   // street. Close it with a solid return; an axial door, if any, splits it.
+  // Only a fresh, jointly verified dry approach may instead retain the
+  // complete road profile to its rim. Never draw a strip beyond it.
   for (const sign of [-1, 1]) {
-    if (along !== (sign < 0 ? first : last)) continue;
+    if (section.dryEnd === sign || along !== (sign < 0 ? first : last)) continue;
     const axial = axis === 0 ? (sign < 0 ? 3 : 1) : sign < 0 ? 2 : 0;
     const cut = sign * p,
       end = sign * rim,
