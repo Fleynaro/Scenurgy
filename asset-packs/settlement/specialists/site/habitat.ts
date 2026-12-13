@@ -1,4 +1,4 @@
-import { habitatStation } from "@scenurgy/nature-pack/landscape";
+import { habitatStation, highlandStation } from "@scenurgy/nature-pack/landscape";
 import { siteRoot } from "../../semantics/site-stock";
 import type { SiteProviderPack } from "./installation";
 
@@ -85,5 +85,20 @@ export const foothillSitePack: SiteProviderPack = {
     finish: "woodland/v1",
     drainage: "headwaters/v2",
     shoulder: "upland/v1",
+  },
+};
+
+/** Dry ridges and the new Nature growth reader travel as one authenticated
+ * field. Do not reinterpret the old basin, evergreen or foothill catalogues. */
+export const highlandSitePack: SiteProviderPack = {
+  ...foothillSitePack,
+  version: "1.4.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.4.0",
+    sample: highlandStation,
+    finish: "woodland/v3",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
   },
 };

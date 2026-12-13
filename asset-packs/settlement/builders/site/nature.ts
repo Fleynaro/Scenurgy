@@ -1,0 +1,179 @@
+import type { GeometryBatch } from "@scenurgy/asset-sdk";
+import { residentTree } from "@scenurgy/nature-pack/landscape";
+import { grass, rock, shrub } from "@scenurgy/nature-pack/understory";
+import type { PlantTier, SitePlant } from "./plant";
+import { mix, noise, type SiteMaterial, type SitePoint, type Stock } from "./stream";
+
+/** Input and output tints differ: Nature is linear RGBA and the survey
+ * accepts packed sRGB swatches. Twelve bits of linear precision keep the
+ * darkest channel within one sRGB step without a pow per vertex component. */
+const channel = Uint8Array.from({ length: 4097 }, (_, i) => {
+  const v = i / 4096;
+  return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+});
+
+/** @param medium - Measured semantic medium, not a guessed slot substring.
+ * @returns The native appearance. The tiny crown of a tuft shares its
+ * leaves' non-blocking contact behaviour rather than acquiring a wood post. */
+function material(medium: string | undefined): SiteMaterial {
+  if (medium === "stone" || medium === "wood") return medium;
+  if (medium === "foliage" || medium === "root") return "leaf";
+  throw Error("Unbound Nature surface in landscape");
+}
+
+/** @param s - Site-local planting frame at the exact terrain interface.
+ * @param source - Geometry and the material declarations of the same walk.
+ * @param id - Signed station namespace. @param radius - Reserved plan radius.
+ * @param height - Metres above the root collar. @param thin - Grass optics.
+ * Measure the actual shoot envelope, not a botanical design target. A tilted
+ * canopy stays within its admission disc after any yaw, and a buried foot
+ * remains below the station instead of floating above a sloped triangle.
+ * All faces pass through the paged survey sink so paging and native contact
+ * see the same transformed, fully addressed polygons as the renderer. */
+function transplant(
+  s: Stock,
+  source: { readonly batch: GeometryBatch; readonly media: ReadonlyMap<string, string> },
+  id: string,
+  radius: number,
+  height: number,
+  thin = false,
+) {
+  const { positions, normals, colors, indices, surfaces } = source.batch;
+  if (!colors) throw Error("Missing Nature pigment");
+  let r2 = 0,
+    top = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    r2 = Math.max(r2, Number(positions[i]) ** 2 + Number(positions[i + 2]) ** 2);
+    top = Math.max(top, Number(positions[i + 1]));
+  }
+  if (!(r2 > 0 && top > 0)) throw Error("Empty Nature envelope");
+  const sx = radius / Math.sqrt(r2),
+    sy = height / top;
+  const points: SitePoint[] = [],
+    shading: SitePoint[] = [],
+    tints: number[] = [];
+  const rgb = (i: number) => Number(channel[Math.round(Number(colors[i]) * 4096)]);
+  // Transform each indexed vertex once. The diagonal scale has a different
+  // inverse for Y; use its inverse-transpose *before* the rigid yaw, otherwise
+  // long grass and flattened outcrops acquire incorrect lighting.
+  for (let i = 0, k = 0; i < positions.length; i += 3, k += 4) {
+    points.push(
+      s.point([
+        Number(positions[i]) * sx,
+        Number(positions[i + 1]) * sy,
+        Number(positions[i + 2]) * sx,
+      ]),
+    );
+    const x = Number(normals[i]) / sx,
+      y = Number(normals[i + 1]) / sy,
+      z = Number(normals[i + 2]) / sx;
+    const n = Math.hypot(x, y, z);
+    shading.push([(s.cos * x + s.sin * z) / n, y / n, (s.cos * z - s.sin * x) / n]);
+    tints.push((rgb(k) << 16) | (rgb(k + 1) << 8) | rgb(k + 2));
+  }
+  for (const { slot, firstIndex, indexCount } of surfaces) {
+    const part = id + slot + (thin ? ":blade" : "");
+    const mat = material(source.media.get(slot));
+    for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
+      const a = Number(indices[i]),
+        b = Number(indices[i + 1]),
+        c = Number(indices[i + 2]);
+      const p = points[a],
+        q = points[b],
+        r = points[c],
+        u = shading[a],
+        v = shading[b],
+        w = shading[c];
+      if (!p || !q || !r || !u || !v || !w) throw Error("Unbound Nature index");
+      s.mesh.face(
+        s.owner,
+        part,
+        mat,
+        0,
+        [p, q, r],
+        [u, v, w],
+        [Number(tints[a]), Number(tints[b]), Number(tints[c])],
+      );
+    }
+  }
+}
+
+/** @param seed - Unsigned station word. @returns Legal one-based growth
+ * seed. Other variation lanes keep using all 32 bits, not its residue. */
+const growthSeed = (seed: number) => 1 + (seed % 999999);
+
+/** @param s - Survey frame. @param p - Admitted ecological habit.
+ * @param tier - Inspection / resident / distant. @param id - Stable prefix.
+ * The habit merely weights continuous axes. Every specimen gets independent
+ * pigment, depth, asymmetric crown and leader variation, without selecting
+ * a gallery preset or redrawing the distribution at a different LOD. */
+export function naturePlant(s: Stock, p: SitePlant, tier: PlantTier, id: string) {
+  const { form, radius, height } = p;
+  const seed = growthSeed(p.seed),
+    draw = (lane: number) => noise(p.seed, lane, 37);
+  const level = ([1, 2, 3] as const)[tier];
+  if (form === "tuft") {
+    // A survey tuft spends its budget on broad, curled blades, not the
+    // near-invisible individual grains of the inspector's mature inflorescence.
+    const source = grass.resident(
+      { seed, blades: 30, culms: 0, width: 21 + Math.floor(17 * draw(1)) },
+      level,
+    );
+    transplant(s, source, id, radius, height, true);
+    return;
+  }
+  if (form === "shrub") {
+    const source = shrub.resident(
+      {
+        seed,
+        canes: 3,
+        forks: 0,
+        leaves: 6,
+        bladeLength: 250,
+        width: 0.78,
+        woodRadius: 20,
+        flowers: 0,
+        berries: 0,
+        broken: 0,
+      },
+      level,
+    );
+    transplant(s, source, id, radius, height);
+    return;
+  }
+  // The same numeric branching grammar can carry a low pendant skirt,
+  // an ascending fir, a broad retained crown or pale narrow woodland growth.
+  const needle = form === "spruce" || form === "fir",
+    pale = form === "birch";
+  const step = (base: number, spread: number, lane: number) =>
+    Math.round(100 * (base + spread * draw(lane))) / 100;
+  const source = residentTree(
+    {
+      seed,
+      needle: needle ? 1 : 0,
+      crownBase: step(needle ? 0.13 : pale ? 0.33 : 0.24, 0.12, 1),
+      peak: step(needle ? 0.08 : 0.39, 0.14, 2),
+      leader: step(needle ? 0.91 : pale ? 0.78 : 0.51, 0.09, 3),
+      upper: step(needle ? 0.88 : 0.27, 0.18, 4),
+      droop: step(form === "spruce" ? 0.33 : 0.04, 0.1, 5),
+      lift: step(needle ? 0.07 : 0.46, 0.2, 6),
+      irregularity: step(needle ? 0.15 : 0.24, 0.19, 7),
+      depth: step(0.82, 0.19, 8),
+      bark: pale ? 0xcfc9b6 : mix(0x43362a, 0x866442, draw(9)),
+      foliage: needle ? mix(0x16392b, 0x325432, draw(10)) : mix(0x355422, 0x5b7b33, draw(10)),
+      flush: needle ? mix(0x386649, 0x6c8547, draw(11)) : mix(0x729337, 0xa2af50, draw(11)),
+    },
+    tier,
+  );
+  transplant(s, source, id, radius, height);
+}
+
+/** @param s - Outcrop frame. @param id - Signed station namespace.
+ * @param key - Fracture seed. @param radius - Reserved disc in metres.
+ * @param height - Exposed summit height. A low tier of the actual stone
+ * reader preserves split planes and bedding without the inspector's dense
+ * noise mesh. Only resident rock carries a detached spall. */
+export function natureOutcrop(s: Stock, id: string, key: number, radius: number, height: number) {
+  const source = rock.resident({ seed: growthSeed(key), rubble: s.fine ? 1 : 0, scatter: 0.82 }, 3);
+  transplant(s, source, id, radius, height);
+}

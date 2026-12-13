@@ -1,3 +1,4 @@
+import { naturePlant } from "./nature";
 import type { Cell } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
 import { beam, turned } from "./solids";
@@ -477,6 +478,10 @@ export function plant(
   finish: NonNullable<SiteGroundProvider["finish"]>,
 ): void {
   const { form, seed, height: h, radius: r } = p;
+  if (finish === "woodland/v3") {
+    naturePlant(s, p, tier, label(p));
+    return;
+  }
   if (form === "tuft") {
     grass(s, p, tier);
     return;
@@ -517,7 +522,9 @@ export function materializeSitePlant(
   finish: NonNullable<SiteGroundProvider["finish"]> = "woodland/v1",
 ): SiteGeometry {
   if (
-    (!Object.is(finish, "woodland/v1") && !Object.is(finish, "woodland/v2")) ||
+    (!Object.is(finish, "woodland/v1") &&
+      !Object.is(finish, "woodland/v2") &&
+      !Object.is(finish, "woodland/v3")) ||
     !kinds.includes(p.form) ||
     ![0, 1, 2].includes(tier) ||
     !Number.isSafeInteger(p.seed) ||

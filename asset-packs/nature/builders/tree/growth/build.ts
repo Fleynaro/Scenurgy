@@ -99,6 +99,7 @@ export type Register = (
 /** @param p - Validated parameters. @param level - Admitted tier.
  * @param boughs - Addressed graph. @param register - Optional descriptor
  * collector. @param mesh - Optional geometry writer, omitted in preparation.
+ * @param foliage - Optional geometric reduction for a reader without an alpha atlas.
  * No vertex allocation for an unrequested level. Omitted parts have no fake
  * visible hit or aggregate placeholder in the returned exact coverage. */
 export function walkTree(
@@ -107,6 +108,7 @@ export function walkTree(
   boughs: readonly Bough[],
   register?: Register,
   mesh?: TreeMesh,
+  foliage = sprays,
 ) {
   const bark = linear(p.bark),
     knots = stemKnots(p, level);
@@ -171,7 +173,7 @@ export function walkTree(
             : "leaves";
       register?.(key, role, parent, finish);
       mesh?.part(key, () => {
-        sprays(mesh, p, b, bud, axis, level);
+        foliage(mesh, p, b, bud, axis, level);
       });
     };
     leaves(0, id, line);

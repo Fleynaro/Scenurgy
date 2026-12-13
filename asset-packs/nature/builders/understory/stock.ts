@@ -146,8 +146,14 @@ export function family<C extends Controls>(f: Family<C>) {
   }
   /** @param p - Exact shape. @param level - Requested display tier.
    * @param options - Check the host's hard limits before the first allocation.
+   * @param media - Optional local surface lookup for a batched landscape.
    * @returns One instancable, independent batch. */
-  function geometry(p: Shape<C>, level: Level, options: AssetValidationOptions = {}) {
+  function geometry(
+    p: Shape<C>,
+    level: Level,
+    options: AssetValidationOptions = {},
+    media?: Map<string, string>,
+  ) {
     const schedule = plan(p, level);
     if (
       schedule.bytes > (options.maxBytes ?? 16 * 1024 * 1024) ||
@@ -155,6 +161,7 @@ export function family<C extends Controls>(f: Family<C>) {
       schedule.features.length > (options.maxRecords ?? 8192)
     )
       throw Error("Understory demand exceeds geometry budget");
+    if (media) for (const f of schedule.features) media.set(f.slot, f.medium);
     const m = new Mesh(schedule);
     f.walk(p, new Pass(level, m));
     return m.finish();
@@ -234,5 +241,15 @@ export function family<C extends Controls>(f: Family<C>) {
       };
     },
   };
-  return { shape, blend, presets, prepare, build, gallery };
+  /** @param pins - Low-level controls from a trusted landscape provider.
+   * @param level - Single resident tier. @param options - Hard host limits.
+   * @returns The very same geometry and material assignments as the SDK
+   * reader. A batched landscape has its own signed identity and retention;
+   * this is a local geometry source, never an independently replayable asset. */
+  function resident(pins: Partial<Shape<C>>, level: Level, options: AssetValidationOptions = {}) {
+    const media = new Map<string, string>();
+    const batch = geometry(shape(pins), level, options, media);
+    return { batch, media };
+  }
+  return { shape, blend, presets, prepare, build, resident, gallery };
 }

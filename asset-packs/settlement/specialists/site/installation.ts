@@ -11,7 +11,7 @@ import {
   mixedFrontageSitePack,
   regionalSitePack,
 } from "./regional";
-import { foothillSitePack } from "./habitat";
+import { foothillSitePack, highlandSitePack } from "./habitat";
 import { tributaryPermit } from "./tributary";
 import { bindTributary } from "../../site/regions/tributary-grant";
 import { packedVenueSitePack } from "./venue";
@@ -190,7 +190,7 @@ export async function installSiteProviders(
     springs.length &&
     (!spring ||
       springs.length !== 1 ||
-      !paths.includes(foothillSitePack) ||
+      (!paths.includes(foothillSitePack) && !paths.includes(highlandSitePack)) ||
       !paths.includes(regionalSitePack))
   )
     fault("Signed tributaries require the exact graded field and a sealed regional permit");
@@ -299,13 +299,15 @@ export async function installSiteProviders(
         typeof sample !== "function" ||
         (p.landscape.finish !== undefined &&
           !Object.is(p.landscape.finish, "woodland/v1") &&
-          !Object.is(p.landscape.finish, "woodland/v2")) ||
+          !Object.is(p.landscape.finish, "woodland/v2") &&
+          !Object.is(p.landscape.finish, "woodland/v3")) ||
         (p.landscape.drainage !== undefined &&
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||
             !p.landscape.finish)) ||
         (p.landscape.shoulder !== undefined &&
-          (!Object.is(p.landscape.shoulder, "upland/v1") ||
+          ((!Object.is(p.landscape.shoulder, "upland/v1") &&
+            !Object.is(p.landscape.shoulder, "upland/v2")) ||
             p.landscape.drainage !== "headwaters/v2")) ||
         declared?.outputs?.length !== 1 ||
         declared.outputs[0] !== siteRoot ||

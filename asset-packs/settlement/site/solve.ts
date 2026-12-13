@@ -33,7 +33,7 @@ import type {
   SiteRequest,
   SiteResult,
 } from "./model";
-import { featherEarthwork } from "./relief";
+import { featherEarthwork, needsLanding } from "./relief";
 import { gradeChannels } from "./flow";
 import { crossingScopes } from "./reaches";
 import { routeSite } from "./roads";
@@ -286,6 +286,23 @@ function assign(
           level.push(i);
         }
       }
+      if (port >= 0 && needsLanding(registry, item)) {
+        // The usual apron ends at the entrance station. A capsule standing
+        // there also overlaps the *outward* triangles. Lock exactly their
+        // three outer vertices; a conflicting pin must reopen the placement
+        // instead of leaving a valid-looking, physically unusable opening.
+        budget.spend(3);
+        for (let k = -1; k <= 1; ++k) {
+          const i = address(x + dx * (hx + 2) + dz * k, z + dz * (hz + 2) - dx * k, size);
+          if (i < 0) continue;
+          const h = wet(i) ? 0 : (locks[i] ?? NaN);
+          if (Number.isFinite(h)) {
+            if (!Number.isNaN(fixed) && Math.abs(h - fixed) > 1e-8) return;
+            fixed = h;
+          }
+          level.push(i);
+        }
+      }
     } else if (port >= 0) level.push(port);
     if (peer) {
       if (!Number.isNaN(fixed) && Math.abs(peer.y - fixed) > 1e-8) return;
@@ -469,7 +486,7 @@ function assign(
       lakes: terrain.lakes,
     };
     if (registry.landscape?.drainage && !observation)
-      gradeChannels(r, plan, tiles, budget, !!registry.landscape.shoulder);
+      gradeChannels(r, plan, tiles, budget, registry);
     try {
       if (
         !verifySite(r, plan, registry, budget) ||

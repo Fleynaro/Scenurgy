@@ -5,6 +5,7 @@ import { assessSurvey, AssessmentGap } from "./assessment";
 import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
+import { needsLanding } from "./relief";
 import { stockSpill } from "./footprint";
 import {
   stockExtents,
@@ -520,6 +521,17 @@ function measure(
         Math.abs(t.y - p.y) > eps
       )
         return false;
+      // Read all incident triangles from the final survey. In particular
+      // do not trust the solver's outward direction or its transient locks.
+      if (needsLanding(registry, p)) {
+        for (let dz = -1; dz <= 1; ++dz)
+          for (let dx = -1; dx <= 1; ++dx) {
+            const vertex: Cell = [front[0] + dx, front[1] + dz];
+            if (!inGrid(vertex)) continue;
+            const t = plan.tiles[idx(vertex)];
+            if (!t || Math.abs(t.y - p.y) > eps) return false;
+          }
+      }
       mouths.set(p.id, i);
       access.add(i);
       if (connected.has(p.id)) {
@@ -584,6 +596,6 @@ function measure(
   }
   return (
     verifyFeatures(r, plan, overhangs) &&
-    (!registry.landscape?.drainage || checkFlow(r, plan, !!registry.landscape.shoulder))
+    (!registry.landscape?.drainage || checkFlow(r, plan, registry))
   );
 }

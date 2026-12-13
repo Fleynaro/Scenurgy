@@ -1,5 +1,7 @@
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
-import { address, noise } from "./lattice";
+import { address, directions, noise } from "./lattice";
+import type { SiteStockRegistry } from "../builders/site/stock";
+import { needsLanding } from "./relief";
 import type { Cell, SitePlan, SiteRequest } from "./model";
 import type { Tile } from "./terrain";
 import { curvature, raisedGround, spreadBanks } from "./upland";
@@ -19,10 +21,11 @@ function around(n: number, i: number, visit: (j: number) => void): void {
 
 /** @param r - Admitted survey including hardness of water and height paint.
  * @param plan - Measured routes, stock, impoundments and ordered through-streams.
+ * @param registry - Authenticated ground and stock contracts.
  * @returns A zero-datum control mask, derived without trusting any proposed height.
  * A table, an unrelated river or a walking deck must not become an accidental
  * spillway. Protect the entire contact apron as well as the object itself. */
-function controls(r: SiteRequest, plan: SitePlan): Uint8Array {
+function controls(r: SiteRequest, plan: SitePlan, registry: SiteStockRegistry): Uint8Array {
   const n = r.size;
   const keep = Uint8Array.from(plan.tiles, (t) => Number(t.road || t.excluded));
   const at = ([x, z]: Cell) => z * n + x;
@@ -51,6 +54,16 @@ function controls(r: SiteRequest, plan: SitePlan): Uint8Array {
         const j = address(col, row, n);
         if (j >= 0) keep[j] = 1;
       }
+    if (needsLanding(registry, p)) {
+      // Keep the cut landing out of secondary bank uplift as well as the
+      // hydrograph itself, even when a tributary grazes a diagonal vertex.
+      const [dx, dz] = directions[p.turn];
+      const port = address(x + a * dx, z + b * dz, n);
+      if (port < 0) throw Error("Missing ground landing");
+      around(n, port, (i) => {
+        keep[i] = 1;
+      });
+    }
   }
   return keep;
 }
@@ -148,25 +161,26 @@ function shoulder(r: SiteRequest, p: SitePlan, stage: Float64Array, keep: Uint8A
 /** @param request - Admitted field and exact paint. @param plan - Routed survey.
  * @param tiles - Trial-private array, never a retained survey.
  * @param budget - Shared bounded work allowance.
- * @param upland - Whether the installed contract permits wider free dry transitions. */
+ * @param registry - Installed grading contract and its reserved stock landings. */
 export function gradeChannels(
   request: SiteRequest,
   plan: SitePlan,
   tiles: Tile[],
   budget: SpatialBudget,
-  upland = false,
+  registry: SiteStockRegistry,
 ): void {
   if (!request.rivers || !request.relief) return;
   // Parcel suppliers can exceed the ordinary 9×9 stock footprint. Account
   // for the true padded reservation even when it reaches the survey edge.
   const footprints = plan.placed.reduce(
-    (n, p) => n + Math.max(121, (p.width + 2) * (p.depth + 2)),
+    (n, p) =>
+      n + Math.max(121, (p.width + 2) * (p.depth + 2)) + (needsLanding(registry, p) ? 9 : 0),
     0,
   );
   budget.spend(5 * tiles.length + footprints);
-  const keep = controls(request, plan);
+  const keep = controls(request, plan, registry);
   const stage = levels(request, plan, keep);
-  if (upland) {
+  if (registry.landscape?.shoulder) {
     budget.spend(12 * tiles.length);
     const bank = shoulder(request, plan, stage, keep);
     if (bank)
@@ -188,14 +202,14 @@ export function gradeChannels(
 }
 
 /** @param r - Checked survey. @param plan - Received final stations.
- * @param upland - Whether free land is also bound by the wider geomorphic envelope.
+ * @param registry - Exact installed stock and grading edition.
  * @returns Whether the ordered stream pays its full prescribed head before its
  * first control, falls monotonically and has no flooding over either dry bank.
  * Contact and geometry readers still measure actual indexed construction. */
-export function checkFlow(r: SiteRequest, plan: SitePlan, upland = false): boolean {
-  const keep = controls(r, plan);
+export function checkFlow(r: SiteRequest, plan: SitePlan, registry: SiteStockRegistry): boolean {
+  const keep = controls(r, plan, registry);
   const expected = levels(r, plan, keep);
-  const bank = upland ? shoulder(r, plan, expected, keep) : undefined;
+  const bank = registry.landscape?.shoulder ? shoulder(r, plan, expected, keep) : undefined;
   let agrees = true;
   for (const [i, t] of plan.tiles.entries()) {
     if (!t.water) {

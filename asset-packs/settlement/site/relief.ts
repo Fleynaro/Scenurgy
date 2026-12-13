@@ -1,7 +1,8 @@
 import type { HabitatQuery, HabitatStation } from "@scenurgy/nature-pack/landscape";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { siteBridgeLiftM, sitePathLiftM } from "./model";
-import type { SiteRequest } from "./model";
+import type { SiteItem, SiteRequest } from "./model";
+import type { SiteStockRegistry } from "../builders/site/stock";
 import type { Tile } from "./terrain";
 
 /** A single installed surface owns a connected field. A plan cannot accidentally
@@ -13,11 +14,24 @@ export interface SiteGroundProvider {
   readonly sample: (input: HabitatQuery) => HabitatStation;
   /** Optional station material/cover contract, independently fingerprinted.
    * Omitting it retains the exact historical survey mesh, even with a new field. */
-  readonly finish?: "woodland/v1" | "woodland/v2";
+  readonly finish?: "woodland/v1" | "woodland/v2" | "woodland/v3";
   /** Optional hydrograph owns grades, not water membership or road layout. */
   readonly drainage?: "headwaters/v1" | "headwaters/v2";
-  /** Optional height transition on free dry ground. No extra wet stations. */
-  readonly shoulder?: "upland/v1";
+  /** Optional height transition on free dry ground. The second edition
+   * also grades the full approach at a subtractive ground joint. */
+  readonly shoulder?: "upland/v1" | "upland/v2";
+}
+
+/** @param stock - Sealed grading and stock contracts.
+ * @param item - Requested role or measured owner.
+ * @returns Whether a cut needs a supported capsule on both sides of its
+ * access station. Use the geometric contract, not a cave or preset name. */
+export function needsLanding(stock: SiteStockRegistry, item: SiteItem): boolean {
+  return (
+    stock.landscape?.shoulder === "upland/v2" &&
+    item.entrance &&
+    !!stock.form(item.form)?.groundJoint
+  );
 }
 
 /** @param source - Registered and sealed trusted field. @param r - Metric domain.

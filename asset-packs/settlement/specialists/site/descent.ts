@@ -89,3 +89,12 @@ export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
     ],
   };
 }
+
+/** The standard mechanical offer leaves handedness to the site seed. Its
+ * footprint and authenticated reader come from the very same demand a
+ * separately installed, steeper or deeper descending gallery would use. */
+export const foldedSitePack = descentSitePack({
+  fallMm: 4500,
+  gradePermille: 205,
+  bank: "either",
+});

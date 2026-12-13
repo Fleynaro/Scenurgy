@@ -78,3 +78,25 @@ export function habitatStation(q: HabitatQuery): HabitatStation {
   const rock = unit((high - 0.43) * 1.32 + crags * 0.25) * ramp(0, 9, relief);
   return { y, vegetation, rock };
 }
+
+/** @param q - An absolute survey address, before authored pins or earthwork.
+ * @returns A new, versioned free-land profile. Share the warped catchment
+ * and its nine keyed bands with the basin profile rather than layering a
+ * second unrelated mountain texture over it. The response is strictly
+ * increasing: a saddle stays a saddle and crests do not turn into plateaux.
+ * Only broad uplift requests open up the full range between valley and ridge. */
+export function highlandStation(q: HabitatQuery): HabitatStation {
+  const basin = habitatStation(q);
+  const strength = ramp(4, 18, q.relief);
+  if (!strength) return basin;
+  const t = basin.y / q.relief;
+  const uplift = t + strength * 0.72 * (ramp(0.15, 0.87, t) - t);
+  // Bare shoulders emerge in wide contiguous bands. This multiplier must
+  // never put a tree into an authored zero-density field, even at the coast.
+  const exposure = strength * ramp(0.61, 0.94, uplift);
+  return {
+    y: q.relief * uplift,
+    vegetation: basin.vegetation * (1 - 0.88 * exposure),
+    rock: basin.rock + (1 - basin.rock) * 0.91 * exposure,
+  };
+}

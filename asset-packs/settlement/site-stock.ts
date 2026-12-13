@@ -3,10 +3,12 @@ import {
   feederSitePack,
   regionalSitePack,
 } from "./specialists/site/regional";
-import { riparianSitePack } from "./specialists/site/habitat";
+import { highlandSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
+import { karstSitePack } from "./specialists/site/karst";
+import { foldedSitePack } from "./specialists/site/descent";
 
 // These independently versioned additions share a distribution package, not a
 // semantic identity. Install them through the same checked build boundary as any
@@ -15,8 +17,10 @@ export default [
   districtSitePack,
   cavernSitePack,
   traverseSitePack,
-  riparianSitePack,
+  highlandSitePack,
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,
+  karstSitePack,
+  foldedSitePack,
 ] as const;

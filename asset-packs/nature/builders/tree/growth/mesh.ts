@@ -196,6 +196,38 @@ export class TreeMesh {
     this.face(start, start + 2, start + 3);
   }
 
+  /** @param a - Shoot root. @param b - Terminal bud. @param spread -
+   * Half width of foliage in metres. @param rise - Depth perpendicular to
+   * the branch. @param rgb - Original linear leaf pigmentation. A signed
+   * terrain stream has no tree alpha atlas, so a textured card there would
+   * become an opaque rectangle. Give its occupied envelope actual volume:
+   * two pyramids share one triangular belt normal to the shoot axis.
+   * The apex faces use the same winding correction as curved bark. */
+  fold(a: Vec3, b: Vec3, spread: number, rise: number, rgb: Vec3) {
+    const d = unit(add(b, a, -1));
+    // A vertical shoot has no unique horizontal perpendicular. Pick a
+    // stable transverse frame there instead of dividing by a tiny length.
+    const side = unit(cross(Math.abs(d[1]) > 0.999 ? [1, 0, 0] : up, d));
+    const normal = unit(cross(d, side));
+    const centre = mix(a, b, 0.56);
+    const v = (point: Vec3, shade: number) =>
+      this.vertex(point, unit(add(point, centre, -1)), rgb, shade, 1, 0.5, 0.5);
+    // Put the lower edge half a radius below the axis: 1 - 2 * .5 = 0,
+    // so the centroid sits exactly on the curve, even for leaning boughs.
+    const lower = add(centre, normal, -0.5 * rise);
+    const root = v(a, 0.46),
+      tip = v(b, 1.14);
+    const start = v(add(centre, normal, rise), 1.21);
+    v(add(lower, side, spread), 0.78);
+    v(add(lower, side, -spread), 0.71);
+    for (let k = 0; k < 3; ++k) {
+      const i = start + k,
+        j = start + ((k + 1) % 3);
+      this.face(root, i, j);
+      this.face(tip, j, i);
+    }
+  }
+
   /** @returns Tight transferable arrays with one semantic range per occurrence. */
   finish(): GeometryBatch {
     const ix = this.xyz.length / 3 <= 65535 ? Uint16Array.from(this.ix) : Uint32Array.from(this.ix);

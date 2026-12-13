@@ -1,3 +1,4 @@
+import { natureOutcrop } from "./nature";
 import { habitatFinish } from "@scenurgy/nature-pack/landscape";
 import type { Cell, SitePlan, SiteTile } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
@@ -90,6 +91,10 @@ export function woodland(
     // a lighter exposed face. A narrow summit avoids a cap singularity.
     const w = pitch * (0.16 + 0.13 * draw(15)),
       h = w * (0.57 + draw(16));
+    if (finish === "woodland/v3") {
+      natureOutcrop(root(17, 0.08), "outcrop:" + key.join(":") + ":", f.key, w, h);
+      return;
+    }
     turned(
       root(17, 0.08),
       "outcrop:" + key.join(":"),

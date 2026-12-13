@@ -13,7 +13,7 @@ export function flowering(p: Growth, b: Bough, bud: number) {
 
 /** @param p - Pigments. @param b - Bough. @param bud - Terminal index.
  * @returns Linear pigments. Dieback thins buds and leaves ochre patches. */
-function pigment(p: Growth, b: Bough, bud: number): Vec3 {
+export function pigment(p: Growth, b: Bough, bud: number): Vec3 {
   const warm = noise(p.seed, b.index, 118 + bud);
   const young = 0.06 + 0.42 * b.tier + 0.41 * p.variegation * warm;
   const leaf = mix(linear(p.foliage), linear(p.flush), young);
