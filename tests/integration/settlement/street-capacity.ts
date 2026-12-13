@@ -1,3 +1,6 @@
+import { inspectSplit, occupiedPages } from "./street-seams";
+import { inspectMetricFront } from "./street-fronts";
+import { inspectContinuity, slabAreas } from "./street-continuity";
 import { expect } from "vitest";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import {
@@ -8,6 +11,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   auditDensePages,
+  checkDistricts,
   subdivisionAudit,
   denseProofWork,
   frontierSide,
@@ -177,4 +181,72 @@ export function inspectCapacity(old: Census, current: Census, controls: boolean)
     revisited: revisits.length,
     work: budget.used,
   };
+}
+
+/** @param before - One recovered world without page-cut rights.
+ * @param current - A new solve with the same service and street grants but
+ * permission for each foundation to project a single row toward the street.
+ * This is a fresh generation, not an edit or a claim that each owner stays put.
+ * @returns Independent worst-gap and area witnesses, never a ranking rule. */
+export async function inspectFrontCuts(before: Census, current: Census) {
+  const { field, plan, plots, kit, request } = current;
+  expect(plan.blockStreets).toEqual(before.plan.blockStreets);
+  expect(plan.placed).toEqual(before.plan.placed);
+  expect(request.frontages).toEqual(
+    before.request.frontages?.map((z) => ({ ...z, pageSeam: true })),
+  );
+  expect(plots.length).toBeGreaterThan(before.plots.length);
+  expect(checkDistricts(request, plan, kit)).toBe(true);
+  expect(checkDistricts(before.request, plan, kit)).toBe(false);
+  const cuts = [];
+  for (const lot of plots) {
+    if (occupiedPages(lot.item).length === 1) {
+      await inspectMetricFront(field, lot);
+      continue;
+    }
+    // Revoke only the authority of the actual owner. The station, adjoining
+    // roles, shared lateral grade, catalog, and both halves still exist.
+    const reduced = {
+      ...request,
+      frontages:
+        request.frontages?.map((z) => {
+          if (z.id !== lot.zone) return z;
+          const copy = { ...z };
+          delete copy.pageSeam;
+          return copy;
+        }) ?? [],
+    };
+    expect(checkDistricts(reduced, plan, kit)).toBe(false);
+    const detail = await inspectSplit(field, lot, slabAreas);
+    expect(detail.axis).toBe(1);
+    expect(detail.peer[1]).toBe(Math.floor(lot.front[1] / frontierSide));
+    cuts.push({ id: detail.id, sections: detail.sections, drift: detail.drift });
+  }
+  expect(cuts).toHaveLength(3);
+  const read = (w: Census) => {
+    const fronts =
+      w.plan.blockStreets?.map((r) => inspectContinuity(w.field, 0, slabAreas, undefined, r)) ?? [];
+    expect(fronts).toHaveLength(2);
+    const account = new SpatialBudget(denseProofWork);
+    expect(auditDensePages(w.request, w.plan, w.kit, account)).toBe("Fits");
+    return {
+      work: account.used,
+      fronts,
+      total: fronts.reduce((n, q) => n + q.total, 0),
+      plates: fronts.reduce((n, q) => n + q.plates, 0),
+    };
+  };
+  const previous = read(before),
+    next = read(current);
+  for (const [i, street] of next.fronts.entries()) {
+    const old = previous.fronts[i];
+    if (!old) throw Error("No original street");
+    expect(street.length).toBe(old.length);
+    expect(street.worst).toBeLessThan(old.worst);
+    // The less vacant side can actually get worse. Retain all four
+    // measurements rather than asserting a universal per-side improvement.
+  }
+  expect(next.total).toBeGreaterThan(previous.total);
+  expect(next.plates).toBeGreaterThan(previous.plates);
+  return { previous, next, cuts };
 }

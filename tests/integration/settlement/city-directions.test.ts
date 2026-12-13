@@ -1,6 +1,6 @@
 import { inspectSplit, occupiedPages } from "./street-seams";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
-import { inspectCapacity } from "./street-capacity";
+import { inspectCapacity, inspectFrontCuts } from "./street-capacity";
 import {
   urbanCapacityCatalog,
   urbanLeadCatalog,
@@ -619,3 +619,24 @@ it("compact mixed frontage never drops the hard minimum when the wider survey ex
     world({ ...compactDistrict(0), cellSize: 6.5 }, 45813, urbanCapacityCatalog),
   ).rejects.toThrow('"reason":"BudgetExceeded"');
 }, 45000);
+
+it.each([
+  { seed: 70112, lead: true },
+  { seed: 4532, lead: false },
+  { seed: 70691, lead: true },
+])(
+  "measures front-only grants over both oblique streets ($seed)",
+  async ({ seed, lead }) => {
+    const original = lead ? commissioned(true) : districtInput();
+    const input: SiteSketch = {
+      ...original,
+      frontages: original.frontages?.map((z) => ({ ...z, pageSeam: true as const })) ?? [],
+    };
+    const before = await world(original, seed, urbanCapacityCatalog);
+    const current = await world(input, seed, urbanCapacityCatalog);
+    const evidence = await inspectFrontCuts(before, current);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("FRONT-ONLY", seed, JSON.stringify(evidence));
+  },
+  60000,
+);

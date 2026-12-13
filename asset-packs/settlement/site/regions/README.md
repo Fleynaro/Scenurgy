@@ -1735,3 +1735,41 @@ search before a witness: no smaller minimum or replacement road is
 published. That is not proof that no physical layout could fit.
 
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'compact mixed frontage' --maxWorkers=1 --minWorkers=1`.
+
+## One-row foundation permission on two oblique streets
+
+When the reservation grid itself blocks a doorway, another search through
+the same addresses cannot create land. In the **optional 1.6** catalog, a
+Director willing to have a foundation span two signed pages can check
+**Allow a foundation across one page edge** on each consenting role
+(`subdivide: true, pageSeam: true`). This comparison does **not** enable
+`sideSeam`. One front row may lie in the adjoining page, with its full
+entrance and landing. No third page, increase in page occupancy or work
+allowances, shared foundation or reassigned public line is licensed by that flag.
+
+The [paired generation checks](../../../../tests/integration/settlement/city-directions.test.ts)
+use the same 7.5 m, two-direction survey above. Each pair changes **only**
+the six role-local front-cut grants. Seeds 70112 and 70691 hold both
+axial public leads. Seed 4532 retains ordinary lateral variation. These
+are new solves; they may move district addresses and reassign optional
+uses, but their street graphs and pinned local placement stay identical.
+The denominator is 1,425.21 m of eligible tangent, both sides of both
+streets including empty ends.
+
+| Seed  | W −Z / +Z longest gaps, m      | E −Z / +Z longest gaps, m         | Wall coverage  | Ground plates, m² | Cold work       |
+| ----- | ------------------------------ | --------------------------------- | -------------- | ----------------- | --------------- |
+| 70112 | 156.25 / 91.80 → 97.63 / 80.09 | 154.83 / 163.70 → 111.80 / 107.48 | 15.52 → 17.26% | 3346.36 → 3818.67 | 232846 → 248978 |
+| 4532  | 156.24 / 91.53 → 98.04 / 92.31 | 153.93 / 164.19 → 118.31 / 142.29 | 15.78 → 17.23% | 3406.08 → 3797.16 | 235856 → 229066 |
+| 70691 | 156.40 / 91.71 → 92.44 / 91.71 | 199.54 / 164.65 → 154.61 / 111.03 | 15.44 → 16.97% | 3325.66 → 3736.54 | 240009 → 247751 |
+
+Each pair goes from 13 premises to 14, three spanning a front edge.
+The [physical checks](../../../../tests/integration/settlement/street-capacity.ts)
+read both LODs of each split, match seam attributes and uncut native area,
+recover each doorway, and refuse the same plan when **only that owner's
+role** loses its grant. The largest gap on each street shrinks, not
+necessarily both sides. On 4532 west +Z grows by 0.78 m; on 70691 that
+side is unchanged. Coverage is still under 18%. This is evidence for
+a real, bounded option, not an automatic city optimizer or a claim of
+continuous street walls.
+
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'front-only grants' --maxWorkers=1 --minWorkers=1`.
