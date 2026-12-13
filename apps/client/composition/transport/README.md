@@ -597,3 +597,12 @@ recipes. The optional tiers must retain the same part IDs, exact same
 indexed contact digest, and every required port. See
 [reviewed dry regional frontage](../site/README.md#publish-one-verified-held-frontage)
 for the live World case.
+
+## Connect both retained approaches over an occupied arm
+
+The [urban through receiver](urban-through/README.md) joins two original
+inward-facing pavement ends to opposite cuts of one native Routes deck.
+The retained lower road must already serve a populated signed district.
+Both grades and the span publish atomically as one new route binding
+under a separate exact catalog. It does not change earlier overpass
+receipts, Standard, terrain or the original collectors.

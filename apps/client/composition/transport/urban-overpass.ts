@@ -180,12 +180,18 @@ function measuredArm(
   return;
 }
 
-/** Read-only physical witness. Supplying candidate data here grants no
- * write authority: publication reconstructs the original data from the
- * committed first survey and re-measures against the current census. */
-export const measureUrbanOverpass: Measure = async (source, terrain, owner, demand, signal) => {
+/** @param source - Independent original visual and solid reconstruction.
+ * @param catalog - The host's pinned installation, never a packet-supplied reader.
+ * @param demand - Both protected strips. @param signal - Lifetime of this inspection.
+ * @returns Full-width old road passage to a signed and populated public outlet. */
+export async function occupiedArm(
+  source: Source,
+  catalog: string,
+  demand: NativeOverpassDemand,
+  signal: AbortSignal,
+) {
   if (!source.district || !source.plan.blockStreets?.length) return;
-  const kit = await siteForLock(urbanOverpassCatalog);
+  const kit = await siteForLock(catalog);
   const field = planSiteFrontier(source.district.request, source.plan, kit.stock, kit);
   if (
     field.kind !== "Planned" ||
@@ -193,7 +199,26 @@ export const measureUrbanOverpass: Measure = async (source, terrain, owner, dema
     !supportsDryApproaches(field, source.near, source.district.contact)
   )
     return;
-  const arm = measuredArm(source, field, demand, signal);
+  return measuredArm(source, field, demand, signal);
+}
+
+/** All admitted signed occupants and the exact preceding first survey are
+ * required even on a cold child. A live extra owner is never ignored. */
+export const urbanRoutePrefix: NonNullable<
+  NativeRouteEdition<NativeOverpassDemand>["districtPrefix"]
+> = (journal, before, after) => {
+  if (after.length) {
+    const birth = journal.batchAtRevision(2);
+    if (!birth || !admittedBirth(journal, birth)) return;
+  }
+  return fixtureSitePrefix(journal, before, after);
+};
+
+/** Read-only physical witness. Supplying candidate data here grants no
+ * write authority: publication reconstructs the original data from the
+ * committed first survey and re-measures against the current census. */
+export const measureUrbanOverpass: Measure = async (source, terrain, owner, demand, signal) => {
+  const arm = await occupiedArm(source, urbanOverpassCatalog, demand, signal);
   if (!arm) return;
   const bridge = await measureNativeOverpass(source, terrain, owner, demand, signal);
   if (!bridge) return;
@@ -216,13 +241,7 @@ const writer = makeNativeRoutePublisher<NativeOverpassDemand>({
   read: readOverpassDemand,
   restore: readOverpassReceipt,
   onlyReviewed: true,
-  districtPrefix(journal, before, after) {
-    if (after.length) {
-      const birth = journal.batchAtRevision(2);
-      if (!birth || !admittedBirth(journal, birth)) return;
-    }
-    return fixtureSitePrefix(journal, before, after);
-  },
+  districtPrefix: urbanRoutePrefix,
   measure: measureUrbanOverpass,
 });
 export const urbanOverpassSite = writer.siteReader;

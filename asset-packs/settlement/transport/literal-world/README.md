@@ -137,3 +137,13 @@ projected obstruction of a column is a priority, never a proof. The same
 stock quantizer subsequently supplies the actual feet to the normal
 verifier. The choice runs only before review: exact pinned geometry and
 previous receipt bytes do not change, and cold replay never runs it.
+
+## Paired survey nominations
+
+[`opposedSiteStubs`(site-terminal.ts) walks one bounded survey line normal
+to a lower road. The first paved station on each side must be an inward
+free end, not a bend, edge crossing or through-street. Water, exclusions
+and existing bridges block the scan. The output is only a pair of cell
+addresses. The [urban through receiver](../../../../apps/client/composition/transport/urban-through/README.md)
+must still measure both real pavement rims, foundations and clearances
+against the original draw and native contact before any append.

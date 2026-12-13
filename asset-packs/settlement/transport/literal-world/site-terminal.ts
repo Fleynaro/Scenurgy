@@ -190,3 +190,45 @@ export function nominateIndexedLiteralSiteAperture(
   }
   return aperture ? { key: encode(aperture), at: aperture.at } : undefined;
 }
+
+/** @param plan - An admitted, bounded, retained survey (unchanged).
+ * @param station - The hub of the road passing underneath the desired link.
+ * @param lowerAxis - Along the existing road: 0 = X, 1 = Z.
+ * @returns Two candidate ends in increasing upper-axis order. They are
+ * addresses, NOT certified pavement. The first occupied station on either
+ * approach is an absolute stop: even if its direction or degree is wrong,
+ * looking beyond it would require the right to pave through an old road.
+ * This takes at most one line of the survey, not a Cartesian product. */
+export function opposedSiteStubs(
+  plan: SitePlan,
+  station: Cell,
+  lowerAxis: 0 | 1,
+): readonly [Cell, Cell] | undefined {
+  const { size, tiles } = plan;
+  if (
+    !Number.isSafeInteger(size) ||
+    size < 3 ||
+    size > 48 ||
+    tiles.length !== size * size ||
+    ![0, 1].includes(lowerAxis) ||
+    !station.every((n) => Number.isSafeInteger(n) && n > 0 && n < size - 1)
+  )
+    return;
+  const centre = tiles[station[1] * size + station[0]];
+  if (!centre?.road || centre.bridge || centre.water || centre.excluded) return;
+  const cross = lowerAxis === 0 ? 1 : 0;
+  const next = (sign: -1 | 1): Cell | undefined => {
+    for (let u = station[cross] + sign; u > 0 && u < size - 1; u += sign) {
+      const at: Cell = lowerAxis === 0 ? [station[0], u] : [u, station[1]];
+      const tile = tiles[at[1] * size + at[0]];
+      if (!tile || tile.water || tile.bridge || tile.excluded) return;
+      if (!tile.road) continue;
+      const turn = freeSide(plan, at);
+      return turn !== undefined && directions[turn]?.[cross] === -sign ? at : undefined;
+    }
+    return;
+  };
+  const a = next(-1),
+    b = next(1);
+  return a && b ? [a, b] : undefined;
+}

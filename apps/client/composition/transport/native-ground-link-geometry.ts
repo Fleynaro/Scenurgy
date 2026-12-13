@@ -1,4 +1,5 @@
 import { canonicalHash, parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
+import { opposedSiteStubs } from "@scenurgy/settlement-pack/transport/literal-world";
 import { measurePavementEnd } from "@scenurgy/settlement-pack/transport/pavement-end";
 import {
   buildLiteralRoadTransition,
@@ -35,6 +36,22 @@ export async function measureNativeGroundLink(
   demand: NativeGroundLinkDemand,
   signal: AbortSignal,
 ) {
+  return joinEnd(source, terrain, owner, demand, signal);
+}
+
+type ExistingSpan = NonNullable<Awaited<ReturnType<typeof measureNativeOverpass>>>;
+
+// Both editions must apply the same exact grade, surface, clearance and
+// bearing tests. Only the private call below can share a just-measured
+// crossing. No wire value, cached plan or sibling writer can supply it.
+async function joinEnd(
+  source: IndexedRoadTraffic,
+  terrain: AssetBinding,
+  owner: DurableId,
+  demand: NativeGroundLinkDemand,
+  signal: AbortSignal,
+  target?: { readonly span: ExistingSpan; readonly side: -1 | 1 },
+) {
   signal.throwIfAborted();
   const { terminal, gradePermille, ...crossingDemand } = demand;
   const { upperWidthMm, upperHeadroomMm, riseMm } = crossingDemand;
@@ -59,7 +76,9 @@ export async function measureNativeGroundLink(
   )
     return;
 
-  const crossing = await measureNativeOverpass(source, terrain, owner, crossingDemand, signal);
+  if (target && profile.outward !== -target.side) return;
+  const crossing =
+    target?.span ?? (await measureNativeOverpass(source, terrain, owner, crossingDemand, signal));
   if (!crossing) return;
   const { portal, parts } = crossing;
   const { rimM, bedM, axis, outward } = profile;
@@ -92,7 +111,11 @@ export async function measureNativeGroundLink(
   const frame = terrain.frame;
   const request = {
     frame,
-    owner: parseDurableId(owner + ":grounded-approach", ""),
+    owner: parseDurableId(
+      owner +
+        (target ? (target.side < 0 ? ":grounded-first" : ":grounded-last") : ":grounded-approach"),
+      "",
+    ),
     fromM: rimM,
     toMm,
     bedM,
@@ -129,4 +152,71 @@ export async function measureNativeGroundLink(
   });
   signal.throwIfAborted();
   return { parts: { ...parts, "grounded.approach": result.stock }, fingerprint };
+}
+
+/** @param source - The real retained plan and both indexed surface streams.
+ * @param terrain - Live soil and pavement binding. @param owner - The single
+ * host-issued through owner. @param demand - Hard physical limits for this crossing.
+ * @param signal - Shared solve or verification lifetime.
+ * @returns Two disjoint exact ground wedges and ONE witness span; there is
+ * no grant for a disconnected partial upper road. Each end has to face
+ * inward, and both verifiers have to reach opposite cuts of this same deck.
+ * Positive run and full-width endpoint checks confine the wedges to opposite
+ * half-spaces outside the span. Check every indexed vertex independently,
+ * including the two separately checked feet inside their respective cuts. */
+export async function measureNativeThroughLink(
+  source: IndexedRoadTraffic,
+  terrain: AssetBinding,
+  owner: DurableId,
+  demand: Omit<NativeGroundLinkDemand, "terminal">,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const { gradePermille, ...crossing } = demand;
+  const stubs = opposedSiteStubs(source.plan, demand.station, demand.lowerAxis);
+  if (!stubs) return;
+  const span = await measureNativeOverpass(source, terrain, owner, crossing, signal);
+  if (!span) return;
+  const approach = async (side: -1 | 1) => {
+    const terminal = stubs[side < 0 ? 0 : 1];
+    const verified = await joinEnd(
+      source,
+      terrain,
+      owner,
+      { ...crossing, gradePermille, terminal },
+      signal,
+      { span, side },
+    );
+    if (!verified) return;
+    const part = verified.parts["grounded.approach"];
+    const { axis, along, half, bedMm } = span.portal;
+    const cut = along(side * half, bedMm)[axis] / 1000;
+    for (const stream of ["geometry", "collision"] as const) {
+      const grade = part[stream];
+      for (const i of grade.indices)
+        if (!(side * (Number(grade.positions[i * 3 + axis]) - cut) >= 0)) return;
+      for (const member of Object.values(span.parts)) {
+        const fixed = member[stream];
+        for (const i of fixed.indices)
+          if (!(side * (Number(fixed.positions[i * 3 + axis]) - cut) <= 0)) return;
+      }
+    }
+    return { part, digest: verified.fingerprint };
+  };
+  const first = await approach(-1);
+  if (!first) return;
+  const last = await approach(1);
+  if (!last) return;
+  const fingerprint = await canonicalHash({
+    policy: "two-ended-retained-grade/1",
+    stubs,
+    deck: span.fingerprint,
+    first: first.digest,
+    last: last.digest,
+  });
+  signal.throwIfAborted();
+  return {
+    parts: { ...span.parts, "grounded.first": first.part, "grounded.last": last.part },
+    fingerprint,
+  };
 }

@@ -43,6 +43,7 @@ export type { LiteralRoadObservation } from "./stock";
 export {
   decodeIndexedLiteralSiteAperture,
   nominateIndexedLiteralSiteAperture,
+  opposedSiteStubs,
   projectIndexedLiteralSiteAperture,
   type LiteralTerminalRequirement,
 } from "./site-terminal";
