@@ -1,8 +1,16 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import {
+  generalsQuartersGallery,
+  quartersComponentCards,
+} from "./levels/invisible-hand/generals-quarters";
+import observationDeck, { deckComponentCards } from "./levels/invisible-hand/kit";
+import { observationRouteGallery } from "./levels/invisible-hand/observation-route";
+import { transferCorridorCards } from "./levels/invisible-hand/transfer-corridors";
+import { turboliftGallery } from "./levels/invisible-hand/turbolifts";
+import { walkInConsoleGallery } from "./props/invisible-hand/walk-in-console";
+import { handGallery } from "./props/invisible-hand";
 import { theedPalaceGallery } from "./levels/theed-palace";
 import palaceInteriors, { palaceComponentCards } from "./levels/theed-palace-interiors";
-import observationDeck, { deckComponentCards } from "./levels/invisible-hand/kit";
-import { handGallery } from "./props/invisible-hand";
 import { palaceGallery } from "./props/theed-palace";
 import { nabooHangarCards } from "./levels/naboo-hangar";
 import { nabooN1Gallery } from "./spacecraft/ships/naboo-n1-starfighter";
@@ -32,12 +40,18 @@ export default [
   imperial,
   powerHallGallery,
   theedPalaceGallery,
+  generalsQuartersGallery,
+  observationRouteGallery,
+  ...transferCorridorCards,
+  ...turboliftGallery,
+  ...quartersComponentCards,
+  observationDeck,
+  ...deckComponentCards,
+  ...handGallery(starWarsManifest),
+  walkInConsoleGallery(starWarsManifest),
   palaceInteriors,
   ...palaceComponentCards,
   ...palaceGallery(starWarsManifest),
-  ...handGallery(starWarsManifest),
-  observationDeck,
-  ...deckComponentCards,
   ...nabooHangarCards,
   nabooRoyalStarship,
   nabooN1Gallery,

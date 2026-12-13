@@ -6,4 +6,6 @@ The [console](console/README.md) has an independent Models card and provider. It
 
 The [Theed Palace furnishing kit](theed-palace/README.md) supplies independent throne, council desk, high-back chair, urn, robed statue and wall light builders. Floor supports and wall mounts are stable interfaces, not implicit placement offsets. The interior and palace cards may compose the props without baking them into the shell.
 
-The [Invisible Hand furnishings](invisible-hand/README.md) supply an observation seat, tactical table, wing console and beacon stand. Each has its own editable Models card and can be placed independently.
+The [Invisible Hand furnishings](invisible-hand/README.md) supply an observation seat, tactical table, wing console and beacon stand. Each has its own editable Models card and can be placed independently of the complete General’s Quarters.
+
+The [walk-in wing console](invisible-hand/walk-in-console/README.md) is a separate provider. Its open mouth and standing area are physical; the original pedestal console remains independently available for older recipes.

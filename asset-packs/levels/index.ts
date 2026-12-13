@@ -7,3 +7,5 @@ export type { Aperture, Cell, Run, Socket, Slice } from "./plan/spatial";
 export { levelModel, buildModule, address } from "./shell/assembly";
 
 export { passageAttachment, matchPassageEndpoint } from "./plan/connection";
+
+export { section } from "./shell/section";

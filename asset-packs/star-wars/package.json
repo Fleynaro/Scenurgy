@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,11 +12,17 @@
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",
     "./levels/naboo-hangar": "./levels/naboo-hangar/index.ts",
+    "./levels/invisible-hand/generals-quarters": "./levels/invisible-hand/generals-quarters/index.ts",
+    "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
+    "./levels/invisible-hand/observation-route/placement": "./levels/invisible-hand/observation-route/placement.ts",
+    "./levels/invisible-hand/transfer-corridors": "./levels/invisible-hand/transfer-corridors/index.ts",
+    "./levels/invisible-hand/turbolifts": "./levels/invisible-hand/turbolifts/index.ts",
+    "./levels/invisible-hand/kit": "./levels/invisible-hand/kit/index.ts",
+    "./props/invisible-hand/walk-in-console": "./props/invisible-hand/walk-in-console/index.ts",
+    "./props/invisible-hand": "./props/invisible-hand/index.ts",
     "./levels/theed-palace": "./levels/theed-palace/index.ts",
     "./levels/theed-palace-interiors": "./levels/theed-palace-interiors/index.ts",
     "./levels/theed-palace-interiors/materials": "./levels/theed-palace-interiors/kit/materials.ts",
-    "./levels/invisible-hand/kit": "./levels/invisible-hand/kit/index.ts",
-    "./props/invisible-hand": "./props/invisible-hand/index.ts",
     "./props/theed-palace": "./props/theed-palace/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",
     "./spacecraft/naboo-n1-starfighter": "./spacecraft/ships/naboo-n1-starfighter/index.ts"

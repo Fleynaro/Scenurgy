@@ -20,7 +20,7 @@ async function capture(
   page: Page,
   info: TestInfo,
   file: string,
-  view: "perspective" | "front" | "back" | "top",
+  view: "perspective" | "front" | "back" | "top" | "left" | "right",
 ): Promise<string> {
   await page.getByLabel("Camera angle").selectOption(view);
   await resident(page);
@@ -177,4 +177,120 @@ test("Theed Royal Palace: joined rooms, real closed exterior and separately edit
   expect(await capture(page, info, "theed-royal-palace-intact.png", "perspective")).not.toBe(
     cutaway,
   );
+});
+
+test("Invisible Hand General’s Quarters: live Models card and reusable furnishings", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html");
+  await page.getByLabel("Asset pack").selectOption("star-wars");
+  const categories = page.getByRole("group", { name: "Categories" });
+  await categories.getByRole("button", { name: "Props", exact: true }).click();
+  for (const id of [
+    "hand-tactical-table",
+    "hand-observation-seat",
+    "hand-beacon-stand",
+    "hand-wing-console",
+    "hand-walk-in-console",
+  ])
+    await expect(page.locator(`a[href="/models.html?model=star-wars%2F${id}"]`)).toHaveCount(1);
+
+  await categories.getByRole("button", { name: "Levels", exact: true }).click();
+  for (const id of [
+    "observation-deck",
+    "observation-dais",
+    "observation-station",
+    "observation-transfer",
+    "observation-runway",
+    "invisible-hand-observation-bay",
+    "invisible-hand-support-strut",
+    "invisible-hand-aft-bulkhead",
+    "invisible-hand-transfer-corridor",
+    "invisible-hand-transfer-junction",
+    "invisible-hand-service-panel",
+    "invisible-hand-portal-rib",
+    "invisible-hand-shoulder-grille",
+    "invisible-hand-inlay-deck",
+    "invisible-hand-turbolift-lobby",
+    "invisible-hand-turbolift-cabin",
+    "invisible-hand-turbolift-shaft",
+    "invisible-hand-generals-quarters",
+  ])
+    await expect(page.locator(`a[href="/models.html?model=star-wars%2F${id}"]`)).toHaveCount(1);
+  await page
+    .locator('a[href="/models.html?model=star-wars%2Finvisible-hand-generals-quarters"]')
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Invisible Hand · General’s Quarters", exact: true }),
+  ).toBeVisible();
+  const perspective = await capture(
+    page,
+    info,
+    "invisible-hand-quarters-perspective.png",
+    "perspective",
+  );
+  expect(await capture(page, info, "invisible-hand-quarters-aft.png", "back")).not.toBe(
+    perspective,
+  );
+
+  // A materially different arrangement must be rebuildable through normal UI
+  // admission, not embedded as a second fixed room mesh.
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Long gallery" });
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  expect(await capture(page, info, "invisible-hand-quarters-long.png", "perspective")).not.toBe(
+    perspective,
+  );
+});
+
+test("Invisible Hand Observation Route: stitched corridors and visible lift levels", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html?model=star-wars%2Finvisible-hand-observation-route");
+  await expect(
+    page.getByRole("heading", { name: "Invisible Hand · Observation Route", exact: true }),
+  ).toBeVisible();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  const fact = (name: string) =>
+    page.locator(".model-details dl > div").filter({ hasText: name }).locator("dd");
+  await expect(fact("Verified Levels seams")).toHaveText("3");
+  await expect(fact("Connected modules")).toHaveText("4");
+  await expect(fact("Turbolift landings")).toHaveText("2");
+  await expect(fact("Connected landing")).toHaveText("2");
+  const original = await capture(page, info, "invisible-hand-observation-route.png", "perspective");
+  expect(await capture(page, info, "invisible-hand-observation-route-side.png", "left")).not.toBe(
+    original,
+  );
+  await page.getByRole("button", { name: "Parameters", exact: true }).click();
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Alternate transfer" });
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Verified Levels seams")).toHaveText("3");
+  await expect(fact("Turbolift landings")).toHaveText("3");
+  expect(await capture(page, info, "invisible-hand-observation-route-bend.png", "top")).not.toBe(
+    original,
+  );
+});
+
+test("Invisible Hand Walk-in Console: standalone Models card", async ({ page }, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html?model=star-wars%2Fhand-walk-in-console");
+  await expect(page.locator('[data-model="star-wars/hand-walk-in-console"]')).toHaveCount(1);
+  await resident(page);
+  const open = await capture(page, info, "invisible-hand-walk-in-console.png", "perspective");
+  expect(await capture(page, info, "invisible-hand-walk-in-console-top.png", "top")).not.toBe(open);
 });

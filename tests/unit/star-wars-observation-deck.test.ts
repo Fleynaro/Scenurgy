@@ -222,3 +222,95 @@ describe("Observation deck assembly", () => {
     }
   });
 });
+
+describe("Walk-in terminal approaches", () => {
+  it("keeps every legacy card and the unrequested deck byte-stable", async () => {
+    const digest = createHash("sha256");
+    for (const key of ["deck", "dais", "station", "transfer", "runway"]) {
+      const card = cards.find((c) => c.id === "observation-" + key);
+      if (!card) throw Error("Missing observation " + key);
+      for (const p of card.presets)
+        for (const lod of [0, 1, 2]) {
+          const model = await card.build({ ...p.values, lod });
+          digest.update(JSON.stringify(model.facts));
+          for (const m of model.meshes) {
+            if (!m.normals) throw Error("Missing deck normals");
+            digest
+              .update(m.positions)
+              .update(m.indices)
+              .update(m.normals)
+              .update(JSON.stringify(m.surfaces));
+          }
+        }
+    }
+    // Frozen before the optional cut; covers all 33 original resident outputs.
+    expect(digest.digest("hex")).toBe(
+      "750f06d36b524aa3c9002472c7431771ef8548e94cd8695ca823b307c01c414c",
+    );
+    const old = await buildObservationDeck(),
+      disabled = await buildObservationDeck(0, {}, { ...defaultDeckLayout, consoleAccess: false });
+    expect(hash(old.contact)).toBe(hash(disabled.contact));
+    expect(hash(soup(old.meshes))).toBe(hash(soup(disabled.meshes)));
+    expect(
+      planObservationDeck.bind(null, {}, { ...defaultDeckLayout, consoleAccess: 1 as never }),
+    ).toThrow();
+  });
+  for (const [name, params, w] of [
+    ["regular", {}, 16],
+    [
+      "narrow toe",
+      { padLength: 2.82, padRadius: 1.39, padOffset: 0.375, wellDepth: 0.19, padLift: 0.36 },
+      14,
+    ],
+    [
+      "wide envelope",
+      { padLength: 2.13, padRadius: 1.02, padOffset: 0.47, wellDepth: 0.075, padLift: 0.15 },
+      21,
+    ],
+  ] as const) {
+    it("walks both pads at every LOD, with no masked trough: " + name, async () => {
+      let physical: string | undefined;
+      for (const lod of [0, 1, 2] as const) {
+        const deck = await buildObservationDeck(lod, params, {
+          ...defaultDeckLayout,
+          halfWidth: w,
+          consoleAccess: true,
+        });
+        await verifyObservationDeck(deck);
+        const stamp = hash(deck.contact);
+        expect(stamp).toBe(physical ?? stamp);
+        physical = stamp;
+        const { plan: p } = deck,
+          visible = soup(deck.meshes);
+        expect(deck.construction.supports.filter((s) => s.id.includes(".access."))).toHaveLength(4);
+        for (const {
+          at: [x, h, z],
+        } of [p.mounts.leftConsole, p.mounts.rightConsole]) {
+          // Both the centre line and the two edges must be passable. Sample
+          // irregularly to avoid ambiguities at shared triangle boundaries.
+          for (const delta of [-0.539, -0.406, 0.017, 0.413, 0.542]) {
+            const visited = new Set<number>();
+            let previous = 0;
+            for (let i = 0; i < 18; i++) {
+              const distance = (p.recess + 0.036) * (1 - (i + 0.21) / 18);
+              const probe = z - distance;
+              const levels = hits(deck.contact, 1, probe, x + delta);
+              expect(levels).toHaveLength(1);
+              const y = levels[0] ?? NaN;
+              expect(y).toBeCloseTo(floor(visible, x + delta, probe), 5);
+              expect(y).toBeGreaterThanOrEqual(previous - 1e-6);
+              expect(y - previous).toBeLessThanOrEqual(0.180001);
+              previous = y;
+              visited.add(Math.round((2 * y) / h));
+            }
+            expect([...visited]).toEqual([0, 1, 2]);
+          }
+          // A genuine narrow opening, not filling the entire recessed moat.
+          const q = z - (p.recess + p.c.padRadius) / 2;
+          expect(floor(deck.contact, x + 0.61, q)).toBeCloseTo(-p.c.wellDepth, 5);
+          expect(z - p.recess - p.front - p.run).toBeGreaterThan(0.31);
+        }
+      }
+    });
+  }
+});

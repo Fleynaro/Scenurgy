@@ -3,6 +3,11 @@ import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
 import { observationDeckSymbols } from "./levels/invisible-hand/kit/identity";
+import { observationRouteSymbols } from "./levels/invisible-hand/observation-route/identity";
+import { transferCorridorSymbols } from "./levels/invisible-hand/transfer-corridors/identity";
+import { turboliftSymbols } from "./levels/invisible-hand/turbolifts/identity";
+import { quartersSymbols } from "./levels/invisible-hand/generals-quarters/identity";
+import { walkInConsoleSymbols } from "./props/invisible-hand/walk-in-console/identity";
 import { handSymbols } from "./props/invisible-hand/identity";
 import { palaceInteriorSymbols } from "./levels/theed-palace-interiors/identity";
 import { terminalSymbols } from "./levels/theed-palace/terminal-identity";
@@ -316,11 +321,25 @@ export const starWarsManifest1_10 = {
   ],
 } as const;
 
-/** The observation furnishings are independently linked providers. */
-export const starWarsManifest = {
+/** Independent furnishing providers and deck vocabulary in the first published kit. */
+export const starWarsManifest1_11 = {
   ...starWarsManifest1_10,
   version: "1.11.0",
   symbols: [...starWarsManifest1_10.symbols, ...handSymbols, ...observationDeckSymbols],
+} as const;
+
+/** Add room, corridor and lift vocabulary without changing retained executables. */
+export const starWarsManifest = {
+  ...starWarsManifest1_11,
+  version: "1.12.0",
+  symbols: [
+    ...starWarsManifest1_11.symbols,
+    ...quartersSymbols,
+    ...walkInConsoleSymbols,
+    ...observationRouteSymbols,
+    ...transferCorridorSymbols,
+    ...turboliftSymbols,
+  ],
 } as const;
 
 /** @param pin - Exact installation approved by the worker, including its manifest digest.
@@ -359,6 +378,11 @@ function operations1_10(pin: PackPin, pack: typeof Providers) {
   return [...operations1_9(pin, pack), ...pack.linkPalaceProps(pin)];
 }
 
+/** Keep both exact furnishing editions linkable by their respective pins. */
+function operations1_11(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_10(pin, pack), ...pack.linkHandProps(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -366,10 +390,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_10(pin, pack), ...pack.linkHandProps(pin)];
+      return [...operations1_11(pin, pack), pack.linkWalkInConsole(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_11,
+      link: async (pin) => operations1_11(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_10,
       link: async (pin) => operations1_10(pin, await import("./index")),

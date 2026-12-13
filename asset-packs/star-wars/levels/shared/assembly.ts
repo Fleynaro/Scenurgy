@@ -98,6 +98,7 @@ export class LevelAssembly {
   private readonly colliders: ColliderRecipe[] = [];
   private readonly atlas = new GallerySurfaceMapBudget();
   private readonly exact = new Set<LocalId>();
+  private readonly surveyExcluded = new Set<number>();
   private readonly lower = lo();
   private readonly upper = hi();
   private readonly deviations = [0, 0, 0];
@@ -107,8 +108,16 @@ export class LevelAssembly {
 
   /** @param id - Unique occurrence. @param pose - Absolute, rigid placement.
    * @param module - Uncut sibling result. @param envelope - Local reservation
-   * for an actual room. A protruding mesh invalidates prior SAT proofs. */
-  append(id: string, pose: LocalPose, module: LevelOccurrence, envelope?: AssetBounds) {
+   * for an actual room. A protruding mesh invalidates prior SAT proofs.
+   * @param showInSurvey - Optional filter on the exact original draw object. Material
+   * batches may share the same part ID, so never use that ID to exclude a batch. */
+  append(
+    id: string,
+    pose: LocalPose,
+    module: LevelOccurrence,
+    envelope?: AssetBounds,
+    showInSurvey?: (draw: GalleryMesh) => boolean,
+  ) {
     const { construction: c, contact: localContact, meshes } = module;
     if (
       !meshes.length ||
@@ -183,6 +192,7 @@ export class LevelAssembly {
         this.exact.add(part);
         return { ...r, part, slot: at(r.slot) };
       });
+      if (showInSurvey && !showInSurvey(draw)) this.surveyExcluded.add(this.complete.length);
       this.complete.push({ ...draw, part: at(draw.part), positions, normals, surfaces });
     }
     for (const k of axes)
@@ -241,7 +251,12 @@ export class LevelAssembly {
     for (const item of occurrences)
       move(item.localContact, item.pose, true, contact, item.firstContact);
     const survey = this.options.survey;
-    const meshes = cutaway && survey ? complete.flatMap((m) => survey(m) ?? []) : complete;
+    const meshes =
+      cutaway && (survey || this.surveyExcluded.size)
+        ? complete.flatMap((m, i) =>
+            this.surveyExcluded.has(i) ? [] : survey ? (survey(m) ?? []) : m,
+          )
+        : complete;
     return { meshes, complete, construction, contact, occurrences, triangles, bytes };
   }
 }

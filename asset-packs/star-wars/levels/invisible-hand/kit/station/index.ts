@@ -1,3 +1,4 @@
+import { appendEntry, halfEntry, NotchedStation } from "./access";
 import type { DeckPlan } from "../layout";
 import { type DeckStock, track } from "../stock";
 
@@ -17,8 +18,10 @@ export function appendStation(k: DeckStock, side: -1 | 1) {
     ledge = h * 0.2 + c.padLift * 0.43;
   k.datum(id, "basin", [x, h, z / 2]);
   k.ring(id, "basin", "frame", loop(r), loop(r - 0.14), 0);
-  k.wall(id + ".lip", "riser", "inset", loop(r - 0.14), 0, h);
-  k.ring(
+  const access = k.p.layout.consoleAccess;
+  const profile = access ? new NotchedStation(k, x, z) : k;
+  profile.wall(id + ".lip", "riser", "inset", loop(r - 0.14), 0, h);
+  profile.ring(
     id + ".well",
     "plate",
     (i) => (i % 7 === 0 ? "ochre" : i % 3 ? "inset" : "frame"),
@@ -26,14 +29,15 @@ export function appendStation(k: DeckStock, side: -1 | 1) {
     loop(b + 0.18),
     h,
   );
-  k.ring(id + ".skirt", "border", "seam", loop(b + 0.18), loop(b), h);
-  k.wall(id + ".base", "lift", "frame", loop(b), h, ledge);
-  k.ring(id + ".base", "lift", "brushed", loop(b), loop(b - 0.18), ledge);
-  k.wall(id + ".body", "puck", "inset", loop(b - 0.18), ledge, c.padLift);
+  profile.ring(id + ".skirt", "border", "seam", loop(b + 0.18), loop(b), h);
+  profile.wall(id + ".base", "lift", "frame", loop(b), h, ledge);
+  profile.ring(id + ".base", "lift", "brushed", loop(b), loop(b - 0.18), ledge);
+  profile.wall(id + ".body", "puck", "inset", loop(b - 0.18), ledge, c.padLift);
   k.ring(id + ".body", "puck", "frame", loop(b - 0.18), loop(b - 0.27), c.padLift);
   k.flat(id + ".top", "plate", "inset", loop(b - 0.27), c.padLift, "both");
   k.support(id + ".console", [x, c.padLift, z]);
   k.support(id + ".post", [x, c.padLift, 0], 24000);
+  if (access) appendEntry(k, id, x, loop(r - 0.14), loop(b), loop(b - 0.18), ledge);
   if (k.lod === 2) return;
   // Rounded diffusion lenses. Project centres onto the outer polygon
   // facets, not their circumscribed circle, then offset 4 mm towards air.
@@ -51,6 +55,7 @@ export function appendStation(k: DeckStock, side: -1 | 1) {
       const px = x + d * Math.cos(a) + co * 0.004,
         pz = centre + d * Math.sin(a) + si * 0.004,
         py = (h + ledge) / 2;
+      if (access && end === 1 && Math.abs(px - x) < halfEntry + 0.032) continue;
       const label = id + ".lens." + String(end) + "." + String(i);
       const m = Math.min(0.025, (b / c.padSlots) * 0.63);
       const quad = (w: number, lo: number, hi: number) => {

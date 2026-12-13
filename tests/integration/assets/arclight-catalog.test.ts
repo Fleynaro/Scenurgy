@@ -38,9 +38,11 @@ import {
   starWarsManifest1_6,
   starWarsManifest1_7,
   starWarsManifest1_10,
+  starWarsManifest1_11,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
+import { walkInConsoleSymbols } from "@scenurgy/star-wars-pack/props/invisible-hand/walk-in-console";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 import { loadWorkerCatalog } from "../../../apps/client/compute/logic/logic-input";
 
@@ -872,7 +874,7 @@ it("keeps the shipped Theed edition and does not link any Invisible Hand prop th
   const current = await install(starWarsManifest);
   // Every advertised Hand furnishing must link to a real operation; the room
   // and architecture contribute vocabulary only, never fake World providers.
-  const props = starWarsManifest.symbols.filter(
+  const props = starWarsManifest1_11.symbols.filter(
     (symbol) => symbol.kind === "provider" && symbol.id.startsWith("star-wars:hand."),
   );
   expect(props).toHaveLength(4);
@@ -890,4 +892,29 @@ it("keeps the shipped Theed edition and does not link any Invisible Hand prop th
     typeof current.registry.open("star-wars:palace.Throne", "star-wars:palace.makeThrone", scope)
       .build,
   ).toBe("function");
+});
+
+it("keeps the exact independent observation furnishing edition loadable", async () => {
+  const { catalog, registry } = await install(starWarsManifest1_11);
+  expect(catalog.packPin("star-wars")?.digest).toBe(
+    "bdbbf16ca0c17fd8e9a31d1460702f55f29e9411e11930a7baf0d44c388f7ad3",
+  );
+  expect(
+    typeof registry.open(
+      "star-wars:hand.ObservationSeat",
+      "star-wars:hand.makeObservationSeat",
+      scope,
+    ).build,
+  ).toBe("function");
+  expect(() => catalog.resolve("star-wars:handRoute.fixed", "value", scope, "")).toThrow();
+  const current = await install(starWarsManifest);
+  const operation = walkInConsoleSymbols.find((symbol) => symbol.kind === "provider");
+  const output = operation?.outputs?.[0];
+  if (!operation || !output)
+    throw Error("Walk-in console does not advertise a standalone provider.");
+  expect(typeof current.registry.open(output, operation.id, scope).build).toBe("function");
+  expect(() => registry.open(output, operation.id, scope)).toThrow();
+  expect(current.catalog.resolve("star-wars:handRoute.fixed", "value", scope, "").id).toBe(
+    "star-wars:handRoute.fixed",
+  );
 });

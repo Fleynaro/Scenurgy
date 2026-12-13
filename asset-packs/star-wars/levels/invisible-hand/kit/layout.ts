@@ -13,6 +13,8 @@ export interface DeckLayout {
   readonly upperHeight: number;
   readonly portalWidth: number;
   readonly portalX?: number;
+  /** Admit two real access treads at each aft console. Omitted on legacy decks. */
+  readonly consoleAccess?: boolean;
 }
 export const defaultDeckLayout: DeckLayout = {
   halfWidth: 16,
@@ -82,7 +84,7 @@ export const deckFields: readonly GalleryField[] = Object.entries(deckDomains).m
 /** Inclusive limits ensure a disjoint row of openings for every supported
  * hull, without assuming that a caller used a Gallery slider. */
 function validate(l: DeckLayout) {
-  const bounds: Record<Exclude<keyof DeckLayout, "portalX">, [number, number]> = {
+  const bounds: Record<Exclude<keyof DeckLayout, "portalX" | "consoleAccess">, [number, number]> = {
     halfWidth: [14, 21],
     aft: [-18, -11],
     shoulder: [2, 5],
@@ -96,6 +98,8 @@ function validate(l: DeckLayout) {
     if (!(Number.isFinite(v) && v >= a && v <= b))
       throw RangeError("Unsupported deck envelope: " + k);
   }
+  if (l.consoleAccess !== undefined && typeof l.consoleAccess !== "boolean")
+    throw RangeError("Invalid console access flag");
   if (l.portalX !== undefined && (!Number.isFinite(l.portalX) || Math.abs(l.portalX) > 2.5))
     throw RangeError("Invalid threshold offset");
   if (!Number.isInteger(l.bays) || l.bays % 2 !== 1)
