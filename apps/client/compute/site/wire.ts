@@ -4,6 +4,8 @@ import { isWorkerTrace } from "../compute-protocol";
 
 /** A separate terrain-only profile on the ordinary Site queue, never a writer. */
 export const regionalPageProfile = "site:regional-page/v1";
+export const regionalWindowProfile = "site:regional-window/v1";
+export type PortableSiteProfile = typeof regionalPageProfile | typeof regionalWindowProfile;
 /** Bounds the raw UTF-8 packet and its decoded object graph before validation. */
 export const regionalPageInputLimits = Object.freeze({
   ...defaultInputLimits,
@@ -25,7 +27,7 @@ export interface SiteJob {
   readonly kind: "site.work";
   readonly version: 1;
   /** A narrow profile must be selected before any byte decoding. */
-  readonly profile?: typeof regionalPageProfile;
+  readonly profile?: PortableSiteProfile;
   readonly packet: ArrayBuffer;
   readonly hash: string;
   readonly trace: TraceCarrier;
@@ -42,11 +44,11 @@ export function isSiteJob(v: unknown): v is SiteJob {
     v.version === 1 &&
     v.packet instanceof ArrayBuffer &&
     v.packet.byteLength > 0 &&
-    (v.profile === undefined || v.profile === regionalPageProfile) &&
+    (v.profile === undefined ||
+      v.profile === regionalPageProfile ||
+      v.profile === regionalWindowProfile) &&
     v.packet.byteLength <=
-      (v.profile === regionalPageProfile
-        ? regionalPageInputLimits.maxBytes
-        : defaultInputLimits.maxBytes) &&
+      (v.profile === undefined ? defaultInputLimits.maxBytes : regionalPageInputLimits.maxBytes) &&
     typeof v.hash === "string" &&
     /^[0-9a-f]{64}$/.test(v.hash) &&
     isWorkerTrace(v.trace)

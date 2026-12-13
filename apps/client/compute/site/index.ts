@@ -16,9 +16,13 @@ import {
   regionalPageCredit,
   regionalPageInputLimits,
   regionalPageProfile,
+  regionalWindowProfile,
   type SiteJob,
 } from "./wire";
 import type { RegionalPageIntent } from "./regional-page-intent";
+import type { RegionalWindowIntent } from "./regional-window-intent";
+import type { CapturedRegionalWindows } from "./regional-window-plan";
+import { receiveRegionalWindow } from "./regional-window-reply";
 import { readRegionalPageReply, type RegionalPageResult } from "./regional-page-output";
 import { canonicalHash, canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
 import type {
@@ -124,8 +128,13 @@ async function dispatch<T>(
     const shared = "prepareAfterAdmission" in pool;
     // An ordinary compact read contains two digests, its version and two
     // bounded coordinates, no retained request. Cap the actual encoder too.
-    const portablePage = input.op === "frontier.regional-page";
-    const limits = portablePage
+    const profile =
+      input.op === "frontier.regional-page"
+        ? regionalPageProfile
+        : input.op === "frontier.regional-window"
+          ? regionalWindowProfile
+          : undefined;
+    const limits = profile
       ? regionalPageInputLimits
       : shared && (input.op === "frontier.read" || input.op === "frontier.group")
         ? { ...defaultInputLimits, maxBytes: 1024 }
@@ -159,7 +168,7 @@ async function dispatch<T>(
       const job: SiteJob = {
         kind: "site.work",
         version: 1,
-        ...(portablePage && { profile: regionalPageProfile }),
+        ...(profile && { profile }),
         trace: child,
         hash,
         packet,
@@ -189,7 +198,7 @@ async function dispatch<T>(
       key: "site." + input.op,
       priority: input.op === "frontier.crossing" ? -1 : 0,
       signal,
-      ...((input.op === "frontier.crossing" || portablePage) && { portable: true as const }),
+      ...((input.op === "frontier.crossing" || profile) && { portable: true as const }),
     };
     let result: T;
     if (shared) {
@@ -197,7 +206,7 @@ async function dispatch<T>(
       // preparation, transfer and decode, including for a replacement source.
       result = await pool.prepareAfterAdmission.submitDeferred({
         ...admission,
-        reserveBytes: portablePage ? regionalPageCredit : fixedBytes + limits.maxBytes * 2,
+        reserveBytes: profile ? regionalPageCredit : fixedBytes + limits.maxBytes * 2,
         prepare,
       });
     } else {
@@ -205,9 +214,7 @@ async function dispatch<T>(
       result = await pool.submit({
         ...admission,
         ...job,
-        reserveBytes: portablePage
-          ? regionalPageCredit
-          : fixedBytes + job.input.packet.byteLength * 2,
+        reserveBytes: profile ? regionalPageCredit : fixedBytes + job.input.packet.byteLength * 2,
       });
     }
     signal.throwIfAborted();
@@ -319,6 +326,39 @@ export async function readPortableRegionalPage(
     signal,
     (reply) => readRegionalPageReply(reply, recipe.digest, intentHash, intent, field, signal),
     intent.scope.origin.catalog,
+    undefined,
+    undefined,
+    check,
+  );
+}
+
+/** One separately dispatched window, charged on the same portable Site lane
+ * as an ownerless single terrain page. No realm affinity or camera activation. */
+export async function readPortableRegionalWindow(
+  pool: Extract<SiteCompute, { readonly prepareAfterAdmission: unknown }>,
+  recipe: AssetRecipeRecord,
+  intent: RegionalWindowIntent,
+  window: CapturedRegionalWindows,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  current: () => boolean,
+) {
+  const check = () => {
+    signal.throwIfAborted();
+    if (!current()) throw new DOMException("Retired portable regional window", "AbortError");
+  };
+  check();
+  const intentHash = await canonicalHash(intent, regionalPageInputLimits);
+  check();
+  return dispatch(
+    pool,
+    { op: "frontier.regional-window", version: regionalWindowProfile, recipe, intent, intentHash },
+    telemetry,
+    trace,
+    signal,
+    (reply) => receiveRegionalWindow(reply, recipe.digest, intentHash, window),
+    intent.origin.catalog,
     undefined,
     undefined,
     check,

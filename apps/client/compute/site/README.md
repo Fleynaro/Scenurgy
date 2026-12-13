@@ -261,6 +261,32 @@ exercise both host surface inspection and Babylon NullEngine resident
 selection, compare full rigid inputs byte for byte and control for the
 unrelated building and terrain. They do not compare rendered pixels.
 
+## Portable sparse regional window
+
+`frontier.regional-window` is an opt-in `site:regional-window/v1` profile
+on the existing bounded Site queue. Like `frontier.regional-page`, it
+admits only an independently checked small original Terrain recipe, its
+retained normalized source and catalog. Window jobs require the scoped
+v2 charter with its exact override projection; the older page job still
+requires its original singleton. Neither job reads a realm-local memo,
+imports a World journal, receives a writer lease or widens the charter.
+
+Each realm rechecks the portable recipe, IR and request digests, reserves
+sample/encoding work and evaluates the actual signed station planner.
+The port reserves 3 MiB per job in the ordinary common 8 MiB pool. Its
+input is at most 192 KiB; its one bounded transferable output is at
+most 128 KiB, before host decoding. The host remeasures the small
+observation against the current retained field, compares the exact
+transferred value and refuses a stale source, a false edge or a changed
+policy. This is a bounded independent-worker mechanism, not evidence of
+better interactive performance or native world growth.
+
+In the [targeted transport test](../../../../tests/integration/settlement/site-regional-portable-window.test.ts),
+two real cold realms handle adjacent signed windows with deliberately
+reversed terminal delivery, and one real Worker returns the same rows
+on a cold reconstructed root. No default caller, grant or geometry page
+is added.
+
 ## Regional crossing preview
 
 The ordinary Standard player's separate review sends `frontier.crossing`

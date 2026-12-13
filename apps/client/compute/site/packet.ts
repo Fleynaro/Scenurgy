@@ -60,8 +60,11 @@ import type {
   SiteRequest,
   SiteResult,
 } from "@scenurgy/settlement-pack";
-import { record, regionalPageProfile } from "./wire";
+import { record, regionalPageProfile, regionalWindowProfile } from "./wire";
 import { readRegionalPageIntent, type RegionalPageIntent } from "./regional-page-intent";
+import { readRegionalWindowIntent, type RegionalWindowIntent } from "./regional-window-intent";
+import type { CapturedRegionalWindows } from "./regional-window-plan";
+import type { DiscoveryAnchor } from "@scenurgy/settlement-pack/regional-discovery";
 import { readCrossingIntent, type CrossingIntent } from "./crossing-intent";
 export {
   densePageBytes,
@@ -94,11 +97,23 @@ export interface RegionalPageWork {
   readonly intent: RegionalPageIntent;
   readonly intentHash: string;
 }
-type DecodedRegionalPage = RegionalPageWork & {
+type PortableTerrain = {
+  readonly recipe: AssetRecipeRecord;
   readonly request: SiteRequest;
   readonly plan: SitePlan;
   readonly ir: GenerationIR;
 };
+type DecodedRegionalPage = RegionalPageWork & PortableTerrain;
+/** A portable field-only plan under the same authenticated small source contract. */
+export interface RegionalWindowWork {
+  readonly op: "frontier.regional-window";
+  readonly version: typeof regionalWindowProfile;
+  readonly recipe: AssetRecipeRecord;
+  readonly intent: RegionalWindowIntent;
+  readonly intentHash: string;
+}
+type DecodedRegionalWindow = RegionalWindowWork &
+  PortableTerrain & { readonly window: CapturedRegionalWindows };
 
 /** @param catalog - Worker-resolved immutable installation. @param request - All
  * admitted roles, edits and obligations. @param plan - Their complete checked witness.
@@ -110,6 +125,7 @@ export function frontierSource(catalog: string, request: SiteRequest, plan: Site
 export type SitePayload =
   | CrossingWork
   | RegionalPageWork
+  | RegionalWindowWork
   | {
       readonly op: "frontier.group";
       readonly source: string;
@@ -380,23 +396,14 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     ? run.catalog === catalog && installedTributary(kit, catalog)
     : !needsTributary(kit?.stock);
 }
-/** @param v - Narrow bounded wire data. @param kit - Actual installed providers.
- * @returns One original typed terrain survey, never a reconstructed World or an owner directory. */
-function regionalPagePayload(
-  v: Record<string, unknown>,
-  kit?: SiteInstallation,
-): DecodedRegionalPage {
-  if (
-    !kit ||
-    v.catalog !== kit.metadata.lock ||
-    v.version !== regionalPageProfile ||
-    Object.keys(v).length !== 6 ||
-    typeof v.intentHash !== "string" ||
-    !/^[a-f0-9]{64}$/u.test(v.intentHash)
-  )
-    throw Error("Invalid portable regional page packet");
-  const intent = readRegionalPageIntent(v.intent, kit.metadata.lock);
-  const recipe = decodeAssetRecipeRecord(v.recipe);
+/** One independently linked small retained terrain recipe; never a World archive or an owner directory. */
+function portableTerrain(
+  raw: unknown,
+  kit: SiteInstallation,
+  origin: DiscoveryAnchor,
+  timeline: string,
+): PortableTerrain {
+  const recipe = decodeAssetRecipeRecord(raw);
   const { construction } = recipe;
   const provider = kit.stock.landscape?.provider ?? siteBuilder("surface");
   const pin = kit.metadata.packPin(provider.split(":")[0] ?? "");
@@ -445,28 +452,65 @@ function regionalPagePayload(
   if (
     ir.schemaVersion !== 1 ||
     ir.op !== "World.Generate" ||
-    ir.world !== intent.scope.origin.world ||
-    ir.timeline !== intent.head.timeline ||
-    ir.catalog !== intent.scope.origin.catalog ||
-    ir.effectiveSeed !== intent.scope.origin.seed ||
+    ir.world !== origin.world ||
+    ir.timeline !== timeline ||
+    ir.catalog !== origin.catalog ||
+    ir.effectiveSeed !== origin.seed ||
     !record(ir.scope) ||
-    ir.scope.frame !== intent.scope.origin.frame ||
+    ir.scope.frame !== origin.frame ||
     !Array.isArray(ir.constraints) ||
     !Array.isArray(ir.rules) ||
     !Array.isArray(ir.overrides)
   )
     throw Error("Regional page does not match the retained charter origin");
   return {
-    op: "frontier.regional-page",
-    version: regionalPageProfile,
     recipe,
-    intent,
-    intentHash: v.intentHash,
     request: original,
     plan: field,
     // These are bounded retained data, not a live admission: executeSiteWork
     // rechecks their digest and uses the installed, typed charter projection.
     ir: ir as unknown as GenerationIR,
+  };
+}
+
+/** Authenticate the detached packet's profile before mapping to a typed observer. */
+function portablePayload(
+  v: Record<string, unknown>,
+  kit: SiteInstallation | undefined,
+  op: "frontier.regional-page" | "frontier.regional-window",
+): DecodedRegionalPage | DecodedRegionalWindow {
+  const version = op === "frontier.regional-page" ? regionalPageProfile : regionalWindowProfile;
+  if (
+    !kit ||
+    v.catalog !== kit.metadata.lock ||
+    v.version !== version ||
+    Object.keys(v).length !== 6 ||
+    typeof v.intentHash !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(v.intentHash)
+  )
+    throw Error(
+      op === "frontier.regional-page"
+        ? "Invalid portable regional page packet"
+        : "Invalid portable regional window packet",
+    );
+  if (op === "frontier.regional-page") {
+    const intent = readRegionalPageIntent(v.intent, kit.metadata.lock);
+    return {
+      ...portableTerrain(v.recipe, kit, intent.scope.origin, intent.head.timeline),
+      op,
+      version: regionalPageProfile,
+      intent,
+      intentHash: v.intentHash,
+    };
+  }
+  const { intent, window } = readRegionalWindowIntent(v.intent, kit.metadata.lock);
+  return {
+    ...portableTerrain(v.recipe, kit, intent.origin, intent.head.timeline),
+    op,
+    version: regionalWindowProfile,
+    intent,
+    intentHash: v.intentHash,
+    window,
   };
 }
 
@@ -476,7 +520,11 @@ function regionalPagePayload(
 export function payload(
   v: unknown,
   installation?: SiteInstallation,
-): Exclude<SitePayload, CrossingWork | RegionalPageWork> | DecodedCrossing | DecodedRegionalPage {
+):
+  | Exclude<SitePayload, CrossingWork | RegionalPageWork | RegionalWindowWork>
+  | DecodedCrossing
+  | DecodedRegionalPage
+  | DecodedRegionalWindow {
   if (!record(v)) throw Error("Invalid site request packet");
   const linked = installedConnector(installation, v.catalog);
   if (
@@ -487,7 +535,8 @@ export function payload(
   )
     throw Error("Unlinked connector packet");
   if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
-  if (v.op === "frontier.regional-page") return regionalPagePayload(v, installation);
+  if (v.op === "frontier.regional-page" || v.op === "frontier.regional-window")
+    return portablePayload(v, installation, v.op);
   if (v.op === "frontier.crossing") {
     if (
       !installation ||

@@ -373,7 +373,10 @@ prove the same commitments from opposite endpoints, overlapping unions,
 reordered declarations and a cold authenticated root (no new saved
 record). Each visits 3 coarse cells and 12 terrain stations more than
 1,500 coarse cells apart, with no intervening generation; no default
-catalog, Player control or F11 authority is added.
+catalog, Player control or F11 authority is added. A separately invoked
+[portable receiver](../../compute/site/README.md#portable-sparse-regional-window)
+can plan these same signed rows in independent realms under the existing
+shared Worker pool.
 
 ## One explicit bounded regional release
 
