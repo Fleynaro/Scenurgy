@@ -47,6 +47,8 @@ import { reviewIndependentlyGrantedRoad } from "../../../apps/client/composition
 import { submitRegionalFrontage } from "../../../apps/client/composition/site/regional-frontage";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { materializeSite } from "../../../apps/client/compute/site";
+import { workerRoadSeats } from "../../../apps/client/compute/road-seats";
+import { companionWorkerTransport } from "./companion-worker-transport";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
 import { upload } from "../../../apps/client/rendering/site/batch-upload";
@@ -125,14 +127,25 @@ it("resumes two independently granted roads in their far native window with dist
     span = telemetry.start("ordinary.continue"),
     trace = telemetry.inject(span);
   const delivered = new Set<string>();
-  const lane = transport(telemetry, kit, (reply) => {
+  const observe = (reply: unknown) => {
     if (reply === null || typeof reply !== "object" || !("value" in reply)) return;
     const pages: readonly unknown[] = Array.isArray(reply.value) ? reply.value : [reply.value];
     for (const page of pages)
       if (page && typeof page === "object" && "cell" in page && Array.isArray(page.cell))
         delivered.add(page.cell.join(":"));
-  });
-  const services = { telemetry, trace, pool: { prepareAfterAdmission: lane.pool } };
+  };
+  const benchmark = process.env.SCENURGY_COMPANION_WORKERS;
+  const compare =
+    benchmark === "1" || benchmark === "2"
+      ? companionWorkerTransport(benchmark === "1" ? 1 : 2, observe)
+      : undefined;
+  const lane = compare ?? transport(telemetry, kit, observe);
+  const services = {
+    telemetry,
+    trace,
+    pool: { prepareAfterAdmission: lane.pool },
+    ...(compare && { prepareThroughSeats: workerRoadSeats(lane.pool, telemetry, trace, true) }),
+  };
 
   let range: ResidentWindow | undefined;
   const engine = new NullEngine(),
@@ -171,7 +184,9 @@ it("resumes two independently granted roads in their far native window with dist
       if (i === 0) {
         const incomplete = await continueSaved(world.captureRootCheckpoint());
         await expect(
-          readPlayerSiteCompanions(incomplete.capability, incomplete.journal, signal, { services }),
+          readPlayerSiteCompanions(incomplete.capability, incomplete.journal, signal, {
+            services,
+          }),
         ).resolves.toBeUndefined();
       }
     }
@@ -238,6 +253,8 @@ it("resumes two independently granted roads in their far native window with dist
       pitch: 0,
     };
     delivered.clear();
+    if (compare) compare.log.length = 0;
+    const begin = performance.now();
     const cold = await continueSaved(saved, bookmark);
     const still = cold.journal.snapshot();
     const projection = await readPlayerSiteCompanions(cold.capability, cold.journal, signal, {
@@ -246,6 +263,13 @@ it("resumes two independently granted roads in their far native window with dist
     assert(projection, "The ordinary saved two-road viewport must authenticate the exact grants");
     expect(new Set(projection.members.map(({ asset }) => asset.owner))).toEqual(new Set(owners));
     expect(projection.holds).toHaveLength(2);
+    const verifiedAt = performance.now();
+    const beforeRender = compare?.report();
+    if (compare) {
+      expect(beforeRender?.jobs.frontier).toBe(1);
+      expect(beforeRender?.jobs["frontier.read"]).toBe(1);
+      expect(beforeRender?.seatWorkers).toBe(Number(benchmark));
+    }
     expect(Math.max(Math.abs(fx), Math.abs(fz))).toBeGreaterThan(5_000_000);
     const field = planCompanionField(projection, kit);
     assert(field.kind === "Planned");
@@ -322,6 +346,20 @@ it("resumes two independently granted roads in their far native window with dist
     assert(native);
     expect(native.centre).toEqual(at);
     expect(status.dataset.frontierUnits).toBe("25");
+    if (compare) {
+      console.log(
+        "paired archived performance",
+        JSON.stringify({
+          firstWindowMs: +(performance.now() - begin).toFixed(1),
+          proofMs: +(verifiedAt - begin).toFixed(1),
+          cold: beforeRender,
+          total: compare.report(),
+          settledWindowBytes: Number(status.dataset.frontierBytes),
+          peakWindowBytes: Number(status.dataset.frontierPeakChargedBytes),
+          budgetCeiling: Number(status.dataset.frontierReservationCeiling),
+        }),
+      );
+    }
     expect(delivered.size).toBe(25);
     for (const page of delivered) {
       const [p, q] = page.split(":").map(Number);
@@ -357,6 +395,21 @@ it("resumes two independently granted roads in their far native window with dist
     }
     expect(cold.journal.snapshot()).toStrictEqual(still);
     expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+    if (compare) {
+      const released = Error("full pool credit was available");
+      // Only the live page lease is charged after settlement. Reserving the
+      // full compute allowance must succeed without retiring the viewport or
+      // starting a Worker task. The deliberately empty factory releases it.
+      await expect(
+        lane.pool.submitDeferred({
+          key: "test.settled-frontier",
+          priority: 0,
+          reserveBytes: lane.pool.byteLimit,
+          signal: AbortSignal.timeout(1000),
+          prepare: () => Promise.reject(released),
+        }),
+      ).rejects.toBe(released);
+    }
   } finally {
     range?.close();
     life.abort();

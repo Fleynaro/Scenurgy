@@ -908,6 +908,21 @@ async function measureSplitStock<T extends object>(
     return undefined;
   const maxBytes = held.scope.maxBytes;
   const geometryBudget = Math.floor(maxBytes / 2);
+  // The two exact, non-overlapping reads have one captured survey. A
+  // second reader would send and reverify the full plan again, despite its
+  // unchanged signed memo. A compact miss still performs the ordinary full
+  // verification. Each half independently checks its actual page and bed.
+  const read = await openFrontierReader(
+    services.pool,
+    held.request,
+    held.source,
+    services.telemetry,
+    services.trace,
+    kit.metadata.lock,
+    undefined,
+    undefined,
+    held.current,
+  );
   const prep = (half: RegionalRoadHalf) =>
     prepareBearing(
       kit,
@@ -920,7 +935,7 @@ async function measureSplitStock<T extends object>(
       false,
       false,
       geometryBudget,
-      undefined,
+      read,
       undefined,
       half,
     );

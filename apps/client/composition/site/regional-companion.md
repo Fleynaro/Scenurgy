@@ -57,3 +57,36 @@ and a structurally decoded archive with a changed terminal receipt both refuse.
 No intervening pages are requested and neither the prior grants nor the saved
 World change. This remains explicitly retained, level native road stock, not
 arbitrary junction commissioning or automatic additional grants.
+
+### Paired first-window cost
+
+The two retained halves now borrow one immutable signed Worker source.
+A cold channel still independently verifies its full survey. The second
+half addresses that exact memo or repeats the same full verification on
+a genuine miss. Both actual page fingerprints, bearing surfaces, native
+parts, publication events, and terminal checks remain mandatory. The
+ordinary destination window still has its own source and budget; no
+terrain or companion mesh is cached between the phases.
+
+For the same two-road checkpoint, production Worker protocol with Node
+Worker threads reported:
+
+| First-window measure                                        |     Before |      After |
+| ----------------------------------------------------------- | ---------: | ---------: |
+| Full signed source binds during cold companion proof        |          2 |          1 |
+| Cold companion request payload bytes                        |    107,582 |     54,917 |
+| Total request payload bytes through first 25 resident pages |    218,839 |    166,174 |
+| Metered terrain page bytes through that window              |    547,452 |    547,452 |
+| Settled resident window bytes                               |    681,456 |    681,456 |
+| Combined window and compute reservation ceiling             | 87,031,808 | 87,031,808 |
+| One Worker, elapsed sample                                  |   953.8 ms |   707.8 ms |
+| Two Workers, elapsed sample                                 |  1000.0 ms |   924.4 ms |
+
+These are single local headless samples, from opening the archived
+bookmark to the first native frame. Authoring and Worker bootstrap are
+outside the interval. The two-Worker diagnostic uses the existing
+portable seat preparation on both threads; the stateful terrain source
+still lives on the primary. The full 8 MiB transport credit is available
+again with the ordinary window settled. These are engine accounting
+fields, not process RSS, device or frame-rate claims. To repeat the same
+proof, run the focused test with `SCENURGY_COMPANION_WORKERS=1` and `=2`.
