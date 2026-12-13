@@ -1521,20 +1521,20 @@ it("crosses two consenting public leads door to door and swaps measured core and
   }
 }, 115000);
 
-it("turns the public transfer across the other axis without flattening the old outlets", async () => {
+function rotatedTransfer() {
   const input = linkedRequest(-32, true, "east");
-  const q = await world(
-    {
-      ...input,
-      frontages: input.frontages.map((z) => ({
-        ...z,
-        ...(z.wallShare && { wallShare: 0.1 }),
-        count: z.id.endsWith("office") ? z.count : ([2, 2] as const),
-      })),
-    },
-    729,
-    urbanLinkCatalog,
-  );
+  return {
+    ...input,
+    frontages: input.frontages.map((z) => ({
+      ...z,
+      ...(z.wallShare && { wallShare: 0.1 }),
+      count: z.id.endsWith("office") ? z.count : ([2, 2] as const),
+    })),
+  };
+}
+
+it("turns the public transfer across the other axis without flattening the old outlets", async () => {
+  const q = await world(rotatedTransfer(), 729, urbanLinkCatalog);
   expect(q.plots).toHaveLength(14);
   expect(gapRead(q, 0).work).toBeLessThan(denseProofWork);
   const first = q.field.sample(-32, 4),
@@ -1728,3 +1728,169 @@ it("keeps the signed contact width wide without a whole-owner 16-bit proof", () 
   for (const n of [65536, NaN, Number.POSITIVE_INFINITY, 1.5, -1])
     expect(frontierContactIndexBytes(n)).toBe(4);
 });
+
+// These are fresh demands, not a before/after optimizer or an extra right
+// to build. Keep the two real streets, both pins, floor mix and one full
+// station between occupied pads. A shorter blank end is not proof that a
+// gap between two facades closed.
+function frontageSurvey(q: ColdSurvey, axis: 0 | 1) {
+  const { work, rows } = gapRead(q, axis);
+  const cross = axis === 0 ? 1 : 0;
+  let tangent = 0,
+    whole = 0,
+    occupied = 0,
+    terminals = 0,
+    plates = 0,
+    extra = 0;
+  const worst: number[] = [];
+  for (const [i, street] of q.streets.entries()) {
+    const r = rows[i],
+      line = street.promenade;
+    if (!r || !line) throw Error("Unmeasured frontage");
+    tangent += 2 * r.length;
+    whole += 2 * r.whole;
+    occupied += r.total;
+    plates += r.plates;
+    terminals += r.minus.terminals + r.plus.terminals;
+    const [a, b] = line[0][axis] < line[1][axis] ? line : ([line[1], line[0]] as const);
+    const slope = (b[cross] - a[cross]) / (b[axis] - a[axis] - 4);
+    const along = q.plan.cellSize / Math.hypot(1, slope);
+    const group = q.plots.filter((p) => p.port === street.port);
+    for (const side of [r.minus, r.plus]) {
+      expect(side.separate).toBe(true);
+      worst.push(side.all.longest);
+      const lots = group
+        .filter(
+          ({ item }) =>
+            item.at[cross] - a[cross] - slope * (item.at[axis] - a[axis] - 2) > 0 ===
+            (side === r.plus),
+        )
+        .sort((p, v) => p.item.at[axis] - v.item.at[axis]);
+      expect(lots).toHaveLength(side.owners);
+      for (const [j, { item }] of lots.entries()) {
+        const previous = lots[j - 1]?.item;
+        if (!previous) continue;
+        // Only the longitudinal component beyond the mandatory station.
+        // Excludes lateral drift and pad-to-facade inset. Neither this
+        // residual nor the bare gap alone implies a legal vacant lot.
+        const spare = item.at[axis] - previous.at[axis] - (item.width + previous.width) / 2 - 1;
+        expect(spare).toBeGreaterThanOrEqual(0);
+        extra += spare * along;
+      }
+    }
+  }
+  expect(worst).toHaveLength(4);
+  return {
+    work,
+    whole,
+    tangent,
+    occupied,
+    terminals,
+    internal: tangent - occupied - terminals,
+    mean: (tangent - occupied) / (q.plots.length + 4),
+    extra,
+    worst,
+    plates,
+    clear: Math.min(...rows.map((r) => r.minClear)),
+  };
+}
+
+function additionalFrontage(turned: boolean) {
+  const input = linkedRequest(turned ? -32 : -35, turned, "east");
+  return {
+    ...input,
+    frontages: input.frontages.map((z) => {
+      const n =
+        z.type === "built:Dwelling"
+          ? turned
+            ? 5
+            : 4
+          : !turned && z.id === "westmarket"
+            ? 4
+            : z.count[0];
+      return {
+        ...z,
+        count: [n, n] as const,
+        ...(z.wallShare !== undefined && {
+          wallShare: turned ? 0.25 : 0.26,
+          maxWallGap: turned ? 55 : 50,
+        }),
+      };
+    }),
+  };
+}
+
+it.each([false, true])(
+  "measures additional approved frontage on unchanged historic streets (turned: %s)",
+  async (turned) => {
+    const seed = turned ? 729 : 34921,
+      axis = turned ? 0 : 1;
+    const old = await world(
+      turned ? rotatedTransfer() : contactInfills(50, false),
+      seed,
+      urbanContactCatalog,
+    );
+    const fresh = await world(additionalFrontage(turned), seed, urbanContactCatalog);
+    expect(fresh.plan.cellSize).toBe(6.25);
+    expect(fresh.plan.tiles).toEqual(old.plan.tiles);
+    expect(fresh.plan.placed).toEqual(old.plan.placed);
+    expect(fresh.streets).toEqual(old.streets);
+    expect(old.plots).toHaveLength(turned ? 14 : 18);
+    expect(fresh.plots).toHaveLength(turned ? 22 : 21);
+    for (const z of fresh.request.frontages ?? []) {
+      const supplied = fresh.plots.filter((p) => p.zone === z.id);
+      expect(supplied).toHaveLength(z.count[0]);
+      expect(supplied.every((p) => p.item.floors === z.floors?.[0])).toBe(true);
+    }
+    const link = fresh.streets[0]?.crossLink;
+    if (!link) throw Error("Missing bilateral street");
+    const cross = turned ? 1 : 0;
+    const first = Math.min(link[0][cross], link[1][cross]),
+      last = Math.max(link[0][cross], link[1][cross]);
+    expect((last - first) * fresh.plan.cellSize).toBe(87.5);
+    let grade = 0,
+      previous: number | undefined;
+    for (let i = first; i <= last; i++) {
+      const station: Cell = turned ? [link[0][axis], i] : [i, link[0][axis]];
+      const t = fresh.field.sample(...station);
+      expect(t).toEqual(old.field.sample(...station));
+      expect(t.road && !t.bridge && !t.water && !t.excluded).toBe(true);
+      if (previous !== undefined)
+        grade = Math.max(grade, Math.abs(t.y - previous) / (fresh.plan.cellSize * (1 - 2 * 0.247)));
+      previous = t.y;
+    }
+    expect(grade).toBeLessThanOrEqual(0.05);
+    const before = frontageSurvey(old, axis),
+      after = frontageSurvey(fresh, axis);
+    expect(after.tangent).toBe(before.tangent);
+    expect(after.whole).toBe(before.whole);
+    expect(after.work).toBeLessThan(denseProofWork);
+    expect(after.extra).toBeLessThan(before.extra - 45);
+    expect(after.occupied).toBeGreaterThan(before.occupied + 35);
+    expect(after.terminals).toBeLessThan(before.terminals);
+    expect(after.plates).toBeGreaterThan(before.plates);
+    expect(after.mean).toBeLessThan(before.mean);
+    expect(Math.max(...after.worst)).toBeLessThanOrEqual(turned ? 55 : 50);
+    const { contactCensus } = await import("./street-contact");
+    const census = await contactCensus(fresh.field, "survey");
+    const { throughDoors } = await import("./street-link");
+    const addresses: readonly [Cell, Cell] = turned
+      ? [
+          [-20, -3],
+          [-20, 25],
+        ]
+      : [
+          [-4, -20],
+          [25, -20],
+        ];
+    const { ticks, distance, peak } = await throughDoors(fresh.field, link, addresses);
+    expect(distance).toBeCloseTo(turned ? 511.11 : 547.64, 2);
+    expect(peak).toBeLessThan(densePageBytes);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log(
+        "INFILL",
+        JSON.stringify({ seed, before, after, census, ticks, distance, peak, grade }),
+      );
+  },
+  95000,
+);

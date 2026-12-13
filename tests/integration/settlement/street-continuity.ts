@@ -136,8 +136,15 @@ export function inspectContinuity(
           [(exclude[1] - start) * scale, length],
         ]
       : full;
+    const head = spans[0],
+      tail = spans.at(-1);
     return {
       owners: spans.length,
+      // Distinguish filling an exposed end from closing a hole between
+      // buildings. The mean over (owners + 1) is meaningful only with
+      // strictly separated wall spans and positive holes at both ends.
+      terminals: head && tail ? head[0] + length - tail[1] : length,
+      separate: spans.every(([lo, hi], i) => lo > (spans[i - 1]?.[1] ?? 0) && hi < length),
       all: uncovered(spans, full),
       eligible: uncovered(spans, allowed),
     };

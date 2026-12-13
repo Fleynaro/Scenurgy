@@ -79,8 +79,13 @@ export async function throughDoors(
   addresses?: readonly [Cell, Cell],
 ) {
   const pitch = field.plan.cellSize;
-  const [left, right] = link[0][0] < link[1][0] ? link : [link[1], link[0]];
-  const page: Cell = [Math.floor((left[0] + right[0]) / 2 / frontierSide), -3];
+  const across = link[0][0] === link[1][0] ? 1 : 0,
+    along = across === 1 ? 0 : 1;
+  const cell = (lateral: number, station: number): Cell =>
+    across === 0 ? [lateral, station] : [station, lateral];
+  const [left, right] = link[0][across] < link[1][across] ? link : [link[1], link[0]];
+  // Keep the five-page window centred at signed longitudinal page −3 in both axes.
+  const page: Cell = cell(Math.floor((left[across] + right[across]) / 2 / frontierSide), -3);
   const ox = frontierSide * (page[0] + 0.5),
     oz = frontierSide * (page[1] + 0.5);
   const station = ([x, z]: Cell): Cell => [(x + 0.5 - ox) * pitch, (z + 0.5 - oz) * pitch];
@@ -145,7 +150,7 @@ export async function throughDoors(
     const front: Cell = [door[0] + dx * k, door[1] + dz * k];
     return k < 1 ? [front, turn, lip] : [front, lip];
   };
-  // Each street has an independent offset in its southern two-station
+  // Each street has an independent offset in its last two-station
   // transition, inherited from the original road. Follow those real bends.
   const approach = (tip: Cell) => {
     const t = field.sample(...tip);
@@ -154,25 +159,40 @@ export async function throughDoors(
     const owner = field.plan.districts?.find(
       (r) =>
         r.port === t.port &&
-        (address ? r.item.at[0] === address[0] && r.item.at[1] === address[1] : r.front[1] === -20),
+        (address
+          ? r.item.at[0] === address[0] && r.item.at[1] === address[1]
+          : r.front[along] === -20),
     );
-    if (!route?.promenade || !owner) throw Error("Missing actual southern catchment");
+    if (!route?.promenade || !owner) throw Error("Missing actual street catchment");
     const [a, b] = route.promenade;
-    const z = owner.front[1];
-    const x = b[0] + ((b[0] - a[0]) * (z - b[1] + 2)) / (b[1] - a[1] - 4);
+    const z = owner.front[along];
+    const x =
+      b[across] + ((b[across] - a[across]) * (z - b[along] + 2)) / (b[along] - a[along] - 4);
     // Always enter the measured pavement. With a selected doorway,
     // target the nearer half of the lane rather than striding beyond the
-    // resident five-page window on an off-axis southern approach.
-    const lane = address ? x + (Math.sign(address[0] - x) * 1.15) / pitch : x;
-    const bends: Cell[] = [
-      [lane, z],
-      [b[0], b[1] - 2],
-      b,
-      [tip[0] + 1, b[1]],
-      [tip[0] + 1, b[1] - 2],
-      [tip[0], b[1] - 2],
-      tip,
-    ];
+    // resident five-page window on an off-axis approach.
+    const lane = address ? x + (Math.sign(address[across] - x) * 1.15) / pitch : x;
+    const bends: Cell[] = [cell(lane, z), cell(b[across], b[along] - 2), b];
+    // The first two rows repeat and taper the original lead offset. Read
+    // the actual commissioned stations instead of mirroring another seed.
+    let tracking = b[across];
+    const supports = (i: number, k: number) => {
+      const s = field.sample(...cell(i, k));
+      return s.road && s.port === t.port && !s.water && !s.bridge && !s.excluded;
+    };
+    for (let j = b[along]; j > tip[along]; j--) {
+      const target = [0, -1, 1, -2, 2]
+        .map((offset) => tip[across] + offset)
+        .find((i) => supports(i, j) && supports(i, j - 1));
+      if (target === undefined) throw Error("Lost original approach");
+      if (target !== tracking) {
+        if (j !== b[along]) bends.push(cell(tracking, j));
+        bends.push(cell(target, j));
+        tracking = target;
+      }
+    }
+    if (tracking !== tip[across]) throw Error("No public tip");
+    bends.push(tip);
     return { owner, points: [...entry(owner), ...bends.map(station)] };
   };
   const trail: [number, number, number][] = [];

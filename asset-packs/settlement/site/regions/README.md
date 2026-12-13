@@ -2117,3 +2117,47 @@ single-owner area, a seam page and the transverse.
 [Matched CPU plans](images/urban-contact.png) show the same nine eastern
 premises before and after the 50 m constraint, **without** the two
 additional infill requests. [Reproduction and scale](images/README.md#matched-physical-frontage-readback).
+
+### More requested addresses, unchanged station clearance (1.12 only)
+
+These comparisons are **new Director requests**, not the matched 18-building
+figure above. Each pair keeps its seed, two local pins, floor schedule,
+survey and complete two-street transfer. The regional addresses are not
+pinned. At 34921 the second request adds a house on each arm and a shop on
+the western arm (26% wall minimum per side, 50 m maximum gap). The 729
+survey transposes the axes and moves the transfer to column −32. Its second
+request adds three houses and one shop on each arm (25%, 55 m).
+
+The four straight frontages total **889.18 m** (989.39 m including the
+unbuilt turnarounds). Occupied length is measured from actual ground-floor
+walls. End gaps are the eight outer openings. The mean includes them:
+(889.18 − occupied) / (premises + 4), only after checking separated spans.
+The spare column projects the longitudinal station spacing left after both
+pads and one required 6.25 m station onto the street tangent. It excludes
+wall inset and lateral drift; **it is not a buildable length**.
+
+| Seed · premises | Occupied (m) | Ends (m) | Between walls (m) | Mean (m) | East worst − / + (m) | West worst − / + (m) | Spare (m) | Ground plates (m²) | Audit / 300k |
+| --------------- | -----------: | -------: | ----------------: | -------: | -------------------: | -------------------: | --------: | -----------------: | -----------: |
+| 34921 · 18      |       317.12 |   164.39 |            407.67 |    26.00 |        49.04 / 47.93 |        38.82 / 46.47 |    178.28 |           5,044.56 |      235,447 |
+| 34921 · 21      |       356.70 |   127.37 |            405.11 |    21.30 |        49.04 / 47.93 |        26.90 / 45.45 |    129.08 |           5,621.16 |      249,568 |
+| 729 · 14        |       250.78 |   262.93 |            375.47 |    35.47 |        48.20 / 85.80 |       56.53 / 115.15 |    208.95 |           4,000.57 |      204,932 |
+| 729 · 22        |       356.78 |    78.61 |            453.79 |    20.48 |        48.46 / 54.05 |        29.73 / 44.99 |    159.82 |           5,442.35 |      244,544 |
+
+At 729, formerly empty ends are now partly **between** buildings. Total
+internal gaps increased, and the east negative-side maximum grew by
+0.26 m. At 34921 the worst eastern gap did not move. Neither is continuous
+downtown frontage.
+
+After cold restore the [grounded walker](../../../../tests/integration/settlement/street-link.ts)
+went from one apartment threshold to another (34921: 547.64 m, 5,228 steps)
+and from a shop to an apartment (729: 511.11 m, 4,879 steps). These are
+**paved travel distances**, not straight lines. Each walk crossed the
+unchanged 87.5 m connector, whose steepest inter-hub grade was respectively
+0.051% and 3.103%. Across 39 owner and halo pages per higher-count request,
+[near / far peak charges](../../../../tests/integration/settlement/street-contact.ts)
+were 1,714,378 / 1,701,288 B and 1,577,524 / 1,560,748 B (3 MiB cap). Only
+the near contact grants movement.
+
+```sh
+SCENURGY_REPORT_SETTLEMENT=1 npx vitest run tests/integration/settlement/city-directions.test.ts -t 'additional approved frontage' --maxWorkers=1 --minWorkers=1
+```

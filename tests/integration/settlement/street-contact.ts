@@ -60,9 +60,11 @@ export async function pageHash(field: SiteFrontier, cell: Cell) {
 }
 
 /** @param field - Independently restored dense writer, normal physical
- * delivery. @returns Whole-page charges including all collateral halos,
+ * delivery. @param scope - Keep the paired 16-bit proof separate from
+ * a full near-support survey, where a plot may be split over two pages.
+ * @returns Whole-page charges including all collateral halos,
  * not a count of meshes on the two changed landings. */
-export async function contactCensus(field: SiteFrontier) {
+export async function contactCensus(field: SiteFrontier, scope: "pair" | "survey" = "pair") {
   const pages = new Map<string, Cell>();
   for (const { item } of field.plan.districts ?? []) {
     const [x, z] = item.at,
@@ -78,6 +80,7 @@ export async function contactCensus(field: SiteFrontier) {
   }
   const peak = { near: 0, far: 0 };
   let observed = false;
+  const signal = new AbortController().signal;
   for (const page of pages.values()) {
     const roster = field.growth?.plots(page) ?? [];
     const plan = {
@@ -95,6 +98,18 @@ export async function contactCensus(field: SiteFrontier) {
       const total = frontierPacketBytes(g) + bytes + frontierDisplayKeyBytes(g);
       expect(total).toBeLessThanOrEqual(densePageBytes);
       peak[detail] = Math.max(peak[detail], total);
+      if (scope === "survey") {
+        if (detail === "near") {
+          expect(roster.length).toBeLessThanOrEqual(2);
+          expect(supportsFrontierArms(field, page, g)).toBe(true);
+          const surfaces = await readSiteSurfaces(g, plan, signal, undefined, bytes);
+          const ground = surfaces?.contacts.find((c) => c.owner === null);
+          if (!ground) throw Error("Missing street support on survey page");
+          expect(supportsDryApproaches(field, g, ground, page)).toBe(true);
+          observed = true;
+        }
+        continue;
+      }
       // Far detail never authorizes a live contact; on the paired page
       // both submitted owner streams have to obey the same upper bound.
       if (page[0] !== 3 || page[1] !== -3) continue;
@@ -111,7 +126,6 @@ export async function contactCensus(field: SiteFrontier) {
       expect(proposed).toBe(1529044);
       expect(proposed).toBeLessThanOrEqual(1536 * 1024);
       if (detail === "far") continue;
-      const signal = new AbortController().signal;
       const surfaces = await readSiteSurfaces(g, plan, signal, undefined, bytes);
       if (!surfaces) throw Error("No native release");
       expect(
