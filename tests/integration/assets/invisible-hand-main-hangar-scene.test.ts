@@ -51,12 +51,12 @@ it("keeps standalone edit presets, including the closed gate and attachable crew
       expect(model.meshes.some((m) => m.part.startsWith("access."))).toBe(true);
     }
   }
-  expect(() =>
+  expect(() => {
     assertParkingClear(
       "invalid",
       { min: [-2, 0, -3], max: [2, 2, 3] },
       { min: [-1, 0, -2], max: [1, 4, 2] },
       [],
-    ),
-  ).toThrow(/exceeds/);
+    );
+  }).toThrow(/exceeds/);
 });

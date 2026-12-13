@@ -932,7 +932,7 @@ it("retains the exact observation-route edition and installs the new hangar fami
   );
   expect(added).toHaveLength(9);
   for (const s of added) {
-    const out = "outputs" in s ? s.outputs?.[0] : undefined;
+    const out = "outputs" in s ? s.outputs[0] : undefined;
     if (!out) throw Error("No advertised output for " + s.id);
     expect(typeof current.registry.open(out, s.id, scope).build).toBe("function");
     expect(() => old.registry.open(out, s.id, scope)).toThrow();

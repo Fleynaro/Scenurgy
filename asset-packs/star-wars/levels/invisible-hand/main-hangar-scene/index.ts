@@ -7,7 +7,6 @@ import {
   type AttachmentPort,
   type GalleryBuilder,
   type GeometryBatch,
-  type LocalPose,
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import {
@@ -166,14 +165,14 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
     assembled.append("parked." + order.id, pose, model);
   }
 
-  async function equipment(
+  function equipment(
     kind: EquipmentKind,
     id: string,
     host: AttachmentPort,
     yaw: number,
     scope: FixtureEdits = {},
   ) {
-    const prop = await buildHangarEquipment(kind, lod, scope);
+    const prop = buildHangarEquipment(kind, lod, scope);
     const pose = upright(host.pose.position, yaw);
     const local = modulePort(prop.construction, prop.mount);
     // Hanging/wall attachments face their supporting surfaces; deck-born
@@ -192,25 +191,25 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
   }
   if (edits.equipment !== false) {
     for (const [i, host] of hall.craneSeats.entries())
-      await equipment(
+      equipment(
         "ceiling-arm",
-        "overhead." + i,
+        `overhead.${String(i)}`,
         host,
         i % 2 ? Math.PI : 0,
         i === 0 || i === 3 ? { scale: 0.39 } : {},
       );
     for (const [i, host] of hall.wallSeats.entries()) {
       const f = rotateVector([0, 0, 1], host.pose.rotation);
-      await equipment("wall-tanks", "tanks." + i, host, Math.atan2(f[0], f[2]));
+      equipment("wall-tanks", `tanks.${String(i)}`, host, Math.atan2(f[0], f[2]));
     }
     for (const [i, host] of hall.fanSeats.filter((_, i) => i % 2 === 0).entries())
-      await equipment("duct-fan", "fan." + i, host, 0);
+      equipment("duct-fan", `fan.${String(i)}`, host, 0);
     for (const [i, host] of hall.cableSeats.entries())
-      await equipment("cable-harness", "harness." + i, host, 0);
+      equipment("cable-harness", `harness.${String(i)}`, host, 0);
     for (const [i, host] of hall.deck.plan.arms.entries())
-      await equipment("ground-arm", "arm." + i, host.port, host.yaw);
+      equipment("ground-arm", `arm.${String(i)}`, host.port, host.yaw);
     for (const [i, host] of hall.deck.plan.clusters.entries())
-      await equipment("utility-cylinder", "cylinder." + i, host.port, host.yaw, {
+      equipment("utility-cylinder", `cylinder.${String(i)}`, host.port, host.yaw, {
         count: 1 + (i % 4),
       });
   }
@@ -266,7 +265,7 @@ export async function verifyMainHangarScene(
   const geometry = result.complete.map((m, index): GeometryBatch => {
     if (!m.surfaces?.length || !m.normals) throw RangeError("Unowned hangar scene draw");
     return {
-      id: parseLocalId("hangar." + index, "/main-hangar/geometry"),
+      id: parseLocalId(`hangar.${String(index)}`, "/main-hangar/geometry"),
       positions: m.positions,
       normals: m.normals,
       indices: m.indices,

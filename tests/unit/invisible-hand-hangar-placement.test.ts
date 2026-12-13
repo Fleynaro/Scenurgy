@@ -32,7 +32,9 @@ function pad(id: string, at: Vec3): DeckMount {
 }
 const mounts = [
   ...[-18, 18].flatMap((x) =>
-    [-25, 0, 25].map((z) => pad(`pad.${x < 0 ? "port" : "starboard"}.${z + 25}`, [x, 0, z])),
+    [-25, 0, 25].map((z) =>
+      pad(`pad.${x < 0 ? "port" : "starboard"}.${String(z + 25)}`, [x, 0, z]),
+    ),
   ),
 ];
 
@@ -60,17 +62,25 @@ it("measures the rotated footprint and rejects disconnected mounts and overlappi
   const host = pad("port", [8, 0, 0]).port;
   const solved = upright([8, 0, 0], Math.PI / 2);
   const child = { ...host, pose: upright([0, 0, 0]) };
-  expect(() => verifyHangarMount(host, child, solved, solved)).not.toThrow();
+  expect(() => {
+    verifyHangarMount(host, child, solved, solved);
+  }).not.toThrow();
   const moved = upright([8, 0, -0.01], Math.PI / 2);
-  expect(() => verifyHangarMount(host, child, moved, moved)).toThrow(/fit mount/);
+  expect(() => {
+    verifyHangarMount(host, child, moved, moved);
+  }).toThrow(/fit mount/);
   const box = parkedBounds(local, solved);
   expect(box.min[0]).toBeCloseTo(4);
   expect(box.max[0]).toBeCloseTo(12);
-  expect(() => assertParkingClear("valid", box, outer, [])).not.toThrow();
-  expect(() => assertParkingClear("bad", box, outer, [box])).toThrow(/overlaps/);
-  expect(() =>
-    assertParkingClear("far", parkedBounds(local, upright([21, 0, 0])), outer, []),
-  ).toThrow(/exceeds/);
+  expect(() => {
+    assertParkingClear("valid", box, outer, []);
+  }).not.toThrow();
+  expect(() => {
+    assertParkingClear("bad", box, outer, [box]);
+  }).toThrow(/overlaps/);
+  expect(() => {
+    assertParkingClear("far", parkedBounds(local, upright([21, 0, 0])), outer, []);
+  }).toThrow(/exceeds/);
 });
 
 it("admits explicit edited JSON without accepting duplicate keys or invented roles", () => {
