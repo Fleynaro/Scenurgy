@@ -2,6 +2,7 @@ import { canonicalJson, type DurableId } from "@scenurgy/contracts";
 import {
   placedFloorSource,
   sealPlacedFloor,
+  type FloorEvidence,
   type GenerationSnapshot,
   type PlacedFloorDemand,
   type PlacedFloorLease,
@@ -25,17 +26,23 @@ export interface SiteFloorDemand extends PlacedFloorDemand {
 }
 
 /** No new site fact or asset is created by an observation. */
+interface UnprovedFloor {
+  readonly kind: "Unresolved";
+  readonly reason: "Unsupported" | "RejectedAssignment" | "IncompleteContext";
+}
 export type SiteFloorRead =
   | { readonly kind: "Witness"; readonly value: PlacedFloorLease }
-  | {
-      readonly kind: "Unresolved";
-      readonly reason: "Unsupported" | "RejectedAssignment" | "IncompleteContext";
-    };
+  | UnprovedFloor;
 
 /** @param reason - Why this exact read has no witness. @returns A classified non-authority. */
-const unresolved = (
-  reason: Extract<SiteFloorRead, { kind: "Unresolved" }>["reason"],
-): SiteFloorRead => ({ kind: "Unresolved", reason });
+const unresolved = (reason: UnprovedFloor["reason"]): UnprovedFloor => ({
+  kind: "Unresolved",
+  reason,
+});
+
+export type ProvedSiteFloor =
+  | { readonly kind: "Witness"; readonly floor: FloorEvidence; readonly headroom: number }
+  | UnprovedFloor;
 
 /** @param points - Exact local winding submitted to the existing native mesh sink.
  * @returns Bounds of one complete upward quad, not the bounds of a fan, hole, roof
@@ -86,20 +93,18 @@ function frameCorner(body: ReturnType<typeof sitePose>, p: SitePoint): readonly 
  * @param checked - Original Site already joined to its exact durable bindings.
  * @param installation - Authoritative stock rows and service policies at this catalog.
  * @param demand - Trusted read selection, never claimed by an asset or Director.
- * @param journal - Actual current source owner.
- * @param snapshot - Exact view independently verified by the owner.
- * @param signal - Optional reader cancellation. Expired preparation cannot mint a lease.
+ * @param signal - Optional reader cancellation. This historical geometry measurement grants no lease.
+ * @param spend - Optional shared native clearance work account, not reset for either tier.
  * @returns Native support in both tiers or a classified refusal. Accumulator size
  * is constant and the existing per-owner stock face limits still apply.
  */
-export function measureSiteFloor(
+export function proveSiteFloor(
   checked: CheckedSite,
   installation: SiteInstallation,
   demand: SiteFloorDemand,
-  journal: WorldJournal,
-  snapshot: GenerationSnapshot,
   signal?: AbortSignal,
-): SiteFloorRead {
+  spend?: () => void,
+): ProvedSiteFloor {
   signal?.throwIfAborted();
   const { stock } = installation;
   const source = checked.assets.find((asset) => asset.owner === demand.source.owner);
@@ -151,11 +156,12 @@ export function measureSiteFloor(
     host,
     checked.plan.cellSize,
     checked.plan.seed,
-    signal &&
-      (() => {
-        // Cooperate with the read lease without branching on every vertex.
-        if ((observed++ & 255) === 0) signal.throwIfAborted();
-      }),
+    spend ??
+      (signal &&
+        (() => {
+          // Cooperate with the read lease without branching on every vertex.
+          if ((observed++ & 255) === 0) signal.throwIfAborted();
+        })),
     stock,
     Object.assign(inspect, { slotDetail: "both" as const }),
     false,
@@ -193,12 +199,33 @@ export function measureSiteFloor(
     return unresolved("RejectedAssignment");
   const height = host.y + low[1];
   if (!(min[1] <= height && height < max[1])) return unresolved("RejectedAssignment");
+  return {
+    kind: "Witness",
+    floor: { frame: demand.scope.frame, height, min: [min[0], min[2]], max: [max[0], max[2]] },
+    headroom: contact.headroom,
+  };
+}
+
+/** @param checked - Verified Site with pinned bindings. @param installation - Its original catalog.
+ * @param demand - Exact owned shape. @param journal - Active source owner.
+ * @param snapshot - The already checked current view. @param signal - Attempt lifetime.
+ * @returns Live floor lease only if the same geometry is still owned by that view. */
+export function measureSiteFloor(
+  checked: CheckedSite,
+  installation: SiteInstallation,
+  demand: SiteFloorDemand,
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  signal?: AbortSignal,
+): SiteFloorRead {
+  const plane = proveSiteFloor(checked, installation, demand, signal);
+  if (plane.kind !== "Witness") return plane;
   const support = sealPlacedFloor(
     journal,
     snapshot,
     { metadata: installation.metadata, context: siteContext },
     demand,
-    height,
+    plane.floor.height,
   );
   return support ? { kind: "Witness", value: support } : unresolved("IncompleteContext");
 }

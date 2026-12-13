@@ -34,16 +34,18 @@ import {
 import { functionalInteriorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { workroomRooms } from "@scenurgy/levels-pack/workroom-site-stock";
-import { buildSiteGeometry, supportRelation, type SiteSketch } from "@scenurgy/settlement-pack";
+import { supportRelation, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
   installSiteProviders,
   restoreSite,
   restoreSiteFloor,
+  restoreSiteFloorClearance,
   retainedSourceSiteCore,
   siteAuthority,
   siteDraft,
   siteGeneration,
   siteLayoutCapability,
+  type SiteFloorClearanceDemand,
   type SiteFloorDemand,
   type SiteInstallation,
   type SiteProviderPack,
@@ -510,6 +512,10 @@ it("does not project an optimistic bearing when the delivered far plate lacks so
     kind: "Unresolved",
     reason: "IncompleteContext",
   });
+  expect(await restoreSiteFloorClearance(recovered, incomplete, singleClearance(demand))).toEqual({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
   const lifetime = new AbortController();
   const cancelled = restoreSiteFloor(recovered, incomplete, demand, lifetime.signal);
   lifetime.abort();
@@ -659,20 +665,11 @@ it("checks an already granted external recipient in one actual F11 publication",
   const packageDigest = pin.digest;
   const borrowedEdge = { from: donor.owner, to: receiver, relation: supportRelation };
 
-  // The source reserve is not an occupancy certificate. Make the test
-  // publisher supply its OWN existing-stock exclusion before seeking a fresh
-  // grant. Site draw uses a centered view; its durable coordinates do not.
-  const geometry = buildSiteGeometry(old.plan, "near", 0, old.plan.size, undefined, kit.stock);
-  const centre = (old.plan.size * old.plan.cellSize) / 2;
-  const foreign = geometry.owners.filter((owner) => "site:" + owner.id !== donor.owner);
-  expect(foreign).toHaveLength(2);
-  const clear = foreign.every(
-    ({ bounds: { min, max } }) =>
-      max[0] + centre <= demand.scope.min[0] ||
-      min[0] + centre >= demand.scope.max[0] ||
-      max[2] + centre <= demand.scope.min[2] ||
-      min[2] + centre >= demand.scope.max[2],
-  );
+  // The floor lease alone is still not a certificate for spare room.
+  // Use the same independent native check as an ordinary retained reader,
+  // not a hand-written metadata/bounds shortcut in the authorized test host.
+  const usable = singleClearance(demand);
+  const clear = await restoreSiteFloorClearance(journal, kit, usable);
 
   /** @param mode - Whether this independently valid input opens the sound pose, an incorrect
    * support, a donor relationship that must not be silently accepted by this proof,
@@ -687,7 +684,12 @@ it("checks an already granted external recipient in one actual F11 publication",
     let verdict: Awaited<ReturnType<typeof verifyPlacedFloorBinding>> | undefined;
     const execution: GenerationExecution = {
       authorize(ticket, snapshot) {
-        if (ticket.intent.hash !== admittedHash || snapshot.view !== before.view || !clear) return;
+        if (
+          ticket.intent.hash !== admittedHash ||
+          snapshot.view !== before.view ||
+          clear.kind !== "Witness"
+        )
+          return;
         // Existing World grant authority, supplied by the explicit test host.
         // Neither the floor observation nor the provider can add permissions.
         return {
@@ -803,7 +805,7 @@ it("checks an already granted external recipient in one actual F11 publication",
     return { result, verdict, ready };
   }
 
-  expect(clear).toBe(true);
+  expect(clear.kind).toBe("Witness");
   for (const mode of ["wrong-plane", "donor-edge", "retired"] as const) {
     const { result, verdict, ready } = await transaction(mode);
     const refusal = {
@@ -828,7 +830,18 @@ it("checks an already granted external recipient in one actual F11 publication",
   const cold = WorldJournal.recover(root, structuredClone(ready.captureRootCheckpoint()));
   const reopened = await restoreSite(cold, undefined, kit);
   expect(reopened.edges).toEqual(old.edges);
-  expect(cold.birthBatch(receiver)?.outcome.hash).toBe(admittedHash);
+  const birth = cold.birthBatch(receiver);
+  assert(birth);
+  expect(birth.outcome.hash).toBe(admittedHash);
+  const beforeReceiver = cold.readPublicationBoundary(birth, "before");
+  assert(beforeReceiver);
+  expect(await restoreSiteFloorClearance(beforeReceiver.source, kit, usable)).toEqual(clear);
+  // The new SDK body is really present, but no Site optical/contact reader
+  // has proved its occupancy. Never ignore it or mistake it for initial space.
+  expect(await restoreSiteFloorClearance(cold, kit, usable)).toEqual({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
   const rebuilt = await restoreSiteFloor(cold, kit, demand);
   assert(rebuilt.kind === "Witness");
   const phases: string[] = [];
@@ -858,3 +871,86 @@ it("checks an already granted external recipient in one actual F11 publication",
   expect(checked.contacts).toHaveLength(4);
   expect(phases).toEqual(["build"]);
 }, 24_000);
+
+/** @param demand - Original exact support/query scope. @returns A body-sized
+ * operation clearance, excluding only the independently measured plate below. */
+function singleClearance(demand: SiteFloorDemand): SiteFloorClearanceDemand {
+  const { min, max } = demand.scope;
+  return {
+    ...demand,
+    clearances: [{ min: [min[0], min[2]], max: [max[0], max[2]], height: 1.69 }],
+  };
+}
+
+it.each(samples)(
+  "measures a full aisle near an older native chair in $name",
+  async (sample) => {
+    const kit = await installed();
+    const { root, journal, demand } = await authorRoom(kit, sample);
+    const saved = journal.captureRootCheckpoint();
+    const { plan } = await restoreSite(journal, undefined, kit);
+    const chair = plan.placed.find((body) => body.form === "furnish:SpindleChair");
+    assert(chair && chair.joint);
+    const retained = journal.read().asset(parseDurableId("site:" + chair.id, ""));
+    assert(retained);
+    const [x, floorY, z] = retained.pose.position;
+    // Choose a short through-aisle alongside the *actual* old chair, including
+    // its 730 mm use inset. Keep its centre, footprint length and observer fixed,
+    // then demand a second width which meets the occupied native leg/seat.
+    const min = [x - 0.82, demand.scope.min[1], z + 0.04] as const,
+      max = [x + 0.82, floorY + 1.9, z + 1.5] as const;
+    const aisle: SiteFloorClearanceDemand = {
+      ...demand,
+      scope: { frame: demand.scope.frame, min, max },
+      clearances: [
+        { min: [min[0], z + 0.36], max: [max[0], z + 1.14], height: 1.76 },
+        { min: [x + 0.27, z + 1.2], max: [x + 0.78, z + 1.48], height: 1.34 },
+      ],
+    };
+    const obstructed: SiteFloorClearanceDemand = {
+      ...aisle,
+      clearances: [{ min: [min[0], z + 0.05], max: [max[0], z + 1.45], height: 1.76 }],
+    };
+    const widened = await restoreSiteFloorClearance(journal, kit, obstructed);
+    expect(widened).toMatchObject({
+      kind: "Unresolved",
+      reason: "RejectedAssignment",
+      obstruction: { owner: retained.owner, detail: "near", index: 0 },
+    });
+    const clear = await restoreSiteFloorClearance(journal, kit, aisle);
+    expect(clear).toEqual({
+      kind: "Witness",
+      source: demand.source,
+      recipient: demand.recipient,
+      height: floorY,
+      clearances: aisle.clearances,
+    });
+    const recovered = WorldJournal.recover(root, structuredClone(saved));
+    const original = recovered.birthBatch(retained.owner);
+    assert(original);
+    const historical = recovered.readPublicationBoundary(original, "after", 1);
+    assert(historical);
+    // Original same-frame contacts and active prior occupancy survive cold,
+    // rather than trusting a cold caller's assertion that the lane is empty.
+    expect(await restoreSiteFloorClearance(historical.source, kit, aisle)).toEqual(clear);
+    expect(await restoreSiteFloorClearance(historical.source, kit, obstructed)).toEqual(widened);
+    expect(await restoreSiteFloorClearance(recovered, kit, aisle, { maxWork: 1 })).toEqual({
+      kind: "Unresolved",
+      reason: "BudgetExceeded",
+    });
+    expect(
+      await restoreSiteFloorClearance(recovered, kit, {
+        ...aisle,
+        clearances: [{ min: [min[0] - 0.02, min[2]], max: [max[0], max[2]], height: 1 }],
+      }),
+    ).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(journal.captureRootCheckpoint()).toEqual(saved);
+    expect(recovered.captureRootCheckpoint()).toEqual(saved);
+    const pending = restoreSiteFloorClearance(recovered, kit, aisle, { signal });
+    recovered.acquireWriter();
+    expect(await pending).toEqual({ kind: "Unresolved", reason: "Stale" });
+    expect(recovered.batches(undefined, 2)).toEqual(saved.batches);
+    expect(recovered.commandReceipts(undefined, 2)).toEqual(saved.receipts);
+  },
+  20_000,
+);

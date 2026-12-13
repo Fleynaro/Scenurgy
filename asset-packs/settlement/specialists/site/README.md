@@ -167,6 +167,26 @@ the full cold view still verifies the later native relationship. A joined SDK
 relationship must supply its own positive proof against that captured prefix
 and account for every edge in the full view. No live floor lease is minted
 from this read-only archive facade.
+
+The optional [measured clearance](floor-clearance.ts) reader tests up to four
+floor-relative body or standing/through-aisle prisms inside that exact support
+scope. It proves the solid plate and reinspects the delivered near and far
+geometry in the same survey coordinates, including terrain and every old
+occupant in the complete native frame. Peeking at the aisle centre or trusting
+a stock envelope misses a real chair leg or a wide face arriving from outside.
+An intersecting attributed contact or optical face is a refusal with that
+exact owner; missing slot/foreign occupancy and unproved containment are unknown.
+A changed revision, catalog, timeline or writer epoch retires an in-flight read.
+Separate the reserved body prism from a use aisle when both matter. A one-micron
+vertical tolerance excludes the already proved support top. There is no search
+for a door route, proof of arbitrary analytic solids, live/continued World
+mutation, or new catalog authority. Old native recipes and receiver grants are
+unchanged. The prism observation shares one bounded 240,000-unit face/incidence
+account across both tiers and all volumes of the same read. The [ordinary
+workroom regressions](../../../../tests/integration/generation/site-placed-floor-read.test.ts)
+check real east/west producers, a 0.78 m aisle versus a blocked 1.40 m aisle,
+and exact historical restoration before an independently placed body.
+
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source

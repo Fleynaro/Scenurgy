@@ -56,6 +56,12 @@ import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
 import { collectReadback, type ReadbackDemand, type SiteReadback } from "./readback";
 import { measureSiteFloor, type SiteFloorDemand, type SiteFloorRead } from "./floor-support";
+import {
+  measureSiteClearance,
+  type SiteFloorClearanceDemand,
+  type SiteFloorClearanceOptions,
+  type SiteFloorClearanceRead,
+} from "./floor-clearance";
 import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ensure, ProjectionFault } from "./survey";
@@ -335,6 +341,7 @@ export async function restoreSiteFloor(
 ): Promise<SiteFloorRead> {
   signal?.throwIfAborted();
   const { floor } = await recoverSite(journal, undefined, installation, undefined, undefined, {
+    kind: "Floor",
     journal,
     demand: freezeData(structuredClone(demand)),
     ...(signal && { signal }),
@@ -342,26 +349,84 @@ export async function restoreSiteFloor(
   return floor ?? { kind: "Unresolved", reason: "IncompleteContext" };
 }
 
+/** @param source - Exact live World read or authenticated immutable publication boundary.
+ * @param installation - The same complete Site edition used by the source.
+ * @param demand - Trusted floor, recipient and floor-relative clearance queries.
+ * @param options - Independent bounded replay and observation lifetime.
+ * @returns Native free-space read or no evidence. This never issues a floor
+ * lease or reinterprets how a foreign edge or body enters the existing World. */
+export async function restoreSiteFloorClearance(
+  source: WorldHistoryReader,
+  installation: SiteInstallation,
+  demand: SiteFloorClearanceDemand,
+  options: SiteFloorClearanceOptions = {},
+): Promise<SiteFloorClearanceRead> {
+  const control = Object.freeze({ ...options });
+  control.signal?.throwIfAborted();
+  const { head, view } = source.snapshot();
+  /** @returns Whether the selected reader still denotes the same physical
+   * frame publication. Receipt-only settlement may move its separate clock. */
+  function current() {
+    const live = source.head();
+    return (
+      source.read() === view &&
+      live.world === head.world &&
+      live.timeline === head.timeline &&
+      live.catalog === head.catalog &&
+      live.revision === head.revision &&
+      live.writerEpoch === head.writerEpoch
+    );
+  }
+  try {
+    const { clearance } = await recoverSite(source, undefined, installation, undefined, undefined, {
+      kind: "Clearance",
+      demand: freezeData(structuredClone(demand)),
+      options: control,
+      ...(control.signal && { signal: control.signal }),
+    });
+    if (!current()) return { kind: "Unresolved", reason: "Stale" };
+    return clearance ?? { kind: "Unresolved", reason: "IncompleteContext" };
+  } catch (error) {
+    control.signal?.throwIfAborted();
+    // Cold/worker observation can yield while the original writer retires.
+    // Keep data errors on the owning view distinct from a classified stale read.
+    if (!current()) return { kind: "Unresolved", reason: "Stale" };
+    throw error;
+  }
+}
+
+type FloorRequest =
+  | {
+      readonly kind: "Floor";
+      readonly journal: WorldJournal;
+      readonly demand: SiteFloorDemand;
+      readonly signal?: AbortSignal;
+    }
+  | {
+      readonly kind: "Clearance";
+      readonly demand: SiteFloorClearanceDemand;
+      readonly options: SiteFloorClearanceOptions;
+      readonly signal?: AbortSignal;
+    };
+
 /** @param journal - Source owning the authenticated history.
  * @param inspect - Optional diagnostics, not a second authority.
  * @param installation - Original edition resolved by the host.
  * @param course - Independent active course prerequisite.
  * @param demand - Optional display read, mutually exclusive with support.
- * @param support - Optional independent support read of one already verified body.
- * The live issuer is explicit; a historical read facade never acquires that lease.
- * @returns Original checked Site and only the requested live observation port. */
+ * @param support - Optional observation on the original verified floor. A
+ * historical read facade may request clearance but never acquires a live lease.
+ * @returns Original checked Site and at most one scoped observation. */
 async function recoverSite(
   journal: WorldHistoryReader,
   inspect?: SiteObserver,
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
   demand?: ReadbackDemand,
-  support?: {
-    readonly journal: WorldJournal;
-    readonly demand: SiteFloorDemand;
-    readonly signal?: AbortSignal;
-  },
-): Promise<RestoredSite & { readonly floor?: SiteFloorRead }> {
+  support?: FloorRequest,
+): Promise<
+  RestoredSite & { readonly floor?: SiteFloorRead; readonly clearance?: SiteFloorClearanceRead }
+> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
   if (head.catalog !== kit.metadata.lock) throw Error("Unsupported site edition");
@@ -481,7 +546,7 @@ async function recoverSite(
     ...(continuation &&
       ("kind" in continuation ? { continuationPolicies: continuation } : { continuation })),
     ...(delivery && { readback: delivery.seal() }),
-    ...(support && {
+    ...(support?.kind === "Floor" && {
       floor: measureSiteFloor(
         checked,
         kit,
@@ -489,6 +554,16 @@ async function recoverSite(
         support.journal,
         { head, view },
         support.signal,
+      ),
+    }),
+    ...(support?.kind === "Clearance" && {
+      clearance: measureSiteClearance(
+        checked,
+        kit,
+        owner(survey.ground),
+        survey.occupancy,
+        support.demand,
+        support.options,
       ),
     }),
   };

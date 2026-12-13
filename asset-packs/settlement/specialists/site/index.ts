@@ -23,7 +23,13 @@ export {
   siteFrame,
 } from "./catalog";
 export { siteGeneration, restoreSite } from "./generation";
-export { restoreSiteFloor } from "./history";
+export { restoreSiteFloor, restoreSiteFloorClearance } from "./history";
+export type {
+  SiteFloorClearance,
+  SiteFloorClearanceDemand,
+  SiteFloorClearanceOptions,
+  SiteFloorClearanceRead,
+} from "./floor-clearance";
 export type { SiteFloorDemand, SiteFloorRead } from "./floor-support";
 export { siteSeed } from "./typed-source";
 export {

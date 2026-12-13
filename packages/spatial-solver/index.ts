@@ -20,3 +20,4 @@ export { SpatialBudget, type SpatialWork } from "./search/budget";
 export type { Difference, Interval } from "./search/propagation";
 export { searchPlacements } from "./search/placements";
 export type { PlacementSearch, PlacementResult } from "./search/placements";
+export { triangleTouchesBox, type ClearanceBox } from "./geometry/clearance-box";

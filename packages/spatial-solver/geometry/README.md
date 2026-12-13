@@ -22,6 +22,14 @@ For separated curves, check segment endpoints and their projections. In the Manh
 
 Axis-aligned box comparisons take constant work. For boundaries with M and N vertices, distance takes O(MN) pair work. Containment requires up to O(MN²) edge tests when many intervals cross the boundary. Area comparison tests both directions. Each continuous boundary query caps charged vertex, pair and classification probes at 65,536 before allocating or descending into another pass. Scratch holds both boundaries and at most one edge's cuts. A smaller attempt-wide [budget](../search/budget.ts) may stop work sooner. No polygon holes, general 3-D meshes, ordered path matching or implicit cross-frame projection are supported.
 
+[Triangle/clearance incidence](clearance-box.ts) tests one actual mesh triangle
+against a positive, axis-aligned, same-frame box. After three broad-axis tests,
+the face normal and edge/axis cross products distinguish oblique misses from
+actual crossings or tangencies. No render, solver search or indexed asset is
+required. Caller owns dimensional bounds, numerical skin and evidence coverage.
+The [independent clipping oracle](../../../tests/property/clearance-box.test.ts)
+checks translated/winding-flipped, signed and degenerate cases.
+
 ## Discrete observations
 
 [Grid measurements](grid.ts) use row-major addresses in a local rectangle of up to 65,535 cells. This keeps the largest distance below the reserved 16-bit sentinel. A nonempty source set seeds opposite sweeps. Each target cell measures its exact minimum Manhattan distance to that set without obstacles. `cellCoverage` returns the nearest distance as `value` and farthest as `max`. A zero maximum means complete coverage, including every overhang. Four-neighbour components use a separate flood fill on the actual known openness mask. Neither computation proves a graded walkable route. Both take linear time and space in the local window. Directed graph reachability takes linear work and space in the admitted nodes and edges.
