@@ -1714,7 +1714,7 @@
     {
       "key": "star-wars/lucrehulk",
       "image": "asset-packs/star-wars/spacecraft/ships/lucrehulk/hd.jpg",
-      "sha256": "63fc105415867bf12962f1486b299ef00bc9a05e1101ae3de0ad20cbc11edf96"
+      "sha256": "858902f15dd6278b78689e6e678e7b2ae0ece7967c18185de6e603d01c3fbc6b"
     },
     {
       "key": "star-wars/main-hangar-deck",
@@ -1894,7 +1894,7 @@
     {
       "key": "star-wars/venator",
       "image": "asset-packs/star-wars/spacecraft/ships/venator/refit-keel-hd.jpg",
-      "sha256": "9d662f6359eef1c8ca717d4073091267f018c39e11107ee8e22e6c7dde74bc5b"
+      "sha256": "6f2d42dd6660b5cfc63ce222c553094498f9eeec10e6cc78817daff54dccb80d"
     },
     {
       "key": "star-wars/venator-aft-hangar",

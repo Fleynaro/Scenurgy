@@ -30,6 +30,78 @@
       "camera": [201, 3, -91, 133, 5, -138, 0.89],
       "quality": "hd",
       "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-belt.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [318, 5, 38, 138, 3, 143, 0.37]
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-beam.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [740, 42, 50, 155, 17, -53, 0.54]
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 3,
+      "file": "refit-flight.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-792, 744, 593, 0, 3, 37, 0.654]
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-belly.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [874, -574, 851, 0, 0, 35, 0.759]
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-quiet.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [318, 5, 38, 138, 3, 143, 0.37],
+      "values": {
+        "runningLights": false
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [318, 5, 38, 138, 3, 143, 0.37],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator",
+      "preset": 0,
+      "file": "refit-far.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [318, 5, 38, 138, 3, 143, 0.37],
+      "values": {
+        "lod": "far"
+      }
     }
   ]
 }

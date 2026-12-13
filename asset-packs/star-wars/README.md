@@ -20,13 +20,13 @@ Choose **Model library → Star Wars → Imperial Star Destroyer** or open `/mod
 
 Within `star-wars:galaxy` the pack provides four capital ships of type `star-wars:Cruiser`, a light freighter of type `star-wars:Freighter`, a transport of type `star-wars:Gunship`, a repeatable `star-wars:Frigate` design and a station of type `star-wars:BattleStation`. Each class owns its geometry and bindings. The shared exterior adapter handles versioned assignments, budgets and deterministic worker jobs. [Exterior adapter](spacecraft/shared/exterior.ts) · [Manifest and retained editions](worker-assets.ts)
 
-| Gallery model                                         | Design pin                | Provider operation            | First edition |
-| ----------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
+| Gallery model                                                          | Design pin                | Provider operation            | First edition |
+| ---------------------------------------------------------------------- | ------------------------- | ----------------------------- | ------------- |
 | [Arclight cruiser](spacecraft/ships/cruiser/README.md)                 | `star-wars:arclight-v1`   | `star-wars:arclightCruiser`   | 1.0.0         |
 | [Venator-class Star Destroyer](spacecraft/ships/venator/README.md)     | `star-wars:venator-v1`    | `star-wars:venatorCruiser`    | 1.1.0         |
 | [Invisible Hand](spacecraft/ships/invisible-hand/README.md)            | `star-wars:providence-v1` | `star-wars:providenceCruiser` | 1.2.0         |
 | [Millennium Falcon](spacecraft/ships/millennium-falcon/README.md)      | `star-wars:yt-1300-v1`    | `star-wars:yt1300Freighter`   | 1.3.0         |
-| [Death Star](spacecraft/stations/death-star/README.md)                    | `star-wars:death-star-v1` | `star-wars:deathStarStation`  | 1.4.0         |
+| [Death Star](spacecraft/stations/death-star/README.md)                 | `star-wars:death-star-v1` | `star-wars:deathStarStation`  | 1.4.0         |
 | [Republic Gunship LAAT/i](spacecraft/ships/laat/README.md)             | `star-wars:laat-v1`       | `star-wars:laatGunship`       | 1.5.0         |
 | [Munificent-class star frigate](spacecraft/ships/munificent/README.md) | `star-wars:munificent-v1` | `star-wars:munificentFrigate` | 1.6.0         |
 | [Imperial Star Destroyer](spacecraft/ships/star-destroyer/README.md)   | `star-wars:imperial-v1`   | `star-wars:imperialCruiser`   | 1.7.0         |
@@ -57,7 +57,7 @@ Open `/models.html?model=star-wars%2Fmillennium-falcon` or choose **Model librar
 
 Open `/models.html?model=star-wars%2Finvisible-hand` or choose **Model library → Star Wars → Invisible Hand**. The flagship preset shows a 1,088 m hull with its lateral hangar open. **Blockade stripes** exposes half the bay between blue and yellow markings. **Graphite patrol** closes the doors and dims the drives. Run `npm run test:builder -- --provider invisible-hand` to exercise the geometry through the registry. [Providence presets](spacecraft/ships/invisible-hand/gallery.ts)
 
-Choose **Model library → Star Wars → Venator-class Star Destroyer** or open `/models.html?model=star-wars%2Fvenator`. The [Venator presets](spacecraft/ships/venator/gallery.ts) include the weathered Republic fleet carrier, a cleaner scarlet exterior and the open-hangar configuration. See the [six orthographic views](spacecraft/ships/venator/views.jpg) and run `npm run test:builder -- --provider venator`.
+Choose **Model library → Star Wars → Venator-class Star Destroyer** or open `/models.html?model=star-wars%2Fvenator`. The [Venator presets](levels/venator/installation/index.ts) include the weathered Republic fleet carrier, a cleaner scarlet exterior and the open-hangar configuration. See the [current HD refit](spacecraft/ships/venator/refit-flight.jpg) and [service belt close-up](spacecraft/ships/venator/refit-belt.jpg). Run `npm run test:builder -- --provider venator`.
 
 Choose **Model library → Vehicles → Arclight cruiser** or open `/models.html?model=star-wars%2Farclight-cruiser`. The [gallery entry](gallery.ts) exposes the [controls and three presets](spacecraft/ships/cruiser/gallery.ts) to the shared worker. Try opening the flight bay, changing the drive count or applying a different livery. Each regeneration runs the same checked operation the pack exports.
 

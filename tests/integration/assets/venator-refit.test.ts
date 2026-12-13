@@ -155,7 +155,11 @@ describe("Venator flight-deck refit", () => {
         for (const z of [-142, -120, -96]) {
           const side = axisHit(d, 2.2, z, 0, 1, 118);
           expect(Number(side?.height) < 41).toBe(fitted);
-          expect(axisHit(d, 2.2, z, 0, -1, -118)?.part).toBe("portWing");
+          // The port reveal stays empty even with the starboard room fitted.
+          // Trace to the framed back wall, not a grille at the entrance.
+          const port = axisHit(d, 2.2, z, 0, -1, -118);
+          expect(port?.part).toBe("portWaistFrame");
+          expect(port?.height).toBeCloseTo(level === 2 ? -93 : -93.1, 3);
         }
         for (const x of [14.1, 24.4, 33.8]) {
           const glass = axisHit(d, x, 162.5, 2, 1, -144);

@@ -1,9 +1,10 @@
+import { dress, servicePatches } from "../../shared/service-surface";
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, out, up } from "../cruiser/mesh";
-import { section, type Frame } from "./loft";
+import { section, trim, type Frame } from "./loft";
 import { venatorDatums, venatorSockets, waistBack } from "./mounts";
 import type { RefitSkin } from "./refit-skin";
-import { sample, type Paint } from "./skin";
+import { type Paint } from "./skin";
 import { stripedFin } from "./ventral";
 import { plateWing } from "./wings";
 
@@ -20,10 +21,11 @@ const lip = 0.73;
 const sides = [-1, 1] as const;
 
 /** @param m - One reflected or positive sponson writer.
- * @param start - Aft station in drawing metres. @param stop - Fore station.
- * @param seed - Addressable variation key. The same small kit fits both
- * short straight cheeks and both swept walls around the flight entrance.
- * A cassette is dimensioned along the sloping wall, not the Z projection.
+ * @param start - Aft station. @param stop - Fore station.
+ * @param seed - Stable variation key for this half of the ship.
+ * Continue a recessed service strip around every change of sweep. The bed
+ * terminates exactly on the original rolled lip, including the narrow bow.
+ * The hangar guards have a shorter run and need a thicker frame return.
  */
 function services(m: RefitSkin, start: number, stop: number, seed: number) {
   const a = section(start),
@@ -31,108 +33,52 @@ function services(m: RefitSkin, start: number, stop: number, seed: number) {
   const span = stop - start,
     sweep = b[2] - a[2];
   const axis: Vec3 = [span, 0, -sweep];
-  const count = Math.ceil(Math.hypot(span, sweep) / 29);
-  // The 4 m inset returns to the two ledges. Relief is measured outboard
-  // from that bed, always less than four. Interpolate endpoint heights too:
-  // the sponsons narrow above and below as they sweep away from the socket.
-  const at = (u: number, v: number, rise: number): Vec3 => [
-    a[2] + sweep * u - 4 + rise,
-    (a[4] + (b[4] - a[4]) * u) * lip * v,
+  const run: Vec3 = [sweep, 0, span];
+  const inset = (f: Frame) => Math.min(4, trim(f) * 0.53);
+  const aftDepth = inset(a),
+    foreDepth = inset(b);
+  const cheek = a[2] === 119 && b[2] === 119;
+  const at = (u: number, v: number, h: number): Vec3 => [
+    a[2] + sweep * u - (aftDepth + (foreDepth - aftDepth) * u) * (1 - h),
+    (a[4] + (b[4] - a[4]) * u) * lip * (2 * v - 1),
     start + u * span,
   ];
-  m.face("trench", axis, at(0, -1, 0), at(1, -1, 0), at(1, 1, 0), at(0, 1, 0));
+  m.face("trench", axis, at(0, 0, 0), at(1, 0, 0), at(1, 1, 0), at(0, 1, 0));
+  // Short weld between the fixed collar and the first sloping station.
+  // The opening and both complete longitudinal rails belong to the frame.
+  if (cheek) {
+    m.face(
+      "steel",
+      axis,
+      at(0, 0.23, 0.38),
+      at(1, 0.23, 0.38),
+      at(1, 0.76, 0.38),
+      at(0, 0.76, 0.38),
+    );
+  }
   if (m.level === 2) return;
+  const chart = (u: number, v: number, h: number) => at(u, v, cheek ? 0.38 + 0.6 * h : h * 0.79);
+  const length = Math.hypot(span, sweep);
+  const count = Math.ceil(length / 27);
+  const stock = {
+    under: "steel",
+    plate: "slate",
+    trim: "ash",
+    slot: "carbon",
+    lamp: "window",
+    signal: "signal",
+  } as const;
   for (let i = 0; i < count; i++) {
-    // Normalized spans [0,1] and signed heights [-1,1] keep neighbouring
-    // cassettes disjoint. The centre equipment sits between two trunk runs.
-    const p = (u: number, v: number, rise: number) => at((i + u) / count, v, rise);
-    const plate = (
-      paint: Paint,
-      l: number,
-      r: number,
-      lo: number,
-      hi: number,
-      rise: number,
-      depth = 0,
-    ) => {
-      const corner = (u: number, v: number) => p(u, v, rise);
-      const A = corner(l, lo),
-        B = corner(r, lo),
-        C = corner(r, hi),
-        D = corner(l, hi);
-      m.face(paint, axis, A, B, C, D);
-      if (!depth || m.level !== 0) return;
-      // Four returns, no hidden rear or six-sided box for a graphic seam.
-      // Reverse fore/aft normals when traversing a rectangular housing.
-      const e = p(l, lo, rise - depth),
-        f = p(r, lo, rise - depth),
-        g = p(r, hi, rise - depth),
-        h = p(l, hi, rise - depth);
-      m.face(paint, down, e, f, B, A);
-      m.face(paint, up, h, g, C, D);
-      m.face(paint, aft, e, h, D, A);
-      m.face(paint, bow, f, g, C, B);
-    };
-    const key = i + 79 * start;
-    const inset = sample(seed, key) < 0.5;
-    const height = inset ? 1.25 : 2.05;
-    const face = inset ? "steel" : "slate";
-    plate(face, 0.018, 0.71, -0.49, 0.49, height, height);
-    plate("ash", 0.74, 0.975, -0.54, 0.54, 2.45, 2.45);
-    const lamps = sample(seed, key + 47) < 0.5 ? 1 : -1;
-    for (const s of sides) {
-      const y = s * 0.76;
-      // Lower trunk and upper duct span the cassette. Thin seams and
-      // separate optical strips use the same material batches as the wing.
-      plate(s === lamps ? "slate" : "steel", 0.01, 0.99, y - 0.164, y + 0.164, 1.45, 1.45);
-      if (s === lamps) {
-        plate("carbon", 0.05, 0.53, y - 0.094, y + 0.094, 1.54);
-        for (let j = 0; j < 3; j++) {
-          const u = 0.074 + 0.15 * j;
-          plate("window", u, u + 0.118, y - 0.033, y + 0.033, 1.62);
-        }
-      }
-      if (m.level !== 0) continue;
-      plate("ash", 0.58, 0.65, y - 0.185, y + 0.185, 1.9, 1.9);
-      plate("steel", 0.68, 0.95, y - 0.085, y + 0.085, 1.62);
-      plate("dusk", 0.7, 0.93, y + 0.01, y + 0.044, 1.72);
-    }
-    if (m.level !== 0 || sample(seed, key + 19) * 100 >= m.params.panelDensity) continue;
-    // A seam in a cross-brace is two thin inlays rather than a modelled
-    // lattice. Keep narrow slots offset from the tops of their parent caps.
-    for (const s of sides) {
-      const u = 0.86 + s * 0.057;
-      plate("steel", u - 0.034, u + 0.034, -0.44, 0.44, 2.52);
-      plate("dusk", u - 0.019, u + 0.019, -0.35, 0.37, 2.68);
-      plate("window", u - 0.017, u + 0.017, -0.38, -0.27, 2.8);
-    }
-    // Alternate service lids along the run rather than independently tossing
-    // a coin: even a short succession should have some structural rhythm.
-    if ((i + Math.floor(sample(seed, start) * 2)) % 2 === 0) {
-      for (const l of [0.052, 0.38]) {
-        plate("ash", l, l + 0.29, -0.41, 0.41, height + 0.3, 0.3);
-        for (const s of sides)
-          m.face(
-            "steel",
-            axis,
-            p(l, 0.38 * s, height + 0.36),
-            p(l + 0.02, 0.38 * s, height + 0.36),
-            p(l + 0.29, -0.38 * s, height + 0.36),
-            p(l + 0.27, -0.38 * s, height + 0.36),
-          );
-        plate("slate", l + 0.092, l + 0.192, -0.126, 0.126, height + 0.45);
-      }
-    } else {
-      // Louvred plate beside a raised inset access lid.
-      plate("carbon", 0.045, 0.31, -0.4, 0.4, height + 0.07);
-      for (let j = 0; j < 6; j++) {
-        const y = -0.34 + j * 0.125;
-        plate("slate", 0.058, 0.3, y, y + 0.074, height + 0.15);
-      }
-      plate("dusk", 0.352, 0.661, -0.39, 0.38, height + 0.6, 0.6);
-      plate("slate", 0.379, 0.634, -0.31, 0.28, height + 0.68);
-      for (const s of sides)
-        plate("window", 0.535, 0.61, s * 0.11 - 0.027, s * 0.11 + 0.027, height + 0.75);
+    for (const p of servicePatches(
+      seed ^ Math.round(97 * start),
+      i,
+      count,
+      length < 16 ? 1 : 2,
+      m.params.panelDensity / 100,
+    )) {
+      dress(p, m.level, chart, axis, run, (n, A, B, C, D) => {
+        m.face(stock[p.stock], n, A, B, C, D);
+      });
     }
   }
 }
@@ -249,7 +195,7 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
   const fitted = !port && m.fitted;
   const bank = (a: number, b: number) => {
     m.use(port ? "portServiceBank" : "starboardServiceBank");
-    services(m, a, b, seed);
+    services(m, a, b, seed ^ (port ? 0xe9dc : 0x27ca));
     m.use(owner);
   };
   const waist = () => {
@@ -276,10 +222,9 @@ export function refitWing(m: RefitSkin, seed: number, side: number) {
     bank(-157, left - clearance);
     bank(right + clearance, -81);
   };
-  // Only the two swept neighbours share the exposed service trench. The
-  // remaining runs retain their cheaper fleet-scale ribbing and markings.
+  // Replace all repeated lateral webs. The signed World edition still
+  // calls plateWing without this callback and follows its original path.
   const shoulder = (a: Frame, b: Frame) => {
-    if (b[0] !== -157 && a[0] !== -81) return false;
     bank(a[0], b[0]);
     return true;
   };

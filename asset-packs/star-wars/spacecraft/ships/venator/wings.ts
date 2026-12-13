@@ -149,7 +149,7 @@ function belt(
       side(a, sign * 0.73, recessed(a)),
     );
   }
-  if (a[0] === -355) {
+  if (a[0] === -355 && !service) {
     // The transom outboard of the engine mounts has a solid, ribbed skirt.
     const panel = (paint: Paint, p: Frame, q: Frame, height: number, bump: number) => {
       const corner = (f: Frame, sign: number): Vec3 => [f[2], sign * f[4] * height, f[0] - bump];

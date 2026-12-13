@@ -152,6 +152,47 @@
       "file": "inspector.jpg",
       "quality": "hd",
       "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "inner.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [172, 19, 96, 255, 0, -125, 0.57]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "exterior.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [735, 22, 121, 546, 0, -120, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "ring.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [74, 186, 277, 260, 0, -54, 0.47]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "quiet.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [172, 19, 96, 255, 0, -125, 0.57],
+      "values": {
+        "beaconLight": 0,
+        "windowLight": 0,
+        "driveLight": 0
+      }
     }
   ]
 }

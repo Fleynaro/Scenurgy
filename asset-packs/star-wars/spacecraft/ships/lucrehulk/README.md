@@ -20,6 +20,27 @@ The [ring](ring.ts) sweeps a bevelled section around the open centre. Each [hang
 
 +Z points through the gap, +X to starboard, +Y up. The origin is the ring centre. From `release = 0` to `0.25`, the aft collar retracts while the sphere stays at the origin. The remaining travel lowers the module along −Y by up to 42% of the beam. For a free-standing Core Ship use `ring: false`: its origin then stays at the centre of the sphere, regardless of the separation slider.
 
+## Service galleries and rim
+
+![Looking across the docked core towards the inner wall](ring.jpg)
+![Staggered service panels, two lens colours and vent blades on the inner arc](inner.jpg)
+
+The [same low-relief kit as the Venator](../../shared/service-surface.ts)
+works on chords instead of a straight wing. The five inner deck bands
+have no tall ribs. Each chord carries its own offset sleeves, recessed
+housings, clamps and occasional grouped lights. The outer lip bounds
+a shallower two-deck strip. Its **12** single supports in the default
+pose replace 104 equally spaced individual posts. Their angular spacing
+varies with the **Plate layout seed** and **Inner sectors per arm**;
+the opening and docking planes do not move.
+
+![Outer belt with intermittent supports under the raised rim](exterior.jpg)
+
+Compare the [same inner wall with the circuits off](quiet.jpg). The
+bays and cool service lenses share `beaconLight`; the warm signal
+clusters use `windowLight`. Geometry and camera do not change, and
+the surrounding metal has no emissive component.
+
 ## Landing the module
 
 ![Stowed in transit, no open leg pockets](well.jpg)
@@ -56,31 +77,31 @@ The [schema](parameters.ts) supplies 46 controls plus a separate `lod` selector.
 | Carrier          | `gap` 28–54°, `inner` 243–291‰, `height` 54–75‰, `dishes` 0–6 and `galleryCount` 16–36 per arm; `detailSeed` 0–65535, `repairs` and `beltPaint` 0–100%, `rays` 2–8 bars per arm, `insignia` toggle. |
 | Bays             | `bayWidth` 40–61% of arm width, `bayHeight` 23–39‰, `depth` 84–171‰ along centreline, `claws` 1–4, `reach` 64–119%, `stripes` 3–12 markers per side.                                                |
 | Stern            | `towers` toggle, `driveSize` 80–110%, `sockets` 85–121% of the coupling diameter.                                                                                                                   |
-| PBR finishes     | `enamel`, `repair`, `trim`, `accent`, `lens` (bay lights), `signals` (windows), `throat` (drives). Independent `wear` and `polish` 0–100%.                                                          |
+| PBR finishes     | `enamel`, `repair`, `trim`, `accent`, `lens` (bay and gallery beacons), `signals` (warm windows), `throat` (drives). Independent `wear` and `polish` 0–100%.                                        |
 | Lighting         | `beaconLight`, `windowLight`, `driveLight` 0–100%. Only fixture materials emit. No illumination, lamp spill or shadows are baked into plating.                                                      |
 
 ## Native inspection
 
 | View               | Triangles | Geometry bytes | Model batches |
 | ------------------ | --------: | -------------: | ------------: |
-| Default · near     |    33,998 |      1,891,812 |            12 |
-| Default · mid      |    14,782 |        832,500 |            12 |
+| Default · near     |    33,362 |      1,857,468 |            12 |
+| Default · mid      |    13,586 |        767,916 |            12 |
 | Default · far      |     4,100 |        235,320 |            11 |
-| Separatist · near  |    33,738 |      1,863,660 |            15 |
-| Release · near     |    38,638 |      2,184,996 |            12 |
+| Separatist · near  |    33,102 |      1,829,316 |            15 |
+| Release · near     |    38,002 |      2,150,652 |            12 |
 | Landed core · near |    11,342 |        668,004 |            10 |
 | Stowed core · near |     6,702 |        374,820 |             8 |
 
 ![Mid LOD from the default camera](mid.jpg)
 ![Far LOD with major silhouettes and openings retained](far.jpg)
 
-The default has 646 parts and slots. Near, mid and far expose 646, 453 and 96 owners respectively, grouped by finish. Picking traces a batch range to its slot and then its owner, such as `starboard.hangar.deck` or `core.leg0.shoe`. The inner gallery thins its light grid as sectors narrow. Far drops small fittings and reduces radial subdivisions, retaining the openings, coupling and deployment pose. The recipe limits are 50,000 / 26,000 / 10,300 triangles.
+The default has 959 parts and slots. Near, mid and far expose 959, 617 and 96 owners respectively, grouped by finish. Picking traces a batch range to its slot and then its owner, such as `starboard.hangar.deck` or `core.leg0.shoe`. Medium keeps the main faces, supports and end lenses of each cluster. Near uses 636 fewer triangles than the former grid, at the same 12 model batches. Far drops small fittings and reduces radial subdivisions, retaining the openings, coupling and deployment pose. The recipe limits are 50,000 / 26,000 / 10,300 triangles.
 
-Checked 16 native Babylon / Chromium frames with the [camera plan](hd-review.json), seed 739. The shared Orbit stage changes to Deck for an isolated Core Ship at full deployment. At the same default near pose, Eco (1365 × 768, 512² shadows, 2× anisotropy), Standard (1536 × 864, 1024², 4×) and HD (1536 × 864, 2048², 8×) all used 12 model draws, one shared sky draw and no ship-specific image maps. Fine detail comes from panel geometry, seeded repairs and procedural PBR surfaces. The stage sky used 21,844 bytes and the Standard/HD probe 32,760 bytes. These are local geometry and renderer checks, not mobile frame-time measurements.
+Checked 20 native Babylon / Chromium frames with the [camera plan](hd-review.json), seed 739. The shared Orbit stage changes to Deck for an isolated Core Ship at full deployment. At the same default near pose, Eco (1365 × 768, 512² shadows, 2× anisotropy), Standard (1536 × 864, 1024², 4×) and HD (1536 × 864, 2048², 8×) all used 12 model draws, one shared sky draw and no ship-specific image maps. Fine detail comes from panel geometry, seeded repairs and procedural PBR surfaces. The stage sky used 21,844 bytes and the Standard/HD probe 32,760 bytes. These are local geometry and renderer checks, not mobile frame-time measurements.
 
 Reproduce from the repository root with a fresh directory:
 
 ```sh
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/lucrehulk-review asset-packs/star-wars/spacecraft/ships/lucrehulk/hd-review.json
-npx vitest run tests/integration/assets/lucrehulk.test.ts
+npx vitest run tests/integration/assets/lucrehulk.test.ts tests/integration/assets/service-surface.test.ts
 ```

@@ -51,7 +51,12 @@ export function buildVenatorInspectionHull(
     { ...parameters },
     lod,
     seed,
-    finishes(parameters.engineGlow, parameters.panelDensity),
+    {
+      ...finishes(parameters.engineGlow, parameters.panelDensity),
+      // Keep this lens tint on the Models edition. World v1 uses the archived
+      // finish table; an unpowered lens still resolves to ordinary glass.
+      [starKey("vnt-window")]: { rgb: 0x23cabc, roughness: 0.35, emission: 1.4 },
+    },
     { min: [-extent, -extent, -extent], max: [extent, extent, extent] },
   );
 }

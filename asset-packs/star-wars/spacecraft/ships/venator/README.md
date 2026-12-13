@@ -7,9 +7,9 @@
 ![Republic Venator seen from below, with a red keel stripe interrupted by two inset openings](refit-keel-hd.jpg)
 
 **Republic fleet · Near · HD orbit.** [This underside view](refit-hd.json)
-uses the exterior only. The 1536 × 864 Babylon frame contains 40,774 hull
+uses the exterior only. The 1536 × 864 Babylon frame contains 41,874 hull
 triangles in 73 batches plus one sky draw. The model has no surface-map
-uploads: the repeated plate pattern is procedural. The shared inspection
+uploads: the cladding is procedural geometry. The shared inspection
 sky and reflection probe use 21,844 and 32,760 bytes respectively. These
 counts describe this camera and preset, not a frame-rate estimate.
 
@@ -23,12 +23,26 @@ The starboard waist mouth and command window band accept the corresponding
 
 Both flanks have one clear entrance apiece. On the exterior-only model,
 a shallow deck and recessed service wall give the opening depth. The
-[waist builder](refit-waist.ts) fits panel runs to each swept edge, with
-cross-braced lids, louvers and slits controlled by **Panel density** and
-**Running lights**. The guide strips are separate emissive surfaces, not
-light painted onto the hull. Medium drops the fine seams and Far keeps
-the silhouette and recess. Exterior-only Medium and Far use 12,360 and
-4,390 triangles in 40 and 25 batches respectively.
+[waist builder](refit-waist.ts) preserves the chamfered frame, guiding
+lights and continuous lips. It removes the repeated full-height dividers
+along the entire service run, including the aft slopes.
+
+![Bow-to-stern view showing the continuous side strip and the two sloping shoulders](refit-beam.jpg)
+![Close view of the starboard service belt ahead of the waist](refit-belt.jpg)
+
+The [shared service kit](../../shared/service-surface.ts) fits uneven
+sleeves, louvers, stepped hatches and clusters of separate lenses to
+each change of sweep. **Seed** changes their addresses. **Panel density**
+controls extra fittings. **Running lights** switches the actual emissive
+lenses, not a painted halo: [same camera with lights off](refit-quiet.jpg).
+The visible front remains open to the side hangar throughout.
+
+[Medium](refit-mid.jpg) drops the returns and fine seams.
+[Far](refit-far.jpg) keeps the silhouette and recess without service
+patches. Exterior-only Medium and Far use 12,676 and 4,390 triangles in
+40 and 25 batches respectively. On Near the replaceable belt adds 1,100
+triangles over the previous 40,774-triangle shell with no additional
+material batches.
 
 In Models, **Generate interiors** mounts both hangars and the bridge at
 Near or Medium. Far retains the exterior only. **Hangar opening** sets
@@ -40,21 +54,21 @@ a separate builder in its own metres.
 
 ![Republic carrier with the long fitted hangar under partially open red shutters](refit-flight.jpg)
 
-[Refit underside under inspection lighting](refit-belly.jpg)
+[Starboard underside on the shadow side in orbit](refit-belly.jpg)
 
 ![Installed aft hangar visible through the open starboard mouth](refit-aft.jpg)
 
-The near fitted Republic flight deck preset uses 89,136 indexed triangles
-in 107 draws, with 7,003,728 bytes of measured geometry and texture upload.
+The near fitted Republic flight deck preset uses 90,236 indexed triangles
+in 107 draws, with 7,063,128 bytes of measured geometry and texture upload.
 This is a Models packet measurement, not a claim about mobile frame rates.
 
-To reproduce the three HD views with the shared Babylon inspection rig:
+To reproduce all ten HD views with the shared Babylon inspection rig:
 
 ```sh
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
 ```
 
-## Retained v1
+## Historical views only · retained World v1
 
 The models, facts, geometry checks and registry tables below describe the
 retained World provider, not a new saved-game edition. Its exact replay path
@@ -63,9 +77,9 @@ is unchanged. User-facing Models opens the new refit through the separate
 
 The original Venator builder reconstructs a class of ships from three supplied views. The primary reference shows a weathered carrier from above and astern. The opposing bow view constrains the silhouette and the third view shows a cleaner ship with bright scarlet paint. The two appearances are separate presets. Only generated geometry and material parameters ship with this builder. The underside, interior of the open well and unseen side of the bridge are interpretations. Dimensions below describe the generated mesh.
 
-![Republic fleet, looking forward over the eight drive outlets and both bridge decks](venator.jpg)
+**Before the refit.** [Archived Republic fleet, looking forward over the eight drive outlets and both bridge decks](venator.jpg)
 
-[View from the bow](bow.jpg) · [Clean scarlet variant](scarlet.jpg) · [Six elevations](views.jpg) · [LOD comparison](levels.jpg)
+[Archived bow](bow.jpg) · [Clean scarlet variant](scarlet.jpg) · [Six elevations](views.jpg) · [LOD comparison](levels.jpg)
 
 ## Inspect a ship
 

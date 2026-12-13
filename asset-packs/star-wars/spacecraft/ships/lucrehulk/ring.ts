@@ -1,3 +1,4 @@
+import { dress, servicePatches, type Patch } from "../../shared/service-surface";
 import { up, mul, add } from "../../shared/sheet-metal";
 import { crown, section, hangar } from "./hangar";
 import type { LucrehulkControls as P } from "./parameters";
@@ -7,6 +8,8 @@ import {
   grain,
   mix,
   radial,
+  tangent,
+  lerp,
   receiver,
   sides,
   type Frame,
@@ -68,7 +71,11 @@ export function ringShip(p: P, f: Frame, put: Put) {
   });
   put("trench", "liner", "carrier", origin, "recess", (s) => {
     each(s, (a, b) => {
-      s.sheet(radial(a), at(a, 491, -13), at(a, 491, 13), at(b, 491, 13), at(b, 491, -13));
+      s.sheet(radial(a), at(a, 491, -13), at(a, 491, 13), at(b, 491, 13), at(b, 491, -13), (v) => [
+        v[0],
+        0,
+        v[2],
+      ]);
     });
   });
   put("wall", "liner", "carrier", origin, "graphite", (s) => {
@@ -80,6 +87,7 @@ export function ringShip(p: P, f: Frame, put: Put) {
         at(a, p.inner, h),
         at(b, p.inner, h),
         at(b, p.inner, -h),
+        (v) => [-v[0], 0, -v[2]],
       );
     });
   });
@@ -228,116 +236,104 @@ function armour(p: P, f: Frame, put: Put, side: number) {
     receiver(put, "carrier", prefix + "dish" + String(i), c, u * side, 12);
   }
 }
-/** @param p - Sectors per arm and free plate seed. @param f - Geometric controls.
- * @param put - Part sink. @param side - Direction of sweep.
- * A bay of window pinholes is a single addressable fixture per sector,
- * not a new draw for every light. Dark housings do not emit halo colours. */
+
+/** Independent material slots collapse into the ship's existing draw batches.
+ * A row of light lenses is pickable, not fifty separate meshes or painted
+ * highlights. The pigments on the adjacent alloys are never emissive. */
+const channels = {
+  plate: ["cabinet", "rim"],
+  under: ["cabinet", "deck"],
+  trim: ["rail", "nickel"],
+  slot: ["groove", "recess"],
+  lamp: ["window", "cyan"],
+  signal: ["window", "warm"],
+} as const;
+
+/** @param p - Sector count and layout seed. @param f - Rim section.
+ * @param put - Semantic sink. @param side - Port or starboard.
+ * A common strip profile fits the tall inner liner and the low outer rim.
+ * Unlike opening a box on every spacing tick, a new support is scheduled
+ * after a varying span of three to six exterior bays. There are no posts
+ * inside. Both charts stop at the end plate; the hangar remains clear.
+ */
 function gallery(p: P, f: Frame, put: Put, side: number) {
-  const n = p.galleryCount,
-    width = (Math.PI - f.a) / n;
-  for (let i = 0; i < n; i++) {
-    const a = side * (f.a + (i + 0.5) * width),
-      r = p.inner - 2,
-      part = (side < 0 ? "port." : "starboard.") + "sector" + String(i);
-    const inner = at(a, r, 0),
-      distance = width * r,
-      rand = (k: number) => grain(p.detailSeed, 971 * i + k);
-    put(
-      part,
-      "rib",
-      "wall",
-      inner,
-      "rim",
-      (s) => {
-        block(
-          s,
-          at(a + side * width * 0.43, r, 0),
-          [3.2, f.h * 1.49, 5.3],
-          a + side * width * 0.43,
+  const count = p.galleryCount;
+  const seed = p.detailSeed ^ (side < 0 ? 0x15ed : 0x203f);
+  const span = (Math.PI - f.a) / count;
+  const boundary = (j: number) =>
+    side * (f.a + span * (j + (j === 0 || j === count ? 0 : 0.36 * grain(seed, j) - 0.18)));
+  let support = 1 + Math.floor(grain(seed, 125) * 3);
+  for (let i = 0; i < count; i++) {
+    const first = boundary(i),
+      last = boundary(i + 1),
+      bearing = (first + last) / 2;
+    const part = (side < 0 ? "port." : "starboard.") + "sector" + String(i);
+    const post = i === support;
+    if (post) {
+      support += 3 + Math.floor(4 * grain(seed, 231 + i));
+      const c = at(first, 495.4, 0);
+      put(
+        part + ".post",
+        "rib",
+        "trench",
+        c,
+        "rim",
+        (s) => {
+          block(s, c, [2.7, 26, 8.8], first);
+        },
+        1,
+      );
+    }
+    for (const outer of [false, true]) {
+      const radius = outer ? 491 : p.inner,
+        sign = outer ? 1 : -1;
+      const half = outer ? 12.9 : f.h * 0.76;
+      const root = outer ? "trench" : "wall";
+      const name = outer ? part + ".rim" : part;
+      const centre = at(bearing, radius, 0);
+      const outward = mul(radial(bearing), sign),
+        along = mul(tangent(bearing), side);
+      // Project a whole cluster on a single chord. All layers are parallel,
+      // including the lamps, at any sector width: no coplanar shimmer or
+      // crossing through the parent lid. On the convex face the chord
+      // needs one sagitta of headroom. On the inside allow for the coarser
+      // liner at Medium. The return feet tuck into the substrate.
+      const sagitta = radius * (1 / Math.cos((last - first) / 2) - 1);
+      const project = (u: number, v: number, lift: number) => {
+        const shift =
+          lift === 0
+            ? -(outer ? 0.6 : sagitta + 0.4)
+            : (outer ? sagitta + 0.1 : 0.34) + lift * (outer ? 3.1 : 3.3);
+        const y = (2 * v - 1) * half;
+        const r = radius + sign * shift;
+        return lerp(at(first, r, y), at(last, r, y), u);
+      };
+      const rows = outer ? 2 : 5;
+      const byStock = new Map<Patch["stock"], Patch[]>();
+      const key = seed ^ Math.imul(i + 1, 7193) ^ (outer ? 41177 : 1345);
+      for (const p1 of servicePatches(key, 0, 1, rows, 0.4 + 0.006 * p.repairs)) {
+        const list = byStock.get(p1.stock);
+        if (list) list.push(p1);
+        else byStock.set(p1.stock, [p1]);
+      }
+      for (const [stock, parts] of byStock) {
+        const [role, finish] = channels[stock];
+        const through = parts.some((p1) => p1.through === 1) ? 1 : 0;
+        put(
+          name + "." + stock,
+          role,
+          root,
+          centre,
+          finish,
+          (s) => {
+            for (const piece of parts)
+              dress(piece, s.level, project, outward, along, (n, A, B, C, D) => {
+                s.sheet(n, A, B, C, D);
+              });
+          },
+          through,
         );
-        for (const h of s.level ? [0] : [-0.43, 0, 0.43])
-          block(s, at(a, r, f.h * h), [distance, 1.3, 3.9], a);
-      },
-      1,
-    );
-    put(
-      part + ".cassette",
-      "cabinet",
-      part,
-      inner,
-      "plate",
-      (s) => {
-        for (let j = 0; j < 5; j++) {
-          const y = f.h * (j - 2) * 0.291;
-          block(
-            s,
-            at(a, r - 1, y, distance * (rand(j) - 0.5) * 0.48),
-            [distance * (0.19 + 0.27 * rand(j + 5)), f.h * 0.153, 3.81],
-            a,
-          );
-        }
-      },
-      0,
-    );
-    put(
-      part + ".windows",
-      "window",
-      part,
-      inner,
-      i % 7 === 0 ? "cyan" : "warm",
-      (s) => {
-        // Keep the entire light grid within 182 sites per side per row:
-        // narrower wall cassettes lose columns, not their semantic ownership.
-        const n = s.n(6, 2, 1),
-          columns = Math.min(7, Math.floor(182 / p.galleryCount));
-        for (let row = 0; row < n; row++)
-          for (let j = 0; j < columns; j++) {
-            if (rand(row * 7 + j + 38) > 0.61 && j !== 0) continue;
-            const y = f.h * (((row + 0.5) * 1.39) / n - 0.695),
-              x = distance * (j - (columns - 1) / 2) * 0.115;
-            const v = (u: number, t: number) => at(a, r - 3.43, y + t, x + u);
-            s.sheet(
-              mul(radial(a), -1),
-              v(-0.54, -0.45),
-              v(-0.54, 0.45),
-              v(0.54, 0.45),
-              v(0.54, -0.45),
-            );
-          }
-      },
-      1,
-    );
-    const outer = at(a, 493, 0),
-      belt = part + ".rim";
-    put(
-      belt,
-      "cabinet",
-      "trench",
-      outer,
-      "plate",
-      (s) => {
-        const w = width * 482;
-        block(s, outer, [w * 0.76, 11 + 7 * rand(115), 6], a);
-        if (!s.level)
-          for (const sign of sides) block(s, at(a, 493, 0, sign * w * 0.426), [4.2, 25, 9], a);
-      },
-      1,
-    );
-    put(
-      belt + ".signals",
-      "window",
-      belt,
-      outer,
-      "warm",
-      (s) => {
-        for (let j = 0; j < 12; j += s.level ? 2 : 1) {
-          const u = width * (j - 5.5) * 0.057,
-            y = rand(174 + j) > 0.5 ? 3 : -3;
-          const c = (x: number, h: number) => at(a, 496.16, y + h, x + u * 482);
-          s.sheet(radial(a), c(-0.87, -0.62), c(0.87, -0.62), c(0.87, 0.62), c(-0.87, 0.62));
-        }
-      },
-      1,
-    );
+      }
+    }
   }
 }
