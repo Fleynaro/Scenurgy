@@ -6,7 +6,7 @@ export {
   type BridgeShellControls,
   type BridgeShellPart,
 } from "./controls";
-export { bridgeShellSymbols } from "./identity";
+export { bridgeShellSymbols, bridgeRampSymbols } from "./identity";
 export {
   bridgeShellSurvey,
   bridgeShellBudget,
@@ -17,6 +17,7 @@ export {
 export {
   planCommandBridge,
   bridgeMount,
+  bridgeDeckY,
   bridgeWalkableSpan,
   checkBridgeCartridge,
   type BridgePlan,

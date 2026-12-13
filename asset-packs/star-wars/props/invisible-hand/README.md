@@ -101,3 +101,5 @@ operable equipment, a real-time light system or gameplay controls.
 - [Command bridge fittings](command-bridge-fittings/README.md): separate configurable console banks, terminals, crew chairs, suspended displays and command chair.
 
 - [Escape pod hatches and interiors](escape-pod-hatch/README.md): separately configurable fittings for the round boarding bays.
+
+- [Broadside deck scenery](broadside-deck/README.md): independent static display, overhead light spine and storage modules.

@@ -30,6 +30,13 @@ export const ranges = {
   pierDepth: [0.35, 1.4, 0.01, 1.07, "Aft pylon projection (m)", "Services"],
   conduits: [0, 6, 1, 3, "Service runs per side", "Services"],
   vents: [2, 16, 1, 6, "Slots per fitting", "Services"],
+  // The public aft corridor datum is fixed. Rise lowers the forward watch
+  // instead of raising the threshold; zero retains a single flush deck.
+  rise: [0, 1.4, 0.01, 0.86, "Command deck rise (m)", "Deck"],
+  landing: [3, 14, 0.05, 7.6, "Aft landing length (m)", "Deck"],
+  rampRun: [1.4, 5, 0.05, 2.7, "Ramp horizontal run (m)", "Deck"],
+  rampWidth: [1.1, 3.8, 0.05, 1.8, "Ramp width with nosings (m)", "Deck"],
+  rampTreads: [4, 32, 1, 21, "Anti-slip bars", "Deck"],
   panels: [4, 16, 1, 10, "Fore–aft deck plate rows", "Deck"],
   across: [4, 18, 1, 12, "Deck plate columns", "Deck"],
   grillePairs: [0, 3, 1, 2, "Pairs of guide lanes", "Deck"],
@@ -123,5 +130,15 @@ export function admitBridge(edits: BridgeEdits) {
     )
   )
     throw RangeError("Bridge glazing division pinches a window");
+  // The head of the ramp belongs in the parallel-sided hull, not in a
+  // clipped bow cheek. Leave a metre of level arrival past the toe and
+  // reject pitches steeper than 1:2 rather than silently changing the run.
+  if (
+    c.rise &&
+    (c.landing + c.rampRun > c.depth - 1 ||
+      c.landing > c.depth * (0.5 + c.shoulder) - 0.2 ||
+      c.rise * 2 > c.rampRun)
+  )
+    throw RangeError("Bridge ramp requires a longer hull or a gentler grade");
   return c;
 }

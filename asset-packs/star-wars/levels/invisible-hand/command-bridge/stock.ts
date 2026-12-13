@@ -75,7 +75,12 @@ function grain(p: BridgePlan, lod: BridgeLod) {
         z = (points[i + 2] ?? NaN) / p.c.depth;
       const j = (i / 3) * 2;
       uv[j] = 0.5 + 0.62 * (Math.abs(normals[i] ?? 0) > 0.71 ? z : x);
-      uv[j + 1] = 0.5 + 0.62 * (Math.abs(normals[i + 1] ?? 0) > 0.71 ? z : y - 0.5);
+      // A lower watch floor can sit as much as 1.59 m below the aft
+      // datum including the keel. Preserve the old mapping to −10% of hull height;
+      // compress just the submerged part rather than clipping its texels.
+      uv[j + 1] =
+        0.5 +
+        0.62 * (Math.abs(normals[i + 1] ?? 0) > 0.71 ? z : Math.max(y, 0.75 * y - 0.025) - 0.5);
     }
     return { uv, rgba, width: n, height: n };
   };

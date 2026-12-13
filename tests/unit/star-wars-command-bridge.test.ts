@@ -1,14 +1,17 @@
+import { readSettings } from "../../apps/client/gallery/catalog";
 import { describe, expect, it } from "vitest";
 import { checkedGalleryValues, rotateVector, type GalleryMesh } from "@scenurgy/asset-sdk";
 import { matchPassageEndpoint, profiles } from "@scenurgy/levels-pack";
 import { buildTransferCorridor } from "@scenurgy/star-wars-pack/levels/invisible-hand/transfer-corridors";
 import {
   bridgeMount,
+  bridgeDeckY,
   bridgeWalkableSpan,
   bridgeShellCards,
   bridgeShellDefaults,
   bridgeShellFields,
   bridgeShellSymbols,
+  bridgeRampSymbols,
   buildCommandBridge,
   buildBridgeShellPart,
   checkBridgeCartridge,
@@ -71,6 +74,38 @@ describe("Invisible Hand forward command bridge", () => {
           faces = count;
         }
       }
+  });
+  it("reads the historical flat schema without mutating the published vocabulary", async () => {
+    const builder = bridgeShellCards[0];
+    const old = builder?.previousSettings?.[0];
+    if (!builder || !old) throw Error("Missing flat schema");
+    expect(old.fields).toHaveLength(54);
+    const item = { ...builder, pack: "star-wars", key: "star-wars/" + builder.id };
+    const oldValues = Object.fromEntries(
+      old.fields.map((f) => [f.key, builder.presets[0]?.values[f.key]]),
+    );
+    const previous = {
+      version: 1,
+      builder: item.key,
+      values: { ...oldValues, across: 9, depth: 15.5 },
+    };
+    const migrated = readSettings(item, previous);
+    expect(migrated).toEqual({ ...previous.values, ...old.additions });
+    expect(migrated.rise).toBe(0);
+    expect(builder.presets[0]?.values.rise).toBe(0.86);
+    const flat = await builder.build(migrated);
+    expect(
+      flat.meshes.some((m) => m.surfaces?.some((t) => t.part.startsWith("bridge.deck.ramp"))),
+    ).toBe(false);
+    expect(() =>
+      readSettings(item, { ...previous, values: { ...previous.values, rise: 0.4 } }),
+    ).toThrow();
+    expect(bridgeRampSymbols).toHaveLength(4);
+    const prior = new Set(bridgeShellSymbols.map((d) => d.id));
+    expect(bridgeRampSymbols.some((d) => prior.has(d.id))).toBe(false);
+    const all = new Set([...prior, ...bridgeRampSymbols.map((d) => d.id)]);
+    const current = await buildCommandBridge(0);
+    expect(current.construction.parts.every((p) => all.has(p.type))).toBe(true);
   });
   it.each(["shell", "visor", "bulkhead"] as const)(
     "keeps %s contact and sockets invariant under real SDK LOD",
@@ -202,6 +237,118 @@ describe("Invisible Hand forward command bridge", () => {
     expect(() => bridgeMount(r, "bad", r.x - 0.45, r.fore - 0.5)).toThrow();
     expect(() => bridgeMount(r, "bad", 0, r.roofNose, true)).toThrow();
     expect(() => bridgeMount(r, "bad", NaN, 0)).toThrow();
+  });
+  it.each([
+    {
+      name: "reference",
+      depth: 18,
+      landing: 7.6,
+      rise: 0.86,
+      rampRun: 2.7,
+      rampWidth: 1.8,
+      shoulder: 0.215,
+    },
+    {
+      name: "crossing a clipped shoulder",
+      depth: 14,
+      landing: 7.6,
+      rise: 1.1,
+      rampRun: 3.9,
+      rampWidth: 2.7,
+      shoulder: 0.2,
+    },
+    {
+      name: "toe at the exact shoulder",
+      depth: 20,
+      landing: 10,
+      rise: 1.4,
+      rampRun: 4,
+      rampWidth: 3.8,
+      shoulder: 0.2,
+    },
+  ])("walks continuously from the bow to the aft socket: $name", async ({ name, ...settings }) => {
+    const { depth, landing, rise, rampRun, rampWidth } = settings;
+    const top = -depth / 2 + landing,
+      toe = top + rampRun,
+      half = rampWidth / 2;
+    let baseline: Float32Array | undefined;
+    for (const lod of detail) {
+      const r = await buildCommandBridge(lod, {
+        ...settings,
+        height: 4.6,
+        across: 11,
+        cutaway: lod === 1,
+      });
+      await verifyCommandBridge(r);
+      expect(r.door?.socket.at).toEqual([0, 0, -depth / 2]);
+      expect(r.rampTop).toBeCloseTo(top, 9);
+      expect(r.rampToe).toBeCloseTo(toe, 9);
+      if (baseline) expect(bytes(r.contact).equals(bytes(baseline))).toBe(true);
+      baseline = r.contact;
+      // An independent vertical probe must see the slant as the only
+      // floor: a flat collider through OR beneath it would fail this test.
+      // The separated keel is below the tested interval. Include the metal
+      // nosing as well as the centre and a fractional walking line.
+      for (const x of [0, -half * 0.53, half - 0.017])
+        for (const t of [-0.04, 0.012, 0.146, 0.33, 0.51, 0.74, 0.981, 1.04]) {
+          const z = top + rampRun * t;
+          const expected = -rise * Math.max(0, Math.min(1, t));
+          expect(bridgeDeckY(r, x, z)).toBeCloseTo(expected, 8);
+          for (const g of [r.contact, r.complete]) {
+            const floor = probe(1, z, x, g).filter((h) => h.x > -rise - 0.025 && h.x < 0.025);
+            expect(floor.length).toBeGreaterThan(0);
+            expect(
+              floor.every((h) => Math.abs(h.x - expected) < (g === r.contact ? 1e-5 : 0.005)),
+            ).toBe(true);
+          }
+        }
+      // A ray halfway down the riser must pass through its centre gap,
+      // then touch only the real ramp at half-run. Outside the ramp it
+      // should stop exactly at the step. Both cheeks close the sides.
+      const zHit = (x: number) =>
+        probe(2, x, -rise / 2, r.contact)
+          .filter((v) => v.x > top - 0.01 && v.x < toe + 0.01)
+          .map((v) => v.x);
+      const slope = zHit(0.19);
+      expect(slope.length).toBeGreaterThan(0);
+      expect(slope.every((z) => Math.abs(z - (top + rampRun / 2)) < 1e-5)).toBe(true);
+      expect(zHit(half + 0.42)[0]).toBeCloseTo(top, 5);
+      const flank = probe(0, -rise * 0.75, top + 0.2 * rampRun, r.contact).filter(
+        (h) => Math.abs(h.x) < half + 0.1,
+      );
+      expect(flank).toHaveLength(2);
+      expect(flank[0]?.x).toBeCloseTo(-half, 6);
+      expect(flank[1]?.x).toBeCloseTo(half, 6);
+      const off = half + 0.52;
+      expect(bridgeMount(r, "aft", off, top - 0.3).pose.position[1]).toBe(0);
+      expect(bridgeMount(r, "watch", off, top + 0.3).pose.position[1]).toBeCloseTo(-rise);
+      expect(() => bridgeMount(r, "slope", 0.03, top + 0.3)).toThrow(/level bridge/);
+      expect(() => bridgeMount(r, "edge", off, top)).toThrow(/level bridge/);
+      expect(bridgeMount(r, "overhead", 0.02, top + 0.3, true).pose.position[1]).toBeCloseTo(
+        r.roofMountY,
+      );
+      expect(() => bridgeDeckY(r, r.c.width, top)).toThrow();
+      const hit = probe(1, top + 0.47 * rampRun, 0.2, r.complete);
+      expect(hit.some((h) => h.part === "bridge.deck.ramp")).toBe(true);
+      const treads = r.construction.parts.filter(
+        (p) => p.type === "star-wars:bridgeShell.part.tread",
+      );
+      expect(treads).toHaveLength([21, 11, 0][lod] ?? NaN);
+      if (name === "reference") expect(bridgeDeckY(r, 0, 1.6)).toBeCloseTo(-0.86);
+    }
+  });
+
+  it("can remove the grade, admits custom grip pitch and rejects impossible deck dimensions", async () => {
+    const flat = await buildCommandBridge(0, { rise: 0, landing: 13.8, depth: 14 });
+    expect(bridgeMount(flat, "flat", 0, 0).pose.position[1]).toBe(0);
+    expect(flat.construction.parts.some((p) => p.id.startsWith("bridge.deck.ramp"))).toBe(false);
+    const r = await buildCommandBridge(0, { rampTreads: 7 });
+    expect(
+      r.construction.parts.filter((p) => p.id.startsWith("bridge.deck.ramp.grip.")),
+    ).toHaveLength(7);
+    expect(() => planCommandBridge({ rise: 1.09, rampRun: 1.95 })).toThrow(/ramp/);
+    expect(() => planCommandBridge({ landing: 13.8, depth: 14 })).toThrow(/ramp/);
+    expect(() => planCommandBridge({ rampWidth: 0.7 })).toThrow();
   });
   it("keeps opaque and transmissive hits distinct; cutaway never edits the physical shell", async () => {
     const a = await buildCommandBridge(0, { opacity: 0.27 });

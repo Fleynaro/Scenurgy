@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,6 +16,10 @@
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
     "./levels/invisible-hand/observation-route/placement": "./levels/invisible-hand/observation-route/placement.ts",
     "./levels/invisible-hand/transfer-corridors": "./levels/invisible-hand/transfer-corridors/index.ts",
+    "./levels/invisible-hand/broadside-gun-deck": "./levels/invisible-hand/broadside-gun-deck/index.ts",
+    "./levels/invisible-hand/ship-layout": "./levels/invisible-hand/ship-layout/index.ts",
+    "./levels/invisible-hand/turbolift-shaft": "./levels/invisible-hand/turbolift-shaft/index.ts",
+    "./props/invisible-hand/broadside-deck": "./props/invisible-hand/broadside-deck/index.ts",
     "./levels/invisible-hand/escape-pod-gallery": "./levels/invisible-hand/escape-pod-gallery/index.ts",
     "./levels/invisible-hand/escape-pod-gallery/scene": "./levels/invisible-hand/escape-pod-gallery/scene/index.ts",
     "./levels/invisible-hand/escape-pod-gallery/scene/gallery": "./levels/invisible-hand/escape-pod-gallery/scene/gallery.ts",

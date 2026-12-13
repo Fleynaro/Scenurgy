@@ -1,13 +1,9 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { add, along, diff, up, down, front, type Yard } from "./stock";
 import { need } from "./identity";
-import type { BridgePlan } from "./plan";
+import { bridgeDeckRadius as reach } from "./plan";
+import { appendBearing } from "./incline";
 
-/** @param p - Half-beam and the two nose landmarks.
- * @param z - Longitudinal position. @returns Intersection of a transverse
- * section with the convex deck outline, used for clipped paving courses. */
-const reach = (p: BridgePlan, z: number) =>
-  p.x - (p.x - p.nose) * Math.max(0, (z - p.shoulder) / (p.fore - p.shoulder));
 /** @param f - Shared yard. Two complete pressure plates carry all furniture.
  * Floor and ceiling contacts are strictly invariant; shallow decorative insets
  * never introduce reduced-detail steps or make furniture sink into the deck. */
@@ -16,7 +12,11 @@ export function appendPlanes(f: Yard) {
     { c, edges, roof, roofMountY: h } = p;
   f.name("bridge.deck", "deck", [0, 0, 0]);
   f.name("bridge.roof", "roof", [0, h, 0]);
-  f.skin("bridge.deck.bearing", "deck", "dark", up, edges, true);
+  appendBearing(f);
+  // Keep the lower perimeter continuous with the visor toe even at the
+  // deepest watch setting. The keel is below both floors, never another
+  // walkable surface at the former flat Y=0 height.
+  const keelDepth = 0.19 + c.rise;
   f.skin("bridge.roof.bearing", "roof", "roof", down, roof, true);
   f.skin(
     "bridge.roof.cap",
@@ -34,7 +34,7 @@ export function appendPlanes(f: Yard) {
       "edge",
       "rib",
       along(a, b, 0.5),
-      [a, b, add(b, down, 0.19), add(a, down, 0.19)],
+      [a, b, add(b, down, keelDepth), add(a, down, keelDepth)],
       true,
     );
   }
@@ -43,7 +43,7 @@ export function appendPlanes(f: Yard) {
     "deck",
     "roof",
     down,
-    edges.map((a) => add(a, down, 0.19)),
+    edges.map((a) => add(a, down, keelDepth)),
     true,
   );
   // Split at the geometric shoulder before clipping. Without this split a row
@@ -53,17 +53,28 @@ export function appendPlanes(f: Yard) {
   const breaks = [
     ...Array.from({ length: rows + 1 }, (_, i) => c.depth * (i / rows - 0.5)),
     p.shoulder,
+    ...(c.rise ? [p.rampTop, p.rampToe] : []),
   ].sort((a, b) => a - b);
   for (let i = 1; i < breaks.length; i++) {
     const a = need(breaks[i - 1]),
       b = need(breaks[i]);
     if (b - a < 0.025) continue;
+    const middle = (a + b) / 2;
+    const gap = c.rise && middle > p.rampTop && middle < p.rampToe ? c.rampWidth / 2 : 0;
+    const level = c.rise && middle > p.rampTop ? -c.rise : 0;
     for (let j = 0; j < cols; j++) {
-      const at = (x: number, z: number, s: number): Vec3 => [
-        reach(p, z) * ((x / cols) * 2 - 1) + s * 0.007,
-        0.002,
-        z,
-      ];
+      // In the inclined interval each half-course terminates flush against
+      // its own cheek, even with odd panel counts and a clipped bow.
+      const centre = Math.floor(cols / 2),
+        left = j < centre;
+      const at = (x: number, z: number, s: number): Vec3 => {
+        const radius = reach(p, z);
+        if (!c.rise) return [radius * ((x / cols) * 2 - 1) + s * 0.007, 0.002, z];
+        const start = left ? -radius : gap,
+          finish = left ? -gap : radius;
+        const fraction = left ? x / centre : (x - centre) / (cols - centre);
+        return [start + (finish - start) * fraction + s * 0.007, level + 0.002, z];
+      };
       const l = a + 0.007,
         r = b - 0.007;
       f.skin(
@@ -79,24 +90,42 @@ export function appendPlanes(f: Yard) {
   // remains a readable light conductor without thousands of little emitters.
   for (const sign of [-1, 1])
     for (let j = 0; j < c.grillePairs; j++) {
-      const x = sign * c.width * (c.aisle + j * 0.102);
+      // Keep approach lights away from the tread for narrow hulls with a
+      // wide path. The 45 cm setback contains the entire 31 cm grille.
+      const inner = Math.max(c.width * c.aisle, c.rise ? c.rampWidth / 2 + 0.45 : 0);
+      const x = c.rise
+        ? sign * (inner + c.width * j * 0.102)
+        : sign * c.width * (c.aisle + j * 0.102);
       const end = Math.abs(x) + 0.57;
       const cap = Math.min(
         0.42 * c.depth,
         p.shoulder + ((p.fore - p.shoulder) * (p.x - end)) / (p.x - p.nose) - 0.4,
       );
       const start = p.aft + c.pierDepth + 0.31;
-      const pitch = (cap - start) / c.tracks;
+      // Apportion an integral number of complete banks to each landing.
+      // A bank is never stretched vertically across the riser, and the
+      // authored count is preserved at all levels, including odd counts.
+      const high =
+        c.rise && p.rampTop < cap
+          ? Math.max(
+              1,
+              Math.min(c.tracks - 1, Math.round(((p.rampTop - start) / (cap - start)) * c.tracks)),
+            )
+          : c.tracks;
+      const split = high === c.tracks ? cap : p.rampTop;
       const uid = "bridge.deck." + (sign === 1 ? "right." : "left.") + String(j);
       f.name(uid, "track", [x, 0, (start + cap) / 2]);
       for (let k = 0; k < c.tracks; k++) {
+        const upper = k < high;
+        const pitch = upper ? (split - start) / high : (cap - split) / (c.tracks - high);
+        const level = upper ? 0 : -c.rise;
         const name = uid + ".bank." + String(k),
-          z = start + (k + 0.5) * pitch;
+          z = upper ? start + (k + 0.5) * pitch : split + (k - high + 0.5) * pitch;
         const alongZ = (a: number, b: number, w: number, y: number): Vec3[] => [
-          [x - w, y, z + a],
-          [x + w, y, z + a],
-          [x + w, y, z + b],
-          [x - w, y, z + b],
+          [x - w, y + level, z + a],
+          [x + w, y + level, z + a],
+          [x + w, y + level, z + b],
+          [x - w, y + level, z + b],
         ];
         const span = pitch * (k % 3 === 1 ? 0.38 : 0.265);
         f.skin(name, "grille", "inlay", up, alongZ(-span, span, 0.31, 0.005));

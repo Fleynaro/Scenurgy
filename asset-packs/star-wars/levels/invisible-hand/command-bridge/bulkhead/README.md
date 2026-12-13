@@ -18,4 +18,4 @@ The plate follows the visor’s exact folded side return at Z = −depth/2. The 
 
 Default near/mid/far: **1,274 / 986 / 522** triangles, 7 draws per level, 151,132 / 84,124 / 28,380 mesh bytes, 116 / 92 / 52 parts, 254 invariant contact triangles. Near includes feed returns, cuffs and lamps; mid retains vents and service pipes; far retains the portal, sloped yokes and structural wing. A closed iris uses 48/32/16 segments. See the [shared test and render procedure](../README.md#cost-and-evidence).
 
-The three LOD0 sheet views use (3.6, 3.2, 7) → (0, 2.5, −8), 0.91; (2.2, 2.87, 3) → (0, 2.47, −8.9), 0.84; and (4.6, 3.05, 10.8) → (0, 2.55, −8.9), 0.91. Installed entry: (−1.52, 2.25, 1.15) → (0.13, 2.6, −8), 1.05. These use studio lighting, no sky, distances in metres and FOV in radians.
+The three LOD0 sheet views use (3.6, 3.2, 7) → (0, 2.5, −8), 0.91; (2.2, 2.87, 3) → (0, 2.47, −8.9), 0.84; and (4.6, 3.05, 10.8) → (0, 2.55, −8.9), 0.91. Installed entry looking up the ramp: (0.64, 1.03, 4.5) → (−0.2, 0.38, −2.7), 0.91. These use studio lighting, no sky, distances in metres and FOV in radians.

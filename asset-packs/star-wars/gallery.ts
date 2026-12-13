@@ -1,4 +1,8 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
+import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
+import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
+import { broadsidePropCards } from "./props/invisible-hand/broadside-deck";
 import { escapeGalleryCards } from "./levels/invisible-hand/escape-pod-gallery";
 import { escapePodSceneGallery } from "./levels/invisible-hand/escape-pod-gallery/scene/gallery";
 import { escapePodCards } from "./props/invisible-hand/escape-pod-hatch";
@@ -60,6 +64,10 @@ export default [
   escapePodSceneGallery,
   ...escapeGalleryCards,
   ...escapePodCards(starWarsManifest),
+  expressTurboliftGallery,
+  shipLayoutGallery,
+  ...broadsideCards(starWarsManifest),
+  ...broadsidePropCards(starWarsManifest),
   ...bridgeShellCards,
   ...bridgeFittingCards(starWarsManifest),
   mainHangarSceneGallery,

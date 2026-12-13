@@ -1,18 +1,25 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { bridgeShellDefaults, bridgeShellFields } from "../controls";
 import { buildCommandBridgeScene } from "./index";
 
+/** Share exact shell ranges and grid spacing. Files saved before a rise
+ * existed restore a level deck; only fresh presets opt into the incline. */
+const { rise, landing, rampRun, rampWidth, rampTreads } = bridgeShellDefaults;
+const deck = { rise, landing, rampRun, rampWidth, rampTreads };
 const values = {
+  ...deck,
+  upperReturn: true,
   rows: 2,
   consoleWidth: 3.55,
-  consoleBays: 3,
-  wingTurn: -32,
-  wingWidth: 1.24,
+  consoleBays: 2,
+  wingTurn: -42,
+  wingWidth: 1.72,
   aisleWidth: 2.1,
   bankYaw: 7,
-  setback: 0.16,
-  pendantDrop: 2.24,
-  signal: 0xafec42,
-  emission: 0.86,
+  setback: 0.04,
+  pendantDrop: 2.56,
+  signal: 0x9cff27,
+  emission: 1,
   terminals: true,
   overhead: true,
   command: true,
@@ -23,7 +30,7 @@ const values = {
   lod: 0,
 };
 
-export const commandBridgeSceneGallery: GalleryBuilder = {
+const current: GalleryBuilder = {
   id: "invisible-hand-command-bridge",
   category: "Levels",
   name: "Invisible Hand · Forward Command Bridge",
@@ -33,6 +40,8 @@ export const commandBridgeSceneGallery: GalleryBuilder = {
   heavy: true,
   presetSheet: { url: new URL("./presets.jpg", import.meta.url).href, columns: 3, aspect: 16 / 9 },
   fields: [
+    { key: "upperReturn", label: "Reverse upper stations", kind: "toggle", group: "Layout" },
+    ...bridgeShellFields.filter((field) => Object.hasOwn(deck, field.key)),
     {
       key: "rows",
       label: "Banks on each side",
@@ -153,7 +162,7 @@ export const commandBridgeSceneGallery: GalleryBuilder = {
   presets: [
     {
       name: "Episode III · Crew stations",
-      description: "Sloped forward glazing, static pilot banks and the central command chair.",
+      description: "Ramped command dais, paired watch stations and a raked pressure visor.",
       values,
     },
     {
@@ -184,7 +193,16 @@ export const commandBridgeSceneGallery: GalleryBuilder = {
     const finish = { emission: number("emission"), signal: number("signal") };
     const sealed = toggle("sealed");
     return buildCommandBridgeScene(lod, {
-      shell: { sealed, cutaway: toggle("cutaway"), spaceView: toggle("spaceView") },
+      shell: {
+        sealed,
+        cutaway: toggle("cutaway"),
+        spaceView: toggle("spaceView"),
+        rise: number("rise"),
+        landing: number("landing"),
+        rampRun: number("rampRun"),
+        rampWidth: number("rampWidth"),
+        rampTreads: number("rampTreads"),
+      },
       layout: {
         rows: number("rows"),
         aisleWidth: number("aisleWidth"),
@@ -197,10 +215,23 @@ export const commandBridgeSceneGallery: GalleryBuilder = {
       terminal: finish,
       chair: finish,
       pendant: { ...finish, drop: number("pendantDrop") },
+      upperReturn: toggle("upperReturn"),
       terminals: toggle("terminals"),
       wingTurn: number("wingTurn"),
       wingWidth: number("wingWidth"),
       ...(!sealed && toggle("approach") ? { approach: {} } : {}),
     });
   },
+};
+
+export const commandBridgeSceneGallery: GalleryBuilder = {
+  ...current,
+  previousSettings: [
+    {
+      fields: current.fields.filter(
+        (field) => field.key !== "upperReturn" && !Object.hasOwn(deck, field.key),
+      ),
+      additions: { ...deck, rise: 0, upperReturn: false },
+    },
+  ],
 };

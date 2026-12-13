@@ -1,3 +1,5 @@
+import { checkedGalleryValues, rotateVector } from "@scenurgy/asset-sdk";
+import { hasFloorContact } from "@scenurgy/star-wars-pack/levels/invisible-hand/main-hangar-scene/contact";
 import { describe, expect, it } from "vitest";
 import { buildCommandBridgeScene } from "@scenurgy/star-wars-pack/levels/invisible-hand/command-bridge/scene";
 import { auditCommandBridge } from "@scenurgy/star-wars-pack/levels/invisible-hand/command-bridge/scene/audit";
@@ -60,5 +62,117 @@ describe("Invisible Hand forward command bridge", () => {
     });
     expect(alternate.mounts).toHaveLength(3);
     expect(alternate.layout.banks).toHaveLength(2);
+  });
+});
+
+describe("Two-level command watch", () => {
+  it("seats every mount on physical stock, not a fictitious flat floor, at all three LODs", async () => {
+    const rows = [];
+    for (const lod of [0, 1, 2] as const) {
+      const scene = await buildCommandBridgeScene(lod);
+      const deck = scene.occurrences.find((o) => o.id === "room")?.localContact;
+      if (!deck) throw Error("Missing bridge physical stock");
+      expect(scene.facts["Deck rise (m)"]).toBe(0.86);
+      expect(scene.aft?.socket.at).toEqual([0, 0, -9]);
+      const marks = scene.mounts.map((m) => m.host.pose.position);
+      rows.push(marks);
+      expect(marks.filter(([, y]) => y === 0)).toHaveLength(11);
+      expect(marks.filter(([, y]) => y === -0.86)).toHaveLength(10);
+      expect(marks.filter(([, y]) => y === 5.04)).toHaveLength(4);
+      for (const [x, y, z] of marks) {
+        expect(hasFloorContact(deck, [x, y, z])).toBe(true);
+        if (y < 0) {
+          expect(z).toBeGreaterThan(-1.4);
+          expect(hasFloorContact(deck, [x, 0, z])).toBe(false);
+        } else if (y === 0) expect(z).toBeLessThan(-1.4);
+      }
+      expect(scene.layout.command?.position[2]).toBeCloseTo(-3.4062);
+      for (const b of scene.layout.banks) {
+        const seat = scene.mounts.find((m) => m.host.id === b.id + ".seat")?.placement;
+        const terminal = scene.mounts.find((m) => m.host.id === b.id + ".terminal")?.placement;
+        if (!seat || !terminal) throw Error("Station missing");
+        const gaze = rotateVector([0, 0, 1], seat.rotation);
+        const screen = rotateVector([0, 0, 1], terminal.rotation);
+        expect(gaze[0] * screen[0] + gaze[2] * screen[2]).toBeCloseTo(-1);
+        expect(
+          gaze[0] * (terminal.position[0] - seat.position[0]) +
+            gaze[2] * (terminal.position[2] - seat.position[2]),
+        ).toBeGreaterThan(0);
+        expect(gaze[2] > 0).toBe(b.position[1] < 0);
+      }
+    }
+    expect(rows[0]).toEqual(rows[1]);
+    expect(rows[0]).toEqual(rows[2]);
+  });
+  it("projects the actual lamp colour, drops the bake at distance and preserves contacts", async () => {
+    const blue = await buildCommandBridgeScene(0, { console: { signal: 0x3366ff } });
+    const dark = await buildCommandBridgeScene(0, { console: { emission: 0 } });
+    const far = await buildCommandBridgeScene(2);
+    const carpet = blue.complete.find((m) => m.material.endsWith(".deck"))?.surfaceMap;
+    if (!carpet) throw Error("Missing station spill");
+    expect(carpet.rgba.some((v, i) => i % 4 === 2 && v > (carpet.rgba[i - 2] ?? 0) + 45)).toBe(
+      true,
+    );
+    expect(blue.complete.find((m) => m.material.endsWith(".inlay"))?.surfaceMap?.rgba).toBe(
+      carpet.rgba,
+    );
+    expect(blue.contact).toEqual(dark.contact);
+    const skin = (m: typeof blue) =>
+      m.complete.find(
+        (f) => f.part === "bank.port.1.bridge-console" && f.material.endsWith(".skin"),
+      );
+    expect(skin(blue)?.surfaceMap).toBeDefined();
+    expect(skin(dark)?.surfaceMap).toBeUndefined();
+    expect(skin(far)?.surfaceMap).toBeUndefined();
+  });
+  it("admits a changed grade and mixed controls, and rejects real returns/headroom conflicts", async () => {
+    const alternate = await buildCommandBridgeScene(1, {
+      shell: {
+        width: 25,
+        height: 6.2,
+        depth: 23,
+        landing: 10,
+        rise: 1.2,
+        rampWidth: 3.1,
+        rampRun: 3.4,
+      },
+      layout: { bankYaw: 0.22, overhead: false },
+      upperReturn: false,
+      approach: {},
+    });
+    expect(alternate.mounts).toHaveLength(21);
+    expect(alternate.aft?.socket.at).toEqual([0, 0, -11.5]);
+    expect(alternate.layout.banks.map((b) => b.position[1])).toEqual([0, 0, -1.2, -1.2]);
+    expect(alternate.layout.banks.every((b) => Math.cos(b.yaw) > 0)).toBe(true);
+    expect(alternate.joint).toBeDefined();
+    await expect(buildCommandBridgeScene(2, { shell: { landing: 3.5 } })).rejects.toThrow(
+      /command landing/,
+    );
+    await expect(buildCommandBridgeScene(2, { pendant: { drop: 3.25 } })).rejects.toThrow(
+      /headroom/,
+    );
+    await expect(
+      buildCommandBridgeScene(2, { console: { width: 1.2 }, terminal: { width: 1.8 } }),
+    ).rejects.toThrow(/returns/);
+  });
+  it("checks editable preset grids and imports old complete controls as a flush deck", async () => {
+    const card = commandBridgeSceneGallery;
+    for (const p of card.presets) expect(checkedGalleryValues(card, p.values)).toEqual(p.values);
+    const previous = card.previousSettings?.[0],
+      values = card.presets[0]?.values;
+    if (!previous || !values) throw Error("Missing gallery migration");
+    const saved = Object.fromEntries(previous.fields.map((f) => [f.key, values[f.key]]));
+    const old = checkedGalleryValues(previous, {
+      ...saved,
+      wingTurn: -32,
+      wingWidth: 1.24,
+      consoleBays: 3,
+      setback: 0.16,
+      pendantDrop: 2.24,
+    });
+    const migrated = checkedGalleryValues(card, { ...old, ...previous.additions });
+    const model = await card.build(migrated);
+    expect(model.facts?.["Deck rise (m)"]).toBe(0);
+    expect(model.facts?.["Verified fitting mounts"]).toBe(25);
   });
 });

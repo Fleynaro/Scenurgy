@@ -5,7 +5,7 @@ import { admitBridge, type BridgeEdits } from "./controls";
 import { local, key } from "./identity";
 
 /** The plan is a convex hull with parallel radiating stations. X is across
- * the ship, +Z points at the nose, +Y is height above the finished sole.
+ * the ship, +Z points at the nose, +Y is height above the aft threshold.
  * Flaring the middle belt around the aft centre keeps every pane planar and
  * preserves a single continuous mouth at the back. */
 export function planCommandBridge(edits: BridgeEdits = {}) {
@@ -17,6 +17,8 @@ export function planCommandBridge(edits: BridgeEdits = {}) {
     nose = c.nose * x;
   // The underside of a 36 cm deep roof cassette is also the physical bearing
   // of monitor hangers; never derive it from the frame of a particular LOD.
+  const rampTop = aft + c.landing;
+  const rampToe = rampTop + c.rampRun;
   const roofMountY = c.height - 0.36;
   const roofNose = fore - c.depth * c.taper;
   const roofShoulder = shoulder - (shoulder - aft) * c.taper;
@@ -66,6 +68,8 @@ export function planCommandBridge(edits: BridgeEdits = {}) {
     aft,
     shoulder,
     nose,
+    rampTop,
+    rampToe,
     roofMountY,
     roofNose,
     roofShoulder,
@@ -77,6 +81,25 @@ export function planCommandBridge(edits: BridgeEdits = {}) {
   };
 }
 export type BridgePlan = ReturnType<typeof planCommandBridge>;
+/** Horizontal half-width of the clipped pressure hull. It is affine on
+ * either side of the shoulder, so deck strips need only split there once. */
+export const bridgeDeckRadius = (p: BridgePlan, z: number) =>
+  p.x - (p.x - p.nose) * Math.max(0, (z - p.shoulder) / (p.fore - p.shoulder));
+
+/** Height of the actual bearing surface, not the small visible tread relief.
+ * @param p - Connected bridge plan.
+ * @param x - Metres across the beam. @param z - Longitudinal ship metres.
+ * @returns Y relative to the public aft passage. At the transverse step
+ * and on the ramp edges return the upper surface; these knife edges are
+ * deliberately excluded from equipment mounts. */
+export function bridgeDeckY(p: BridgePlan, x: number, z: number): number {
+  if (!(Number.isFinite(x) && z >= p.aft && z <= p.fore && Math.abs(x) <= bridgeDeckRadius(p, z)))
+    throw RangeError("Point misses the command bridge deck");
+  if (!p.c.rise || z <= p.rampTop) return 0;
+  if (z >= p.rampToe || Math.abs(x) > p.c.rampWidth / 2) return -p.c.rise;
+  return (-p.c.rise * (z - p.rampTop)) / p.c.rampRun;
+}
+
 /** @param p - Finished shell. @param z - Fore-aft station in metres.
  * @returns Full conservative equipment span after excluding the aft machinery,
  * mullion return and the inclined faces of the clipped nose. The setback in X
@@ -111,6 +134,16 @@ export function bridgeMount(
     (above && (z < p.aft + p.c.pierDepth + 0.2 || z > p.roofNose - 0.25))
   )
     throw RangeError("Mount misses usable bridge stock");
+  // Do not attest a horizontal fitting on a slope, a flank seam or the
+  // infinitesimal crest itself. Four centimetres cover the seam trim;
+  // the assembler still checks the full footprint of a wide fitting.
+  if (
+    !above &&
+    p.c.rise &&
+    (Math.abs(z - p.rampTop) < 0.04 ||
+      (z > p.rampTop && z < p.rampToe + 0.04 && Math.abs(x) <= p.c.rampWidth / 2 + 0.04))
+  )
+    throw RangeError("Mount needs a level bridge landing");
   return {
     id: local(id),
     part: local("bridge"),
@@ -121,7 +154,10 @@ export function bridgeMount(
       above ? "star-wars:bridgeFit.ceilingMount" : "star-wars:hand.deckMount",
       "",
     ),
-    pose: { position: [x, above ? p.roofMountY : 0, z], rotation: [above ? q : -q, 0, 0, q] },
+    pose: {
+      position: [x, above ? p.roofMountY : bridgeDeckY(p, x, z), z],
+      rotation: [above ? q : -q, 0, 0, q],
+    },
   };
 }
 

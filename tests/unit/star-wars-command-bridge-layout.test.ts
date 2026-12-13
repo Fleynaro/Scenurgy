@@ -76,3 +76,49 @@ it("fits an independently mitered console wing and rejects wrong mate normals", 
     alignBridgeWing(bank, right, { ...left, version: 2 }, "wing", bank.yaw + turn),
   ).toThrow(/Incompatible/);
 });
+
+describe("Raised bridge reservations", () => {
+  const tier = { top: -1.4, rise: 0.86, width: 3.8, run: 2.7 };
+  it("keeps the whole rotated envelope clear of the crest, ramp and both chair bypasses", () => {
+    const hull = { ...standard, tier };
+    for (const bankYaw of [0, 0.24, -0.31]) {
+      const p = planBridgeFittings(hull, bank, command, {
+        bankYaw,
+        rows: 3,
+        aisleWidth: 1.1,
+        setback: 0,
+      });
+      expect(p.banks).toHaveLength(6);
+      expect(p.command?.position[2]).toBeCloseTo(tier.top - 1.1 - command.depth / 2);
+      const dx =
+        (bank.width * Math.abs(Math.cos(bankYaw)) + bank.depth * Math.abs(Math.sin(bankYaw))) / 2;
+      const dz =
+        (bank.width * Math.abs(Math.sin(bankYaw)) + bank.depth * Math.abs(Math.cos(bankYaw))) / 2;
+      for (const {
+        position: [x, y, z],
+      } of p.banks) {
+        expect(Math.abs(z - tier.top)).toBeGreaterThan(dz);
+        if (z < tier.top) {
+          expect(y).toBe(0);
+          expect(Math.abs(x) - dx).toBeGreaterThan(command.width / 2 + 1.1);
+        } else {
+          expect(y).toBe(-tier.rise);
+          if (z - dz < tier.top + tier.run)
+            expect(Math.abs(x) - dx).toBeGreaterThan(tier.width / 2);
+        }
+      }
+    }
+  });
+  it("moves an unstaffed single row below a short landing, but refuses a stranded chair", () => {
+    const short = { ...standard, tier: { ...tier, top: -6 } };
+    const row = planBridgeFittings(short, bank, command, { rows: 1, commandStation: false });
+    expect(row.banks.map((s) => s.position[1])).toEqual([-0.86, -0.86]);
+    expect(() => planBridgeFittings(short, bank, command, { rows: 1 })).toThrow(/command landing/);
+    expect(() =>
+      planBridgeFittings({ ...standard, tier: { ...tier, width: NaN } }, bank, command),
+    ).toThrow(/tier/);
+    expect(() =>
+      planBridgeFittings({ ...standard, tier }, { width: 9, depth: 4 }, command),
+    ).toThrow(/room/);
+  });
+});

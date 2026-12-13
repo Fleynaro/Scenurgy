@@ -97,3 +97,20 @@ it("discovers the constructed access scene, empty gallery and independent pod fi
   ])
     expect(builders.has("star-wars/" + key)).toBe(true);
 });
+
+it("admits the independently registered ship overview, shaft, broadside hall and inert scenery", async () => {
+  const { builders, catalog } = await discover({
+    "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+  });
+  expect(catalog.warnings).toEqual([]);
+  for (const [id, category] of [
+    ["invisible-hand-ship-layout", "Levels"],
+    ["invisible-hand-express-turbolift", "Levels"],
+    ["invisible-hand-broadside-gun-deck", "Levels"],
+    ["invisible-hand-broadside-station", "Props"],
+    ["invisible-hand-broadside-festoon", "Props"],
+    ["invisible-hand-broadside-canisters", "Props"],
+  ] as const) {
+    expect(builders.get("star-wars/" + id)?.category).toBe(category);
+  }
+});

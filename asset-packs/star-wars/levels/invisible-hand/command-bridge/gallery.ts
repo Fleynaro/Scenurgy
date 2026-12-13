@@ -10,6 +10,16 @@ import {
 } from "./controls";
 import { buildBridgeShellPart } from "./assembly";
 
+// Historical 54-field settings describe a genuinely flat deck. Supply
+// additions only on file import; the new preset retains its reference rise.
+const flatAdditions = {
+  rise: 0,
+  landing: bridgeShellDefaults.landing,
+  rampRun: bridgeShellDefaults.rampRun,
+  rampWidth: bridgeShellDefaults.rampWidth,
+  rampTreads: bridgeShellDefaults.rampTreads,
+};
+
 type Choice = readonly [string, string, BridgeEdits];
 const samples: Record<BridgeShellPart, readonly Choice[]> = {
   shell: [
@@ -106,6 +116,16 @@ function card(kind: BridgeShellPart, title: string): GalleryBuilder {
     category: "Levels",
     tags: ["Star Wars", "Invisible Hand", "Command bridge", "Architecture"],
     fields,
+    ...(kind === "shell"
+      ? {
+          previousSettings: [
+            {
+              fields: fields.filter((f) => !Object.hasOwn(flatAdditions, f.key)),
+              additions: flatAdditions,
+            },
+          ],
+        }
+      : {}),
     presets,
     presetSheet: {
       url: sheets[kind],

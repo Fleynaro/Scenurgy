@@ -2,10 +2,14 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { shipLayoutSymbols } from "./levels/invisible-hand/ship-layout/identity";
+import { broadsideSymbols } from "./levels/invisible-hand/broadside-gun-deck/identity";
+import { expressTurboliftSymbols } from "./levels/invisible-hand/turbolift-shaft/identity";
+import { broadsidePropSymbols } from "./props/invisible-hand/broadside-deck/identity";
 import { escapeGallerySymbols } from "./levels/invisible-hand/escape-pod-gallery/identity";
 import { escapePodRouteSymbols } from "./levels/invisible-hand/escape-pod-gallery/scene/identity";
 import { escapePodSymbols } from "./props/invisible-hand/escape-pod-hatch/identity";
-import { bridgeShellSymbols } from "./levels/invisible-hand/command-bridge/identity";
+import { bridgeRampSymbols, bridgeShellSymbols } from "./levels/invisible-hand/command-bridge/identity";
 import { commandBridgeSceneSymbols } from "./levels/invisible-hand/command-bridge/scene/identity";
 import { bridgeFittingSymbols } from "./props/invisible-hand/command-bridge-fittings/identity";
 import { mainHangarSymbols } from "./levels/invisible-hand/main-hangar/identity";
@@ -387,7 +391,7 @@ export const starWarsManifest1_14 = {
 } as const;
 
 /** Escape gallery architecture and separately installed pressure hatches. */
-export const starWarsManifest = {
+export const starWarsManifest1_15 = {
   ...starWarsManifest1_14,
   version: "1.15.0",
   symbols: [
@@ -395,6 +399,20 @@ export const starWarsManifest = {
     ...escapeGallerySymbols,
     ...escapePodRouteSymbols,
     ...escapePodSymbols,
+  ],
+} as const;
+
+/** Express shaft and independently installed static broadside scenery. */
+export const starWarsManifest = {
+  ...starWarsManifest1_15,
+  version: "1.16.0",
+  symbols: [
+    ...starWarsManifest1_15.symbols,
+    ...broadsideSymbols,
+    ...broadsidePropSymbols,
+    ...expressTurboliftSymbols,
+    ...shipLayoutSymbols,
+    ...bridgeRampSymbols,
   ],
 } as const;
 
@@ -459,6 +477,11 @@ function operations1_14(pin: PackPin, pack: typeof Providers) {
   return [...operations1_13(pin, pack), ...pack.linkBridgeFittingProviders(pin)];
 }
 
+/** Keep independent escape pod fittings linked to the exact original edition. */
+function operations1_15(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_14(pin, pack), ...pack.linkEscapePodProviders(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -466,10 +489,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_14(pin, pack), ...pack.linkEscapePodProviders(pin)];
+      return [...operations1_15(pin, pack), ...pack.linkBroadsideProps(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_15,
+      link: async (pin) => operations1_15(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_14,
       link: async (pin) => operations1_14(pin, await import("./index")),

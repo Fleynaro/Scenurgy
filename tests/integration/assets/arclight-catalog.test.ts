@@ -42,6 +42,7 @@ import {
   starWarsManifest1_12,
   starWarsManifest1_13,
   starWarsManifest1_14,
+  starWarsManifest1_15,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -965,12 +966,31 @@ it("retains the exact bridge edition and adds the two escape pod operations", as
   expect(old.catalog.packPin("star-wars")?.digest).toBe(
     "2f5ddf0b144891c56bdc395f19c31ced2a7df55fbb963ab6dfb3d63e0460ff21",
   );
-  const current = await install(starWarsManifest);
+  const current = await install(starWarsManifest1_15);
   const inherited = new Set(starWarsManifest1_14.symbols.map((s) => s.id));
-  const added = starWarsManifest.symbols.filter(
+  const added = starWarsManifest1_15.symbols.filter(
     (s) => s.kind === "provider" && !inherited.has(s.id),
   );
   expect(added).toHaveLength(2);
+  for (const s of added) {
+    const out = "outputs" in s ? s.outputs[0] : undefined;
+    if (!out) throw Error("No advertised output for " + s.id);
+    expect(typeof current.registry.open(out, s.id, scope).build).toBe("function");
+    expect(() => old.registry.open(out, s.id, scope)).toThrow();
+  }
+});
+
+it("retains the exact escape pod edition and links the broadside prop operations", async () => {
+  const old = await install(starWarsManifest1_15);
+  expect(old.catalog.packPin("star-wars")?.digest).toBe(
+    "bd0049e988066a10625c7d645b5eb818df67e1f4811c8d9a7c0bb896e4cf5fb3",
+  );
+  const current = await install(starWarsManifest);
+  const inherited = new Set(starWarsManifest1_15.symbols.map((s) => s.id));
+  const added = starWarsManifest.symbols.filter(
+    (s) => s.kind === "provider" && !inherited.has(s.id),
+  );
+  expect(added).toHaveLength(3);
   for (const s of added) {
     const out = "outputs" in s ? s.outputs[0] : undefined;
     if (!out) throw Error("No advertised output for " + s.id);

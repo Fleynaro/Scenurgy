@@ -342,6 +342,7 @@ test("Invisible Hand Forward Bridge: native corridor, physical seal, and inspect
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(fact("Operator banks")).toHaveText("4");
   await expect(fact("Verified fitting mounts")).toHaveText("25");
+  await expect(fact("Deck rise (m)")).toHaveText("0.86");
   const open = await capture(page, info, "invisible-hand-command-bridge.png", "perspective");
   await page.getByRole("button", { name: "Parameters", exact: true }).click();
   const live = page.getByLabel("Live update");
@@ -389,3 +390,40 @@ test("Invisible Hand Escape Pod Access: independently opening hatches and a real
   await expect(fact("Fully open hatches")).toHaveText("1");
   expect(await capture(page, info, "invisible-hand-escape-pod-joined.png", "top")).not.toBe(before);
 });
+
+const nextShipModels = [
+  {
+    id: "invisible-hand-ship-layout",
+    label: "Invisible Hand · Ship Layout",
+    fact: "Verified Levels seams",
+    value: "23",
+  },
+  {
+    id: "invisible-hand-express-turbolift",
+    label: "Invisible Hand · Express Turbolift",
+    fact: "Levels entries",
+    value: "2",
+  },
+  {
+    id: "invisible-hand-broadside-gun-deck",
+    label: "Invisible Hand · Broadside Gun Deck",
+    fact: "Glazed bays",
+    value: "4",
+  },
+] as const;
+for (const { id, label, fact, value } of nextShipModels) {
+  test(`Invisible Hand Interior Additions: ${id} opens and renders in Models`, async ({
+    page,
+  }, info) => {
+    await page.addInitScript({
+      path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+    });
+    await page.goto("/models.html?model=star-wars%2F" + id);
+    await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
+    await resident(page);
+    await page.getByRole("button", { name: "Inspect", exact: true }).click();
+    const entry = page.locator(".model-details dl > div").filter({ hasText: fact }).locator("dd");
+    await expect(entry).toHaveText(value);
+    await capture(page, info, id + ".png", "perspective");
+  });
+}

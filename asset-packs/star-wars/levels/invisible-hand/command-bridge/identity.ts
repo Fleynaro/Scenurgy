@@ -50,7 +50,18 @@ const roles = [
   "channel",
   "handle",
 ] as const;
-export type Role = (typeof roles)[number];
+// This ordered list is deliberately separate: the original shell symbols
+// participate in pinned, immutable editions of the Star Wars catalogue.
+const gradeRoles = ["landing", "ramp", "tread", "riser"] as const;
+export type Role = (typeof roles)[number] | (typeof gradeRoles)[number];
+export const bridgeRampSymbols: readonly SymbolDefinition[] = gradeRoles.map(
+  (s): SymbolDefinition => ({
+    id: key("part." + s),
+    kind: "type",
+    label: "Command bridge " + s,
+    settings: [parseSymbol("star-wars:galaxy", "")],
+  }),
+);
 /** Surface identity is independent of hue. The hull has one transmissive
  * substance; a luminous grille does not itself transmit a ray. */
 export const stock = {
