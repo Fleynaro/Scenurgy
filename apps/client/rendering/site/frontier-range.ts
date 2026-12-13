@@ -405,6 +405,8 @@ export async function openFrontier(host: DisplayHost) {
     let stream: ReturnType<typeof flightWindow<Block>> | undefined;
     let physical: ReturnType<typeof frontierContacts> | undefined;
     let retained: FrontierSolids | undefined;
+    let nativeScene: Scene | undefined;
+    let opening: Promise<void> | undefined;
     let borrowed: ReturnType<NonNullable<SiteFrontierHost["borrowFrontier"]>> | undefined;
     let transportLimit = 0;
     let concurrency: 1 | 3 = 1;
@@ -418,8 +420,6 @@ export async function openFrontier(host: DisplayHost) {
     let request = 0,
       trips = 0,
       windows = 0;
-    const native = new Scene(host.scene.getEngine(), { virtual: true });
-    native.useRightHandedSystem = true;
     const prior = status.dataset.collisionReady;
     // Exclusive counts. Overlap belongs only to the displayed window;
     // worker retirements remain charged even after a rapid reversal.
@@ -505,14 +505,21 @@ export async function openFrontier(host: DisplayHost) {
     const begin = async () => {
       const span = telemetry.start("site.frontier.open", {}, parent);
       let ok = false;
+      let finishOpening: (() => void) | undefined;
       try {
-        // Closing a display revokes visibility immediately, not the memory
-        // or the worker slot still in use by a non-cancellable old receipt.
+        // A retired contact preparation may still own the native source
+        // even before the first signed page is requested. Waiting activations
+        // allocate neither another scene nor their own opening reservation.
         if (draining) {
           status.dataset.frontierStage = "draining";
           await draining;
-          if (!current()) return;
         }
+        if (!current()) return;
+        opening = new Promise<void>((resolve) => {
+          finishOpening = resolve;
+        });
+        const native = (nativeScene = new Scene(host.scene.getEngine(), { virtual: true }));
+        native.useRightHandedSystem = true;
         status.dataset.frontierStage = "survey";
         if (
           host.companions &&
@@ -714,8 +721,13 @@ export async function openFrontier(host: DisplayHost) {
             "The retained survey or its native contacts could not be verified.",
           );
       } finally {
-        if (!ok) releaseLoan();
-        telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
+        try {
+          if (!ok) releaseLoan();
+          telemetry.finish(span, !current() ? "cancelled" : ok ? "ok" : "error");
+        } finally {
+          finishOpening?.();
+          opening = undefined;
+        }
       }
     };
     // The bounded walker still has its original certified ground while
@@ -777,18 +789,30 @@ export async function openFrontier(host: DisplayHost) {
         releaseLoan();
         ++request;
         physical?.dispose();
-        const retired = stream?.close();
-        // Keep the paid survey shape alive through synchronous native rollback,
-        // just like the staged pages. Closing authority itself is immediate.
+        const retired = stream?.close() ?? opening;
+        // Keep the paid survey shape alive through synchronous native rollback
+        // and asynchronous source preparation. Closing authority is immediate;
+        // only the actual opener (not canceled waiters) owns the drain.
         const destroy = () => {
+          const source = retained,
+            scene = nativeScene;
+          retained = nativeScene = undefined;
           try {
-            retained?.dispose();
+            source?.dispose();
           } finally {
-            native.dispose();
+            scene?.dispose();
           }
         };
-        if (retired) draining = retired.finally(destroy);
-        else destroy();
+        if (retired) {
+          const barrier = retired.finally(destroy);
+          draining = barrier;
+          void barrier.then(
+            () => {
+              if (draining === barrier) draining = undefined;
+            },
+            () => {},
+          );
+        } else destroy();
         origin = undefined;
         footprint = extent(noOrigin);
         if (live()) {

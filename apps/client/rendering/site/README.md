@@ -156,6 +156,18 @@ real admitted outlets; named streams are optional. It does not convert a local p
 into an infinite zoning rule. An unsupported outlet (e.g. a bridge aimed down a river
 without a dry bearing) displays its refusal instead of publishing part of a neighbourhood.
 
+Leaving G also retires a native activation before the first regional Worker
+request. The next G in this display waits for the earlier survey/Havok opening
+or its existing optional-backend deadline; superseded waiters never allocate
+a native scene. Platform WASM initialization itself is not abortable. An
+instance that arrives after refusal is disposed without joining the newer view.
+The [single-Worker lifecycle regression](../../../../tests/integration/player/flight-window-lifecycle.test.ts)
+holds a real native startup, then checks two disjoint remote terrain windows,
+a late signed reply, eviction, and exact indexed view/physical seam readback
+on Continue. It exercises renderer demand, not real-time flight, GPU memory,
+or mobile performance. Run the test with `SCENURGY_FLIGHT_TRACE=1` to print
+measured page charges and separate Worker transfer totals for warm and cold reads.
+
 A signed handoff also moves the [finish frame](../finish-frame.ts). The soil, timber, water and stone projections each have their own oblique axes and frequencies. The CPU reduces their offsets to 2048-cell periods in double precision, plus separate water and sediment phases. Only the small offsets reach the shared materials. Using an absolute world position in a shader loses fine grain on distant blocks; sampling the rebased position alone makes ripples jump when the window moves. The [phase tests](../../../../tests/unit/finish-frame.test.ts) cover 256 signed handoffs and independent observers. The [WebGL comparison](../../../../tests/browser/atmosphere-review-scene.ts) moves the camera and swatch together, then compares the same physical rays, a deliberate change of logical location and an exact return. It exercises both axes, diagonal rebasing, non-integer pitch, lattice wrap and remote views. No stock geometry or journal edit is involved.
 
 Each finish contributes its own fixed shader define, in addition to the shared horizon define. The plugin name alone is not a cache key for a composition. Reusing a shader across incompatible uniform layouts made an otherwise valid field lose its foliage and lamp draws. The mixed-material test now keeps the views live together: four textured swatches and a plain finish must all differ, while the ordinary stone preview must match the same material at the unshifted origin. No origin, seed or owner creates a shader variant.
