@@ -14,7 +14,7 @@ import {
   stationCapacity,
   supportedNetwork,
 } from "./site/circuit";
-import { planTurns, turningNetwork } from "./site/turn";
+import { curveAt, planTurns, selectedTurns, turnLimit, turningNetwork } from "./site/turn";
 import { rooted, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
@@ -336,4 +336,50 @@ export const turningRooms: SiteProviderPack = {
       "Require a non-axial chamber approach in the supplied circulation graph. The planner chooses the free horizontal terminal, handedness and angle.",
   },
   recipes: [...current.recipes, turned],
+};
+
+/** One optional directed subgraph qualifies the main graph, not another
+ * independent layout. Unqualified requests keep the exact 1.7 path; the
+ * same installed recipe still serves the existing broad capability. */
+const selected: SiteProviderLink = {
+  ...turned,
+  version: "1.8.0",
+  graphSelection: { operation: curveAt, maxEdges: turnLimit },
+  build(frame, item, ...args) {
+    const selection = item.topology?.selection;
+    if (!selection) {
+      turned.build(frame, item, ...args);
+      return;
+    }
+    if (selection.operation !== curveAt) throw RangeError("Wrong edge authority");
+    const project = buildWing(
+      true,
+      true,
+      0,
+      circulationOperation,
+      selectedTurns(selection.edges),
+      true,
+    );
+    project(frame, item, ...args);
+  },
+  verify: (item, mesh) => verifyCirculation(item, mesh, turningNetwork, true, curveAt),
+};
+export const directedRooms: SiteProviderPack = {
+  ...turningRooms,
+  version: "1.8.0",
+  symbols: [
+    ...turningRooms.symbols,
+    {
+      id: curveAt,
+      kind: "operation",
+      label: "Require curves on named connections",
+      signature: { args: [{ kind: "entity" }, { kind: "graph" }], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...turningRooms.usage,
+    [curveAt]:
+      "Select one or two horizontal connections to single-socket rooms. Supply only their exact directed edges and endpoints from the same owner's rooms:circulation graph.",
+  },
+  recipes: [...current.recipes, selected],
 };

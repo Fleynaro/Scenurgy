@@ -22,8 +22,8 @@ export interface Arrangement {
   /** Single circular terminal, or a two-socket round room in a loop. */
   readonly drum: string;
   readonly through: boolean;
-  /** Optional signed transverse travel, metres, of the single-cut terminal. */
-  readonly deflection?: number;
+  /** Optional signed transverse travel in metres by one-cut terminal. */
+  readonly deflections?: ReadonlyMap<string, number>;
 }
 export type TrialProbe = (phase: "trial" | "exhausted") => void;
 export type CircuitFit = (
@@ -165,6 +165,7 @@ export function circulation(
 ) {
   const pattern = close(graph, seed, floors, probe);
   const { cells, edges, primary, root, drum, through } = pattern;
+  const round = (id: string) => id === drum || pattern.deflections?.has(id);
   const rooms = pattern.order.map((id): Room => {
     // Two adjacent wall cuts consume less than 90 degrees each if
     // (diameter / 2) / sqrt(2) > the 1.76 m maximum half-width + jamb.
@@ -173,7 +174,7 @@ export function circulation(
     const diameter = through && id === drum ? 5.1 + sample * 0.1 : 4.6 + sample * 0.6;
     return {
       id: nodeId(id),
-      shape: id === drum ? "round" : "box",
+      shape: round(id) ? "round" : "box",
       width: diameter,
       depth: diameter,
       height: height + 0.85 + fraction(seed, "roof/" + id) * 0.3,
@@ -184,7 +185,7 @@ export function circulation(
     if (!size) throw Error("Unknown module");
     // The round terminal is a planar chord cut. Its half-chord includes
     // the same 20 cm of jamb on each side as the shared seat function.
-    return id === drum ? Math.sqrt((size / 2) ** 2 - (width / 2 + 0.2) ** 2) : size / 2;
+    return round(id) ? Math.sqrt((size / 2) ** 2 - (width / 2 + 0.2) ** 2) : size / 2;
   };
   // Keep a straight, empty apron between the central service aisle and
   // the named lower junction. A branch can never cut a furnishing bay.
@@ -202,8 +203,9 @@ export function circulation(
     // of facing over a twisted, short round-to-square adapter can sink into
     // its backing before reaching the next bay. Neighbouring arms still
     // have independent profiles; only a single span must match itself.
+    const shift = pattern.deflections?.get(e.to);
     const profile =
-      e.to === drum || e.from === drum
+      round(e.to) || round(e.from)
         ? "round"
         : climb
           ? aperture
@@ -215,8 +217,8 @@ export function circulation(
       from: nodeId(e.from),
       to: nodeId(e.to),
       bearing,
-      ...(pattern.deflection !== undefined && e.to === drum
-        ? swingTo(gap - radius(e.from), radius(e.to), pattern.deflection)
+      ...(shift !== undefined
+        ? swingTo(gap - radius(e.from), radius(e.to), shift)
         : { run: gap - radius(e.from) - radius(e.to) }),
       ...(climb && { stairs: true, rise, finish: { overhead: 0 } }),
       profile,

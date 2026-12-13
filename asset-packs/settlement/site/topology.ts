@@ -14,7 +14,10 @@ const nodeCap = 16,
 // The writer stops before it appends an over-budget fragment. Do not
 // allocate the whole candidate packet and only then compare its length.
 const packet = { ...defaultInputLimits, maxBytes: 1536, maxArrayItems: edgeCap };
-type GraphOffer = Pick<SiteStockRecipe, "graphOperation" | "graphNodeLimit" | "graphEdgeLimit">;
+type GraphOffer = Pick<
+  SiteStockRecipe,
+  "graphOperation" | "graphNodeLimit" | "graphEdgeLimit" | "graphSelection"
+>;
 
 /** @param row - One immutable catalog recipe, not worker data.
  * @returns Whether its optional capacity is a complete bounded declaration. */
@@ -40,11 +43,16 @@ export function validGraphLimits(row: GraphOffer) {
  * @returns Whether these counts and this operation belong to the same offer.
  * Versions without explicit limits retain exactly their original 8 + 8. */
 export function acceptsGraph(row: GraphOffer | undefined, value?: Topology) {
+  const subset = value?.selection;
+  if (Object.is(subset, null) || (subset !== undefined && !array(subset.edges))) return false;
   return (
     row?.graphOperation === value?.operation &&
     (value === undefined ||
       (value.graph.nodes.length <= (row?.graphNodeLimit ?? 8) &&
-        value.graph.edges.length <= (row?.graphEdgeLimit ?? 8)))
+        value.graph.edges.length <= (row?.graphEdgeLimit ?? 8) &&
+        (value.selection === undefined ||
+          (row?.graphSelection?.operation === value.selection.operation &&
+            value.selection.edges.length <= row.graphSelection.maxEdges))))
   );
 }
 
@@ -54,11 +62,11 @@ export function acceptsGraph(row: GraphOffer | undefined, value?: Topology) {
  * provider, not this common boundary, decides which graphs are embeddable. */
 export function topologySize(value: Topology): number {
   try {
-    const { operation, graph } = value;
+    const { operation, graph, selection } = value;
     const kind: unknown = graph.kind;
     if (
       parseSymbol(operation, "").length > 192 ||
-      Object.keys(value).length !== 2 ||
+      Object.keys(value).length !== (selection === undefined ? 2 : 3) ||
       kind !== "graph" ||
       typeof graph.directed !== "boolean" ||
       Object.keys(graph).length !== 4 ||
@@ -87,6 +95,24 @@ export function topologySize(value: Topology): number {
       )
         return 0;
       before = edge.id;
+    }
+    if (selection !== undefined) {
+      if (
+        Object.keys(selection).length !== 2 ||
+        parseSymbol(selection.operation, "").length > 192 ||
+        selection.operation === operation ||
+        !array(selection.edges) ||
+        !selection.edges.length ||
+        selection.edges.length > graph.edges.length
+      )
+        return 0;
+      // Both lists are canonical. A monotonic merge also rejects repeats,
+      // unknown IDs and permutations without allocating a second index.
+      let cursor = 0;
+      for (const id of selection.edges) {
+        while (cursor < graph.edges.length && graph.edges[cursor]?.id !== id) cursor++;
+        if (cursor++ >= graph.edges.length) return 0;
+      }
     }
     // Symbol and local identifiers are ASCII, and the only other values
     // here are boolean and fixed wire keys, so code units equal bytes.

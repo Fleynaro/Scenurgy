@@ -30,6 +30,14 @@ A provider can require a hard `(entity, graph) → boolean` operation on one fre
 
 An installed recipe with a graph operation may supply a local `graphIssue` check for the [structured editor](../../../../apps/world-host/request-editor/README.md). Like the build and verification functions, this advisory code is not part of the data descriptor. Multiple eligible suppliers must all decline before the editor reports a structural refusal. Advice cannot replace the authenticated projection, receiver or measured readback.
 
+An optional second hard `(entity, graph) → boolean` operation can select
+a nonempty set of the first graph's links. The [same projection](topology.ts)
+rejoins by owner, directedness, edge ID and both endpoints, in either order.
+Isolated nodes, extra links and a second incompatible selection are not
+evidence. A [single registered recipe](../../site/topology.ts) must cover both
+operations and all count limits. Source replay repeats the join before
+accepting a delivered plan.
+
 ## Sparse pedestrian networks
 
 The [walknet capability](walk-network.ts) turns a connected-component requirement over

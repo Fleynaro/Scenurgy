@@ -138,6 +138,14 @@ An installed stock recipe can opt into one qualified `graphOperation` and must s
 
 An opted-in recipe receives a probe callback during [budgeted construction](../builders/site/stock.ts). A trial debits the same work account as an emitted face. Reporting local exhaustion produces `BudgetExceeded`, not a lack of suitable geometry. Offline reconstruction still uses the recipe's fixed private bound and verifies the result. [Coverage](../../../tests/integration/settlement/room-stations.test.ts) includes both failure paths, capacity declarations, too many bytes with otherwise legal labels, and the original 8 + 8 provider.
 
+A recipe may also register `graphSelection: {operation, maxEdges}`.
+The owner retains at most one optional selection. It contains a qualified
+operation and sorted edge IDs, not another mutable copy of the endpoints.
+The same row must admit both the base and selector. Both input graphs are
+charged to the aggregate allowance and the complete compact selection
+still fits the per-owner packet. See the [source join](../specialists/site/topology.ts)
+and [two named turns](../../levels/site/README.md#pinning-individual-turns).
+
 ### Nested placement
 
 [Supported volumes](interiors.ts) participate in the ordinary placement search. An

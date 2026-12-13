@@ -72,7 +72,14 @@ export interface SiteItem {
   readonly facing?: SiteTurn;
   /** Required internal connectivity in a supplier-owned namespace. The
    * graph is local to this owner; its nodes do not allocate new World roles. */
-  readonly topology?: { readonly operation: string; readonly graph: BoundedGraph };
+  readonly topology?: {
+    readonly operation: string;
+    readonly graph: BoundedGraph;
+    /** A second graph may qualify an exact subset of the owner's edges.
+     * Its endpoints and direction must agree with the complete graph;
+     * only their sorted local IDs need to cross the worker boundary. */
+    readonly selection?: { readonly operation: string; readonly edges: readonly string[] };
+  };
   readonly region?: readonly [number, number, number, number];
   /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */
   readonly allowedCells?: readonly number[];

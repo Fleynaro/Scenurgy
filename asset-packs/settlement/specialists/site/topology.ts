@@ -14,6 +14,10 @@ export function componentGraphs(ir: GenerationIR, catalog: Catalog, stock: SiteS
   const operations = new Set(
     stock.rows.flatMap((r) => (r.graphOperation ? [r.graphOperation] : [])),
   );
+  const selectors = new Set(
+    stock.rows.flatMap((r) => (r.graphSelection ? [r.graphSelection.operation] : [])),
+  );
+  const selections = new Map<string, Commitment>();
   const attached = new Map<string, Commitment>();
   if (!operations.size) return attached;
   const role = (term?: Term) => {
@@ -22,7 +26,11 @@ export function componentGraphs(ir: GenerationIR, catalog: Catalog, stock: SiteS
   };
   let bytes = 0;
   for (const { expression, strength } of ir.constraints) {
-    if (expression.kind !== "call" || !operations.has(expression.op)) continue;
+    if (
+      expression.kind !== "call" ||
+      !(operations.has(expression.op) || selectors.has(expression.op))
+    )
+      continue;
     const { op, args } = expression;
     const sig = catalog.resolve(op, "operation", ir.context, "/site/topology").signature;
     ensure(
@@ -39,15 +47,49 @@ export function componentGraphs(ir: GenerationIR, catalog: Catalog, stock: SiteS
     const graph = ir.shapes[shape.shape];
     ensure(graph?.kind === "graph");
     const value = { operation: op, graph };
+    const subset = selectors.has(op);
     ensure(
-      stock.rows.some((row) => acceptsGraph(row, value)),
+      stock.rows.some((row) =>
+        subset
+          ? row.graphSelection?.operation === op &&
+            graph.edges.length <= row.graphSelection.maxEdges
+          : acceptsGraph(row, value),
+      ),
       "BudgetExceeded",
     );
     const n = topologySize(value);
     ensure(n && (bytes += n) <= topologyBytes, "BudgetExceeded");
-    const prior = attached.get(target);
+    const table = subset ? selections : attached;
+    const prior = table.get(target);
     ensure(!prior || sameTopology(prior, value), "RejectedAssignment");
-    attached.set(target, value);
+    table.set(target, value);
+  }
+  // Predicates can precede their base graph in the command. Bind by owner
+  // and literal edge identity, never by relative order, reachability or
+  // a suggestive name. No second set of coordinates is admitted.
+  for (const [id, { operation, graph }] of selections) {
+    const owner = attached.get(id);
+    ensure(
+      owner && owner.graph.directed === graph.directed && graph.edges.length > 0,
+      "RejectedAssignment",
+    );
+    const links = new Map(owner.graph.edges.map((e) => [e.id, e]));
+    const nodes = new Set<string>();
+    for (const edge of graph.edges) {
+      const ref = links.get(edge.id);
+      ensure(ref && edge.from === ref.from && edge.to === ref.to, "RejectedAssignment");
+      nodes.add(edge.from);
+      nodes.add(edge.to);
+    }
+    // Gateway normalization already proved every endpoint in graph.nodes.
+    ensure(nodes.size === graph.nodes.length, "RejectedAssignment");
+    const qualified = { ...owner, selection: { operation, edges: graph.edges.map((e) => e.id) } };
+    ensure(
+      stock.rows.some((row) => acceptsGraph(row, qualified)),
+      "RejectedAssignment",
+    );
+    ensure(topologySize(qualified), "BudgetExceeded");
+    attached.set(id, qualified);
   }
   return attached;
 }

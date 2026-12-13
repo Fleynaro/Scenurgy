@@ -681,6 +681,31 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
+  // A selector has the same public shape as its base graph, but never
+  // grants an independent component graph of its own. Check the installed
+  // symbols before a worker can be asked to join two arbitrary predicates.
+  const graphOperations = new Set<string>();
+  for (const recipe of recipes) {
+    if (!recipe.graphSelection) continue;
+    for (const op of [recipe.graphOperation, recipe.graphSelection.operation]) {
+      if (!op) return fault("Missing component graph");
+      if (graphOperations.has(op)) continue;
+      const sig = metadata.resolve(op, "operation", context, "/site/selection").signature;
+      if (
+        operations.has(op) ||
+        sig?.args.length !== 2 ||
+        sig.args[0]?.kind !== "entity" ||
+        sig.args[1]?.kind !== "graph" ||
+        sig.result.kind !== "boolean" ||
+        sig.binder ||
+        sig.connective ||
+        sig.relation
+      )
+        fault("Invalid component graph operation");
+      graphOperations.add(op);
+      operations.add(op);
+    }
+  }
   // One operation may be implemented by several host recipes. It must
   // never shadow a goal, a use, or another supplier's measurement.
   for (const op of new Set(

@@ -4,7 +4,8 @@ import { curved, fans, reachable } from "./branches";
 import type { circuit } from "./circuit";
 import { edgeId, nodeId, rooted } from "./circulation";
 import { turned } from "./read-turn";
-import { swing } from "./turn";
+import { swing, turnLimit } from "./turn";
+import { conflict } from "../plan/spatial";
 import { datum, storey } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
 
@@ -55,7 +56,8 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
  * @param measured - Resolved floor centres and their actual outlines.
  * @param floors - One level or a single rise.
  * @param admit - This recipe’s structural contract, never a seeded solver.
- * @param sweep - Require exactly one laterally displaced free terminal.
+ * @param sweep - Require a laterally displaced free terminal.
+ * @param selected - Optional directed links whose terminal fans must move.
  * @returns A legal street junction measured from the transferred arrangement.
  * No seeded search, intended orientation, or chosen riser is known here.
  * Distinct lattice stations plus one-step cardinal connections rule out a
@@ -67,6 +69,7 @@ function closureRoot(
   floors: number,
   admit: typeof circuit,
   sweep: boolean,
+  selected?: readonly string[],
 ) {
   const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
@@ -75,7 +78,7 @@ function closureRoot(
   const placed = new Map<string, readonly [number, number]>();
   const occupied = new Set<number>();
   let root: (typeof graph.nodes)[number] | undefined;
-  let bend: string | undefined;
+  const bends = new Set<string>();
   for (const name of graph.nodes) {
     const fan = measured.get(nodeId(name));
     if (!fan) return;
@@ -102,29 +105,45 @@ function closureRoot(
       return;
     if (mobile) {
       const row = rows[j];
-      if (row === undefined || bend || allowed.neighbours.get(name)?.length !== 1) return;
+      if (row === undefined || allowed.neighbours.get(name)?.length !== 1) return;
       const u = Math.abs(front - z - row),
         v = Math.abs(i * 8 - x);
       if (Math.min(u, v) > tolerance || Math.max(u, v) < swing.min - tolerance) return;
-      bend = name;
+      bends.add(name);
     }
     if (i === 0 && j === 0) root = name;
     occupied.add(address);
     placed.set(name, [i, j]);
   }
-  if (!root || !allowed.roots.includes(root) || (sweep && !bend)) return;
-  for (const { from, to } of graph.edges) {
+  if (!root || !allowed.roots.includes(root) || (sweep && bends.size !== (selected?.length ?? 1)))
+    return;
+  if (selected) {
+    if (!bends.size || bends.size > turnLimit) return;
+    // Compare both entire transferred polygons, not just the centreline
+    // clearances. A clipped drum may intrude into its neighbour away from
+    // the walked path. Plinths run down to grade even on an upper deck.
+    const footprints = [...bends].map((id) => {
+      const fan = measured.get(nodeId(id));
+      if (!fan) throw Error("Missing measured chamber");
+      return { min: 0, max: fan.at[1], poly: fan.rim.map(([x, , z]) => [x, z] as const) };
+    });
+    const [first, second] = footprints;
+    if (first && second && conflict(first, second)) return;
+  }
+  for (const { from, to, id } of graph.edges) {
+    if (selected && selected.includes(id) !== bends.has(to)) return;
     const a = placed.get(from),
       b = placed.get(to);
     if (!a || !b || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return;
   }
-  return { root, allowed, bend };
+  return { root, allowed, bends };
 }
 
 /** @param item - Durable named obligations, not a solved placement.
  * @param mesh - Single owner's independently indexed detail.
  * @param closure - Installed predicate for named graphs, if this edition has one.
  * @param sweep - Admit the bent socket reader instead of a direct horizontal chord.
+ * @param selector - Only this edition may accept explicit edge labels.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
 export function verifyCirculation(
@@ -132,16 +151,28 @@ export function verifyCirculation(
   mesh: SiteGeometry,
   closure?: typeof circuit,
   sweep = false,
+  selector?: string,
 ) {
   const topology = item.topology;
-  if (topology?.operation !== circulationOperation) return false;
+  if (
+    topology?.operation !== circulationOperation ||
+    (topology.selection && (!sweep || topology.selection.operation !== selector))
+  )
+    return false;
   const tree = sweep ? undefined : rooted(topology.graph);
   if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
   if (!measured) return false;
   const closed =
     !tree && closure
-      ? closureRoot(topology.graph, measured, item.floors, closure, sweep)
+      ? closureRoot(
+          topology.graph,
+          measured,
+          item.floors,
+          closure,
+          sweep,
+          topology.selection?.edges,
+        )
       : undefined;
   const root = tree?.root ?? closed?.root;
   if (!root) return false;
@@ -193,8 +224,8 @@ export function verifyCirculation(
     if (!a || !b) return false;
     const x = b.at[0] - a.at[0],
       z = b.at[2] - a.at[2];
-    if (edge.from === closed?.bend) return false;
-    const bend = edge.to === closed?.bend;
+    if (closed?.bends.has(edge.from)) return false;
+    const bend = closed?.bends.has(edge.to);
     const cross = Math.min(Math.abs(x), Math.abs(z));
     const gap = Math.max(Math.abs(x), Math.abs(z));
     if (
@@ -230,7 +261,7 @@ export function verifyCirculation(
     }
   }
   return (
-    drums === 1 &&
+    drums === (topology.selection?.edges.length ?? 1) &&
     (item.floors === 2) === (top !== undefined) &&
     verifyWing(true, item, mesh, top ?? nodeId(root))
   );

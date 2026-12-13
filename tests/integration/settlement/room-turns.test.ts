@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import {
   author,
   canonicalJson,
@@ -8,7 +9,7 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import rooms, { turningRooms } from "@scenurgy/levels-pack/site-stock";
+import rooms, { turningRooms, directedRooms } from "@scenurgy/levels-pack/site-stock";
 import {
   buildSiteGeometry,
   siteRangeBehavior,
@@ -34,12 +35,24 @@ const install = (extension = turningRooms) => installPinnedSiteProviders(base, [
 // two loops sharing a span. Nothing supplies an angle, positions, names
 // of openings, a choice of terminal or the route through the junctions.
 const links = "ab ac ad be bf bg eh gh fi gi cj fk";
+function named(text: string) {
+  return {
+    kind: "graph" as const,
+    directed: true,
+    nodes: [...new Set(text.replaceAll(" ", ""))].sort(),
+    edges: text
+      .split(" ")
+      .sort()
+      .map((id) => ({ id, from: id.charAt(0), to: id.charAt(1) })),
+  };
+}
 async function generate(
   text = links,
   floors = 2,
   sweep = true,
   seed = 84671,
   extension = turningRooms,
+  selected?: ReturnType<typeof named>,
 ) {
   const kit = await install(extension);
   const root = {
@@ -52,15 +65,7 @@ async function generate(
     nextSequence: 1,
   };
   const journal = new WorldJournal(root);
-  const graph = {
-    kind: "graph",
-    directed: true,
-    nodes: [...new Set(text.replaceAll(" ", ""))].sort(),
-    edges: text
-      .split(" ")
-      .sort()
-      .map((id) => ({ id, from: id.charAt(0), to: id.charAt(1) })),
-  };
+  const graph = named(text);
   const sketch = siteDraft(root, {
     size: 31,
     cellSize: 3,
@@ -86,9 +91,12 @@ async function generate(
   });
   const command = {
     ...sketch,
-    shapes: { ...sketch.shapes, graph },
+    shapes: { ...sketch.shapes, graph, ...(selected && { selected }) },
     constraints: [
       ...sketch.constraints,
+      ...(selected
+        ? [author.require("focus", "rooms:curveAt", author.ref("courts"), author.shape("selected"))]
+        : []),
       author.require("span", "rooms:circulation", author.ref("courts"), author.shape("graph")),
       author.require("inside", "site:servedBy", author.ref("courts"), author.ref("books")),
     ],
@@ -156,11 +164,12 @@ function trace(mesh: SiteGeometry) {
     const angle = bearing(last.end, b) - bearing(a, rows[0]?.start ?? a);
     expect(Math.abs(Math.sin(angle))).toBeGreaterThan(0.18);
     expect(Math.abs(Math.cos(angle))).toBeGreaterThan(0.75);
-    bends.push({ id, path });
+    const entry = path[1];
+    if (!entry) throw Error("Missing approach");
+    const dist = Math.hypot(last.end[0] - entry[0], last.end[2] - entry[2]);
+    bends.push({ id, path, radius: dist / (2 * Math.abs(Math.sin(angle / 2))) });
   }
-  const [bend] = bends;
-  if (!bend || bends.length !== 1) throw Error("Missing unique curved span");
-  return { ...bend, nodes: nodes.size, straight: bays.size - 1, steps: climbs.size };
+  return { bends, nodes: nodes.size, straight: bays.size - bends.length, steps: climbs.size };
 }
 
 it("binds two raised loops, several forks and an oblique terminal to one furnished street entrance", async () => {
@@ -192,8 +201,10 @@ it("binds two raised loops, several forks and an oblique terminal to one furnish
     });
     expect(plan.placed.find((p) => p.id === "books")?.bay?.owner).toBe(host.id);
     expect(plan.tiles.some((p) => p.road)).toBe(true);
-    const route = trace(mesh);
-    expect(route).toMatchObject({ nodes: 11, straight: 10, steps: 31 });
+    const traced = trace(mesh);
+    expect(traced).toMatchObject({ nodes: 11, straight: 10, steps: 31 });
+    const [route] = traced.bends;
+    if (!route || traced.bends.length !== 1) throw Error("Missing unique curved span");
     paths.push(route);
     if (detail !== "near") continue;
     expect(
@@ -253,6 +264,32 @@ it("a hard turn cannot consume a closed ring or the only stair; removing it leav
   }
 }, 25000);
 
+/** Change positions alone, retaining the indexed slot receipt, neighbours
+ * and every other face. Opening a gap or lowering a soffit must fail even
+ * if the second route and the rest of this span remain completely legal. */
+function damage(original: SiteGeometry, span: string, fault: "seam" | "ceiling") {
+  const slot = "link." + span + ".bay.1." + (fault === "seam" ? "floor.deck" : "ceiling.wall");
+  let n = 0;
+  const batches = original.batches.map((batch) => {
+    const ranges = batch.parts.filter((range) => range.part === slot);
+    if (!ranges.length) return batch;
+    const positions = batch.positions.slice();
+    const touched = new Set<number>();
+    for (const range of ranges) {
+      for (let i = range.firstFace * 3; i < (range.firstFace + range.faceCount) * 3; i++) {
+        const k = 3 * Number(batch.indices[i]) + (fault === "seam" ? 0 : 1);
+        if (touched.has(k)) continue;
+        touched.add(k);
+        positions[k] = Number(positions[k]) + (fault === "seam" ? 0.035 : -1.32);
+        n++;
+      }
+    }
+    return { ...batch, positions };
+  });
+  expect(n).toBeGreaterThan(0);
+  return { ...original, batches };
+}
+
 it("measures the actual free chord and every shared edge independently of the installed planner", () => {
   const row = turningRooms.recipes.find((r) => r.type === "rooms:Curved");
   const verify = row?.verify;
@@ -305,23 +342,8 @@ it("measures the actual free chord and every shared edge independently of the in
     if (!arc) throw Error("A bend must have more than two rings on a short pitch");
     // Ordinary straight passages on this 8 m pitch need at most two bays.
     const span = arc.part.split(".")[1];
-    for (const fault of ["seam", "ceiling"]) {
-      const copy = structuredClone(original);
-      const slot =
-        "link." + String(span) + ".bay.1." + (fault === "seam" ? "floor.deck" : "ceiling.wall");
-      let n = 0;
-      for (const batch of copy.batches)
-        for (const range of batch.parts) {
-          if (range.part !== slot) continue;
-          for (let i = range.firstFace * 3; i < (range.firstFace + range.faceCount) * 3; i++) {
-            const k = 3 * Number(batch.indices[i]) + (fault === "seam" ? 0 : 1);
-            batch.positions[k] = Number(batch.positions[k]) + (fault === "seam" ? 0.035 : -1.32);
-            n++;
-          }
-        }
-      expect(n).toBeGreaterThan(0);
-      expect(verify(item, copy)).toBe(false);
-    }
+    for (const fault of ["seam", "ceiling"] as const)
+      expect(verify(item, damage(original, String(span), fault))).toBe(false);
   }
   const strict = siteStockRegistry([row]);
   const drawn = materializeMeasuredPlacedStock(item, pitch, 18727, strict, "far", 8 * 1024 * 1024);
@@ -400,3 +422,253 @@ it("requires actual slot policies before both publication and placement, not sto
     expect(touched).toBeGreaterThan(0);
   }
 }, 25000);
+
+const raised = "ab ac ad be bf eg fg eh cj fk";
+it("recovers two pinned turns with independent end frames, not two arbitrary leaves", async () => {
+  const target = named("fk cj");
+  target.edges.reverse();
+  const { journal, root, result, graph } = await generate(
+    raised,
+    2,
+    false,
+    9171,
+    directedRooms,
+    target,
+  );
+  expect(result, JSON.stringify(result).slice(0, 360)).toMatchObject({ kind: "Committed" });
+  const kit = await install(directedRooms);
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  await expect(restoreSite(cold, undefined, await install())).rejects.toThrow();
+  const paths = [];
+  for (const detail of ["near", "far"] as const) {
+    const { request, plan, readback } = await restoreSite(cold, undefined, kit, undefined, {
+      detail,
+      signal,
+      maxBytes: 8 * 1024 * 1024,
+    });
+    const host = plan.placed.find((i) => i.id === "courts");
+    if (!host?.topology) throw Error("Missing named circuit");
+    const selection = { operation: "rooms:curveAt", edges: ["cj", "fk"] };
+    expect(host).toMatchObject({
+      at: [13, 15],
+      turn: 1,
+      floors: 2,
+      topology: { operation: "rooms:circulation", graph, selection },
+    });
+    const mesh = buildSiteGeometry(plan, detail, 0, plan.size, undefined, kit.stock);
+    const proof = readback?.open(request, plan, root.catalog, detail, signal);
+    if (!proof) throw Error("No joined readback");
+    proof.accept(0, mesh);
+    expect(proof.finish(mesh)).toBeGreaterThan(0);
+    const route = trace(mesh);
+    expect(route).toMatchObject({ nodes: 10, straight: 7, steps: 31 });
+    expect(route.bends.map((b) => b.id).sort()).toEqual(selection.edges);
+    const [left, right] = route.bends;
+    if (!left || !right) throw Error("Lost turn");
+    expect(left.path[0]).not.toEqual(right.path[0]);
+    expect(Math.abs(left.radius - right.radius)).toBeGreaterThan(0.01);
+    paths.push(route);
+    const local = materializeMeasuredPlacedStock(
+      host,
+      plan.cellSize,
+      request.seed,
+      kit.stock,
+      detail,
+      8 * 1024 * 1024,
+    );
+    const verify = kit.stock.form(host.form)?.verify;
+    if (!local || local === "BudgetExceeded" || !verify) throw Error("Missing local proof");
+    expect(verify(host, local.geometry)).toBe(true);
+    for (const id of selection.edges)
+      for (const fault of ["seam", "ceiling"] as const)
+        expect(
+          verify(host, damage(local.geometry, "e_" + id, fault)),
+          detail + "/" + id + "/" + fault,
+        ).toBe(false);
+    const swap = {
+      ...host,
+      topology: { ...host.topology, selection: { ...selection, edges: ["eh", "fk"] } },
+    };
+    expect(verify(swap, local.geometry)).toBe(false);
+    expect(
+      verifySite(
+        request,
+        { ...plan, placed: plan.placed.map((p) => (p === host ? swap : p)) },
+        kit.stock,
+      ),
+    ).toBe(false);
+  }
+  expect(paths[0]).toEqual(paths[1]);
+}, 30000);
+
+it("rejects changed identities, reversed endpoints, spare nodes and excess targets atomically", async () => {
+  const swapped = named("cj");
+  swapped.edges = [{ id: "cj", from: "j", to: "c" }];
+  const renamed = named("fk");
+  renamed.edges = [{ id: "alt", from: "f", to: "k" }];
+  const loose = named("cj");
+  loose.nodes.push("k");
+  for (const target of [swapped, renamed, loose, named("cj fk eh"), named("be")]) {
+    const { journal, result } = await generate(raised, 2, false, 9171, directedRooms, target);
+    expect(result, JSON.stringify(target)).toMatchObject({ kind: "Unresolved" });
+    expect(journal.head().revision).toBe(0);
+  }
+  const row = directedRooms.recipes.find((r) => r.graphSelection);
+  if (!row?.graphSelection) throw Error("No selector");
+  const { operation } = row.graphSelection;
+  for (const graphSelection of [
+    { operation, maxEdges: 0 },
+    { operation, maxEdges: 23 },
+    { operation: "other:branch", maxEdges: 1 },
+    { operation: "rooms:circulation", maxEdges: 1 },
+  ])
+    expect(() => siteStockRegistry([{ ...row, graphSelection }])).toThrow("Unbound graph selector");
+  await expect(
+    install({
+      ...directedRooms,
+      recipes: directedRooms.recipes.map((r) =>
+        r === row ? { ...row, graphSelection: { operation: "rooms:use.Curved", maxEdges: 1 } } : r,
+      ),
+    }),
+  ).rejects.toThrow();
+}, 25000);
+
+it("refits conflicting neighbours and refuses two separately valid but interfering halves in either order", async () => {
+  const target = named("ac bd");
+  const row = directedRooms.recipes.find((r) => r.graphSelection);
+  const verify = row?.verify;
+  if (!row || !verify) throw Error("Missing selector");
+  // The two branches would independently swing toward each other. The
+  // joint planner must reverse one hand without altering either edge.
+  const ok = await generate("ab ac bd", 1, false, 175, directedRooms, target);
+  expect(ok.result.kind).toBe("Committed");
+  const kit = await install(directedRooms);
+  const { request, plan } = await restoreSite(ok.journal, undefined, kit);
+  const earlier = await install();
+  const host = plan.placed.find((p) => p.id === "courts");
+  if (!host?.topology) throw Error("Missing fitted room");
+  for (const edges of [[], ["bd", "ac"], ["ac", "ac"], ["ac", "invented"]]) {
+    const topology = { ...host.topology, selection: { operation: "rooms:curveAt", edges } };
+    expect(
+      stockExtents({ ...host, topology }, plan.cellSize, request.seed, undefined, kit.stock),
+    ).toBeUndefined();
+  }
+  for (const edges of [["ac"], ["bd"], ["ac", "bd"]]) {
+    const topology = { ...host.topology, selection: { operation: "rooms:curveAt", edges } };
+    expect(
+      stockExtents({ ...host, topology }, plan.cellSize, request.seed, undefined, kit.stock),
+    ).toBeDefined();
+    expect(
+      stockExtents({ ...host, topology }, plan.cellSize, request.seed, undefined, earlier.stock),
+    ).toBeUndefined();
+  }
+
+  for (const reverse of [false, true]) {
+    const centres = new Map<string, Vec3>();
+    // Model a supplier that forgets its joint agreement at ONE tier.
+    // Rebuild each half with the same public projection, choosing each
+    // preferred hand in isolation. No fake floor triangles or mocked
+    // verdicts: both complete surveyed single-bend variants passed above.
+    const denials = new Set<string>();
+    const broken: typeof row = {
+      ...row,
+      verify(item, mesh) {
+        const valid = verify(item, mesh);
+        if (!valid) denials.add(mesh.detail);
+        return valid;
+      },
+      build(frame, item, ...args) {
+        const topology = item.topology;
+        if (!topology || !topology.selection || frame.fine === reverse) {
+          row.build(frame, item, ...args);
+          return;
+        }
+        const mesh = frame.mesh,
+          write = mesh.face.bind(mesh);
+        try {
+          for (const edge of reverse ? ["bd", "ac"] : ["ac", "bd"]) {
+            mesh.face = (...face) => {
+              const slot = face[1];
+              const right = /^(?:outer\.)?(?:link\.e_bd|cell\.n_[bd])\./u.test(slot);
+              if (right !== (edge === "bd")) return;
+              if (/^cell\.n_[cd]\.floor\.deck$/u.test(slot) && face[4][0])
+                centres.set(edge, face[4][0]);
+              write(...face);
+            };
+            row.build(
+              frame,
+              {
+                ...item,
+                topology: { ...topology, selection: { ...topology.selection, edges: [edge] } },
+              },
+              ...args,
+            );
+          }
+        } finally {
+          mesh.face = write;
+        }
+      },
+    };
+    const dishonest = {
+      ...directedRooms,
+      recipes: directedRooms.recipes.map((r) => (r === row ? broken : r)),
+    };
+    const { result, journal } = await generate("ab ac bd", 1, false, 175, dishonest, target);
+    const a = centres.get("ac"),
+      b = centres.get("bd");
+    if (!a || !b) throw Error("Missing measured terminals");
+    expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeLessThan(4.6);
+    expect([...denials]).toEqual([reverse ? "far" : "near"]);
+    expect(result.kind).toBe("Unresolved");
+    expect(journal.head().revision).toBe(0);
+  }
+}, 30000);
+
+it("retains the exact archived survey and native slot streams without a subgraph", async () => {
+  const previous = await install();
+  // Captured before introducing graph selection, on the same pinned base.
+  expect(previous.metadata.lock).toEqual(
+    "99138dd051fd2fa1b1a476bcceac2f909a6c5b4a88c04713556f06a778bb7700",
+  );
+  const id = (v: string) => parseLocalId(v, "");
+  const g = named("ab ac bd be");
+  const graph = {
+    ...g,
+    nodes: g.nodes.map(id),
+    edges: g.edges.map((e) => ({ id: id(e.id), from: id(e.from), to: id(e.to) })),
+  };
+  for (const pack of [turningRooms, directedRooms]) {
+    const row = pack.recipes.find((r) => r.verifySlots),
+      verify = row?.verify;
+    if (!row || !verify) throw Error("Missing installed sweep");
+    const hash = createHash("sha256");
+    const item = {
+      id: "archive",
+      form: row.form,
+      topology: { operation: "rooms:circulation", graph },
+      ...parcelCells(row, 3),
+      support: "land" as const,
+      style: { period: 0.44, richness: 0.79, hue: 240 },
+      floors: 2,
+      entrance: true,
+    };
+    const stock = siteStockRegistry([
+      {
+        ...row,
+        verify(i, g) {
+          for (const b of g.batches) {
+            hash.update(
+              JSON.stringify([b.material, b.parts.map((r) => [r, siteRangeBehavior(b, r)])]),
+            );
+            for (const k of [b.positions, b.normals, b.colors, b.indices]) hash.update(k);
+          }
+          return verify(i, g);
+        },
+      },
+    ]);
+    expect(stockExtents(item, 3, 7095, undefined, stock)).toBeDefined();
+    expect(hash.digest("hex")).toBe(
+      "5478b27efc514f0818601978686432f8e1919068e0acb6a93f79b109b3fd06df",
+    );
+  }
+});

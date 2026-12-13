@@ -441,6 +441,12 @@ ceiling and change only optical or contact evidence. A required bend cannot
 silently consume a stair or cut an edge out of a closed ring. See the
 [opt-in edition](../../../asset-packs/levels/site/README.md#curved-terminal-approaches).
 
+The [named-edge cases](room-turns.test.ts) add a second hard component
+graph to select individual turns. The receiver rejects two overlapping
+terminal rooms even when each independently fits. Both tiers of an
+unqualified 1.7.0 route keep their exact attribute and buffer digest.
+See [pinning individual turns](../../../asset-packs/levels/site/README.md#pinning-individual-turns).
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20

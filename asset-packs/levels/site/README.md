@@ -191,6 +191,39 @@ checks an east-facing furnished route with eleven rooms, several forks,
 two loops and a flight on both cold tiers. A Havok resident walks the bend
 in both directions, not the whole network.
 
+### Pinning individual turns
+
+For **1.8.0**, install `directedRooms` instead of `turningRooms`. It
+retains the same graph and capability. To require bends at particular
+links, supply a second hard graph predicate on the same role:
+
+```ts
+author.require("span", "rooms:circulation", author.ref("courts"), author.shape("plan"));
+author.require("focus", "rooms:curveAt", author.ref("courts"), author.shape("chosen"));
+```
+
+The directed `chosen` graph repeats **one or two** exact edges of `plan`,
+including their IDs and orientation, and only their endpoint nodes. Both
+targets must be horizontal one-socket destinations. Adding this subgraph
+alone requires those curves, with no need to name a provider. Omitting it
+preserves the previous choice: ordinary circulation can stay straight and
+`rooms:use.Curved` still lets the engine pick one free terminal.
+
+The [fitter](turn.ts) excludes the selected links from stair options.
+Once the ordinary station search succeeds, it tries at most four local
+hand combinations on the same work meter. It never reruns that search for
+a bend. A pair of moved stations may need a different handedness even
+when each first choice fits in isolation. The [receiver](survey-network.ts)
+matches every bent link to the exact selected IDs, checks the actual
+projected landing polygons for overlap and measures both swept passages.
+This is not general diagonal routing through a loop.
+
+The [integration checks](../../../tests/integration/settlement/room-turns.test.ts)
+cover a furnished ten-room network with a rise and two different bend
+radii. They also splice two separately legal but mutually interfering
+solutions. Both emission orders refuse publication, including a mismatch
+on the far tier alone.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

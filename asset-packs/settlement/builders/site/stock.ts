@@ -138,6 +138,10 @@ export interface SiteStockRecipe {
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
   readonly graphOperation?: string;
+  /** Optional hard (entity, graph) predicate. Its graph must be a strict
+   * projection of named edges in this recipe's main graph, never an overlay
+   * that silently changes endpoints or authorizes additional geometry. */
+  readonly graphSelection?: { readonly operation: string; readonly maxEdges: number };
   /** Host-owned (host, dependent, address) -> Boolean hard predicate.
    * The operation, constructor and contact policy all enter the catalog
    * digest; the implementation remains local to the trusted supplier. */
@@ -252,6 +256,7 @@ export function siteStockRegistry(
         }),
       );
     }
+  const fullGraphs = new Set(recipes.map((r) => r.graphOperation));
   for (const recipe of recipes) {
     const key = recipe.provider + "/" + recipe.type;
     if (
@@ -262,6 +267,20 @@ export function siteStockRegistry(
         ))
     )
       throw RangeError("Unowned graph operation");
+    const selection = recipe.graphSelection;
+    if (
+      selection !== undefined &&
+      (!recipe.graphOperation ||
+        Object.keys(selection).length !== 2 ||
+        !parseSymbol(selection.operation, "").startsWith(
+          recipe.provider.slice(0, recipe.provider.indexOf(":") + 1),
+        ) ||
+        fullGraphs.has(selection.operation) ||
+        !Number.isSafeInteger(selection.maxEdges) ||
+        selection.maxEdges < 1 ||
+        selection.maxEdges > (recipe.graphEdgeLimit ?? 8))
+    )
+      throw RangeError("Unbound graph selector");
     if (
       (recipe.socketOperation === undefined) !== (recipe.locateSocket === undefined) ||
       (recipe.socketOperation !== undefined &&
@@ -288,7 +307,11 @@ export function siteStockRegistry(
       throw RangeError("Unbound stair panel");
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
-    const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
+    const row = Object.freeze({
+      ...recipe,
+      ...(selection && { graphSelection: Object.freeze({ ...selection }) }),
+      services: Object.freeze([...recipe.services]),
+    });
     forms.set(row.form, row);
     offers.set(key, row);
   }
