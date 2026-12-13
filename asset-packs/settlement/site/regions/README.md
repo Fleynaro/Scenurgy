@@ -75,8 +75,15 @@ terrain samples including page halos and use up to 532,036 encoded geometry
 bytes; none of the intervening map is generated. In private Havok scenes the
 standard capsule walks 24.75 m and 32.25 m each way (472 and 616 input ticks
 respectively, out and back without resets). The usual signed terrain still
-contains no road or bridge and the saved World is unchanged. No menu,
-ordinary `G`, catalog or writer calls the candidate-only recipient.
+contains no road or bridge and the saved World is unchanged. The ordinary
+player can now call the recipient only through an explicit
+[regional preview review](../../../../apps/client/player/README.md#preview-a-regional-crossing-without-saving-it).
+The [application requirement](../../../../apps/client/composition/site-preview.ts)
+pins the selected entrance and incident region pair to the active World;
+the [private renderer](../../../../apps/client/rendering/site/discovery-preview.ts)
+walks both directions on those same projected meshes before showing them.
+This modal never adds a worker, swaps a resident bank or enters a writer.
+Ordinary `G` retains its existing source and work limits.
 
 The following **proposed** admission and publication contract is still needed
 for an installed feature. The detached trial does not expand signed read

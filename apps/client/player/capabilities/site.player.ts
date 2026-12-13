@@ -545,6 +545,24 @@ const sitePresentation: {
         request,
         !opticalOnly,
       );
+      const actions = step.parentElement;
+      if (
+        this.id === "site" &&
+        actions &&
+        !opticalOnly &&
+        plan.rivers.length &&
+        !plan.placed.length &&
+        !plan.districts?.length
+      ) {
+        // Merely displaying a river adds a closed-by-default tool,
+        // not a new requirement, permit, planning job or worker loan.
+        void import("../site-discovery-preview")
+          .then(({ bindSiteDiscoveryPreview }) => {
+            if (!controls.signal.aborted)
+              bindSiteDiscoveryPreview(journal, actions, canvas, controls.signal);
+          })
+          .catch(() => {});
+      }
       const head = journal.head();
       Object.assign(status.dataset, {
         worldId: head.world,

@@ -56,7 +56,7 @@ the exact admitted request and hash as text. Changing the outlet or grade retire
 that review; closing the world cancels the read.
 
 The checkpoint view cannot start a new road survey, apply a crossing, or modify a save.
-No crossing panel appears on Standard, other editions, or a survey without a signed outlet.
+This signed-outlet panel does not appear on Standard, other editions, or a survey without a signed outlet.
 
 **Continue** can also show one already published crossing on that exact survey.
 It independently reopens the original receipt and every bound owner, then frames
@@ -101,6 +101,34 @@ upper span. The [protected crossing browser check](../../../tests/browser/graded
 uses the normal editor and actual saved World, not a preset witness.
 The [browser proof](../../../tests/browser/graded-road-authoring.spec.ts)
 uses the ordinary controls and production save slot without a preloaded World.
+
+## Preview a regional crossing without saving it
+
+On an eligible ordinary **Standard** survey with a river and no placed or
+signed district stock, open **Preview a regional crossing**. Enter both
+signed station coordinates of the exact dry entrance, select X or Z, and
+enter the shared boundary station (a multiple of 16). These choices limit
+the search to its two incident regions. An optional maximum grade can make
+the check stricter. The camera, an exploration bookmark and pressing **G**
+do not fill in or approve any of these values.
+
+**Review regional request** shows a pinned application requirement and its
+hash without making a candidate. Editing a field discards that review.
+**Open reviewed preview** plans against the real retained river and
+independently walks the exact projected road and deck in both directions
+with Havok before showing those same batches in the normal Site renderer.
+The capsule is a verification tool, not a new player position or actor.
+Close the modal or leave the World to cancel and discard everything from
+this preview. The original viewport stays mounted, and neither the World
+checkpoint nor its ordinary signed pages include the proposal.
+
+The [browser check](../../../tests/browser/site-regional-discovery-preview.spec.ts)
+extends the real Standard view after preview, verifies identical saved
+World hashes, and reopens a fresh preview against a cold retained World.
+The [preview recipient](../composition/site-preview.ts) never submits a
+World command; this is not new watershed siting or durable road authoring.
+
+![The native crossing preview at an inspected remote river in Chromium](regional-crossing-preview.jpg)
 
 ## Adding to an open survey
 

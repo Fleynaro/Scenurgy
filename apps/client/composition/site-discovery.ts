@@ -13,8 +13,8 @@ import {
 } from "@scenurgy/settlement-pack/regional-discovery";
 import { siteForLock } from "./site-installation";
 
-/** Explicit host planning call; the player, writer and worker expose no route
- * to it through viewing, bookmark changes or an edit to a command packet.
+/** Explicit host planning call. Only a separate reviewed preview may invoke it
+ * in the player; viewing, bookmark movement and command edits confer no access.
  * @param journal - Actual current World. @param policy - Host-selected narrow
  * policy, not a claim that this policy has been admitted to World history.
  * @param edge - Two candidate planning neighbours. @param demand - Exact entry
