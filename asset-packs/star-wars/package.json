@@ -76,6 +76,7 @@
     "./spacecraft/tie-pod": "./spacecraft/shared/tie/index.ts",
     "./spacecraft/tie-fighter": "./spacecraft/ships/tie-fighter/index.ts",
     "./spacecraft/tie-interceptor": "./spacecraft/ships/tie-interceptor/index.ts",
+    "./spacecraft/tie-bomber": "./spacecraft/ships/tie-bomber/index.ts",
     "./spacecraft/vulture-droid": "./spacecraft/ships/vulture-droid/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",

@@ -17,6 +17,7 @@ import { droidGallery } from "./props/droids";
 import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
 import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
+import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
 import { mttGallery } from "./vehicles/ground/mtt";
 import {
@@ -130,6 +131,7 @@ export default [
   ...retractable([eta2Gallery]),
   tieFighterGallery,
   tieInterceptorGallery,
+  tieBomberGallery,
   ...onDeck([vultureDroidGallery, mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,

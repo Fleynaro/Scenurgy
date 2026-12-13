@@ -1,8 +1,8 @@
 # TIE family: shared pressure pod and attachment frame
 
-[Spacecraft](../../README.md) · [TIE/ln Fighter](../../ships/tie-fighter/README.md) · [TIE/IN Interceptor](../../ships/tie-interceptor/README.md)
+[Spacecraft](../../README.md) · [TIE/ln Fighter](../../ships/tie-fighter/README.md) · [TIE/IN Interceptor](../../ships/tie-interceptor/README.md) · [TIE/sa Bomber](../../ships/tie-bomber/README.md)
 
-The two designs provide different collectors and contact surfaces to a
+The three designs provide different collectors and contact surfaces to a
 [common kit](construction.ts). The pressure hull, hatch, nine **forward**
 panes, padded pilot seat, two console banks, yoke and side stirrups are
 built once in [pod.ts](pod.ts) and [cabin.ts](cabin.ts). The pilot looks

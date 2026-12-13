@@ -1827,6 +1827,11 @@
       "sha256": "524537037cc41b42792293eb67c92f951ae8545a19733762ed5f2e167f71749c"
     },
     {
+      "key": "star-wars/tie-bomber",
+      "image": "asset-packs/star-wars/spacecraft/ships/tie-bomber/hd.jpg",
+      "sha256": "56d72505beefe1546cfe5a4233532969aa25eef2d470e0393b354831160ad8ea"
+    },
+    {
       "key": "star-wars/tie-fighter",
       "image": "asset-packs/star-wars/spacecraft/ships/tie-fighter/tie-ln.jpg",
       "sha256": "686923f1a7f4b4cc3afd757130e2f9d7dcad4e46c316350a3e9cc848f179f405"
