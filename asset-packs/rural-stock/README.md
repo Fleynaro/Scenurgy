@@ -2,7 +2,9 @@
 
 [Asset packs](../README.md) · [Local requirements](AGENTS.md) · [SDK](../../packages/asset-sdk/README.md) · [Workshop](workshop/README.md) · [Tests](../../tests/integration/assets/rural-stock.test.ts)
 
-Each card makes **one freestanding object**, not a farm, paddock, planting plan or scene. [Public registrations](index.ts) expose `ruralStock.current` with manifest `rural-stock@1.0.0`, typed part symbols and eight stand-alone operations. [Gallery discovery](gallery.ts) uses those same operations. It does not install a World policy, change any historical pin or trigger P20 generation.
+Each card makes **one freestanding object**, not a farm, paddock, planting plan or scene. [Public registrations](index.ts) expose `ruralStock.current` with manifest `rural-stock@1.0.0`, typed part symbols and eight stand-alone operations. [Gallery discovery](gallery.ts) uses those same operations without granting any World capability.
+
+[Standard Site registration](site-stock.ts) independently exposes six static fittings: hay bale, glasshouse, trellis, windpump, stock trough and draw-well head. These plans project period and richness onto individual native finish, material and fill controls, then must pass the same support and indexed mesh checks as other installed providers. A glasshouse remains a placed object, not a traversable interior contract; a visible well or trough does not grant a water supply. [Composer tests](../../tests/integration/assets/rural-site.test.ts) combine these providers with a separately selected house at two periods and retain both genuine distance tiers after cold readback.
 
 ## Inventory
 

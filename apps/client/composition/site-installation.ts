@@ -22,6 +22,13 @@ type Contribution = SiteProviderPack | readonly SiteProviderPack[];
 const modules = Object.values(
   import.meta.glob<Contribution>("../../../asset-packs/*/site-stock.ts", { import: "default" }),
 );
+// A replaced provider can remain a trusted reader without sharing an active
+// namespace with its successor or becoming available for fresh discovery.
+const retiredModules = Object.values(
+  import.meta.glob<Contribution>("../../../asset-packs/*/retained-site-stock.ts", {
+    import: "default",
+  }),
+);
 let stock: Promise<readonly SiteProviderPack[]> | undefined;
 const suppliers = () =>
   (stock ??= Promise.all(modules.map((load) => load())).then((items) => items.flat()));
@@ -51,7 +58,11 @@ export async function stockSite(): Promise<SiteInstallation> {
 // These deployments had no additional semantic programs.
 // Namespace selection is only a build recipe. It does not prove compatibility. The
 // complete reconstituted catalog must match its released digest byte for byte.
-const historical = [
+const historical: readonly {
+  readonly lock: string;
+  readonly namespaces: readonly string[];
+  readonly versions?: Readonly<Record<string, string>>;
+}[] = [
   {
     lock: "a12ef06018f1b3f9f7fd539d8e9e415c81e26f74a7aa95697fd079601001e5af",
     namespaces: ["built", "move"],
@@ -65,11 +76,13 @@ const historical = [
     // available to Composer drafts, the worker and Continue under its exact pin.
     lock: "5d986077686b698d6b689fa88a88e722c8b7d450a87945551e435c309b1f6262",
     namespaces: ["built", "move", "district", "hollow", "habitat", "regional", "traverse"],
+    versions: { habitat: "1.2.1" },
   },
   {
     // Standard before shared feeder trunks. No draft, transfer, or save
     // under this pin acquires the successor's new topology authority.
     lock: "1328ad37d89ee49cbe379f25eddf13b938a0e207eb711820ec1cc2ac2166c92b",
+    versions: { habitat: "1.2.1" },
     namespaces: [
       "built",
       "move",
@@ -86,6 +99,7 @@ const historical = [
     // Later stock may only participate in newly authored worlds; the exact
     // reader remains available even when the default provider set changes.
     lock: "bee2e6e256a74ba94c0470172c78f13ccb668a2ce49a8e9dc47328665660ceb7",
+    versions: { habitat: "1.2.1" },
     namespaces: [
       "built",
       "move",
@@ -105,16 +119,27 @@ let older: Promise<readonly SiteInstallation[]> | undefined;
  * unavailable; they never authorize substitution of a newer implementation. */
 export function retainedSites(): Promise<readonly SiteInstallation[]> {
   return (older ??= (async () => {
-    const [active, original, packs, { installSiteProviders }] = await Promise.all([
+    const [active, original, installed, retired, { installSiteProviders }] = await Promise.all([
       bundledSite(),
       stockSite(),
       suppliers(),
+      Promise.all(retiredModules.map((load) => load())),
       import("@scenurgy/settlement-pack/specialists/input"),
     ]);
+    const packs = [...new Set([...installed, ...retired.flat()])];
     const editions = new Map([[original.metadata.lock, original]]);
-    for (const { lock, namespaces } of historical) {
+    for (const { lock, namespaces, versions } of historical) {
       if (lock === active.metadata.lock) continue;
-      const selection = packs.filter((pack) => namespaces.includes(pack.namespace));
+      const selection: SiteProviderPack[] = [];
+      for (const namespace of namespaces) {
+        const version = versions?.[namespace];
+        const candidates = packs.filter(
+          (pack) =>
+            pack.namespace === namespace && (version === undefined || pack.version === version),
+        );
+        const supplier = candidates.length === 1 ? candidates[0] : undefined;
+        if (supplier) selection.push(supplier);
+      }
       if (selection.length !== namespaces.length) continue;
       const kit = await installSiteProviders(selection);
       if (kit.metadata.lock === lock) editions.set(lock, kit);

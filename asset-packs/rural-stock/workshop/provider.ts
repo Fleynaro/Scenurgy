@@ -224,5 +224,18 @@ export function register<D extends Schema>(builder: Builder<D>, p: Presentation<
       },
     };
   }
-  return { id, symbols, link, card };
+  /** @param edits - Trusted placement defaults on the builder's own control axes.
+   * @param level - Requested middle or far World representation.
+   * @returns Real indexed geometry and its unaltered SDK evidence. The Site adapter
+   * still verifies bearings, bounds and per-part attribution before publication. */
+  function buildNative(edits: GalleryValues, level: 1 | 2) {
+    const settings = parse(edits, true);
+    const yard = measure(settings);
+    return {
+      construction: yard.describe(kg),
+      geometry: yard.emit(level, new AbortController().signal),
+      palette: palette(settings, level),
+    };
+  }
+  return { id, symbols, link, card, buildNative };
 }

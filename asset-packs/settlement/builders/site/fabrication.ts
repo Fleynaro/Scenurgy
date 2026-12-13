@@ -50,7 +50,7 @@ export interface SiteAssetOffer {
   readonly floors?: number;
   readonly maxFloors?: number;
   /** Explicit local threshold or landing measured independently at both distances. */
-  readonly frontage?: SiteFrontage;
+  readonly frontage?: SiteFrontage | undefined;
   /** Ground-bound stock can reserve a clear approach without claiming a doorway. */
   readonly useApproach?: boolean;
   /** A load-bearing interface such as a rail bed or parking apron, charged
