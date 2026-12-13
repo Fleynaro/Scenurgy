@@ -28,7 +28,7 @@ const anchors = new Map([...markdown].map(([path, content]) => [path, markdownAn
 // Keep each pack's locally visible agent rules aligned with the canonical
 // material policy. Discover packages from tracked files, including new ones.
 const sharedAssetRules = "asset-packs/AGENTS.md";
-const renderGate = "#6-visual-realism-and-efficient-pbr";
+const renderGates = ["#6-visual-realism-and-efficient-pbr", "#7-reusable-context-scenes-and-material-quality"];
 const packRules = new Set();
 for (const path of tracked) {
   if (/^asset-packs\/[^/]+\/package\.json$/.test(path)) {
@@ -39,11 +39,13 @@ for (const path of tracked) {
 }
 for (const rules of packRules) {
   const content = markdown.get(rules);
-  const required = posix.relative(posix.dirname(rules), sharedAssetRules) + renderGate;
+  const base = posix.relative(posix.dirname(rules), sharedAssetRules);
   if (content === undefined) {
     failures.push(rules + ": missing local asset-pack instructions");
-  } else if (![...markdownTargets(content)].includes(required)) {
-    failures.push(rules + ": missing explicit link to " + required);
+  } else {
+    const links = new Set(markdownTargets(content));
+    for (const gate of renderGates)
+      if (!links.has(base + gate)) failures.push(rules + ": missing explicit link to " + base + gate);
   }
 }
 

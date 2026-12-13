@@ -8,3 +8,4 @@ Inherit [repository requirements](../../AGENTS.md), the [mandatory asset gates](
 - Exercise all three genuine LODs, held-out combinations and invalid assignments locally. Contacts and support/attachment ports must not move with tessellation. Report the exact views and device limitations checked; static previews are not live safety or simulation evidence.
 
 **Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).

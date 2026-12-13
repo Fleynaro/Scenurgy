@@ -8,3 +8,4 @@
 - Emit addressable parts/surface ranges, physical substrate and appearance, optical response, supports, contact proxies and three genuinely cheaper levels. Test real hit geometry including apertures. Inspect production renders at all levels from perspective and four sides. Do not infer device, destruction or placement readiness from the inspector.
 
 **Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
