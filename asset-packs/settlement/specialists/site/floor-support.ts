@@ -7,7 +7,7 @@ import {
   type PlacedFloorDemand,
   type PlacedFloorLease,
 } from "@scenurgy/generation";
-import type { WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { hasFrontage } from "../../builders/site/frontage";
 import { stockExtents, type StockObservation } from "../../builders/site/stock";
 import type { SiteBounds, SiteDetail, SitePoint } from "../../builders/site/stream";
@@ -43,6 +43,56 @@ const unresolved = (reason: UnprovedFloor["reason"]): UnprovedFloor => ({
 export type ProvedSiteFloor =
   | { readonly kind: "Witness"; readonly floor: FloorEvidence; readonly headroom: number }
   | UnprovedFloor;
+
+/**
+ * Discover the placed producer's already verified scalar bearing contract.
+ * The caller owns an authentic checked Site result. A loose nearby object or
+ * a matching part label alone cannot nominate the supporting floor.
+ * @param checked - Original Site plan and positively verified directed edges.
+ * @param installation - Exact registry defining the underlying service contacts.
+ * @param binding - Retained immutable producer binding in the captured frame.
+ * @param recipient - Independently authorized fresh or retained receiving role.
+ * @param scope - Authorized surrounding volume, not a derived extra World scope.
+ * @returns One verified native selector; competing floor meanings stay unresolved.
+ */
+export function siteFloorForReceiver(
+  checked: Pick<CheckedSite, "plan" | "edges">,
+  installation: SiteInstallation,
+  binding: AssetBinding,
+  recipient: DurableId,
+  scope: SiteFloorDemand["scope"],
+): SiteFloorDemand | undefined {
+  if (binding.frame !== scope.frame || binding.owner === recipient) return;
+  const host = checked.plan.placed.find((p) => owner(p.id) === binding.owner);
+  if (!host || host.bay || host.joint) return;
+  const dependentIds = new Set(
+    checked.edges.flatMap((edge) =>
+      edge.from === binding.owner && edge.relation === supportRelation ? [edge.to] : [],
+    ),
+  );
+  let exact:
+    | { readonly surface: string; readonly policy: string; readonly served: DurableId }
+    | undefined;
+  for (const member of checked.plan.placed) {
+    const id = owner(member.id);
+    if (!dependentIds.has(id) || member.bay?.owner !== host.id || member.socket) continue;
+    const bay = member.bay;
+    const contact = installation.stock.policy.contacts.find(
+      (entry) => entry.parent === bay.parent && entry.dependency === bay.dependency,
+    )?.interior;
+    if (!contact || contact.scope) continue;
+    const policy = canonicalJson(contact);
+    if (exact && exact.policy !== policy) return;
+    if (!exact || id < exact.served) exact = { surface: contact.surface, policy, served: id };
+  }
+  if (!exact) return;
+  return {
+    recipient,
+    source: placedFloorSource(binding, exact.surface),
+    served: exact.served,
+    scope,
+  };
+}
 
 /** @param points - Exact local winding submitted to the existing native mesh sink.
  * @returns Bounds of one complete upward quad, not the bounds of a fan, hole, roof

@@ -24,10 +24,12 @@ export { measureStaticPlacement } from "./spatial/static-placement";
 export { floorSupportFingerprint, readStaticFloorSupport } from "./spatial/floor-support-read";
 export {
   placedFloorSource,
+  readPlacedFloorUse,
   sealPlacedFloor,
   sealPlacedFloorUse,
   verifyPlacedFloorBinding,
   verifyPlacedFloorUseBinding,
+  verifyJoinedPlacedFloorBinding,
 } from "./spatial/placed-floor-support";
 export type {
   PlacedFloorDemand,

@@ -72,6 +72,42 @@ an authorized substrate claim and atomic, versioned replacement of the
 original draw and contacts in the player, Worker and recovery paths. The
 ordinary signed district refusal remains in force.
 
+## A joined native workroom recipient
+
+The [optional checked-in floor-recipient edition](floor-recipient.edition.ts)
+opens the same ordinary World.Generate coordinator. It does not change the
+default or historical Workroom locks, and is not a menu, Save/Continue viewer
+or editor mode. Use the exact opt-in lock in a host that registers
+[joined-floor.deployment.ts](../joined-floor.deployment.ts). First author an
+ordinary Workroom so that its installed native producer and first service
+relationship have actually been verified.
+
+The later ordinary JSON ticket names one explicit existing Room owner, one
+fresh recipient type (such as the independent Interior seating capability),
+and its exact expected revision. Supply three hard facts: the existing directed
+service relation, the complete receiver body inside an authored XYZ volume, and
+one to three independently clear use volumes in the same floor frame. The
+[request codec](floor-recipient-contract.ts) accepts arbitrary role/shape names,
+and the registered receiver owns the additional typed clearance predicate. The
+lower Y coordinate of each volume must equal the independently observed floor
+datum in this edition; it is not snapped to a substitute plane. All volumes
+must lie inside the authorised outer scope. The fresh posed body must fit the
+small body box without using the associated clear standing area.
+
+The [ordinary F11 verification and cold reader](floor-recipient.ts) authorize
+one exact directed relation and one real SDK body, both in the same World batch.
+Other effects or another previously attached receiver are not supported by this
+first deployment. Recipe construction includes the original bounded command in
+the receiver namespace. On recovery, re-admit it under the original receipt,
+reopen the native room before the birth, remeasure both clearances and actual
+SDK contact, and verify the complete new event batch. An unrelated or reversed
+relation cannot be dropped to recover a partial success. The old owner and
+its other relationships are preserved; a read-only before projection cannot
+issue a live lease or winner. The
+[public-path integration](../../../../tests/integration/generation/site-joined-floor-recipient.test.ts)
+covers both native room suppliers, a too-narrow body and a forged persisted edge.
+Run the test directly with Vitest; it needs neither a browser nor a renderer.
+
 ## Pin a retained supplier version
 
 [The Site resolver](../site-installation.ts) selects exact namespace and
@@ -157,7 +193,7 @@ reopens the result from a cold journal and verifies native Havok rays
 on both sides of the boundary. The 52 m and 58.5 m strips sit at
 6,772 km and 7,723 km from the origin; each reads only two original
 pages (40,552 bytes) and samples 512 scoped terrain stations.
-This is a *non-publishing* construction
+This is a _non-publishing_ construction
 preflight. Lots remain reserved, not built. Neither the new strip's
 ends nor a privately chosen lot frontage become authenticated access
 ports. Real settlement publication needs an atomic checked terrain/road
@@ -292,7 +328,6 @@ earthworks, a cross-tile network, or multiple populated distant regions
 in the same World. The current complete occupancy bound, single untouched
 carrier preflight, absence of a spatially scoped read index and no default
 Player authoring remain hard constraints.
-
 
 ## Atomically release one already held raised pair
 
@@ -604,7 +639,6 @@ Joining **separate** neighboring owned roads would need exact terminal
 ends, claims scoped to separate nonintersecting bearing regions and an
 authorized common joint under F11. The current untouched-carrier census
 does not establish that broader frontier occupancy proof.
-
 
 ## Separate approved owners on the same terminal
 

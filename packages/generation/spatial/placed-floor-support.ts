@@ -22,6 +22,7 @@ import {
   WorldJournal,
   type AssetBinding,
   type CheckedProposal,
+  type RelationRecord,
   type WorldEvent,
 } from "@scenurgy/world";
 import type { GenerationSnapshot, GenerationUnresolved } from "../execution/coordinator";
@@ -228,6 +229,67 @@ export function sealPlacedFloorUse(
 ): { readonly kind: "Witness"; readonly value: PlacedFloorUseLease } | GenerationUnresolved {
   if (!(journal instanceof WorldJournal)) return refuse("IncompleteContext");
   if (!currentWorld(journal, snapshot)) return refuse("Stale");
+  const checked = checkedUse(journal, snapshot, installation, demand, height, use);
+  if (checked.kind !== "Witness") return checked;
+  const { scope, exact } = checked;
+  const support = issueFloor(journal, snapshot, installation, { ...demand, scope }, height, exact);
+  if (!support) return refuse("IncompleteContext");
+  const owned = issued.get(support);
+  if (!owned) return refuse("IncompleteContext");
+  return { kind: "Witness", value: Object.freeze({ scope: owned.scope, support }) };
+}
+
+/**
+ * Recreate the same portable preparation input from independently verified
+ * geometry before an admitted publication. The immutable historical view
+ * cannot issue a live lease or write. The supplied journal can authenticate
+ * the donor's original admitted binding even after the new actor is present.
+ * @param journal - Actual retained receipt index for the whole World.
+ * @param snapshot - Authenticated before-publication view; no synthesized history.
+ * @param installation - Same exact installed catalog/setting.
+ * @param demand - Rejoined original physical source and recipient.
+ * @param height - Independently remeasured old floor datum.
+ * @param use - Actual rechecked body/aisles and authorized output.
+ * @returns Ordinary deterministic dependency values, not a writer capability. */
+export async function readPlacedFloorUse(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  installation: FloorInstallation,
+  demand: PlacedFloorDemand,
+  height: number,
+  use: PlacedFloorUse,
+) {
+  const checked = checkedUse(journal, snapshot, installation, demand, height, use);
+  if (checked.kind !== "Witness") return checked;
+  const { scope, exact, evidence } = checked;
+  return {
+    kind: "Witness" as const,
+    scope,
+    evidence,
+    read: supportRead(evidence),
+    fingerprint: await supportFingerprint(
+      snapshot.head,
+      demand.recipient,
+      use.reader,
+      scope,
+      evidence,
+      exact,
+    ),
+  };
+}
+
+/** @param journal - Owning receipt index. @param snapshot - Checked native view.
+ * @param installation - Exact catalog. @param demand - Original scope and participants.
+ * @param height - Actual physical datum. @param use - Positive clearance projection.
+ * @returns Shared live/cold normalized use input, never a live lease. */
+function checkedUse(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  installation: FloorInstallation,
+  demand: PlacedFloorDemand,
+  height: number,
+  use: PlacedFloorUse,
+) {
   const { metadata, context } = installation;
   const { provider, outputType } = use.reader;
   const pin = metadata.packPin(provider.split(":")[0] ?? "");
@@ -284,6 +346,7 @@ export function sealPlacedFloorUse(
   if (
     !birth ||
     !admitted ||
+    birth.revision > snapshot.head.revision ||
     !birth.events.some(
       (e) =>
         e.kind === "Asset.Bind" &&
@@ -314,11 +377,32 @@ export function sealPlacedFloorUse(
       },
     }),
   );
-  const support = issueFloor(journal, snapshot, installation, { ...demand, scope }, height, exact);
-  if (!support) return refuse("IncompleteContext");
-  const owned = issued.get(support);
-  if (!owned) return refuse("IncompleteContext");
-  return { kind: "Witness", value: Object.freeze({ scope: owned.scope, support }) };
+  const source = snapshot.view.asset(demand.source.owner);
+  if (
+    !source ||
+    demand.recipient === demand.source.owner ||
+    snapshot.view.entity(source.owner)?.status !== "live" ||
+    snapshot.head.catalog !== metadata.lock ||
+    birth.world !== snapshot.head.world ||
+    source.recipe.catalog !== snapshot.head.catalog ||
+    metadata.packPin(source.recipe.provider.split(":")[0] ?? "")?.digest !==
+      source.recipe.packageDigest ||
+    source.frame !== scope.frame ||
+    !demand.source.surface ||
+    demand.source.surface.length > 128 ||
+    canonicalJson(placedFloorSource(source, demand.source.surface)) !== canonicalJson(demand.source)
+  )
+    return refuse("IncompleteContext");
+  const evidence: PlacedFloorEvidence = freezeData({
+    source: placedFloorSource(source, demand.source.surface),
+    floor: {
+      frame: scope.frame,
+      height,
+      min: [body.min[0], body.min[1]],
+      max: [body.max[0], body.max[1]],
+    },
+  });
+  return { kind: "Witness" as const, scope: freezeData(scope), exact, evidence };
 }
 
 /** @param journal - Current physical owner. @param snapshot - Independently checked view.
@@ -368,12 +452,7 @@ function issueFloor(
       max: [scope.max[0], scope.max[2]],
     },
   });
-  const read: ProviderRead = freezeData({
-    key: placedFloorSupportQuery.key,
-    contract: placedFloorSupportQuery.contract,
-    coverage: "complete",
-    value: evidence,
-  });
+  const read = supportRead(evidence);
   const lease: PlacedFloorLease = Object.freeze({
     evidence,
     current,
@@ -409,25 +488,51 @@ function issueFloor(
       // Reopen the same binding after cold recovery, never an old live lease.
       // Scheduling fence coordinates are checked above but not recipe content;
       // a valid cold rebuild may be scheduled under a different writer epoch.
-      const fingerprint = await canonicalHash([
-        placedFloorSupportQuery.contract,
-        catalog,
-        head.world,
-        seed,
-        feature,
-        reader.provider,
-        reader.outputType,
-        scope,
-        evidence,
-        // Leave the previous bearing-only recipe fingerprint byte-exact.
-        ...(use ? ["layout:boundedPlacedFloorUse/v1", use] : []),
-      ]);
+      const fingerprint = await supportFingerprint(head, feature, reader, scope, evidence, use);
       if (!current()) return { kind: "Unknown", reason: "Stale" } as const;
       return { kind: "Witness", read, fingerprint } as const;
     },
   });
   issued.set(lease, { view, scope, boundedUse: use !== undefined });
   return lease;
+}
+
+/** @param evidence - Checked Native floor. @returns The original parameterless SDK read. */
+function supportRead(evidence: PlacedFloorEvidence): ProviderRead {
+  return freezeData({
+    key: placedFloorSupportQuery.key,
+    contract: placedFloorSupportQuery.contract,
+    coverage: "complete",
+    value: evidence,
+  });
+}
+
+/** @param head - Catalog and World whose native geometry was observed.
+ * @param feature - Exact receiver address. @param reader - Manifest-resolved operation.
+ * @param scope - Actual finite body. @param evidence - Proven same-owner floor record.
+ * @param use - Optional separately verified standing volumes/custody.
+ * @returns The same recipe fingerprint on independently checked live/cold paths. */
+function supportFingerprint(
+  head: GenerationSnapshot["head"],
+  feature: string,
+  reader: PlacedFloorUse["reader"],
+  scope: FramedEvidenceScope,
+  evidence: PlacedFloorEvidence,
+  use?: AdmittedUse,
+) {
+  return canonicalHash([
+    placedFloorSupportQuery.contract,
+    head.catalog,
+    head.world,
+    head.seed,
+    feature,
+    reader.provider,
+    reader.outputType,
+    scope,
+    evidence,
+    // Old bearing-only recipe fingerprints remain byte-exact.
+    ...(use ? ["layout:boundedPlacedFloorUse/v1", use] : []),
+  ]);
 }
 
 /** Existing mutation authority has already selected a receiver and issued its grant.
@@ -477,6 +582,20 @@ export async function verifyPlacedFloorBinding(
   grant: PlacedFloorPublication,
   control: ProviderControl,
 ): Promise<true | GenerationUnresolved> {
+  return verifyFloorBinding(candidate, lease, grant, control);
+}
+
+/** @param candidate - Original writer projection. @param lease - Exact support observation.
+ * @param grant - Authorized receiver framework. @param control - Attempt lifetime.
+ * @param acceptedEdge - At most one already verified exact joined relation.
+ * @returns Independent native body placement evidence or a classified refusal. */
+async function verifyFloorBinding(
+  candidate: CheckedProposal,
+  lease: PlacedFloorLease,
+  grant: PlacedFloorPublication,
+  control: ProviderControl,
+  acceptedEdge?: RelationRecord,
+): Promise<true | GenerationUnresolved> {
   control.signal.throwIfAborted();
   const owned = issued.get(lease);
   if (!owned || owned.view !== candidate.before) return refuse("IncompleteContext");
@@ -493,7 +612,17 @@ export async function verifyPlacedFloorBinding(
     before.asset(id) ||
     before.entity(source.owner) !== after.entity(source.owner) ||
     before.asset(source.owner) !== after.asset(source.owner) ||
-    proposal.events.some((event) => editsDonor(event, source.owner))
+    proposal.events.some(
+      (event) =>
+        editsDonor(event, source.owner) &&
+        !(
+          acceptedEdge &&
+          event.kind === "Relation.Add" &&
+          event.edge.from === acceptedEdge.from &&
+          event.edge.to === acceptedEdge.to &&
+          event.edge.relation === acceptedEdge.relation
+        ),
+    )
   )
     return refuse("RejectedAssignment");
   const received = after.asset(id);
@@ -587,4 +716,43 @@ export function verifyPlacedFloorUseBinding(
   )
     return Promise.resolve(refuse("RejectedAssignment"));
   return verifyPlacedFloorBinding(candidate, lease.support, grant, control);
+}
+
+/** @param candidate - Exact checked World projection. @param lease - Authentic placed-floor use.
+ * @param grant - Already authorized receiver operation. @param relation - The already
+ * authorized registered directed use, from the immutable donor to this fresh receiver.
+ * @param control - Attempt lifetime. @returns Native body/contact and exact directional
+ * edge proof. No other event or endpoint is authorized by this verifier. */
+export function verifyJoinedPlacedFloorBinding(
+  candidate: CheckedProposal,
+  lease: PlacedFloorUseLease,
+  grant: PlacedFloorPublication,
+  relation: RelationRecord,
+  control: ProviderControl,
+): Promise<true | GenerationUnresolved> {
+  control.signal.throwIfAborted();
+  const owned = issued.get(lease.support);
+  if (!owned?.boundedUse || owned.scope !== lease.scope || owned.view !== candidate.before)
+    return Promise.resolve(refuse("IncompleteContext"));
+  if (!lease.support.current()) return Promise.resolve(refuse("Stale"));
+  if (
+    candidate.proposal.events.length !== 3 ||
+    relation.from !== lease.support.evidence.source.owner ||
+    relation.to !== candidate.proposal.bindings[grant.role] ||
+    !candidate.proposal.events.some(
+      (e) =>
+        e.kind === "Relation.Add" &&
+        e.edge.from === relation.from &&
+        e.edge.to === relation.to &&
+        e.edge.relation === relation.relation,
+    ) ||
+    !candidate.proposal.events.some(
+      (e) => e.kind === "Entity.Genesis" && e.entity.id === relation.to,
+    ) ||
+    !candidate.proposal.events.some(
+      (e) => e.kind === "Asset.Bind" && e.binding.owner === relation.to,
+    )
+  )
+    return Promise.resolve(refuse("RejectedAssignment"));
+  return verifyFloorBinding(candidate, lease.support, grant, control, relation);
 }

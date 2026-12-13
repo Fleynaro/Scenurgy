@@ -47,6 +47,15 @@ saved lease, a write/relationship grant, or a proof of continually moving
 physical obstacles. It is rebuilt, not borrowed, on the
 same authenticated prior state.
 
+A separately authorised joined candidate may check one exact directed edge
+with `verifyJoinedPlacedFloorBinding`. This variant requires exactly the fresh
+entity, its SDK binding and that directed donor-to-recipient edge, and keeps
+the donor's prior entity and asset immutable. The prior bearing-only and
+body-only verifiers still reject relationship writes. The portable
+`readPlacedFloorUse` projection reconstructs the same ordinary dependency
+fingerprint after native verification on an authenticated before-reader;
+it is not a live lease or a future transaction grant.
+
 [Mesh witness sealing](mesh-witness.ts) is common to headless World publication and client adapters. It snapshots bounded, independently verified render and contact streams as typed little-endian SHA-256 digests including material and surface metadata. It does not choose a provider or prove topology; moving it here preserves existing persisted bytes.
 
 [Detail-unit demand and leases](detail/README.md) extend explicit surface demand with independently addressed interior, support or underground resources. Consumers share exact pinned jobs while retaining separate release, priority and readiness.

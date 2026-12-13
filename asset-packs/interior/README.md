@@ -10,6 +10,19 @@ The additive 1.1 manifest exposes the table while preserving the exact original 
 
 [Floor placement and measurement](layout/README.md) consumes already bound local envelopes and directed use obligations. It keeps chair/table construction independent from layout and verifies groups without relying on any scene name.
 
+### Optional placed-floor joinery receiver
+
+The separate `placedJoineryManifest` successor adds the pinned
+`interior:keepUseClear(recipient, volume)` language and explicitly requests
+the existing placed-floor SDK read. `linkPlacedJoineryChair` receives the
+actual floor support and exact body scope, then delegates to the same native
+joinery, collision and semantic geometry as the existing chair. The original
+furnishing and gallery manifests and recipe bytes remain unchanged.
+The [opt-in World deployment](../../apps/client/composition/site/README.md#a-joined-native-workroom-recipient)
+owns creation and the directed relation, not this builder. It returns a
+separate historical certificate after native contact remeasurement; the
+optional receiver does not borrow Site or World authority.
+
 ## Model gallery
 
 [Shared controls and finishes](gallery/README.md)
