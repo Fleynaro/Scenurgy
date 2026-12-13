@@ -10,7 +10,13 @@ import {
   captureSettlementDemand,
   type RegionalSettlementDemand,
 } from "../../site/regions/discovery-settlement";
-import { discoverySide } from "../../site/regions/discovery-scope";
+import {
+  canonicalDiscoveryEdge,
+  discoverySide,
+  includesDiscoveryCell,
+  type DiscoveryAnchor,
+  type DiscoveryEdgeInput,
+} from "../../site/regions/discovery-scope";
 import { suppliesDryFrontage } from "../../site/regions/plots";
 import { regionalLimitM, type StationBox } from "../../site/regions/contracts";
 import { centeredSiteClaimChart } from "../../site/metric-chart";
@@ -26,6 +32,7 @@ import { ensure, ProjectionFault } from "./survey";
 
 export const regionalContinuationOperation = "continuation:region";
 export const regionalContinuationRetaining = "continuation:retaining";
+export const regionalContinuationOverride = "continuation:override";
 
 const number = { kind: "number" } as const;
 
@@ -54,16 +61,43 @@ export const regionalContinuationSitePack: SiteProviderPack = freezeData({
   ],
 });
 
+/** The exact v1 installation cannot acquire a new scoped operation. */
+export const scopedRegionalContinuationSitePack: SiteProviderPack = freezeData({
+  ...regionalContinuationSitePack,
+  version: "2.0.0",
+  symbols: [
+    ...regionalContinuationSitePack.symbols,
+    {
+      id: regionalContinuationOverride,
+      kind: "operation",
+      label: "Tighten the authored regional settlement policy in a disjoint inner volume",
+      signature: {
+        args: [{ kind: "geometry" }, { kind: "text" }, number, number, number, number, number],
+        result: { kind: "boolean" },
+      },
+    },
+  ],
+});
+const overrideLimit = 4;
+
+function continuationEdition(catalog: Catalog) {
+  const pin = catalog.packPin(regionalContinuationSitePack.namespace);
+  if (pin?.version.startsWith(regionalContinuationSitePack.version + "-")) return "single";
+  if (pin?.version.startsWith(scopedRegionalContinuationSitePack.version + "-")) return "scoped";
+  return undefined;
+}
+
 /** @param catalog - Independently linked edition, not a request-supplied pack ID.
  * @returns Whether it supports and requires an authenticated continuation source. */
 export function supportsRegionalContinuation(catalog: Catalog) {
-  const pin = catalog.packPin(regionalContinuationSitePack.namespace);
-  return pin?.version.startsWith(regionalContinuationSitePack.version + "-") === true;
+  return continuationEdition(catalog) !== undefined;
 }
 
 /** @param op - A direct logical operation. @returns Whether it defines future scope, not initial layout. */
 export const regionalContinuationClause = (op: string) =>
-  op === regionalContinuationOperation || op === regionalContinuationRetaining;
+  op === regionalContinuationOperation ||
+  op === regionalContinuationRetaining ||
+  op === regionalContinuationOverride;
 
 /** @param term - Bounded normalized expression; calls can occur beneath boolean or quantified terms.
  * @returns Whether it contains a permission-bearing constraint. */
@@ -90,9 +124,9 @@ export function projectRegionalContinuation(
   ir: GenerationIR,
   kit: Pick<SiteInstallation, "metadata" | "stock">,
   plan: Pick<SitePlan, "size" | "cellSize">,
-): SiteRegionalContinuation | undefined {
-  const { metadata: catalog, stock } = kit;
-  if (!supportsRegionalContinuation(catalog)) return;
+): SiteRegionalContinuation | SiteRegionalContinuationPolicies | undefined {
+  const edition = continuationEdition(kit.metadata);
+  if (!edition) return;
   const direct = ir.constraints.filter(({ expression }) => includesClause(expression));
   // A logical implication, soft preference or dynamically inherited rule
   // can never enlarge the Director's granted region. This edition only
@@ -121,16 +155,67 @@ export function projectRegionalContinuation(
   );
   if (!direct.length) return;
   ensure(regions.length === 1 && profiles.length <= 1);
-  const declared = regions[0]?.expression;
-  ensure(declared?.kind === "call");
+  const root = regions[0];
+  ensure(root);
+  const children = direct.filter(
+    ({ expression }) =>
+      expression.kind === "call" && expression.op === regionalContinuationOverride,
+  );
+  ensure(children.length <= (edition === "scoped" ? overrideLimit : 0));
+  const chart = centeredSiteClaimChart(plan);
+  ensure(chart);
+  const base = readRegion(root.expression, ir, kit, chart, profiles[0]?.expression);
+  if (edition === "single") return base;
+  const overrides: SiteRegionalWindow[] = [];
+  for (const child of children) {
+    const narrowed = readRegion(child.expression, ir, kit, chart, profiles[0]?.expression);
+    const { regions, demand, pavementWidthMm } = narrowed;
+    ensure(
+      encloses(base.regions, regions) &&
+        !encloses(regions, base.regions) &&
+        overrides.every(({ policy }) => !overlap(policy.regions, regions)) &&
+        pavementWidthMm === base.pavementWidthMm &&
+        kit.metadata.isSubtype(demand.type, base.demand.type) &&
+        narrows(base.demand.count, demand.count) &&
+        demand.floors &&
+        base.demand.floors &&
+        narrows(base.demand.floors, demand.floors),
+      "RejectedAssignment",
+    );
+    overrides.push({ id: child.id, policy: narrowed });
+  }
+  return freezeData({
+    kind: "ScopedRegionalContinuation" as const,
+    origin: { world: ir.world, frame: ir.scope.frame, catalog: ir.catalog, seed: ir.effectiveSeed },
+    base: { id: root.id, policy: base },
+    overrides,
+  });
+}
+
+const encloses = (outer: StationBox, inner: StationBox) =>
+  outer.min[0] <= inner.min[0] &&
+  outer.min[1] <= inner.min[1] &&
+  outer.end[0] >= inner.end[0] &&
+  outer.end[1] >= inner.end[1];
+const overlap = (a: StationBox, b: StationBox) =>
+  a.min[0] < b.end[0] && b.min[0] < a.end[0] && a.min[1] < b.end[1] && b.min[1] < a.end[1];
+const narrows = (broad: Cell, exact: Cell) => broad[0] <= exact[0] && broad[1] >= exact[1];
+
+/** The broad profile is fixed; each window passes the same typed, metric and provider checks. */
+function readRegion(
+  declared: Term,
+  ir: GenerationIR,
+  { metadata: catalog, stock }: Pick<SiteInstallation, "metadata" | "stock">,
+  chart: NonNullable<ReturnType<typeof centeredSiteClaimChart>>,
+  retaining?: Term,
+): SiteRegionalContinuation {
+  ensure(declared.kind === "call");
   const [shape, role, lo, hi, minFloors, maxFloors, width] = declared.args;
   ensure(shape?.kind === "shape" && role?.kind === "literal" && typeof role.value === "string");
   const outline = ir.shapes[shape.shape];
   // Future policy is a separate explicitly authored envelope. It never
   // widens the square footprint of the present World.Generate write grant.
   ensure(outline?.kind === "volume" && outline.min[1] === -64 && outline.max[1] === 256);
-  const chart = centeredSiteClaimChart(plan);
-  ensure(chart);
   const coarsePitch = discoverySide * chart.pitchMm;
   const axes = [outline.min[0], outline.min[2], outline.max[0], outline.max[2]];
   ensure(
@@ -174,7 +259,6 @@ export function projectRegionalContinuation(
     demand && pavementWidthMm >= 2000 && pavementWidthMm <= 4000 && pavementWidthMm % 250 === 0,
     "RejectedAssignment",
   );
-  const retaining = profiles[0]?.expression;
   if (!retaining) return freezeData({ regions: box, demand, pavementWidthMm });
   ensure(retaining.kind === "call");
   const [roadExposed, roadBuried, lotExposed, lotBuried, grade] = retaining.args;
@@ -201,6 +285,45 @@ export interface SiteRegionalContinuation {
   readonly pavementWidthMm: number;
   /** Exact authored ceilings; omitted means the existing level-bearing check only. */
   readonly retaining?: { readonly road: EmbeddedBearingLimits; readonly lot: RaisedLotLimits };
+}
+
+/** One exact authored constraint and the independent interpretation of its window. */
+export interface SiteRegionalWindow {
+  readonly id: string;
+  readonly policy: SiteRegionalContinuation;
+}
+
+/** V2 preserves the broad demand separately, even when covered by refinements. */
+export interface SiteRegionalContinuationPolicies {
+  readonly kind: "ScopedRegionalContinuation";
+  readonly origin: DiscoveryAnchor;
+  readonly base: SiteRegionalWindow;
+  readonly overrides: readonly SiteRegionalWindow[];
+}
+
+/** @param source - Policies reopened from the original typed World ticket.
+ * @param input - Adjacent coarse cells, in either order.
+ * @returns A bounded read policy, never an allowance, reservation or writer.
+ * Refuse mixed edges rather than silently losing a local override. */
+export function selectSiteRegionalContinuation(
+  source: SiteRegionalContinuationPolicies,
+  input: DiscoveryEdgeInput,
+) {
+  const adjacent = canonicalDiscoveryEdge(input);
+  if (!adjacent) return { kind: "Refused", reason: "Scope" } as const;
+  const { lower, upper } = adjacent;
+  const { base, overrides, origin } = source;
+  if (
+    !includesDiscoveryCell(base.policy.regions, lower) ||
+    !includesDiscoveryCell(base.policy.regions, upper)
+  )
+    return { kind: "Refused", reason: "Scope" } as const;
+  const at = (cell: Cell) =>
+    overrides.find(({ policy }) => includesDiscoveryCell(policy.regions, cell)) ?? base;
+  const selected = at(lower);
+  if (selected !== at(upper)) return { kind: "Refused", reason: "SplitScope" } as const;
+  const edge: DiscoveryEdgeInput = [lower, upper];
+  return freezeData({ kind: "Selected" as const, origin, edge, ...selected });
 }
 
 /** @param chart - Canonical centred Site chart, immutable under renderer rebases.

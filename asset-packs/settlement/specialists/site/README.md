@@ -472,3 +472,9 @@ A retained-site amendment or a local rule deriving a new pin or area on this
 path is currently unsupported. Shape declarations and fixed predicates are
 supported. The optional operator is not registered by default or added to the
 player editor. See the [World and worker controls](../../../../tests/integration/settlement/site-reach-world.test.ts).
+
+### Authored regional policy windows
+
+The [opt-in scoped edition](../../../../apps/client/composition/site/scoped-continuation.edition.ts) retains one hard `continuation:region` plus at most four hard `continuation:override` windows in the original typed birth ticket. Overrides strictly refine the parent: their role is the same active type or an active subtype, their count and floor intervals are contained, and their pavement and retaining requirements stay unchanged. Windows align to the original survey's coarse grid, sit within the broad volume and cannot overlap. A shape or missing clause cannot authorize discovery on its own.
+
+After `restoreSite`, use `selectSiteRegionalContinuation` with the verified `continuationPolicies` and two adjacent coarse addresses. Reversing the pair returns the same policy. A pair that straddles two authorities refuses instead of taking whichever side was visited first. The [integration checks](../../../../tests/integration/settlement/site-authored-regional-policy.test.ts) use two local scales plus the original broad demand, native stock measurement, independent receipt verification and exact historical v1 archives. This contract selects read intent only; it does not activate a flight menu, change Standard defaults or grant World reservations or publication.

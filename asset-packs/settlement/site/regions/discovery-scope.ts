@@ -50,6 +50,22 @@ const copy = ([x, z]: Cell): Cell => [x || 0, z || 0];
 export const includesDiscoveryCell = ({ min, end }: StationBox, [x, z]: Cell) =>
   x >= min[0] && x < end[0] && z >= min[1] && z < end[1];
 
+/** @param input - Two untrusted coarse addresses in either traversal order.
+ * @returns The same finite oriented edge used by all discovery readers, if adjacent. */
+export function canonicalDiscoveryEdge(input: unknown) {
+  if (!pair(input)) return undefined;
+  const [a, b] = input;
+  if (
+    !position(a, regionLimit) ||
+    !position(b, regionLimit) ||
+    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1
+  )
+    return undefined;
+  const axis = a[0] !== b[0] ? 0 : 1;
+  const [low, high] = a[axis] < b[axis] ? [a, b] : [b, a];
+  return { axis, lower: copy(low), upper: copy(high), cut: high[axis] * discoverySide } as const;
+}
+
 function snapshotBox(b: StationBox): StationBox {
   return { min: copy(b.min), end: copy(b.end) };
 }
@@ -91,12 +107,11 @@ export function scopeDiscovery(
   )
     return { kind: "Refused", reason: "Scope" } as const;
   parseSymbol(capability, "/capability");
-  const [a, b] = edge;
+  const aligned = canonicalDiscoveryEdge(edge);
   if (
-    !position(a, regionLimit) ||
-    !position(b, regionLimit) ||
-    Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1 ||
-    ![a, b].every((cell) => includesDiscoveryCell(policy.regions, cell))
+    !aligned ||
+    !includesDiscoveryCell(policy.regions, aligned.lower) ||
+    !includesDiscoveryCell(policy.regions, aligned.upper)
   )
     return { kind: "Refused", reason: "Scope" } as const;
   if (policy.mode !== "discover")
@@ -104,10 +119,9 @@ export function scopeDiscovery(
       kind: "Refused",
       reason: policy.mode === "preserve" ? "Preserved" : "Forbidden",
     } as const;
-  const axis = a[0] !== b[0] ? 0 : 1;
-  const [low, high] = a[axis] < b[axis] ? [a, b] : [b, a];
-  const min: Cell = [low[0] * discoverySide, low[1] * discoverySide];
-  const end: Cell = [(high[0] + 1) * discoverySide, (high[1] + 1) * discoverySide];
+  const { lower, upper } = aligned;
+  const min: Cell = [lower[0] * discoverySide, lower[1] * discoverySide];
+  const end: Cell = [(upper[0] + 1) * discoverySide, (upper[1] + 1) * discoverySide];
   // Take only declared fields before async source recovery. No mutable host
   // scope, array ordering, negative zero, or extra selector fields survive.
   const blocked = policy.blocked
@@ -126,7 +140,7 @@ export function scopeDiscovery(
     },
     capability,
     partition: siteDiscoveryPartition,
-    edge: { axis, lower: copy(low), upper: copy(high), cut: high[axis] * discoverySide } as const,
+    edge: aligned,
     bounds: { min, end },
     regions: snapshotBox(policy.regions),
     blocked,

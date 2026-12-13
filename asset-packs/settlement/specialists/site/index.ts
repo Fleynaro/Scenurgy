@@ -79,7 +79,10 @@ export { layeredRoadSitePack } from "./roads";
 
 export {
   regionalContinuationSitePack,
+  scopedRegionalContinuationSitePack,
   supportsRegionalContinuation,
   regionAtSiteCamera,
+  selectSiteRegionalContinuation,
+  type SiteRegionalContinuationPolicies,
   type SiteRegionalContinuation,
 } from "./regional-continuation";

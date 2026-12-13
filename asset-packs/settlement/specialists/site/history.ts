@@ -1,6 +1,7 @@
 import {
   projectRegionalContinuation,
   type SiteRegionalContinuation,
+  type SiteRegionalContinuationPolicies,
 } from "./regional-continuation";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { ColdDistrictMeasurements } from "../../site/regions/cold-measurement";
@@ -302,6 +303,8 @@ export async function restoreSite(
     readonly readback?: SiteReadback;
     /** Checked original future scope, absent even on typed archives that never authored one. */
     readonly continuation?: SiteRegionalContinuation;
+    /** No singleton fallback is exposed when it could ignore exact local refinements. */
+    readonly continuationPolicies?: SiteRegionalContinuationPolicies;
   }
 > {
   const kit = installation ?? (await installedSite());
@@ -418,7 +421,8 @@ export async function restoreSite(
     plan: data.plan,
     decisions: data.decisions,
     edges: data.edges,
-    ...(continuation && { continuation }),
+    ...(continuation &&
+      ("kind" in continuation ? { continuationPolicies: continuation } : { continuation })),
     ...(delivery && { readback: delivery.seal() }),
   };
 }
