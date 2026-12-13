@@ -1054,8 +1054,12 @@ Havok refuses the last 45 mm drop into the yard. The dual-tier stock,
 native roof and open interior are real; independent building aprons in
 the same scenes cross a level seam. See the [provider inventory and
 access boundary](tests/STANDARD_PACK_COVERAGE.md#public-shade-connected-graph-blocked-physical-rim)
-for the missing measured dry entry contract. Stock and old recipes are
-unchanged. P20 remains IN_PROGRESS.
+for the boundary. A separate [authored dry-walk import](../apps/client/player/examples/shaded-walk.json)
+links the bounded Worker before F11, preserves the exact revision-zero
+precondition through sketch edits, and reopens a native two-way walk through
+ordinary Continue in the [headless integration](../tests/integration/player/p20-walk-approach-worker.test.ts).
+Standard stock and old recipes are unchanged; the fix is not an upgrade
+to those saves. P20 remains IN_PROGRESS.
 
 **2026-12-12 ? Registered exact Site readers ? IN_PROGRESS.** [Optional Site editions](../apps/client/composition/site/README.md) now supply lazy exact-lock declarations through the same player and worker resolver. A distinct terrain edition can register an independent reader. Unknown locks, duplicate declarations and mismatched reconstructed catalogs are refused. [Measured walks](../tests/integration/player/course-deployment.test.ts), [signed road pages](../tests/integration/spatial/road-worker.test.ts) and [district plus cave](../tests/integration/spatial/district-cave-worker.test.ts) retain their original pins and permissions. Reader discovery alone does not establish joint physical planning.
 

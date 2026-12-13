@@ -139,9 +139,10 @@ retained panel in both directions at three lateral offsets without injecting
 a candidate or replacing a mesh.
 
 This is an exact opt-in host composition, not an activated menu, implicit
-repair of an older World, or new World writer. The bounded [Worker
-reader](../../apps/client/compute/walk-approach/README.md) can now serve the
-initial and verified cold read for this exact catalog without a main-thread
-fallback. The regular application authoring route still needs to select that
-reader for an explicit portable draft; linking the reader alone is not a
-default capability.
+repair of an older World, or new World writer. The ordinary app can import
+[one editable draft](../../apps/client/player/examples/shaded-walk.json),
+retain its revision-zero precondition and call the bounded [Worker
+reader](../../apps/client/compute/walk-approach/README.md) before F11.
+Continue checks the original checkpoint and reconstructs its native
+geometry without a new write. This does not turn the imported catalog
+into a default capability.

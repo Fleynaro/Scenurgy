@@ -69,6 +69,23 @@ the checked field and camera. This [opt-in edition](../../composition/site/roote
 uses the actual dry facets to position eligible grass blades. It is not a
 new menu entry or an upgrade to an existing save.
 
+## Import a shaded walk
+
+Download [Shaded walk](shaded-walk.json). In `/world.html` choose
+**Custom presets → Open preset file**. Choose **Edit spatial sketch** if
+you want to change the finish or footprint constraints, then **Generate
+world**. **Generate from JSON** accepts the original reviewed draft as-is.
+The 125 m dry survey contains a shop, a sheltered place and a seat. The
+draft constrains their connections and supplies two pins, not the route
+or any collision or render geometry. The planner finds a site for the
+shelter in the indicated region.
+
+Choose **Walk on ground** to inspect the entrance from the paved path.
+Use **Save checkpoint**, then **Continue** to recover the same site.
+A new [exact edition](../../composition/site/walk-approach.edition.ts)
+verifies the shallow dry approach before publishing. Standard,
+all examples already on the menu, and older checkpoints are unchanged.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

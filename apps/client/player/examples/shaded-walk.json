@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "d3bccbd8b00bf668774da57d17fc420cfbf6e49b5b9f7e3c01dd5951875c750e",
+  "setting": "site:setting",
+  "defaultSeed": "81057",
+  "intent": {
+    "commit": {
+      "extent": "declaredRoles",
+      "evidence": "staticGeometry",
+      "allowPartial": false
+    },
+    "entities": [
+      {
+        "id": "offices",
+        "type": "built:Shop",
+        "reuse": "new"
+      },
+      {
+        "id": "arbor",
+        "type": "civic-fixtures:ShadeStructure",
+        "reuse": "new"
+      },
+      {
+        "id": "rest",
+        "type": "street-fixtures:WaitingPlace",
+        "reuse": "new"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [71.875, 0, 34.375]
+      },
+      "area1": {
+        "kind": "volume",
+        "min": [50, -64, 75],
+        "max": [87.5, 256, 106.25]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [28.125, 0, 71.875]
+      }
+    },
+    "constraints": [
+      {
+        "id": "ground",
+        "op": "site:provide.surface",
+        "args": []
+      },
+      {
+        "id": "spacing",
+        "op": "site:resolution",
+        "args": [6.25]
+      },
+      {
+        "id": "land",
+        "op": "site:land",
+        "args": [1.1, 0.1, 0, 0]
+      },
+      {
+        "id": "style",
+        "op": "site:palette",
+        "args": [0.78, 0.64, 173.3]
+      },
+      {
+        "id": "pin0",
+        "op": "site:at",
+        "args": [
+          {
+            "ref": "offices"
+          },
+          {
+            "shape": "pin0"
+          }
+        ]
+      },
+      {
+        "id": "floors0",
+        "op": "site:floors",
+        "args": [
+          {
+            "ref": "offices"
+          },
+          2
+        ]
+      },
+      {
+        "id": "area1",
+        "op": "site:inside",
+        "args": [
+          {
+            "ref": "arbor"
+          },
+          {
+            "shape": "area1"
+          }
+        ]
+      },
+      {
+        "id": "pin2",
+        "op": "site:at",
+        "args": [
+          {
+            "ref": "rest"
+          },
+          {
+            "shape": "pin2"
+          }
+        ]
+      },
+      {
+        "id": "link0",
+        "op": "site:connect",
+        "args": [
+          {
+            "ref": "offices"
+          },
+          {
+            "ref": "arbor"
+          },
+          1
+        ]
+      },
+      {
+        "id": "link1",
+        "op": "site:connect",
+        "args": [
+          {
+            "ref": "arbor"
+          },
+          {
+            "ref": "rest"
+          },
+          1
+        ]
+      }
+    ],
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [125, 256, 125],
+      "unit": "m"
+    },
+    "seed": "81057",
+    "expectedRevision": 0
+  }
+}

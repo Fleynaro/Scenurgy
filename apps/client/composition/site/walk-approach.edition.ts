@@ -1,6 +1,7 @@
 import type { SiteEditionLink } from "./editions";
 
-/** Opt-in worker reader only. No menu, new default, or registered writer. */
+/** Exact Worker reader for an explicitly imported sketch. An independent
+ * application deployment links its writer; neither a menu nor Standard. */
 export const walkApproachCatalog =
   "d3bccbd8b00bf668774da57d17fc420cfbf6e49b5b9f7e3c01dd5951875c750e";
 

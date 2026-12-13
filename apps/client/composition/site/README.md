@@ -77,10 +77,12 @@ ordinary signed district refusal remains in force.
 [Imported sketch grants](imported-sketches.ts) name exact compiled digests,
 not provider names or sketch formats. The list authorizes the standard
 sketch editor, cold Player and [lazy aggregate layout](../imported-sketch.deployment.ts).
-Each listed digest still needs a separate verified reader. Do not list an
-edition that needs extra evidence or its own writer. Neither the digest
-in an imported file nor a read-only Worker link can grant publication.
-The older sampled-room grant stays under its original deployment.
+Each listed digest still needs a separate verified reader. A declaration
+can recreate a fixed initial revision header and bind an independent
+measurement to the same journal head and view. It must still use the
+ordinary writer. Neither an imported digest nor a read-only Worker link
+can grant publication. The older sampled-room grant stays under its
+original deployment.
 
 [Rooted habitat](rooted-habitat.edition.ts) combines district constraints
 and [habitat 1.14](../../../../asset-packs/settlement/specialists/site/README.md)
@@ -88,6 +90,15 @@ for [imported terrain](../../player/examples/highland-brook.json). The
 same ordinary Site author and renderer handle other valid requests under
 that lock. It does not switch Standard, interpret preset names or combine
 the other optional urban, room and excavation contracts.
+
+[Dry walk approach](walk-approach.edition.ts) is linked for [an editable
+import](../../player/examples/shaded-walk.json). Only this catalog's author
+preserves an explicit revision-zero precondition on every edit.
+[The binding](walk-approach.port.ts) takes the Player's existing compute
+loan; an independent aggregate caller borrows the same shared pool only
+while F11 needs the measured read. A closed or moved journal cannot
+adopt the reply. Cold Continue opens the exact recorded provider geometry
+and native contacts through the ordinary renderer, without issuing again.
 
 ## Reviewed unpainted bearing preflight
 

@@ -5,7 +5,9 @@
 This typed read prepares both indexed display tiers and the independent near rigid
 contact stream for one opted-in initial dry landing. It uses the same persistent
 ComputePool and message dispatcher as site and terrain work. The reader is not a
-new coordinator, World writer, current default or menu entry.
+new coordinator, World writer, current default or menu entry. The checked
+[imported sketch deployment](../../composition/imported-sketch.deployment.ts)
+selects it only for the [exact authored draft](../../player/examples/shaded-walk.json).
 
 The client sends two complete bound preparation records and a per-read nonce
 after admission. A Worker accepts only the compiled exact catalog. It independently
@@ -32,12 +34,15 @@ These are bounded accounting units, not an estimate of V8 or GPU memory.
 Run
 `npx vitest run tests/integration/player/p20-walk-approach-worker.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
 The [integration](../../../../tests/integration/player/p20-walk-approach-worker.test.ts)
-boots the production dispatcher in a real separate Node Worker. It writes
-one fresh opt-in World through F11, opens the same saved World through a
-new read, compares both resident indexed tiers and all true contact buffers,
-and walks from the road through the retained apron and back in native Havok.
-An actual delayed reply is withheld on both stale and cancelled views; a
-foreign lock and an edited bound pose are rejected even with new transport
-hashes, and an oversized request is rejected before body decode. The same
-pool then responds to a valid request. This is not public Composer or mobile
-performance evidence.
+boots the production dispatcher in a real separate Node Worker. It
+rebinds and edits the portable draft, generates through the aggregate
+and Player recipients, and reopens the saved World through ordinary
+Continue. The checked native draw at that handoff walks from the road
+through the retained apron and back in Havok. A separate WorkApproach
+read compares both indexed tiers and all true contact buffers. An
+actual delayed reply is withheld on both stale and cancelled views;
+a foreign lock and an edited bound pose are rejected even with new
+transport hashes, and an oversized request is rejected before body
+decode. The same pool then responds to a valid request. This is a
+headless application test with storage transport and WebGL replaced,
+not browser visual or mobile performance evidence.

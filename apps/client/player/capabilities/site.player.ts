@@ -35,14 +35,17 @@ import {
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
 import { walkableRoomsCatalog } from "../../composition/site/walkable-rooms.edition";
-import { importedSiteSketches } from "../../composition/site/imported-sketches";
+import {
+  bindImportedSitePorts,
+  importedSiteSketch,
+} from "../../composition/site/imported-sketches";
 import { sampledRoomsCatalog } from "../../composition/site/sampled-rooms.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { nativeBridgeCatalog } from "../../composition/site/native-bridge.edition";
 import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
-import type { BoundedGraph, DurableId, GenerationIR } from "@scenurgy/contracts";
+import type { BoundedGraph, DurableId, GenerationDraft, GenerationIR } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { siteLayoutCapability } from "@scenurgy/settlement-pack/specialists";
@@ -77,10 +80,12 @@ interface SiteReview {
 }
 
 /** @param load - Trusted, immutable stock link selected before reading authored data.
+ * @param expectedRevision - Explicit root-only header for an installed initial measurement.
  * @returns A complete authoring recipient. Form recovery, advanced edits and the prompt
  * must agree with re-admission even when loading a preset from the previous release. */
 export function siteAuthoring(
   load: typeof bundledSite,
+  expectedRevision?: 0,
 ): Pick<
   PlayerCapability,
   "parameters" | "genesis" | "admission" | "review" | "author" | "promptExtensions" | "editFields"
@@ -93,6 +98,10 @@ export function siteAuthoring(
   let cache: Promise<ReturnType<typeof sketchVocabulary>> | undefined;
   const vocabularyForEdition = () => (cache ??= edition().then(sketchVocabulary));
   const siteSketchParameter = createSiteParameter(vocabularyForEdition);
+  // An omitted revision is a different intent, not shorthand for zero.
+  // Reproduce the installed header in both compilation and lossless recovery.
+  const withHeader = (draft: GenerationDraft) =>
+    expectedRevision === undefined ? draft : { ...draft, expectedRevision };
 
   /** @param context - Host-selected new World address, never inferred from uploaded JSON. */
   async function genesis(context: PlayerDraftContext) {
@@ -144,7 +153,11 @@ export function siteAuthoring(
     const { metadata, authority } = await admission(snapshot);
     const gate = new GenerationGateway(metadata, authority);
     const accepted = await gate.admit(command);
-    if (accepted.kind !== "Admitted") return;
+    if (
+      accepted.kind !== "Admitted" ||
+      (expectedRevision !== undefined && accepted.ir.expectedRevision !== expectedRevision)
+    )
+      return;
     return Object.freeze({
       gate,
       request: Object.freeze({ ...snapshot, command, hash: accepted.hash, ir: accepted.ir }),
@@ -188,7 +201,7 @@ export function siteAuthoring(
       const context = allocatePlayerDraft(parseWorldSeed(seed), suffix);
       const sketch = readSiteSketch(requireField(fields, siteSketchParameter.id), vocabulary);
       link?.protect(sketch);
-      const basic = canonicalJson(siteDraft(await genesis(context), sketch));
+      const basic = canonicalJson(withHeader(siteDraft(await genesis(context), sketch)));
       return review(context, link ? link.join(basic) : basic);
     };
 
@@ -231,7 +244,7 @@ export function siteAuthoring(
         // raw layer. Rejoin and admit the entire original before activating fields.
         const first = sketchCandidate(original.command, vocabulary, "linkable-geometry");
         if (!first) return;
-        const candidate = siteDraft(head, first);
+        const candidate = withHeader(siteDraft(head, first));
         const layer = linkRequirements(
           original.command,
           new Set(candidate.constraints.map((c) => c.id)),
@@ -242,7 +255,10 @@ export function siteAuthoring(
         const sketch = sketchCandidate(layer.candidate, vocabulary);
         if (!sketch) return;
         const rejoined = layer.join(
-          canonicalJson({ ...siteDraft(head, sketch), commandId: original.ir.commandId }),
+          canonicalJson({
+            ...withHeader(siteDraft(head, sketch)),
+            commandId: original.ir.commandId,
+          }),
         );
         const checked = await gate.admit(rejoined);
         if (checked.kind !== "Admitted" || checked.hash !== original.hash) return;
@@ -268,7 +284,7 @@ export function siteAuthoring(
         // The imported command ID belongs to the current authoring session. Match it solely
         // for this semantic comparison; generating from recovered fields allocates a fresh one.
         const roundtrip = await gate.admitDraft({
-          ...siteDraft(await genesis(original), sketch),
+          ...withHeader(siteDraft(await genesis(original), sketch)),
           commandId: original.ir.commandId,
         });
         if (roundtrip.kind !== "Admitted" || roundtrip.hash !== original.hash) return undefined;
@@ -474,7 +490,14 @@ const sitePresentation: {
       if (ownsWriter) {
         // Link the same recipient without altering the journal or writer epoch.
         // A later amendment does not inherit the short-lived initial compute loan.
-        const { InstalledLayoutRegistry } = await import("@scenurgy/generation");
+        const [{ InstalledLayoutRegistry }, importedPorts] = await Promise.all([
+          import("@scenurgy/generation"),
+          bindImportedSitePorts(importedSiteSketch(root.catalog), journal, {
+            pool: () => preparation().prepareAfterAdmission,
+            telemetry,
+            trace,
+          }),
+        ]);
         signal.throwIfAborted();
         const link = (siteLayout ?? host.siteLayoutCapability)(
           kit,
@@ -504,6 +527,7 @@ const sitePresentation: {
           {
             ...(course && { course }),
             ...(collect && { inspect: collect }),
+            ...importedPorts,
           },
         );
         gateway = new InstalledLayoutRegistry([link], {
@@ -1558,10 +1582,14 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
-    if (lock && (lock === sampledRoomsCatalog || importedSiteSketches.includes(lock))) {
+    const imported = lock ? importedSiteSketch(lock) : undefined;
+    if (lock && (lock === sampledRoomsCatalog || imported)) {
       const previous = importedSketches.get(lock);
       if (previous) return [previous];
-      const recipient = { ...site, ...siteAuthoring(() => siteForLock(lock)) };
+      const recipient = {
+        ...site,
+        ...siteAuthoring(() => siteForLock(lock), imported?.expectedRevision),
+      };
       importedSketches.set(lock, recipient);
       return [recipient];
     }
