@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "source": "apps/client/player/examples/west-gallery.json",
+  "output": "apps/client/player/examples/results/west-gallery.svg",
+  "kind": "plan",
+  "width": 1460,
+  "height": 1200,
+  "id": "west-gallery",
+  "catalogLock": "fe56dbf9d26ffe052495d4205f36d0db5740e136d44c777dad4f5f8046e6b8bb",
+  "seed": "421711",
+  "inputSha256": "b9bc7a5d5539a3463fcf93c039694a188faff9e64add0308798c4abe9d704b9c",
+  "outputSha256": "09d5b217f9d7809bfc8e6a604903dc57ab401a0fe1561f43d322a0758a9dae8a",
+  "bytes": 23118
+}

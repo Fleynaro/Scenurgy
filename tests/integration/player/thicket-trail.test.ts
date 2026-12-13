@@ -31,6 +31,12 @@ import { companionWorkerTransport } from "../settlement/companion-worker-transpo
 import { projection as terrain } from "../settlement/slope-evidence";
 import { pickSkirt } from "../settlement/shoulder-pick";
 import { fingerprint } from "../settlement/wet-rim";
+import {
+  wantsWorldPreview,
+  emitWorldPreview,
+  encodeWorldPreviewPng,
+} from "./world-preview-artifact";
+import { obliquePreview } from "./oblique-preview";
 import { census } from "./nature-census";
 import { flightEnvironment, projection } from "./site-flight-observer";
 import input from "../../../apps/client/player/examples/thicket-trail.json?raw";
@@ -244,6 +250,32 @@ it("rebinds the trail and walks from the restored ridge to the lake and back", a
     expect(record.workers).toBe(1);
     expect(record.jobs["geometry"]).toBeGreaterThan(0);
     expect(record.jobs["plan"] ?? 0).toBe(0);
+    // Reuse the exact measured packet after cold Continue and the
+    // round-trip walk. Nothing is regenerated from the draft for cover art.
+    if (wantsWorldPreview("thicket-trail")) {
+      const { rgb, width, height, faces, empty } = obliquePreview([{ mesh: view.original }], {
+        target: [-12.3, 1, 20.9],
+        widthM: 41,
+        azimuth: 63,
+        elevation: 50,
+        lightAzimuth: 0,
+        lightElevation: 48,
+      });
+      expect(empty).toBe(0);
+      expect(faces).toBe(58393);
+      await emitWorldPreview({
+        id: "thicket-trail",
+        input,
+        lock: head.catalog,
+        seed: String(head.seed),
+        bytes: encodeWorldPreviewPng(
+          width,
+          height,
+          rgb,
+          "CPU render | Thicket trail | restored near geometry | seed " + String(head.seed),
+        ),
+      });
+    }
   } finally {
     view?.dispose();
     worker.pool.dispose();

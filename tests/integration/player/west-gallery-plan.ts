@@ -10,7 +10,7 @@ const ink = "#152f36",
  * issued floor triangle: no lot bounds, connectivity hints or invented
  * hallway centre lines. Letters sit on the actual node fan vertices.
  * Only the labels, legend and framing are hand-placed. */
-export async function writeWestGalleryPlan(mesh: SiteGeometry) {
+export function westGalleryPlan(mesh: SiteGeometry) {
   const fills = { ground: jade, upper: indigo, street: "#947b59", odd: "#ce6a32", even: "#fdb575" };
   const paths = { ground: "", upper: "", street: "", odd: "", even: "" };
   const labels = new Map<string, string>();
@@ -71,9 +71,7 @@ export async function writeWestGalleryPlan(mesh: SiteGeometry) {
       (k) => `<path fill="${fills[k]}" stroke="${fills[k]}" stroke-width="0.38" d="${paths[k]}"/>`,
     )
     .join("\n");
-  await writeFile(
-    "tests/integration/player/west-gallery.svg",
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1460 1200" width="1460" height="1200">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1460 1200" width="1460" height="1200">
 <title>West-facing gallery · measured floors after Continue</title>
 <desc>Two entries connected by the generated street. A flight of ${String(steps.size)} steps leads to a six-room loop with a side chamber.</desc>
 <defs><pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
@@ -110,6 +108,9 @@ ${tiles}
 <path fill="none" stroke="${ink}" stroke-width="4" d="M68 1088v12h100v-12"/>
 <text x="186" y="1106">10 m</text>
 <text x="68" y="1166" fill="#49665f" font-size="19">Cold mesh · floor surfaces only · walls, roofs and furnishings omitted · letters are local to each building</text>
-</g></svg>\n`,
-  );
+</g></svg>\n`;
+}
+
+export async function writeWestGalleryPlan(mesh: SiteGeometry) {
+  await writeFile("tests/integration/player/west-gallery.svg", westGalleryPlan(mesh));
 }

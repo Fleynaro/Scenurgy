@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "source": "apps/client/player/examples/native-lounge.json",
+  "output": "apps/client/player/examples/results/native-lounge.png",
+  "kind": "cpu",
+  "width": 960,
+  "height": 540,
+  "id": "native-lounge",
+  "catalogLock": "f0cd440db08abdc0d22d69b859e7d9d90eafd8b75a275513550fbb5a328d6bb7",
+  "seed": "123497",
+  "inputSha256": "0feb30fb560312234720b4fcf977c613e4cb94d2bb64c7a3c1d02b993415a790",
+  "outputSha256": "dc53b51933973c4f17d893e3ffac729e365a613760343ae2e740bc496b1161ce",
+  "bytes": 36111
+}

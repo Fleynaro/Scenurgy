@@ -27,6 +27,8 @@ import input from "../../../apps/client/player/examples/native-lounge.json?raw";
 import { rebindPlayerPreset } from "../../../apps/client/player/preset-files";
 import { transport } from "../assets/site-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
+import { nativeLoungePreview } from "./native-lounge-preview";
+import { emitWorldPreview, wantsWorldPreview } from "./world-preview-artifact";
 
 const signal = new AbortController().signal;
 const host = installedWorldGeneration();
@@ -179,6 +181,15 @@ it("imports the optional lounge, rebuilds both actual furnished homes through Sa
         expect(soles.low).toBeCloseTo(floor.high, 5);
         expect(cushions.names.size).toBe(count);
         expect(cushions.low).toBeGreaterThan(floor.high + 0.25);
+      }
+      if (detail === "near" && wantsWorldPreview("native-lounge")) {
+        await emitWorldPreview({
+          id: "native-lounge",
+          bytes: nativeLoungePreview(mesh, ["honey-seat", "violet-seat"]),
+          input,
+          lock: cold.head().catalog,
+          seed: String(reviewed.seed),
+        });
       }
     }
     expect(worker.packets.length).toBeGreaterThanOrEqual(2);

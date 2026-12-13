@@ -9,6 +9,7 @@ import {
   verifyFrontierStock,
   supportsFrontierArms,
   frontierSide,
+  frontierOrigin,
 } from "@scenurgy/settlement-pack/frontier";
 import type { Cell } from "@scenurgy/settlement-pack";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
@@ -29,6 +30,11 @@ import west from "../../../apps/client/player/examples/linked-west.json?raw";
 import turned from "../../../apps/client/player/examples/linked-turned.json?raw";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import { transport } from "../assets/site-transport";
+import {
+  wantsWorldPreview,
+  emitWorldPreview,
+  encodeWorldPreviewPng,
+} from "./world-preview-artifact";
 
 const signal = new AbortController().signal;
 
@@ -168,6 +174,47 @@ it.each([
         root.catalog,
       );
       expect(body.owners.some((o) => o.id === "lookout")).toBe(true);
+      if (transposed && wantsWorldPreview("linked-turned")) {
+        const { obliquePreview } = await import("./oblique-preview");
+        // Fixed camera envelope on both oblique streets and the transverse.
+        // Read the real near pages in centred metres, including the original
+        // survey at the edge. A split owner is counted once, never redrawn.
+        const pages: { mesh: typeof body; offset?: Cell }[] = [{ mesh: body }];
+        const owners = new Set<string>();
+        for (let z = -6; z <= 8; z++)
+          for (let x = -11; x <= 1; x++) {
+            const at: Cell = [x, z];
+            const { geometry } = await read(at, signal);
+            if (!geometry) continue;
+            pages.push({ mesh: geometry, offset: frontierOrigin(plan, at) });
+            for (const b of geometry.batches)
+              for (const p of b.parts) if (p.owner !== null) owners.add(p.owner);
+          }
+        for (const address of plan.districts ?? []) expect(owners.has(address.item.id)).toBe(true);
+        const frame = obliquePreview(pages, {
+          target: [-292, 21, 0],
+          widthM: 416,
+          azimuth: 164,
+          elevation: 34,
+          lightAzimuth: -127,
+          lightElevation: 46,
+        });
+        expect(frame.empty).toBe(0);
+        expect(frame.faces).toBeGreaterThan(0);
+        const png = encodeWorldPreviewPng(
+          frame.width,
+          frame.height,
+          frame.rgb,
+          "Linked districts: CPU projection from the recovered near geometry",
+        );
+        await emitWorldPreview({
+          id: "linked-turned",
+          input: bytes,
+          bytes: png,
+          lock: journal.head().catalog,
+          seed: String(journal.head().seed),
+        });
+      }
       expect(delivery.detached()).toBe(true);
       ok = true;
     } finally {

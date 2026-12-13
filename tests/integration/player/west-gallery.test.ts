@@ -17,7 +17,8 @@ import { rebindPlayerPreset } from "../../../apps/client/player/preset-files";
 import source from "../../../apps/client/player/examples/west-gallery.json?raw";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import { tourRooms } from "../settlement/room-walk";
-import { writeWestGalleryPlan } from "./west-gallery-plan";
+import { westGalleryPlan, writeWestGalleryPlan } from "./west-gallery-plan";
+import { emitWorldPreview, wantsWorldPreview } from "./world-preview-artifact";
 
 it("reopens both linked graphs and walks the raised loop from the Player's own spawn", async () => {
   const signal = new AbortController().signal;
@@ -75,6 +76,14 @@ it("reopens both linked graphs and walks the raised loop from the Player's own s
   const trip = await tourRooms(plan, mesh, start, main, "player");
   expect(trip).toMatchObject({ first: { blocked: 2 }, second: { blocked: 1 }, stations: 20 });
   expect(cold.head()).toBe(before);
+  if (wantsWorldPreview("west-gallery"))
+    await emitWorldPreview({
+      id: "west-gallery",
+      bytes: westGalleryPlan(mesh),
+      input: source,
+      lock: before.catalog,
+      seed: String(before.seed),
+    });
   if (process.env.SCENURGY_WRITE_GALLERY_PLAN === "1") await writeWestGalleryPlan(mesh);
   if (process.env.SCENURGY_REPORT_SETTLEMENT === "1") console.info("West gallery", trip);
 }, 45000);
