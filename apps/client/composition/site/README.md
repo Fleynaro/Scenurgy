@@ -313,6 +313,15 @@ a two-pair native authoring and readback proof, not unlimited city
 expansion or a camera grant. The experiment also uses the same
 [Composer and Flight panel](../../player/README.md#review-two-regions-in-one-live-world).
 
+The same integration also overlaps two exact far-address reviews on the
+original live head, then reverses their addresses. The shared bounded
+Worker accepts the later review's first page before the earlier review's
+final page, without changing either signed plan. The memoized wire
+itself stays on one realm; this is interleaved physical readback, not
+parallel publication. A cancelled or moved review never becomes a
+reservation. One explicitly approved Reserve invalidates an already
+qualified competitor and a still-pending reply at the old head.
+
 Ordinary **Continue** also recognizes these exact two-pair archives.
 Its [companion loader](regional-sequence-companion.ts) projects both whole
 groups before exposing a viewport; each road must fit the existing

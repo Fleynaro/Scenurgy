@@ -1,4 +1,4 @@
-import { assert, expect, it } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 import {
   canonicalHash,
   GenerationGateway,
@@ -9,6 +9,8 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
+import * as frontier from "@scenurgy/settlement-pack/frontier";
+import { discoverySide } from "@scenurgy/settlement-pack/regional-discovery";
 import {
   restoreSite,
   siteAuthority,
@@ -19,11 +21,13 @@ import {
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldFault, WorldJournal } from "@scenurgy/world";
 import { reserveReviewedSettlement } from "../../../apps/client/composition/settlement-hold";
+import { readRegionalReservation } from "../../../apps/client/composition/regional-reservations";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { createFlightRegionalAuthor } from "../../../apps/client/composition/site/flight-region-author";
 import {
   readFlightRegionalChoice,
   reviewSavedFlightRegion,
+  type FlightRegionReview,
 } from "../../../apps/client/composition/site/flight-region-review";
 import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
 import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
@@ -50,10 +54,9 @@ const near: Cell = [64_100, -86_000],
 const metres = (n: number) => n * 72 - 54;
 const eye = ([x, z]: Cell): Vec3 => [metres(x + 0.5), 86, metres(z + 0.5)];
 
-/** Actual supported surfaces in two different regions, explicitly reviewed
- * on *one* timeline. No named exact path, pad, plot, provider or known geometry
- * in the original source. Both writes use the ordinary F11 journal. */
-it("publishes two explicitly reviewed disjoint regional pairs and reopens both cold", async () => {
+/** Use the installed Composer recipient and ordinary World.Generate. No
+ * exact path, pad, plot, provider or known geometry is in the original survey. */
+async function openSequenceSurvey() {
   const kit = await siteForLock(regionalSequenceCatalog);
   const uuid = "06cbb94c-094a-4c46-99b1-325f528af387";
   const root = {
@@ -117,6 +120,13 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     signal,
   );
   assert(created.kind === "Committed", JSON.stringify(created));
+  return { world, kit, root, signal, tool };
+}
+
+/** Actual supported surfaces in two different regions, explicitly reviewed
+ * on *one* timeline. Both pairs use the ordinary F11 journal. */
+it("publishes two explicitly reviewed disjoint regional pairs and reopens both cold", async () => {
+  const { world, kit, root, signal, tool } = await openSequenceSurvey();
   const telemetry = new Telemetry("test.two-regional-releases", false);
   const span = telemetry.start("one.timeline");
   const pages: string[] = [];
@@ -508,3 +518,192 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     telemetry.finish(span, "ok");
   }
 }, 60_000);
+
+/** The two named camera addresses select distinct seeded 2×2 coarse tiles.
+ * Address the received fine pages in that same metric grid, not by buffer
+ * ordering or by assuming that a given region owns its neighboring mate. */
+const tile = ([x, z]: Cell) => [Math.floor(x / 2), Math.floor(z / 2)].join(":");
+const pageTile = ([x, z]: Cell) =>
+  tile([
+    Math.floor((x * frontier.frontierSide) / discoverySide),
+    Math.floor((z * frontier.frontierSide) / discoverySide),
+  ]);
+
+function transferredPages(reply: unknown): readonly Cell[] {
+  if (!reply || typeof reply !== "object" || !("value" in reply)) return [];
+  const rows: unknown[] = Array.isArray(reply.value) ? reply.value : [reply.value];
+  return rows.flatMap((entry) => {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      !("geometry" in entry) ||
+      !("cell" in entry) ||
+      !Array.isArray(entry.cell) ||
+      entry.cell.length !== 2
+    )
+      return [];
+    const x: unknown = entry.cell[0],
+      z: unknown = entry.cell[1];
+    return typeof x === "number" &&
+      typeof z === "number" &&
+      Number.isSafeInteger(x) &&
+      Number.isSafeInteger(z)
+      ? [[x, z] as const]
+      : [];
+  });
+}
+
+it("interleaves two far reviews on one live World without granting competing writes", async () => {
+  const { world, kit, signal } = await openSequenceSurvey();
+  const initial = world.captureRootCheckpoint();
+  const telemetry = new Telemetry("test.concurrent-regional-review", false);
+  const span = telemetry.start("one.world.two.demands");
+  const deliveries: Cell[] = [];
+  // Do not inject a provider: the actual Worker must load the linked edition
+  // and use its ordinary single signed source and compact readback lane.
+  const lane = transport(telemetry, undefined, (reply) =>
+    deliveries.push(...transferredPages(reply)),
+  );
+  const services = {
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  };
+  const author = createFlightRegionalAuthor(world, kit, () => services);
+  assert(author);
+  const read = (address: Cell, lifetime = signal) =>
+    reviewSavedFlightRegion(world, kit, eye(address), () => services, lifetime);
+  const reviewed = (result: FlightRegionReview) => {
+    assert(result.kind === "Qualified", JSON.stringify(result));
+    const choice = readFlightRegionalChoice(world, kit, result);
+    assert(choice?.kind === "Initial");
+    return { preview: result, layout: choice.selected };
+  };
+
+  // Observe without replacing the actual signed geometry operation. While
+  // the only Worker terminal result is withheld, a request in the *other*
+  // tile must come from its host verifier just before it queues that read.
+  const fit = frontier.fitFrontierBlocks;
+  const asked = new Set<string>();
+  const observation = vi.spyOn(frontier, "fitFrontierBlocks").mockImplementation((...args) => {
+    const blocks = fit(...args);
+    if (blocks) for (const address of args[1]) asked.add(pageTile(address));
+    return blocks;
+  });
+  async function heldReview(address: Cell, lifetime = signal) {
+    const held = lane.holdNext();
+    const pending = read(address, lifetime);
+    const deliver = await Promise.race([held, pending.then(() => undefined)]);
+    assert(deliver, "Review settled without a genuine pending signed terrain result");
+    return { pending, deliver };
+  }
+  async function overlap(first: Cell, second: Cell) {
+    const start = lane.sent.length,
+      from = deliveries.length;
+    const earlier = await heldReview(first);
+    asked.clear();
+    const later = read(second);
+    try {
+      await expect.poll(() => asked.has(tile(second)), { timeout: 5000 }).toBe(true);
+      expect(lane.sent).toHaveLength(start + 1);
+      expect(deliveries).toHaveLength(from);
+      expect(world.captureRootCheckpoint()).toStrictEqual(initial);
+    } finally {
+      earlier.deliver();
+    }
+    const [a, b] = (await Promise.all([earlier.pending, later])).map(reviewed);
+    assert(a && b);
+    const addresses = deliveries.slice(from).map((cell) => cell.join(":"));
+    const expected = (choice: typeof a) => choice.layout.pages.map(({ cell }) => cell.join(":"));
+    const [a1, a2] = expected(a),
+      [b1] = expected(b);
+    assert(a1 && a2 && b1);
+    expect(addresses[0]).toBe(a1);
+    // Later demand's first owner receipt arrives before the earlier demand's
+    // second, although memoized wire jobs never run out of order on one realm.
+    expect(addresses[1]).toBe(b1);
+    expect(addresses.indexOf(b1)).toBeLessThan(addresses.indexOf(a2));
+    expect([...addresses].sort()).toEqual([...expected(a), ...expected(b)].sort());
+    return [a, b] as const;
+  }
+  try {
+    expect(lane.pool.parallelism).toBe(1);
+    const [a, b] = await overlap(near, next);
+    const [reversedB, reversedA] = await overlap(next, near);
+    expect(reversedA).toEqual(a);
+    expect(reversedB).toEqual(b);
+    expect(a.layout.edgeKey).not.toBe(b.layout.edgeKey);
+    expect(a.layout.choice).not.toBe(b.layout.choice);
+    for (const { layout } of [a, b]) {
+      expect(Math.hypot(...layout.venue.originMm) / 1000).toBeGreaterThan(7_700_000);
+      expect(layout.budget.stationReads).toBe(1024);
+      expect(layout.budget.candidatePages).toBe(2);
+      expect(layout.budget.qualifiedCharge).toBeLessThan(layout.budget.allocatedBytes);
+      expect(layout.road.map(({ level }) => level)).toEqual([0, 2]);
+      expect(layout.venue.tiers).toHaveLength(2);
+    }
+    expect(lane.sent.filter((n) => n > 1024)).toHaveLength(1);
+    expect(lane.detached()).toBe(true);
+
+    // A different coarse address retires only this exact reviewed receipt.
+    // Re-entering does not revive an old approval or write anything.
+    const stale = { kind: "Unresolved", reason: "Stale" };
+    await expect(author.reserve(a.preview, () => eye(next), signal)).resolves.toEqual(stale);
+    await expect(author.reserve(a.preview, () => eye(near), signal)).resolves.toEqual(stale);
+    expect(author.current(reversedA.preview, eye(near))).toBe(true);
+    expect(world.captureRootCheckpoint()).toStrictEqual(initial);
+
+    // An independently cancelled demand cannot poison the shared source or
+    // deliver a selection to the UI; the other physical review still succeeds.
+    const closed = new AbortController();
+    const retired = await heldReview(next, closed.signal);
+    const cancelled = expect(retired.pending).rejects.toMatchObject({ name: "AbortError" });
+    asked.clear();
+    const survivor = read(near);
+    const beforeCancel = lane.sent.length;
+    try {
+      await expect.poll(() => asked.has(tile(near)), { timeout: 5000 }).toBe(true);
+      closed.abort();
+    } finally {
+      retired.deliver();
+    }
+    await cancelled;
+    expect(reviewed(await survivor)).toEqual(a);
+    expect(lane.sent.slice(beforeCancel).every((n) => n <= 1024)).toBe(true);
+    expect(world.captureRootCheckpoint()).toStrictEqual(initial);
+
+    // Explicitly approve exactly one original current preview while a rival
+    // still has actual terrain in flight. Ordinary F11 is the only writer.
+    const rival = await heldReview(next);
+    let winning;
+    try {
+      winning = await author.reserve(reversedA.preview, () => eye(near), signal);
+      assert(winning.kind === "Held", JSON.stringify(winning));
+      expect(winning.revision).toBe(2);
+    } finally {
+      rival.deliver();
+    }
+    await expect(rival.pending).resolves.toEqual({ kind: "Refused", reason: "Stale" });
+    expect(author.current(reversedB.preview, eye(next))).toBe(false);
+    const once = world.captureRootCheckpoint();
+    await expect(author.reserve(reversedB.preview, () => eye(next), signal)).resolves.toEqual(
+      stale,
+    );
+    expect(world.captureRootCheckpoint()).toStrictEqual(once);
+    expect(once.batches).toHaveLength(2);
+    expect(once.receipts).toHaveLength(2);
+    expect(once.batches[0]).toBe(initial.batches[0]);
+    expect(world.read().occupancy(siteFrame, 100).assets).toHaveLength(1);
+    const retained = await readRegionalReservation(world, winning.reservation, kit.metadata);
+    assert(retained);
+    expect(retained.proof).toMatchObject({
+      scope: { edge: a.layout.edge },
+      selected: { qualification: a.layout.digest, choice: a.layout.choice },
+    });
+  } finally {
+    observation.mockRestore();
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+    await telemetry.shutdown();
+  }
+}, 30_000);
