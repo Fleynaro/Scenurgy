@@ -304,3 +304,33 @@ on disk. After an explicit save, Continue is read-only.
 The [ordinary Composer browser proof](../../../../tests/browser/native-bridge-authoring.spec.ts)
 exercises the portable example, a refused pier, review invalidation after
 editing, exact publication, saved baseline and cold reopening.
+
+## Opt in to a supported two-height crossing
+
+[The exact overpass edition](../site/native-overpass.edition.ts) adds
+`routeoverpass:cross` to a separately linked host. It requires review under the
+current admitted World and does not change Standard, either native road/bridge
+edition or the Player menu. The request nominates an existing straight dry
+pavement station, lower orientation, strip width, headroom and half-reach, then
+upper width, headroom, total span, rise above the dry station bed and slab depth.
+The only new durable entity owns one native Routes bridge slab and two verified
+SDK bearings. The original lower pavement and both dry bearing seats remain
+under the original retained terrain owner.
+
+[The geometric reader](native-overpass-geometry.ts) measures the existing lower
+road without rounding its floating-point lift, preserves all old geometry,
+requires both visible and native whole-footprint bearing, and protects existing
+pavement from either footing. The same decoded grade-separated strip verifier
+checks both full-width running surfaces against all relevant indexed solids.
+The actual downward soffit must cover the crossing and clear the required lower
+traffic volume; comparing only the two road top heights cannot approve it.
+The ordinary F11 append reopens the same measurements and its cold reader
+rebuilds the three exact parts without borrowing or modifying the lower owner.
+
+This is an independent, supported local dry flyover of 8–24 m, not a junction,
+connected approach, traffic simulation or structural load rating. Its external
+ends are not implicitly reachable from the lower road. The
+[focused World tests](../../../../tests/integration/spatial/native-overpass-world.test.ts)
+committed two rotated variants, recovered both owners, and separately measured
+lower pavement, upper surface and soffit in Havok from each final mesh stream.
+They also check a too-low physical soffit and missing native bank contact.

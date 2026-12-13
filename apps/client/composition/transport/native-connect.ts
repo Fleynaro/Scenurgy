@@ -1,6 +1,7 @@
 import { nativeConnectCatalog } from "../site/native-connect.edition";
 import {
   nativeConnectDraft,
+  nativeTerminalReceiptFields,
   normalizeNativeDemand,
   readNativeDemand,
   routeConnect,
@@ -14,7 +15,10 @@ const v1 = makeNativeRoutePublisher<NativeConnectDemand>({
   symbols: routeConnect,
   draft: nativeConnectDraft,
   read: readNativeDemand,
-  restore: normalizeNativeDemand,
+  restore: (record) => {
+    const fields = nativeTerminalReceiptFields(record);
+    return fields && normalizeNativeDemand(fields);
+  },
   measure: measureNativeConnection,
 });
 

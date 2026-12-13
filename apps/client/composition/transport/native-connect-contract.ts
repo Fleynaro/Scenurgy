@@ -210,3 +210,23 @@ export function readNativeRouteFields(ir: GenerationIR, symbols: NativeRouteSymb
     return;
   return entry.expression.args.map((a) => (a.kind === "literal" ? a.value : undefined));
 }
+
+/** Old terminal-pair record shape. Other exact native editions can retain
+ * different independently decoded inputs without fabricating two ends. */
+export function nativeTerminalReceiptFields(
+  data: Record<string, unknown>,
+): readonly unknown[] | undefined {
+  const stations = data.stations;
+  if (
+    !Array.isArray(stations) ||
+    stations.length !== 2 ||
+    stations.some((s) => !Array.isArray(s) || s.length !== 2)
+  )
+    return;
+  return [
+    ...(stations as readonly unknown[][]).flat(),
+    data.widthMm,
+    data.headroomMm,
+    data.gradePermille,
+  ];
+}

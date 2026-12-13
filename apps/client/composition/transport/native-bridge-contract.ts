@@ -4,6 +4,7 @@ import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
 import type { WorldHead } from "@scenurgy/world";
 import {
   nativeRouteDraft,
+  nativeTerminalReceiptFields,
   normalizeNativeDemand,
   readNativeRouteFields,
 } from "./native-connect-contract";
@@ -119,6 +120,10 @@ export function readBridgeDemand(ir: GenerationIR) {
 }
 
 /** Cold archives can provide scalar choices, never a shape or an observation. */
-export function readBridgeReceipt(fields: readonly unknown[], record: Record<string, unknown>) {
-  return normalize([...fields, record.clearanceMm, record.bearingMm, record.slabMm, record.piers]);
+export function readBridgeReceipt(record: Record<string, unknown>) {
+  const fields = nativeTerminalReceiptFields(record);
+  return (
+    fields &&
+    normalize([...fields, record.clearanceMm, record.bearingMm, record.slabMm, record.piers])
+  );
 }

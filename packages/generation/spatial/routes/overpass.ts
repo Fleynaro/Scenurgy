@@ -1,6 +1,6 @@
 import type { DurableId } from "@scenurgy/contracts";
 import { readFaces } from "./mesh";
-import type { Axis, Face, Point, RouteMesh } from "./mesh";
+import type { Face, Point, RouteMesh } from "./mesh";
 import { inspectRouteStrip } from "./strip";
 import type { RouteStripRefusal } from "./strip";
 
@@ -46,6 +46,83 @@ const direction = (axis: unknown): axis is "x" | "z" => axis === "x" || axis ===
 const profile = (p: RoadProfile) =>
   Number.isSafeInteger(p.widthMm) &&
   [p.widthMm, p.headroomMm, p.reachMm].every((n) => n > 0 && n <= 64000 && metric(n));
+
+/**
+ * Exact decoded road extent. Coordinates and lengths use the same integral
+ * units as each source face; the caller owns decoding, provenance, and scope.
+ */
+export interface IndexedCrossingTier<K extends string> {
+  readonly owner: K;
+  readonly along: 0 | 2;
+  readonly floor: number;
+  readonly halfWidth: number;
+  readonly headroom: number;
+  readonly reach: number;
+}
+
+type IndexedCrossingRefusal =
+  | { readonly reason: "InvalidCrossing" }
+  | { readonly reason: RouteStripRefusal; readonly deck: Deck };
+
+/**
+ * Apply the same separate-tier clearance proof after a trusted source has
+ * read final faces in an exact frame. Ordinary millimetre stock and literal
+ * retained Float32 pavement both use this; neither is rounded to the other.
+ * Surfaces qualify only for their own owner; every supplied solid can block
+ * either tier. The caller runs the function independently for both streams.
+ */
+export function inspectGradeSeparatedStrips<K extends string>(
+  sources: ReadonlyMap<K, readonly Face[]>,
+  at: readonly [number, number],
+  lower: IndexedCrossingTier<K>,
+  upper: IndexedCrossingTier<K>,
+): IndexedCrossingRefusal | undefined {
+  if (
+    lower.owner === upper.owner ||
+    lower.along === upper.along ||
+    (lower.along !== 0 && lower.along !== 2) ||
+    (upper.along !== 0 && upper.along !== 2) ||
+    ![...at, lower.floor, upper.floor].every(Number.isSafeInteger) ||
+    ![lower, upper].every(({ halfWidth, headroom, reach }) =>
+      [halfWidth, headroom, reach].every((n) => Number.isSafeInteger(n) && n > 0),
+    ) ||
+    upper.floor - lower.floor < lower.headroom ||
+    lower.reach < upper.halfWidth ||
+    upper.reach < lower.halfWidth
+  )
+    return { reason: "InvalidCrossing" };
+
+  for (const [deck, tier] of [
+    ["lower", lower],
+    ["upper", upper],
+  ] as const) {
+    const { along, floor, halfWidth, reach, headroom, owner } = tier;
+    const across = along === 0 ? 2 : 0;
+    const [x, z] = at;
+    const p = along === 0 ? x : z,
+      q = along === 0 ? z : x;
+    const u0 = p - reach,
+      u1 = p + reach,
+      v0 = q - halfWidth,
+      v1 = q + halfWidth,
+      roof = floor + headroom;
+    if (![u0, u1, v0, v1, roof].every(Number.isSafeInteger)) return { reason: "InvalidCrossing" };
+    const reason = inspectRouteStrip(sources, {
+      support: {
+        owner,
+        patch: { normal: 1, sign: 1, plane: floor, u: along, v: across, u0, u1, v0, v1 },
+      },
+      clearance: {
+        min: along === 0 ? [u0, floor, v0] : [v0, floor, u0],
+        max: along === 0 ? [u1, roof, v1] : [v1, roof, u1],
+        alongAxis: along,
+        omitUpperX: false,
+      },
+    });
+    if (reason) return { deck, reason };
+  }
+  return undefined;
+}
 
 /**
  * Certify an orthogonal deck crossing without manufacturing a junction. Both decks need
@@ -100,40 +177,24 @@ export function verifyGradeSeparatedCrossing(
       ["lower", a],
       ["upper", b],
     ]);
-    for (const [deck, road, height] of [
-      ["lower", lower, 0],
-      ["upper", upper, 2 * riseMm],
-    ] as const) {
-      const p = demand[deck];
-      const along: Axis = road.axis === "x" ? 0 : 2;
-      const across: Axis = along === 0 ? 2 : 0;
-      const r = p.reachMm * 2;
-      const w = p.widthMm;
-      const top = height + p.headroomMm * 2;
-      const reason = inspectRouteStrip(faces, {
-        support: {
-          owner: deck,
-          patch: {
-            normal: 1,
-            sign: 1,
-            plane: height,
-            u: along,
-            v: across,
-            u0: -r,
-            u1: r,
-            v0: -w,
-            v1: w,
-          },
-        },
-        clearance: {
-          min: along === 0 ? [-r, height, -w] : [-w, height, -r],
-          max: along === 0 ? [r, top, w] : [w, top, r],
-          alongAxis: along,
-          omitUpperX: false,
-        },
-      });
-      if (reason) return { kind: "Rejected", reason, stream, deck };
-    }
+    const tier = (owner: Deck, road: CrossingDeck, height: number): IndexedCrossingTier<Deck> => ({
+      owner,
+      along: road.axis === "x" ? 0 : 2,
+      floor: height,
+      halfWidth: demand[owner].widthMm,
+      headroom: demand[owner].headroomMm * 2,
+      reach: demand[owner].reachMm * 2,
+    });
+    const denial = inspectGradeSeparatedStrips(
+      faces,
+      [0, 0],
+      tier("lower", lower, 0),
+      tier("upper", upper, 2 * riseMm),
+    );
+    if (denial)
+      return denial.reason === "InvalidCrossing"
+        ? { kind: "Rejected", reason: denial.reason }
+        : { kind: "Rejected", ...denial, stream };
   }
   return { kind: "Verified", relation: "independent", riseMm };
 }

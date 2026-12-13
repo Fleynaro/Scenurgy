@@ -33,10 +33,7 @@ export interface NativeRouteEdition<Demand> {
   readonly symbols: NativeRouteSymbols;
   readonly draft: (head: WorldHead, command: DurableId, demand: Demand) => GenerationDraft;
   readonly read: (ir: GenerationIR) => Demand | undefined;
-  readonly restore: (
-    base: readonly unknown[],
-    receipt: Record<string, unknown>,
-  ) => Demand | undefined;
+  readonly restore: (receipt: Record<string, unknown>) => Demand | undefined;
   /** Read extra attributed water and banks from the same bounded source capture. */
   readonly wet?: true;
   /** This edition will not claim an unsupported, unreviewed write. */
@@ -341,23 +338,7 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
       typeof row.demand !== "object"
     )
       return;
-    const data = row.demand as Record<string, unknown>,
-      stations = data.stations;
-    if (
-      !Array.isArray(stations) ||
-      stations.length !== 2 ||
-      stations.some((s) => !Array.isArray(s) || s.length !== 2)
-    )
-      return;
-    const demand = edition.restore(
-      [
-        ...(stations as readonly unknown[][]).flat(),
-        data.widthMm,
-        data.headroomMm,
-        data.gradePermille,
-      ],
-      data,
-    );
+    const demand = edition.restore(row.demand as Record<string, unknown>);
     // Continue runs in a child timeline; the canonical request was approved
     // on the parent timeline. Never reinterpret it as a request in the reader.
     const base = {
