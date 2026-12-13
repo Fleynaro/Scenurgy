@@ -30,7 +30,14 @@ export interface NativeGroundSource {
  * can be inferred from a mesh; those require independently installed contracts. */
 export type NativeGroundSpec = Pick<
   SiteAssetOffer,
-  "name" | "label" | "services" | "parents" | "parcel" | "useApproach" | "walkApproach"
+  | "name"
+  | "label"
+  | "services"
+  | "parents"
+  | "parcel"
+  | "useApproach"
+  | "walkApproach"
+  | "horizontalDatum"
 > & {
   /** Independent content axes, never a scene- or style-name dispatch. */
   readonly settings?: (style: SiteStyle, seed: number) => GalleryValues;

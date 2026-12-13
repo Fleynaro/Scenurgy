@@ -110,6 +110,9 @@ export interface SiteExternalStock {
   readonly provider: string;
   readonly output: string;
   readonly version: string;
+  /** An opted-in receiver's physical capability, checked in the original
+   * typed geographic source before a support lease may be issued. */
+  readonly requiresTechnology?: string;
 }
 
 /** One independently installed package. Its symbols and physical descriptors contribute to
@@ -281,8 +284,10 @@ export async function installSiteProviders(
     );
   const relationReaders = paths.filter((p) => p.namespace === relationalSourceSitePack.namespace);
   const technology = paths.filter((p) => p.namespace === regionalTechnologySitePack.namespace);
-  const requiresTechnology = paths.some((p) =>
-    p.recipes.some((r) => r.requiresTechnology !== undefined),
+  const requiresTechnology = paths.some(
+    (p) =>
+      p.recipes.some((r) => r.requiresTechnology !== undefined) ||
+      p.externalStock?.some((r) => r.requiresTechnology !== undefined),
   );
   // Only the exact opt-in compiler combines placement masks with an
   // independently authenticated typed source on both birth and restore.
@@ -660,13 +665,18 @@ export async function installSiteProviders(
     });
     const detached = new Set<string>();
     for (const external of p.externalStock) {
-      const { provider, output, version } = external;
+      const { provider, output, version, requiresTechnology } = external;
       const declared = p.symbols.find((s) => s.kind === "provider" && s.id === provider);
       if (
         !provider.startsWith(ns) ||
         !output.startsWith(ns) ||
         version.trim() === "" ||
         detached.has(provider) ||
+        (requiresTechnology !== undefined &&
+          (!requiresTechnology.startsWith(ns) ||
+            !p.symbols.some(
+              (symbol) => symbol.id === requiresTechnology && symbol.kind === "value",
+            ))) ||
         declared?.outputs?.length !== 1 ||
         declared.outputs[0] !== output ||
         !p.symbols.some((s) => s.kind === "type" && s.id === output) ||
@@ -1011,6 +1021,7 @@ export async function installSiteProviders(
       fields[0],
       sections[0]?.roadProfile,
       metadata,
+      paths.flatMap((p) => p.externalStock ?? []),
     ),
   });
   if (sourceCore) linkRetainedSourceCore(metadata, core.pin, sourceCore);

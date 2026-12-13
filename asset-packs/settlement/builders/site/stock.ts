@@ -1,4 +1,4 @@
-import { parseSymbol, type BoundedGraph, type Catalog } from "@scenurgy/contracts";
+import { parseLocalId, parseSymbol, type BoundedGraph, type Catalog } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import { raisedAssessment, type RaisedSocket } from "../../site/raised-socket";
 import type { SiteFloorSocket } from "../../site/socket";
@@ -128,6 +128,15 @@ const stock: Readonly<Record<SiteForm, Shape>> = {
     boat(s, w, d, p, item.style.period);
   },
 };
+/** Exact native attachment and its rigid bearing part. This does not
+ * change horizontal parcel planning or grant a receiver permission. */
+export interface SiteHorizontalDatum {
+  readonly datum: string;
+  readonly contract: string;
+  readonly version: 1;
+  readonly surface: string;
+}
+
 /** Pack-owned implementation of one concrete output. Distinct providers may realize the same type.
  * Frames are in metres with Y up and local +Z facing the approach. */
 export interface SiteStockRecipe {
@@ -141,6 +150,7 @@ export interface SiteStockRecipe {
   /** Exact pack capability that must be available in every occupied cell.
    * Independent of finish, wealth, build performance or a consumer's name. */
   readonly requiresTechnology?: string;
+  readonly horizontalDatum?: SiteHorizontalDatum;
   /** Optional, catalog-pinned signature (entity,graph) -> boolean. When
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
@@ -249,7 +259,19 @@ export function siteStockRegistry(
   landscape?: SiteGroundProvider,
   roadProfile?: RoadSectionProfile,
   catalog?: Catalog,
+  external: readonly {
+    readonly provider: string;
+    readonly output: string;
+    readonly requiresTechnology?: string;
+  }[] = [],
 ) {
+  const technologies = new Set<string>();
+  const externalUses = new Map<string, string>();
+  for (const { provider, output, requiresTechnology } of external) {
+    if (requiresTechnology === undefined) continue;
+    technologies.add(requiresTechnology);
+    externalUses.set(provider + "/" + output, requiresTechnology);
+  }
   const forms = new Map<string, SiteStockRecipe>();
   let hasWalkApproach = false;
   const offers = new Map<string, SiteStockRecipe>();
@@ -334,10 +356,19 @@ export function siteStockRegistry(
       throw RangeError("Unbound step slots");
     if (margin !== undefined && (!steps || !Number.isFinite(margin) || margin <= 0 || margin >= 1))
       throw RangeError("Unbound stair panel");
+    const datum = recipe.horizontalDatum;
+    if (datum !== undefined) {
+      if (!recipe.verify || !Object.is(datum.version, 1) || Object.keys(datum).length !== 4)
+        throw RangeError("Invalid horizontal Site datum");
+      parseLocalId(datum.datum, "/site/datum");
+      parseLocalId(datum.surface, "/site/part");
+      parseSymbol(datum.contract, "/site/datum/contract");
+    }
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({
       ...recipe,
+      ...(datum && { horizontalDatum: Object.freeze({ ...datum }) }),
       ...(selection && { graphSelection: Object.freeze({ ...selection }) }),
       ...(recipe.raisedSocket !== undefined && {
         raisedSocket: Object.freeze({ ...recipe.raisedSocket }),
@@ -346,6 +377,7 @@ export function siteStockRegistry(
       services: Object.freeze([...recipe.services]),
     });
     hasWalkApproach ||= row.walkApproach !== undefined;
+    if (row.requiresTechnology) technologies.add(row.requiresTechnology);
     forms.set(row.form, row);
     offers.set(key, row);
   }
@@ -364,6 +396,9 @@ export function siteStockRegistry(
     ),
     rows: Object.freeze([...forms.values()]),
     hasWalkApproach,
+    technologies: Object.freeze([...technologies].sort()),
+    externalTechnology: (provider: string, output: string) =>
+      externalUses.get(provider + "/" + output),
     hasMeasurements: measurements.size !== 0,
     hasMeasuredRules:
       measurements.size > 0 &&

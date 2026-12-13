@@ -2,7 +2,7 @@ import { paveFrontage, verifyFrontage, type SiteFrontage } from "./frontage";
 import type { GeometryBatch, OpticalSurface, SurfaceSlot } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { SymbolDefinition } from "@scenurgy/contracts";
-import type { SiteStockRecipe } from "./stock";
+import type { SiteHorizontalDatum, SiteStockRecipe } from "./stock";
 import type { SiteProviderPack } from "../../specialists/site/installation";
 import type { SiteItem, SiteStyle } from "../../site/model";
 import type { SiteParcel } from "../../site/parcel";
@@ -65,6 +65,7 @@ export interface SiteAssetOffer {
   readonly services: readonly string[];
   /** Technical capability required in the verified placement region. */
   readonly requiresTechnology?: string;
+  readonly horizontalDatum?: SiteHorizontalDatum;
   /** Existing concrete supertypes that this more specific family implements. */
   readonly parents?: readonly string[];
   /** Clear, graded area. Never inferred from a gallery camera or bounding sphere. */
@@ -429,6 +430,7 @@ export function siteAssetPack(
       ...(offer.requiresTechnology !== undefined && {
         requiresTechnology: offer.requiresTechnology,
       }),
+      ...(offer.horizontalDatum && { horizontalDatum: offer.horizontalDatum }),
       ...(offer.walkApproach && {
         walkApproach: offer.walkApproach,
         verifySlots: "native/v1" as const,
@@ -480,6 +482,8 @@ export function siteAssetPack(
       !offer.support &&
       !offer.walkApproach &&
       enrolledGroundSurvey(offer.survey);
+    if (recipe.horizontalDatum && !native)
+      throw Error("Horizontal Site datum needs its exact native survey");
     if (native) fixture.set(recipe.build, { inspect: recipe.verify, native });
   }
   return { namespace, version, symbols, uses, recipes };

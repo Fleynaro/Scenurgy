@@ -72,3 +72,23 @@ when the shafts splay. It leaves the existing editor parameters and
 historical native gallery geometry unchanged. The electrical dock instead
 has its own planar `electric.base`; neither feature grants permission
 to place an object on an existing table.
+
+### Preparing a kettle from a generated worktop
+
+The exact optional Site Workbench supplier declares its real countertop
+datum. The [tabletop reader](../../../settlement/specialists/site/tabletop.ts)
+reopens its already published pose and both native tiers, measures the full
+requested surface and vacant volumes, and uses the common bounded placed
+support lease for an independent receiver. A copy of its World binding or a
+detached builder preview cannot issue that lease.
+
+The [native recipients](../../site-kettles.ts) implement one abstract
+`cookware:Kettle` interface. The hearth receiver has three actual soles.
+The electric receiver has an actual dock and requires the explicit
+`cookware:ElectricalHeat` capability across the proposed occupied cells in
+the retained `technology:availableIn` map. Denial or an uncertified cell
+cannot be licensed by colour, period, wealth, or a reader's choice of output.
+The [focused World read tests](../../../../tests/integration/generation/site-tabletop-use.test.ts)
+exercise both prepared receivers, reject legacy impostors and demonstrate
+the same donor facts after an authenticated cold replay. They do not publish
+a joined kettle or simulate electricity, heat or load-bearing performance.

@@ -126,3 +126,8 @@ export {
 } from "./regional-continuation";
 
 export { regionalTechnologySitePack, technologyAvailability } from "./technology";
+export {
+  restoreSiteTabletopUse,
+  restoreTabletopAtBoundary,
+  type SiteTabletopDemand,
+} from "./tabletop";

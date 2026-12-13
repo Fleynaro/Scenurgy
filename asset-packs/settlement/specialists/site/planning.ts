@@ -177,12 +177,7 @@ function prepare(
     return value;
   };
   const technology = catalog.packPin(regionalTechnologySitePack.namespace)
-    ? projectRegionalTechnology(
-        ir,
-        survey,
-        new Set(stock.rows.flatMap((r) => (r.requiresTechnology ? [r.requiresTechnology] : []))),
-        budget,
-      )
+    ? projectRegionalTechnology(ir, survey, new Set(stock.technologies), budget)
     : undefined;
   const regionPalette = projectSitePalette(calls, shape, survey, budget);
   const spatialPalette = supportsSpatialPalette(catalog) ? regionPalette : undefined;
