@@ -1,4 +1,4 @@
-import { cross, dot, offset, shift, sub } from "../core/index";
+import { cross, dot, offset, routeFrame, shift, sub } from "../core/index";
 import type { Point, RouteFrame, RoutePath } from "../core/index";
 import type { RouteSkin } from "../core/skin";
 import { prism, stations } from "../core/sweep";
@@ -33,15 +33,25 @@ export class Pavement {
   readonly bays: number;
   readonly damaged = new Set<number>();
   /** @param skin - Receiver. @param id - Edge address. @param path -
-   * Finished alignment. @param p - Validated dimensions. */
+   * Finished alignment. @param p - Validated dimensions. @param verticalDepth -
+   * Exact two-station planar slab with vertical, rather than normal, depth.
+   * The caller must have admitted a straight constant-grade one-bay section. */
   constructor(
     readonly skin: RouteSkin,
     readonly id: string,
     readonly path: RoutePath,
     readonly p: RoadSettings,
+    readonly verticalDepth?: true,
   ) {
     admitRoad(path, p);
-    this.frames = stations(path);
+    if (
+      verticalDepth &&
+      (path.bend || path.bank || path.easing || p.walkLeft || p.walkRight || p.holes)
+    )
+      throw new RangeError("Vertical grade strip requires one straight intact slab");
+    // A constant-grade plane needs no extra stations; intermediate Float32
+    // rounding would otherwise kink an exact foundation/support interface.
+    this.frames = verticalDepth ? [routeFrame(path, 0), routeFrame(path, 1)] : stations(path);
     this.bays = this.frames.length - 1;
     this.step = path.length / this.bays;
     this.section = roadSection(p);
@@ -285,7 +295,13 @@ export class Pavement {
         section.right,
         -p.thickness,
         0,
-        { solid: true, noTop: true, start: !i && start, end: i === this.bays - 1 && end },
+        {
+          solid: true,
+          noTop: true,
+          start: !i && start,
+          end: i === this.bays - 1 && end,
+          ...(this.verticalDepth && { verticalDepth: true }),
+        },
       );
     }
     for (let lane = 0; lane < p.lanes; lane++) this.lane(lane);

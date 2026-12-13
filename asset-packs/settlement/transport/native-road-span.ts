@@ -125,17 +125,35 @@ function retainTerminal(t: RetainedRoadTerminal): RetainedRoadTerminal | undefin
   };
 }
 
-/** Owner-local native materialization only; no source read, geometry acceptance or
- * Write authority is implied. All downstream verifiers see the same two real streams. */
-export async function materializeNativeRoadStrip(
-  input: {
-    readonly fromMm: Vec3;
-    readonly toMm: Vec3;
-    readonly frame: DurableId;
-    readonly widthMm: number;
-    readonly lod: 0 | 1 | 2;
-    readonly section?: RoadEdits;
-  },
+interface NativeStrip {
+  /** Exact frame coordinates of the roadway's finished surface, in millimetres. */
+  readonly fromMm: Vec3;
+  readonly toMm: Vec3;
+  readonly frame: DurableId;
+  readonly widthMm: number;
+  readonly lod: 0 | 1 | 2;
+  readonly section?: RoadEdits;
+}
+
+/** @param input - Requested level strip. @param signal - Preparation fence.
+ * @returns The independent Routes streams, without any land approval. */
+export function materializeNativeRoadStrip(input: NativeStrip, signal?: AbortSignal) {
+  return materializeRoadway(input, "level", signal);
+}
+
+/** @param input - Straight constant-grade strip with an explicitly vertical depth.
+ * @param signal - Preparation fence. @returns The independent Routes streams.
+ * The typed slope and exact cut do not certify any adjoining span, bearing, or grant. */
+export function materializeNativeRoadRamp(input: NativeStrip, signal?: AbortSignal) {
+  return materializeRoadway(input, "vertical-planar", signal);
+}
+
+/** @param input - Builder-local section. @param profile - Exact physical sweep convention.
+ * @param signal - Preparation fence. @returns A real independent render/contact pair,
+ * or the local metric or budget refusal. No external owner is read or mutated. */
+async function materializeRoadway(
+  input: NativeStrip,
+  profile: "level" | "vertical-planar",
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
@@ -143,10 +161,11 @@ export async function materializeNativeRoadStrip(
   const alongX = a[0] !== b[0] && a[2] === b[2],
     alongZ = a[2] !== b[2] && a[0] === b[0],
     axis = alongX ? 0 : 2,
-    run = b[axis] - a[axis];
+    run = b[axis] - a[axis],
+    rise = b[1] - a[1];
   if (
     (!alongX && !alongZ) ||
-    a[1] !== b[1] ||
+    (profile === "level" ? rise !== 0 : rise === 0) ||
     ![...a, ...b].every((n) => Number.isSafeInteger(n) && Math.abs(n) <= maxRunMm) ||
     !Number.isSafeInteger(widthMm) ||
     widthMm < 1800 ||
@@ -196,7 +215,13 @@ export async function materializeNativeRoadStrip(
   try {
     // Compute at origin in +Z before exact sign/swizzle. Passing 90° through
     // trigonometry would perturb an unchanged retained edge in Float32.
-    native = await buildRoadway({ length: Math.abs(run) / 1000 }, settings, lod, signal);
+    native = await buildRoadway(
+      { length: Math.abs(run) / 1000, ...(rise && { rise: rise / 1000 }) },
+      settings,
+      lod,
+      signal,
+      profile === "vertical-planar" ? profile : undefined,
+    );
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" } as const;

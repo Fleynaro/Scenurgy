@@ -1,5 +1,6 @@
 import type { DurableId } from "@scenurgy/contracts";
-import { readFaces } from "./mesh";
+import { covers } from "./coverage";
+import { isClosedIndexedShell, readFaces } from "./mesh";
 import type { Face, Point, RouteMesh } from "./mesh";
 import { inspectRouteStrip } from "./strip";
 import type { RouteStripRefusal } from "./strip";
@@ -187,4 +188,89 @@ export function verifyLevelRoad(
   signal?: AbortSignal,
 ): RampVerification {
   return verifyPlanarRoad("level", road, obstacles, { ...demand, gradePermille: 1 }, signal);
+}
+
+/** Exact vertical section shared by two differently pitched slab bodies. */
+export interface GradeSlabMouth {
+  /** Shared frame-space centre of the upper rim, in millimetres. */
+  readonly atMm: Point;
+  /** Axis normal to the cap; outward points from the old slab into the new slab. */
+  readonly axis: 0 | 2;
+  readonly outward: -1 | 1;
+  readonly widthMm: number;
+  /** Vertical depth of both cap faces, independent of either slope. */
+  readonly depthMm: number;
+}
+
+/** Prove a physical butt joint instead of pretending that two different tangent
+ * frames are one rigid mated socket. The parent must separately verify grade,
+ * running surfaces and travel clearance, including the external support.
+ * @param before - Independently built closed body ending at the cap.
+ * @param after - Independently built closed body beginning at the cap.
+ * @param mouth - Exact common cut in the immutable frame of the two bodies.
+ * @param signal - Optional cancellation fence. @returns Whether both full-width
+ * render and contact walls meet at one cut, without open seams or overlap. */
+export function verifyGradeSlabMouth(
+  before: RampLayer,
+  after: RampLayer,
+  mouth: GradeSlabMouth,
+  signal?: AbortSignal,
+) {
+  const { atMm, axis, outward, widthMm, depthMm } = mouth;
+  if (
+    !before.frame ||
+    before.frame !== after.frame ||
+    (axis !== 0 && axis !== 2) ||
+    (outward !== -1 && outward !== 1) ||
+    ![...atMm, depthMm].every((n) => Number.isSafeInteger(n * 2) && Math.abs(n) <= 64_000) ||
+    !Number.isSafeInteger(widthMm) ||
+    widthMm <= 0 ||
+    widthMm > 16_000 ||
+    depthMm <= 0 ||
+    depthMm > 4000
+  )
+    return false;
+  const origin: Point = [2 * atMm[0], 2 * atMm[1], 2 * atMm[2]];
+  const side = axis === 0 ? 2 : 0;
+  const inward = outward === 1 ? -1 : 1;
+  for (const stream of ["geometry", "collision"] as const) {
+    for (const [owner, sign] of [
+      [before, outward],
+      [after, inward],
+    ] as const) {
+      signal?.throwIfAborted();
+      const faces = readFaces(owner[stream], origin);
+      if (typeof faces === "string" || !isClosedIndexedShell(faces)) return false;
+      const cap = [];
+      for (const face of faces) {
+        // Before and after may touch at the common cap only. A normal-depth
+        // ramp's protruding underside is therefore a refusal, not clipping.
+        if ((sign === 1 ? face.max[axis] : -face.min[axis]) > 0) return false;
+        if (face.min[axis] || face.max[axis]) continue;
+        if (
+          face.min[1] < -2 * depthMm ||
+          face.max[1] > 0 ||
+          face.min[side] < -widthMm ||
+          face.max[side] > widthMm
+        )
+          return false;
+        cap.push(face);
+      }
+      if (
+        covers(cap, {
+          normal: axis,
+          sign,
+          plane: 0,
+          u: side,
+          v: 1,
+          u0: -widthMm,
+          u1: widthMm,
+          v0: -2 * depthMm,
+          v1: 0,
+        }) !== "Covered"
+      )
+        return false;
+    }
+  }
+  return true;
 }

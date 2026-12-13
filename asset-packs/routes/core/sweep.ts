@@ -41,17 +41,24 @@ export function prism(
     noTop?: boolean;
     noLeft?: boolean;
     noRight?: boolean;
+    /** Extrude depth on world Y for a vertical cut meeting a graded slab. */
+    verticalDepth?: true;
   } = {},
 ) {
   if (!(left < right && low < high)) throw new RangeError("Invalid swept member");
-  const A = offset(a, left, low),
-    B = offset(b, left, low),
-    C = offset(b, right, low),
-    D = offset(a, right, low);
-  const E = offset(a, left, high),
-    F = offset(b, left, high),
-    G = offset(b, right, high),
-    H = offset(a, right, high);
+  // Keep the tangent and normal frame intact for logical sockets. A vertical
+  // section is a different extrusion convention: slab depth never shifts
+  // its underside along the ramp past an adjacent level portal.
+  const corner = (frame: RouteFrame, x: number, depth: number) =>
+    flags.verticalDepth ? shift(offset(frame, x), [0, 1, 0], depth) : offset(frame, x, depth);
+  const A = corner(a, left, low),
+    B = corner(b, left, low),
+    C = corner(b, right, low),
+    D = corner(a, right, low);
+  const E = corner(a, left, high),
+    F = corner(b, left, high),
+    G = corner(b, right, high),
+    H = corner(a, right, high);
   // In local XYZ: +Z cross +X gives the upward deck normal. Each other
   // boundary follows the opposite oriented half-edges of its neighbours.
   if (!flags.noTop) skin.quad(id, finish, E, F, G, H, flags.solid);

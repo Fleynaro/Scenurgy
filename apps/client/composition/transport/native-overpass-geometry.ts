@@ -38,7 +38,15 @@ function around(x: number, z: number, along: Axis, reach: number, half: number):
   return { x0: x - dx, x1: x + dx, z0: z - dz, z1: z + dz };
 }
 
-function inside(source: Source["plan"], r: HorizontalPatch, checkLower = false) {
+/** @param source - Original admitted tile plan. @param r - Whole metric strip, metres.
+ * @param omitPavement - Refuse even a nominal existing road within a bearing/approach.
+ * @returns Whether all tiles touched by the footprint are observed and dry.
+ * This does not replace the independent reads of physical pavement and soil. */
+export function insideDryRoadWindow(
+  source: Source["plan"],
+  r: HorizontalPatch,
+  omitPavement = false,
+) {
   const { size, cellSize, tiles } = source;
   const col = (u: number) => u / cellSize + size / 2;
   const a = Math.floor(col(r.x0)),
@@ -49,7 +57,7 @@ function inside(source: Source["plan"], r: HorizontalPatch, checkLower = false) 
   for (let z = c; z < d; z++)
     for (let x = a; x < b; x++) {
       const tile = tiles[z * size + x];
-      if (!tile || tile.water || tile.bridge || tile.excluded || (checkLower && tile.road))
+      if (!tile || tile.water || tile.bridge || tile.excluded || (omitPavement && tile.road))
         return false;
     }
   return true;
@@ -117,7 +125,7 @@ export async function measureNativeOverpass(
   const half = spanMm / 2;
   const lowerArea = around(x, z, lower, lowerReachMm / 1000, lowerWidthMm / 2000);
   const deckArea = around(x, z, upper, half / 1000, upperWidthMm / 2000);
-  if (!inside(plan, deckArea) || !inside(plan, lowerArea)) return;
+  if (!insideDryRoadWindow(plan, deckArea) || !insideDryRoadWindow(plan, lowerArea)) return;
 
   // A foreign occupancy envelope is a blocker even when no of its shell
   // triangles enter this prism. Do not treat an unmeasured void as empty.
@@ -175,7 +183,7 @@ export async function measureNativeOverpass(
     );
     // Check exact actual historic shoulders too, not just the narrower useful
     // lane. Tile exclusion supplements this physical read, not a replacement.
-    if (!inside(plan, pad, true)) return;
+    if (!insideDryRoadWindow(plan, pad, true)) return;
     const exact = {
       x0: pad.x0 * literalScale,
       x1: pad.x1 * literalScale,
@@ -339,5 +347,7 @@ export async function measureNativeOverpass(
     parts: await Promise.all(Object.values(parts).map(sheetHashes)),
   });
   signal.throwIfAborted();
-  return { parts, fingerprint };
+  // The optional in-edition approach consumes the remeasured bridge's exact
+  // cut, not a duplicated alignment reconstruction or a new committed field.
+  return { parts, fingerprint, portal: { along, axis: upper, half, bedMm } };
 }

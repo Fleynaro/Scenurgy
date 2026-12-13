@@ -89,7 +89,13 @@ export function nativeOverpassDraft(
   command: DurableId,
   input: NativeOverpassDemand,
 ) {
-  return nativeRouteDraft(head, command, routeOverpass, [
+  return nativeRouteDraft(head, command, routeOverpass, overpassParameters(input));
+}
+
+/** @param input - Dimensions shared by independent and approached crossings.
+ * @returns The exact ordered numeric arguments of the crossing itself. */
+export function overpassParameters(input: NativeOverpassDemand) {
+  return [
     ...input.station,
     input.lowerAxis,
     input.lowerWidthMm,
@@ -100,9 +106,11 @@ export function nativeOverpassDraft(
     input.spanMm,
     input.riseMm,
     input.slabMm,
-  ]);
+  ];
 }
-function normalize(args: readonly unknown[]): NativeOverpassDemand | undefined {
+/** @param args - Normalized scalar values, never asset geometry or author permission.
+ * @returns The bounded crossing dimensions with no default substitution. */
+export function readOverpassParameters(args: readonly unknown[]): NativeOverpassDemand | undefined {
   if (args.length !== 11) return;
   const [
     x,
@@ -149,12 +157,12 @@ function normalize(args: readonly unknown[]): NativeOverpassDemand | undefined {
 }
 export function readOverpassDemand(ir: GenerationIR) {
   const row = readNativeRouteFields(ir, routeOverpass);
-  return row && normalize(row);
+  return row && readOverpassParameters(row);
 }
 export function readOverpassReceipt(record: Record<string, unknown>) {
   const station = record.station;
   if (!Array.isArray(station) || station.length !== 2) return;
-  return normalize([
+  return readOverpassParameters([
     ...(station as readonly unknown[]),
     record.lowerAxis,
     record.lowerWidthMm,

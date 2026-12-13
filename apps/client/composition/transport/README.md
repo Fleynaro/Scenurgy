@@ -154,7 +154,6 @@ not proven impossible. An explicit upper length has one exact attempt;
 the rise, grade and ramp are never substituted by this search. Only the
 selected command and fixed physical plan reach approval, F11 and cold read.
 
-
 ## Observe two retained ends from Standard
 
 [The paired pavement reader](pavement-ends.ts) reopens one already admitted
@@ -187,7 +186,6 @@ recipes.
 cover differently oriented, differently sized roads and native stock in the
 same real Worlds, exact detached and cold reads, absent native pavement,
 duplicate/through ends, and an actual unsupported ground slope with no write.
-
 
 ## Opt in to one native level road append
 
@@ -334,3 +332,38 @@ ends are not implicitly reachable from the lower road. The
 committed two rotated variants, recovered both owners, and separately measured
 lower pavement, upper surface and soffit in Havok from each final mesh stream.
 They also check a too-low physical soffit and missing native bank contact.
+
+## Add one measured grade to a new upper crossing
+
+An [explicit separate edition](../site/native-approach.edition.ts) can
+review an 8–24 m straight inclined approach at either end of a new
+two-height crossing. It passes one reviewed `routeapproach:span` through
+the same installed recipient and F11 commit guard, including the original
+lower clearance. The exact upper cut is read from the measured native
+bridge. The approaching Routes slab uses vertical depth, so the two
+different slopes can share a full physical cut without intersecting below
+it or pretending their tangent frames are identical.
+
+The independent verifier reads both indexed streams: the original dry flat
+ground and existing pavement, full-width opposing slab faces, open
+headroom along the slope, and compatible caps on a bounded supporting
+chain. It enumerates only 16 lattice-fitting SDK bearing candidates and
+does not leave more than 4.5 m between supports or open ends in this
+edition. These bounds certify geometry, not load capacity. Review claims
+nothing; exact F11 remeasurement must pass to publish one entity with its
+native parts. A cold fork re-admits and remeasures that same command and
+all geometry without a writer. No older recipe, default World Generator,
+Player menu, or terrain shape is changed.
+
+The lower road **is not connected** to the approach: the outer upper
+edge remains elevated. A true ramp into an existing lower road requires a
+verified junction aperture, a new turn/merge, an appropriate low support
+or earthwork interface, and authority over the affected pavement. Curves,
+soil grades/water, barriers and dynamic traffic are likewise not backed
+by this exact bounded edition.
+
+[Production-path regression](../../../../tests/integration/spatial/native-approach-world.test.ts):
+opposite approaches on both axes and independent pitches/grades, dual
+World and cold Havok rays across the seam, loss of only a native cap or
+soil surface, and atomic excessive-grade refusal. No browser or phone
+performance measurement is provided.

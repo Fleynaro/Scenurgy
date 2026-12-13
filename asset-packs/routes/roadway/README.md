@@ -20,3 +20,19 @@ Open **Models → Routes → Roadway & sidewalks** (`/models.html?model=routes%2
 **LOD0/1/2** on Civic boulevard measured **1,652 / 1,180 / 1,084 triangles**. Remove small studs, optical cracks, longitudinal paving and footway seams first, then transverse joints and edging. The collision mesh retains kerbs, road thickness and every real depression at all three levels. A bare unstriped surface with no finer features can legitimately retain identical structural geometry. Material-batched draws retain stable slots for individual lanes, pavement sides, cracks, seams, paint bars, studs and pothole components. [RouteSkin](../core/skin.ts) bounds transfer sizes and validates actual triangle coverage. These captures are not physical mobile-device measurements.
 
 Run `npm exec vitest run tests/unit/routes/roadway.test.ts`. The gallery matrix builds all 27 preset/LOD combinations. Held-out cases exercise physical versus optical erosion, a one-sided raised section, an inclined five-lane bend into a pitched socket, negative joins, grade, inside radius and depth limits.
+
+### Vertical-depth planar slab
+
+The normal roadway sweeps depth perpendicular to the graded lane. An
+opt-in signed composition can instead call `buildRoadway(path, edits, lod,
+signal, "vertical-planar")` for a straight unbanked, intact strip without
+sidelines/sidewalks. Its structural depth follows world Y, so a sloping
+soffit does not project past a vertical cut shared with a different
+grade. The single planar bay retains the native pavement and base slots
+and independent contact triangles at one exact cap per end; further
+structural tessellation does not improve a plane. Existing gallery
+presets, non-planar profiles and their recipe bytes do not change.
+Logical tangent sockets retain their real grade. There is no automatic
+connection merely because a new structural cut exists; the
+[World approach](../../../apps/client/composition/transport/README.md#add-one-measured-grade-to-a-new-upper-crossing)
+measures both full meshes, clearance and foundations before publishing.
