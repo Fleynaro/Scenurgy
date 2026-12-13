@@ -1,5 +1,6 @@
 import { projectRegionalContinuation, regionalContinuationClause } from "./regional-continuation";
 import { socketTargets } from "./socket-source";
+import { planarSiteKind, planarSiteLink, planarSiteNetwork } from "./planar-links";
 import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
 import { demandedLandings } from "../../site/landings";
 import { componentGraphs } from "./topology";
@@ -25,7 +26,6 @@ import { facingTurn, siteFacingOperation, supportsSiteOrientation } from "./orie
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
 import {
   pairStations,
-  siteRelations,
   siteRoot,
   siteApproach,
   siteType,
@@ -224,15 +224,9 @@ function prepare(
       relations.push({ kind: "connect", from, to, distance: 1, via });
       return;
     }
-    const kind = siteRelations.find((k) => "site:" + k === op);
+    const kind = planarSiteKind(op);
     if (kind) {
-      const from = role(args[0]),
-        to = role(args[1]),
-        distance = number(args[2]);
-      ensure(
-        roles.has(from) && roles.has(to) && distance >= 0 && (kind !== "connect" || distance === 1),
-      );
-      relations.push({ kind, from, to, distance });
+      relations.push(planarSiteLink(kind, args, roles));
       return;
     }
     const id = role(args[0]);
@@ -358,10 +352,7 @@ function prepare(
       ensure(layer?.kind === "literal" && typeof layer.value === "string");
       survey.course(shape(args[0]), layer.value);
     } else if (op === "site:network") {
-      const graph = shape(args[0]);
-      ensure(graph.kind === "graph" && !graph.directed && graph.nodes.every((n) => roles.has(n)));
-      for (const { from, to } of graph.edges)
-        links.push({ from, to, kind: "connect", distance: 1 });
+      links.push(...planarSiteNetwork(shape(args[0]), roles));
     } else apply(c, demands, links);
   }
   if (land) ensure([land.rivers, land.lakes].every((n) => Number.isInteger(n) && n >= 0));

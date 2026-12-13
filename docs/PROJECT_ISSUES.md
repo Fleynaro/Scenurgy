@@ -196,6 +196,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **Additional local evidence:** [An ordinary scoped native resource alternative](../tests/integration/generation/site-scope-resources.test.ts) verifies that an already-authorized fresh slot can complete a free whole-site activity when dormant exact stock cannot be activated. Existing pins and the independently installed seat remain, while explicit activation and the total capacity still refuse. The same ordinary recipe/relationship records restore the selected supplier; exact retained-source choice formats are unchanged. No signed or occupied authority is added.
 
+**Additional local evidence:** [Typed socket birth with a dry civic route](../tests/integration/settlement/site-multilevel-links.test.ts) keeps a native two-storey venue, furnishings at separate measured heights and an independent outdoor provider in one ordinary World. The legacy socket reader now checks each directly authored planar link and explicit network edge against the original command. A physically good-looking layout cannot hide an omitted or weakened bound or substitute a reversed source link. Existing native walks, pins, valid saves and the legacy five-cell service surrogate are unchanged. Population-grounded links and rule effects do not receive new replay authority.
+
 ### F06
 
 **Deferred commitments and future feasibility**

@@ -25,6 +25,11 @@ function role(t?: Term) {
   return t.ref;
 }
 
+/** @param op - Typed operation. @returns Whether its first operand
+ * declares a population rather than one fixed request-local role. */
+export const isSitePopulationSource = (op: string) =>
+  ["site:count", "site:density", "site:include", "site:coverage"].includes(op);
+
 /** @param ir - Authenticated original command. The kernel receives whole, typed variables,
  * never slot names inferred from a label or an expanded inventory from the client.
  * @param catalog - Installed type lattice for named membership.
@@ -43,10 +48,8 @@ export function* sitePopulations(
   selected?: ReadonlyMap<string, number>,
 ): Generator<{ ir: GenerationIR; groups: readonly SitePopulation[] }> {
   const { ir, demands } = walkNetworkSource(input, debit);
-  const isGroup = (op: string) =>
-    ["site:count", "site:density", "site:include", "site:coverage"].includes(op);
   const declarations = ir.constraints.filter(
-    (c) => c.expression.kind === "call" && isGroup(c.expression.op),
+    (c) => c.expression.kind === "call" && isSitePopulationSource(c.expression.op),
   );
   if (!declarations.length) {
     ensure(!selected?.size);
@@ -58,7 +61,7 @@ export function* sitePopulations(
   const occupied = new Map<LocalId, readonly [number, number]>();
   const members = new Set<LocalId>();
   const rest = ir.constraints.filter(
-    (c) => c.expression.kind !== "call" || !isGroup(c.expression.op),
+    (c) => c.expression.kind !== "call" || !isSitePopulationSource(c.expression.op),
   );
   const spacing = rest.find(
     (c) => c.expression.kind === "call" && c.expression.op === "site:resolution",

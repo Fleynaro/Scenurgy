@@ -3,6 +3,7 @@ import { projectRegionalContinuation, supportsRegionalContinuation } from "./reg
 import { projectRegions } from "./regional";
 import { frontageScopesConflict, frontageZoneLimit } from "../../site/regions/contracts";
 import { socketTargets, checkSocketTargets } from "./socket-source";
+import { checkDirectPlanarLinks } from "./planar-links";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
 import { walkNetworkOperation } from "./walk-network";
@@ -546,6 +547,10 @@ export async function checkSiteSource(
   if (kit.stock.rows.some((r) => r.socketOperation)) {
     ensure(priorRevision === 0);
     checkSocketTargets(ir, kit.stock, request.items);
+    // The legacy socket proof checks the floor owner but does not otherwise
+    // replay the entire projection. Restore the explicit surface obligations
+    // from the same authenticated birth, independently of a plausible plan.
+    if (!relational && !measured.closure) checkDirectPlanarLinks(ir, request);
   }
   if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently
