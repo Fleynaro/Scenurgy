@@ -151,3 +151,55 @@ Negative requests leave the immutable head and view untouched, with no
 event batch and no terminal command receipt. An unresolved command may
 still have a live retry claim. This is not a successful checkpoint, and
 the test never drops the claim to force an apparent save.
+
+## Can these two fresh banks take a Routes span?
+
+The [replay comparison](../../../../../tests/integration/spatial/collector-reach.ts)
+is **test-only**. Run `npx vitest run tests/integration/spatial/collector-banks.test.ts -t 'prepares both'`.
+It adds no owner, edit or permission. Both Worlds still have four original
+addresses and a river with no bridge after the independent cold read.
+
+**Flush to the existing dry tips: no.** The Routes builder accepts both
+lengths and delivers carriageway and foot sockets of the right widths.
+At all three Routes LODs, 120 mm of pavement plus 200 mm of deck would put
+the bottom 275 mm **below** the soil and the maximum observed water surface
+(both zero). The test measures the actual render and contact underside over
+each full-width 750 mm bank seat and a full-width metre over indexed water.
+That is already enough to disprove clearance. The whole underside query also
+exhausts its 48-face rectangle bound; the local negative witnesses are not
+a substitute positive receipt.
+
+| Cold Site | Tip gap | Level dry reach from each tip | Run on short side after seat | Required peak grade there |
+| --------- | ------: | ----------------------------: | ---------------------------: | ------------------------: |
+| 31007, Z  |    51 m |              33.375 / 7.875 m |                      7.125 m |                     8.42% |
+| 7376, X   |    54 m |              27.625 / 10.25 m |                      9.500 m |                     6.32% |
+
+Dry reach counts complete, consecutive 125 mm strips across the entire
+pavement width on both the near and far soil and the original contact.
+Grades are for those conservative lengths: with 125 mm freeboard the rise
+is at least 400 mm, and a cubic ramp with level ends peaks at 1.5 times
+its mean grade. At the tested 5% limit at least 12 m is needed per bank.
+
+**From the hub rims instead: detached geometry only.** Rounding the target
+elevation upwards to a 1/128 m step gives +0.4453125 m. Whole-metre eased
+runs of 13 m leave a 42 m or 46 m deck. On each LOD, the proposed native
+deck passes the [exact section reader](native.ts) on its emitted Float32
+planes. Both ramp ends have measured contact widths; the two roads and
+their paired walks mate to the deck. That is not a supported crossing.
+The ramps occupy both existing flat outer stations, start 75 mm into
+original ground and leave the deck underside over 125 mm above unmodified
+soil. The current [wet reader](index.ts) requires exact analytical ticks,
+level approaches and level support; nominal 120 mm is not an exact tick.
+The legacy writer accepts neither these signed locations nor this width.
+
+A future **original-generation grant** would need bilateral consent to
+replace those planned outer flats before publication, with the two hub
+rims and every protected entrance immutable. Limit this first design to
+a single intervening page and the two hub pages. Pavement ends half a pitch
+beyond the station, but terrain quads belong to their low-axis sample:
+the first half-pitch of the low ramp needs that adjacent land owner too.
+Require graded dry support under the actual ramps, abutments under both
+seats, unchanged water, bounded obstacle checks and one replayable owner for
+both approaches and the deck. Keep the existing charges, route contact,
+optical coverage and independent cold checks. If any fail, nothing publishes.
+This design does not permit editing a saved district.

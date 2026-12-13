@@ -44,6 +44,7 @@ import {
 import { type Face, type Point, clippedPatchElevation } from "@scenurgy/generation/routes/mesh";
 import { literalScale as L } from "@scenurgy/settlement-pack/transport/literal-exact";
 import { corners } from "../settlement/street-lanes";
+import { compareCollectorReach } from "./collector-reach";
 import {
   inspectCollectorJoint,
   type CollectorJoint,
@@ -583,6 +584,15 @@ it.each([
         across = rotate ? 2 : 0;
       const mid = xy(Math.floor(row / M), 2);
       const { near, far, body } = await read(field, mid);
+      const rim = pitch / 2;
+      const s: Section = {
+        axis,
+        center: (row + 0.5 - (Math.floor(row / M) + 0.5) * M) * pitch,
+        bed: 0,
+        top: Math.fround(0.045),
+        lane,
+        walk: rim - lane,
+      };
       const faces = [];
       for (const [zone, c, sign] of [
         ["homes", 15, 1],
@@ -616,16 +626,7 @@ it.each([
         // for both banks. The half-open terrain owns the whole seat, not an
         // extrapolated centre sample. Cover the complete station up to the
         // free rim and actual untouched ground 750 mm on both sides of it.
-        const rim = pitch / 2,
-          cut = sign * (1 - M / 2) * pitch;
-        const s: Section = {
-          axis,
-          center: (row + 0.5 - (Math.floor(row / M) + 0.5) * M) * pitch,
-          bed: 0,
-          top: Math.fround(0.045),
-          lane,
-          walk: rim - lane,
-        };
+        const cut = sign * (1 - M / 2) * pitch;
         const [lo, hi] = sign > 0 ? [cut - pitch, cut] : [cut, cut + pitch];
         const section = box(s, lo, hi),
           seat = box(s, cut - 0.75, cut + 0.75);
@@ -673,6 +674,13 @@ it.each([
       const open = Array.from({ length: 6 }, (_, i) => field.sample(...xy(row, 17 + i)));
       expect(open.some((t) => t.water)).toBe(true);
       expect(open.every((t) => !t.road && !t.bridge)).toBe(true);
+      if (!reverse) {
+        // A tile label only chooses where to inspect the named river.
+        // The observation itself requires the complete indexed water band.
+        const wet = open.flatMap((q, i) => (q.water ? [i] : []));
+        const band = ((Number(wet[0]) + Number(wet.at(-1)) + 1 - open.length) * pitch) / 2;
+        await compareCollectorReach(s, [near, far], body, band, project, signal);
+      }
       expect(cold.captureRootCheckpoint()).toEqual(saved);
       return { streets, faces };
     }
