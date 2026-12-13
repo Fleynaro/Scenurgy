@@ -81,3 +81,37 @@ through the bent surface. In Models, compare the same plate and camera
 before and after the ram and verify that the reset matches the clean panel.
 Do not infer ship-wide rigid-body collision, stress propagation, mobile
 performance or persistent World support from this pilot.
+
+## Follow-up — free flight, compartment stock and separation
+
+Flight is a presentation capability for every Models asset. A damage recipe
+enables an independent switch, off on entry. A normal flight needs no
+destruction build, and a late reply to an unarmed projectile cannot mutate
+the displayed state. An eligible model can prepare additional authored
+internal geometry when damage is first enabled. Turning damage off neither
+repairs the hull nor stops already detached pieces from drifting.
+
+Where a builder supplies economical compartment stock, it describes floors,
+partitions and equipment before contact, not a decorative mesh invented for
+one screenshot. The result must remain consistent with installed rooms and
+authored openings. The historical World recipe stays unchanged. A cross-
+section must show some recognizable interior behind a missing wall, while
+genuine open deck space remains open.
+
+The runtime may turn a provably disconnected group into a moving section.
+Load-bearing owners are separate from cosmetic batches; disconnected
+geometry that predates the damage is not evidence of separation. Compare
+the supported configuration against current surviving contacts, not against
+overlapping outer bounds or one chosen impact coordinate. The section keeps
+its real geometry and material slots, leaves the surviving stock and gets a
+bounded impulse and rotation. The view retains a separate bounded pool for
+these sections, so they do not vanish with transient sparks. This does not
+introduce rigid-body interactions between free sections or World saves.
+
+**Verification:** Start flight on a damage-capable and unrelated ordinary
+asset; verify disarmed controls and cancellation of a pending projectile.
+Check the Venator's unbroken hangar openings and the contents exposed from
+the same vantage after a large loss of exterior plating. Prove true
+separation under repeated edits and that a surviving seam or alternative
+support keeps the section attached. Capture the same section at two times
+after disconnection, and verify reset restores the original geometry.
