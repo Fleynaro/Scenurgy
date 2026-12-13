@@ -782,6 +782,14 @@ export async function installSiteProviders(
     )
       fault("Invalid use port dimensions");
   }
+  // All declared outputs remain in the catalog and in the exact pack hash.
+  // Only this setting's concrete provider/output pairs enter the shared
+  // runtime registry, including genesis grants and independent signed reads.
+  // An inactive sibling must not either poison the active constructive agenda
+  // or be considered an authorized parcel by subtype alone.
+  const activeRecipes = recipes.filter(({ provider, type }) =>
+    metadata.hasActiveProviderOutput(provider, type, context),
+  );
   const installation = Object.freeze({
     metadata,
     pin: core.pin,
@@ -808,7 +816,7 @@ export async function installSiteProviders(
     ...(paths.includes(packedVenueSitePack) && { packedFloors: true as const }),
     usage: Object.freeze(usage),
     stock: siteStockRegistry(
-      recipes,
+      activeRecipes,
       extensions.flatMap((p) => p.assessments),
       freezeData({ rules, uses, contacts }),
       fields[0],

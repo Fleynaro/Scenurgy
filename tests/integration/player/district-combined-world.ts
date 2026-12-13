@@ -91,9 +91,14 @@ function supplier(trials: number[]): SiteProviderPack {
 
 /** @param calls - Actual native construction observations for this installation.
  * @param rooms - Independent exact room provider selected by this test installation.
+ * @param stock - Optional district provider, linked exactly in each realm.
  * @returns Independent trusted Terrain, regional road, Levels, Furniture and Buildings. */
-export function districtWorldPacks(calls: number[], rooms: SiteProviderPack = levels) {
-  return [foothillSitePack, regionalSitePack, rooms, furniture, props, supplier(calls)];
+export function districtWorldPacks(
+  calls: number[],
+  rooms: SiteProviderPack = levels,
+  stock = supplier,
+) {
+  return [foothillSitePack, regionalSitePack, rooms, furniture, props, stock(calls)];
 }
 
 /** @param seed - Stable combined survey seed.
@@ -105,6 +110,7 @@ export async function runDistrictWorld(
   floors: Cell,
   options: {
     readonly rooms?: SiteProviderPack;
+    readonly stock?: (calls: number[]) => SiteProviderPack;
     readonly joinExit?: true;
     readonly hallPin?: Cell;
     readonly samples?: SiteSketch["samples"];
@@ -113,8 +119,10 @@ export async function runDistrictWorld(
   } = {},
 ) {
   const trials: number[] = [];
-  const kit = await installSiteProviders(districtWorldPacks([], options.rooms));
-  const kernel = await installSiteProviders(districtWorldPacks(trials, options.rooms).reverse());
+  const kit = await installSiteProviders(districtWorldPacks([], options.rooms, options.stock));
+  const kernel = await installSiteProviders(
+    districtWorldPacks(trials, options.rooms, options.stock).reverse(),
+  );
   const genesis = {
     world: parseDurableId("test:combined-height", ""),
     timeline: parseDurableId("test:origin", ""),

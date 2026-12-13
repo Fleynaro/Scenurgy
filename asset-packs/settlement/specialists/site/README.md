@@ -335,6 +335,18 @@ exact anchor without publishing anything.
 
 Run `npm exec vitest run tests/integration/assets/site-stock-kit.test.ts`. Two instruments satisfy one abstract type, a local period override reverses their order and a small parcel eliminates the preferred supplier. Changing both the request and plan cannot shrink a metric reservation. These are site-level checks, not claims about another pack’s geometry or mobile readiness.
 
+Numeric finish is independent of the catalog's active setting. A shared
+provider can advertise several exact types while one output is restricted to
+another setting. The manifest keeps every declaration; the Site installation
+indexes only active provider/type pairs for both constructive genesis grants
+and signed placement/readback. An inactive output cannot veto a valid sibling
+or become eligible just because its geometry fits a signed lot. The
+[scoped-output witness](../../../../tests/integration/player/p20-district-scope.test.ts)
+exercises a shared provider in the ordinary writer and at independent signed
+readback, while the [combined style test](../../../../tests/integration/player/p20-signed-style.test.ts)
+compares both native LODs of a connected pair of districts and furnishings
+without moving their surveyed landings or changing exact local finish pins.
+
 ### Optional district predicates
 
 Pass [districtSitePack](district.ts) to [installSiteProviders](installation.ts) to expose regional feature predicates under an additional exact pin. This is a semantic extension over the same surveyed surface, not a new object recipe. The original stock installation retains its own catalog address and refuses these symbols. The [projector](features.ts) resolves named declarations independently of row order and intersects all masks through [the same polygon sampler](survey.ts) used for role footprints. A missing name, incompatible feature kind or empty intersection cannot publish a weaker request.

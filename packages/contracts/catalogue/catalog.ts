@@ -396,6 +396,25 @@ export class Catalog {
   }
 
   /**
+   * @param provider - Exact qualified provider, not a discovery alias.
+   * @param output - Exact advertised type. @param scope - Host-owned active setting.
+   * @returns Whether this particular runtime recipe pair is visible in the setting.
+   * A mixed provider can expose one output without licensing a restricted sibling.
+   */
+  public hasActiveProviderOutput(provider: string, output: string, scope: CatalogScope): boolean {
+    this.validateScope(scope);
+    const suppliedBy = this.symbols.get(provider);
+    const type = this.symbols.get(output);
+    return (
+      suppliedBy?.kind === "provider" &&
+      type?.kind === "type" &&
+      this.eligible(suppliedBy, scope) &&
+      this.eligible(type, scope) &&
+      suppliedBy.outputs?.includes(output) === true
+    );
+  }
+
+  /**
    * Resolve exact qualified names or explicit aliases within one active setting.
    * Never choose arbitrarily from multiple candidates, and never search inactive packs.
    * @param name - Requested symbol or alias.
