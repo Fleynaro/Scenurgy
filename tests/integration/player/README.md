@@ -20,6 +20,17 @@ two hard street stations under that same tool. The optional three-storey
 provider is installed separately for the second walk, not added to the menu.
 Both walks start after checkpoint recovery and use the real stationary furniture.
 
+[Forest wing to the west shop](forest-wing-route.test.ts) combines a measured
+interior, named woodland, two western dwellings and an east-facing shop.
+The ordinary Standard writer chooses the wing station and all road cells.
+After cold restore, the test checks real chair-to-floor contact and walks
+between the two actual entry slabs and back under Havok. These are distinct
+Director requests: 35 × 4.7 m preserves the 31 × 5.3 m field's coverage but
+rounds the old [6,14] pin to [7,16]; only the original grid with an explicit
+desk/seat pairing keeps that first pin. A loose chair cannot reach a legal
+whole-cell station on the original grid. No automatic grid conversion or
+independent subcell placement is implied.
+
 [The held-out watershed](p20-nature.test.ts) goes through installed Standard, cold recovery,
 real transfer buffers under local scheduling and [independent material probes](p20-nature-probe.ts).
 The [director brief](p20-nature-input.ts) contains only outlines, area and proximity goals,

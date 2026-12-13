@@ -69,15 +69,16 @@ export function route(plan: SitePlan, from: Cell, to: Cell) {
 
 /** @param mesh - Actual indexed near geometry of the whole route.
  * @param id - The expected supplier, not a neighbouring owner at the same elevation.
+ * @param part - Exact named entry patch in the installed provider.
  * @returns Interior point of its trapezoid between the door or bay rim and the
  * street. Follow actual geometry; the average of a parcel and a station can lie
  * inside the building, or outside the supporting slab on an asymmetric apron. */
-export function pavedFront(mesh: SiteGeometry, id: string): Cell {
+export function pavedFront(mesh: SiteGeometry, id: string, part = "frontage.walk"): Cell {
   const xs: number[] = [],
     zs: number[] = [];
   for (const b of mesh.batches)
     for (const p of b.parts) {
-      if (p.owner !== id || p.part !== "frontage.walk") continue;
+      if (p.owner !== id || p.part !== part) continue;
       for (let k = 3 * p.firstFace; k < 3 * (p.firstFace + p.faceCount); k++) {
         const vi = 3 * Number(b.indices[k]);
         xs.push(Number(b.positions[vi]));
