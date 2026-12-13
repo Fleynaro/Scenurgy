@@ -23,6 +23,7 @@ export { installRoom };
 export type { ShipInstallFrame } from "./placement";
 
 const additions = {
+  frameDensity: 0,
   destructible: false,
   includeInteriors: refitDefaults.includeInteriors,
   keelMarkings: refitDefaults.keelMarkings,
@@ -62,7 +63,7 @@ const refitFields: readonly GalleryField[] = [
   },
 ];
 
-const fields: readonly GalleryField[] = [
+const damageFields: readonly GalleryField[] = [
   ...refitFields,
   {
     kind: "toggle",
@@ -70,6 +71,21 @@ const fields: readonly GalleryField[] = [
     label: "Destructible",
     help: "Prepare this model for the flight sandbox. Leave off for ordinary inspection.",
     group: "Simulation",
+  },
+];
+
+const fields: readonly GalleryField[] = [
+  ...damageFields,
+  {
+    kind: "range",
+    key: "frameDensity",
+    label: "Structural frame density",
+    help: "Internal ribs, decks and service runs revealed by hull damage. Zero omits all stock. Independent of mounted rooms.",
+    group: "Interiors",
+    min: 0,
+    max: 100,
+    step: 1,
+    unit: "%",
   },
 ];
 
@@ -123,7 +139,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   const values = checkedGalleryValues({ fields }, { ...first.values, ...additions, ...input });
   // This switch belongs to the composite Models builder, not the pinned
   // exterior recipe or the historical World provider's accepted inputs.
-  const { seed, lod: name, destructible, ...parameters } = values;
+  const { seed, lod: name, destructible, frameDensity, ...parameters } = values;
   const lod = name === "near" ? 0 : name === "mid" ? 1 : 2;
   const requested = decodeVenatorRefitParameters({ ...parameters, design: venatorRefitDesign });
   const enabled = requested.includeInteriors && lod !== 2;
@@ -132,9 +148,20 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
 
   const rooms = enabled ? await buildInteriors(lod, venatorMounts(adjusted)) : [];
   const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes)];
+  // Ribs belong to the original model, never a patch spawned by an impact.
+  // Keep draw order identical to the worker's temporary destructible rebuild.
+  const frame = frameDensity
+    ? (await import("./framing")).frameVenator(
+        adjusted,
+        lod,
+        Number(frameDensity),
+        destructible === true,
+      )
+    : undefined;
+  if (frame) meshes.push(...frame.meshes);
   const { triangles, bytes } = residentSize(meshes, lod);
   const fracture = destructible
-    ? (await import("./fracture")).venatorFracture(adjusted, meshes, rooms)
+    ? (await import("./fracture")).venatorFracture(adjusted, meshes, rooms, frame?.members)
     : undefined;
   return {
     ...exterior,
@@ -143,6 +170,9 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     meshes,
     facts: {
       ...exterior.facts,
+      ...(frame && {
+        "Frame triangles": frame.meshes.reduce((n, m) => n + m.indices.length / 3, 0),
+      }),
       ...(fracture && { "Fracture components": fracture.components.length }),
       Triangles: triangles,
       Draws: meshes.length,
@@ -181,7 +211,8 @@ export const venatorInspectionCard: GalleryBuilder = {
   previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
   previousSettings: [
     { fields: previous.fields, additions },
-    { fields: refitFields, additions: { destructible: false } },
+    { fields: refitFields, additions: { destructible: false, frameDensity: 0 } },
+    { fields: damageFields, additions: { frameDensity: 0 } },
   ],
   presets: [
     ...previous.presets.map((preset, index) => ({

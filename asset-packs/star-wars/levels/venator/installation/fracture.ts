@@ -8,6 +8,7 @@ import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
 import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
 import type { BridgeRole } from "../bridge/identity";
+import type { FrameMember } from "./framing";
 import { scopedLevelId } from "../../shared/assembly";
 
 // Art direction in the same 1,000-unit drawing frame as the hull writer.
@@ -136,12 +137,14 @@ interface RoomStock {
 /** @param p - Validated Models edition in the hull's physical scale.
  * @param meshes - The exact assembled draw list for this LOD.
  * @param rooms - Borrowed construction tables of the installed rooms only.
+ * @param frame - Only enabled, physically present members.
  * @returns Plain transferable records, one per visible owner. No mesh,
  * material, collider, pose or pre-tessellated fragment is copied here. */
 export function venatorFracture(
   p: VenatorRefitParameters,
   meshes: readonly GalleryMesh[],
   rooms: readonly RoomStock[],
+  frame?: readonly FrameMember[],
 ): FractureRecipe {
   const visible = new Set<string>();
   for (const mesh of meshes) {
@@ -183,6 +186,18 @@ export function venatorFracture(
     for (const { id, type, parent } of room.parts) {
       add(scope(id), roles.get(type) ?? panel, parent && scope(parent), anchor);
     }
+  }
+  if (frame) {
+    // Deep stiffeners survive the first breach more often than the outer
+    // plating. Subsequent contacts can still tear every exposed member.
+    const frameStock: Record<FrameMember["role"], Stock> = {
+      chord: [0.99, 1.6, 0.41, [0.37, 0.39, 0.42]],
+      runner: [0.95, 1.45, 0.33],
+      brace: [0.83, 0.74, 0.56],
+      deck: [0.77, 0.48, 0.68],
+      conduit: [0.38, 0.27, 0.86, [0.44, 0.23, 0.16]],
+    };
+    for (const member of frame) add(member.part, frameStock[member.role], member.anchor);
   }
   if (components.length !== visible.size)
     throw Error("Venator fracture recipe is missing a visible construction owner");

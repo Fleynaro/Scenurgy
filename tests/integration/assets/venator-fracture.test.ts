@@ -6,6 +6,7 @@ import {
   venatorInspectionCard,
 } from "@scenurgy/star-wars-pack/levels/venator/installation";
 import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
+import { blocked } from "./triangle-contact-fixture";
 import { discover, measure, readSettings } from "../../../apps/client/gallery/catalog";
 import { buildPreview, discoverWardrobe } from "../../../apps/client/gallery/wardrobe-registry";
 
@@ -29,7 +30,7 @@ function fingerprint(meshes: readonly GalleryMesh[]) {
   return digest.digest("hex");
 }
 
-it("reads both generations of Venator settings without silently enabling a simulation", async () => {
+it("reads all three earlier generations of Venator settings without silently enabling a simulation", async () => {
   const { catalog } = await discover({
     "./star-wars/gallery.ts": () => Promise.resolve({ default: [venatorInspectionCard] }),
   });
@@ -63,9 +64,10 @@ it("reads both generations of Venator settings without silently enabling a simul
     includeInteriors: false,
     destructible: false,
   });
-  expect(settings(refit)).toEqual({ ...refit, destructible: false });
+  expect(settings(refit)).toEqual({ ...refit, destructible: false, frameDensity: 0 });
   const live = { ...refit, destructible: true };
-  expect(settings(live)).toEqual(live);
+  expect(settings(live)).toEqual({ ...live, frameDensity: 0 });
+  expect(settings({ ...live, frameDensity: 65 })).toEqual({ ...live, frameDensity: 65 });
   expect(() => settings({ ...live, destructible: 1 })).toThrow();
   await expect(inspect({ destructible: "false" })).rejects.toThrow();
   expect(item.presets.every(({ values }) => values.destructible === false)).toBe(true);
@@ -234,4 +236,95 @@ it("cuts the live Gallery refit, picks through the opening and releases only the
   expect(fingerprint(model.meshes)).toBe(original);
   expect(fingerprint(session.meshes)).not.toBe(original);
   expect(createGalleryDamageSession(model).pick([80, 400, 44], [0, -1, 0])).toEqual(first);
+}, 30000);
+
+it("keeps zero-density geometry and damage payloads identical to the original inspection", async () => {
+  const original = await inspect({ destructible: true });
+  const zero = await inspect({ destructible: true, frameDensity: 0 });
+  expect(zero.fracture).toEqual(original.fracture);
+  expect(zero.facts).toEqual(original.facts);
+  expect("Frame triangles" in zero.facts).toBe(false);
+  expect(fingerprint(zero.meshes)).toBe(fingerprint(original.meshes));
+  for (const value of [-1, 3.5, 101])
+    await expect(inspect({ frameDensity: value })).rejects.toThrow();
+}, 30000);
+
+it.each([
+  ["near", 7200, 3],
+  ["mid", 2600, 2],
+  ["far", 700, 1],
+] as const)(
+  "retains real supported members within %s budgets and clear of both hangars",
+  async (lod, maxFaces, maxDraws) => {
+    let previous = new Set<string>();
+    let count = 0;
+    for (const frameDensity of [1, 65, 100]) {
+      const model = await inspect({
+        frameDensity,
+        lod,
+        length: 1000,
+        beam: 100,
+        bayOpening: 100,
+        destructible: true,
+        includeInteriors: frameDensity === 100,
+      });
+      const stock = model.meshes.filter((m) => m.part === "venatorFrame");
+      const faces = stock.reduce((sum, m) => sum + m.indices.length / 3, 0);
+      expect(stock.length).toBeGreaterThan(0);
+      expect(stock.length).toBeLessThanOrEqual(maxDraws);
+      expect(faces).toEqual(model.facts["Frame triangles"]);
+      expect(faces).toBeGreaterThanOrEqual(count);
+      expect(faces).toBeLessThanOrEqual(maxFaces);
+      const names = stock.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []);
+      const current = new Set(names);
+      expect(current.size).toBeGreaterThan(0);
+      expect(current.size).toEqual(names.length);
+      expect([...previous].every((id) => current.has(id))).toBe(true);
+      const structural = model.fracture?.components.filter((c) =>
+        c.part.startsWith("venatorFrame."),
+      );
+      expect(structural?.length).toBe(current.size);
+      expect(
+        structural?.every(
+          (c) =>
+            current.has(c.part) &&
+            c.supports?.length === 1 &&
+            c.supports[0] === c.part.split(".")[1],
+        ),
+      ).toBe(true);
+      // Probe actual stock from the flight deck and the broadside gallery,
+      // including both corners of the clear bay and the full waist opening.
+      for (const x of [-25, 0, 25]) {
+        expect(blocked(stock, [x, -8, 218], [0, 0, 1], 200)).toBe(false);
+        expect(blocked(stock, [x, 21, 218], [0, 1, 0], 29)).toBe(false);
+      }
+      for (const z of [-150, -119, -88]) {
+        expect(blocked(stock, [0, 1, z], [1, 0, 0], 125)).toBe(false);
+      }
+      previous = current;
+      count = faces;
+    }
+  },
+  30000,
+);
+
+it("exposes an existing lower rib through a cut, then cuts the rib itself", async () => {
+  const preview = await inspect({ frameDensity: 65 });
+  const live = await inspect({ frameDensity: 65, destructible: true });
+  expect("fracture" in preview).toBe(false);
+  expect(fingerprint(preview.meshes)).toBe(fingerprint(live.meshes));
+  const session = createGalleryDamageSession(live);
+  const probe = () => session.pick([80, 400, 44], [0, -1, 0]);
+  const skin = probe();
+  if (!skin) throw Error("No hull surface");
+  expect(skin.part).toBe("starboardWing");
+  session.impact(skin, 0.88, 1.25);
+  const rib = probe();
+  if (!rib) throw Error("Missing structure behind breach");
+  expect(rib.part).toBe("venatorFrame.starboardWing.0.lower");
+  expect(rib.distance).toBeGreaterThan(skin.distance + 40);
+  expect(profile(live.fracture, rib.part).supports).toEqual(["starboardWing"]);
+  const repeated = session.impact(rib, 0.88, 1.25);
+  expect(repeated.changed.some(({ mesh }) => mesh.part === "venatorFrame")).toBe(true);
+  expect(probe()?.part).not.toBe(rib.part);
 }, 30000);

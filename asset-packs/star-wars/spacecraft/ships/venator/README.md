@@ -110,6 +110,34 @@ second opening and expands it. The range retains cut
 geometry when particles expire; it does not persist it into World saves or
 simulate a whole ship's deformation.
 
+### Structural frame density in Models
+
+Under **Interiors**, set **Structural frame density** (`frameDensity`, 0–100%)
+to **65%**, apply the settings and enter the range. This adds [real internal
+structure](../../../levels/venator/installation/framing.ts) before any impact.
+Look through an opening beside the forward hangar to see the transverse
+ribs, longitudinal rails, diagonal bracing and copper service runs. A later
+hit can cut the exposed structure itself. Both hangars stay clear.
+
+The slider is independent of **Destructible** and **Generate interiors**.
+At zero (default for existing settings) the builder skips the frame module
+and its buffers. Higher values fill gaps between fixed stations without
+moving existing members. Medium drops conduits and fine bracing; Far keeps
+only the primary lower ribs and rails. At 65% Near adds 5,100 triangles
+in three material draws. At 100%, Near / Medium / Far add 6,972 / 2,508 /
+696 triangles in 3 / 2 / 1 draws respectively.
+
+### Same breach, different frame density
+
+| Frame density 0%                                                                     | Frame density 65%                                                                                         |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [![Same opening without internal framing](range-frame-off.jpg)](range-frame-off.jpg) | [![Ribs, catwalk stock and conduit revealed by the same opening](range-frame-65.jpg)](range-frame-65.jpg) |
+
+Both views are actual HD Models captures after the same arcade hit and after
+debris has expired. In the Near exterior preset, 65% adds 5,100 triangles in
+three material draws; 0% adds none. The planet and incident lighting are the
+same in both captures.
+
 ## Historical views only · retained World v1
 
 The models, facts, geometry checks and registry tables below describe the
