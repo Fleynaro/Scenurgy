@@ -83,6 +83,30 @@ The first five [Levels](../capabilities/levels/README.md) inputs are real World 
 
 The next four Levels drafts use the same installed contract: [Karst descent](level-6.json) has a natural branch and a deep flight; [Under the cloister](level-7.json) links cut stone to a burial gallery; [North ward](level-8.json) joins a glazed medical wing to a reclaimed annex; [Converted mill](level-9.json) combines exposed services, a residential flight and a warm office. The [editable parameters](../../../../asset-packs/levels/plan/README.md#material-and-construction-channels) describe physical choices, not names like “hospital”.
 
+## Import a mountain cleft
+
+Download [Mountain cleft](metric-rift.json). In `/world.html` select
+**Custom presets → Open preset file → Generate from JSON**.
+**Edit spatial sketch** can change the terrain, pinned house or western
+entrance before generation. These directions apply to the unedited file.
+
+1. Choose **Save checkpoint**, then **Continue → Walk on ground**. You
+   start on a dry road facing east, towards the cleft. The river and the
+   house elsewhere on the survey are not waypoints.
+2. For the outside leg, use **Prepare road → Continue on foot**. Once
+   ready, back up about 8 m with **S** to cross the western boundary.
+   Walk forwards with **W** to return. **Return to survey** works on the
+   original ground, not on the neighbouring page.
+3. Walk east down the ramp to the first bend, about 55 m from the start.
+   Follow three right turns, roughly 9 m per leg. With the original camera
+   heading unchanged, these are **D**, **S**, **A**. The blind end lies
+   4.5 m below the path you crossed on the way in. Retrace the route.
+
+[Section and plan](../../../../tests/integration/player/rift-section.svg)
+show measured positions, not a camera view. The [imported edition](../../composition/site/metric-rift.edition.ts)
+cuts the local hillside only. The optional signed road extends walking
+coverage, not the excavation or the house.
+
 ## Import a highland survey
 
 Download [Highland brook](highland-brook.json). In `/world.html` choose

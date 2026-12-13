@@ -1002,6 +1002,15 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 **Local Level to ridge · 2026-12-13 · T09/T11 IN_PROGRESS.** [One cold modular World](../tests/integration/settlement/level-to-ridge.test.ts) supports a continuous road, Level stair, return to street and separate two-mouth rock traverse without a new pose or lease. The Level's upper end is sealed. An elevated cross-owner exit would require a typed external Level socket with its own datum and full approach, headroom and terrain-joint checks at both tiers. A second street gate is not an alias for that requirement. The [fixed Hall terrace journey](../tests/integration/generation/circulation-rock-native.test.ts) does not grant that capability to modular Levels. The [detached raised socket](../tests/integration/settlement/README.md#raised-levels-port-vs-installed-terminal) passes both Levels tiers and a full owner-aware transfer to Nature on an exact datum. The cold Site terminal is off the half-mm grid, in addition to being sealed; no aperture, transfer or cut authorization was added.
 
+**Ground-entered mountain cleft in Player · 2026-12-13 · P20 IN_PROGRESS.**
+The [optional import](../apps/client/player/examples/README.md#import-a-mountain-cleft)
+now admits a local 1.3 rift and a separately measured signed approach
+in one cold World. [Ordinary movement](../tests/integration/player/metric-rift.test.ts)
+crosses the rim, returns, descends under the upper gallery and exchanges
+the lease off spawn. Standard and the raised Rock ledge are separate.
+This does not authorize digging on remote pages or arbitrary edits to a
+retained substrate; mobile and first-person browser evidence remain open.
+
 **Dry rift throat on coarse mountain surveys · 2026-12-13 · P20 IN_PROGRESS.**
 A field bulge outside the nominal shoulder widened in proportion to the
 entire dry parcel; independently, a raised crest midpoint could invert a

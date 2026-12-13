@@ -95,6 +95,7 @@ export async function projection(
     present() {},
   });
   return {
+    scene,
     kit,
     request,
     plan,

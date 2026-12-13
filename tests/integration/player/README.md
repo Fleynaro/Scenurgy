@@ -106,6 +106,33 @@ One upstairs route has no selectable terminal bend. Borrowing even one
 coordinate from the other flight fails the native receipt at both tiers.
 This last case invokes the installed Site writer, **not** a Player menu.
 
+**A mountain cleft and the road outside.**
+
+[The editable request](../../../apps/client/player/examples/metric-rift.json)
+uses one authored dry road station at a western boundary, a separate
+river and a ground cut on the original hillside. [The Player test](metric-rift.test.ts)
+checks the exact recipient, unchanged re-export, a palette edit and
+rejection under Standard and Rock ledge. It then commits, saves,
+cold-continues and lets the normal ground controller choose its spawn.
+
+The signed window joins both river stations and the road. Across 1,720
+successful ticks, a capsule passes from survey to signed ground, back
+to the survey, down to the lower gallery and out again. Loading never
+credits a step. Returning to survey fails outside. The final handoff
+is 0.84 m from the spawn; eight steps on ordinary survey contact must
+still be needed to return. A snap to the old position fails this test.
+
+![Near mesh cut and outbound native path](rift-section.svg)
+
+[The CPU exporter](rift-section.ts) intersects the restored indexed
+triangles with the initial walking plane. Only supported outbound points
+in that plane are drawn in section; the plan shows the full descending
+turn. Two optical probes distinguish stacked floors and vaults on one
+owner. This checks a real Node Worker and Havok with NullEngine, not
+browser input, disk storage, WebGL, phone performance or a remote cut.
+Regenerate only on demand:
+`SCENURGY_WRITE_RIFT_SECTION=1 npx vitest run tests/integration/player/metric-rift.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Imported rooms](sampled-rooms.test.ts) covers the independent 1.11
 reader with two portable documents. A full sketch is recovered directly;
 a three-floor graph keeps additional rows linked across a typed edit.

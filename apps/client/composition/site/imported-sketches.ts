@@ -9,6 +9,7 @@ import { poweredCoolingCatalog } from "./powered-cooling.edition";
 import { residentRoomsCatalog } from "./resident-rooms.edition";
 import { rockLedgeCatalog } from "./rock-ledge.edition";
 import { rootedHabitatCatalog } from "./rooted-habitat.edition";
+import { metricRiftCatalog } from "./metric-rift.edition";
 import { walkApproachCatalog } from "./walk-approach.edition";
 
 type SitePorts = Pick<
@@ -38,6 +39,7 @@ interface ImportedSiteSketch {
  * remains separately deployed, as do Standard and every menu tool. */
 export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze([
   Object.freeze({ catalog: rootedHabitatCatalog }),
+  Object.freeze({ catalog: metricRiftCatalog }),
   Object.freeze({ catalog: residentRoomsCatalog }),
   Object.freeze({ catalog: rockLedgeCatalog }),
   Object.freeze({ catalog: plazaTargetCatalog }),

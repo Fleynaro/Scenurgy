@@ -31,6 +31,16 @@ reader and Continue path. They do not replace the 1.9 menu tool or make
 a saved 1.9 world eligible for new placements. No graph, title, filename
 or client-supplied fallback can select a different recipient.
 
+[Mountain cleft](metric-rift.edition.ts) grants an exact dry-ground
+[1.3 shoulder profile](../../../../asset-packs/settlement/builders/site/descent/README.md#metric-interior-shoulders)
+with separate district, river, orientation and underground suppliers.
+The [editable file](../../player/examples/metric-rift.json) asks for a
+narrow descent, not a recipe, mesh, pose or named path. One painted
+border station can nominate a road; only a native continuation proof
+admits the neighbouring ground. The excavation remains inside the
+survey. This is an explicit [import grant](imported-sketches.ts), not a
+change to the Standard throat, a menu option or a signed cut writer.
+
 [Resident rooms](resident-rooms.edition.ts) keeps the remaining 30
 sampled companion pins. It pairs the [1.12 room graph](../../../../asset-packs/levels/site/README.md#resident-stairs-without-a-terminal-turn)
 with the 1.14 terrain supplier. Only the [separate explicit grant](imported-sketches.ts)
