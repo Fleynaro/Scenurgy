@@ -61,6 +61,51 @@ function choice(type: string) {
   const name = type.slice(5);
   return type.startsWith("site:") ? name.slice(0, 1).toLowerCase() + name.slice(1) : type;
 }
+interface StockHintGroup {
+  /** Qualified abstract role choices before concrete variants and predicate detail. */
+  readonly goals: Set<string>;
+  readonly details: Set<string>;
+}
+const extensionLimit = 600;
+
+/** @param id - Admitted type or provider symbol. @returns Its package namespace. */
+function namespace(id: string) {
+  return id.slice(0, id.indexOf(":"));
+}
+
+/** @param groups - Actual linked stock, not example scenes or chosen favourite packs.
+ * @returns A deterministic bounded sample for one text prompt. Visit every
+ * namespace before sending a second example from the first. Prefer short
+ * functional roles to concrete IDs with parcel dimensions when covering a pack;
+ * once coverage is established, use remaining space for the other valid choices.
+ * The structured editor and catalog retain every authorized choice. */
+function compactStockGuide(groups: ReadonlyMap<string, StockHintGroup>) {
+  const shortFirst = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+  const queues = [...groups.keys()].sort().map((key) => {
+    const group = groups.get(key);
+    return group
+      ? [...[...group.goals].sort(shortFirst), ...[...group.details].sort(shortFirst)]
+      : [];
+  });
+  const announced = new Set<string>();
+  let summary = "",
+    skipped = false;
+  // Reserve the trailing marker in the same character cap; it must not spill
+  // when a newly installed pack provides long, qualified capability names.
+  const marker = " …";
+  for (let i = 0, rounds = Math.max(0, ...queues.map((q) => q.length)); i < rounds; i++)
+    for (const group of queues) {
+      const row = group[i];
+      if (!row || announced.has(row)) continue;
+      if (summary.length + 1 + row.length + marker.length > extensionLimit) skipped = true;
+      else {
+        summary += " " + row;
+        announced.add(row);
+      }
+    }
+  return summary + (skipped ? marker : "");
+}
+
 /** @param rows - Linked concrete offers. @param uses - Admitted unary activity operations.
  * @param traverse - Whether a route can demand a particular named crossing.
  * @param district - Whether this edition admits the regional survey namespace.
@@ -77,7 +122,14 @@ function describe(
     forms: Record<string, string> = {},
     activity: Record<string, string> = {};
   const core = new Set<string>(),
-    extra = new Set<string>();
+    extra = new Map<string, StockHintGroup>();
+  const group = (key: string) => {
+    const bound = extra.get(key);
+    if (bound) return bound;
+    const created: StockHintGroup = { goals: new Set(), details: new Set() };
+    extra.set(key, created);
+    return created;
+  };
   const title = (type: string) => {
     const text = label(type, "type");
     return type.startsWith("site:")
@@ -98,7 +150,18 @@ function describe(
       key +
       (footprint || floors ? "[" + footprint + floors + "]" : "") +
       (row.services.length ? "=" + row.services.map(choice).join("+") : "");
-    ((row.provider ?? row.type).startsWith("site:") ? core : extra).add(entry);
+    const pack = namespace(row.provider ?? row.type);
+    if (pack === "site") core.add(entry);
+    else {
+      const stock = group(pack);
+      for (const type of row.services) {
+        // Service names supplied by the same pack tell the author more than a
+        // particular implementation. A foreign service is already represented
+        // in its own catalog, and the detailed offer still shows the relation.
+        if (type !== row.type && namespace(type) === pack) stock.goals.add(choice(type));
+      }
+      stock.details.add(entry);
+    }
   }
   for (const use of uses) {
     if (use.type === siteRoot) continue;
@@ -106,17 +169,7 @@ function describe(
     activity[key] = use.operation.startsWith("site:use.")
       ? title(use.type)
       : label(use.operation, "operation");
-    if (key.includes(":")) extra.add(key + "(" + choice(use.type) + ")");
-  }
-  // The discovery API serves the complete pinned catalog. One large installation must not
-  // repeatedly send thousands of provider IDs to the language model on every sketch turn.
-  let extension = "";
-  for (const entry of extra) {
-    if (extension.length + entry.length > 600) {
-      extension += " …";
-      break;
-    }
-    extension += " " + entry;
+    if (key.includes(":")) group(namespace(key)).details.add(key + "(" + choice(use.type) + ")");
   }
   return freezeData({
     goals,
@@ -125,7 +178,7 @@ function describe(
     traverse,
     uses: activity,
     items: { ...goals, ...forms },
-    stockGuide: [...core].join(" ") + extension,
+    stockGuide: [...core].join(" ") + compactStockGuide(extra),
   });
 }
 /** Standard data-only vocabulary for standalone tools pinned to the original installation. */

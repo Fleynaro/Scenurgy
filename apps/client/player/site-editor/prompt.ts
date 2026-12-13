@@ -207,7 +207,7 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
           ]
         : []),
       "style={period,richness,hue}=(0.2,0.58,28), [0..1] traditional→advanced/plain→ornate, [0..360]°. Per-item overrides.",
-      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active; stock idle without uses. Qualified ext IDs. form[cell W×D,default/max floors]=goals (1×1,1): " +
+      "items[]: form or {form,id?,amount?,density?,coverage?,include?,terrain?,count?,uses?,pin?,region?,zones?,eachZone?,floors?,style?}. Goals active; stock idle without uses. Qualified ext IDs. Partial stock hints: form[cell W×D,default/max floors]=goals (1×1,1); lone IDs are also forms: " +
         vocabulary.stockGuide,
       "amount/density/coverage=[min,max] (≥1,/ha,occupied parcel 0..1); members inherit rules. include=named IDs. count=numbered copies(1). limits:[{form,max}] incl inferred,0 forbids. eachZone:[IDs] repeats group; no zones/count/pin/include. zones intersect.",
       "Item terrain[]:{kind,feature,distance?}; near/apart=max/min Manhattan gap(1); inside=whole footprint, no distance.",
