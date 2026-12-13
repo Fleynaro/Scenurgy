@@ -4,6 +4,20 @@
 
 [Rule and specialist refactor](GOAL_DRIVEN_MIGRATION.md#rule-and-specialist-refactor--2026-12-12) maps the eleven implementation decisions to source, production paths, checks and remaining installation limits.
 
+## Standard world generation increment · 2026-12-13
+
+Stage 1 and P20 remain open. These are focused software observations, not release
+sign-off; no full suite, GitHub Actions or physical handset run was used.
+
+| Production path | Observed result | Boundary |
+| --- | --- | --- |
+| [Provider discovery](../tests/integration/generation/site-provider-projection.test.ts) | Standard chooses a compatible, physically built apartment offer even when more than 64 raw rows precede it. Explicit invalid pins and broad over-budget requests publish nothing. | Finite, bounded provider search is not a globally optimal world search. |
+| [Precise Director input](../tests/integration/player/p20-author-pins.test.ts) | Across two seeds and orientations a four-storey pinned property retains the exact placement and finish while a neighbouring residence and their street are selected. A contradictory hard water mark leaves the journal untouched. | This constrains individual geometry; it does not prescribe an entire neighbourhood. |
+| [Native exterior stock](../tests/integration/assets/site-native-fixtures.test.ts) and [rural stock](../tests/integration/assets/rural-site.test.ts) | Standard composes native ground-verified fences, lights, planters, public-space, utility, transit fixtures and rural structures with Buildings, retaining exact slots and cold catalog pins. A narrow barrier may select a bollard but cannot replace a pinned fence. | Static fixtures do not imply utilities, traffic, or an automatically furnished street network. |
+| [Terrain and underground](../tests/integration/settlement/highland.test.ts) and [ordinary browser](../tests/browser/p20-mountain.spec.ts) | The current highland provider varies ridges, vegetation and rock, and a cold-restored underground entrance is traversable both ways with native contacts. Ordinary Chromium generation and Continue open the same World. | The browser covers creation and recovery, not full art or mobile performance. |
+| [Connected block streets](../tests/integration/settlement/site-block-streets.test.ts) | One mixed held-out survey commits 13 apartment buildings and six stores, served by transverse and longitudinal local streets joining an artery. A second survey rotates to distant signed coordinates and retains a separate hard local pin. Tests rebuild indexed support and reject altered evidence. | The first block grant retains finite frontage and page budgets. This is not an arbitrary size or grade-separated metropolis. |
+| [Distant Worker terrain](../tests/browser/terrain-parallel-flight.spec.ts) | Local Chromium generated a signed 25-cell terrain window 149.5 km from origin with two workers, then reopened the same cells with one. [Out-of-order receipts](../tests/integration/nature/landscape-worker.test.ts) agree at all 65 shared vertices. | Distant terrain residency is not authority to make or simulate unrequested city owners. |
+
 ## Current production checkpoint · 2026-12-12
 
 **Stage 1 and P20 remain open.** These are focused local results; the older full regression below applies only to its named snapshot.

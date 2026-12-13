@@ -670,10 +670,14 @@ it("attributes actual Babylon picks on a second projected gallery across rebase,
     expect(upload.value.caveTriangles).toBe(cave.indices.length / 3);
     expect(upload.bytes).toBeLessThan(flightCellBytes);
     expect(sc.meshes.every((m) => !m.isEnabled())).toBe(true);
-    const patch = sc.meshes.find((m) => inspection.layers.get(m)?.surfaces);
-    if (!patch) throw Error("No slot ranges on the uploaded mesh");
+    const patch = sc.meshes.find((mesh) => mesh.name.startsWith("flight:Cave:"));
+    if (!patch) throw Error("No prepared cave mesh");
+    // Prepared meshes must not be optically addressable; the registered label
+    // ranges accompany the displayed lease, not the earlier GPU allocation.
+    expect(inspection.accepts(patch)).toBe(false);
     for (origin of [cell, { x: -1, z: -2 }]) {
       upload.value.show(origin);
+      expect(inspection.layers.get(patch)?.surfaces?.length).toBeGreaterThan(0);
       for (const mesh of sc.meshes) mesh.computeWorldMatrix(true);
       const { site } = cave;
       const inspect = (station: number, h: number, dir: Vector3) => {
@@ -696,6 +700,8 @@ it("attributes actual Babylon picks on a second projected gallery across rebase,
       expect(inspect(22, 1, Vector3.Up())).toBe("vault");
       expect(inspect(18, 1, new Vector3(site.dx, 0, site.dz))).toBe("endwall");
       expect(inspect(11, 4.1, new Vector3(site.dx, 0, site.dz))).toBe("arch");
+      upload.value.hide();
+      expect(inspection.accepts(patch)).toBe(false);
     }
     upload.value.dispose();
     upload.value.dispose();
