@@ -18,6 +18,7 @@ import {
   installedStreetJunctions,
   installedUrbanPairs,
   installedUrbanRims,
+  installedPromenade,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -168,6 +169,10 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.promenade === undefined ||
+              (array(f.promenade, 2) &&
+                f.promenade.length === 2 &&
+                f.promenade.every(signedCell))) &&
             (f.outline === undefined ||
               (array(f.outline, 24) && f.outline.length >= 3 && f.outline.every(signedCell))) &&
             (f.subdivide === undefined || f.subdivide === true) &&
@@ -314,6 +319,8 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     return false;
   if (candidate.blockStreets?.some((g) => g.subdivide) && !installedUrbanPairs(kit, catalog))
     return false;
+  if (candidate.blockStreets?.some((g) => g.promenade) && !installedPromenade(kit, catalog))
+    return false;
   if (candidate.blockStreets?.some((g) => g.spans) && !installedUrbanRims(kit, catalog))
     return false;
   const run = candidate.tributary;
@@ -412,6 +419,8 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (v.request.frontages?.some((z) => z.promenade) && !installedPromenade(installation, v.catalog))
+    throw Error("Unlinked signed promenade");
   if (v.request.frontages?.some((z) => z.outline) && !installedUrbanRims(installation, v.catalog))
     throw Error("Unlinked signed district outline");
   if (

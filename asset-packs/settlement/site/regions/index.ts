@@ -87,7 +87,10 @@ export function planDistricts(
     // The historical middle-tier residential meshes have no such reservation.
     const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
     if (
-      (large || zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)) &&
+      (large ||
+        zones.some(
+          (z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade,
+        )) &&
       !field.plan.blockStreets
     )
       return { kind: "Unresolved", reason: "NoFrontage" };
@@ -230,6 +233,7 @@ export function planDistricts(
       }
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
+    const alignments = new Set(effective.filter((z) => z.promenade).map((z) => z.id));
     const measure = districtProof(context);
     const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
@@ -252,17 +256,19 @@ export function planDistricts(
         const candidate = streetChord(context, effective, offer.plot);
         let measured = 0,
           plot = offer.plot;
-        match = measure(
-          offer.plot.item,
-          spend,
-          (size, frontNormal) => {
-            measured = size;
-            if (frontNormal) plot = { ...plot, frontNormal };
-          },
-          candidate,
-        )
-          ? { bytes: measured, plot }
-          : false;
+        match =
+          measure(
+            offer.plot.item,
+            spend,
+            (size, frontNormal) => {
+              measured = size;
+              if (frontNormal) plot = { ...plot, frontNormal };
+            },
+            candidate,
+          ) &&
+          (!alignments.has(offer.plot.zone) || !!plot.frontNormal)
+            ? { bytes: measured, plot }
+            : false;
         checks.set(offer, match);
       }
       if (!match) return false;

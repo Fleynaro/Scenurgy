@@ -413,6 +413,15 @@ export function sketchCandidate(
       if (box?.kind !== "volume" || frontages.length >= 16) return;
       const extra = (key: string) =>
         wire.constraints.find((c) => c.op === key && c.args[0] === id)?.args;
+      const axis = extra("urbanrims:promenade");
+      const alignment = axis && shape(axis[1]);
+      if (axis && (alignment?.kind !== "path" || alignment.vertices.length !== 2)) return;
+      const [start, end] =
+        alignment?.kind === "path"
+          ? alignment.vertices.map(
+              ([x, z]) => [grid(x / step - 0.5), grid(z / step - 0.5)] as const,
+            )
+          : [];
       const boundary = extra("urbanrims:boundary");
       const ring = boundary && shape(boundary[1]);
       if (boundary && ring?.kind !== "region") return;
@@ -426,6 +435,7 @@ export function sketchCandidate(
         min: [grid(box.min[0] / step), grid(box.min[2] / step)],
         end: [grid(box.max[0] / step), grid(box.max[2] / step)],
         count: [scalar(args[3]), scalar(args[4])],
+        ...(start && end && { promenade: [start, end] as const }),
         ...(ring?.kind === "region" && {
           outline: ring.vertices.map(([x, z]) => [grid(x / step), grid(z / step)] as const),
         }),

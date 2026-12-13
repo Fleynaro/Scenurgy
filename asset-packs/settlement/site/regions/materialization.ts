@@ -1,3 +1,4 @@
+import { promenadeBand, promenadeFrame, type PromenadeBand } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
 import { junctionNetwork, type MotorStation } from "./junction-network";
@@ -108,6 +109,17 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
 const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 // One shared section per grid. Resolve sparse positions in O(1) without
 // walking the route, consulting page residency, or trusting a packet flag.
+const promenades = new WeakMap<SiteFrontier, ReadonlyMap<string, PromenadeBand>>();
+/** @param field - Replayed, validated projection.
+ * @param x - Signed station. @param z - Signed station.
+ * @returns Only the physical cut held by this projection, never by a copied DTO. */
+export function issuedPromenade(
+  field: SiteFrontier,
+  x: number,
+  z: number,
+): PromenadeBand | undefined {
+  return promenades.get(field)?.get(String(x) + ":" + String(z));
+}
 const collectors = new WeakMap<SiteFrontier, ReadonlyMap<string, MotorStation>>();
 /** @param field - Verified resident, not a shallow copy. @param x - Signed X. @param z - Signed Z.
  * @returns The checked cross-section on an authorized collector, transverse or shared junction. */
@@ -310,6 +322,22 @@ export function planSiteFrontier(
       return { port, zone: box };
     });
     sections.set(owned, domains);
+    if (plan.blockStreets.some((r) => r.promenade)) {
+      const table = new Map<string, PromenadeBand>();
+      for (const route of plan.blockStreets) {
+        if (!route.promenade) continue;
+        const f = promenadeFrame(route.promenade);
+        if (!f) throw Error("Unverified promenade");
+        for (let i = f.first + 1; i < f.last; i++) {
+          const band = promenadeBand(f, i);
+          if (!band) throw Error("Missing promenade interval");
+          freezeData(band);
+          for (let c = band.low; c <= band.high; c++)
+            table.set((f.axis === 0 ? [i, c] : [c, i]).join(":"), band);
+        }
+      }
+      promenades.set(owned, table);
+    }
     if (plan.blockStreets.some((g) => g.collectorLane !== undefined)) {
       const table = new Map<string, MotorStation>();
       for (const route of plan.blockStreets) {

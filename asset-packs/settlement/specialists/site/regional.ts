@@ -231,6 +231,26 @@ export const urbanRimSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** One addressable walking artery, not a designer-specific road recipe. */
+export const urbanAxisSitePack: SiteProviderPack = freezeData({
+  ...urbanRimSitePack,
+  version: "1.1.0",
+  symbols: [
+    ...urbanRimSitePack.symbols,
+    {
+      id: "urbanrims:promenade",
+      kind: "operation",
+      label: "Face an oblique neighbourhood promenade",
+      signature: { args: [text, { kind: "geometry" }], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanRimSitePack.usage,
+    "urbanrims:promenade":
+      "Street group and a two-point path between signed station centres. Connect both ends to a dry parallel public approach. Require all premises in these exact bounds to face the metric diagonal. Walking only, 6–10 m pitch, period above 0.39. Long run minus four return cells supports a 1:4 or shallower exact heading with denominator 8, 12 or 16, lateral offset at least six cells. Maximum axis extent 128 cells. Do not combine with motor lanes or subdivision.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -312,6 +332,14 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.promenade !== undefined) {
+      const path = key + "Promenade";
+      shapes[path] = {
+        kind: "path",
+        vertices: zone.promenade.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+      };
+      constraints.push(author.require(path, "urbanrims:promenade", zone.id, author.shape(path)));
+    }
     if (zone.outline !== undefined) {
       const boundary = key + "Boundary";
       shapes[boundary] = {
@@ -384,6 +412,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
   const outlines = new Map<string, readonly Cell[]>();
+  const axes = new Map<string, readonly [Cell, Cell]>();
   // Region shapes in the common IR are metric, even west/north of the
   // survey origin. Reject off-grid vertices rather than silently snapping.
   const cell = (v: number) => {
@@ -399,6 +428,22 @@ export function projectRegions(ir: GenerationIR, step: number) {
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
+    if (t.op === "urbanrims:promenade") {
+      const key = label(t.args[0]),
+        ref = t.args[1];
+      ensure(!axes.has(key) && ref?.kind === "shape");
+      const path = ir.shapes[ref.shape];
+      ensure(path?.kind === "path" && path.vertices.length === 2);
+      const station = (v: number) => {
+        const n = gridRatio(v / step - 0.5);
+        ensure(Number.isSafeInteger(n) && (n + 0.5) * step === v);
+        return n;
+      };
+      const [a, b] = path.vertices.map(([x, z]) => [station(x), station(z)] as const);
+      ensure(a && b);
+      axes.set(key, [a, b]);
+      continue;
+    }
     if (t.op === "urbanrims:boundary") {
       const key = label(t.args[0]),
         ref = t.args[1];
@@ -465,6 +510,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   }
   const frontages = zones.map((z) => {
+    const promenade = axes.get(z.id);
+    axes.delete(z.id);
     const outline = outlines.get(z.id);
     outlines.delete(z.id);
     const collectorLane = collectors.get(z.id);
@@ -477,6 +524,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     floors.delete(z.id);
     return {
       ...z,
+      ...(promenade && { promenade }),
       ...(outline && { outline }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
@@ -486,7 +534,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     };
   });
   ensure(
-    outlines.size === 0 &&
+    axes.size === 0 &&
+      outlines.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&
       floors.size === 0 &&

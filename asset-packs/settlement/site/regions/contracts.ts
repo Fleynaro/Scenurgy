@@ -3,12 +3,14 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
+import { promenadeFrame, promenadeClear, samePromenade, type Promenade } from "./promenade";
 import { admissibleRim, sameRim } from "./urban-rim";
 import {
   installedStreetLanes,
   installedStreetJunctions,
   installedUrbanPairs,
   installedUrbanRims,
+  installedPromenade,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -71,6 +73,9 @@ export interface FrontageZone extends StationBox {
   /** Optional simple signed station-corner polygon inside this grant.
    * All groups in the same exact bounds inherit its physical restrictions. */
   readonly outline?: readonly Cell[];
+  /** Require real oblique frontage at the supplied street. Other services
+   * with identical bounds share this obligation, never a second road. */
+  readonly promenade?: Promenade;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -119,10 +124,13 @@ export interface DryFeeder {
   readonly cells: readonly number[];
 }
 
-/** A compressed orthogonal street graph. The public arterial can bend, so
+/** A compressed signed street graph. The public arterial can bend, so
  * junction coordinates are read at each signed row, never extrapolated from
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
+  /** With two surveyed pedestrian anchors, rows are the endpoint return
+   * streets and columns their extrema, not orthogonal collector positions. */
+  readonly promenade?: Promenade;
   /** For a polygon only: one inclusive [first,last] row interval per column.
    * Each end is a real cross street tied back to the visible public artery. */
   readonly spans?: readonly Cell[];
@@ -223,6 +231,20 @@ export function fitsCollectorLane(pitch: number, lane: unknown): lane is number 
   );
 }
 
+function validPromenade(zone: FrontageZone, field: SiteFrontier) {
+  const line = promenadeFrame(zone.promenade);
+  return !!(
+    line &&
+    zone.promenade &&
+    !zone.subdivide &&
+    zone.collectorLane === undefined &&
+    zone.transverseLane === undefined &&
+    zone.promenade.every((c) => containsStation(zone, ...c)) &&
+    field.plan.style.period > 0.39 &&
+    promenadeClear(field.plan.cellSize, line)
+  );
+}
+
 /** Cheap shape and budget admission before enumerating any address interval.
  * @param context - The host's independent scope and compiler edition.
  * @param zones - Caller demands. The area budget counts only requested sites,
@@ -257,6 +279,19 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.promenade !== undefined &&
+        (!installedPromenade(kit, grant.catalog) ||
+          !validPromenade(zone, field) ||
+          seen.some(
+            (old) =>
+              containsStation(old, ...zone.min) &&
+              (old.subdivide ||
+                old.collectorLane !== undefined ||
+                old.transverseLane !== undefined ||
+                (old.promenade && !samePromenade(old.promenade, zone.promenade))),
+          ))) ||
+      ((zone.subdivide || zone.collectorLane !== undefined || zone.transverseLane !== undefined) &&
+        seen.some((old) => old.promenade && containsStation(old, ...zone.min))) ||
       (zone.outline !== undefined &&
         (!installedUrbanRims(kit, grant.catalog) ||
           !admissibleRim(zone, zone.outline) ||

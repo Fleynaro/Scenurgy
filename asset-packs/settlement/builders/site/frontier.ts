@@ -1,4 +1,5 @@
-import { issuedCollector } from "../../site/regions/materialization";
+import { promenadePanels } from "./promenade";
+import { issuedCollector, issuedPromenade } from "../../site/regions/materialization";
 import { collectorPanels } from "./collector";
 import { ribbonCorner, ribbonPanels } from "./street-ribbon";
 import { roadSurface } from "../../site/road-profile";
@@ -188,6 +189,22 @@ function writeFrontierBlock(
         for (const [i, [dx, dz]] of directions.entries()) {
           if (local.tiles[(z + dz) * size + x + dx]?.road) roads |= 1 << i;
           if (fronts.has([x, z, dx, dz].join(","))) landing |= 1 << i;
+        }
+        const promenade = issuedPromenade(frontier, gx, gz);
+        if (promenade) {
+          const frame = s.child([metres(x, local), 0, metres(z, local)]);
+          promenadePanels(
+            promenade,
+            local.cellSize,
+            gx,
+            gz,
+            roadSurface(t.y, false),
+            landing,
+            ({ part, tint, points }) => {
+              frame.face(part, "stone", tint, ...points);
+            },
+          );
+          continue;
         }
         if (collector) {
           const frame = s.child([metres(x, local), 0, metres(z, local)]);

@@ -1,3 +1,5 @@
+import { promenadeFrame, samePromenade } from "./promenade";
+import { tracePromenade } from "./promenade-network";
 import { fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
 import { junctionNetwork } from "./junction-network";
@@ -34,6 +36,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
       old
         ? {
             ...old,
+            ...(z.promenade && { promenade: z.promenade }),
             ...(z.outline && { outline: z.outline }),
             ...(z.subdivide && { subdivide: true as const }),
             ...(z.collectorLane !== undefined && { collectorLane: z.collectorLane }),
@@ -56,25 +59,33 @@ export function collectorAgreement(
   routes: readonly BlockStreets[] | undefined,
 ): boolean {
   const active =
-    routes?.filter((g) => g.collectorLane !== undefined || g.subdivide || g.spans) ?? [];
+    routes?.filter((g) => g.collectorLane !== undefined || g.subdivide || g.spans || g.promenade) ??
+    [];
   if (
     !zones?.some(
       (z) =>
-        z.collectorLane !== undefined || z.transverseLane !== undefined || z.subdivide || z.outline,
+        z.collectorLane !== undefined ||
+        z.transverseLane !== undefined ||
+        z.subdivide ||
+        z.outline ||
+        z.promenade,
     )
   )
     return !active.length;
   const groups = blockDomains(zones);
   if (groups.some((g) => g.transverseLane !== undefined && g.collectorLane === undefined))
     return false;
-  const required = groups.filter((g) => g.collectorLane !== undefined || g.subdivide || g.outline);
+  const required = groups.filter(
+    (g) => g.collectorLane !== undefined || g.subdivide || g.outline || g.promenade,
+  );
   return (
     required.length === active.length &&
     required.every((g) =>
       active.some(
         (r) =>
           r.zone === g.id &&
-          !!r.spans === !!g.outline &&
+          !!r.spans === (!!g.outline && !g.promenade) &&
+          samePromenade(r.promenade, g.promenade) &&
           r.subdivide === g.subdivide &&
           r.collectorLane === g.collectorLane &&
           r.transverseLane === g.transverseLane,
@@ -104,12 +115,14 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
     value.every((v: unknown) => {
       if (!v || typeof v !== "object") return false;
       const r = v as Partial<BlockStreets>;
+      const diagonal = promenadeFrame(r.promenade);
       return (
         Object.keys(v).length ===
           4 +
             Number(r.collectorLane !== undefined) +
             Number(r.transverseLane !== undefined) +
             Number(r.subdivide !== undefined) +
+            Number(r.promenade !== undefined) +
             Number(r.spans !== undefined) &&
         (r.subdivide === undefined || Object.is(r.subdivide, true)) &&
         (r.transverseLane === undefined ||
@@ -121,6 +134,17 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
         r.port.length <= 128 &&
         positions(r.rows) &&
         positions(r.columns) &&
+        (r.promenade === undefined ||
+          (!!diagonal &&
+            r.spans === undefined &&
+            r.collectorLane === undefined &&
+            r.subdivide === undefined &&
+            r.rows.length === 2 &&
+            r.columns.length === 2 &&
+            r.rows[0] === diagonal.first &&
+            r.rows[1] === diagonal.last &&
+            r.columns[0] === Math.min(diagonal.start, diagonal.end) &&
+            r.columns[1] === Math.max(diagonal.start, diagonal.end))) &&
         (r.spans === undefined ||
           validSpans(r.spans, r.rows, r.columns, r.collectorLane !== undefined))
       );
@@ -235,6 +259,11 @@ function trace(
     map.streets.set(key, p);
     return true;
   };
+  if (route.promenade)
+    return (
+      tracePromenade(context, zone, p, put) &&
+      (!plots || plots.some(({ front, port }) => port === p.id && stations.has(front.join(":"))))
+    );
   const rungs = new Set(rows);
   for (let i = first; i <= last; ++i) {
     const depth = (i - p.at[axis]) * p.out[axis];
@@ -306,11 +335,13 @@ export function readBlockStreets(
     const zone = domains.get(route.zone);
     if (
       !zone ||
-      !!zone.outline !== !!route.spans ||
+      (!!zone.outline && !zone.promenade) !== !!route.spans ||
+      !samePromenade(route.promenade, zone.promenade) ||
       zone.subdivide !== route.subdivide ||
       zone.collectorLane !== route.collectorLane ||
       zone.transverseLane !== route.transverseLane ||
-      (!zone.outline &&
+      (!zone.promenade &&
+        !zone.outline &&
         !zone.subdivide &&
         zone.collectorLane === undefined &&
         !needsAvenue(field, zone)) ||
@@ -323,7 +354,9 @@ export function readBlockStreets(
   // Once owners are present the collector obligation is indivisible.
   if (
     plots &&
-    [...domains.values()].some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)
+    [...domains.values()].some(
+      (z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade,
+    )
   )
     return;
   return {

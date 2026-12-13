@@ -1,3 +1,4 @@
+import { promenadeNormal } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
@@ -110,7 +111,8 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
     lot.zone !== zone.id ||
     p.width > frontierSide - 2 ||
     p.depth > frontierSide - 2 ||
-    !fitsDistrictFootprint(zone, field.plan.size, p)
+    !fitsDistrictFootprint(zone, field.plan.size, p) ||
+    (zone.promenade && !promenadeNormal(zone.promenade, front, p, step))
   )
     return false;
   const far = (p.depth + 1) / 2;
@@ -309,7 +311,7 @@ export function verifyDistricts(
     const list = (x: unknown): boolean => Array.isArray(x);
     if (
       !context.field.plan.blockStreets &&
-      zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)
+      zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline || z.promenade)
     )
       return false;
     const limit =
@@ -384,6 +386,7 @@ export function verifyDistricts(
           },
           streetChord(context, effective, lot),
         ) ||
+        (zone.promenade && !normal) ||
         (normal
           ? !isStreetNormal(lot.frontNormal) ||
             lot.frontNormal[0] !== normal[0] ||

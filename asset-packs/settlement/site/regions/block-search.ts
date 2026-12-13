@@ -1,3 +1,4 @@
+import { promenadeGraph } from "./promenade-network";
 import { clipCollectors } from "./rim-search";
 import { freezeData } from "@scenurgy/contracts";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
@@ -35,6 +36,8 @@ function grid(
   trial: number,
   tight: boolean,
 ): BlockStreets | undefined {
+  // The two anchors are hard: never replace them by a convenient lattice.
+  if (zone.promenade) return promenadeGraph(zone, port);
   const { cellSize, seed } = context.field.plan;
   const axis = port.out[0] === 0 ? 1 : 0,
     cross = axis === 0 ? 1 : 0;
@@ -88,6 +91,7 @@ export function tryBlockStreets(
     area += cells;
     budget.spend(cells);
     if (
+      !zone.promenade &&
       !zone.outline &&
       !zone.subdivide &&
       zone.collectorLane === undefined &&
@@ -107,7 +111,7 @@ export function tryBlockStreets(
       );
     });
     let route: BlockStreets | undefined;
-    for (let attempt = 0; attempt < 3 && !route; attempt++) {
+    for (let attempt = 0; attempt < (zone.promenade ? 1 : 3) && !route; attempt++) {
       for (const p of ports) {
         // An unsuccessful clipped survey still visited up to the entire
         // rectangle. Precharge every trial, including early exclusions.

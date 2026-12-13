@@ -1,3 +1,4 @@
+import { promenadeNormal } from "./promenade";
 import { fitsRim } from "./urban-rim";
 import { permitsFootway } from "./street-profile";
 import { frontierLane } from "../frontier";
@@ -48,6 +49,7 @@ export function streetChord(
     )
   )
     return;
+  if (zone.promenade) return promenadeNormal(zone.promenade, front, item, field.plan.cellSize);
   const port = field.ports.find((p) => p.id === plot.port && p.kind === "road");
   if (!port?.swing) return;
   const [dx, dz] = directions[item.turn];

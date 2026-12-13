@@ -242,6 +242,7 @@ function prepare(
       c.op === "streetlanes:collector" ||
       c.op === "streetjunctions:transverse" ||
       c.op === "urbanpairs:subdivide" ||
+      c.op === "urbanrims:promenade" ||
       c.op === "urbanrims:boundary" ||
       c.op.startsWith("regional:")
     )

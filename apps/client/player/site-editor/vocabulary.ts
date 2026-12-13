@@ -39,6 +39,7 @@ export interface SketchVocabulary {
   readonly streetJunctions?: true;
   /** Explicit opt-in block subdivision. */ readonly urbanPairs?: true;
   /** Author a simple cadastral ring inside a signed grant. */ readonly urbanRims?: true;
+  /** Require a line of native, tangent-aligned doors. */ readonly urbanAxes?: true;
   /** The installed implementation, not a namesake namespace, can route a missing dry street. */
   readonly feeders?: true;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
@@ -251,6 +252,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.streetLanes && { streetLanes: true as const }),
     ...(kit.streetJunctions && { streetJunctions: true as const }),
     ...(kit.urbanPairs && { urbanPairs: true as const }),
+    ...(kit.urbanAxes && { urbanAxes: true as const }),
     ...(kit.urbanRims && { urbanRims: true as const }),
     ...(kit.feeders && { feeders: true as const }),
   });

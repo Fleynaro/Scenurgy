@@ -56,18 +56,18 @@ export function sameRim(a: readonly Cell[], b: readonly Cell[]): boolean {
  * mutating the original authoring input or serializing an inferred copy.
  * There are at most sixteen service groups per signed operation. */
 export function commonRims(zones: readonly FrontageZone[]): readonly FrontageZone[] {
-  if (!zones.some((z) => z.outline)) return zones;
+  if (!zones.some((z) => z.outline || z.promenade)) return zones;
   return zones.map((z) => {
-    if (z.outline) return z;
-    const outline = zones.find(
+    const uses = zones.filter(
       (q) =>
-        q.outline &&
         q.min[0] === z.min[0] &&
         q.min[1] === z.min[1] &&
         q.end[0] === z.end[0] &&
         q.end[1] === z.end[1],
-    )?.outline;
-    return outline ? { ...z, outline } : z;
+    );
+    const outline = z.outline ?? uses.find((q) => q.outline)?.outline;
+    const promenade = z.promenade ?? uses.find((q) => q.promenade)?.promenade;
+    return { ...z, ...(outline && { outline }), ...(promenade && { promenade }) };
   });
 }
 

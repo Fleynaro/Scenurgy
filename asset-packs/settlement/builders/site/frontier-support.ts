@@ -1,4 +1,4 @@
-import { issuedCollector } from "../../site/regions/materialization";
+import { issuedCollector, issuedPromenade } from "../../site/regions/materialization";
 import { directions } from "../../site/lattice";
 import { frontierSide as side, type FrontierPort, type SiteFrontier } from "../../site/frontier";
 import type { Cell } from "../../site/model";
@@ -129,8 +129,14 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
       const a = (x + 0.5 - (cell[0] + 0.5) * side) * pitch,
         b = (z + 0.5 - (cell[1] + 0.5) * side) * pitch;
       const street = issuedCollector(field, x, z);
-      const start = street ? ((street.axis === 0 ? dx : dz) === 0 ? street.lane : half) : undefined;
-      if (street) widened = true;
+      const start = street
+        ? (street.axis === 0 ? dx : dz) === 0
+          ? street.lane
+          : half
+        : issuedPromenade(field, x, z)
+          ? half
+          : undefined;
+      if (start !== undefined) widened = true;
       arms.push(arm(a, b, -dx, -dz, Math.fround(roadSurface(item.y, false)), pitch, half, start));
     }
   if (!arms.length) return true;
@@ -152,7 +158,8 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
           !(
             widened &&
             batch.material === "stone" &&
-            range.part.startsWith("street.collector.") &&
+            (range.part.startsWith("street.collector.") ||
+              range.part.startsWith("street.promenade.")) &&
             range.part.includes(".landing.")
           ))
       )

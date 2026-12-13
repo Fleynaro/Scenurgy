@@ -49,7 +49,9 @@ async function observe(field: SiteFrontier, lot: StreetPlot, where: Cell, owner:
   for (const batch of mesh.batches)
     for (const run of batch.parts) {
       if (run.owner !== owner) continue;
-      const isWalk = run.part === (owner ? "frontage.walk" : "path");
+      const isWalk =
+        run.part === (owner ? "frontage.walk" : "path") ||
+        (!owner && run.part.startsWith("street.promenade.") && run.part.includes(".landing."));
       if (!owner && !isWalk) continue;
       const isDoor =
         run.part.includes(".f0.") &&

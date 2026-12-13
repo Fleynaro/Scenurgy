@@ -7,7 +7,7 @@ import type { MapReview } from "./vector-review";
 import type { SketchVocabulary } from "./vocabulary";
 
 type Zone = NonNullable<SiteSketch["frontages"]>[number];
-type Box = Pick<Zone, "min" | "end" | "outline">;
+type Box = Pick<Zone, "min" | "end" | "outline" | "promenade">;
 const sides = ["West", "North", "East", "South"] as const;
 
 type EdgeMarks = ReturnType<typeof roadEnds>["marks"];
@@ -161,6 +161,14 @@ function preview(
   ctx.strokeStyle = ctx.fillStyle = "#f4c67d";
   ctx.lineWidth = Math.max(3, Math.min(10, scale * 0.65));
   ctx.lineCap = "round";
+  for (const band of [...local, ...(draft && nearby(draft) ? [draft] : [])]) {
+    if (!band.promenade) continue;
+    const [a, b] = band.promenade;
+    ctx.beginPath();
+    ctx.moveTo(x(a[0] + 0.5), z(a[1] + 0.5));
+    ctx.lineTo(x(b[0] + 0.5), z(b[1] + 0.5));
+    ctx.stroke();
+  }
   for (const course of state.courses ?? [])
     if (course.layer === "road") {
       ctx.beginPath();
@@ -302,6 +310,18 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const axis = element("input");
+  axis.maxLength = 58;
+  axis.placeholder = "-65,-18; -13,-12";
+  if (vocabulary.urbanAxes)
+    optional.append(
+      labeled("Promenade ends (x,z; x,z)", axis),
+      element(
+        "p",
+        "Optional. All lots in these bounds face an oblique walking street. Example: a 52-cell run with a 6-cell lateral offset leaves 48 cells at 1:8 after the two returns. Keep both ends on the same side of the public approach.",
+        "site-intro",
+      ),
+    );
   const subdivide = element("input");
   subdivide.type = "checkbox";
   if (vocabulary.urbanPairs)
@@ -324,12 +344,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
 
   // Preview only complete coordinates inside the current draft envelope.
   // The ordinary sketch reader still validates simplicity and shared grants.
-  const currentRing = () => {
+  const currentRing = (input = perimeter, limit = 24) => {
     const outline: Cell[] = [];
-    if (!vocabulary.urbanRims || !perimeter.value.trim()) return outline;
-    for (const token of perimeter.value.split(";")) {
+    if (!vocabulary.urbanRims || !input.value.trim()) return outline;
+    for (const token of input.value.split(";")) {
       const pair = token.split(",").map((v) => v.trim());
-      if (outline.length >= 24 || pair.length !== 2 || pair.some((v) => !/^[-+]?\d+$/.test(v)))
+      if (outline.length >= limit || pair.length !== 2 || pair.some((v) => !/^[-+]?\d+$/.test(v)))
         return;
       outline.push([Number(pair[0]), Number(pair[1])]);
     }
@@ -350,7 +370,20 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         outline &&
         outline.length >= 3 &&
         outline.every(([x, z]) => x >= b.min[0] && x <= b.end[0] && z >= b.min[1] && z <= b.end[1]);
-      preview(canvas, s, valid ? { ...b, outline } : b, marks, current?.id);
+      const [a, d] = currentRing(axis, 2) ?? [];
+      const inBounds = ([x, z]: Cell) =>
+        x >= b.min[0] && x < b.end[0] && z >= b.min[1] && z < b.end[1];
+      preview(
+        canvas,
+        s,
+        {
+          ...b,
+          ...(valid && { outline }),
+          ...(a && d && inBounds(a) && inBounds(d) && { promenade: [a, d] as const }),
+        },
+        marks,
+        current?.id,
+      );
     }
     for (const [i, btn] of Array.from(sideBar.querySelectorAll("button")).entries())
       btn.setAttribute("aria-pressed", String(sides[i] === selected));
@@ -384,6 +417,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       selected = undefined;
       paint();
     });
+  axis.addEventListener("input", paint);
   perimeter.addEventListener("input", paint);
   panel.addEventListener("toggle", paint);
   ownLevels.addEventListener("change", paint);
@@ -401,7 +435,13 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Use up to 24 signed integer x,z pairs separated by semicolons.";
       return;
     }
+    const [a, b] = currentRing(axis, 2) ?? [];
+    if (axis.value.trim() && (!a || !b)) {
+      feedback.textContent = "Enter two signed x,z coordinate pairs separated by a semicolon.";
+      return;
+    }
     const draft: Zone = {
+      ...(a && b && { promenade: [a, b] as const }),
       ...(outline.length > 0 && { outline }),
       id: name.value.trim(),
       type: type.value,
@@ -465,6 +505,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     ownStyle.checked = !!zone?.style;
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
+    axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
@@ -476,7 +517,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     richness.value = String(style.richness);
     hue.value = String(style.hue);
     optional.open =
-      !!zone?.outline || !!zone?.style || !!zone?.floors || twoWay.checked || paired.checked;
+      !!zone?.promenade ||
+      !!zone?.outline ||
+      !!zone?.style ||
+      !!zone?.floors ||
+      twoWay.checked ||
+      paired.checked;
     feedback.textContent = "";
     apply.textContent = zone ? "Save district" : "Add district";
     cancel.hidden = !zone;
@@ -559,6 +605,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.min.join(", ") +
               " → " +
               zone.end.join(", ") +
+              (zone.promenade ? " · oblique promenade" : "") +
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
               (zone.collectorLane !== undefined

@@ -1,3 +1,4 @@
+import { inspectPromenade } from "./street-promenade";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import {
   buildSiteGeometry,
@@ -47,6 +48,7 @@ import {
   streetJunctionSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
+  urbanAxisSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -1420,4 +1422,173 @@ it("outlined districts require a single simple, connected and authorized boundar
   const { result, before, journal } = await generate(isolated);
   expect(result.kind).not.toBe("Committed");
   expect(journal.snapshot()).toEqual(before);
+}, 45000);
+
+function promenadeSketch(rotate: boolean, path?: readonly [Cell, Cell]): SiteSketch {
+  const xy = rimChart(rotate);
+  const box = { min: xy([-74, -34]), end: xy([-3, 47]) };
+  const promenade =
+    path ??
+    (rotate
+      ? [
+          [32, -65],
+          [24, -13],
+        ]
+      : [
+          [-65, -18],
+          [-13, -12],
+        ]);
+  return {
+    ...sample,
+    cellSize: 7.5,
+    courses: [{ id: "road", layer: "road", vertices: [xy([0, 11]), xy([22, 11])] }],
+    items: [{ id: "beacon", form: "lamp", pin: [2, 6] }],
+    frontages: [
+      { ...box, id: "homes", type: "built:Dwelling", floors: [1, 2], count: [2, 6], promenade },
+      { ...box, id: "residents", type: "built:MultiFamily", floors: [3, 7], count: [1, 4] },
+    ],
+  };
+}
+
+it.each([
+  [false, 11902],
+  [true, 238],
+] as const)(
+  "sweeps a non-cardinal promenade and its native building fronts across signed pages, rotated: %s",
+  async (rotate, seed) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(promenadeSketch(rotate)), vocabulary);
+    const data = await generate(input, seed);
+    const { field, plan, request, grid, plots, kit } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+    expect(grid.promenade).toEqual(input.frontages?.[0]?.promenade);
+    expect(plots.length).toBeGreaterThanOrEqual(7);
+    expect(new Set(plots.map((p) => p.item.form))).toEqual(
+      new Set(["built:Apartments", "built:Dwelling"]),
+    );
+    const axis = rotate ? 1 : 0,
+      cross = rotate ? 0 : 1;
+    const { slope, pages } = await inspectPromenade(field, grid, axis);
+    expect(pages).toBeGreaterThan(6);
+    expect(slope).toBe(rotate ? -1 / 6 : 1 / 8);
+    const signs = new Set<number>();
+    for (const lot of plots) {
+      const n = lot.frontNormal;
+      if (!n) throw Error("Cardinal fallback is not a promenade frontage");
+      expect(n[axis] + slope * n[cross]).toBeCloseTo(0, 10);
+      expect(Math.sign(lot.front[cross] - lot.item.at[cross])).toBe(Math.sign(n[cross]));
+      signs.add(Math.sign(n[cross]));
+      await inspectMetricFront(field, lot);
+    }
+    expect(signs.size).toBe(2);
+    const crossed = plots.map((p, i) =>
+      i === 0 ? { ...p, frontNormal: rimChart(rotate)([-1, 16]) } : p,
+    );
+    expect(checkDistricts(request, { ...plan, districts: crossed }, kit)).toBe(false);
+    const removed = { ...grid };
+    delete removed.promenade;
+    const torn = { ...plan, blockStreets: [removed] };
+    expect(checkDistricts(request, torn, kit)).toBe(false);
+    expect(planSiteFrontier(request, torn, kit.stock, kit).kind).toBe("Unresolved");
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: pageOf(plots[0]?.front ?? [0, 0]),
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(() => payload({ ...bind, plan: torn }, kit)).toThrow();
+    expect(() => payload(bind, { ...kit })).toThrow();
+  },
+  45000,
+);
+
+it("a promenade cannot exceed its scope, borrow old grants, or drop a contradictory service", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+    urbanPairSitePack,
+    siteBuildings,
+  ];
+  const prior = await installSiteProviders([...base, urbanRimSitePack]);
+  await expect(
+    installSiteProviders([...base, urbanRimSitePack, urbanAxisSitePack]),
+  ).rejects.toThrow();
+  await expect(installSiteProviders([...base, { ...urbanAxisSitePack }])).rejects.toThrow();
+  const spec = promenadeSketch(false),
+    vocabulary = sketchVocabulary(await bundledSite());
+  expect(() => readSiteSketch(canonicalJson(spec), sketchVocabulary(prior))).toThrow();
+  const attach = (extra: Partial<NonNullable<SiteSketch["frontages"]>[number]>): SiteSketch => ({
+    ...spec,
+    frontages: (spec.frontages ?? []).map((z) => (z.id === "residents" ? { ...z, ...extra } : z)),
+  });
+  const reversed = attach({
+    promenade: [
+      [-13, -12],
+      [-65, -18],
+    ],
+  });
+  expect(readSiteSketch(canonicalJson(reversed), vocabulary).frontages).toHaveLength(2);
+  for (const invalid of [
+    attach({ subdivide: true }),
+    attach({ collectorLane: 2.5 }),
+    attach({
+      promenade: [
+        [-65, -16],
+        [-13, -10],
+      ],
+    }),
+    promenadeSketch(false, [
+      [-65, -18],
+      [-10, -11],
+    ]),
+    promenadeSketch(false, [
+      [-66, -23],
+      [-17, 24],
+    ]),
+    promenadeSketch(false, [
+      [-73, -33],
+      [-21, -39],
+    ]),
+  ])
+    expect(() => readSiteSketch(canonicalJson(invalid), vocabulary)).toThrow();
+  for (const request of [
+    attach({ subdivide: true }),
+    attach({
+      promenade: [
+        [-65, -16],
+        [-13, -10],
+      ],
+    }),
+    // The old public artery must not be cut by an unlicensed diagonal.
+    promenadeSketch(false, [
+      [-69, -1],
+      [-5, 14],
+    ]),
+    // A valid line cropped out by another member's land grant.
+    attach({
+      outline: [
+        [-70, -9],
+        [-4, -9],
+        [-4, 41],
+        [-70, 41],
+      ],
+    }),
+  ]) {
+    const { result, journal, before } = await generate(request);
+    expect(result.kind).not.toBe("Committed");
+    expect(journal.snapshot()).toEqual(before);
+  }
 }, 45000);

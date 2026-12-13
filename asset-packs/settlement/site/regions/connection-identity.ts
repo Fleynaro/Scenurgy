@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-axes"
   | "urban-rims"
   | "urban-pairs"
   | "street-junctions"
@@ -144,7 +145,13 @@ export function installedUrbanPairs(kit: RegionKit | undefined, catalog: unknown
 /** @param kit - Local authority, not a serialized flag. @param catalog - Exact admitted lock.
  * @returns Whether a bounded polygon may restrict streets and grading. */
 export function installedUrbanRims(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-rims");
+  return installed(kit, catalog, "urban-rims") || installedPromenade(kit, catalog);
+}
+
+/** @param kit - Actual linked provider. @param catalog - Exact original lock.
+ * @returns Permission to authorize a swept frontage and native landings. */
+export function installedPromenade(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-axes");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

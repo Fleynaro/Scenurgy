@@ -1030,3 +1030,52 @@ covers 57 and 37 affected pages respectively, including halo neighbours,
 with a 1,766,704-byte peak draw, display and cooked contact total.
 These are irregular mixed-use footprints, not downtown-density evidence.
 Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t outlined`.
+
+### Oblique pedestrian streets with measured frontage
+
+The optional `urbanAxisSitePack` replaces, **not supplements**, the old
+`urbanrims` reader. Version 1.1.0 retains polygons and adds
+`urbanrims:promenade(groupId, pathShape)`. A 1.0.0 installation has no
+such authority. In **Street districts beyond the map**, specify two signed
+station **centres** in **Promenade ends** (e.g. `-65,-18; -13,-12`), not the
+polygon's station corners. In a sketch, one frontage can request
+`promenade: [[-65, -18], [-13, -12]]`; its other uses with the exact
+same bounds inherit that alignment. Reversed pairs agree. Requests with
+different anchors, motor profiles, or subdivision in the same bounds
+conflict. The new edition is not the independent `promenade` course pack.
+
+[The survey](promenade-network.ts) connects both ends to the *same*
+pre-existing dry arterial. Each tie, the swept area, and its grading collar
+must fit the original permissions, real terrain, water and any polygon.
+This implementation supports a straight, oblique interior with short
+transitions into the return streets. The longer axis must be parallel
+to the artery, span at most 128 cells and displace at least six cells
+laterally. Deduct four cells from the length for the two ends. The resulting
+absolute slope must be at most 1:4 and exactly representable as eighths,
+twelfths or sixteenths. Pitch is 6–10 m; the survey period must exceed 0.39.
+This bounds the [exact tangents](promenade.ts) available to the existing
+native entrance reader. It does not grant arbitrary yaw, diagonally rotated
+grading pads, curves on demand, continuous motor lanes or additional lots.
+
+Only the earthwork and final common landing use the cardinal grid.
+[The mesh](../../builders/site/promenade.ts) clips the centre surface,
+both 12 cm flush kerbs and walkways independently to each signed tile.
+Each station reopens the same two rational cuts from the endpoints.
+The width is measured perpendicular to the constant-slope interior, not
+along the grid. Remaining side strips are public walking setbacks.
+The solver must find a real provider whose footprint fits after rotation
+and whose door connects to the signed landing. No silent unturned
+building or fall back to a rectangular street.
+
+[Two cold ordinary generations](../../../../tests/integration/settlement/site-block-streets.test.ts)
+use a 7.5 m pitch, so the central walking surface measures 3.705 m.
+At seed 11902 a 1:8 line reaches six houses and four apartment buildings;
+seed 238 transposes the chart and traverses a −1:6 slope with five houses
+and four apartment buildings. [Independent section checks](../../../../tests/integration/settlement/street-promenade.ts)
+compare both indexed sides of each cut, page seams, near/far triangles and
+separately cooked support, including refusal of moved geometry or contacts.
+[Entrance checks](../../../../tests/integration/settlement/street-fronts.ts)
+trace the measured door leaf through the bent apron to the pavement.
+These are bounded mixed frontages, not evidence of a full organic metropolis.
+Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t promenade`
+after selecting version 1.1.0 in the Standard installation.

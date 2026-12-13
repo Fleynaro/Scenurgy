@@ -8,6 +8,9 @@ import {
 import {
   frontageScopesConflict,
   sameDistrictOutline,
+  promenadeFrame,
+  samePromenade,
+  type Promenade,
   fitsCollectorLane,
   isSiteFacing,
   projectRoadside,
@@ -332,6 +335,7 @@ export function readSiteSketch(
           ...(vocabulary.streetLanes ? ["collectorLane"] : []),
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
+          ...(vocabulary.urbanAxes ? ["promenade"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
         path,
@@ -368,6 +372,26 @@ export function readSiteSketch(
         min = signed("min"),
         end = signed("end");
       const box = { min, end };
+      let promenade: Promenade | undefined;
+      if (row.promenade !== undefined) {
+        const line = list(row.promenade, 2, path + "/promenade");
+        if (line.length !== 2)
+          return invalid(path + "/promenade", "Enter exactly two station centres.");
+        promenade = [signed("promenade/0", line[0]), signed("promenade/1", line[1])];
+        if (
+          !promenadeFrame(promenade) ||
+          promenade.some(([x, z]) => x < min[0] || x >= end[0] || z < min[1] || z >= end[1])
+        )
+          return invalid(
+            path + "/promenade",
+            "Enter two signed station centres inside the bounds. Offset at least six cells; run up to 128 cells. Subtract four from the run: offset ÷ adjusted run must be at most 1:4, exact in eighths, twelfths or sixteenths.",
+          );
+        if (cellSize < 6 || style(root.style, "/style").period <= 0.39)
+          return invalid(
+            path + "/promenade",
+            "A paved promenade requires 6–10 m cells and a period above 0.39.",
+          );
+      }
       const outline =
         row.outline !== undefined
           ? list(row.outline, 24, path + "/outline").map((v, i) =>
@@ -448,7 +472,28 @@ export function readSiteSketch(
           path + "/transverseLane",
           "Shared districts must agree on the cross-street lane width.",
         );
+      const same = frontages.filter((z) => z.min[0] === min[0] && z.min[1] === min[1]);
+      const other = same.find((z) => z.promenade)?.promenade;
+      if (promenade && other && !samePromenade(promenade, other))
+        return invalid(
+          path + "/promenade",
+          "One shared district may have only one promenade alignment.",
+        );
+      if (
+        (promenade || other) &&
+        (row.subdivide ||
+          lane !== undefined ||
+          transverse !== undefined ||
+          same.some(
+            (z) => z.subdivide || z.collectorLane !== undefined || z.transverseLane !== undefined,
+          ))
+      )
+        return invalid(
+          path + "/promenade",
+          "An oblique walking street cannot also carry motor lanes or subdivided lots.",
+        );
       frontages.push({
+        ...(promenade && { promenade }),
         ...(outline && { outline }),
         ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),

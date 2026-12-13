@@ -43,8 +43,13 @@ export {
   installedStreetJunctions,
   installedUrbanPairs,
   installedUrbanRims,
+  installedPromenade,
   installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,
 } from "./site/regions/connection-identity";
-export { centeredSiteClaimChart, siteChartPointMm, type CenteredSiteClaimChart } from "./site/metric-chart";
+export {
+  centeredSiteClaimChart,
+  siteChartPointMm,
+  type CenteredSiteClaimChart,
+} from "./site/metric-chart";

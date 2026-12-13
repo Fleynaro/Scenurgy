@@ -1,7 +1,9 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { promenadePanels } from "./promenade";
 import { collectorPanels } from "./collector";
 import {
   issuedCollector,
+  issuedPromenade,
   issuedBlockStreets,
   issuedConnection,
 } from "../../site/regions/materialization";
@@ -161,6 +163,25 @@ function demands(field: SiteFrontier, block?: Cell) {
           arms.set(turn, roadSurface(t.y, false));
         }
         const y = roadSurface(t.y, false);
+        const promenade = issuedPromenade(field, gx, gz);
+        if (promenade) {
+          if (!paved) return;
+          const panels: Panel[] = [];
+          const a = (x + 0.5 - n / 2) * pitch,
+            b = (z + 0.5 - n / 2) * pitch;
+          let landing = 0;
+          for (const d of fronts?.get(z * n + x) ?? []) landing |= 1 << d;
+          promenadePanels(promenade, pitch, gx, gz, y, landing, ({ part, points, tint }) => {
+            panels.push({
+              part,
+              tint,
+              corners: new Float32Array(points.flatMap(([u, h, v]) => [a + u, h, b + v])),
+              mask: 0,
+            });
+          });
+          stations.set(z * n + x, panels);
+          continue;
+        }
         const profile = issuedCollector(field, gx, gz);
         if (profile) {
           const panels: Panel[] = [];
@@ -337,6 +358,7 @@ export function supportsDryApproaches(
       if (
         part === "path" &&
         (panels[0]?.part?.startsWith("street.bend.") ||
+          panels[0]?.part?.startsWith("street.promenade.") ||
           panels[0]?.part?.startsWith("street.collector."))
       )
         return false;
@@ -377,7 +399,9 @@ export function supportsDryApproaches(
       else if (typeof r.part === "string" && r.part.startsWith("street.")) {
         if (
           b.material !== "stone" ||
-          (r.faceCount !== 2 && (r.faceCount !== 1 || !r.part.startsWith("street.bend."))) ||
+          (r.faceCount !== 2 &&
+            (r.faceCount !== 1 ||
+              (!r.part.startsWith("street.bend.") && !r.part.startsWith("street.promenade.")))) ||
           (walkFaces -= r.faceCount) < 0
         )
           return false;
