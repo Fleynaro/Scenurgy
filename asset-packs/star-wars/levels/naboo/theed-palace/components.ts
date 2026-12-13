@@ -1,8 +1,8 @@
 import type { AssetBounds, AttachmentPort } from "@scenurgy/asset-sdk";
 import type { Socket } from "@scenurgy/levels-pack";
-import { planPowerHall } from "../theed-power-core";
-import { planNabooHangar } from "../naboo-hangar";
-import { palaceDefaults, planPalaceInterior } from "../theed-palace-interiors";
+import { planPowerHall } from "./power-core";
+import { planNabooHangar } from "./hangar";
+import { palaceDefaults, planPalaceInterior } from "./interiors";
 import type { PalaceControls } from "./controls";
 
 /** Only genuine pedestrian apertures belong to the graph. Installed craft,

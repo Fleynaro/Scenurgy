@@ -1,9 +1,9 @@
 import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@scenurgy/asset-sdk";
 import { buildModule } from "@scenurgy/levels-pack";
-import { buildNabooHangar } from "../naboo-hangar";
-import { buildPowerHall } from "../theed-power-core";
-import { buildPalaceInterior } from "../theed-palace-interiors";
-import { PalaceStoneAtlas } from "../theed-palace-interiors/kit/materials";
+import { buildNabooHangar } from "./hangar";
+import { buildPowerHall } from "./power-core";
+import { buildPalaceInterior } from "./interiors";
+import { PalaceStoneAtlas } from "./interiors/kit/materials";
 import { fixed, PalaceAssembly } from "./assembly";
 import {
   palaceFields,

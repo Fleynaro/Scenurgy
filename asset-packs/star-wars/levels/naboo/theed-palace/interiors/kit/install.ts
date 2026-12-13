@@ -1,5 +1,5 @@
 import { composePoses, type GalleryMesh, type LocalPose } from "@scenurgy/asset-sdk";
-import { placePalaceProp } from "../../../props/theed-palace";
+import { placePalaceProp } from "../../../../../props/theed-palace";
 import { roomId } from "../identity";
 import type { Montage } from "./resident";
 import { type Mount, type PalaceKit } from "./stock";

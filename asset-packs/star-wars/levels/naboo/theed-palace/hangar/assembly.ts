@@ -10,16 +10,16 @@ import type {
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, parseLocalId, parseSymbol, type Vec3 } from "@scenurgy/contracts";
-import { starKey } from "../../spacecraft/ships/cruiser/identity";
+import { starKey } from "../../../../spacecraft/ships/cruiser/identity";
 import {
   nabooN1Construction,
   decodeNabooN1Parameters,
   N1_HANGAR_FINISH,
-} from "../../spacecraft/ships/naboo-n1-starfighter";
+} from "../../../../spacecraft/ships/naboo-n1-starfighter";
 import {
   royalConstruction,
   decodeRoyalParameters,
-} from "../../spacecraft/ships/naboo-royal-starship";
+} from "../../../../spacecraft/ships/naboo-royal-starship";
 import type { ModuleKind, HangarControls } from "./controls";
 import type { HangarPlan } from "./plan";
 import { materialKinds, typeOf } from "./identity";

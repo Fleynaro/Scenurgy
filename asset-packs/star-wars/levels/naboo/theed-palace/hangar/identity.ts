@@ -1,5 +1,5 @@
 import type { SymbolDefinition } from "@scenurgy/contracts";
-import { starKey } from "../../spacecraft/ships/cruiser/identity";
+import { starKey } from "../../../../spacecraft/ships/cruiser/identity";
 import type { Paint } from "./surface";
 
 /** Data-only roster. Discovery never opens the simulated World or a renderer.

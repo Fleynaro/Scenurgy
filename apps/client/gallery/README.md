@@ -88,19 +88,18 @@ A field can carry structured-clone-safe `visibleWhen` clauses. For example, `[{ 
 
 An optional [surface map](../../../packages/asset-sdk/gallery-surface-map.ts) adds detail without increasing mesh tessellation. Each normalized UV stream uses north-first sRGB RGBA8 pixels, mipmapped periodic U and clamped V. Alpha is opt-in raster coverage, not a collision or semantic transmission claim. The worker validates dimensions, UVs and full backing bytes, transfers the arrays once, and uses the same map for software cards. Babylon releases the shared textures with their current preview. Providers must still bound their own allocation and choose smaller maps or no map in distant representations.
 
-
 ## Star Wars architectural modules
 
 Choose **Models → Star Wars** or open a card directly:
 
-- `/models.html?model=star-wars%2Ftheed-power-core`: [Theed Palace Power Core](../../../asset-packs/star-wars/levels/theed-power-core/README.md), an editable architectural assembly with a Levels corridor interface.
+- `/models.html?model=star-wars%2Ftheed-power-core`: [Theed Palace Power Core](../../../asset-packs/star-wars/levels/naboo/theed-palace/power-core/README.md), an editable architectural assembly with a Levels corridor interface.
 - `/models.html?model=star-wars%2Fwalkway`: [walkway builder](../../../asset-packs/star-wars/levels/walkway/README.md), also used by the hall.
 - `/models.html?model=star-wars%2Fconsole`: [standalone console](../../../asset-packs/star-wars/props/console/README.md), separate from the hall and its corridor.
 
-- `/models.html?model=star-wars%2Ftheed-palace-hangar`: [Theed Palace hangar](../../../asset-packs/star-wars/levels/naboo-hangar/README.md), with an editable empty or occupied flight deck and compatible corridor.
+- `/models.html?model=star-wars%2Ftheed-palace-hangar`: [Theed Palace hangar](../../../asset-packs/star-wars/levels/naboo/theed-palace/hangar/README.md), with an editable empty or occupied flight deck and compatible corridor.
 - `/models.html?model=star-wars%2Fnaboo-royal-starship` and `/models.html?model=star-wars%2Fnaboo-n1-starfighter`: the [Royal Starship](../../../asset-packs/star-wars/spacecraft/ships/naboo-royal-starship/README.md) and [N-1](../../../asset-packs/star-wars/spacecraft/ships/naboo-n1-starfighter/README.md) each have their own geometry and preset controls.
 
-- `/models.html?model=star-wars%2Ftheed-palace-interiors`: [four palace interior references](../../../asset-packs/star-wars/levels/theed-palace-interiors/README.md) modeled through one editable architectural kit.
-- `/models.html?model=star-wars%2Ftheed-palace`: [Theed Royal Palace](../../../asset-packs/star-wars/levels/theed-palace/README.md) joins all six rooms and seals unused exterior openings. Use the room and prop cards to inspect any one module separately.
+- `/models.html?model=star-wars%2Ftheed-palace-interiors`: [four palace interior references](../../../asset-packs/star-wars/levels/naboo/theed-palace/interiors/README.md) modeled through one editable architectural kit.
+- `/models.html?model=star-wars%2Ftheed-palace`: [Theed Royal Palace](../../../asset-packs/star-wars/levels/naboo/theed-palace/README.md) joins all six rooms and seals unused exterior openings. Use the room and prop cards to inspect any one module separately.
 
 These workbench previews use the real builders without opening or writing a World.

@@ -7,8 +7,8 @@ import {
 } from "@scenurgy/levels-pack";
 import type { LocalPose } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { n1Berth, N1_BERTH_CLEARANCE } from "../../spacecraft/ships/naboo-n1-starfighter";
-import { royalAnchors } from "../../spacecraft/ships/naboo-royal-starship";
+import { n1Berth, N1_BERTH_CLEARANCE } from "../../../../spacecraft/ships/naboo-n1-starfighter";
+import { royalAnchors } from "../../../../spacecraft/ships/naboo-royal-starship";
 import { admit, type HangarControls } from "./controls";
 import {
   moduleJoints,

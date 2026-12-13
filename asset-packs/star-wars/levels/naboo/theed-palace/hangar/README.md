@@ -1,6 +1,6 @@
 # Theed Palace hangar
 
-[Star Wars](../../README.md) · [Levels](../../../levels/README.md) · [Controls](controls.ts) · [Port contracts](ports.ts) · [Focused checks](../../../../tests/unit/naboo-hangar.test.ts)
+[Palace](../README.md) · [Star Wars](../../../../README.md) · [Levels](../../../../../levels/README.md) · [Controls](controls.ts) · [Port contracts](ports.ts) · [Focused checks](../../../../../../tests/unit/naboo-hangar.test.ts)
 
 ![Intact Theed Palace hangar, looking aft from the starboard bow](previews/royal.jpg)
 
@@ -10,14 +10,14 @@ The long chrome ship is the [Naboo Royal Starship](https://www.starwars.com/data
 
 In **Models → Star Wars → Levels** select **Theed Palace hangar** (`/models.html?model=star-wars%2Ftheed-palace-hangar`). The first preset removes the roof and camera-side arcade from display only. Select **Theed Palace hangar** in the preset list for the intact room shown above. **Vacant hall** removes both ship families. Assembly does not depend on preset names.
 
-| Independent builder                                                            | Function in this assembly                                                         |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| [Vault bay](vault-bay/README.md)                                               | A repeatable ceiling, arch, piers and sconces                                     |
-| [Docking alcove](docking-alcove/README.md)                                     | One curved pocket with independently addressable receiver tiers                   |
-| [Service deck](service-deck/README.md)                                         | One floor, track and drain section                                                |
-| [Boarding stair](boarding-stair/README.md)                                     | A moveable-by-composition, stationary stair from sill to deck                     |
-| [Naboo Royal Starship](../../spacecraft/ships/naboo-royal-starship/README.md)  | A separate provider, with four actual skid contacts and an optional boarding sill |
-| [Naboo N-1 Starfighter](../../spacecraft/ships/naboo-n1-starfighter/README.md) | A separately built, named instance per occupied pocket                            |
+| Independent builder                                                                  | Function in this assembly                                                         |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| [Vault bay](vault-bay/README.md)                                                     | A repeatable ceiling, arch, piers and sconces                                     |
+| [Docking alcove](docking-alcove/README.md)                                           | One curved pocket with independently addressable receiver tiers                   |
+| [Service deck](service-deck/README.md)                                               | One floor, track and drain section                                                |
+| [Boarding stair](boarding-stair/README.md)                                           | A moveable-by-composition, stationary stair from sill to deck                     |
+| [Naboo Royal Starship](../../../../spacecraft/ships/naboo-royal-starship/README.md)  | A separate provider, with four actual skid contacts and an optional boarding sill |
+| [Naboo N-1 Starfighter](../../../../spacecraft/ships/naboo-n1-starfighter/README.md) | A separately built, named instance per occupied pocket                            |
 
 ![Bronze and chromium N-1 seated in a receiver](previews/n1.jpg)
 

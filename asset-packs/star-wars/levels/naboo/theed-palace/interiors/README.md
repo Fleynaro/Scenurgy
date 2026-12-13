@@ -1,6 +1,6 @@
 # Theed Palace · interior construction kit
 
-[Star Wars](../../README.md) · [Levels](../../../levels/README.md) · [Editor controls and presets](controls.ts) · [Contract tests](../../../../tests/unit/star-wars-palace-interiors.test.ts)
+[Palace](../README.md) · [Star Wars](../../../../README.md) · [Levels](../../../../../levels/README.md) · [Editor controls and presets](controls.ts) · [Contract tests](../../../../../../tests/unit/star-wars-palace-interiors.test.ts)
 
 ![Interior cameras, left to right: Federation Spawn, Northern Hall, Main Foyer and Throne Room](presets.jpg)
 
@@ -41,7 +41,7 @@ The [canonical table](controls.ts) lists each numeric channel as minimum, maximu
 - [Pavement](marquetry/README.md): `tileCount, diamonds, rings, sectors, medallion`.
 - [Stair and landing](stairs/README.md): `stairs, stairRise, steps, stairRun, railHeight, landingDepth, upperExit`.
 - **Levels:** `rearExit, portalWidth, portalHeight, corridor, linkLength, returnTurn`. The last two set the sweep length and bend in degrees.
-- [Optional independent props](../../props/theed-palace/README.md): `chairs, statues` are counts, `lamps, finials, throne` enable sconces, stair urns and the throne/desk pair. Disable all five for a bare shell.
+- [Optional independent props](../../../../props/theed-palace/README.md): `chairs, statues` are counts, `lamps, finials, throne` enable sconces, stair urns and the throne/desk pair. Disable all five for a bare shell.
 - [Materials and inspection](kit/README.md): `wallColor, shaftColor, trimColor, floorColor, inlayColor, polish, veinStrength, seed, cutaway, lod`. For API builds the explicit first argument sets the visual LOD.
 
 ## Inspection and cost

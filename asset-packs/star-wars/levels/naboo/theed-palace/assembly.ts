@@ -1,5 +1,5 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { fixed, LevelAssembly, scopedLevelId } from "../shared/assembly";
+import { fixed, LevelAssembly, scopedLevelId } from "../../shared/assembly";
 import { terminalKey } from "./terminal-identity";
 
 export { fixed };

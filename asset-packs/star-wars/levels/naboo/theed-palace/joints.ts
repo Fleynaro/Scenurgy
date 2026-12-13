@@ -5,7 +5,7 @@ import {
   type LocalPose,
 } from "@scenurgy/asset-sdk";
 import type { LocalId, Vec3 } from "@scenurgy/contracts";
-import { verifyMate } from "../naboo-hangar";
+import { verifyMate } from "./hangar";
 import { scoped } from "./assembly";
 import type { TheedPalacePlan } from "./plan";
 

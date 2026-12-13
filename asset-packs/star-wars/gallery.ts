@@ -9,13 +9,13 @@ import { transferCorridorCards } from "./levels/invisible-hand/transfer-corridor
 import { turboliftGallery } from "./levels/invisible-hand/turbolifts";
 import { walkInConsoleGallery } from "./props/invisible-hand/walk-in-console";
 import { handGallery } from "./props/invisible-hand";
-import { theedPalaceGallery } from "./levels/theed-palace";
-import palaceInteriors, { palaceComponentCards } from "./levels/theed-palace-interiors";
+import { theedPalaceGallery } from "./levels/naboo/theed-palace";
+import palaceInteriors, { palaceComponentCards } from "./levels/naboo/theed-palace/interiors";
 import { palaceGallery } from "./props/theed-palace";
-import { nabooHangarCards } from "./levels/naboo-hangar";
+import { nabooHangarCards } from "./levels/naboo/theed-palace/hangar";
 import { nabooN1Gallery } from "./spacecraft/ships/naboo-n1-starfighter";
 import nabooRoyalStarship from "./spacecraft/ships/naboo-royal-starship/gallery";
-import { powerHallGallery } from "./levels/theed-power-core";
+import { powerHallGallery } from "./levels/naboo/theed-palace/power-core";
 import walkway from "./levels/walkway/gallery";
 import { consoleGallery } from "./props/console";
 import { starWarsManifest } from "./worker-assets";

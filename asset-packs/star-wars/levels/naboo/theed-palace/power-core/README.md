@@ -1,6 +1,6 @@
 # Theed Palace Power Core
 
-[Star Wars levels](../README.md) · [Walkway](../walkway/README.md) · [Control console](../../props/console/README.md) · [Levels](../../../levels/README.md)
+[Palace](../README.md) · [Star Wars levels](../../../README.md) · [Walkway](../../../walkway/README.md) · [Control console](../../../../props/console/README.md) · [Levels](../../../../../levels/README.md)
 
 This room adapts the supplied chamber and entrance views. The name follows
 [Lucasfilm's description of the Theed Palace power core](https://www.starwars.com/video/duel-into-the-core-video-the-phantom-menace-starwars.com).
@@ -124,8 +124,8 @@ All three retained the same 4,830 structural triangles. Assembly limits:
 390,000 triangles, 32 MiB mesh buffers, 65,536 semantic records. This is
 desktop evidence, not a mobile frame-time or global streaming claim.
 
-Run the [hall checks](../../../../tests/integration/assets/star-wars-power-hall.test.ts)
-and [reverse corridor fixture](../../../../tests/integration/assets/star-wars-levels-join.test.ts):
+Run the [hall checks](../../../../../../tests/integration/assets/star-wars-power-hall.test.ts)
+and [reverse corridor fixture](../../../../../../tests/integration/assets/star-wars-levels-join.test.ts):
 
 ```sh
 npx vitest run tests/integration/assets/star-wars-power-hall.test.ts tests/integration/assets/star-wars-levels-join.test.ts

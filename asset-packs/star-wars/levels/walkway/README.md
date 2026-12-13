@@ -1,6 +1,6 @@
 # Suspended walkway
 
-[Star Wars levels](../README.md) · [Theed Palace Power Core](../theed-power-core/README.md) · [Console](../../props/console/README.md)
+[Star Wars levels](../README.md) · [Theed Palace Power Core](../naboo/theed-palace/power-core/README.md) · [Console](../../props/console/README.md)
 
 A separate **Levels** card and SDK provider (`star-wars:walkway.make`). It builds decks, not a room. The hall supplies the layout, light shafts, wall/corridor interfaces and consoles. The dark folded lip, triplets of radial lamps, perimeter dashes and four-cell gold inlays use the owner's two power-hall references for proportions and cadence. The dimensions below are adjustable modelling choices, not film measurements.
 

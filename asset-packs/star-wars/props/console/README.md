@@ -1,6 +1,6 @@
 # Banked control console
 
-[Props](../README.md) · [Power hall](../../levels/theed-power-core/README.md) · [Asset SDK](../../../../packages/asset-sdk/README.md)
+[Props](../README.md) · [Power hall](../../levels/naboo/theed-palace/power-core/README.md) · [Asset SDK](../../../../packages/asset-sdk/README.md)
 
 Open **Models → Star Wars → Props → Control console**, or `/models.html?model=star-wars%2Fconsole`.
 The desk is a static, freestanding prop. A deck, disk or surrounding hall is **not** part of

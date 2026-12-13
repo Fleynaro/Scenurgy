@@ -1,5 +1,5 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { makeStoneFinish, type PalaceStoneAtlas } from "../theed-palace-interiors/kit/materials";
+import { makeStoneFinish, type PalaceStoneAtlas } from "./interiors/kit/materials";
 import type { TheedPalacePlan } from "./plan";
 import type { PalaceLod } from "./controls";
 

@@ -13,10 +13,10 @@ import {
   assertWalkwayJoin,
   type WalkwayJoin,
   type WalkwayPort,
-} from "../walkway";
+} from "../../../walkway";
 import { composePoses } from "@scenurgy/asset-sdk";
 import { parseSymbol } from "@scenurgy/contracts";
-import { placeConsole } from "../../props/console";
+import { placeConsole } from "../../../../props/console";
 import { localId } from "./identity";
 import type { HallDetail } from "./controls";
 import type { HallPlan } from "./plan";

@@ -6,8 +6,8 @@ import {
 } from "@scenurgy/asset-sdk";
 import { buildModule } from "@scenurgy/levels-pack";
 import { parseLocalId } from "@scenurgy/contracts";
-import { buildNabooRoyalStarship } from "../../spacecraft/ships/naboo-royal-starship";
-import { N1_HANGAR_FINISH, placeNabooN1 } from "../../spacecraft/ships/naboo-n1-starfighter";
+import { buildNabooRoyalStarship } from "../../../../spacecraft/ships/naboo-royal-starship";
+import { N1_HANGAR_FINISH, placeNabooN1 } from "../../../../spacecraft/ships/naboo-n1-starfighter";
 import {
   admit,
   examples,

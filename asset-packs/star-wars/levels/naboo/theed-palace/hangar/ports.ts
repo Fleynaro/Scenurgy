@@ -5,7 +5,7 @@ import {
   type LocalPose,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
-import { starKey } from "../../spacecraft/ships/cruiser/identity";
+import { starKey } from "../../../../spacecraft/ships/cruiser/identity";
 import type { HangarControls, ModuleKind } from "./controls";
 import { cupDatum } from "./docking-alcove";
 

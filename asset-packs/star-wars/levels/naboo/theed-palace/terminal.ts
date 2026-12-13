@@ -9,7 +9,7 @@ import type {
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
 import { passageAttachment, type Socket } from "@scenurgy/levels-pack";
-import { Facets } from "../../shared/facets";
+import { Facets } from "../../../shared/facets";
 import {
   terminalKey,
   terminalFinishes,
