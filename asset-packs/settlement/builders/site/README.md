@@ -442,3 +442,47 @@ The full retained sample had 165,873 triangles over five material batches.
 The crowns remain stylised aggregates: no atlas, wind, instanced canopy,
 woody fracture or mobile frame-time guarantee is implied. The [measured
 descent](descent/README.md) is a separate offer, not forced by the biome.
+
+### Forest pressure across a river and a scree field
+
+[This held-out brief](../../../../tests/integration/player/p20-nature-input.ts)
+describes a through-river, a connected 76-station forest within three cells of
+its course, 43 scree stations and a clearing of 23. The outlines overlap.
+Four painted stations constrain individual fields. There are no specimen
+IDs, placement lists or object counts. A patch controls **land cover**, not
+one guaranteed trunk or boulder per cell.
+
+The [player test](../../../../tests/integration/player/p20-nature.test.ts)
+uses installed Standard, commits a World and reopens its checkpoint by lock.
+It inspects both mesh tiers after transfer under local worker scheduling.
+Every indexed plant and rock corner stays inside its station. Only near
+geometry can supply native contacts. [Face probes](../../../../tests/integration/player/p20-nature-probe.ts)
+compare actual Havok segments and optical readback on stems, shrub canes,
+boulders, grass, crowns and bare ground. A 4 × 4 ridge cannot accommodate
+43 cells: that command remains unresolved and leaves the journal unchanged.
+
+The following counts are observations, not targets. They include one
+boulder per occupied outcrop regardless of how many chips it emits.
+
+| World seed | Pitch / relief (m) | Vegetation | Spruce / fir / oak / birch | Shrubs / grass tufts / rocks | Occupied out of 784 | Near triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| 737341 | 4.57 / 34.25 | 0.21 | 37 / 38 / 8 / 3 | 37 / 144 / 115 | 382 | 43,186 |
+| 737341 | 4.57 / 34.25 | 0.94 | 113 / 108 / 35 / 21 | 74 / 207 / 97 | 655 | 95,329 |
+| 812439 | 3.83 / 28.4 | 0.52 | 100 / 103 / 140 / 96 | 18 / 208 / 38 | 703 | 128,018 |
+
+Changing only overall vegetation leaves elevations, rock pressure, river and
+patch cells unchanged. The foreground occupancy can change at a competing
+plant/rock station. The screenshots below use the recovered near mesh in the
+local Chromium WebGL2 viewer, five material draws, without extra dressing.
+The first two share camera (85,53,11), target (2,9,9), FOV 0.83.
+
+![Sparse cover, alpine course](pressure-sparse.jpg)
+![Same course and painted stations, stronger vegetation](pressure-dense.jpg)
+
+The other seed uses camera (13,56,-77), target (3,10,5), FOV 0.77.
+
+![Mixed forest in a second watershed](pressure-mixed.jpg)
+
+These are finite local views. The step in the river remains visibly planar,
+the crowns are stylised and the outer land section is exposed. Neither
+full drainage simulation nor mobile performance is certified here.
