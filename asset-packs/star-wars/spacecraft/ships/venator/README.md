@@ -68,6 +68,29 @@ To reproduce all ten HD views with the shared Babylon inspection rig:
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/venator-hd asset-packs/star-wars/spacecraft/ships/venator/refit-hd.json
 ```
 
+## Optional damage in Models
+
+**Destructible** (`destructible`, boolean, default `false`) adds a
+[fracture recipe](../../../levels/venator/installation/fracture.ts) to the
+inspection build. This is independent of **Generate interiors**. No extra
+vertices, draws, pre-cut fragments or hidden shell are generated. With the
+switch off the packet has no fracture property. Older settings files load
+with the switch off; neither signed World geometry nor saved levels change.
+
+The recipe references the actual triangle-range owners, not whole paint
+batches. Plating exposes a deep alloy section; ribbed doors, service banks,
+drives, glass and instruments respond differently. Each command pod depends
+on its own pylon. Installed bridge fittings follow the starboard pod rather
+than floating in place when it separates. **Dorsal door ribs** also changes
+the resistance of both shutters. Simulated damage belongs to the current
+inspection session, not to the intact builder preset.
+
+The default exterior has 28 response records (3,665 bytes as UTF-8 JSON).
+Opting into both mounted interiors and damage adds exact room owners:
+6,555 records total at Near, 3,528 at Medium. Far never mounts rooms.
+These figures describe metadata, separate from geometry upload and runtime
+working memory.
+
 ## Historical views only · retained World v1
 
 The models, facts, geometry checks and registry tables below describe the

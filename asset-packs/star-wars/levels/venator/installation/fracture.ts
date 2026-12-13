@@ -1,0 +1,190 @@
+import type {
+  AssetPart,
+  FractureComponent,
+  FractureRecipe,
+  GalleryMesh,
+} from "@scenurgy/asset-sdk";
+import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
+import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
+import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
+import type { BridgeRole } from "../bridge/identity";
+import { scopedLevelId } from "../../shared/assembly";
+
+// Art direction in the same 1,000-unit drawing frame as the hull writer.
+// Values describe the *newly exposed* cross-section, not the outer paint.
+// A continuous ribbon may tear but must not detach just because one small
+// portion was hit; only discrete fittings get the breakaway flag.
+type Stock = readonly [
+  resistance: number,
+  depth: number,
+  jaggedness: number,
+  pigment?: FractureComponent["coreColor"],
+  detachable?: true,
+];
+const armour: Stock = [0.88, 7.5, 0.42, [0.18, 0.21, 0.24]];
+const spar: Stock = [0.77, 3.8, 0.32, [0.29, 0.31, 0.34]];
+const casing: Stock = [0.56, 1.75, 0.68, [0.23, 0.25, 0.27]];
+const rack: Stock = [0.36, 0.72, 0.91, [0.28, 0.21, 0.15]];
+const glass: Stock = [0.17, 0.18, 0.98, [0.39, 0.57, 0.63], true];
+const optical: Stock = [0.12, 0.045, 0.84, undefined, true];
+// Standard interior alloy uses the shared neutral section pigment.
+const bracket: Stock = [0.45, 0.16, 0.58, undefined, true];
+const panel: Stock = [0.38, 0.24, 0.73];
+const deck: Stock = [0.65, 0.59, 0.37];
+
+type ShellPart = Parameters<RefitSkin["use"]>[0];
+type Mount = readonly [stock: Stock, support?: ShellPart];
+
+/** The physical carrier differs from optical grouping: each command pod sits
+ * on its own pylon, not directly on the common bridge. The two chains must
+ * remain independent even though both use the very same glazing material. */
+function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
+  // More ribs stiffen a shutter but do not thicken the decorative skin.
+  const leaf: Stock = [0.44 + p.doorRibs / 200, 1.2, 0.58, [0.31, 0.26, 0.25]];
+  const rib: Stock = [0.63, 0.86, 0.28, [0.35, 0.36, 0.36]];
+  const pod: Stock = [0.58, 1.45, 0.61, [0.21, 0.24, 0.28], true];
+  return {
+    hull: [armour],
+    keel: [[0.96, 9, 0.31, [0.22, 0.24, 0.28]], "hull"],
+    portWing: [armour, "hull"],
+    starboardWing: [armour, "hull"],
+    portServiceBank: [rack, "portWing"],
+    starboardServiceBank: [rack, "starboardWing"],
+    portWaistFrame: [spar, "portWing"],
+    waistFrame: [spar, "starboardWing"],
+    portGuides: [optical, "portWaistFrame"],
+    starboardGuides: [optical, "waistFrame"],
+    hangar: [spar, "hull"],
+    portGallery: [casing, "hangar"],
+    starboardGallery: [casing, "hangar"],
+    portLeaf: [leaf, "portGallery"],
+    starboardLeaf: [leaf, "starboardGallery"],
+    portRibs: [rib, "portLeaf"],
+    starboardRibs: [rib, "starboardLeaf"],
+    bridge: [spar, "hull"],
+    portPylon: [spar, "bridge"],
+    starboardPylon: [spar, "bridge"],
+    portPod: [pod, "portPylon"],
+    starboardPod: [pod, "starboardPylon"],
+    portVisor: [glass, "portPod"],
+    starboardVisor: [glass, "starboardPod"],
+    dockRim: [spar, "keel"],
+    dockCeiling: [casing, "keel"],
+    serviceTrench: [rack, "keel"],
+    // Eight outlets share one optical owner. A single lost nozzle should
+    // therefore leave a ragged local cut rather than discard the drive bank.
+    engines: [[0.51, 2.7, 0.85, [0.2, 0.16, 0.14]], "hull"],
+  };
+}
+
+// Resolve both interior vocabularies from the registered construction *types*,
+// never by inspecting a part's name, brightness or material-batch ordering.
+const roles = new Map<string, Stock>();
+function bind(stock: Stock, ...names: (HangarRole | BridgeRole)[]) {
+  for (const name of names) {
+    roles.set("star-wars:main.part." + name, stock);
+    roles.set("star-wars:venatorTower.part." + name, stock);
+  }
+}
+bind(
+  deck,
+  "deck",
+  "floor",
+  "apron",
+  "beam",
+  "shell",
+  "roof",
+  "wall",
+  "post",
+  "brace",
+  "frame",
+  "tread",
+);
+bind(glass, "pane", "window");
+bind(optical, "screen", "lens", "lamp", "light", "indicator", "button", "switch");
+bind(
+  bracket,
+  "grille",
+  "vent",
+  "trim",
+  "bezel",
+  "fastener",
+  "slat",
+  "latch",
+  "seal",
+  "hose",
+  "socket",
+  "pipe",
+);
+bind([0.06, 0.025, 0.1, [0.12, 0.23, 0.29]], "field");
+
+// Attachment origins are pose-only records. Anchor each installed root
+// directly to the visible structural owner so a detached command pod never
+// leaves a floating bridge interior. All siblings reuse the same edge list.
+const roomAnchors = {
+  forebay: ["hull"],
+  aftbay: ["starboardWing"],
+  bridgeDeck: ["starboardPod"],
+} as const satisfies Record<string, readonly ShellPart[]>;
+export type VenatorRoom = keyof typeof roomAnchors;
+
+interface RoomStock {
+  readonly id: VenatorRoom;
+  readonly parts: readonly AssetPart[];
+}
+
+/** @param p - Validated Models edition in the hull's physical scale.
+ * @param meshes - The exact assembled draw list for this LOD.
+ * @param rooms - Borrowed construction tables of the installed rooms only.
+ * @returns Plain transferable records, one per visible owner. No mesh,
+ * material, collider, pose or pre-tessellated fragment is copied here. */
+export function venatorFracture(
+  p: VenatorRefitParameters,
+  meshes: readonly GalleryMesh[],
+  rooms: readonly RoomStock[],
+): FractureRecipe {
+  const visible = new Set<string>();
+  for (const mesh of meshes) {
+    if (mesh.surfaces?.length) {
+      for (const { part } of mesh.surfaces) visible.add(part);
+    } else visible.add(mesh.part);
+  }
+
+  const components: FractureComponent[] = [];
+
+  function add(
+    part: string,
+    [toughness, depth, roughness, coreColor, breakaway]: Stock,
+    support?: string,
+    anchor?: readonly ShellPart[],
+  ) {
+    if (!visible.has(part)) return;
+    const supports = support && visible.has(support) ? [support] : anchor;
+    components.push({
+      part,
+      toughness,
+      // Scale in integer drawing millimetres before division. Keeps decimals
+      // stable across editor lengths and avoids long float tails in exports.
+      thickness: (Math.round(depth * 1000) * p.length) / 1_000_000,
+      roughness,
+      ...(coreColor && { coreColor }),
+      ...(breakaway && { breakaway }),
+      // Pose-only anchors and fittings suppressed at this LOD carry no
+      // triangles. They must never look like already-destroyed supports.
+      ...(supports && { supports }),
+    });
+  }
+
+  for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
+  for (const room of rooms) {
+    const anchor = roomAnchors[room.id];
+    if (!visible.has(anchor[0])) throw Error("Missing Venator room mount: " + room.id);
+    const scope = (id: string) => scopedLevelId(room.id, id, "/venator/installation");
+    for (const { id, type, parent } of room.parts) {
+      add(scope(id), roles.get(type) ?? panel, parent && scope(parent), anchor);
+    }
+  }
+  if (components.length !== visible.size)
+    throw Error("Venator fracture recipe is missing a visible construction owner");
+  return { scale: p.length, components };
+}

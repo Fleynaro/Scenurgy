@@ -26,3 +26,10 @@ export type {
 } from "./fracture";
 export { projectJoineryFracture } from "./fracture-view";
 export type { JoineryFragment, JoineryFractureRequest, JoineryFractureView } from "./fracture-view";
+export type {
+  GalleryDamageSession,
+  FractureHit,
+  FractureShard,
+  FractureDelta,
+} from "./damage/types";
+export { createGalleryDamageSession } from "./damage/session";
