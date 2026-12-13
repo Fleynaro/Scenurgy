@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vitest";
+import { validateBuiltAsset } from "@scenurgy/asset-sdk";
+import type { PreparedAsset, ProviderData } from "@scenurgy/asset-sdk";
+import { canonicalHash, parseWorldSeed } from "@scenurgy/contracts";
+import type { Vec3 } from "@scenurgy/contracts";
+import {
+  decodeVenatorRefitRecipe,
+  linkVenatorRefit,
+  refitSymbols,
+  venatorRefitDesign,
+  venatorRefitProvider,
+} from "@scenurgy/star-wars-pack/spacecraft/venator-refit";
+import {
+  axisHit,
+  budget,
+  dorsalHit,
+  draws,
+  fixture,
+  geometryDigest,
+  triangleCount,
+  witness,
+} from "./starship-probes";
+
+/** Isolate the SDK exterior, not the gallery's mounted siblings. Deliberately
+ * use a distinct test pin: the refit must never replace a v1 world operation. */
+async function refit() {
+  const { input, control } = await fixture("venator");
+  const adapter = linkVenatorRefit({
+    namespace: "star-wars",
+    version: "1.17.0",
+    digest: await canonicalHash([venatorRefitProvider, venatorRefitDesign, refitSymbols]),
+  });
+  const operation = adapter.open();
+  async function prepare(params: ProviderData, seed = 1729) {
+    return witness(
+      await operation.prepare({ ...input, params, seed: parseWorldSeed(seed) }, control),
+    );
+  }
+  async function build(prepared: PreparedAsset, level: number) {
+    const built = witness(
+      await adapter.open().build({ prepared, level, budget, token: input.token }, control),
+    );
+    validateBuiltAsset(prepared, built, { maxBytes: budget.bytes, maxTriangles: budget.triangles });
+    return built;
+  }
+  return { prepare, build, operation, input, control };
+}
+
+/** @param p - Actual ship contact stock. @param at - Point inside a meaningful
+ * clearance, not a point on its boundary. @returns All enclosing box owners. */
+function enclosing(p: PreparedAsset, at: Vec3) {
+  return p.construction.colliders.flatMap((c) => {
+    if (c.response !== "solid" || c.shape.kind !== "box")
+      throw Error("Unexpected hull contact stock");
+    const { position, rotation } = c.pose;
+    if (rotation[3] !== 1) throw Error("Expected ship-local axis aligned contacts");
+    const size = c.shape.size;
+    return at.every((v, i) => Math.abs(v - Number(position[i])) * 2 < Number(size[i]))
+      ? [c.part]
+      : [];
+  });
+}
+
+describe("Venator flight-deck refit", () => {
+  it("retains all original v1 geometry bytes and rejects replay across editions", async () => {
+    const old = await fixture("venator");
+    const recipe = await old.prepare({ length: 1000, bayOpening: 37 });
+    // Captured independently on 67ee8cd before extracting the shared end
+    // caps, shoulder wall and observation-head construction helpers.
+    const original = [
+      "bdeb89f32d6ff3e19b7ed17c996b97d8065b644278b153d8f642c4d5f8bfa477",
+      "55005fa55513fb238b53a12685921498820ee0fc7e5ac948b91d4b9625128138",
+      "dd1dd835bb8439d97bf9274a4d02733c897a7e7a09af73d79f933459f457bb8a",
+    ];
+    for (const [lod, digest] of original.entries())
+      expect(geometryDigest(await old.build(recipe, lod))).toBe(digest);
+    expect(() => decodeVenatorRefitRecipe(recipe)).toThrow();
+    await expect(old.prepare({ includeInteriors: true })).rejects.toMatchObject({
+      code: "InvalidRequirement",
+    });
+  });
+
+  it("reads the centre stripe, ten transverse fin markings and two true recessed pockets from triangles", async () => {
+    const { prepare, build } = await refit();
+    for (const ventralRecess of [4, 13.25]) {
+      const recipe = await prepare({ length: 1000, ventralRecess });
+      for (const level of [0, 1, 2]) {
+        const d = draws(recipe, await build(recipe, level));
+        const fromBelow = (x: number, z: number) => axisHit(d, x, z, 1, -1);
+        for (const z of [25, 91, 160, 273, 335, 421, 487]) {
+          expect(fromBelow(2, z)?.appearance).toBe("star-wars:vnt-republic");
+          expect(fromBelow(14, z)?.appearance === "star-wars:vnt-republic").toBe(
+            z === 160 || z === 335,
+          );
+        }
+        for (const x of [114, 134, 154, 174, 194])
+          for (const s of [-1, 1])
+            for (const z of [-294, -275])
+              expect(fromBelow(s * x, z)?.appearance).toBe("star-wars:vnt-republic");
+        const dock = fromBelow(0, -30),
+          service = fromBelow(0, -265);
+        expect(dock?.part).toBe("dockCeiling");
+        expect(dock?.height).toBeCloseTo(-36.12 + ventralRecess, 3);
+        expect(service?.part).toBe("serviceTrench");
+        expect(service?.height).toBeCloseTo(-37.84 + ventralRecess, 3);
+        expect(fromBelow(2, -92)?.part).toBe("keel");
+        const port = recipe.construction.attachments.find((a) => a.id === "dock");
+        expect(port?.pose.position[1]).toBeCloseTo(Number(dock?.height), 3);
+        expect(enclosing(recipe, [0, -36.7, -30])).toEqual([]);
+      }
+    }
+  });
+
+  it("keeps each translated leaf and its contact at the same exact lateral stop even on the tapered nose", async () => {
+    const { prepare, build } = await refit();
+    for (const bayOpening of [0, 36.25, 100]) {
+      const recipe = await prepare({ length: 1000, bayOpening, includeInteriors: true });
+      const edge = bayOpening * 0.2;
+      for (const c of recipe.construction.colliders) {
+        if (!c.part.endsWith("Leaf") || c.response !== "solid" || c.shape.kind !== "box") continue;
+        expect(Math.abs(c.pose.position[0]) - c.shape.size[0] / 2).toBeCloseTo(edge, 6);
+      }
+      for (const level of [0, 1, 2]) {
+        const d = draws(recipe, await build(recipe, level));
+        for (const z of [18.6, 155.7, 250.3, 417.3])
+          for (const s of [-1, 1]) {
+            const hit = dorsalHit(d, s * (edge + 0.22), z);
+            expect(hit?.part).toBe(s < 0 ? "portLeaf" : "starboardLeaf");
+            if (!bayOpening) continue;
+            const inner = dorsalHit(d, s * (edge - 0.06), z);
+            if (level < 2) expect(inner?.height).toBeLessThan(-9.24);
+            else expect(inner?.height).toBeCloseTo(-9, 3);
+          }
+      }
+    }
+  });
+
+  it("keeps the auxiliary mouth and visor unobstructed only on fitted near and mid shells", async () => {
+    const { prepare, build } = await refit();
+    for (const includeInteriors of [true, false]) {
+      const p = await prepare({ length: 1000, includeInteriors });
+      expect(p.construction.attachments).toHaveLength(includeInteriors ? 4 : 1);
+      if (includeInteriors) {
+        for (const point of [
+          [24, 162, -151],
+          [78, 1, -114],
+          [110, 8, -99],
+          [0, -2, 400],
+        ] as const)
+          expect(enclosing(p, point)).toEqual([]);
+      }
+      for (const level of [0, 1, 2]) {
+        const d = draws(p, await build(p, level));
+        const fitted = includeInteriors && level !== 2;
+        for (const z of [-142, -120, -96]) {
+          const side = axisHit(d, 2.2, z, 0, 1, 118);
+          expect(Number(side?.height) < 41).toBe(fitted);
+          expect(axisHit(d, 2.2, z, 0, -1, -118)?.part).toBe("portWing");
+        }
+        for (const x of [14.1, 24.4, 33.8]) {
+          const glass = axisHit(d, x, 162.5, 2, 1, -144);
+          expect(Number(glass?.height) < -168).toBe(fitted);
+          expect(axisHit(d, -x, 162.5, 2, 1, -144)?.part).toBe("portVisor");
+        }
+      }
+    }
+  });
+
+  it("tracks drawing datums under independent beam, height and length scaling with cold deterministic replay", async () => {
+    const { prepare, build } = await refit();
+    for (const [length, beam, bridgeHeight] of [
+      [850, 90, 115],
+      [1218.4, 102, 87.5],
+      [1450, 110, 85],
+    ] as const) {
+      const p = await prepare(
+        {
+          length,
+          beam,
+          bridgeHeight,
+          includeInteriors: true,
+          panelDensity: 100,
+          runningLights: false,
+          doorRibs: 48,
+          bayOpening: 83.625,
+          keelMarkings: length !== 850,
+        },
+        914,
+      );
+      const s = length / 1000,
+        sx = (s * beam) / 100;
+      const point = (id: string) =>
+        p.construction.attachments.find((a) => a.id === id)?.pose.position;
+      expect(point("mainMount")).toEqual([0, -9 * s, 218 * s]);
+      expect(point("aftMount")?.[0]).toBeCloseTo(78 * sx, 8);
+      expect(point("bridgeMount")?.[1]).toBeCloseTo((44 + (116.4 * bridgeHeight) / 100) * s, 8);
+      let last = 50000;
+      for (const level of [0, 1, 2]) {
+        const built = await build(p, level);
+        const count = triangleCount(built);
+        expect(count).toBeLessThan(last);
+        last = count;
+        const d = draws(p, built);
+        expect(new Set(d.map((r) => r.part))).toEqual(
+          new Set(p.construction.parts.map((v) => v.id)),
+        );
+        expect(d.some((r) => r.appearance === "star-wars:vnt-window")).toBe(false);
+        expect(geometryDigest(await build(structuredClone(p), level))).toBe(geometryDigest(built));
+      }
+    }
+  });
+
+  it("rejects invalid pins, stopped budgets, stale recipes and impossible detail levels", async () => {
+    const { prepare, operation, input, control } = await refit();
+    for (const params of [
+      { includeInteriors: 1 },
+      { keelMarkings: null },
+      { bayOpening: 101 },
+      { doorRibs: 5 },
+      { doorRibs: 7.1 },
+      { ventralRecess: 14.4 },
+      { unknown: true },
+    ]) {
+      await expect(prepare(params)).rejects.toMatchObject({ code: "InvalidRequirement" });
+    }
+    const recipe = await prepare({});
+    const decoded = decodeVenatorRefitRecipe(recipe);
+    expect(() =>
+      decodeVenatorRefitRecipe({
+        ...decoded,
+        parameters: { ...decoded.parameters, design: "star-wars:venator-v1" },
+      } as PreparedAsset),
+    ).toThrow();
+    for (const level of [0, 3]) {
+      const result = await operation.build(
+        { prepared: recipe, level, budget: { ...budget, work: 0 }, token: input.token },
+        control,
+      );
+      expect(result).toEqual({
+        kind: "Unknown",
+        reason: level === 3 ? "Unsupported" : "BudgetExceeded",
+      });
+    }
+  });
+});

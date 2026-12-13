@@ -44,12 +44,24 @@ import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
-import venator from "./spacecraft/ships/venator/gallery";
+import { venatorInspectionCard } from "./levels/venator/installation";
+import { venatorHangarCards } from "./levels/venator/hangars";
+import { venatorBridgeCards } from "./levels/venator/bridge";
+import { venatorLiftCards } from "./levels/venator/lift";
+import { venatorPassageCards } from "./levels/venator/passages";
+import { venatorRoomCards } from "./levels/venator/rooms";
+import { venatorLayoutCard } from "./levels/venator/layout";
 
 /** Trusted preview discovery entry, loaded by the Model library worker. */
 export default [
   arclight,
-  venator,
+  venatorInspectionCard,
+  venatorLayoutCard,
+  ...venatorHangarCards,
+  ...venatorBridgeCards,
+  ...venatorLiftCards,
+  ...venatorPassageCards,
+  ...venatorRoomCards,
   invisibleHand,
   millenniumFalcon,
   deathStar,

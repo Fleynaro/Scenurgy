@@ -110,6 +110,17 @@ Run `npm run test:builder -- --case passenger-bus/capacity` for [detached replay
 
 Run `npm run test:builder -- --provider commercial` for the [commercial storefront probe](../../tests/integration/assets/commercial.test.ts). The worker restores the exterior, street openings and atrium from the pinned building recipe and tests the same shot against a closed entrance.
 
+## Venator review views
+
+The [local in-memory capture command](venator-render.mjs) takes a fresh JPEG path,
+the exact Gallery card ID, and a zero-based preset index. It optionally accepts
+seven camera numbers: eye XYZ, target XYZ, and vertical FOV in radians. It checks
+that Babylon actually painted and held the requested camera.
+
+    node tools/provider-fixtures/venator-render.mjs /tmp/new-belly.jpg venator 0 -650 -650 670 0 -30 25 0.67
+
+These frames are native browser review captures, not release or device benchmarks.
+
 ## Human motion
 
 Run `npm run motion:storyboards` to open a temporary Vite server and render every [score](../../asset-packs/animations/catalog/README.md) with the [real Babylon capture path](storyboards.mjs). The default queue is serial. Individual IDs can follow `--`. See [capture options and camera names](../../asset-packs/animations/previews/README.md). Install Playwright Chromium first.

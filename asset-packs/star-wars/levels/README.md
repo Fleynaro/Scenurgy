@@ -19,6 +19,10 @@ The [Theed Palace hangar](naboo/theed-palace/hangar/README.md) uses a vault bay,
 
 [Theed Royal Palace](naboo/theed-palace/README.md) links the hangar, Core and four palace interiors by real Levels passages. Use the complete preview to inspect the routes or edit the room graph. Unused pedestrian mouths and the flight opening are sealed by explicit doors in the assembled example; individual component cards keep their original editable ports. The [interiors](naboo/theed-palace/interiors/README.md) and [palace furniture](../props/theed-palace/README.md) can be built without constructing the entire palace.
 
+## Venator
+
+The [Venator interior](venator/README.md) connects the dorsal and lateral hangars, service rooms and the lift landings beneath the upper bridge. The three exterior-facing rooms are available in their own Models cards and mount into the refit hull in close previews.
+
 ## Invisible Hand
 
 [General’s Quarters](invisible-hand/generals-quarters/README.md) is the flagship’s observation room, not the command bridge. Its panoramic hull, [observation deck kit](invisible-hand/kit/README.md), rear Levels connection and [furnishings](../props/invisible-hand/README.md) are independently configurable. The room is a metre-space interior model, not a modification of the existing ship exterior or a claim that both are automatically colocated in World.

@@ -2,7 +2,38 @@
 
 [Star Wars pack](../../../README.md) · [Worker registration](../../../worker-assets.ts) · [Class builder](builder.ts) · [Gallery](gallery.ts) · [Asset SDK](../../../../../packages/asset-sdk/README.md)
 
-The Venator builder reconstructs a class of ships from three supplied views. The primary reference shows a weathered carrier from above and astern. The opposing bow view constrains the silhouette and the third view shows a cleaner ship with bright scarlet paint. The two appearances are separate presets. Only generated geometry and material parameters ship with this builder. The underside, interior of the open well and unseen side of the bridge are interpretations. Dimensions below describe the generated mesh.
+## Current refit in Models
+
+The [refit hull](refit.ts) corrects the keel plating and red recognition
+strip, inset belly openings and the dorsal shutter assembly against the
+[new reference set](https://github.com/Fleynaro/WorldGen/tree/ec24fa26addc8b4c02138ca23afe01235c11b667/model_references/star_wars/Venator-class%20Star%20Destroyer).
+The starboard waist mouth and command window band accept the corresponding
+[interior modules](../../../levels/venator/README.md).
+
+In Models, **Generate interiors** mounts both hangars and the bridge at
+Near or Medium. Far retains the exterior only. **Hangar opening** sets
+both red leaves to the requested static percentage, with or without the
+mounted rooms. **Ventral receiver depth**, **Ventral insignia** and
+**Dorsal door ribs** are independent exterior controls. Scale changes
+move the installation datums with the hull; the standalone level remains
+a separate builder in its own metres.
+
+![Republic carrier with the long fitted hangar under partially open red shutters](refit-flight.jpg)
+
+[Refit underside under inspection lighting](refit-belly.jpg) · [Installed aft hangar through its starboard mouth](refit-aft.jpg)
+
+The near fitted Republic flight deck preset uses 87,076 indexed triangles
+in 107 draws, with 6,892,392 bytes of measured geometry and texture upload.
+This is a Models packet measurement, not a claim about mobile frame rates.
+
+## Retained v1
+
+The models, facts, geometry checks and registry tables below describe the
+retained World provider, not a new saved-game edition. Its exact replay path
+is unchanged. User-facing Models opens the new refit through the separate
+[inspection composition](../../../levels/venator/installation/index.ts).
+
+The original Venator builder reconstructs a class of ships from three supplied views. The primary reference shows a weathered carrier from above and astern. The opposing bow view constrains the silhouette and the third view shows a cleaner ship with bright scarlet paint. The two appearances are separate presets. Only generated geometry and material parameters ship with this builder. The underside, interior of the open well and unseen side of the bridge are interpretations. Dimensions below describe the generated mesh.
 
 ![Republic fleet, looking forward over the eight drive outlets and both bridge decks](venator.jpg)
 
@@ -18,17 +49,17 @@ The host resolves the `venator` design alias within `star-wars:galaxy`. The [1.1
 
 Pass a subset of the [class assignments](parameters.ts), for example `{"length":1021,"beam":94,"bayOpening":37,"livery":"graphite","runningLights":false}`. The optional design pin must match this edition. The worker rejects unknown fields, nulls, invalid enumerations, non-finite numbers and values outside their domains with `InvalidRequirement`.
 
-| Field | Domain | Default | Meaning |
-| --- | --- | --- | --- |
-| length | 850–1,450 m | 1,137 | Total length from the forward cutwater to the longest pair of exhaust lips. |
-| beam | 90–110% | 100 | Width relative to the reference drawing. Both the deck and its fittings scale together. |
-| bridgeHeight | 85–115% | 100 | Vertical stretch of the paired command decks about their common foundation. |
-| bayOpening | 0–100% | 0 | Retraction of both dorsal doors. The outside tenth of each track is the cassette at full travel. |
-| panelDensity | 0–100% | 85 | Proportion of seeded detail sites and amount of material wear. The structural plates remain present. |
-| engineGlow | 0–100% | 85 | Emissive intensity of drive cores and rings in the PBR viewer. Zero retains the underlying glass color. |
-| runningLights | boolean | true | Window, guide and navigation lighting, independent of drive intensity. |
-| livery | republic, scarlet, graphite, cobalt | republic | Identification bands and deck enamel. Scarlet uses three broad aft stripes per wing. Other schemes use five narrow ones. |
-| insignia | boolean | true | Pair of gold and red or alternate-color roundels on the foredeck. |
+| Field         | Domain                              | Default  | Meaning                                                                                                                  |
+| ------------- | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| length        | 850–1,450 m                         | 1,137    | Total length from the forward cutwater to the longest pair of exhaust lips.                                              |
+| beam          | 90–110%                             | 100      | Width relative to the reference drawing. Both the deck and its fittings scale together.                                  |
+| bridgeHeight  | 85–115%                             | 100      | Vertical stretch of the paired command decks about their common foundation.                                              |
+| bayOpening    | 0–100%                              | 0        | Retraction of both dorsal doors. The outside tenth of each track is the cassette at full travel.                         |
+| panelDensity  | 0–100%                              | 85       | Proportion of seeded detail sites and amount of material wear. The structural plates remain present.                     |
+| engineGlow    | 0–100%                              | 85       | Emissive intensity of drive cores and rings in the PBR viewer. Zero retains the underlying glass color.                  |
+| runningLights | boolean                             | true     | Window, guide and navigation lighting, independent of drive intensity.                                                   |
+| livery        | republic, scarlet, graphite, cobalt | republic | Identification bands and deck enamel. Scarlet uses three broad aft stripes per wing. Other schemes use five narrow ones. |
+| insignia      | boolean                             | true     | Pair of gold and red or alternate-color roundels on the foredeck.                                                        |
 
 The gallery also passes the integer variation seed (1–99,999) and detail level (near, mid, far) through the SDK. The [common adapter](../../shared/exterior.ts) derives a detail key from the World seed, feature path, operation edition and purpose. The two wings share independent addressable panel sites and opposite transforms. A retry preserves the key, parameters, catalog lock and dependency pins. Rebuilding an incomplete or foreign recipe fails explicitly.
 
@@ -47,11 +78,11 @@ Seven pick identities survive all levels. The prepared shape has a kinematic com
 
 The [side-by-side comparison](levels.jpg) keeps the same camera at every level. The distant model retains additional transverse sections where the deck changes width sharply, so its plating cannot cover the recognition bars. The table reports **Republic fleet**, seed 1729, through the gallery provider. Bytes cover indexed geometry buffers. Draws count part and material batches before shadow and viewer passes.
 
-| LOD | Triangles | Vertices | Bytes | Batches | Triangle budget |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Near | 38,180 | 76,896 | 2,074,584 | 74 | 45,000 |
-| Medium | 11,368 | 23,152 | 623,856 | 42 | 14,500 |
-| Far | 3,774 | 7,740 | 208,404 | 24 | 4,000 |
+| LOD    | Triangles | Vertices |     Bytes | Batches | Triangle budget |
+| ------ | --------: | -------: | --------: | ------: | --------------: |
+| Near   |    38,180 |   76,896 | 2,074,584 |      74 |          45,000 |
+| Medium |    11,368 |   23,152 |   623,856 |      42 |          14,500 |
+| Far    |     3,774 |    7,740 |   208,404 |      24 |           4,000 |
 
 Time is linear in emitted panel sites, ribs and radial segments. Only one requested LOD is allocated. Each level reserves up to 78 bytes per triangle and fourteen bounded work units. Preparation needs the reference allowance. Build can return `Unknown/Unsupported` for a missing level or `Unknown/BudgetExceeded` under a tighter lease. Cancellation is checked across asynchronous digest work and between assemblies. SDK validation and the worker registry own tracing.
 

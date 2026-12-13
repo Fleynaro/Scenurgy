@@ -375,6 +375,7 @@ const direction = [
 
 /** @param d - Target tower. @param lower - Beginning rail. @param upper - Ending rail.
  * @param paint - Skin finish. @param detail - Optional face dressing in its own UV frame.
+ * @param aperture - Substitute the forward wall with an actual open visor frame.
  */
 function tier(
   d: Drawing,
@@ -382,6 +383,7 @@ function tier(
   upper: Deck,
   paint: Paint,
   detail?: (wall: Quad, axis: Vec3, i: number) => void,
+  aperture?: (wall: Quad) => void,
 ): void {
   const bottom = corners(lower),
     top = corners(upper);
@@ -393,6 +395,10 @@ function tier(
       e = top[i];
     if (!a || !b || !c || !e) throw new RangeError("Missing Venator bridge corner");
     const q: Quad = [a, b, c, e];
+    if (i === 4 && aperture) {
+      aperture(q);
+      continue;
+    }
     d.face(paint, axis, ...q);
     detail?.(q, axis, i);
   }
@@ -632,10 +638,11 @@ function roofFittings(d: Drawing): void {
   }
 }
 
-/** @param d - One observation head. The observation deck is 134 drawing metres long
- * at nominal scale. Each pod overhangs its narrow pylon both forward and astern.
+/** @param d - One observation head.
+ * @param fit - Optional semantic selection and glass interface for the installed pod.
+ * At nominal scale, the 134-m deck overhangs its pylon both fore and aft.
  */
-function commandPod(d: Drawing): void {
+function commandPod(d: Drawing, fit?: PodFit): void {
   const mount: Deck = [151, 24, 11, -249, -194, 4],
     shelf: Deck = [155.7, 24, 15.3, -278, -147, 4.6];
   const lower: Deck = [160, 24, 16.4, -280, -145.4, 5.0],
@@ -663,9 +670,26 @@ function commandPod(d: Drawing): void {
     }
   });
   if (d.level < 2) tier(d, lower, glassFoot, "shell");
-  tier(d, d.level === 2 ? lower : glassFoot, visor, "trench", (q, n, i) => {
-    glazing(d, q, n, i);
-  });
+  fit?.use("visor");
+  tier(
+    d,
+    d.level === 2 ? lower : glassFoot,
+    visor,
+    "trench",
+    (q, n, i) => {
+      glazing(d, q, n, i);
+    },
+    fit?.open
+      ? (q) => {
+          // Leave only the two side jambs. The existing glazing and its decorative
+          // strips would otherwise hide the fitted module's actual forward panes.
+          const margin = (q[0][0] - q[1][0] - fit.width) / (2 * (q[0][0] - q[1][0]));
+          mark(d, "steel", bow, q, 0, margin, 0, 1, 0);
+          mark(d, "steel", bow, q, 1 - margin, 1, 0, 1, 0);
+        }
+      : undefined,
+  );
+  fit?.use("pod");
   if (d.level < 2) tier(d, visor, cornice, "ash");
   tier(d, d.level === 2 ? visor : cornice, roof, "shell");
   roofCap(d, roof, "pale");
@@ -677,8 +701,24 @@ function commandPod(d: Drawing): void {
  * and retain the same pick identity when individual roof fittings drop out at distance.
  */
 export function bridge(m: Skin): void {
+  commandIsland(m);
+}
+
+interface PodFit {
+  readonly open: boolean;
+  readonly width: number;
+  readonly use: (component: "pod" | "visor" | "pylon" | "foundation") => void;
+}
+
+/** @param m - Shared paired island drawing.
+ * @param fitPod - Optional per-tower inspection fittings. Leaving this out
+ * preserves v1 geometry, surface grouping and construction identities.
+ */
+export function commandIsland(m: Skin, fitPod?: (side: number) => PodFit): void {
   for (const side of [-1, 1]) {
     const d = drawing(m, side);
+    const fit = fitPod?.(side);
+    fit?.use("foundation");
     for (const [i, b] of foundation.entries()) {
       const a = foundation[i - 1];
       if (a) foundationBay(d, a, b, i - 1);
@@ -706,7 +746,9 @@ export function bridge(m: Skin): void {
       }
     }
     shoulderGallery(d);
+    fit?.use("pylon");
     pylon(d);
-    commandPod(d);
+    fit?.use("pod");
+    commandPod(d, fit);
   }
 }

@@ -391,7 +391,7 @@ describe("isolated pack gallery", () => {
     expect(() => checkedValues(ship, { ...edited, engineGlow: 100 })).toThrow("Engine glow");
   });
   it.each([
-    { id: "venator", provider: "star-wars:venatorCruiser", paint: "star-wars:vnt-" },
+    { id: "venator", provider: "star-wars:venatorRefit", paint: "star-wars:vnt-" },
     { id: "invisible-hand", provider: "star-wars:providenceCruiser", paint: "star-wars:ih-" },
   ])(
     "varies $id engine emission independently of navigation lights on an edited hull",

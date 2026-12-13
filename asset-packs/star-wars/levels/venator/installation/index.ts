@@ -1,0 +1,180 @@
+import {
+  checkedGalleryValues,
+  GallerySurfaceMapBudget,
+  type GalleryBuilder,
+  type GalleryField,
+  type GalleryMesh,
+  type GalleryValues,
+} from "@scenurgy/asset-sdk";
+import previous from "../../../spacecraft/ships/venator/gallery";
+import { venatorMounts, type VenatorMount } from "../../../spacecraft/ships/venator/mounts";
+import {
+  decodeVenatorRefitParameters,
+  refitDefaults,
+  refitRanges,
+  venatorRefitDesign,
+} from "../../../spacecraft/ships/venator/refit";
+import { installRoom } from "./placement";
+import { buildVenatorInspectionHull } from "./hull";
+
+export { installRoom };
+export type { ShipInstallFrame } from "./placement";
+
+const additions = {
+  includeInteriors: refitDefaults.includeInteriors,
+  keelMarkings: refitDefaults.keelMarkings,
+  ventralRecess: refitDefaults.ventralRecess,
+  doorRibs: refitDefaults.doorRibs,
+} as const;
+
+const fields: readonly GalleryField[] = [
+  ...previous.fields,
+  {
+    kind: "range",
+    key: "ventralRecess",
+    label: "Ventral receiver depth",
+    group: "Hull",
+    unit: "m",
+    ...refitRanges.ventralRecess,
+  },
+  {
+    kind: "toggle",
+    key: "keelMarkings",
+    label: "Ventral insignia",
+    group: "Exterior",
+  },
+  {
+    kind: "range",
+    key: "doorRibs",
+    label: "Dorsal door ribs",
+    group: "Hull",
+    ...refitRanges.doorRibs,
+  },
+  {
+    kind: "toggle",
+    key: "includeInteriors",
+    label: "Generate interiors",
+    help: "Install the main hangar, aft hangar and command bridge in their hull openings. Far detail uses the plain exterior.",
+    group: "Interiors",
+  },
+];
+
+const budget = {
+  triangles: [300000, 180000, 50000],
+  bytes: [32 * 1024 * 1024, 24 * 1024 * 1024, 8 * 1024 * 1024],
+  draws: [720, 540, 200],
+} as const;
+
+function residentSize(draws: readonly GalleryMesh[], lod: 0 | 1 | 2) {
+  const atlas = new GallerySurfaceMapBudget();
+  let triangles = 0,
+    bytes = 0;
+  for (const m of draws) {
+    triangles += m.indices.length / 3;
+    bytes +=
+      m.positions.byteLength +
+      m.indices.byteLength +
+      (m.normals?.byteLength ?? 0) +
+      (m.colors?.byteLength ?? 0) +
+      (m.flow?.byteLength ?? 0) +
+      atlas.bytes(m.surfaceMap, m.positions.length / 3);
+  }
+  if (
+    triangles > budget.triangles[lod] ||
+    bytes > budget.bytes[lod] ||
+    draws.length > budget.draws[lod]
+  )
+    throw Error("Venator inspection resident budget exceeded; choose a coarser detail");
+  return { triangles, bytes };
+}
+function installed(id: string, draw: readonly GalleryMesh[], mount: VenatorMount) {
+  const angle = (mount.yaw * Math.PI) / 360;
+  return installRoom(draw, id, {
+    localScale: mount.scale,
+    pose: {
+      position: mount.position,
+      rotation: [0, Math.sin(angle), 0, Math.cos(angle)],
+    },
+  });
+}
+/** @param input - Validated Models assignments, also accepted as sparse overrides.
+ * @returns The actual production refit hull plus opt-in, depth-placed gallery
+ * draws. The separately walkable level is not the exterior draw packet. */
+export async function buildVenatorInspection(input: GalleryValues = {}) {
+  const first = previous.presets[0];
+  if (!first) throw Error("Missing default Venator");
+  const values = checkedGalleryValues({ fields }, { ...first.values, ...additions, ...input });
+  const { seed, lod: name, ...parameters } = values;
+  const lod = name === "near" ? 0 : name === "mid" ? 1 : 2;
+  const requested = decodeVenatorRefitParameters({ ...parameters, design: venatorRefitDesign });
+  const enabled = requested.includeInteriors && lod !== 2;
+  const adjusted = { ...requested, includeInteriors: enabled };
+  const exterior = await buildVenatorInspectionHull(lod, adjusted, Number(seed));
+
+  const decorated = enabled ? await buildInteriors(lod, venatorMounts(adjusted)) : [];
+  const meshes = [...exterior.meshes, ...decorated];
+  const { triangles, bytes } = residentSize(meshes, lod);
+  return {
+    ...exterior,
+    presentation: "space" as const,
+    meshes,
+    facts: {
+      ...exterior.facts,
+      Triangles: triangles,
+      Draws: meshes.length,
+      "Resident bytes": bytes,
+      "Mounted rooms": enabled ? 3 : 0,
+      Interiors: enabled
+        ? "Mounted"
+        : requested.includeInteriors
+          ? "Omitted at far LOD"
+          : "Disabled",
+    },
+  };
+}
+
+async function buildInteriors(lod: 0 | 1, mounts: ReturnType<typeof venatorMounts>) {
+  // Far and disabled builds neither construct nor import the architecture.
+  const [{ buildVenatorMainHangar, buildVenatorAftHangar }, { buildVenatorBridge }] =
+    await Promise.all([import("../hangars"), import("../bridge")]);
+  const [main, aft, bridge] = await Promise.all([
+    buildVenatorMainHangar(lod, { shutters: false }),
+    buildVenatorAftHangar(lod),
+    buildVenatorBridge(lod),
+  ]);
+  return [
+    ...installed("forebay", main.meshes, mounts.main),
+    ...installed("aftbay", aft.meshes, mounts.aft),
+    ...installed("bridgeDeck", bridge.meshes, mounts.bridge),
+  ];
+}
+
+export const venatorInspectionCard: GalleryBuilder = {
+  ...previous,
+  description:
+    "Inspect the corrected keel, red flight shutters and optional full-size hangars and upper bridge inside the hull.",
+  fields,
+  previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
+  previousSettings: [{ fields: previous.fields, additions }],
+  presets: [
+    ...previous.presets.map((preset, index) => ({
+      ...preset,
+      ...(index === 2 && {
+        description:
+          "Fully retract the dorsal doors on a cobalt hull and inspect the installed flight decks.",
+      }),
+      values: { ...preset.values, ...additions, includeInteriors: index === 2 },
+    })),
+    {
+      name: "Republic flight deck",
+      description: "Mid-travel red shutters reveal the long fitted forebay.",
+      values: {
+        ...previous.presets[0]?.values,
+        ...additions,
+        bayOpening: 72,
+        includeInteriors: true,
+      },
+    },
+  ],
+  build: buildVenatorInspection,
+};
