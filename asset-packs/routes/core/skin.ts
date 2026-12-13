@@ -200,6 +200,16 @@ export class RouteSkin {
       };
     });
   }
+  /** @param signal - Abort before copying any large arrays.
+   * @returns The exact resident geometry consumed by build(), before the
+   * cryptographic recipe and SDK validation. Useful for a synchronous
+   * feasibility check. No digest, publication or support is implied. */
+  project(signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    if (!this.contact.length || !this.triangles)
+      throw new RangeError("Empty route or missing physical surface");
+    return { meshes: this.meshes(), contact: new Float32Array(this.contact) };
+  }
   /**
    * @param ports - Outward physical boundaries in this asset frame.
    * @param inputs - Data-only recipe values, without runtime handles.
@@ -209,9 +219,7 @@ export class RouteSkin {
    * not a World installation, support/load rating or dynamic traffic graph.
    */
   async build(ports: readonly RoutePort[], inputs: unknown, signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    if (!this.contact.length || !this.triangles)
-      throw new RangeError("Empty route or missing physical surface");
+    const { meshes, contact } = this.project(signal);
     const owner = local(this.prefix),
       parts = new Map<string, AssetPart>(),
       slots = new Map<string, SurfaceSlot>();
@@ -260,7 +268,6 @@ export class RouteSkin {
           });
       }
     }
-    const meshes = this.meshes();
     const geometry: GeometryBatch[] = meshes.map((m, j) => {
       if (!m.normals || !m.surfaces) throw new RangeError("Unbound route geometry");
       return {
@@ -272,7 +279,6 @@ export class RouteSkin {
         mapping: { kind: "triplanar", metresPerUnit: 1 },
       };
     });
-    const contact = new Float32Array(this.contact);
     const [hash, packageDigest, dependencyFingerprint] = await Promise.all([
       crypto.subtle.digest("SHA-256", contact),
       canonicalHash(["routes:resident.v1", this.prefix]),

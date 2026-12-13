@@ -25,7 +25,7 @@ export { measuredWidth } from "./verify";
  * @returns Actual endpoints, contact measurements and crossing gaps.
  * No renderer, placement service, live traffic or World registration required.
  */
-export async function buildInterchange(
+function assemble(
   graph: RoadNetwork,
   edits: RoadEdits = {},
   lod: 0 | 1 | 2 = 0,
@@ -133,6 +133,33 @@ export async function buildInterchange(
     joins += addHub(skin, hub, mouths, common, cells);
   }
   const gaps = verifyOverpasses(cells, plan.clearance);
+  return { skin, ports, joins, gaps, plan, common };
+}
+
+/** @param graph - Actual network in one frame. @param edits - Shared defaults.
+ * @param lod - Resident detail. @param signal - Cooperative cancel.
+ * @returns The same clearance and opening checks, measured physical cuts,
+ * and packed geometry as the sealed pathway. No authority to bind or write. */
+export function projectInterchange(
+  graph: RoadNetwork,
+  edits: RoadEdits = {},
+  lod: 0 | 1 | 2 = 0,
+  signal?: AbortSignal,
+) {
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal);
+  return { ...skin.project(signal), ports, joins, gaps };
+}
+
+/** @param graph - Actual network in one frame. @param edits - Shared defaults.
+ * @param lod - Resident detail. @param signal - Cooperative cancel.
+ * @returns Checked physical connections and the sealed, validated network. */
+export async function buildInterchange(
+  graph: RoadNetwork,
+  edits: RoadEdits = {},
+  lod: 0 | 1 | 2 = 0,
+  signal?: AbortSignal,
+) {
+  const { skin, ports, joins, gaps, plan, common } = assemble(graph, edits, lod, signal);
   const built = await skin.build(ports, { graph, common }, signal);
   return { ...built, ports, joins, gaps, plan };
 }

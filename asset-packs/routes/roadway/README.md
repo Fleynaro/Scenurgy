@@ -48,3 +48,14 @@ actual independent mesh streams and the two effective mouths to the
 [exact curved grade measurement](../../../packages/generation/spatial/routes/README.md#curved-grade-surface-and-mouths).
 The measurement is detached; it cannot replace a ground, bearing or runtime
 World connection contract.
+
+## Measure before sealing
+
+`projectRoadway` and `projectInterchange` synchronously produce the same
+packed render batches, physical contact and typed endpoint frames as
+`buildRoadway` and `buildInterchange`. The shared assemblers keep real
+section, grade, socket and clearance checks; the level is still explicit.
+Use these probes in bounded CPU feasibility work. Each call owns fresh
+geometry. Do not publish, serialize a recipe, infer placement authority or
+skip a verification because an unsealed projection fit. Only the asynchronous
+build path runs SDK recipe sealing and validation.
