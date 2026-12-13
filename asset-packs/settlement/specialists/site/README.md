@@ -108,6 +108,29 @@ exact count replay and the chosen branch all share the original logical work
 account. Density, coverage, network or journey rewrites, amendments and the
 separate constructive/paired measurement profile do not share this carrier.
 
+### Co-deployment boundary
+
+The [current Standard installation regression](../../../../tests/integration/generation/site-relational-deployment.test.ts)
+loads the same compiled manifests as the ordinary writer. Its 32 extension and
+program slots (excluding the Site core) are all occupied by stock declarations.
+Adding either relational-source edition would be link 33, even before adding an
+independent policy. The installer reports the requested total and separate stock
+and program counts. It does not drop a provider, open another writer or touch a
+World. Standard has native geometry and contact verifiers, but does not install
+the separately registered typed length or paired-measurement predicates.
+
+A co-deployment needs a deliberately pinned successor of the existing execution
+contract, not an extra default package or a switch supplied by the command.
+Prepare the source proof inside that reviewed edition (no extra proof namespace),
+preserve the exact current provider links and every released lock as readers, and
+validate any new program intake against the unchanged limit. The
+[occupied appendix](history.ts) must also survive: a successful Standard command
+can add a use and directed service on the original owners without replacing
+their poses or recipes. Both current relational editions are genesis-only.
+Measured-pair or installed measurement-rule effects still need a common exact
+branch proof before they can be combined with recorded selections. Neither a
+current archive nor a valid existing geometry supplies that permission.
+
 ## Live regional fields
 
 An independent installation may include the [strata supplier](strata.ts). The ordinary and measured-walk player catalogs do not enable it. Use the same explicit `installSiteProviders([strataSitePack])` grant for genesis, the coordinator, the worker and replay. A namesake package cannot supply the projection.

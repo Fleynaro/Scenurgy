@@ -210,6 +210,7 @@ let base: ReturnType<typeof foundation> | undefined;
 // projection caps inspection and eligible domains separately, while the
 // coordinator still budgets actual measurements and publication trials.
 const maxInstalledSiteRecipes = 256;
+const maxInstalledSiteLinks = 32;
 
 /** @param paths - Independently delivered trusted link modules. Caller order is immaterial.
  * @param semantics - Site-targeted SDK declarations from the common trusted module registry.
@@ -223,8 +224,14 @@ export async function installSiteProviders(
   const fault = (message: string): never => {
     throw new ContractFault("InvalidAsset", "/site/installation", message);
   };
+  const linked = paths.length + semantics.length;
+  if (linked > maxInstalledSiteLinks)
+    throw new ContractFault(
+      "BudgetExceeded",
+      "/site/installation",
+      `Site needs ${String(linked)} linked packages (${String(paths.length)} stock extensions and ${String(semantics.length)} semantic programs); the limit is ${String(maxInstalledSiteLinks)}.`,
+    );
   if (
-    paths.length + semantics.length > 32 ||
     paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) >
       maxInstalledSiteRecipes ||
     paths.reduce((n, p) => n + (p.externalStock?.length ?? 0), 0) > 16 ||
@@ -236,7 +243,7 @@ export async function installSiteProviders(
     throw new ContractFault(
       "BudgetExceeded",
       "/site/installation",
-      "Site package or offer limit exceeded",
+      "Site physical provider or measurement limit exceeded",
     );
   const relationReaders = paths.filter((p) => p.namespace === relationalSourceSitePack.namespace);
   if (
