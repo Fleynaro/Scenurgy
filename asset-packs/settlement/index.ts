@@ -221,7 +221,7 @@ export { materializeDescent } from "./builders/site/descent/make";
 export { inspectDescent } from "./builders/site/descent/check";
 export { materializeThrough } from "./builders/site/through/build";
 export { inspectThrough } from "./builders/site/through/check";
-export type { ThroughDemand } from "./builders/site/through/route";
+export type { ThroughDemand, ThroughEdition } from "./builders/site/through/route";
 export type { DescentDemand } from "./builders/site/descent/route";
 export type { DescentReading } from "./builders/site/descent/check";
 export { materializeSitePlant } from "./builders/site/plant";

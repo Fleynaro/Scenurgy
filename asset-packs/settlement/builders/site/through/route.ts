@@ -1,6 +1,20 @@
 import type { SitePoint } from "../stream";
 import { noise } from "../stream";
 
+/** Both editions keep the same opposed station leases. The latter
+ * also owes a traversable lateral shelf under the ridge. */
+export type ThroughEdition = "opposed/v1" | "alcove/v1";
+
+/** @param edition - Optional surface contract.
+ * @returns False for the historical internal return. No unknown string
+ * may downgrade to the simpler single-mouth proof. */
+export function twoCourts(edition: unknown) {
+  if (edition === undefined) return false;
+  if (edition !== "opposed/v1" && edition !== "alcove/v1")
+    throw RangeError("Unsupported passage edition");
+  return true;
+}
+
 /** Hard, metric constraints of one installed light-to-light service.
  * They do not authorise a second public road on a neighbouring station. */
 export interface ThroughDemand {

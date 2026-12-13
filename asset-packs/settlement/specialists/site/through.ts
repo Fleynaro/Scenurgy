@@ -1,7 +1,12 @@
 import type { SiteProviderPack } from "./installation";
 import { inspectThrough } from "../../builders/site/through/check";
 import { buildThrough } from "../../builders/site/through/build";
-import { throughParcel, type ThroughDemand } from "../../builders/site/through/route";
+import {
+  throughParcel,
+  type ThroughDemand,
+  type ThroughEdition,
+  twoCourts,
+} from "../../builders/site/through/route";
 
 /** @param parameters - Exact service envelope. All dimensions and the
  * phase become part of the authenticated installation version, even if
@@ -11,11 +16,9 @@ import { throughParcel, type ThroughDemand } from "../../builders/site/through/r
  * @returns A self-contained, dry, daylight-to-daylight passage. */
 export function throughSitePack(
   parameters: ThroughDemand,
-  edition?: "opposed/v1",
+  edition?: ThroughEdition,
 ): SiteProviderPack {
-  if (edition !== undefined && !Object.is(edition, "opposed/v1"))
-    throw RangeError("Unsupported passage edition");
-  const opposed = edition === "opposed/v1";
+  const opposed = twoCourts(edition);
   const { fallMm, gradePermille, bowMm, bedMm, bank } = parameters;
   const q = Object.freeze({ fallMm, gradePermille, bowMm, bedMm, bank });
   const parcel = throughParcel(q);
@@ -23,7 +26,8 @@ export function throughSitePack(
     form = "through:Passage",
     provider = "through:cut";
   const version =
-    (opposed ? "1.1.0-" : "1.0.0-") + [fallMm, gradePermille, bowMm, bedMm, bank].join(".");
+    (edition === "alcove/v1" ? "1.2.0-" : opposed ? "1.1.0-" : "1.0.0-") +
+    [fallMm, gradePermille, bowMm, bedMm, bank].join(".");
   return {
     namespace: "through",
     version,
@@ -52,7 +56,10 @@ export function throughSitePack(
         String(bedMm) +
         " mm bed; first bank: " +
         bank +
-        ".",
+        "." +
+        (edition === "alcove/v1"
+          ? " A level lateral bay extends the walk 2.5 m towards the inside of one bend."
+          : ""),
     },
     recipes: [
       {

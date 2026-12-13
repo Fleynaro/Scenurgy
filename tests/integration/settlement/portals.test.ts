@@ -221,3 +221,73 @@ it("refuses a blocked, wet, co-owned or contradictory second approach before pub
     expect(journal.head()).toEqual(before);
   }
 }, 30000);
+
+it("keeps both outside contacts and proves a separate sideways bay on restored geometry", async () => {
+  const next = "alcove/v1";
+  // Same sketch, world key and access commitments. The independent
+  // receiver does not get to change a road or increase a page budget.
+  const original = await survey(seed, input, contourSitePack, providers);
+  const run = await survey(seed, input, contourSitePack, [
+    siteOrientationPack,
+    portalSitePack,
+    throughSitePack(q, next),
+  ]);
+  const role = run.plan.placed.find((p) => p.id === "ridge");
+  if (!role) throw Error("Unplaced shelf");
+  expect(run.plan.tiles).toEqual(original.plan.tiles);
+  expect(run.plan.placed).toEqual(original.plan.placed);
+  expect(run.charge).toBe(original.charge);
+  expect(run.contact).not.toBe(original.contact);
+  await expect(restoreSite(run.cold, undefined, original.kit)).rejects.toThrow(
+    "Unsupported site edition",
+  );
+  await expect(restoreSite(original.cold, undefined, run.kit)).rejects.toThrow(
+    "Unsupported site edition",
+  );
+  const metrics = [];
+  let ticks = 0;
+  for (const lod of ["far", "near"] as const) {
+    const local = (variant: "opposed/v1" | "alcove/v1") =>
+      inspectThrough(
+        role,
+        materializeThrough(role, input.cellSize, seed, lod === "near" ? 16 : 8, q, variant),
+        q,
+        variant,
+      );
+    const previous = local(edition),
+      actual = local(next);
+    if (previous.kind !== "Measured" || actual.kind !== "Measured" || !actual.bay)
+      throw Error("Invalid cold bay");
+    expect(actual.route.slice(0, 4)).toEqual(previous.route.slice(0, 4));
+    expect(actual.route.slice(-5)).toEqual(previous.route.slice(-5));
+    const { from, to, inside, outside } = actual.bay;
+    const k = actual.route.indexOf(from);
+    expect(k).toBeGreaterThan(3);
+    const excursion = [...actual.route.slice(0, k + 1), to, ...actual.route.slice(k)];
+    const after = throughRim(run[lod].mesh, role, excursion);
+    const before = throughRim(original[lod].mesh, role, previous.route);
+    expect(after.count).toBe(before.count);
+    expect(after.edges).toBe(before.edges);
+    expect(after.delta).toBeLessThan(0.00002);
+    expect(after.gap).toBeGreaterThan(1.74);
+    expect(run[lod].wire).toBe(original[lod].wire);
+    expect(run[lod].bytes).toBe(original[lod].bytes);
+    expect(run[lod].triangles).toBe(original[lod].triangles);
+    expect(run[lod].draws).toBe(original[lod].draws);
+    metrics.push({ lod, to, inside, outside, ...after, bytes: run[lod].bytes });
+    if (lod === "near") {
+      const end = actual.route.at(-1);
+      if (!end) throw Error("Missing rim");
+      ticks = await walkThrough(
+        run.plan,
+        role,
+        run.near.mesh,
+        [...excursion.slice(0, -1), [0, 0, end[2] + 1.2]],
+        { front: 3, rear: 3 },
+      );
+    }
+  }
+  expect(ticks).toBeGreaterThan(2200);
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.info("Cold lateral alcove", JSON.stringify({ metrics, ticks, charge: run.charge }));
+}, 30000);

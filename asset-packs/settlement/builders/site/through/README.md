@@ -152,3 +152,56 @@ The face is now uneven, but the long top edge and straight toe still read
 like a quarry. These are not final natural slopes or a mobile visual gate.
 
 ![Cold view of the exposed cut and open graded passage](opposed-lintel.jpg)
+
+## Asymmetric chamber with a side walk
+
+Use `throughSitePack(parameters, "alcove/v1")` (version 1.2) with the
+same access services as 1.1. This is opt-in at installation time. It does
+not add a third public socket. The chamber is an extension of the same
+`traverse:floor` and `traverse:vault` surfaces, not another room actor.
+It owes a **2.5 m lateral walk** at one inward bank, in addition to the
+entire daylight route. The nominal depth, grade limit, first bank,
+minimum bed width and excursion still apply. The survey must prove the
+whole lateral ribbon, not just the end of a ray.
+
+- [Cross-sections](alcove.ts) retain both sills, every centre crossing
+  and every required bend peak. Only the intermediate shoulders shift.
+  Each spends 35–65% of its half-turn in Z, and 6–16 percentage points
+  more than that in X. Even the tightest authorised chord remains
+  shallower than the existing π/4 lateral bound.
+- The station seed chooses one of the bend peaks. Only the **inside**
+  bank expands, away from neighbouring pads. Its toe is level for
+  three successive sections. A varying canopy meets the actual toes;
+  it is not a lowered visual ceiling over different collision.
+- [Independent inspection](check.ts) reconstructs sections from the
+  signed floor triangles. It requires unequal longitudinal spacing and
+  exactly one broad inward shelf, then clips its supported bed and
+  upright clearance separately. `bay.from` is a measured point on
+  `route`; visit `bay.to` and return to `bay.from` before continuing.
+  Removing a face, lowering just the roof above the side walk or
+  relabelling a 1.1 tunnel cannot satisfy this contract.
+
+At the same permanent survey, road pins and seed 556159 as the 1.1
+experiment, the physical half-spans at that turn were **6.074 m
+inward / 2.356 m outward**. Cold mesh rays along the centre walk
+and detour measured 2.433 / 2.463 m minimum headroom (far / near) and
+under 0.000001 m vertical deviation. One near Havok placement completed
+both roads, the below-ground crossing, side visit and reverse inputs
+in **2,482 ticks**. The owner still used 542 / 1,130 triangles; the
+whole survey transferred 2,794,258 / 4,400,892 geometry bytes with
+441,780 bytes of near native contact input. These are byte **counts**:
+the contact digest changed. Both prior editions retain their pinned
+raw geometry. A cold save cannot swap the 1.1 and 1.2 providers.
+
+With the parcel and requirements held fixed at 5.7 m pitch, a 4.49 m
+drop, 185 mm/m grade cap, 2.25 m bow, 1.6 m bed and first bank east,
+12 further owner seeds put the bay at all four turns. The measured
+toe-to-toe span ranged from 7.610 to 8.517 m. Across three schedules
+each, the smallest surveyed headroom was 2.409 m. All 36 same-seed
+pairs retained the original triangle count and stayed within the
+earlier attributed wire charge. These are bounded cases, not mobile
+performance results or arbitrary multi-room cave generation.
+
+Reproduce in [the cold World test](../../../../../tests/integration/settlement/portals.test.ts)
+and [the deformation controls](../../../../../tests/integration/settlement/through.test.ts)
+with the command above; set `SCENURGY_REPORT_SETTLEMENT=1` for counts.

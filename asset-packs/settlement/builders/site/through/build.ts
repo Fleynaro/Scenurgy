@@ -1,3 +1,4 @@
+import { alcove } from "./alcove";
 import { outcrop } from "./outcrop";
 import type { SiteItem } from "../../../site/model";
 import { buildCavern } from "../cavern";
@@ -6,7 +7,15 @@ import { mineralSkin } from "../karst-mineral";
 import { lintel } from "../descent/sheet";
 import type { Triangle } from "../cavern-check";
 import { noise, mix, Stock, SiteMesh, stockSeed, type SitePoint } from "../stream";
-import { apron, collar, throughParcel, traverse, type ThroughDemand } from "./route";
+import {
+  apron,
+  collar,
+  throughParcel,
+  traverse,
+  type ThroughDemand,
+  type ThroughEdition,
+  twoCourts,
+} from "./route";
 
 type Row = readonly SitePoint[];
 /** @param arch - Actual end of an uncapped Nature profile.
@@ -32,10 +41,9 @@ export function buildThrough(
   seed: number,
   detail: 8 | 16 | 32,
   q: ThroughDemand,
-  edition?: "opposed/v1",
+  edition?: ThroughEdition,
 ) {
-  if (edition !== undefined && !Object.is(edition, "opposed/v1"))
-    throw RangeError("Unknown passage surface");
+  const opposed = twoCourts(edition);
   const parcel = throughParcel(q);
   const step = width / item.width,
     half = (width - step) / 2,
@@ -76,10 +84,7 @@ export function buildThrough(
    * symmetrically at the common row and untouched along both outer walls. */
   function mouth(sign: 1 | -1) {
     const prefix = sign === 1 ? "entry:" : "exit:";
-    const cut =
-      edition === "opposed/v1"
-        ? outcrop(half, run, phase, sign, apron / 2 + sign * run)
-        : undefined;
+    const cut = opposed ? outcrop(half, run, phase, sign, apron / 2 + sign * run) : undefined;
     const label = (name: string) =>
       prefix + (name === "approach" || name === "mantle" ? name + ":floor" : name);
     const move = ([x, y, z]: SitePoint, top = false): SitePoint => {
@@ -142,7 +147,9 @@ export function buildThrough(
   // A strand of constant-elevation rock is wide enough normal to the
   // steepest chord, with room for a half-stride positioning error.
   const bed = ((0.5 * q.bedMm) / 1000) * Math.hypot(1, Math.PI / 4) + 0.15;
-  const rings = rail.map(([x, y, z], i) => {
+  const chamber = edition === "alcove/v1" ? alcove(rail, seed) : undefined;
+  const rings = (chamber?.rail ?? rail).map(([x, y, z], i) => {
+    if (chamber) return chamber.section(i, bed, detail / 2 + 4);
     const reach = 2.55 + 0.36 * Math.cos(0.67 * z + phase) + 0.27 * Math.sin(1.19 * x + phase);
     const fan = i === 0 || i === rail.length - 1 ? 0 : 1;
     const right: SitePoint = [x + reach, y + fan * (0.26 + 0.22 * Math.cos(0.93 * z + phase)), z];
@@ -183,7 +190,7 @@ export function materializeThrough(
   seed: number,
   detail: 8 | 16 | 32,
   q: ThroughDemand,
-  edition?: "opposed/v1",
+  edition?: ThroughEdition,
 ) {
   if (!Number.isSafeInteger(seed)) throw Error("Invalid World seed");
   const mesh = new SiteMesh(detail === 8 ? "far" : "near");

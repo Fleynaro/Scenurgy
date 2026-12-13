@@ -66,10 +66,13 @@ on two other watersheds, with [optional timing](../../../asset-packs/settlement/
 windows](slope-range.ts). [Steep dry controls](slope-guard.test.ts) require a
 measured refusal before commit. [Exact paired images and limits](../../../asset-packs/settlement/builders/site/README.md#measured-uphill-crowns).
 
-[Daylight traverses](through.test.ts) test 144 isolated sections and three
+[Daylight traverses](through.test.ts) test 144 isolated sections per edition and three
 cold signed sites. The [rim check](through-rim.ts) measures both drawing
 schedules against the adjacent terrain and the [native walk](through-walk.ts)
 returns after a non-cardinal, daylight-to-daylight passage.
+[Daylight approaches](portals.test.ts) also check two exterior leases and
+the [optional lateral bay](../../../asset-packs/settlement/builders/site/through/README.md#asymmetric-chamber-with-a-side-walk).
+A lowered side ceiling fails even when the main path remains open.
 
 [Reciprocal far road seam](site-regional-seam.test.ts) checks two neighboring
 signed terrain pages, one owned dry road, independently rebased opposing

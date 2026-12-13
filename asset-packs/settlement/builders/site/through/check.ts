@@ -5,7 +5,14 @@ import { passageClaims } from "../karst-claims";
 import type { SiteGeometry, SitePoint } from "../stream";
 import { supported } from "../descent/ribbon";
 import { openSheet } from "../descent/sheet";
-import { apron, collar, throughParcel, type ThroughDemand } from "./route";
+import {
+  apron,
+  collar,
+  throughParcel,
+  type ThroughDemand,
+  type ThroughEdition,
+  twoCourts,
+} from "./route";
 
 const half = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
 const crown = sitePedestrian.height + sitePedestrian.skinMetres;
@@ -52,7 +59,39 @@ function readBends(floor: readonly Triangle[], q: ThroughDemand) {
     )
       return;
   }
-  return { rail, waves, bank: side > 0 ? ("east" as const) : ("west" as const) };
+  return { rail, rows, waves, bank: side > 0 ? ("east" as const) : ("west" as const) };
+}
+
+/** Find the shelf from wearing-surface cross-sections, without a seed,
+ * builder hint or guessed port. An ordinary equal-pitch bend or a much
+ * larger *symmetric* tube is not an alcove. The physical checks below
+ * also test the entire walk into the recovered alcove. */
+function findBay(rail: readonly SitePoint[], rows: ReadonlyMap<number, Set<number>>) {
+  let found;
+  for (let i = 1; i < rail.length - 1; i++) {
+    const p = rail[i],
+      a = rail[i - 1],
+      b = rail[i + 1];
+    if (!p || !a || !b) return;
+    // The first and last rows are the two unchanged sill edges; odd
+    // shoulders in the swept rail lie at even indices in the reader.
+    if (i % 2 === 0) {
+      const bias = Math.abs((a[2] - p[2]) / (a[2] - b[2]) - 0.5);
+      if (!(bias >= 0.0649 && bias <= 0.1501)) return;
+    }
+    if (i % 4 !== 3) continue;
+    const set = rows.get(p[2]);
+    if (!set) return;
+    const [x, y, z] = p;
+    const left = x - Math.min(...set),
+      right = Math.max(...set) - x;
+    const inside = x > 0 ? left : right,
+      outside = x > 0 ? right : left;
+    if (inside < 4.8 || inside - outside < 1.85 || inside + outside < 7.05) continue;
+    if (found) return;
+    found = { from: p, to: [x - Math.sign(x) * 2.5, y, z] as SitePoint, inside, outside };
+  }
+  return found;
 }
 
 /** @param item - Resolved dry lease. @param g - Actual local draw and cook.
@@ -65,8 +104,9 @@ export function inspectThrough(
   item: SiteItem,
   g: SiteGeometry,
   q: ThroughDemand,
-  edition?: "opposed/v1",
+  edition?: ThroughEdition,
 ) {
+  const opposed = twoCourts(edition);
   const step = g.coverage.cellSize;
   const parcel = throughParcel(q);
   if (
@@ -94,7 +134,7 @@ export function inspectThrough(
     const prefix = side + ":";
     if (!groups.has(prefix + "vault")) return { kind: "Refused" as const, reason: "Claims" };
     const arch = groups.get(prefix + "arch") ?? [];
-    if (edition === "opposed/v1") {
+    if (opposed) {
       // A single old planar lip cannot impersonate a weathered one.
       // Bound every vertex, hence the complete linear interpolation;
       // exterior daylight is not a sparse set of vertical centre rays.
@@ -141,19 +181,22 @@ export function inspectThrough(
     ...rail,
     [0, gate, mid - run],
     [0, 0, -depth + apron],
-    [0, 0, edition === "opposed/v1" ? -depth : -depth + mid],
+    [0, 0, opposed ? -depth : -depth + mid],
   ];
+  const bay = edition === "alcove/v1" ? findBay(rail, bends.rows) : undefined;
+  if (edition === "alcove/v1" && !bay) return { kind: "Refused" as const, reason: "Alcove" };
   let headroom = Infinity,
     grade = 0;
-  for (let leg = 1; leg < route.length; leg++) {
-    const a = route[leg - 1],
-      b = route[leg];
+  for (let leg = 1; leg < route.length + (bay ? 1 : 0); leg++) {
+    const spur = leg === route.length;
+    const a = spur ? bay?.from : route[leg - 1],
+      b = spur ? bay?.to : route[leg];
     if (!a || !b) throw Error("Missing section");
     const dx = b[0] - a[0],
       dz = b[2] - a[2],
       length = Math.hypot(dx, dz);
     grade = Math.max(grade, Math.abs(a[1] - b[1]) / length);
-    if (dz >= 0 || grade > q.gradePermille / 1000 + 1e-6)
+    if ((!spur && dz >= 0) || grade > q.gradePermille / 1000 + 1e-6)
       return { kind: "Refused" as const, reason: "Grade", leg };
     // Clip the full ribbon and upright body slab before sampling. Missing
     // triangles or a cap between adjacent samples cannot pass these tests.
@@ -182,5 +225,5 @@ export function inspectThrough(
         if (headroom < crown) return { kind: "Refused" as const, reason: "Headroom", leg };
       }
   }
-  return { kind: "Measured" as const, route, bank, waves, grade, headroom };
+  return { kind: "Measured" as const, route, bank, waves, grade, headroom, ...(bay && { bay }) };
 }
