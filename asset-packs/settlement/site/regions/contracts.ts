@@ -18,6 +18,7 @@ import {
   installedStreetJunctions,
   installedSharedGrade,
   installedPageSeam,
+  installedSideSeam,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
@@ -88,6 +89,9 @@ export interface FrontageZone extends StationBox {
   /** Allow a native foundation to extend by one street-facing row into the
    * neighbouring signed page. Neither unrelated roles nor old readers inherit it. */
   readonly pageSeam?: true;
+  /** Also allow a lateral cut when the centre page can keep the entire
+   * native threshold and landing. Never authorizes a second cut. */
+  readonly sideSeam?: true;
   /** Optional simple signed station-corner polygon inside this grant.
    * All groups in the same exact bounds inherit its physical restrictions. */
   readonly outline?: readonly Cell[];
@@ -337,6 +341,10 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
         (!Object.is(zone.sharedGrade, true) ||
           !zone.subdivide ||
           !installedSharedGrade(kit, grant.catalog))) ||
+      (zone.sideSeam !== undefined &&
+        (!Object.is(zone.sideSeam, true) ||
+          !zone.pageSeam ||
+          !installedSideSeam(kit, grant.catalog))) ||
       (zone.pageSeam !== undefined &&
         (!Object.is(zone.pageSeam, true) ||
           !zone.subdivide ||

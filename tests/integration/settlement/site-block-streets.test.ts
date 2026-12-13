@@ -1,6 +1,7 @@
 import {
   urbanSeamCatalog,
   urbanSupportCatalog,
+  urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
 import {
   inspectPriorLane,
@@ -66,6 +67,7 @@ import {
   streetJunctionSitePack,
   urbanGradeSitePack,
   urbanSeamSitePack,
+  urbanLateralSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -140,7 +142,7 @@ async function generate(input: SiteSketch, seed = 11902, lock?: string) {
   // Keep ordinary and historic dispatch intact. In particular the terrain
   // receiver alone must not install a writer for every new World.
   const extension =
-    (lock === urbanSeamCatalog || lock === urbanSupportCatalog) &&
+    (lock === urbanSeamCatalog || lock === urbanSupportCatalog || lock === urbanLateralCatalog) &&
     kit !== bundled &&
     !(await retainedSites()).some((s) => s.metadata.lock === lock);
   const host = await installedWorldGeneration({}, extension ? [siteLayoutCapability(kit)] : []);
@@ -2247,6 +2249,9 @@ it("a signed page seam needs the exact local reader, explicit subdivision and an
     [...base, { ...urbanSeamSitePack }],
     [...base, urbanGradeSitePack, urbanSupportSitePack],
     [...base, urbanSeamSitePack, { ...urbanSupportSitePack }],
+    [...base, urbanLateralSitePack, urbanContinuitySitePack],
+    [...base, { ...urbanLateralSitePack }, urbanSupportSitePack],
+    [...base, urbanLateralSitePack, urbanSeamSitePack, urbanSupportSitePack],
     [...base, urbanSeamSitePack, urbanSupportSitePack, urbanContinuitySitePack],
   ])
     await expect(installSiteProviders(providers)).rejects.toThrow();
@@ -2424,3 +2429,221 @@ it("native support: reversed steeper frontage maintains genuine rejection and ex
   expect(wider.plots).toHaveLength(10);
   expect(inspectContinuity(wider.field, 1, slabAreas).minClear).toBeGreaterThan(0);
 }, 45000);
+
+/** Use the same volume, provider mix, registered road and optional apartment
+ * for both editions. No hard count is reduced when a page is unavailable. */
+function sideDistrict(sideSeam: boolean): SiteSketch {
+  const source = mixedWalk(6.25);
+  const [homes, residents, shops] = source.frontages ?? [];
+  if (!homes || !residents || !shops) throw Error("Missing claims");
+  const extend = sideSeam ? { sideSeam: true as const } : {};
+  return {
+    ...source,
+    frontages: [
+      {
+        ...homes,
+        count: [3, 3],
+        promenade: [
+          [-53, -19],
+          [-13, -13],
+        ],
+      },
+      { ...residents, ...extend, count: [3, 4], floors: [2, 2] },
+      { ...shops, ...extend, count: [2, 2] },
+    ],
+  };
+}
+
+it("lateral seam: an extra independently measured apartment while all thresholds remain whole", async () => {
+  const vocabulary = sketchVocabulary(await siteForLock(urbanLateralCatalog));
+  const input = readSiteSketch(canonicalJson(sideDistrict(true)), vocabulary);
+  const prior = await read(await generate(sideDistrict(false), 11902, urbanSupportCatalog));
+  const data = await generate(input, 11902, urbanLateralCatalog);
+  const { request, plan, field, plots, kit, grid } = await read(data);
+  expect(
+    sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+  ).toEqual(input.frontages);
+  expect(checkDistricts(request, plan, kit)).toBe(true);
+  expect(checkDistricts(request, plan, prior.kit)).toBe(false);
+  expect(grid).toEqual(prior.grid);
+  expect(plan.placed).toEqual(prior.plan.placed);
+  const before = inspectContinuity(prior.field, 0, slabAreas),
+    after = inspectContinuity(field, 0, slabAreas);
+  expect([before.minus.owners, before.plus.owners]).toEqual([4, 4]);
+  expect([after.minus.owners, after.plus.owners]).toEqual([5, 4]);
+  // No claim that every side is improved: the larger side absences are
+  // measured separately rather than averaged out under the extra address.
+  expect(after.minus.eligible.occupied).toBeGreaterThan(before.minus.eligible.occupied);
+  expect(after.plus.eligible.occupied).toBeLessThan(before.plus.eligible.occupied);
+  expect(prior.plots).toHaveLength(8);
+  expect(plots).toHaveLength(9);
+  expect(new Set(plots.map((p) => p.item.id)).size).toBe(plots.length);
+  expect(plots.filter((p) => p.zone === "residents")).toHaveLength(4);
+  expect(after.length).toBe(before.length);
+  expect(after.plates).toBeGreaterThan(before.plates);
+  expect(after.total).toBeGreaterThan(before.total);
+  expect(after.worst).toBeLessThanOrEqual(before.worst + 0.001);
+  expect(after.minClear).toBeGreaterThan(0);
+  const spanning = plots.filter((p) => new Set(occupiedPages(p.item).map((c) => c[0])).size === 2);
+  expect(spanning.map((p) => p.zone).sort()).toEqual(["residents", "residents", "retail"]);
+  const cuts = [];
+  for (const lot of spanning) {
+    const proof = await inspectSplit(field, lot, slabAreas);
+    expect(proof.axis).toBe(0);
+    expect(pageOf(lot.front)).toEqual(proof.home);
+    expect(pageOf(lot.item.at)).toEqual(proof.home);
+    expect(() => indexSignedPlots([lot], prior.kit)).toThrow();
+    const stripped = {
+      ...request,
+      frontages:
+        request.frontages?.map((z) => {
+          const row = { ...z };
+          if (row.id === lot.zone) delete row.sideSeam;
+          return row;
+        }) ?? [],
+    };
+    expect(checkDistricts(stripped, plan, kit)).toBe(false);
+    const corner = {
+      ...lot,
+      item: { ...lot.item, at: [lot.item.at[0], proof.home[1] * frontierSide] as const },
+    };
+    expect(occupiedPages(corner.item)).toHaveLength(4);
+    expect(() => indexSignedPlots([corner], kit)).toThrow();
+    // The pad alone touches exactly two pages, but a complete front approach
+    // at this depth would end in a *third* page. A page count is not enough.
+    const zEdge = (proof.home[1] + (lot.item.turn === 0 ? 1 : 0)) * frontierSide;
+    const z =
+      lot.item.turn === 0 ? zEdge - (lot.item.depth + 1) / 2 : zEdge + (lot.item.depth - 1) / 2;
+    const landing = {
+      ...lot,
+      item: { ...lot.item, at: [lot.item.at[0], z] as const },
+      front: [lot.front[0], lot.item.turn === 0 ? zEdge : zEdge - 1] as const,
+    };
+    expect(occupiedPages(landing.item)).toHaveLength(2);
+    expect(occupiedPages(landing.item)).not.toContainEqual(pageOf(landing.front));
+    expect(() => indexSignedPlots([landing], kit)).toThrow();
+    cuts.push(proof);
+  }
+  const cut = cuts[0];
+  if (!cut) throw Error("Missing side cut");
+  const peak = await inspectSplitContacts(field, cut);
+
+  expect(peak).toBeLessThanOrEqual(densePageBytes);
+  const packet = {
+    op: "frontier",
+    version: "site:frontier/v1",
+    request,
+    plan,
+    cell: cut.peer,
+    catalog: kit.metadata.lock,
+  };
+  expect(payload(packet, kit).op).toBe("frontier");
+  expect(() => payload(packet, { ...kit })).toThrow();
+}, 60000);
+
+it("lateral seam: no inherited permission, old layout without opt-in and no growth by relabelling", async () => {
+  const earlier = await siteForLock(urbanSupportCatalog);
+  const current = await siteForLock(urbanLateralCatalog);
+  expect(current.metadata.lock).not.toEqual((await bundledSite()).metadata.lock);
+  expect(() =>
+    readSiteSketch(canonicalJson(sideDistrict(true)), sketchVocabulary(earlier)),
+  ).toThrow();
+  const input = sideDistrict(true);
+  const invalid = {
+    ...input,
+    frontages:
+      input.frontages?.map((z) => {
+        const row = { ...z };
+        if (row.sideSeam) delete row.pageSeam;
+        return row;
+      }) ?? [],
+  };
+  expect(() => readSiteSketch(canonicalJson(invalid), sketchVocabulary(current))).toThrow();
+  await expect(generate(invalid, 11902, urbanLateralCatalog)).rejects.toThrow("Unsupported");
+  const spec = sideDistrict(false);
+  const first = await read(await generate(spec, 11902, urbanSupportCatalog));
+  const still = await read(await generate(spec, 11902, urbanLateralCatalog));
+  expect(still.plots).toEqual(first.plots);
+  expect(still.grid).toEqual(first.grid);
+  // Pin all nine as required: this particular region could already serve
+  // them by searching a different branch. Do not claim a new hard ceiling.
+  const pinned = {
+    ...spec,
+    frontages:
+      spec.frontages?.map((z) => (z.id === "residents" ? { ...z, count: [4, 4] as const } : z)) ??
+      [],
+  };
+  expect((await read(await generate(pinned, 11902, urbanSupportCatalog))).plots).toHaveLength(9);
+}, 60000);
+
+it("lateral seam: a transposed district preserves two-storey and single-storey roles", async () => {
+  const source = alongSeam(gradeAxis());
+  const input: SiteSketch = {
+    ...source,
+    frontages:
+      source.frontages?.map((z) => ({
+        ...z,
+        sideSeam: true,
+        ...(z.promenade && {
+          promenade: [
+            [34, -66],
+            [26, -14],
+          ] as const,
+        }),
+        ...(z.id === "residents" && { count: [6, 6] as const }),
+      })) ?? [],
+  };
+  const { field, plots, kit, request, plan } = await read(
+    await generate(input, 447, urbanLateralCatalog),
+  );
+  expect(checkDistricts(request, plan, kit)).toBe(true);
+  expect(plots).toHaveLength(12);
+  const lot = plots.find((p) => new Set(occupiedPages(p.item).map((c) => c[1])).size === 2);
+  if (!lot) throw Error("Missing transposed side seam");
+  const cut = await inspectSplit(field, lot, slabAreas);
+  expect(cut.axis).toBe(1);
+  expect(cut.home).toEqual(pageOf(lot.front));
+  expect(cut.peer[1]).toBeGreaterThan(cut.home[1]);
+  for (const role of ["homes", "liveWork"]) {
+    const members = plots.filter((p) => p.zone === role);
+    expect(members).toHaveLength(role === "homes" ? 4 : 2);
+    expect(members.every((m) => m.item.floors === (role === "homes" ? 1 : 2))).toBe(true);
+  }
+}, 60000);
+
+it("lateral seam: the street phase alone can rule out every full-width address", async () => {
+  const base = mixedWalk(6);
+  const [h, a, o] = base.frontages ?? [];
+  if (!h || !a || !o) throw Error("Missing original street");
+  const request: SiteSketch = {
+    ...base,
+    frontages: [
+      {
+        ...h,
+        count: [6, 6],
+        promenade: [
+          [-63, -18],
+          [-11, -12],
+        ],
+      },
+      { ...a, count: [2, 2] },
+      { ...o, count: [2, 2] },
+    ],
+  };
+  const denied = await generate(request, 11902, urbanSupportCatalog);
+  expect(denied.result).toMatchObject({ kind: "Unresolved" });
+  expect(denied.journal.snapshot()).toEqual(denied.before);
+  const granted: SiteSketch = {
+    ...request,
+    frontages: request.frontages?.map((z) => ({ ...z, sideSeam: true as const })) ?? [],
+  };
+  const { plots, field } = await read(await generate(granted, 11902, urbanLateralCatalog));
+  expect(plots).toHaveLength(10);
+  const broad = plots.filter((p) => p.item.width === 5);
+  expect(broad).toHaveLength(4);
+  for (const p of broad) {
+    expect(new Set(occupiedPages(p.item).map((c) => c[0])).size).toBe(2);
+    expect(pageOf(p.front)).toEqual(pageOf(p.item.at));
+    expect(field.growth?.plots(pageOf(p.front)).some((q) => q.item.id === p.item.id)).toBe(true);
+  }
+}, 60000);

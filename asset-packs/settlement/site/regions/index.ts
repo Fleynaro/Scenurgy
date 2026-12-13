@@ -162,7 +162,7 @@ export function planDistricts(
               const plot: StreetPlot = { zone: zone.id, front, item, port: t.port };
               if (!fitsDistrict(context, zone, plot)) continue;
               const block = districtBlock(at);
-              const cut = zone.pageSeam && foundationCut(item);
+              const cut = zone.pageSeam && foundationCut(item, zone.sideSeam);
               if (cut && !shared) continue;
               if (possible && possibleCount < zone.count[0]) {
                 let entries = possible.get(block);

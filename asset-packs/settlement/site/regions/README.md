@@ -1492,3 +1492,66 @@ apartment peaks at 1,582,868 bytes per page including contact and display
 key. This is a packet check, not a GPU or mobile performance measurement.
 
 Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'native support|signed page seam'`.
+
+### A lateral page seam is not a torn doorway (urbanpairs 1.3.0)
+
+The opt-in `urbanLateralCatalog` pairs **urbanrims 1.4.0** with **urbanpairs
+1.3.0**. Existing 1.2.0 page-seam and 1.4.0 native-support catalogs remain
+separately readable. The ordinary installer is unchanged. A role must grant
+`subdivide: true`, `pageSeam: true` **and** `sideSeam: true` (the additional
+`urbanpairs:lateral` operation on that role ID). Services in the same
+volume do not inherit this concession. It offers another candidate, never
+a compulsory split, new page budget or a second copy of the address.
+
+1. Integer station bounds determine the **one** transverse cut and both
+   signed page keys. A corner split, rear cut, or a landing in a third page
+   is invalid. The earlier front-row grant is still a distinct alternative.
+2. Register the native door selector beside the exact installer-bound rigid
+   construction pair. Before clipping any given threshold or paved approach
+   face, check every corner against the cut. The whole entrance, including
+   diagonal wings, must stay strictly on the centre page. A missing door,
+   absent physical bearing or coincident entry is not a supported cut.
+3. Both cells still reserve the whole conservative clipping charge. Both
+   reconstruct and compare actual indexed streams; there is one placement,
+   stable identity and entrance. Every changed page must pass the normal
+   charged dense audit (including all relevant neighbours) before commit.
+   If the reader or issued grant is missing, do not reinterpret the split.
+
+**Same-input comparison** (`sideDistrict`, seed 11902). One 1:6 promenade
+from (−53,−19) to (−13,−13), 6.25 m pitch and unchanged 1.18 m sidewalks.
+Three homes, three to four two-storey apartment buildings and two shops;
+only the latter two roles opt in. The protected beacon, district boundary,
+existing grading permissions, providers and street are identical.
+
+| Measured after cold restore          | Original authority | Lateral cuts allowed |
+| ------------------------------------ | -----------------: | -------------------: |
+| Distinct premises, minus / plus side |              4 / 4 |                5 / 4 |
+| Ground-floor plate area              |        1,936.18 m² |          2,143.92 m² |
+| Indexed frontage, minus / plus       |    61.82 / 71.02 m |      79.80 / 68.14 m |
+| Longest blank, minus / plus          |    45.10 / 40.92 m |      45.10 / 42.56 m |
+
+The whole street is 246.81 m per side; 221.77 m per side is eligible after
+the two terminal transitions. The extra optional apartment does not improve
+every gap. The original authority can already fit nine by rearranging the
+street **if the fourth apartment is mandatory**. This is a measured gain
+in optional infill, not a new fundamental capacity bound or proof of a
+finished metropolis.
+
+Two apartments and one store span lateral seams. Their near and far compact
+exteriors have 115, 147 and 120 matched cut edges. Absolute per-material
+and per-slot area drift summed to less than 0.001 m² per split versus the
+uncut native stock. A 5×5 near Havok window at the first apartment, home
+(−3,−2) and peer (−4,−2), checked floor and upper owner rays on and around
+the joint, including missing/duplicated page controls. Peak packet + display
+key + cooked charge was 838,850 bytes per page. This is not a device RAM,
+mobile frame-rate or live traffic test.
+
+A second, 6 m pitch survey moves the oblique alignment two stations. With
+the original permission the exact mix of six houses, two apartments and
+two shops is refused atomically. With side cuts it admits all ten, and
+all four five-station-wide addresses use the extra permission. This checks
+reachability at a different boundary phase. A transposed 7.5 m survey
+(seed 447) independently reverses the cut direction and checks a Z seam
+from (3,−4) to (3,−3), retaining the unrelated storey pins.
+
+Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'lateral seam'`.

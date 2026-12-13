@@ -338,6 +338,7 @@ export function readSiteSketch(
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
           ...(vocabulary.sharedGrades ? ["sharedGrade"] : []),
+          ...(vocabulary.sideSeams ? ["sideSeam"] : []),
           ...(vocabulary.pageSeams ? ["pageSeam"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
@@ -363,6 +364,11 @@ export function readSiteSketch(
         return invalid(
           path + "/pageSeam",
           "Enable subdivision here and use an exactly representable station pitch (whole, half or quarter metres work).",
+        );
+      if (row.sideSeam !== undefined && (row.sideSeam !== true || row.pageSeam !== true))
+        return invalid(
+          path + "/sideSeam",
+          "Enable page seams for this role first, then allow a side cut with the entry at home.",
         );
       if (row.subdivide !== undefined && row.subdivide !== true)
         return invalid(
@@ -521,6 +527,7 @@ export function readSiteSketch(
         ...(promenade && { promenade }),
         ...(outline && { outline }),
         ...(row.sharedGrade && { sharedGrade: true as const }),
+        ...(row.sideSeam && { sideSeam: true as const }),
         ...(row.pageSeam && { pageSeam: true as const }),
         ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),

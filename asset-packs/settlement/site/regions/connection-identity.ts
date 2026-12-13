@@ -32,6 +32,7 @@ const linked = new WeakMap<RegionKit, Identity>();
 // Side grants are orthogonal to the strongest street geometry edition:
 // a receiver can install either the cardinal or oblique street reader.
 const gradeLinks = new WeakMap<RegionKit, string>();
+const lateralLinks = new WeakMap<RegionKit, string>();
 const seamLinks = new WeakMap<RegionKit, string>();
 const branching = new WeakMap<RegionKit, string>();
 
@@ -92,15 +93,18 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
  * @param edition - The strongest member of the validated dependency chain.
  * No author command or receiver DTO selects this constructor.
  * @param sideGrade - Exact installed page reader, not authored consent.
- * @param split - Local stock slicing and verification implementation. */
+ * @param split - Local stock slicing and verification implementation.
+ * @param lateral - Independent registered mouth and side-cut reader. */
 export function noteBlockStreets(
   kit: RegionKit,
   edition: BlockEdition,
   sideGrade = false,
   split = false,
+  lateral = false,
 ): void {
   note(kit, edition);
   if (sideGrade) gradeLinks.set(kit, kit.metadata.lock);
+  if (lateral) lateralLinks.set(kit, kit.metadata.lock);
   if (split) seamLinks.set(kit, kit.metadata.lock);
 }
 
@@ -108,6 +112,17 @@ export function noteBlockStreets(
  * @returns Whether lateral common grading may be admitted at all. */
 export function installedSharedGrade(kit: RegionKit | undefined, catalog: unknown): boolean {
   return !!kit && gradeLinks.get(kit) === catalog && installedUrbanPairs(kit, catalog);
+}
+
+/** @param kit - Exact linked stock issuer. @param catalog - Correlated lock.
+ * @returns True only when a home-page doorway can be checked against a lateral seam. */
+export function installedSideSeam(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return (
+    !!kit &&
+    lateralLinks.get(kit) === catalog &&
+    installedPageSeam(kit, catalog) &&
+    installedUrbanSupport(kit, catalog)
+  );
 }
 
 /** @param kit - Independent signed projection reader. @param catalog - Correlated lock.

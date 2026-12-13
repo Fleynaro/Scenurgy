@@ -282,6 +282,7 @@ function prepare(
       c.op === "streetjunctions:transverse" ||
       c.op === "urbanpairs:sidegrade" ||
       c.op === "urbanpairs:seam" ||
+      c.op === "urbanpairs:lateral" ||
       c.op === "urbanpairs:subdivide" ||
       c.op === "urbanrims:continuity" ||
       c.op === "urbanrims:sidewalk" ||

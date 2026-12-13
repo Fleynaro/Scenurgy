@@ -1,3 +1,4 @@
+import type { SiteFrontage } from "./frontage";
 import { frontierSide } from "../../site/frontier";
 import type { Cell, SitePlacement } from "../../site/model";
 import type { FoundationCut } from "../../site/regions/page-seam";
@@ -9,6 +10,7 @@ import type { SiteMesh, SitePoint, Stock } from "./stream";
  * @param cut - Sole directed seam derived from the integer foundation.
  * @param cell - The requested page, never a new owner or placement.
  * @param pitch - Verified metric station spacing. @param item - Sole owner.
+ * @param opening - Installer-bound threshold membership for a lateral cut.
  * @returns A lossless half-space sink for an installed rigid building.
  * Both pages evaluate the exact same stock in HOME coordinates. The only
  * change on the peer is an integer-page translation AFTER clipping. There
@@ -19,6 +21,7 @@ export function splitStock(
   cell: Cell,
   pitch: number,
   item: SitePlacement,
+  opening?: SiteFrontage,
 ) {
   const axis = cut.axis === 0 ? 0 : 2;
   const lateral = axis === 0 ? 2 : 0;
@@ -31,6 +34,8 @@ export function splitStock(
     axis === 0 ? [p[0] + delta, p[1], p[2]] : [p[0], p[1], p[2] + delta];
   let bearing = false;
   let entry = false;
+  let mouth = false;
+  if (cut.side && opening?.kind !== "door") throw Error("Missing signed native opening");
   const sink: Stock["mesh"] = {
     detail: mesh.detail,
     face(owner, part, material, tint, points, normals, tints, approach) {
@@ -44,11 +49,16 @@ export function splitStock(
         hi = Math.max(hi, v);
       }
       if (approach) {
-        // The entire certified landing, not just its centre, is on the street
-        // side. Doorway splitting needs a separate entry-proof contract.
-        if (lo <= 0 || points.length !== 4) throw Error("Foundation seam through native approach");
+        // The entire certified approach, not just its centre, is on
+        // the assigned entry page. No diagonal wing may straddle the cut.
+        if ((cut.side ? hi >= -1e-4 : lo <= 0) || points.length !== 4)
+          throw Error("Foundation seam through native approach");
         entry = true;
       } else if (points.length !== 3) throw Error("Expected native triangle");
+      if (cut.side && opening?.member(part)) {
+        if (hi >= -1e-4) throw Error("Foundation seam through native entrance");
+        mouth = true;
+      }
       // All vertices on the boundary: keep the oriented triangle once, at home.
       if ((peer && hi <= 0) || (!peer && lo >= 0 && hi > 0)) return;
       if (lo >= 0 || hi <= 0) {
@@ -110,7 +120,8 @@ export function splitStock(
   return {
     sink,
     check: () => {
-      if (!entry || !bearing) throw Error("No native bearing across directed foundation seam");
+      if (!entry || !bearing || (cut.side && !mouth))
+        throw Error("No native bearing across directed foundation seam");
     },
   };
 }

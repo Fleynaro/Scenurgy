@@ -10,12 +10,18 @@ export const urbanSeamCatalog = "75ac9fc40b738f2adaff5150ef5b54aaab00f04cc7037c8
 export const urbanSupportCatalog =
   "8a7086ee174e3488488e9b14c0f1c9ece4ae424d8e84d956a97e2c444b39d501";
 
-async function load(support: boolean) {
-  const [{ installPinnedSiteProviders }, { urbanSeamSitePack, urbanSupportSitePack }] =
-    await Promise.all([
-      import("../site-installation"),
-      import("@scenurgy/settlement-pack/specialists/input"),
-    ]);
+/** Pinned separately: a recipient of the former frontage support contract
+ * cannot be asked to accept the new face-partition or doorway authority. */
+export const urbanLateralCatalog =
+  "1cd34762801d8d67570df08be1fe12f93044397e4787233a99952ca9324511a4";
+async function load(support: boolean, lateral = false) {
+  const [
+    { installPinnedSiteProviders },
+    { urbanSeamSitePack, urbanSupportSitePack, urbanLateralSitePack },
+  ] = await Promise.all([
+    import("../site-installation"),
+    import("@scenurgy/settlement-pack/specialists/input"),
+  ]);
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
   return installPinnedSiteProviders(
@@ -52,10 +58,13 @@ async function load(support: boolean) {
       ...(support ? [] : [["urbanrims", "1.3.0"] as const]),
       ["utility-fixtures", "1.0.0"],
     ],
-    support ? [urbanSeamSitePack, urbanSupportSitePack] : [urbanSeamSitePack],
+    support
+      ? [lateral ? urbanLateralSitePack : urbanSeamSitePack, urbanSupportSitePack]
+      : [urbanSeamSitePack],
   );
 }
 export default [
   { catalog: urbanSeamCatalog, load: () => load(false) },
   { catalog: urbanSupportCatalog, load: () => load(true) },
+  { catalog: urbanLateralCatalog, load: () => load(true, true) },
 ] satisfies readonly SiteEditionLink[];

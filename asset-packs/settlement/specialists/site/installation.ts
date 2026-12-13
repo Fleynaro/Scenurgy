@@ -14,6 +14,7 @@ import {
   streetJunctionSitePack,
   urbanGradeSitePack,
   urbanSeamSitePack,
+  urbanLateralSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -138,6 +139,7 @@ export interface SiteInstallation {
   /** Separate consent to lateral grading in a subdivided volume. */
   readonly sharedGrades?: true;
   readonly pageSeams?: true;
+  /** Optional side cuts with native threshold verification. */ readonly sideSeams?: true;
   /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
   /** Prefer smaller gaps on both sides of a measured walking street. */ readonly urbanContinuity?: true;
@@ -339,7 +341,8 @@ export async function installSiteProviders(
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
-  const pageSeams = paths.includes(urbanSeamSitePack);
+  const sideSeams = paths.includes(urbanLateralSitePack);
+  const pageSeams = sideSeams || paths.includes(urbanSeamSitePack);
   const sharedGrades = pageSeams || paths.includes(urbanGradeSitePack);
   const subdivision = sharedGrades || paths.includes(urbanPairSitePack);
   if (
@@ -348,7 +351,8 @@ export async function installSiteProviders(
         p.namespace === urbanPairSitePack.namespace &&
         p !== urbanPairSitePack &&
         p !== urbanGradeSitePack &&
-        p !== urbanSeamSitePack,
+        p !== urbanSeamSitePack &&
+        p !== urbanLateralSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanPairSitePack.namespace).length > 1
   )
@@ -356,6 +360,7 @@ export async function installSiteProviders(
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
   const urbanSupport = paths.includes(urbanSupportSitePack);
+  if (sideSeams && !urbanSupport) fault("Lateral cuts require the native support reader");
   if (urbanSupport && !pageSeams)
     fault("Native support requires the matching signed foundation receiver");
   const urbanContinuity = urbanSupport || paths.includes(urbanContinuitySitePack);
@@ -855,6 +860,7 @@ export async function installSiteProviders(
     ...(lanes && { streetLanes: true as const }),
     ...(junctions && { streetJunctions: true as const }),
     ...(sharedGrades && { sharedGrades: true as const }),
+    ...(sideSeams && { sideSeams: true as const }),
     ...(pageSeams && { pageSeams: true as const }),
     ...(subdivision && { urbanPairs: true as const }),
     ...(urbanContinuity && { urbanContinuity: true as const }),
@@ -914,6 +920,7 @@ export async function installSiteProviders(
                                 : "block-streets",
       sharedGrades,
       pageSeams,
+      sideSeams,
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

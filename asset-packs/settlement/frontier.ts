@@ -49,6 +49,7 @@ export {
   installedStreetJunctions,
   installedSharedGrade,
   installedPageSeam,
+  installedSideSeam,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,

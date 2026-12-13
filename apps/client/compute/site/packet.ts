@@ -23,6 +23,7 @@ import {
   installedStreetJunctions,
   installedSharedGrade,
   installedPageSeam,
+  installedSideSeam,
   exactSeamPitch,
   installedUrbanPairs,
   installedUrbanRims,
@@ -189,6 +190,7 @@ function request(v: unknown): v is SiteRequest {
             (f.outline === undefined ||
               (array(f.outline, 24) && f.outline.length >= 3 && f.outline.every(signedCell))) &&
             (f.sharedGrade === undefined || (f.sharedGrade === true && f.subdivide === true)) &&
+            (f.sideSeam === undefined || (f.sideSeam === true && f.pageSeam === true)) &&
             (f.pageSeam === undefined ||
               (f.pageSeam === true && f.subdivide === true && exactSeamPitch(v.cellSize))) &&
             (f.subdivide === undefined || f.subdivide === true) &&
@@ -458,6 +460,8 @@ export function payload(
     !installedSharedGrade(installation, v.catalog)
   )
     throw Error("Unlinked shared grade");
+  if (v.request.frontages?.some((z) => z.sideSeam) && !installedSideSeam(installation, v.catalog))
+    throw Error("Unlinked lateral split");
   if (v.request.frontages?.some((z) => z.pageSeam) && !installedPageSeam(installation, v.catalog))
     throw Error("Unlinked split foundation");
   if (v.request.frontages && !validPromenadeWalks(v.request.frontages, v.request.cellSize))

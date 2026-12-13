@@ -17,6 +17,7 @@ import {
   installedUrbanPairs,
   installedPromenadeWalk,
   installedPageSeam,
+  installedSideSeam,
   installedUrbanSupport,
 } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
@@ -98,7 +99,7 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
         ...(pavedEntry !== undefined && { pavedEntry }),
       },
     });
-    const cut = foundationCut(snapshot.item);
+    const cut = foundationCut(snapshot.item, installedSideSeam(kit, kit?.metadata.lock));
     if (cut === false || (cut && !installedPageSeam(kit, kit?.metadata.lock)))
       throw Error("Unlinked signed foundation split");
     const attach = (key: string) => {
@@ -134,6 +135,12 @@ const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 export function issuedPageSeams(field: SiteFrontier): boolean {
   const kit = signedSources.get(field);
   return installedPageSeam(kit, kit?.metadata.lock);
+}
+/** @param field - Independently reissued signed source for this exact realm.
+ * @returns Whether registered side-wall apertures may be read at home. */
+export function issuedSideSeams(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return installedSideSeam(kit, kit?.metadata.lock);
 }
 // One shared section per grid. Resolve sparse positions in O(1) without
 // walking the route, consulting page residency, or trusting a packet flag.

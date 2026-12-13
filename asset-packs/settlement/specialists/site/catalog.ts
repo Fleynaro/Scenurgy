@@ -385,6 +385,7 @@ export {
   streetJunctionSitePack,
   urbanGradeSitePack,
   urbanSeamSitePack,
+  urbanLateralSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,

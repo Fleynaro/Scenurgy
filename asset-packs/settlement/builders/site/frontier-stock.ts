@@ -1,3 +1,4 @@
+import { rigidOpening } from "./fabrication";
 import { foundationCut } from "../../site/regions/page-seam";
 import { splitStock } from "./split-stock";
 import type { Cell } from "../../site/model";
@@ -10,6 +11,7 @@ import {
   issuedBlockStreets,
   issuedDensePages,
   issuedPageSeams,
+  issuedSideSeams,
   issuedUrbanSupport,
 } from "../../site/regions/materialization";
 import { buildSiteStock } from "./stock";
@@ -57,9 +59,18 @@ export function buildFrontierStock(
   for (const { item, frontNormal, advanceMm, front } of plots) {
     // Subtract integer stations before applying the non-integral pitch. Neither
     // the renderer nor Havok should ever see a million-station absolute transform.
-    const cut = foundationCut(item);
+    const cut = foundationCut(item, issuedSideSeams(field));
     if (cut === false || (cut && !issuedPageSeams(field))) throw Error("Unlinked joint foundation");
-    const split = cut ? splitStock(exterior, cut, cell, pitch, item) : undefined;
+    const split = cut
+      ? splitStock(
+          exterior,
+          cut,
+          cell,
+          pitch,
+          item,
+          cut.side ? rigidOpening(growth.stock.form(item.form)) : undefined,
+        )
+      : undefined;
     const origin = cut?.home ?? cell;
     const frame = new Stock(
       split?.sink ?? exterior,

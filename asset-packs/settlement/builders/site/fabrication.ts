@@ -285,6 +285,15 @@ export function projectSiteAsset(
 // build and readback pair must survive linking in this JavaScript realm.
 const rigid = new WeakMap<SiteStockRecipe["build"], SiteStockRecipe["verify"]>();
 
+const openings = new WeakMap<SiteStockRecipe["build"], SiteFrontage>();
+
+/** @param recipe - Exact already linked pure exterior.
+ * @returns The same feature selector used to pave and validate the native mouth.
+ * An installer label or complete copied list of slot names is not a doorway. */
+export function rigidOpening(recipe: SiteStockRecipe | undefined) {
+  return recipe && rigidExterior(recipe) ? openings.get(recipe.build) : undefined;
+}
+
 const fixture = new WeakMap<
   SiteStockRecipe["build"],
   {
@@ -396,7 +405,10 @@ export function siteAssetPack(
   if (instances)
     for (const [i, recipe] of recipes.entries()) {
       const offer = offers[i];
-      if (offer && !offer.support && !offer.slotNamespace) rigid.set(recipe.build, recipe.verify);
+      if (offer && !offer.support && !offer.slotNamespace) {
+        rigid.set(recipe.build, recipe.verify);
+        if (offer.frontage) openings.set(recipe.build, offer.frontage);
+      }
     }
   for (const [i, recipe] of recipes.entries()) {
     const offer = offers[i];

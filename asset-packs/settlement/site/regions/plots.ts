@@ -96,7 +96,7 @@ export function fitsDistrictFootprint(
 ): boolean {
   const hx = ((turn % 2 ? depth : width) + 1) / 2;
   const hz = ((turn % 2 ? width : depth) + 1) / 2;
-  const cut = foundationCut({ at: [x, z], turn, width, depth });
+  const cut = foundationCut({ at: [x, z], turn, width, depth }, zone.sideSeam);
   return (
     containsStation(zone, x - hx, z - hz) &&
     containsStation(zone, x + hx, z + hz) &&
@@ -389,7 +389,7 @@ export function verifyDistricts(
       )
         return false;
       const b = districtBlock(p.at);
-      const cut = foundationCut(p);
+      const cut = foundationCut(p, zone.sideSeam);
       if (
         cut === false ||
         (cut && rigidVariant(context.kit.stock, p, context.field.plan.seed) === undefined)

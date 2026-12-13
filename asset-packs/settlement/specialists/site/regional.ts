@@ -254,6 +254,27 @@ export const urbanSeamSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** The lateral option never widens an existing grant. In particular, the
+ * legacy seam still belongs to the public-entry end of the foundation. */
+export const urbanLateralSitePack: SiteProviderPack = freezeData({
+  ...urbanSeamSitePack,
+  version: "1.3.0",
+  symbols: [
+    ...urbanSeamSitePack.symbols,
+    {
+      id: "urbanpairs:lateral",
+      kind: "operation",
+      label: "Allow a side foundation cut with the entrance intact at home",
+      signature: { args: [text], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanSeamSitePack.usage,
+    "urbanpairs:lateral":
+      "Signed frontage group key. Also request urbanpairs:seam and urbanpairs:subdivide for that group. Alternatively allow one cross-page side of a real foundation. The entire registered door, its paved approach and landing must stay on the centre page. No corner, rear or combined cuts. Both pages must pay and carry solid support.",
+  },
+});
+
 /** Restrict a grant with an ordinary region shape, independent of services,
  * floor counts, relative abundance, style or assumed landmark identities. */
 export const urbanRimSitePack: SiteProviderPack = freezeData({
@@ -453,6 +474,10 @@ export function regionalDraft(
       ensure(Object.is(zone.pageSeam, true) && Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Seam", "urbanpairs:seam", zone.id));
     }
+    if (zone.sideSeam !== undefined) {
+      ensure(Object.is(zone.sideSeam, true) && Object.is(zone.pageSeam, true));
+      constraints.push(author.require(key + "Lateral", "urbanpairs:lateral", zone.id));
+    }
     if (zone.subdivide !== undefined) {
       ensure(Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Subdivide", "urbanpairs:subdivide", zone.id));
@@ -526,6 +551,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const continuity = new Set<string>();
   const grades = new Set<string>();
   const seams = new Set<string>();
+  const lateral = new Set<string>();
   const subdivisions = new Set<string>();
   const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
@@ -581,6 +607,12 @@ export function projectRegions(ir: GenerationIR, step: number) {
       const key = label(t.args[0]);
       ensure(!seams.has(key));
       seams.add(key);
+      continue;
+    }
+    if (t.op === "urbanpairs:lateral") {
+      const key = label(t.args[0]);
+      ensure(!lateral.has(key));
+      lateral.add(key);
       continue;
     }
     if (t.op === "urbanpairs:subdivide") {
@@ -645,6 +677,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   }
   const frontages = zones.map((z) => {
     ensure(!grades.has(z.id) || subdivisions.has(z.id));
+    ensure(!lateral.has(z.id) || seams.has(z.id));
     ensure(!seams.has(z.id) || subdivisions.has(z.id));
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
@@ -667,6 +700,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(outline && { outline }),
       ...(continuity.delete(z.id) && { continuity: true as const }),
       ...(grades.delete(z.id) && { sharedGrade: true as const }),
+      ...(lateral.delete(z.id) && { sideSeam: true as const }),
       ...(seams.delete(z.id) && { pageSeam: true as const }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
@@ -681,6 +715,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       outlines.size === 0 &&
       continuity.size === 0 &&
       grades.size === 0 &&
+      lateral.size === 0 &&
       seams.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&

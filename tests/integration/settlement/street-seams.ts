@@ -115,17 +115,21 @@ export async function inspectSplit(
 ) {
   const { item, front } = lot,
     pitch = field.plan.cellSize;
-  const axis = front[0] === item.at[0] ? 1 : 0,
-    side = axis ? 0 : 1;
-  const depth = axis === 1 ? 2 : 0,
-    width = depth === 0 ? 2 : 0;
+  // Infer the cutting plane independently from the actual occupied cells,
+  // not from a receipt flag or the axis of its door.
   const cells = occupiedPages(item);
   expect(cells).toHaveLength(2);
+  const axis = cells[0]?.[0] !== cells[1]?.[0] ? 0 : 1,
+    side = axis ? 0 : 1;
+  const lateral = front[axis] === item.at[axis];
+  const depth = axis === 1 ? 2 : 0,
+    width = depth === 0 ? 2 : 0;
   const home = cells.find((c) => c[axis] === Math.floor(item.at[axis] / frontierSide));
   const peer = cells.find((c) => c !== home);
   if (!home || !peer) throw Error("Missing cut");
   expect(peer[side]).toBe(home[side]);
-  expect(peer[axis]).toBe(Math.floor(front[axis] / frontierSide));
+  expect((lateral ? home : peer)[axis]).toBe(Math.floor(front[axis] / frontierSide));
+  expect(home[side]).toBe(Math.floor(front[side] / frontierSide));
   expect(Math.abs(peer[axis] - home[axis])).toBe(1);
   const owner = (c: Cell) => field.growth?.plots(c).find((s) => s.item.id === item.id);
   expect(owner(home)).toBeDefined();
@@ -148,23 +152,35 @@ export async function inspectSplit(
     expect(verifyFrontierStock(field, cell, mesh)).toBe(true);
     const value = slabs(mesh, item.id).ground;
     expect(value).toBeGreaterThan(2);
-    const opening = cell === peer,
-      cut = opening ? -wing : wing;
+    const opening = lateral ? cell === home : cell === peer,
+      cut = cell === peer ? -wing : wing;
     const edges: string[] = [];
     let approach = 0,
       cornersSeen = 0;
     const areas = new Map<string, number>();
     let fault: SiteGeometry | undefined;
+    let crossedDoor: SiteGeometry | undefined;
     for (const batch of mesh.batches)
       for (const part of batch.parts) {
         if (part.owner !== item.id) continue;
         const at = corners(batch, part),
           label = [batch.material, part.part].join(":");
         if (part.part === "frontage.walk") approach += part.faceCount;
-        if (part.part.includes(".door.leaf.") || part.part.includes(".entry."))
+        if (part.part.includes(".door.leaf.") || part.part.includes(".entry.")) {
           expect(opening).toBe(true);
+          if (lateral && !crossedDoor) {
+            // Keep every owner and slot unchanged; move one real threshold
+            // corner to the far side. A coherent-looking header cannot cure it.
+            const positions = batch.positions.slice();
+            positions[3 * Number(batch.indices[3 * part.firstFace]) + depth] = cut + 0.01 * step;
+            crossedDoor = {
+              ...mesh,
+              batches: mesh.batches.map((b) => (b === batch ? { ...b, positions } : b)),
+            };
+          }
+        }
         const onCut = (p: Point) => p[depth] === cut;
-        if (at.some((p) => (p[depth] - cut) * step * (opening ? -1 : 1) > 0))
+        if (at.some((p) => (p[depth] - cut) * step * (cell === peer ? -1 : 1) > 0))
           throw Error("Wrong half-space");
         const signature = (i: number, p: Point) => {
           const k = Number(batch.indices[part.firstFace * 3 + i]);
@@ -211,6 +227,14 @@ export async function inspectSplit(
           }
         }
       }
+    if (lateral && opening) {
+      if (!crossedDoor) throw Error("Missing measured threshold");
+      expect(verifyFrontierStock(field, cell, crossedDoor)).toBe(false);
+      if (detail === "near")
+        expect(() =>
+          frontierReply({ cell, geometry: crossedDoor }, field, cell, densePageBytes),
+        ).toThrow();
+    }
     expect(approach).toBe(opening ? 4 : 0);
     expect(edges.length).toBeGreaterThan(6);
     if (detail === "near") {
