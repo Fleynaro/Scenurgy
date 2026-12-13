@@ -3,7 +3,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { assert, expect, it } from "vitest";
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import type { Cell, SiteSample, SiteSketch } from "@scenurgy/settlement-pack";
 import {
   discoverySide,
@@ -17,9 +17,19 @@ import {
   buildFrontierBlock,
   frontierSide,
   planSiteFrontier,
+  siteFrontierVersion,
 } from "@scenurgy/settlement-pack/frontier";
 import { restoreSite, siteDraft, siteFrame } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
+import { Telemetry } from "@scenurgy/telemetry";
+import { crossingIntent } from "../../../apps/client/compute/site/crossing-intent";
+import { crossingReply } from "../../../apps/client/compute/site/crossing-readback";
+import { packetHash, type CrossingWork } from "../../../apps/client/compute/site/packet";
+import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+import {
+  prepareCrossingPreview,
+  reviewCrossingPreview,
+} from "../../../apps/client/composition/site-preview";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { bundledSite } from "../../../apps/client/composition/site-installation";
 import { proposeSiteDiscovery } from "../../../apps/client/composition/site-discovery";
@@ -213,6 +223,116 @@ it.each([
         road: false,
         bridge: false,
       });
+
+    if (!transpose) {
+      const draft = { entrance, axis: 0 as const, cut: discoverySide };
+      const intent = crossingIntent(policy, cold.head(), draft);
+      const [carrier] = cold.read().occupancy(siteFrame, 2).assets;
+      assert(intent && carrier);
+      const reviewHash = await canonicalHash(intent.document);
+      const transport = new Telemetry("test.crossing-worker", false);
+      const trace = transport.inject(transport.start("test.crossing"));
+      const send = async (body: CrossingWork) => {
+        const bytes = new TextEncoder().encode(canonicalJson({ ...body, catalog: root.catalog }));
+        return executeSiteWork(
+          {
+            kind: "site.work",
+            version: 1,
+            trace,
+            packet: bytes.buffer,
+            hash: await packetHash(bytes.buffer),
+          },
+          transport,
+          signal,
+          kit,
+        );
+      };
+      const reviewed: CrossingWork = {
+        op: "frontier.crossing",
+        version: siteFrontierVersion,
+        recipe: carrier.recipe,
+        review: intent.document,
+        reviewHash,
+      };
+      const packet = await send(reviewed);
+      expect(packet.transfer.length).toBeGreaterThan(0);
+      const decoded = crossingReply(
+        packet.output.value,
+        carrier.recipe.digest,
+        reviewHash,
+        intent,
+        source,
+        signal,
+      );
+      assert(decoded.kind === "Candidate");
+      expect(decoded.digest).toBe(answer.digest);
+      expect(decoded.bytes).toBe(answer.bytes);
+      const wider = { ...reviewed.review, policy: { ...reviewed.review.policy, maxPages: 4 } };
+      await expect(
+        send({ ...reviewed, review: wider, reviewHash: await canonicalHash(wider) }),
+      ).rejects.toThrow("Foreign crossing scope");
+      await expect(
+        send({ ...reviewed, recipe: { ...reviewed.recipe, digest: "0".repeat(64) } }),
+      ).rejects.toThrow("bound terrain owner");
+      const other = crossingIntent(
+        {
+          world: root.world,
+          frame: siteFrame,
+          catalog: root.catalog,
+          seed: parseWorldSeed(seed + 1),
+        },
+        cold.head(),
+        draft,
+      );
+      assert(other);
+      await expect(
+        send({
+          ...reviewed,
+          review: other.document,
+          reviewHash: await canonicalHash(other.document),
+        }),
+      ).rejects.toThrow("bound terrain owner");
+      expect(() =>
+        crossingReply(
+          {
+            reviewHash,
+            source: carrier.recipe.digest,
+            trial: { ...decoded, stations: [...decoded.stations].reverse() },
+          },
+          carrier.recipe.digest,
+          reviewHash,
+          intent,
+          source,
+          signal,
+        ),
+      ).toThrow("Invalid detached crossing contract");
+      expect(() =>
+        crossingReply(
+          {
+            reviewHash,
+            source: carrier.recipe.digest,
+            trial: { kind: "Refused", reason: "Grade" },
+          },
+          carrier.recipe.digest,
+          reviewHash,
+          intent,
+          source,
+          signal,
+        ),
+      ).toThrow("Unchecked crossing refusal");
+      const live = await reviewCrossingPreview(cold, draft, signal);
+      assert(live);
+      await expect(
+        prepareCrossingPreview(cold, { ...live }, signal, () => {
+          throw Error("Foreign copy was dispatched");
+        }),
+      ).resolves.toEqual({ kind: "Refused", reason: "Stale" });
+      await expect(
+        prepareCrossingPreview(world, live, signal, () => {
+          throw Error("Foreign World was dispatched");
+        }),
+      ).resolves.toEqual({ kind: "Refused", reason: "Stale" });
+    }
 
     const reopened = await proposeSiteDiscovery(cold, policy, [edge[1], edge[0]], input, signal);
     assert(reopened.kind === "Candidate", JSON.stringify(reopened));

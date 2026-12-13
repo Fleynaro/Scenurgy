@@ -579,7 +579,29 @@ const sitePresentation: {
         void import("../site-discovery-preview")
           .then(({ bindSiteDiscoveryPreview }) => {
             if (!controls.signal.aborted)
-              bindSiteDiscoveryPreview(journal, actions, canvas, controls.signal);
+              bindSiteDiscoveryPreview(
+                journal,
+                actions,
+                canvas,
+                controls.signal,
+                async (intent, hash, recipe, stop, current) => {
+                  const loan = compute.acquireBrowserCompute(stop);
+                  try {
+                    return await worker.previewRegionalCrossing(
+                      { prepareAfterAdmission: loan.port },
+                      { request, plan, kit, recipe },
+                      intent,
+                      hash,
+                      telemetry,
+                      trace,
+                      stop,
+                      current,
+                    );
+                  } finally {
+                    loan.release();
+                  }
+                },
+              );
           })
           .catch(() => {});
       }

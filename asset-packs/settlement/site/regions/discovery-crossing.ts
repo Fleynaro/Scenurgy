@@ -63,21 +63,12 @@ const stationKey = ([x, z]: Cell) => [x, z].join(":");
 
 class TrialBudget extends Error {}
 
-/** Plan one pedestrian connection from an exact entrance, selecting the
- * nearest dry exit in the opposite region beyond the same real transverse channel. Neither the existing
- * terrain nor any protected station is replaced in the source.
- * @param scope - Already detached, pinned host scope. @param source -
- * Independently restored Standard boundary. @param sourceDigest - The live
- * terrain owner's checked recipe. @param input - Fixed entrance and any tighter
- * grade. @param signal - Request cancellation. @returns A private two-region
- * trial. Failure does not prove there is no crossing elsewhere in the world. */
-export async function trialRegionalCrossing(
+function scoutRegionalCrossing(
   scope: DiscoveryScope,
   source: SiteFrontier,
-  sourceDigest: string,
   input: RegionalCrossingDemand,
   signal: AbortSignal,
-): Promise<RegionalCrossingTrial> {
+) {
   const { bounds, edge, blocked } = scope;
   const { axis, cut } = edge;
   const {
@@ -104,7 +95,6 @@ export async function trialRegionalCrossing(
   if (Math.max(...entrance.map(distance)) < 8) return no("Scope");
 
   const dir = entrance[axis] < cut ? 1 : -1;
-  const orth = axis === 0 ? 1 : 0;
   const at = (i: number): Cell => (axis === 0 ? [x + dir * i, z] : [x, z + dir * i]);
   const riverPorts = new Map(
     source.ports
@@ -180,15 +170,6 @@ export async function trialRegionalCrossing(
         // authored street and silently alter both ends of that old junction.
         if (neighbour.road || neighbour.bridge) return no("Closed");
       }
-    // In both orders exactly the same two incident regions observe this
-    // address. A second road at a different ordinate cannot alias it.
-    const edgeKey = await deriveSeedDigest(scope.origin.seed, {
-      feature: JSON.stringify([scope.origin.world, scope.origin.frame, scope.origin.catalog]),
-      providerVersion: scope.partition,
-      purpose: scope.capability,
-      candidate: JSON.stringify([axis, edge.lower, entrance[orth]]),
-    });
-    signal.throwIfAborted();
     const cells = new Map<string, Cell>();
     for (const {
       at: [column, row],
@@ -199,6 +180,84 @@ export async function trialRegionalCrossing(
     const ordered = [...cells.values()].sort(([a, b], [c, d]) => a - c || b - d);
     if (ordered.length > scope.maxPages || scope.maxBytes < ordered.length * 8192)
       return no("BudgetExceeded");
+    return {
+      kind: "Scouted" as const,
+      channel,
+      stations,
+      cells: ordered,
+      route,
+      read,
+      samples: () => sampleCount,
+    };
+  } catch (error) {
+    if (error instanceof TrialBudget) return no("BudgetExceeded");
+    throw error;
+  }
+}
+
+/** @param scope - Pinned two-region interest. @param source - Retained terrain.
+ * @param input - Exact entry and narrower grade. @param signal - Live reader.
+ * @returns Only the thin route and its ordered page addresses, never a new mesh or stock. */
+export function readRegionalCrossing(
+  scope: DiscoveryScope,
+  source: SiteFrontier,
+  input: RegionalCrossingDemand,
+  signal: AbortSignal,
+) {
+  const result = scoutRegionalCrossing(scope, source, input, signal);
+  if (result.kind === "Refused") return result;
+  const { kind, channel, stations, cells } = result;
+  return freezeData({ kind, channel, stations, cells, samples: result.samples() });
+}
+
+/** @param scope - Canonical incident regions. @param sourceDigest - Original terrain recipe.
+ * @param input - Authorized entrance. @param witness - Exact measured route.
+ * @returns Stable edge and source-bound route digests, not stock or World authority. */
+export async function regionalCrossingIdentity(
+  scope: DiscoveryScope,
+  sourceDigest: string,
+  input: RegionalCrossingDemand,
+  witness: { readonly channel: string; readonly stations: readonly TrialStation[] },
+) {
+  const { axis, lower } = scope.edge;
+  // In either delivery order the same incident regions observe this address.
+  const edgeKey = await deriveSeedDigest(scope.origin.seed, {
+    feature: JSON.stringify([scope.origin.world, scope.origin.frame, scope.origin.catalog]),
+    providerVersion: scope.partition,
+    purpose: scope.capability,
+    candidate: JSON.stringify([axis, lower, input.entrance[axis === 0 ? 1 : 0]]),
+  });
+  const digest = await canonicalHash({
+    scope,
+    edgeKey,
+    sourceDigest,
+    entrance: input.entrance,
+    gradePermille: input.gradePermille ?? null,
+    channel: witness.channel,
+    stations: witness.stations,
+  });
+  return { edgeKey, digest };
+}
+
+/** Plan and build one detached crossing against independently retained terrain.
+ * @param scope - Already detached two-region scope. @param source - Retained signed field.
+ * @param sourceDigest - Original committed terrain recipe. @param input - Exact entry and grade.
+ * @param signal - Request lifetime. @returns A finite, non-publishable stock trial. */
+export async function trialRegionalCrossing(
+  scope: DiscoveryScope,
+  source: SiteFrontier,
+  sourceDigest: string,
+  input: RegionalCrossingDemand,
+  signal: AbortSignal,
+): Promise<RegionalCrossingTrial> {
+  const trial = scoutRegionalCrossing(scope, source, input, signal);
+  if (trial.kind === "Refused") return trial;
+  const { channel, stations, cells, route, read, samples } = trial;
+  try {
+    // Await a host-independent digest before geometry to leave a cancellation
+    // checkpoint after the cheap station pass.
+    const identity = await regionalCrossingIdentity(scope, sourceDigest, input, trial);
+    signal.throwIfAborted();
     // Only local geometry scratch receives this overlay. It is NEVER passed
     // to a signed Worker reader, viewport contact owner, or World writer.
     // The original port, request, signed field and lock remain untouched.
@@ -206,12 +265,7 @@ export async function trialRegionalCrossing(
       ...source,
       sample: (col, row) => route.get(stationKey([col, row])) ?? read(col, row),
     };
-    const blocks = fitFrontierBlocks(
-      scratch,
-      ordered,
-      scope.maxBytes - ordered.length * 4096,
-      signal,
-    );
+    const blocks = fitFrontierBlocks(scratch, cells, scope.maxBytes - cells.length * 4096, signal);
     if (!blocks) return no("BudgetExceeded");
     let bytes = 0;
     const receipts = blocks.map(({ cell, geometry }) => {
@@ -231,25 +285,14 @@ export async function trialRegionalCrossing(
       return Object.freeze({ cell, geometry });
     });
     if (bytes > scope.maxBytes) return no("BudgetExceeded");
-    const frozen = freezeData(stations);
-    const digest = await canonicalHash({
-      scope,
-      edgeKey,
-      sourceDigest,
-      entrance,
-      gradePermille: gradePermille ?? null,
-      channel,
-      stations: frozen,
-    });
     signal.throwIfAborted();
     return Object.freeze({
       kind: "Candidate",
-      edgeKey,
-      digest,
-      stations: frozen,
+      ...identity,
+      stations: freezeData(stations),
       channel,
       receipts: Object.freeze(receipts),
-      samples: sampleCount,
+      samples: samples(),
       bytes,
     });
   } catch (error) {

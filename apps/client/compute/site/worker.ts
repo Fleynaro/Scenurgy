@@ -10,8 +10,12 @@ import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { record, type SiteJob } from "./wire";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
+import { hashAssetRecipe } from "@scenurgy/asset-sdk";
 import { buildSiteRowPage, verifySite, type Cell } from "@scenurgy/settlement-pack";
+import { trialRegionalCrossing } from "@scenurgy/settlement-pack/regional-discovery";
+import { siteSeed } from "@scenurgy/settlement-pack/specialists";
 import type { Telemetry } from "@scenurgy/telemetry";
+import { crossingBufferLimit } from "./crossing-intent";
 import {
   geometryBytes,
   packetHash,
@@ -109,7 +113,43 @@ export async function executeSiteWork(
       throw Error("Unlinked site packet stock");
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
-    if (input.op === "plan") {
+    if (input.op === "frontier.crossing") {
+      // Portable inspection is intentionally incapable of installing,
+      // replacing or depending on realm zero's ordinary signed source.
+      const { recipe, review, reviewHash, request, plan, intent } = input;
+      const { digest, ...owner } = recipe;
+      const [stock, approval, seed] = await Promise.all([
+        hashAssetRecipe(owner),
+        canonicalHash(review),
+        siteSeed(intent.scope.origin.seed, kit.pin.version),
+      ]);
+      signal.throwIfAborted();
+      if (stock !== digest || approval !== reviewHash || seed !== request.seed)
+        throw Error("Crossing review differs from the bound terrain owner");
+      const field = planSiteFrontier(request, plan, kit.stock, kit);
+      if (field.kind !== "Planned") throw Error("Invalid crossing source");
+      let trial = await trialRegionalCrossing(intent.scope, field, digest, review.request, signal);
+      // Tessellation is a bounded synchronous slice. Give an already queued
+      // cancel its turn before ownership of any result can transfer.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+      if (trial.kind === "Candidate") {
+        for (const { geometry } of trial.receipts)
+          for (const b of geometry.batches)
+            for (const v of [b.positions, b.normals, b.colors, b.indices]) {
+              if (!(v.buffer instanceof ArrayBuffer)) throw Error("Shared preview storage");
+              transfer.push(v.buffer);
+            }
+        if (transfer.length > crossingBufferLimit) {
+          transfer.length = 0;
+          trial = { kind: "Refused", reason: "BudgetExceeded" };
+        } else {
+          span.setAttribute("scenurgy.site.preview_samples", trial.samples);
+          span.setAttribute("scenurgy.site.preview_mesh_bytes", trial.bytes);
+        }
+      }
+      value = { reviewHash, source: digest, trial };
+    } else if (input.op === "plan") {
       const assignment = await executeSiteOperation(kit, input.request, signal, input.observation);
       if (assignment.kind === "Witness" && assignment.plan.feeders)
         span.setAttribute("scenurgy.site.dry_approaches", assignment.plan.feeders.length);

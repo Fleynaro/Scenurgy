@@ -1,5 +1,9 @@
 import type { WorldJournal } from "@scenurgy/world";
-import type { CrossingPreviewInput, CrossingPreviewReview } from "../composition/site-preview";
+import type {
+  ComputeCrossingPreview,
+  CrossingPreviewInput,
+  CrossingPreviewReview,
+} from "../composition/site-preview";
 import { suspendPresentation } from "../rendering/presentation";
 import { button, choices, element, labeled, numberInput } from "./site-editor/controls";
 import "./site-discovery-preview.css";
@@ -16,12 +20,14 @@ const failure: Readonly<Record<string, string>> = {
 
 /** @param journal - Live ordinary viewport. @param host - Existing world
  * action area. @param ordinaryCanvas - Presentation is held, never replaced.
- * @param signal - Closing or replacing the world retires all review resources. */
+ * @param signal - Closing or replacing the world retires all review resources.
+ * @param compute - The same bounded compute ledger as ordinary Site pages. */
 export function bindSiteDiscoveryPreview(
   journal: WorldJournal,
   host: HTMLElement,
   ordinaryCanvas: HTMLCanvasElement,
   signal: AbortSignal,
+  compute: ComputeCrossingPreview,
 ) {
   const { head, view } = journal.snapshot();
   const live = () => !signal.aborted && journal.head() === head && journal.read() === view;
@@ -158,7 +164,7 @@ export function bindSiteDiscoveryPreview(
         "../composition/site-preview"
       );
       const proof = () => current() && crossingPreviewCurrent(journal, reviewed);
-      const candidate = await prepareCrossingPreview(journal, reviewed, signalForPreview);
+      const candidate = await prepareCrossingPreview(journal, reviewed, signalForPreview, compute);
       if (!current()) return;
       if (candidate.kind === "Refused") {
         progress.textContent =

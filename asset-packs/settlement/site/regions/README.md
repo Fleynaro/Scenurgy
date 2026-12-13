@@ -82,8 +82,10 @@ The [application requirement](../../../../apps/client/composition/site-preview.t
 pins the selected entrance and incident region pair to the active World;
 the [private renderer](../../../../apps/client/rendering/site/discovery-preview.ts)
 walks both directions on those same projected meshes before showing them.
-This modal never adds a worker, swaps a resident bank or enters a writer.
-Ordinary `G` retains its existing source and work limits.
+Planning and mesh generation both run through the [same bounded Site
+compute transport](../../../../apps/client/compute/site/README.md#regional-crossing-preview).
+This modal owns no separate worker pool, never swaps a resident bank and
+does not enter a writer. Ordinary `G` retains its existing source and work limits.
 
 The following **proposed** admission and publication contract is still needed
 for an installed feature. The detached trial does not expand signed read

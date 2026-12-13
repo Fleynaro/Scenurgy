@@ -260,3 +260,28 @@ The [paired rays](../../../../tests/integration/assets/site-optics.ts)
 exercise both host surface inspection and Babylon NullEngine resident
 selection, compare full rigid inputs byte for byte and control for the
 unrelated building and terrain. They do not compare rendered pixels.
+
+## Regional crossing preview
+
+The ordinary Standard player's separate review sends `frontier.crossing`
+through the same `site.work` receiver. It brings one original unoccupied
+terrain recipe and the exact two-region intent, never a World journal, mesh,
+new map window, writer grant or a camera position. The Worker independently
+reconstructs the reviewed policy, checks the review digest, SDK recipe hash,
+catalog/provider pin and derived terrain seed, then compiles the signed
+source and makes the detached route and geometry. It does not read or
+replace the ordinary signed reader's retained memo.
+
+The original 1 MiB canonical input cap and up to 3 MiB across at most 64
+geometry transfer buffers give this
+operation a 6 MiB reservation on the common 8 MiB ledger (two input copies,
+one source allowance and one result). A portable normal waiter and ordinary
+`G` can both wait in that same FIFO. A low-resource one-Worker tier executes
+one at a time, without retrying a rejected job or resetting the signed
+source. No extra runtime is provisioned for preview. The main realm checks
+exact live approval, route stations, wet surfaces, page order, ownership,
+transferred backings and byte totals before native collision and rendering.
+Cancel retires the receipt even when the original Worker still owns the
+slot. The [browser check](../../../../tests/browser/site-regional-discovery-preview.spec.ts)
+interleaves a preview with the real `G` window, aborts a posted proposal,
+and restores the same candidate from an unchanged saved World.

@@ -3,6 +3,7 @@ import {
   installedBlockStreets,
   installedConnector,
   installedTributary,
+  planSiteFrontier,
   siteFrontierVersion,
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
@@ -26,6 +27,13 @@ import type {
 } from "@scenurgy/settlement-pack";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../compute-pool";
+import type { AssetRecipeRecord } from "@scenurgy/asset-sdk";
+import {
+  regionalCrossingIdentity,
+  type RegionalCrossingTrial,
+} from "@scenurgy/settlement-pack/regional-discovery";
+import { crossingOutputBytes, type CrossingIntent } from "./crossing-intent";
+import { crossingReply } from "./crossing-readback";
 import {
   frontierReply,
   frontierGroupReply,
@@ -113,7 +121,12 @@ async function dispatch<T>(
         ? { ...defaultInputLimits, maxBytes: 1024 }
         : defaultInputLimits;
     const fixedBytes =
-      defaultInputLimits.maxBytes + (input.op === "plan" ? 1024 * 1024 : siteOutputBytes);
+      defaultInputLimits.maxBytes +
+      (input.op === "plan"
+        ? 1024 * 1024
+        : input.op === "frontier.crossing"
+          ? crossingOutputBytes
+          : siteOutputBytes);
     /** @param lifetime - The caller or its combined shared-pool preparation scope.
      * @returns One bounded packet plus its exact correlated receiver. */
     const prepare = async (lifetime: AbortSignal) => {
@@ -155,7 +168,12 @@ async function dispatch<T>(
         },
       };
     };
-    const admission = { key: "site." + input.op, priority: 0, signal };
+    const admission = {
+      key: "site." + input.op,
+      priority: input.op === "frontier.crossing" ? -1 : 0,
+      signal,
+      ...(input.op === "frontier.crossing" && { portable: true as const }),
+    };
     let result: T;
     if (shared) {
       // Declare the bound, not an already allocated packet. The credit spans
@@ -180,6 +198,68 @@ async function dispatch<T>(
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
+}
+
+/** @param pool - Existing shared compute admission. @param input - Exact restored
+ * terrain pair and original immutable recipe, never an entire journal or mesh.
+ * @param intent - Scoped approved application requirement. @param reviewHash - Its digest.
+ * @param telemetry - Existing viewport trace. @param trace - Parent propagation.
+ * @param signal - Attempt lifetime. @param current - Exact view/read/approval fence.
+ * @returns Detached stock admitted on both sides; renderer still decides physical pass. */
+export async function previewRegionalCrossing(
+  pool: SiteCompute,
+  input: {
+    readonly request: SiteRequest;
+    readonly plan: SitePlan;
+    readonly kit: SiteInstallation;
+    readonly recipe: AssetRecipeRecord;
+  },
+  intent: CrossingIntent,
+  reviewHash: string,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  current: () => boolean,
+): Promise<RegionalCrossingTrial> {
+  const { recipe, kit, request, plan } = input;
+  const check = () => {
+    signal.throwIfAborted();
+    if (!current()) throw new DOMException("Retired crossing review", "AbortError");
+  };
+  const trial = await dispatch(
+    pool,
+    {
+      op: "frontier.crossing",
+      version: siteFrontierVersion,
+      recipe,
+      review: intent.document,
+      reviewHash,
+    },
+    telemetry,
+    trace,
+    signal,
+    (value) => {
+      const field = planSiteFrontier(request, plan, kit.stock, kit);
+      if (field.kind !== "Planned") throw Error("Invalid retained crossing source");
+      return crossingReply(value, recipe.digest, reviewHash, intent, field, signal);
+    },
+    kit.metadata.lock,
+    undefined,
+    undefined,
+    check,
+  );
+  if (trial.kind === "Candidate") {
+    const { digest, edgeKey } = await regionalCrossingIdentity(
+      intent.scope,
+      recipe.digest,
+      intent.document.request,
+      trial,
+    );
+    if (trial.digest !== digest || trial.edgeKey !== edgeKey)
+      throw Error("Foreign crossing witness");
+  }
+  check();
+  return trial;
 }
 /** @param pool - Shared bounded worker. @param request - Admitted spatial input. @param telemetry - Diagnostics.
  * @param catalog - Exact edition of this World.

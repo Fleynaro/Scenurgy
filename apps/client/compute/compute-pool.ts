@@ -71,7 +71,7 @@ type DeferredInput<Result> = Omit<
   "key" | "priority" | "reserveBytes" | "signal" | "portable"
 >;
 
-type AdmissionClass = "normal" | "small" | "portable-small";
+type AdmissionClass = "normal" | "portable" | "small" | "portable-small";
 
 /** One metadata-only admission hold. Once started its charge is part of the ordinary ledger. */
 interface DeferredAdmission {
@@ -170,7 +170,7 @@ export class ComputePool {
   private readonly slots: readonly [ComputeSlot, ComputeSlot?];
   /** Bytes charged to preparing, queued and running work. */
   private reserved = 0;
-  /** Metadata only: ordinary, small and portable-small waiters in arrival order,
+  /** Metadata only: ordinary and portable waiters, including small lanes, in arrival order,
    * plus the single retiring factory if any. Only the reserved head prepares. */
   private readonly deferred: DeferredAdmission[] = [];
   /** One converted head in the existing priority queue. Protect its eventual dispatch
@@ -308,7 +308,9 @@ export class ComputePool {
     // Serial compatibility keeps the original small lane. A parallel surface can
     // reserve two neighbouring metadata jobs alongside a single small stock job.
     const group: AdmissionClass = !small
-      ? "normal"
+      ? portable
+        ? "portable"
+        : "normal"
       : portable && this.parallelism === 2
         ? "portable-small"
         : "small";

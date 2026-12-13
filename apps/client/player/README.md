@@ -114,9 +114,12 @@ do not fill in or approve any of these values.
 
 **Review regional request** shows a pinned application requirement and its
 hash without making a candidate. Editing a field discards that review.
-**Open reviewed preview** plans against the real retained river and
-independently walks the exact projected road and deck in both directions
-with Havok before showing those same batches in the normal Site renderer.
+**Open reviewed preview** borrows the same bounded Worker queue as ordinary
+terrain streaming. The Worker checks the exact retained terrain recipe and
+proposes a crossing against its real river. The application independently
+checks the selected route and packet, then walks the exact projected road
+and deck in both directions with Havok before showing those same batches
+in the normal Site renderer.
 The capsule is a verification tool, not a new player position or actor.
 Close the modal or leave the World to cancel and discard everything from
 this preview. The original viewport stays mounted, and neither the World

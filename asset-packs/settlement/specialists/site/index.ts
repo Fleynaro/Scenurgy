@@ -19,6 +19,7 @@ export {
   siteFrame,
 } from "./catalog";
 export { siteGeneration, restoreSite } from "./generation";
+export { siteSeed } from "./typed-source";
 export type { SiteDecision } from "./decisions";
 export type { SiteInstallation, SiteProviderPack, SiteProviderLink } from "./installation";
 export type { SiteOperation, SiteRecord } from "./generation";

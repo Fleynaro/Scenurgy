@@ -658,6 +658,50 @@ it("does not prepare a retired small waiter or retain a forbidden small input tr
   }
 });
 
+it.each([false, true])(
+  "a full-size portable waiter shares one serial queue, portable first: %s",
+  async (portableFirst) => {
+    const worker = new FakeWorker();
+    const pool = new ComputePool(() => worker, { jobs: 4, bytes: 32, watchdogMs: 1000 });
+    const life = new AbortController();
+    const first = portableFirst ? "preview" : "frontier";
+    const second = portableFirst ? "frontier" : "preview";
+    const prepare = vi.fn((key: string) => job(key));
+    const demand = (key: string) => ({
+      key,
+      priority: 0,
+      reserveBytes: 32,
+      signal: life.signal,
+      ...(key === "preview" && { portable: true as const }),
+      prepare: () => prepare(key),
+    });
+    try {
+      const held = pool.submit({ ...job("held"), reserveBytes: 32 });
+      const earlier = pool.submitDeferred(demand(first));
+      const later = pool.submitDeferred(demand(second));
+      void earlier.catch(() => {});
+      void later.catch(() => {});
+      await expect(pool.submitDeferred(demand("preview"))).rejects.toThrow("occupied");
+      await expect(pool.submitDeferred(demand("frontier"))).rejects.toThrow("occupied");
+      expect(prepare).not.toHaveBeenCalled();
+      expect(worker.sent).toHaveLength(1);
+      complete(worker, 0, "held");
+      await held;
+      await expect.poll(() => worker.sent.length).toBe(2);
+      expect(worker.sent[1]).toMatchObject({ input: first });
+      complete(worker, 1, first);
+      await expect(earlier).resolves.toBe(first);
+      await expect.poll(() => worker.sent.length).toBe(3);
+      expect(worker.sent[2]).toMatchObject({ input: second });
+      complete(worker, 2, second);
+      await expect(later).resolves.toBe(second);
+    } finally {
+      life.abort();
+      pool.dispose();
+    }
+  },
+);
+
 it("runs independent cells concurrently without moving retained jobs or multiplying credit", async () => {
   const primary = new FakeWorker(),
     spare = new FakeWorker(),

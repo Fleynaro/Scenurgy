@@ -37,16 +37,18 @@ slot; a late reply cannot deliver to the other's decoder. A one-worker host uses
 the same address, recipe, schema and budgets.
 
 `submitDeferred` is the opt-in backpressure path. The pool accepts one ordinary
-metadata waiter and one optional `small` metadata waiter, in their arrival
-order, without any allocated wire input. With two workers, up to two additional
-portable-small waiters can supply independent cells. They join the same FIFO and
-do not consume the stock producer's small position. Both small classes have a
+metadata waiter, one full-size portable waiter and one optional `small` metadata
+waiter, in their arrival order, without any allocated wire input. With two
+workers, up to two additional portable-small waiters can supply independent
+cells. They join the same FIFO and do not consume the stock producer's small
+position. The portable waiter does not reserve a second worker; it also shares
+the exact serial queue on a one-Worker host. Both small classes have a
 512 KiB maximum and cannot transfer prepared input buffers.
 While waiting, earlier admitted jobs continue to dispatch; a late direct job
 cannot take needed credit. Only the head reserves bytes and prepares. Conversion
 to the existing worker queue keeps its credit and protects dispatch from later
-admission without jumping already queued priorities. A second live waiter of either
-class is refused explicitly.
+admission without jumping already queued priorities. A live waiter above its
+class limit is refused explicitly.
 Cancellation drops a waiter or revokes the active result. A retiring preparation
 retains its charge and physical head position until it settles, but does not
 occupy its class's one live waiting position. Only bounded cooperative factories

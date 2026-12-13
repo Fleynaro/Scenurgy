@@ -1,6 +1,8 @@
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
+import { decodeAssetRecipeRecord, type AssetRecipeRecord } from "@scenurgy/asset-sdk";
+import { siteBuilder, siteType } from "@scenurgy/settlement-pack";
 import {
   densePageBytes,
   frontierHeaderBytes,
@@ -39,6 +41,7 @@ import type {
   SiteResult,
 } from "@scenurgy/settlement-pack";
 import { record } from "./wire";
+import { readCrossingIntent, type CrossingIntent } from "./crossing-intent";
 export {
   densePageBytes,
   frontierHeaderBytes,
@@ -48,6 +51,20 @@ export {
 } from "@scenurgy/settlement-pack/frontier";
 /** The input and retained reply fit a single shared-pool admission (8 MiB). */
 export const siteOutputBytes = 5 * 1024 * 1024;
+/** One standalone, portable read of a pinned terrain owner. Neither the
+ * journal nor an existing Worker memo is part of this message. */
+export interface CrossingWork {
+  readonly op: "frontier.crossing";
+  readonly version: typeof siteFrontierVersion;
+  readonly recipe: AssetRecipeRecord;
+  readonly review: CrossingIntent["document"];
+  readonly reviewHash: string;
+}
+type DecodedCrossing = CrossingWork & {
+  readonly intent: CrossingIntent;
+  readonly request: SiteRequest;
+  readonly plan: SitePlan;
+};
 /** @param catalog - Worker-resolved immutable installation. @param request - All
  * admitted roles, edits and obligations. @param plan - Their complete checked witness.
  * @returns A content address, not a certificate. Only the exact verified value
@@ -56,6 +73,7 @@ export function frontierSource(catalog: string, request: SiteRequest, plan: Site
   return canonicalHash([siteFrontierVersion, catalog, request, plan]);
 }
 export type SitePayload =
+  | CrossingWork
   | {
       readonly op: "frontier.group";
       readonly source: string;
@@ -277,7 +295,10 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
 /** @param v - Input after byte-budget check and canonical JSON decoding.
  * @param installation - Worker-local stock selected before decoding, not part of the input.
  * @returns Typed worker operation. */
-export function payload(v: unknown, installation?: SiteInstallation): SitePayload {
+export function payload(
+  v: unknown,
+  installation?: SiteInstallation,
+): Exclude<SitePayload, CrossingWork> | DecodedCrossing {
   if (!record(v)) throw Error("Invalid site request packet");
   const linked = installedConnector(installation, v.catalog);
   if (
@@ -288,6 +309,54 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
   )
     throw Error("Unlinked connector packet");
   if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
+  if (v.op === "frontier.crossing") {
+    if (
+      !installation ||
+      !Object.hasOwn(v, "catalog") ||
+      v.catalog !== installation.metadata.lock ||
+      v.version !== siteFrontierVersion ||
+      Object.keys(v).length !== 6 ||
+      typeof v.reviewHash !== "string" ||
+      !/^[0-9a-f]{64}$/u.test(v.reviewHash)
+    )
+      throw Error("Invalid regional crossing packet");
+    const intent = readCrossingIntent(v.review, installation.metadata.lock);
+    const recipe = decodeAssetRecipeRecord(v.recipe);
+    const { construction } = recipe;
+    const provider = installation.stock.landscape?.provider ?? siteBuilder("surface");
+    const pin = installation.metadata.packPin(provider.split(":")[0] ?? "");
+    if (
+      recipe.catalog !== installation.metadata.lock ||
+      recipe.recipeVersion !== 1 ||
+      recipe.provider !== provider ||
+      recipe.packageDigest !== pin?.digest ||
+      recipe.outputType !== siteType("surface") ||
+      !record(construction) ||
+      construction.siteSource !== undefined ||
+      !request(construction.request) ||
+      construction.request.items.length !== 0 ||
+      construction.request.frontages !== undefined ||
+      construction.request.crossings !== undefined ||
+      !plan(construction.plan) ||
+      construction.plan.rivers.length === 0 ||
+      construction.plan.placed.length !== 0 ||
+      construction.plan.districts !== undefined ||
+      construction.plan.avenue !== undefined ||
+      construction.plan.tributary !== undefined ||
+      construction.plan.feeders !== undefined
+    )
+      throw Error("Regional preview requires the original unoccupied Standard terrain carrier");
+    return {
+      op: v.op,
+      version: v.version,
+      recipe,
+      review: intent.document,
+      reviewHash: v.reviewHash,
+      intent,
+      request: construction.request,
+      plan: construction.plan,
+    };
+  }
   if (v.op === "frontier.read" || v.op === "frontier.group") {
     // A read cannot attach a replacement plan, changed role, altered terrain or
     // partial dependency list. A new source must use the full admission route.
