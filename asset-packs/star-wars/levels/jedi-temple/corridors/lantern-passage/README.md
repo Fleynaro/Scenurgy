@@ -21,9 +21,9 @@ Reverse and detail views of the default at LOD0, then the default camera at LOD1
 
 | LOD | Triangles | Render bytes | Draws | Parts | Slots | Contact faces |
 | --- | --------- | ------------ | ----- | ----- | ----- | ------------- |
-| 0   | 3480      | 622384       | 9     | 235   | 208   | 472           |
-| 1   | 1836      | 248968       | 9     | 180   | 153   | 472           |
-| 2   | 994       | 84924        | 9     | 142   | 115   | 472           |
+| 0   | 3480      | 517264       | 9     | 235   | 208   | 472           |
+| 1   | 1836      | 194856       | 9     | 180   | 153   | 472           |
+| 2   | 994       | 55356        | 9     | 142   | 115   | 472           |
 
 [Capture setup and local tests](../README.md#reproduce). XYZ positions in local metres.
 
@@ -69,7 +69,7 @@ Sparse edits override the values below. Fractions use 0–1, colour integers use
 | `lampSize`     | Bowl radius (m)                      | 0.08–0.23 (0.01) | `0.19`    |
 | `tube`         | Luminous cylinder (m)                | 0.12–0.85 (0.01) | `0.62`    |
 | `gain`         | Emitter gain                         | 0–3 (0.05)       | `1.35`    |
-| `wash`         | Baked light contrast                 | 0–1 (0.01)       | `0.99`    |
+| `wash`         | Legacy field, hidden and ignored     | 0–1 (0.01)       | `0`       |
 | `wall`         | Wall                                 | 000000–FFFFFF    | `#897566` |
 | `shaft`        | Shaft                                | 000000–FFFFFF    | `#675959` |
 | `rim`          | Dressed trim                         | 000000–FFFFFF    | `#7B685B` |

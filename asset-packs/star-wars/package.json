@@ -13,6 +13,7 @@
     "./props/console": "./props/console/index.ts",
     "./levels/jedi-temple/corridors": "./levels/jedi-temple/corridors/index.ts",
     "./levels/jedi-temple/halls": "./levels/jedi-temple/halls/index.ts",
+    "./levels/jedi-temple/lift": "./levels/jedi-temple/lift/index.ts",
     "./levels/jedi-temple/assembly": "./levels/jedi-temple/assembly/index.ts",
     "./levels/jedi-temple/annex": "./levels/jedi-temple/annex/index.ts",
     "./levels/jedi-temple/hangar": "./levels/jedi-temple/hangar/index.ts",

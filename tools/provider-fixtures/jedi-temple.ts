@@ -38,6 +38,16 @@ const views: Readonly<Record<string, View>> = {
     lod: 1,
   },
   "hangar-approach": { from: "hangar", camera: [0.18, 1.52, 27.42, 0.1, 2.9, 0, 1.13], lod: 1 },
+  "lift-lower": {
+    from: "council-lift",
+    camera: [0.8, 1.55, -5.67, 0, 1.4, -1.36, 1.15],
+    lod: 1,
+  },
+  "lift-upper": {
+    from: "council-lift",
+    camera: [-0.78, 20.47, 5.62, 0, 20.32, 1.77, 1.12],
+    lod: 1,
+  },
   council: { from: "council", camera: [-0.72, 1.67, -1.93, 0.83, 2.35, -7.72, 1.23], lod: 1 },
   stack: { from: "stack", camera: [0.74, 1.81, -10.55, -0.81, 3.45, 5.84, 1.11], lod: 1 },
   "east-stair": { from: "east-upper", camera: [1.06, 1.68, 1.12, 0.2, 4.21, 13.9, 1.03], lod: 1 },
@@ -89,6 +99,7 @@ export async function capture(name: string) {
       "stack",
       "hangar",
       "council",
+      "council-lift",
       "rotunda",
     ]) {
       if (!poses.has(required)) throw Error("Unresolved Temple landmark: " + required);

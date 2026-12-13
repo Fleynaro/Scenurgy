@@ -1,3 +1,4 @@
+import { buildTempleLift } from "../lift";
 import { buildJediArchives, buildTempleSkylightHall, buildTempleProcessionalHall } from "../halls";
 import {
   buildStackHall,
@@ -245,24 +246,59 @@ async function rearWings(f: TempleFitter, c: Settings, source: TempleDoor) {
   );
   f.join(archives("front-high"), high);
   const tower = await councilWalk(cross("west"));
-  const stair = await processionalStair.build(lod, {
-    cutaway,
-    bays: c.towerFlights + 1,
-    steps: c.towerSteps,
-    riser: c.towerRise,
-    tread: 0.32,
-    width: c.stairWidth,
-    rug: c.textile,
-    light: c.lamp,
-  });
-  const landing = f.fit("ascent", stair, "entry", tower, stair.plan)("exit");
+  let landing: TempleDoor;
+  let transfer;
+  if (c.councilStairs) {
+    // Preserve the original authored approach for existing Models drafts.
+    const stair = await processionalStair.build(lod, {
+      cutaway,
+      bays: c.towerFlights + 1,
+      steps: c.towerSteps,
+      riser: c.towerRise,
+      tread: 0.32,
+      width: c.stairWidth,
+      rug: c.textile,
+      light: c.lamp,
+    });
+    landing = f.fit("ascent", stair, "entry", tower, stair.plan)("exit");
+  } else {
+    // The reference stair occupied 8 * 3.8 + 105 * .32 = 64 m.
+    // Its replacement is an 8 * 6.5 m level gallery and a 12 m bank.
+    // Opposed landings keep the default Council datum and bearing exact.
+    const walk = await windowGallery.build(lod, {
+      cutaway,
+      bays: c.approachBays,
+      pitch: 6.5,
+      steps: 0,
+      width: 6.8,
+      height: 5.4,
+      window: 0.45,
+      carpet: 0.42,
+      rug: c.textile,
+      light: c.lamp,
+      stars: 4,
+    });
+    const low = f.fit("council-approach", walk, "entry", tower)("exit");
+    const lift = await buildTempleLift(lod, {
+      cutaway,
+      rise: c.liftRise,
+      landing: c.parkUp ? 2 : 1,
+      fabric: c.textile,
+      softLight: c.lamp,
+    });
+    const id = "council-lift";
+    landing = f.fit(id, lift, "lower", low)("upper");
+    // Service targets remain module-local just like stair plans. Do not
+    // turn the two landing sockets into a walkable adjacency.
+    transfer = { id, ...lift.transfer };
+  }
   f.fit(
     "council",
     await buildHighCouncilChamber(lod, { cutaway, starfield: false, seats: c.delegates }),
     "tower.passage",
     landing,
   );
-  return hangar.plan.berths.filter((b) => b.occupied).length;
+  return { parked: hangar.plan.berths.filter((b) => b.occupied).length, transfer };
 }
 /** A connected, editable indoor complex based on the supplied plan, not
  * a canonical blueprint. Right-handed metres, +Y up, +Z towards the public
@@ -328,17 +364,19 @@ export async function buildTempleAssembly(lod: Detail = 1, edits: Partial<Temple
     "front",
     aisle("spur1"),
   )("back");
-  const parked = await rearWings(f, c, upper("back-high"));
+  const { parked, transfer } = await rearWings(f, c, upper("back-high"));
   const result = f.finish(entrance);
   return {
     ...result,
     settings: c,
+    transfer,
     facts: {
       LOD: lod,
       Modules: result.modules.length,
       "Fitted thresholds": result.joins.length,
-      "Council rise (m)": c.upper + c.terrace + c.towerFlights * c.towerSteps * c.towerRise,
+      "Council rise (m)": c.upper + c.terrace + c.councilRise,
       "Public entrances": 1,
+      "Council route": transfer ? "Parked lift (no vertical travel)" : "Staircase",
       "Parked LAAT/i": parked,
       "Triangles (intact)": result.triangles,
       "Drawing bytes": result.bytes,

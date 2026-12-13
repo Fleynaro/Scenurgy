@@ -1,6 +1,6 @@
 import { type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildTempleAssembly } from "./builder";
-import { templeControls, templeFields, type TempleSettings } from "./controls";
+import { liftDefaults, templeControls, templeFields, type TempleSettings } from "./controls";
 
 export { buildTempleAssembly };
 export { verifyTempleAssembly } from "./verify";
@@ -30,20 +30,36 @@ export const templeAssemblyCard: GalleryBuilder = {
   id: "jedi-temple-assembly",
   name: "Jedi Temple · Connected interior",
   category: "Levels",
-  tags: ["Jedi Temple", "Coruscant", "Levels", "architecture", "connected", "stairs", "LAAT/i"],
+  tags: [
+    "Jedi Temple",
+    "Coruscant",
+    "Levels",
+    "architecture",
+    "connected",
+    "lift",
+    "stairs",
+    "LAAT/i",
+  ],
   heavy: true,
   description:
-    "Cross the stacked halls, climb to the Council, visit the Archives and walk to the rear hangar.",
+    "Cross the stacked halls, inspect the two-stop Council lift, visit the Archives and walk to the rear hangar.",
   fields: templeFields,
+  previousSettings: [
+    {
+      fields: templeFields.filter((f) => !Object.hasOwn(liftDefaults, f.key)),
+      additions: liftDefaults,
+    },
+  ],
   presetSheet: { url: new URL("./presets.jpg", import.meta.url).href, columns: 3, aspect: 16 / 9 },
   presets: [
     preset("Jedi Temple", "Two linked courts, raised galleries and an occupied flight deck.", {}),
-    preset("Evening audience", "A wide audience hall, warm light and a longer Council ascent.", {
+    preset("Evening audience", "A wide audience hall, amber lamps and the car at the upper stop.", {
       hallWidth: 44,
       hallDepth: 44,
       lights: 6,
       west: false,
-      towerFlights: 8,
+      liftRise: 21.6,
+      parkUp: true,
       wingLength: 29,
       stairWidth: 5.5,
       lamp: 0xffb371,
@@ -60,7 +76,8 @@ export const templeAssemblyCard: GalleryBuilder = {
       stacks: 1,
       west: false,
       east: false,
-      towerFlights: 5,
+      liftRise: 13.5,
+      approachBays: 6,
       wingLength: 23,
       delegates: 8,
       crystal: 0x71f1b0,

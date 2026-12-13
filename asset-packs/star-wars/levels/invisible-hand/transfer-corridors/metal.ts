@@ -3,9 +3,8 @@ import type { TransferControls, Detail } from "./controls";
 import type { Paint } from "./identity";
 
 /** @param c - Finish recipe. @param lod - Requested detail.
- * @returns A small shared, deterministic grain field. Raised ribs blank off
- * bounce from the side lamps at their base; the shoulder picks up a cooler
- * wash. These are albedo estimates, not dynamic lights or baked camera views. */
+ * @returns Shared metal grain. Each sheet has one intrinsic mill tint,
+ * independent of its orientation and of nearby diffuser settings. */
 export function metal(c: TransferControls, lod: Detail) {
   const size = ([256, 128, 64] as const)[lod];
   const rgba = new Uint8Array(4 * size * size);
@@ -41,7 +40,6 @@ export function metal(c: TransferControls, lod: Detail) {
     const colors = new Float32Array((p.length / 3) * 4);
     const floor = paint === "tile" || paint === "deck",
       ceiling = paint === "crown";
-    const tint = [(c.light >> 16) / 255, ((c.light >> 8) & 255) / 255, (c.light & 255) / 255];
     for (const s of b.surfaces) {
       const low = [Infinity, Infinity, Infinity],
         high = [-Infinity, -Infinity, -Infinity];
@@ -63,7 +61,6 @@ export function metal(c: TransferControls, lod: Detail) {
         0.88 +
         0.08 *
           noise(s.slot.length + Math.round(13 * (low[0] ?? 0)) + Math.round(17 * (low[2] ?? 0)));
-      const receiving = !floor && !ceiling && width(1) > 0.35;
       for (let i = s.firstIndex; i < end; i++) {
         const j = ix[i] ?? NaN,
           k = j * 3;
@@ -71,9 +68,7 @@ export function metal(c: TransferControls, lod: Detail) {
           v = value(k, other);
         uv[2 * j] = 0.006 + u * 0.988;
         uv[2 * j + 1] = 0.006 + v * 0.988;
-        const wash = receiving ? Math.min(0.42, c.glow * c.fill * 0.31) * v * v : 0;
-        const body = receiving ? shade * (0.68 + 0.32 * v) : shade;
-        for (let a = 0; a < 3; a++) colors[4 * j + a] = Math.min(1, body + wash * (tint[a] ?? 0));
+        for (let a = 0; a < 3; a++) colors[4 * j + a] = shade;
         colors[4 * j + 3] = 1;
       }
     }

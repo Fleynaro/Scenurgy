@@ -127,7 +127,7 @@ export function jediHallCards(manifest: {
       buildTempleSkylightHall,
       new URL("./skylight/presets.jpg", import.meta.url).href,
       [
-        ["Skylight hall", "Four glowing roof lights above twin terraces.", {}],
+        ["Skylight hall", "Four glazed roof openings above twin terraces.", {}],
         [
           "Copper stairs",
           "Broad compact flight with low landing and a single terrace pair.",

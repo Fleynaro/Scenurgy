@@ -5,7 +5,8 @@ import { TempleCorridorBuilder } from "../card";
 export const processionalStair = new TempleCorridorBuilder({
   id: "jedi-temple-processional-stair",
   name: "Processional stair",
-  description: "A cobalt runner over repeated flights with lit reliefs between dressed piers.",
+  description:
+    "A cobalt runner over repeated flights with sconces and reliefs between dressed piers.",
   sheet: new URL("./presets.jpg", import.meta.url).href,
   defaults: {
     width: 5,
@@ -24,7 +25,6 @@ export const processionalStair = new TempleCorridorBuilder({
     metal: 0x776e5c,
     plaque: 0.95,
     crown: 0.75,
-    wash: 1,
     pedestal: 1.25,
     pillar: 0.3,
     reveal: 1,

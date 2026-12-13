@@ -49,7 +49,7 @@ Two examples per card; each is just a set of values. [The field table](controls.
 
 ## Evidence and cost
 
-[Facets](stock.ts) sizes buffers before emission and resolves every pick range to its stable semantic part, material and optical slot. [Deck chart](lighting.ts) uses scanline distance to the nearest lamp and actual berth occupancy to darken support areas. It is a procedural albedo approximation, not ray-traced lighting. The nearest two tiers share one 512² or 256² chart per room; far uses an averaged tint. Emissive lenses stay separate from the non-solid, ignored dust shafts. Opaque aircraft batches with identical provider appearances share draws without losing original slot offsets. Transparent batches remain separate.
+[Facets](stock.ts) sizes buffers before emission and resolves every pick range to its stable semantic part, material and optical slot. [Deck chart](lighting.ts) contains only material detail: plate seams and neutral grain. Lamp positions, tint and occupancy do not change any deck texel. The lenses and translucent haze are separate visual surfaces; they are not a substitute for lights in the scene renderer. The nearest two tiers share one 512² or 256² chart per room; far uses an averaged tint. Emissive lenses stay separate from the non-solid, ignored dust shafts. Opaque aircraft batches with identical provider appearances share draws without losing original slot offsets. Transparent batches remain separate.
 
 | Default LOD | Triangles | Drawing bytes | Draws | Parts | Slots |
 | ----------- | --------: | ------------: | ----: | ----: | ----: |

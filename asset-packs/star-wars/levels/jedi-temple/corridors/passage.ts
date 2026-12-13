@@ -16,12 +16,10 @@ function paving(f: Panel, id: string, depth: number, role: "landing" | "riser" |
   const runner = half * c.carpet * (role === "landing" || c.carpetStairs ? 1 : 0);
   w.record(id, role, f.o);
   w.solid(f.n, f.at(-half, 0), f.at(half, 0), f.at(half, depth), f.at(-half, depth));
-  // Only broad horizontal paving needs a light-sampling lattice. It
-  // replaces quads rather than layering shells. The collision plane above
-  // stays untouched; no per-cell bodies are manufactured for lighting.
+  // Keep the existing landing grid and triangle addresses at each tier,
+  // independent of the fixtures. A cell is not a separate contact body.
   const finish = (a: number, b: number, carpet = false) => {
-    const pitch =
-      role === "landing" && c.wash ? ([0.67, 1.55, Infinity] as const)[w.lod] : Infinity;
+    const pitch = role === "landing" ? ([0.67, 1.55, Infinity] as const)[w.lod] : Infinity;
     const n = Math.max(1, Math.ceil((b - a) / pitch)),
       m = Math.max(1, Math.ceil(depth / pitch));
     for (let i = 0; i < n; i++)

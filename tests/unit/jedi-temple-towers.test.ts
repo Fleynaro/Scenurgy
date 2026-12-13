@@ -308,3 +308,40 @@ it("closes the display sky seam without inserting a sky into the chamber or cuta
   expect(await getSky({ starfield: false })).toBeUndefined();
   expect((await getSky({ horizon: -12 }))?.rgba.some((v, i) => v !== rgba[i])).toBe(true);
 });
+
+it("never lights masonry or upholstery via an imported fill, even in a rotated tower", async () => {
+  for (const card of jediTowerCards)
+    expect(card.fields.find((f) => f.key === "ambient")?.visibleWhen).toEqual([]);
+  const source: Socket = {
+    via: "dock",
+    profile: "square",
+    at: [14, 3.5, -6],
+    width: 2.4,
+    height: 2.8,
+    yaw: -Math.PI / 4,
+  };
+  const emitter = /\.(light|sparkle|halo)$/u;
+  const response = (m: Result) =>
+    m.complete
+      .filter((d) => !emitter.test(d.material))
+      .map((d) => {
+        expect(d.colors).toBeUndefined();
+        expect(d.emission ?? 0).toBe(0);
+        return [d.material, d.color, d.metallic, d.roughness, d.opacity, d.detail];
+      });
+  for (const lod of lods) {
+    const seat = await buildCouncilSeat(lod, { ambient: 0.7 });
+    expect(response(seat)).toHaveLength(seat.complete.length);
+    for (const build of [buildHighCouncilChamber, buildStarMapRotunda]) {
+      const a = await build(lod, { ambient: 0, glow: 0, light: 0xff0000 });
+      const b = await build(lod, { ambient: 0.7, glow: 3, light: 0x0000ff }, source);
+      expect(response(a)).toEqual(response(b));
+      expect(a.complete.some((d) => d.material.endsWith(".light") && d.emission)).toBe(false);
+      expect(b.complete.find((d) => d.material.endsWith(".light"))).toMatchObject({
+        emission: 3,
+        color: [0, 0, 1],
+      });
+    }
+  }
+  await expect(buildCouncilSeat(1, { ambient: 0.71 })).rejects.toThrow();
+});

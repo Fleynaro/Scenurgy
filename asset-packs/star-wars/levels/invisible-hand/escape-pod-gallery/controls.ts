@@ -34,7 +34,7 @@ const ranges = {
   lampPeriod: [1, 4, 1, 2, "Bays per light group", "Lighting"],
   panelSpan: [0.25, 0.68, 0.01, 0.49, "Diffuser / half crown", "Lighting"],
   panelReach: [0.45, 0.85, 0.01, 0.77, "Diffuser / bay length", "Lighting"],
-  wash: [0, 1, 0.01, 0.93, "Baked lamp falloff", "Lighting"],
+  wash: [0, 1, 0.01, 0.93, "Metal reflectance", "Finish"],
   gain: [0, 3, 0.01, 1.32, "Light gain", "Finish"],
   roughness: [0.2, 0.94, 0.01, 0.57, "Coating roughness", "Finish"],
   wear: [0, 1, 0.01, 0.36, "Surface wear", "Finish"],

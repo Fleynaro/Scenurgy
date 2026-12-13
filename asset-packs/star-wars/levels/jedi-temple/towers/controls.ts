@@ -17,7 +17,9 @@ const seat = {
   stone: [0, 0xffffff, 1, 0x55585d, "Stone", "Finish"],
   metal: [0, 0xffffff, 1, 0x93989e, "Brushed alloy", "Finish"],
   polish: [0, 1, 0.01, 0.55, "Stone polish", "Finish"],
-  ambient: [0, 0.7, 0.01, 0.23, "Indirect colour fill", "Finish"],
+  // Older settings contain this bounded value. Keep it importable while
+  // the editor and all material providers ignore simulated ambient fill.
+  ambient: [0, 0.7, 0.01, 0, "Legacy fill (ignored)", "Compatibility"],
   lod: [0, 2, 1, 0, "Detail level", "Inspection"],
 } as const;
 const ranges = {
@@ -84,6 +86,7 @@ export const towerFields: readonly GalleryField[] = [
     min,
     max,
     step,
+    ...(key === "ambient" ? { visibleWhen: [] } : {}),
     ...(max === 0xffffff ? { display: "color" } : {}),
   })),
   ...Object.entries(flags).map<GalleryField>(([key, [, label, group]]) => ({
@@ -132,7 +135,6 @@ export const rotundaDefaults: TowerSettings = {
   petalColour: 0x344056,
   fillet: 0xc4a675,
   panel: 0x736449,
-  ambient: 0.14,
 };
 
 /** @param c - Complete seating geometry, in metres. Reject inverted back rails.

@@ -2,14 +2,14 @@
 
 [Temple modules](../README.md) · [Levels seam](../../../../levels/plan/connection.ts) · [Star Wars conventions](../../../AGENTS.md) · [Construction tests](../../../../../tests/unit/jedi-temple-corridors.test.ts)
 
-These are four **independent** builders, not a route. Names describe the supplied views, not official names for the individual corridors. The [construction algorithm](card.ts) is shared: a registered edition supplies measurements, not a style selector. Edit any of its 50 controls without changing the other modules.
+These are four **independent** builders, not a route. Names describe the supplied views, not official names for the individual corridors. The [construction algorithm](card.ts) is shared: a registered edition supplies measurements, not a style selector. Edit any of its 49 visible controls without changing the other modules.
 
-| Reference  | Builder and renders                                | Default                                             |
-| ---------- | -------------------------------------------------- | --------------------------------------------------- |
-| corridor-1 | [Window Gallery](window-gallery/README.md)         | High windows, rosette vault, broad final stair      |
-| corridor-2 | [Processional Stair](processional-stair/README.md) | Three short flights with real intermediate landings |
-| corridor-3 | [Gilded Arcade](gilded-arcade/README.md)           | Turning bay, slatted soffit, closed axial doors     |
-| corridor-4 | [Lantern Passage](lantern-passage/README.md)       | Side branch, recessed door, solid lit end wall      |
+| Reference  | Builder and renders                                | Default                                                |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------ |
+| corridor-1 | [Window Gallery](window-gallery/README.md)         | High windows, rosette vault, broad final stair         |
+| corridor-2 | [Processional Stair](processional-stair/README.md) | Three short flights with real intermediate landings    |
+| corridor-3 | [Gilded Arcade](gilded-arcade/README.md)           | Turning bay, slatted soffit, closed axial doors        |
+| corridor-4 | [Lantern Passage](lantern-passage/README.md)       | Side branch, recessed door, solid end wall with sconce |
 
 ## Interface and seams
 
@@ -32,9 +32,9 @@ Use the native Levels `sockets` for alignment and the matching SDK `ports` for b
 
 ## Optical and physical contracts
 
-[Facets and frames](stock.ts) use a sizing pass, then a second pass over identical primitives. One draw per finish contains exact index ranges for repeated individually named parts, e.g. `bay1.west.window.pane`, `bay2.east.b.lens` or `bay1.flight.step3`. The [worker vocabulary](identity.ts) separates type, substance and appearance. Transparent windows have transmission 1 − opacity; their panes still arrest contact. [Lighting](stone.ts) uses PBR materials, emissive glass diffusers and optional vertex tint from actual lamp positions. This is not a dynamic light simulation. Mineral grain is seeded; rosette charts are procedural, never copied from the images. No sky or neighbouring space is baked into the glass.
+[Facets and frames](stock.ts) use a sizing pass, then a second pass over identical primitives. One draw per finish contains exact index ranges for repeated individually named parts, e.g. `bay1.west.window.pane`, `bay2.east.b.lens` or `bay1.flight.step3`. The [worker vocabulary](identity.ts) separates type, substance and appearance. Transparent windows have transmission 1 − opacity; their panes still arrest contact. [Materials](stone.ts) carry intrinsic PBR properties only. Sconce tint and gain change the diffuser itself, not the facing stone, back of the wall or paving. Lighting those surfaces is the host scene's job. The hidden legacy field `wash` (0–1 in .01 steps) is still validated for saved settings but has no effect at any tier. Mineral grain is seeded; rosette charts are procedural, never copied from the images. No sky or neighbouring space is baked into the glass.
 
-[Construction](build.ts) returns the complete surface batches, static collision triangles and SHA-256 mesh binding even for a survey cutaway. The shaft proxy is conservative around the grooves. Thin ornament is not a blocking volume. No support sockets, dynamic doors, fracture or exterior wall thickness are claimed. LOD1 simplifies lamps and capitals, grooves and floor lighting. LOD2 drops mineral maps, ceiling slats and inlays but retains windows, branches, every landing and riser. Only the requested tier is built. The per-job guard is 85,000 triangles, 12 MiB of intact render arrays, 10,000 combined part/slot/port records, 13 draws. Contact data is separate (36 bytes per face). Work is linear in emitted triangles plus swatch area and a bounded vertex × lamp wash. Controls reject unknown keys and off-step or non-finite measurements. No phone performance claim.
+[Construction](build.ts) returns the complete surface batches, static collision triangles and SHA-256 mesh binding even for a survey cutaway. The shaft proxy is conservative around the grooves. Thin ornament is not a blocking volume. No support sockets, dynamic doors, fracture or exterior wall thickness are claimed. LOD1 simplifies lamps and capitals, grooves and paving subdivisions. LOD2 drops mineral maps, ceiling slats and inlays but retains windows, branches, every landing and riser. Only the requested tier is built. The per-job guard is 85,000 triangles, 12 MiB of intact render arrays, 10,000 combined part/slot/port records, 13 draws. Contact data is separate (36 bytes per face). Work is linear in emitted triangles plus swatch area. Controls reject unknown keys and off-step or non-finite measurements. No phone performance claim.
 
 ## Reproduce
 

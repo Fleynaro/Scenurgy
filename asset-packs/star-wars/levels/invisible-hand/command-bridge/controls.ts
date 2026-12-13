@@ -58,7 +58,7 @@ export const ranges = {
   tint: [0, 0xffffff, 1, 0x4f6589, "Glazing tint", "Finish"],
   opacity: [0.02, 0.74, 0.005, 0.095, "Glass opacity", "Finish"],
   glow: [0, 3, 0.01, 1.24, "Lamp gain", "Finish"],
-  bounce: [0, 0.6, 0.01, 0.24, "Ambient fill", "Finish"],
+  bounce: [0, 0.6, 0.01, 0.24, "Metal reflectance", "Finish"],
   wear: [0, 1, 0.01, 0.39, "Panel grain", "Finish"],
   roughness: [0.18, 0.88, 0.01, 0.53, "Paint roughness", "Finish"],
   seed: [0, 65535, 1, 681, "Surface seed", "Finish"],

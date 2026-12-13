@@ -5,7 +5,8 @@ import { TempleCorridorBuilder } from "../card";
 export const lanternPassage = new TempleCorridorBuilder({
   id: "jedi-temple-lantern-passage",
   name: "Lantern passage",
-  description: "A compact amber-lit return flanked by ribbed piers, inset panels and bronze bands.",
+  description:
+    "A compact return with amber sconces, flanked by ribbed piers, inset panels and bronze bands.",
   sheet: new URL("./presets.jpg", import.meta.url).href,
   defaults: {
     width: 4.8,
@@ -32,7 +33,6 @@ export const lanternPassage = new TempleCorridorBuilder({
     tube: 0.62,
     light: 0xffce86,
     grain: 0.55,
-    wash: 0.99,
   },
   presets: [
     ["Lantern recess", "Recessed door panels and paired dark piers.", {}],

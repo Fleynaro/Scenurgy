@@ -109,7 +109,7 @@ export async function buildTempleCorridor(lod: Detail = 0, edits: Edits = {}) {
     "Passage mouths": ports.length,
     "Rise (m)": Number(p.rise.toFixed(4)),
     "Length (m)": Number(p.length.toFixed(4)),
-    Lamps: w.lights.length,
+    Lamps: w.lampCount,
   };
   return {
     plan: p,

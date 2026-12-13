@@ -206,17 +206,7 @@ export async function buildTempleSkylightHall(
     r = b * c.slotRatio;
   if (x * c.lengthRatio <= r + 0.2)
     throw RangeError("Requested roof light has no straight section");
-  if (lod !== 2)
-    w.carpetChart = runnerChart(
-      c.width,
-      c.depth,
-      roofA,
-      b,
-      c.lights,
-      x * c.lengthRatio,
-      r,
-      512 >> lod,
-    );
+  if (lod !== 2) w.carpetChart = runnerChart(c.width, c.depth, 512 >> lod);
   roof.box("wall", -x, x, -0.02, 0.22, -d, roofA, "solid");
   roof.box("wall", -x, x, -0.02, 0.22, roofB, d, "solid");
   for (let i = 0; i < c.lights; i++) {

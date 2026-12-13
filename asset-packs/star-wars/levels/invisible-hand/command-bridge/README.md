@@ -107,7 +107,7 @@ Only the ramp occupies its central interval. There is **no hidden horizontal col
 | Finish   | `tint`        | 0–0xffffff; 1                       | 0x4f6589 | Glazing tint                                                                  |
 | Finish   | `opacity`     | 0.02–0.74; 0.005                    | 0.095    | Glass opacity                                                                 |
 | Finish   | `glow`        | 0–3; 0.01                           | 1.24     | Lamp gain                                                                     |
-| Finish   | `bounce`      | 0–0.6; 0.01                         | 0.24     | Ambient fill                                                                  |
+| Finish   | `bounce`      | 0–0.6; 0.01                         | 0.24     | Metal reflectance                                                             |
 | Finish   | `wear`        | 0–1; 0.01                           | 0.39     | Panel grain                                                                   |
 | Finish   | `roughness`   | 0.18–0.88; 0.01                     | 0.53     | Paint roughness                                                               |
 | Finish   | `seed`        | 0–65535; 1                          | 681      | Surface seed                                                                  |
@@ -117,7 +117,7 @@ Only the ramp occupies its central interval. There is **no hidden horizontal col
 | Inspect  | `cutaway`     | boolean                             | false    | Hides roof and visor surface ranges only in the projected shell               |
 | Inspect  | `spaceView`   | boolean                             | true     | Camera-relative Models sky, suppressed in cutaway and excluded from SDK stock |
 
-PBR finishes use explicit metallic, roughness and lens emission, not a point light per switch. `bounce` is a pigment-relative ambient approximation. `seed` changes both the shared grain field and dark plate pattern; `wear: 0` removes the swatch. The inert pressure shell has no fracture animation. Its collision stream contains the structural skins, pressure bars, load-bearing plates, yokes, jamb and closed backing, not each slat, latch or millimetre of decorative relief.
+PBR finishes use explicit metallic, roughness and lens emission, not a point light per switch. `bounce` controls the metal response to live light, not ambient emission. `seed` changes both the shared grain field and dark plate pattern; `wear: 0` removes the swatch. The inert pressure shell has no fracture animation. Its collision stream contains the structural skins, pressure bars, load-bearing plates, yokes, jamb and closed backing, not each slat, latch or millimetre of decorative relief.
 
 ## Cost and evidence
 

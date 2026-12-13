@@ -25,6 +25,29 @@ for (const path of tracked) {
 }
 const anchors = new Map([...markdown].map(([path, content]) => [path, markdownAnchors(content)]));
 
+// Keep each pack's locally visible agent rules aligned with the canonical
+// material policy. Discover packages from tracked files, including new ones.
+const sharedAssetRules = "asset-packs/AGENTS.md";
+const renderGate = "#6-visual-realism-and-efficient-pbr";
+const packRules = new Set();
+for (const path of tracked) {
+  if (/^asset-packs\/[^/]+\/package\.json$/.test(path)) {
+    packRules.add(posix.join(posix.dirname(path), "AGENTS.md"));
+  }
+  if (path.startsWith("asset-packs/") && path.endsWith("/AGENTS.md") && path !== sharedAssetRules)
+    packRules.add(path);
+}
+for (const rules of packRules) {
+  const content = markdown.get(rules);
+  const required = posix.relative(posix.dirname(rules), sharedAssetRules) + renderGate;
+  if (content === undefined) {
+    failures.push(rules + ": missing local asset-pack instructions");
+  } else if (![...markdownTargets(content)].includes(required)) {
+    failures.push(rules + ": missing explicit link to " + required);
+  }
+}
+
+
 for (const [path, content] of markdown) {
   for (const target of markdownTargets(content)) {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) continue;

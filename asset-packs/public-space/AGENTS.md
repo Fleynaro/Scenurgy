@@ -6,3 +6,5 @@ Inherit [repository requirements](../../AGENTS.md), the [mandatory asset gates](
 - Document the mathematics, axes, units, tolerances, costs, omissions and failure cases in English. Keep a parameter table, reproducible Models link and actual generated screenshots in each builder README.
 - Resolve every visible part, including repeating details, to its stable construction slot, substance and optics. Never merge semantic hit addresses when batching materials. Inspect the real triangles and deliberate gaps, not only descriptor data.
 - Exercise all three genuine LODs, held-out combinations and invalid assignments locally. Contacts and support/attachment ports must not move with tessellation. Report the exact views and device limitations checked; static previews are not live safety or simulation evidence.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.

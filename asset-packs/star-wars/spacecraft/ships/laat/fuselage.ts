@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { aft, bow, down, up } from "../cruiser/mesh";
+import { aft, bow, down } from "../cruiser/mesh";
 import { sample } from "../../shared/paint";
 import { count, mix, rail, tau } from "./round";
 import type { Paint, Skin } from "./skin";
@@ -265,21 +265,6 @@ export function canopy(m: Skin) {
         ];
       };
       m.face(coat, [p[0] + q[0], 1 - u, 0], p, q, r, t, glazing);
-      if (!m.level && pane && coat === "glass" && u < 0.09 && j < 0) {
-        // A narrow highlight along the pane makes the curved glazing legible under diffuse rigs.
-        const edgePt = (a: Vec3, b: Vec3, f: number): Vec3 => {
-          const v = mix(a, b, f);
-          return [v[0], v[1] + 0.007, v[2]];
-        };
-        m.face(
-          "seam",
-          up,
-          edgePt(p, q, 0.85),
-          edgePt(p, q, 0.965),
-          edgePt(t, r, 0.965),
-          edgePt(t, r, 0.85),
-        );
-      }
     }
     if (next)
       for (const side of [-1, 1]) {

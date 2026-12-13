@@ -40,13 +40,12 @@ export const windowGallery = new TempleCorridorBuilder({
     light: 0xffe7b2,
     metal: 0x5e5145,
     grain: 0.64,
-    wash: 0.83,
   },
   presets: [
     ["Clerestory walk", "Tall glass, stepped balustrades and woven copper bands.", {}],
     [
       "Evening passage",
-      "A flat dimly lit wing with no carpet and lower windows.",
+      "A flat wing with amber sconces, no carpet and lower windows.",
       {
         height: 5.8,
         width: 8,

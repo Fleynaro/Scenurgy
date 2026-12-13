@@ -26,7 +26,8 @@ export class Mason extends Facets<CorridorPlan, Paint> {
   readonly parts: AssetPart[] = [{ id: local("walk"), type: key("part.corridor"), pose: fixed }];
   readonly slots: SurfaceSlot[] = [];
   readonly contact: number[] = [];
-  readonly lights: Vec3[] = [];
+  /** Count once during sizing, without collecting a scene-space light list. */
+  lampCount = 0;
   private readonly origins = new Map<string, Vec3>([["walk", fixed.position]]);
   private readonly owners = new Map<string, string>();
   recording = true;
@@ -107,7 +108,7 @@ export class Mason extends Facets<CorridorPlan, Paint> {
       emit();
       this.recording = false;
     });
-    const response = makeCoats(this.p, this.lod, this.lights);
+    const response = makeCoats(this.p, this.lod);
     return buffers.map((b) => {
       const paint = b.id.slice(5) as Paint;
       return {

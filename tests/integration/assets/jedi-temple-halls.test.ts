@@ -284,3 +284,44 @@ it("rejects invalid and incompatible controls instead of inventing a hidden adap
   ).rejects.toThrow(/straight/);
   await expect(buildTempleProcessionalHall(1, { depth: 29, bays: 11 })).rejects.toThrow(/crossing/);
 });
+
+it("keeps daylight out of the runner albedo when the actual roof glazing changes", async () => {
+  for (const lod of [0, 1, 2] as const) {
+    const a = await buildTempleSkylightHall(lod, {
+      lights: 2,
+      slotRatio: 0.28,
+      lengthRatio: 0.46,
+      emission: 0,
+    });
+    const b = await buildTempleSkylightHall(lod, {
+      lights: 7,
+      slotRatio: 0.73,
+      lengthRatio: 0.76,
+      emission: 3,
+      softLight: 0x00ff00,
+    });
+    const yarn = (room: TempleHall) =>
+      room.complete
+        .filter((m) => m.material.endsWith(".carpet"))
+        .map((m) => {
+          expect(m.colors).toBeUndefined();
+          expect(m.surfaceMap !== undefined).toBe(lod !== 2);
+          const map = m.surfaceMap;
+          if (map) expect(new Set(map.rgba).size).toBeGreaterThan(2);
+          return [
+            m.color,
+            m.detail,
+            m.roughness,
+            createHash("sha256")
+              .update(map?.rgba ?? "")
+              .update(map?.uv ?? "")
+              .digest("hex"),
+          ];
+        });
+    expect(yarn(a).length).toBeGreaterThan(0);
+    expect(yarn(a)).toEqual(yarn(b));
+    expect(a.complete.some((m) => m.emission)).toBe(false);
+    expect(b.complete.some((m) => m.material.endsWith(".light") && m.emission)).toBe(true);
+    expect(b.facts.Triangles).not.toBe(a.facts.Triangles);
+  }
+});

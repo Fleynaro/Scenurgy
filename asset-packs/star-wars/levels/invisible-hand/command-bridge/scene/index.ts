@@ -14,7 +14,6 @@ import {
 import { commandBridgeReason } from "./identity";
 import { alignBridgeWing, poseAt } from "./rail";
 import { approachCommandBridge } from "./approach";
-import { bridgeSpill } from "./spill";
 import { commandBridgeBudget } from "./audit";
 import { planBridgeFittings, type BridgeFittingSite, type BridgeLayoutControls } from "./layout";
 
@@ -123,7 +122,6 @@ export async function buildCommandBridgeScene(
     paving: 0x666064,
     lightMetal: 0xb8b9b6,
     guide: 0x66d13e,
-    bounce: 0.12,
     roughness: 0.42,
     mullion: 0.4,
     rail: 0.34,
@@ -305,27 +303,15 @@ export async function buildCommandBridgeScene(
     const core = shift(reader, at.id, -groupCenter);
     return { at, reader, core, wingSites: attachWings(core) };
   });
-  // Deposit the same independently assembled LED strips onto the shell
-  // before assembly, so the atlas and every UV stream count in the budget.
-  const spill = bridgeSpill(shell.plan);
-  const railCore = spill.rail(
-    counter,
-    stations.map((s) => s.core),
-  );
-  const railWing = wings?.map((side, i) =>
-    spill.rail(
-      side,
-      stations.flatMap((s) => s.wingSites?.[i] ?? []),
-    ),
-  );
-  assembled.append("room", fixed, { ...shell, meshes: spill.room(shell.complete) });
+  // Moving or disabling a console cannot recolour the receiving surfaces.
+  // Preserve provider materials and let the renderer light the assembled scene.
+  assembled.append("room", fixed, { ...shell, meshes: shell.complete });
   const mounts = [];
   for (const { at, reader, core, wingSites } of stations) {
-    mounts.push(mountOn(shell, assembled, railCore, core));
-    if (railWing && wingSites) {
+    mounts.push(mountOn(shell, assembled, counter, core));
+    if (wings && wingSites) {
       for (const i of [0, 1] as const) {
-        const piece = railWing[i];
-        if (!piece) throw RangeError("Missing bridge console wing");
+        const piece = wings[i];
         mounts.push(mountOn(shell, assembled, piece, wingSites[i]));
       }
     }

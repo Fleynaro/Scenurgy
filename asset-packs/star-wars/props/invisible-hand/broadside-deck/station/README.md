@@ -50,7 +50,7 @@ Numbers are metres where marked. The value in parentheses is the accepted step; 
 | `glow`        |     `1.26` | 0…2.4 (0.01)     | Lens brightness            |
 | `wear`        |     `0.43` | 0…1 (0.01)       | Worn paint                 |
 | `gloss`       |     `0.59` | 0…1 (0.01)       | Steel polish               |
-| `fill`        |     `0.21` | 0…0.65 (0.01)    | Reflected fill             |
+| `fill`        |     `0.21` | 0…0.65 (0.01)    | Metal reflectance          |
 
 ### Measured default cost
 

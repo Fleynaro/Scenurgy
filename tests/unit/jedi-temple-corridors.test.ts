@@ -145,7 +145,7 @@ describe("Coruscant · Jedi Temple · independent corridors", () => {
             expect(result.ports).toHaveLength(result.sockets.length);
             const slots = new Map(result.construction.slots.map((s) => [String(s.id), s]));
             for (const m of result.complete) {
-              expect(m.colors?.every((c) => c >= 0 && c <= 1) ?? true).toBe(true);
+              expect(m.colors).toBeUndefined();
               // Regresses over-bright swatch entries wrapping into black pixels.
               if (m.surfaceMap) expect(m.surfaceMap.rgba.every((v) => v > 0)).toBe(true);
               expect(
@@ -161,6 +161,79 @@ describe("Coruscant · Jedi Temple · independent corridors", () => {
         },
         15000,
       );
+  it("keeps masonry intrinsic when fixtures move, multiply, dim or change colour", async () => {
+    // A grain texture is shared by many draws but the lens has its own
+    // material. Inspect bytes, not only the user-facing pigment settings.
+    const finish = (b: Built) =>
+      b.complete
+        .filter((m) => !m.material.endsWith(".lamp"))
+        .map((m) => [
+          m.material,
+          m.color,
+          m.emission,
+          m.opacity,
+          m.roughness,
+          m.metallic,
+          m.clearFinish,
+          m.detail,
+          m.surfaceMap && createHash("sha256").update(m.surfaceMap.rgba).digest("hex"),
+        ]);
+    const geometry = (b: Built) =>
+      b.complete.map((m) =>
+        createHash("sha256")
+          .update(m.positions)
+          .update(m.indices)
+          .update(m.normals ?? "")
+          .update(m.surfaceMap?.uv ?? "")
+          .digest("hex"),
+      );
+    for (const level of levels) {
+      const a = await lanternPassage.build(level, { gain: 0, light: 0xff0000, wash: 0 });
+      const b = await lanternPassage.build(level, { gain: 3, light: 0x0000ff, wash: 1 });
+      const c = await lanternPassage.build(level, {
+        gain: 2.5,
+        light: 0x00ff00,
+        wash: 0.72,
+        lampHeight: 2.5,
+        paired: true,
+      });
+      expect(finish(b)).toEqual(finish(a));
+      expect(finish(c)).toEqual(finish(a));
+      expect(geometry(b)).toEqual(geometry(a));
+      expect(c.facts.Lamps).toBeGreaterThan(a.facts.Lamps);
+      for (const result of [a, b, c]) {
+        expect(result.complete.every((m) => !m.colors && !m.unlit)).toBe(true);
+        expect(result.complete.some((m) => m.material.endsWith(".wall") && !!m.surfaceMap)).toBe(
+          level !== 2,
+        );
+        expect(result.construction.colliders).toEqual(a.construction.colliders);
+      }
+      expect(a.complete.find((m) => m.material.endsWith(".lamp"))).toMatchObject({
+        emission: 0,
+        color: [1, 0, 0],
+      });
+      expect(b.complete.find((m) => m.material.endsWith(".lamp"))).toMatchObject({
+        emission: 3,
+        color: [0, 0, 1],
+      });
+      expect(c.complete.find((m) => m.material.endsWith(".lamp"))).toMatchObject({
+        emission: 2.5,
+        color: [0, 1, 0],
+      });
+    }
+  });
+
+  it("loads legacy contrast values without offering or applying baked light", async () => {
+    for (const { card } of templeCorridorBuilders) {
+      expect(card.fields.find((f) => f.key === "wash")?.visibleWhen).toEqual([]);
+      const first = card.presets[0];
+      if (!first) throw Error("Missing corridor preset");
+      const result = await card.build({ ...first.values, wash: 1 });
+      expect(result.meshes.some((m) => m.colors)).toBe(false);
+      expect(result.meshes.some((m) => m.emission)).toBe(true);
+    }
+    for (const wash of [1.01, 0.333, NaN]) expect(() => corridorControls({ wash })).toThrow();
+  });
   it("climbs exactly the risers emitted, with horizontal intermediate landings", async () => {
     const b = await processionalStair.build(2, {
       steps: 4,

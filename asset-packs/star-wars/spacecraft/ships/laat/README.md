@@ -33,13 +33,13 @@ The gallery exposes integer seeds from 1 to 99999, initially 1729. The worker de
 - [Wings](wings.ts) mirror one tapered surface about the centreline. The two [dorsal housings](nacelles.ts) have stepped rings and recessed ends. [Blisters](blisters.ts) retain separate clear shells and opaque frames. Wing windows belong to their corresponding wing, even when the optional pods are absent.
 - [Cabin and hatches](bay.ts) use the same [raked jambs and tracks](layout.ts) as the collision builder. Each of three leaves per side keeps one third of the 5.18 m reference opening as its width. The leaves travel by one, two and three widths at full extension. This leaves a genuine opening and avoids zero-width faces at both endpoints.
 - The `boarding` attachment at `[0, 0.4 × s, 0]` has a 1 mm tolerance. The kinematic body uses boxes and spheres, including six height slices per moving panel. These approximate the exterior. The deck is an attachment reference. No additional support surfaces, fracture simulation, animated doors, crew, boarding logic or flight controls are supplied.
-- Local alloy, enamel, lens and lamp slots belong to the corresponding semantic part. The clear and smoked surfaces have optical transmittances of 0.83 and 0.23. Gallery opacity and the 1.19 m weathering pitch are display properties. Removing the pods removes their part and slots.
+- Local alloy, enamel, lens and lamp slots belong to the corresponding semantic part. Only fitted frames interrupt the glass. Highlights on the canopy come from the curved normals and the scene lighting, not strips over the glass. The clear and smoked surfaces have optical transmittances of 0.83 and 0.23. Gallery opacity and the 1.19 m weathering pitch are display properties. Removing the pods removes their part and slots.
 
 [Skin](skin.ts) uses the shared [two-pass mesh writer](../cruiser/mesh.ts). Work and storage scale linearly with emitted geometry. Only the requested LOD is built. The worker checks cancellation between assemblies, reserves two work units per owner (16 with pods, 14 without) and uses a conservative ceiling of 78 bytes per triangle. Insufficient capacity returns `BudgetExceeded` and an unknown level returns `Unsupported`.
 
 | Republic transport, seed 1729 | Triangles | Triangle ceiling | Vertex and index bytes | Batches |
 | ----------------------------- | --------: | ---------------: | ---------------------: | ------: |
-| Near                          |    35,240 |           50,000 |              2,002,704 |      76 |
+| Near                          |    35,275 |           50,000 |              2,004,648 |      75 |
 | Mid                           |    16,344 |           22,000 |                934,896 |      49 |
 | Far                           |     5,258 |            6,500 |                300,252 |      32 |
 

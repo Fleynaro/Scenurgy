@@ -9,7 +9,7 @@ Models ID: `jedi-temple-window-gallery`. Dimensions are estimated from the refer
 ![Window gallery preset renders](presets.jpg)
 
 - **Clerestory walk**: Tall glass, stepped balustrades and woven copper bands.
-- **Evening passage**: A flat dimly lit wing with no carpet and lower windows.
+- **Evening passage**: A flat wing with amber sconces, no carpet and lower windows.
 - **Twin vestibule**: Intersecting aisles, pale celadon trim, paired lanterns.
 - **Garden stair cut**: Seven treads between courts and an open side portal.
 
@@ -21,9 +21,9 @@ Reverse and detail views of the default at LOD0, then the default camera at LOD1
 
 | LOD | Triangles | Render bytes | Draws | Parts | Slots | Contact faces |
 | --- | --------- | ------------ | ----- | ----- | ----- | ------------- |
-| 0   | 19052     | 2530568      | 12    | 822   | 762   | 1046          |
-| 1   | 8602      | 1004828      | 12    | 547   | 487   | 1046          |
-| 2   | 4338      | 374316       | 11    | 423   | 367   | 1046          |
+| 0   | 19052     | 1951432      | 12    | 822   | 762   | 1046          |
+| 1   | 8602      | 754332       | 12    | 547   | 487   | 1046          |
+| 2   | 4338      | 249324       | 11    | 423   | 367   | 1046          |
 
 [Capture setup and local tests](../README.md#reproduce). XYZ positions in local metres.
 
@@ -69,7 +69,7 @@ Sparse edits override the values below. Fractions use 0–1, colour integers use
 | `lampSize`     | Bowl radius (m)                      | 0.08–0.23 (0.01) | `0.14`    |
 | `tube`         | Luminous cylinder (m)                | 0.12–0.85 (0.01) | `0.42`    |
 | `gain`         | Emitter gain                         | 0–3 (0.05)       | `1.35`    |
-| `wash`         | Baked light contrast                 | 0–1 (0.01)       | `0.83`    |
+| `wash`         | Legacy field, hidden and ignored     | 0–1 (0.01)       | `0`       |
 | `wall`         | Wall                                 | 000000–FFFFFF    | `#C5BDBC` |
 | `shaft`        | Shaft                                | 000000–FFFFFF    | `#E2D9CC` |
 | `rim`          | Dressed trim                         | 000000–FFFFFF    | `#C9BDA9` |

@@ -7,3 +7,5 @@ Inherit the [root rules](../../AGENTS.md) and [all asset builder acceptance gate
 - Use individually addressable groups, semantic components, stable part and slot keys, physical stock, optical surfaces and real ports. Check independent ray probes, openings and proxy extents.
 - Preserve three real LODs and finite allocations. Recheck replay, substrate, contacts, held-out cases, bad inputs and camera comparisons locally. Disclose unsupported capabilities and outstanding checks.
 - Model independent controls, not an era/style switch. Presets are editable assignments in the very same schema the SDK accepts.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.

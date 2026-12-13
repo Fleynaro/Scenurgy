@@ -33,7 +33,9 @@ const ranges = {
   lampSize: [0.08, 0.23, 0.01, 0.14, "Bowl radius (m)", "Lighting"],
   tube: [0.12, 0.85, 0.01, 0.42, "Luminous cylinder (m)", "Lighting"],
   gain: [0, 3, 0.05, 1.35, "Emitter gain", "Lighting"],
-  wash: [0, 1, 0.01, 0.85, "Baked light contrast", "Lighting"],
+  // Saved Models drafts require exactly one validated value per field.
+  // Keep the old domain for import, but never expose it or consume it.
+  wash: [0, 1, 0.01, 0, "Legacy contrast (ignored)", "Compatibility"],
   wall: [0, 0xffffff, 1, 0x978678, "Wall", "Tint"],
   shaft: [0, 0xffffff, 1, 0xb7a899, "Shaft", "Tint"],
   rim: [0, 0xffffff, 1, 0xd0bb9b, "Dressed trim", "Tint"],
@@ -75,6 +77,7 @@ export const corridorFields: readonly GalleryField[] = [
     step,
     label,
     group,
+    ...(key === "wash" ? { visibleWhen: [] } : {}),
     ...(max === 0xffffff ? { display: "color" } : {}),
   })),
   ...Object.entries(switches).map<GalleryField>(([key, [, label, group]]) => ({

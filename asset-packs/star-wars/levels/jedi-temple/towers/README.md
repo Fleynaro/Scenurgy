@@ -33,7 +33,7 @@ The first argument selects **one** LOD. The second is a sparse settings patch; t
 
 ## Controls
 
-[Source of truth](controls.ts). Room defaults are listed in order **Council / Rotunda**. The loose seat uses the first 14 rows, with the Council values. Colours are packed RGB integers. LOD is part of a gallery draft but the explicit build argument wins. Global bounds do not override the geometric checks above.
+[Source of truth](controls.ts). Room defaults are listed in order **Council / Rotunda**. The loose seat uses the first 14 rows, with the Council values. One of these is a hidden compatibility field: old drafts may contain `ambient`, but neither the chair nor room surfaces emit ambient fill. Only the lamps and projected points emit. Colours are packed RGB integers. LOD is part of a gallery draft but the explicit build argument wins. Global bounds do not override the geometric checks above.
 
 | Group      | Key           | Meaning                              | Allowed           | Council | Rotunda |
 | ---------- | ------------- | ------------------------------------ | ----------------- | ------- | ------- |
@@ -49,7 +49,7 @@ The first argument selects **one** LOD. The second is a sparse settings patch; t
 | Finish     | `stone`       | Stone                                | RGB               | #55585d | #44454b |
 | Finish     | `metal`       | Brushed alloy                        | RGB               | #93989e | #373841 |
 | Finish     | `polish`      | Stone polish                         | 0…1 / 0.01        | 0.55    | 0.55    |
-| Finish     | `ambient`     | Indirect colour fill                 | 0…0.7 / 0.01      | 0.23    | 0.14    |
+| Legacy     | `ambient`     | Hidden and ignored                   | 0…0.7 / 0.01      | 0       | 0       |
 | Inspection | `lod`         | Detail level                         | 0…2 / 1           | 0       | 0       |
 | Drum       | `radius`      | Radius to wall (m)                   | 4…12 / 0.01       | 6.15    | 5.45    |
 | Drum       | `height`      | Clear height (m)                     | 3.8…13 / 0.01     | 7.7     | 5.05    |

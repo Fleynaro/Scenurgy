@@ -150,40 +150,14 @@ export class Skin {
           return [centre[0] + size[0] * x, centre[1] + size[1] * y, centre[2] + size[2] * z];
         });
   }
-  /** @param p - Finish controls. @returns Linear vertex tints on the polished
-   * skin only. The generic renderer has no hangar reflection probe. Use a
-   * low-frequency *static* studio environment term, leaving the camera-
-   * dependent specular lobes to PBR. Two light banks face the flanks at
-   * slightly different inclinations. Their reflected patterns bend naturally
-   * around a nose or a shoulder; they are not stripes in texture coordinates.
-   * Fade this term when the director roughens the hull or requests a coarse LOD. */
-  private sheen(p: RoyalControls) {
-    const colours = new Float32Array((this.normals.length / 3) * 4);
-    const strength = (p.polish / 100) * (1 - (0.6 * p.wear) / 100) * this.steps(1, 0.85, 0.52);
-    for (let i = 0, j = 0; i < this.normals.length; i += 3, j += 4) {
-      const nx = this.normals[i] ?? 0,
-        ny = this.normals[i + 1] ?? 0,
-        nz = this.normals[i + 2] ?? 0;
-      const axis = Math.abs(nx + 0.24 * nz);
-      // Broad dark horizon broken by two bright, soft overhead cards.
-      const card =
-        Math.exp(-(((axis - 0.19) / 0.102) ** 2)) + 0.72 * Math.exp(-(((axis - 0.63) / 0.14) ** 2));
-      const tint = 1 - strength * (0.4 - 0.36 * card + 0.08 * Math.max(0, -ny));
-      colours[j] = tint;
-      colours[j + 1] = tint;
-      colours[j + 2] = tint;
-      colours[j + 3] = 1;
-    }
-    return colours;
-  }
-  /** @param coat - Shared finish. @param p - Admitted controls. @returns Fresh transferable buffers for this draw. */
-  batch(coat: Finish, p: RoyalControls): GeometryBatch {
+  /** @param coat - Shared finish. @returns Fresh transferable geometry.
+   * Silver reflections are view dependent and belong to runtime PBR. */
+  batch(coat: Finish): GeometryBatch {
     return {
       id: parseLocalId(coat, ""),
       positions: Float32Array.from(this.positions),
       normals: Float32Array.from(this.normals),
       indices: Uint16Array.from(this.indices),
-      ...(coat === "silver" ? { colors: this.sheen(p) } : {}),
       mapping: { kind: "triplanar", metresPerUnit: 1 },
       surfaces: this.surfaces,
     };
@@ -206,5 +180,5 @@ export function fabricate(
     }
     skin.emit(f);
   });
-  return Array.from(groups, ([coat, skin]) => skin.batch(coat, p));
+  return Array.from(groups, ([coat, skin]) => skin.batch(coat));
 }

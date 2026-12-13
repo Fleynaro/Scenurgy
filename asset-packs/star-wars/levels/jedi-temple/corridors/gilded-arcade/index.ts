@@ -29,7 +29,6 @@ export const gildedArcade = new TempleCorridorBuilder({
     ribs: 10,
     tube: 0.73,
     light: 0xffe698,
-    wash: 0.96,
     gain: 1.1,
   },
   presets: [

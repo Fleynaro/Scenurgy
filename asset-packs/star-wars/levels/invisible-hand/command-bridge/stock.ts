@@ -29,13 +29,16 @@ const unit = (a: Vec3): Vec3 => {
   if (!(n > 1e-7)) throw RangeError("Collapsed bridge frame");
   return [a[0] / n, a[1] / n, a[2] / n];
 };
-/** @param p - Admitted colours and independent optical controls. The matte
- * deck keeps some ambient fill so an enclosed preview works without IBL.
- * Pigment-relative fill is NOT a dynamically shadowed light source. */
+/** @param p - Admitted colours and independent optical controls. The scene supplies all incident lighting. */
 function palette({ c }: BridgePlan) {
-  const paint = (v: number, k = 1, metal = 0.32, roughness = c.roughness, emission = c.bounce) => {
+  const paint = (v: number, k = 1, metal = 0.32, roughness = c.roughness, emission = 0) => {
     const ch = (shift: number) => Math.min(1, (((v >>> shift) & 255) / 255) * k);
-    return { color: [ch(16), ch(8), ch(0)] as Vec3, metallic: metal, roughness, emission };
+    return {
+      color: [ch(16), ch(8), ch(0)] as Vec3,
+      metallic: metal * (1 + c.bounce),
+      roughness,
+      emission,
+    };
   };
   return {
     shell: paint(c.paint),

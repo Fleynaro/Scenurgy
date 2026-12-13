@@ -73,12 +73,12 @@ function tile({ c }: CorridorPlan, level: Detail, pattern: boolean) {
         ((ray < 0.02 * (1 - radius / 0.4) && radius < 0.39) ||
           Math.abs(radius - 0.421) < 0.006 ||
           Math.abs(radius - 0.389) < 0.004);
-      const exposure = pattern && !mark ? 0.78 : 1;
+      const pigment = pattern && !mark ? 0.78 : 1;
       // Do not allow an over-bright sample to wrap to black in Uint8Array.
       const value = Math.min(
         255,
         Math.round(
-          exposure * (255 - c.grain * (13 + 32 * noise + 12 * Math.cos(16 * x + Math.sin(13 * y)))),
+          pigment * (255 - c.grain * (13 + 32 * noise + 12 * Math.cos(16 * x + Math.sin(13 * y)))),
         ),
       );
       rgba.set([value, value, value, 255], i * 4);
@@ -87,10 +87,10 @@ function tile({ c }: CorridorPlan, level: Detail, pattern: boolean) {
 }
 
 /** @param p - Validated drawing. @param lod - Single detail tier.
- * @param lights - Actual diffuser centres; no blind halo on omitted lights.
- * @returns Shared swatches and per-mesh linear modulation. Local illumination
- * is deliberately bounded vertex tint, not a scene light or a shadow pass. */
-export function makeCoats(p: CorridorPlan, lod: Detail, lights: readonly Vec3[]) {
+ * @returns Intrinsic finishes and material-space UVs only. Fixture colour
+ * and intensity belong exclusively to the lens. In particular an outside
+ * observer seeing the back of a wall cannot see an interior sconce through it. */
+export function makeCoats(p: CorridorPlan, lod: Detail) {
   const { c } = p,
     coats = palette(p);
   const grain = lod !== 2 && c.grain ? tile(p, lod, false) : undefined;
@@ -100,47 +100,10 @@ export function makeCoats(p: CorridorPlan, lod: Detail, lights: readonly Vec3[])
     if (paint === "lamp" || paint === "glass") return coat;
     const rosettes = paint === "soffit" && c.stars > 0;
     const stock = paint === "soffit" ? ceiling : grain;
-    const uv = stock ? new Float32Array((positions.length / 3) * 2) : undefined;
-    const colors = c.wash ? new Float32Array((positions.length / 3) * 4) : undefined;
-    for (let i = 0; i < positions.length; i += 3) {
-      const x = positions[i] ?? 0,
-        y = positions[i + 1] ?? 0,
-        z = positions[i + 2] ?? 0;
-      const nx = normals[i] ?? 0,
-        ny = normals[i + 1] ?? 0;
-      if (uv) {
-        const at = (i / 3) * 2;
-        // U and V must both remain normalized. Soffit polygons cover exactly ONE
-        // rosette cell. Other surfaces use a grain chart bounded by the nave.
-        uv[at] = Math.max(0, Math.min(1, Math.abs(nx) > 0.6 ? z / p.length : x / c.width + 0.5));
-        uv[at + 1] = Math.max(
-          0,
-          Math.min(1, Math.abs(ny) > 0.6 ? z / p.length : y / (p.rise + c.height)),
-        );
-      }
-      if (colors) {
-        let pool = 0;
-        for (const light of lights) {
-          const dx = x - light[0],
-            dy = y - light[1],
-            dz = z - light[2];
-          // Narrow cone at the lens, broader at its reflected foot.
-          const d = dx * dx + dz * dz + dy * dy * (paint === "floor" ? 0.085 : 0.42);
-          if (d < 10) pool = Math.max(pool, 1 / (1 + 2.5 * d));
-        }
-        // Grazing darkness under a cornice is an artistic baked cue. Floor
-        // and ceiling retain ambient bounce; the upright nave is much darker.
-        const base = ny > 0.7 ? (paint === "floor" ? 0.23 : 0.39) : ny < -0.7 ? 0.53 : 0.078;
-        const at = (i / 3) * 4;
-        const bounce = pool * Math.min(1, c.gain * 0.85) * 1.17;
-        for (let q = 0; q < 3; q++) {
-          const channel = ((c.light >>> (16 - 8 * q)) & 255) / 255;
-          colors[at + q] = 1 - c.wash + c.wash * Math.min(1, base + bounce * channel * channel);
-        }
-        colors[at + 3] = 1;
-      }
-    }
-    if (uv && rosettes) {
+    // Glass, plain stock and the distant tier need no per-vertex buffers.
+    if (!stock) return coat;
+    const uv = new Float32Array((positions.length / 3) * 2);
+    if (rosettes) {
       // Facets writes one four-vertex span per ceiling row. U follows
       // width; duplicate V at each boundary rather than stretching the last texel.
       for (let i = 0; i < uv.length; i += 8) {
@@ -153,11 +116,23 @@ export function makeCoats(p: CorridorPlan, lod: Detail, lights: readonly Vec3[])
         uv[i + 5] = 1;
         uv[i + 7] = 1;
       }
+    } else {
+      // Project a fixed metre-space grain chart. Normals choose the plane
+      // only; they never darken a surface or encode a direction to a light.
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i] ?? 0,
+          y = positions[i + 1] ?? 0,
+          z = positions[i + 2] ?? 0;
+        const nx = normals[i] ?? 0,
+          ny = normals[i + 1] ?? 0;
+        const at = (i / 3) * 2;
+        uv[at] = Math.max(0, Math.min(1, Math.abs(nx) > 0.6 ? z / p.length : x / c.width + 0.5));
+        uv[at + 1] = Math.max(
+          0,
+          Math.min(1, Math.abs(ny) > 0.6 ? z / p.length : y / (p.rise + c.height)),
+        );
+      }
     }
-    return {
-      ...coat,
-      ...(uv && stock ? { surfaceMap: { ...stock, uv } } : {}),
-      ...(colors ? { colors } : {}),
-    };
+    return { ...coat, surfaceMap: { ...stock, uv } };
   };
 }

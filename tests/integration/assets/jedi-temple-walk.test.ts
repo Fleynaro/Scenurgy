@@ -215,7 +215,11 @@ function inspect(t: Temple, q: ContactQueries, d: TempleDoor) {
   }
   expect(surface, d.id + "/" + s.via).toMatch(new RegExp("^" + d.id + "\\."));
 }
-async function exercise(t: Temple, { flights, chamber }: ReturnType<typeof fixture>) {
+async function exercise(
+  t: Temple,
+  { flights, chamber }: ReturnType<typeof fixture>,
+  upper = false,
+) {
   return withNativeContacts(chamber, (q, { scene, domain }) => {
     let tick = 0,
       rises = 0,
@@ -309,7 +313,30 @@ async function exercise(t: Temple, { flights, chamber }: ReturnType<typeof fixtu
           ["hangar", 10],
           ["briefing", 6],
         ]);
-        go(k, inward(a, metres.get(a.id) ?? 1.5)[k]);
+        if (t.transfer && a.id === t.transfer.id) {
+          const stop = t.transfer.stops.find((s) => s.id === a.socket.via);
+          if (!stop) throw Error("Unknown Council station");
+          // Start from the real landing, cross the 18 cm sill and stop
+          // at the cabin centre. The opposite landing must stop the
+          // same grounded controller at a solid door, not a floor gap.
+          const centre = inward(a, Math.abs(stop.mouth.at[2]))[k];
+          if (stop.closed) {
+            let hit: unknown;
+            try {
+              go(k, centre);
+            } catch (e) {
+              hit = e;
+            }
+            expect(hit).toMatchObject({
+              cause: { kind: "Blocked", reason: "obstacle", owner: owner(a.id) },
+            });
+            expect(Math.abs(pose().centre[k] - centre)).toBeGreaterThan(2);
+          } else {
+            go(k, centre);
+            expect(pose().centre[k]).toBeCloseTo(centre);
+            expect(pose().centre[1]).toBeCloseTo(a.socket.at[1] + stand);
+          }
+        } else go(k, inward(a, metres.get(a.id) ?? 1.5)[k]);
         expect(pose().support).toBe(owner(a.id));
         go(k, inward(a)[k]);
       }
@@ -324,12 +351,21 @@ async function exercise(t: Temple, { flights, chamber }: ReturnType<typeof fixtu
       }
     }
     try {
-      const [x, y, z] = inward(t.entrance);
+      // A second scene starts in the Council chamber, *not* a reset
+      // on the far side of the closed door during the public route.
+      const startDoor = upper
+        ? t.joins.flatMap((j) => [j.a, j.b]).find((d) => d.id === "council")
+        : t.entrance;
+      if (!startDoor) throw Error("Missing Council entrance");
+      const [x, y, z] = inward(startDoor);
       const start = w.reset(current(), [x, y + 1, z]);
       expect(start).toMatchObject({ kind: "Placed" });
       const initial = pose();
-      visit(t.entrance);
-      expect(seen.size).toBe(t.joins.length);
+      visit(startDoor);
+      expect(seen.size).toBe(upper ? 1 : t.joins.length - (t.transfer ? 1 : 0));
+      expect([...seen].some((j) => j.a.id === "council" || j.b.id === "council")).toBe(
+        upper || !t.transfer,
+      );
       const end = pose();
       expect(end.support).toBe(initial.support);
       for (const k of [0, 1, 2]) expect(end.centre[k]).toBeCloseTo(initial.centre[k] ?? NaN, 5);
@@ -344,8 +380,19 @@ async function exercise(t: Temple, { flights, chamber }: ReturnType<typeof fixtu
     }
   });
 }
-it("reaches both main halls, both archive decks, hangar, stacks and Council and returns to the entrance", async () => {
-  const t = await buildTempleAssembly(1);
+it.each([false, true])(
+  "walks through the docked doors; a separate landing stops at real closed leaves (upper parking: %s)",
+  async (parkUp) => {
+    const t = await buildTempleAssembly(parkUp ? 2 : 1, { parkUp });
+    expect(t.joins).toHaveLength(36);
+    expect(t.transfer?.parkedAt).toBe(parkUp ? "upper" : "lower");
+    expect(await exercise(t, fixture(t))).toMatchObject({ rises: 163, drops: 163 });
+    expect(await exercise(t, fixture(t), true)).toMatchObject({ rises: 0, drops: 0 });
+  },
+  45000,
+);
+it("still reaches the Council on foot and returns in the historical stair layout", async () => {
+  const t = await buildTempleAssembly(1, { councilStairs: true });
   const setup = fixture(t);
   expect(t.joins).toHaveLength(35);
   expect(await exercise(t, setup)).toMatchObject({ rises: 268, drops: 268 });
@@ -353,6 +400,7 @@ it("reaches both main halls, both archive decks, hangar, stacks and Council and 
 it("retains access after changing thresholds, floor rises, stair spacing and hangar occupancy on a transferred far build", async () => {
   const t = structuredClone(
     await buildTempleAssembly(2, {
+      councilStairs: true,
       westRiser: 0.165,
       eastRiser: 0.18,
       terrace: 2.7,

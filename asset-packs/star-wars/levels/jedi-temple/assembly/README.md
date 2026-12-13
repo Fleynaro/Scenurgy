@@ -28,7 +28,7 @@ In this vertical cut the camera discards everything nearer than Z=+11 m. The blu
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | ![Procession, side runs and front chambers](gallery/lower-plan.jpg) | ![Rear cross-gallery branching towards the Archives and the flight deck](gallery/upper-plan.jpg) |
 
-![Rear view with the flight aperture, vault, stair run and closed roofs](gallery/exterior.jpg)
+![Rear view with the flight aperture, vault, Council lift shaft and closed roofs](gallery/exterior.jpg)
 
 The intact rear view is a check on the envelope of the joined rooms. This is an interior kit, not a finished exterior façade. The neutral floor belongs to the inspection studio.
 
@@ -44,9 +44,17 @@ The west stair connects ground and bridge. The east return climbs from bridge to
 | ----------------------------------------------------------- | ------------------------------------------------------------- |
 | ![Lamps along the runner to Hall 1](gallery/east-stair.jpg) | ![Star projection in the near-left room](gallery/rotunda.jpg) |
 
-![Blue light across the mezzanine of the rear-left Jedi Archives](gallery/archive-gallery.jpg)
+![Blue archive shelves along the mezzanine of the rear-left Jedi Archives](gallery/archive-gallery.jpg)
 
-The rear gallery splits at the landing. Take the library turn for the reading gallery, continue on axis to the hangar or climb the other wing to the High Council Chamber. The seven Council flights rise another 18.9 m above the 18.6 m terrace.
+From the rear gallery take the library turn for the reading gallery, continue straight to the hangar or follow the windowed level approach to the [Council lift](../lift/README.md). The lift replaces only the former long upper staircase. The two main side routes, the terrace, the library return and the sunken theatre keep their stairs.
+
+| Lower stop at 18.6 m                                                       | Upper stop at 37.5 m                                                        |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![Lower landing leading into the stationary cabin](gallery/lift-lower.jpg) | ![Closed upper landing leading back to the Council](gallery/lift-upper.jpg) |
+
+**The lift is static.** By default the lower landing opens into one parked car. At the upper landing a pair of solid leaves blocks access to the shaft. Rebuilding with `parkUp: true` reverses those conditions; it does not transport the occupant. The 52 m gallery and 12 m lift span preserve the original Council position and the 18.9 m height difference. The two ends mate to separate walkable spaces, not a continuous path between floors.
+
+The [walking checks](../../../../../tests/integration/assets/jedi-temple-walk.test.ts) use two independent starts to test that distinction. From the public entrance a grounded capsule visits the lower route and returns. A second test starts on the Council side. Across both parking options it can enter the docked cabin and encounters a physical obstacle at the empty stop. None of those checks teleports between floors. The earlier staircase remains available as an explicit alternative.
 
 | Through the hangar crew threshold                                               | High Council Chamber, 37.5 m                         |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -64,6 +72,7 @@ import { buildTempleAssembly } from "@scenurgy/star-wars-pack/levels/jedi-temple
 const temple = await buildTempleAssembly(1, {
   hallWidth: 42,
   delegates: 9,
+  parkUp: false,
   west: false,
   crystal: 0x82eeb9,
 });
@@ -83,7 +92,9 @@ The [field definitions](controls.ts) give exact defaults, ranges and increments.
 | `returnLength`, `stairWidth`              | Side returns and width of the climbing flights.                                                                                |
 | `westRiser`, `eastRiser`                  | Height per riser. These control the bridge and upper hall elevations, not just the appearance of the stair treads.             |
 | `galleryBays`, `wingLength`               | Rear gallery bay count and length of each link to a side wing.                                                                 |
-| `towerFlights`, `towerSteps`, `towerRise` | Flights, steps per flight and rise per step to the Council.                                                                    |
+| `liftRise`, `approachBays`, `parkUp`      | Floor separation, count of 6.5 m window bays and which landing has the stationary car.                                         |
+| `councilStairs`                           | Restore the former stair variant instead of the default lift. Earlier complete gallery drafts use this variant.                |
+| `towerFlights`, `towerSteps`, `towerRise` | Flights, steps per flight and rise per step for that historical variant only.                                                  |
 | `delegates`, `stars`                      | Chairs in the High Council Chamber and projection points in the Star Map Rotunda.                                              |
 | `readers`, `stacks`                       | Reading stations in the library and storage bank pairs below.                                                                  |
 | `west`, `east`                            | Independent berth occupancy. Both aircraft come from the existing [LAAT/i provider](../../../spacecraft/ships/laat/README.md). |
@@ -96,9 +107,9 @@ Not every combination fits. For example, reducing both side risers to minimum he
 
 ![The three editable examples in their Models order](presets.jpg)
 
-From left: **Jedi Temple**, **Evening audience** and **Study wings**. The audience layout widens the upper room, lengthens the Council climb and leaves one berth occupied. Study wings reduces the courts and the number of Council seats, changes the lighting of the stacks and leaves both berths empty. Each uses the same [composition and editable fields](index.ts).
+From left: **Jedi Temple**, **Evening audience** and **Study wings**. The audience layout widens the upper room, raises the Council and parks the car at its upper stop and leaves one berth occupied. Study wings shortens the lift approach, reduces the courts and the number of Council seats, changes the lighting of the stacks and leaves both berths empty. Each uses the same [composition and editable fields](index.ts).
 
-All pictures here use LOD 1. The uncut reference build has **34 modules and 35 joins**, including the two parked craft inside the hangar module. It issued 641 optical batches, 276,090 triangles and 24,133,532 drawing bytes before roof peel. The survey shows 414 batches and 203,030 triangles; it does not change the contact mesh. These are model counts, not mobile measurements.
+All pictures here use LOD 1. The uncut reference build has **35 modules and 36 joins**, including the two parked craft inside the hangar module. It issued 665 optical batches, 283,568 triangles and 23,618,496 drawing bytes before roof peel. The survey shows 428 batches and 206,932 triangles; it does not change the contact mesh. These are model counts, not mobile measurements.
 
 ## Reproduce the photographs
 

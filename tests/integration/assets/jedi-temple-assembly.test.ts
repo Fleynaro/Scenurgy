@@ -3,6 +3,12 @@ import { expect, it } from "vitest";
 import { applyPose, type GalleryMesh, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import type { Socket } from "@scenurgy/levels-pack";
 import type { Vec3 } from "@scenurgy/contracts";
+import {
+  buildTempleLift,
+  templeLiftCard,
+  planTempleLift,
+} from "@scenurgy/star-wars-pack/levels/jedi-temple/lift";
+import { verifyJediHall } from "@scenurgy/star-wars-pack/levels/jedi-temple/halls";
 import gallery from "@scenurgy/star-wars-pack/gallery";
 import pack from "@scenurgy/star-wars-pack/manifest";
 import {
@@ -121,9 +127,11 @@ function physicalChecks(t: Temple) {
  * after removal of the only route up a storey. */
 function reached(entrance: TempleDoor, joins: readonly TempleJoin[]) {
   const node = ({ id, socket }: TempleDoor) =>
-    id === "procession" || id === "archives"
-      ? id + (socket.via.endsWith("-high") ? ".high" : ".low")
-      : id;
+    id === "council-lift"
+      ? id + "." + socket.via
+      : id === "procession" || id === "archives"
+        ? id + (socket.via.endsWith("-high") ? ".high" : ".low")
+        : id;
   const connected = new Set([node(entrance)]);
   for (let count = -1; count !== connected.size; ) {
     count = connected.size;
@@ -164,14 +172,26 @@ function checkLayout(t: Temple) {
   expect(room("council").pose.position[1]).toBeGreaterThan(room("archives").pose.position[1]);
   expect(room("council").bounds.min[0]).toBeGreaterThan(room("hangar").bounds.max[0]);
   const seen = reached(t.entrance, t.joins);
-  expect(seen.size).toBe(t.modules.length + 2);
+  expect(seen.size).toBe(t.modules.length + (t.transfer ? 1 : 2));
+  if (t.transfer) {
+    expect(seen.has("council")).toBe(false);
+    const high = t.joins.flatMap((j) => [j.a, j.b]).find((d) => d.id === "council");
+    if (!high) throw Error("Missing link to Council");
+    expect([...reached(high, t.joins)].sort()).toEqual(["council", "council-lift.upper"]);
+    expect(t.transfer.mode).toBe("static");
+    const bank = room(t.transfer.id);
+    for (const s of t.transfer.stops) {
+      const at = bank.sockets.find((d) => d.via === s.id)?.at;
+      expect(at).toEqual(applyPose(s.mouth.at, bank.pose));
+    }
+  }
   expect(seen.size).toBe(36);
   for (const id of [
     "archives.low",
     "archives.high",
     "procession.low",
     "procession.high",
-    "council",
+    t.transfer ? "council-lift.lower" : "council",
     "rotunda",
     "stack",
     "beacon",
@@ -185,7 +205,9 @@ function checkLayout(t: Temple) {
     ["west-lower", "procession.high"],
     ["east-upper", "skylight"],
     ["library-upper", "archives.high"],
-    ["ascent", "council"],
+    t.transfer
+      ? (["council-approach", "council-lift.lower"] as const)
+      : (["ascent", "council"] as const),
   ] as const) {
     const broken = t.joins.filter((j) => j.a.id !== outage && j.b.id !== outage);
     expect(reached(t.entrance, broken).has(target), outage).toBe(false);
@@ -206,7 +228,7 @@ it("mates and inspects every real threshold, step, optical owner and deck at thr
   for (const lod of [0, 1, 2] as const) {
     const t = await buildTempleAssembly(lod, { cutaway: lod !== 1 });
     checkLayout(t);
-    expect(physicalChecks(t)).toBe(268);
+    expect(physicalChecks(t)).toBe(163);
     expect((await verifyTempleAssembly(t)).triangles).toBe(t.triangles);
     expect(t.triangles).toBeLessThan(previous);
     previous = t.triangles;
@@ -240,7 +262,7 @@ it("resolves the shared gallery registration, including empty and partly occupie
   for (const [i, p] of card.presets.entries()) {
     const view = await card.build({ ...p.values, lod: 2 });
     expect(view.facts?.["Parked LAAT/i"]).toBe(2 - i);
-    expect(view.facts?.["Fitted thresholds"]).toBe(35);
+    expect(view.facts?.["Fitted thresholds"]).toBe(36);
     expect(view.meshes.length).toBeGreaterThan(200);
   }
 }, 30000);
@@ -251,6 +273,7 @@ it("admits a non-preset high crossing and a short, wide Council ascent", async (
     eastRiser: 0.18,
     hallDepth: 42,
     stairWidth: 5.6,
+    councilStairs: true,
     towerFlights: 5,
     towerSteps: 13,
     terrace: 2,
@@ -292,3 +315,83 @@ it("rejects incompatible elevations, duplicate reservations, gaps and reversed n
     ]);
   }).toThrow(/overlapping/i);
 });
+
+it("keeps the original high Council datum and all unrelated room poses", async () => {
+  const [current, old] = await Promise.all([
+    buildTempleAssembly(2),
+    buildTempleAssembly(2, { councilStairs: true }),
+  ]);
+  expect(current.transfer?.parkedAt).toBe("lower");
+  expect(old.transfer).toBeUndefined();
+  expect(current.facts["Council rise (m)"]).toBeCloseTo(37.5);
+  for (const m of old.modules) {
+    if (m.id === "ascent") continue;
+    const { pose } = moduleNamed(current, m.id);
+    for (const k of [0, 1, 2] as const) expect(pose.position[k]).toBeCloseTo(m.pose.position[k], 6);
+    // A quaternion and its negation describe exactly the same bearing.
+    const dot = pose.rotation.reduce((a, x, i) => a + x * (m.pose.rotation[i] ?? NaN), 0);
+    expect(Math.abs(dot)).toBeCloseTo(1, 8);
+  }
+}, 30000);
+
+it("guards the lift well with physical, visible landing and car leaves at both parking poses and all LODs", async () => {
+  const card: GalleryBuilder | undefined = gallery.find((b) => b.id === templeLiftCard.id);
+  if (!card) throw Error("Missing lift in Models");
+  expect(card.presets).toHaveLength(3);
+  for (const p of card.presets) {
+    const hashes = new Set<string>();
+    let count = Infinity;
+    for (const lod of [0, 1, 2] as const) {
+      const t = await buildTempleLift(lod, p.values);
+      expect((await verifyJediHall(t)).triangles).toBe(t.facts.Triangles);
+      expect(t.facts.Triangles).toBeLessThan(count);
+      count = t.facts.Triangles;
+      hashes.add(createHash("sha256").update(t.contact).digest("hex"));
+      const doors = t.transfer.stops;
+      const parked = doors.filter((s) => s.parked);
+      expect(parked).toHaveLength(1);
+      const cab = t.construction.parts.find((m) => m.id === t.transfer.plug.part);
+      expect(cab?.pose).toEqual(parked[0]?.receiver.pose);
+      expect(t.transfer.plug.pose.position).toEqual([0, 0, 0]);
+      const { well, carZ, end, c } = t.plan;
+      for (const s of doors) {
+        const approach = s.side;
+        expect(s.closed).toBe(!s.parked || !c.openParked);
+        expect(s.receiver.contract).toBe(t.transfer.plug.contract);
+        for (const group of [[{ positions: t.contact }], t.complete]) {
+          for (const x of [-0.64, 0.31, 0.64]) {
+            for (const y of [0.21, 1.18, 2.07]) {
+              const eye = s.floor + y;
+              expect(crosses(group, [x, eye, approach * (well + 0.04)], 2, 0.036)).toBe(s.closed);
+              if (s.parked) {
+                expect(crosses(group, [x, eye, approach * (carZ - 0.1)], 2, 0.038)).toBe(s.closed);
+                // A through-car has a rear door even where no landing exists.
+                expect(crosses(group, [x, eye, -approach * (carZ - 0.1)], 2, 0.038)).toBe(true);
+                if (!s.closed)
+                  expect(crosses(group, [x, eye, (approach * end) / 2], 2, end / 2)).toBe(false);
+              }
+            }
+            // Probe the sill on both sides of the metal joint as well as
+            // the full span of the flight-free cabin approach.
+            if (!s.closed)
+              for (const z of [
+                end - 0.01,
+                (end + well) / 2,
+                well + 0.01,
+                well - 0.01,
+                well - 0.09,
+                carZ + 0.01,
+                carZ - 0.01,
+                0,
+              ]) {
+                expect(crosses(group, [x, s.floor, approach * z], 1, 0.0001)).toBe(true);
+              }
+          }
+        }
+      }
+    }
+    expect(hashes.size).toBe(1);
+  }
+  expect(() => planTempleLift(0, { landing: 1.5 })).toThrow();
+  expect(() => planTempleLift(2, { rise: 4.7 })).toThrow();
+}, 30000);

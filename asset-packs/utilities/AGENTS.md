@@ -6,3 +6,5 @@
 - Use independent low-level shape, count, stock, finish and weathering controls. Examples are **editable data**; never branch on a style or preset. Check unseen combinations and malformed input.
 - Document dimensions, indices, poses, decisions and tolerances in English TSDoc. Keep one README per folder and the full field contract with units, ranges, defaults, reproduction and one or two generated screenshots per builder.
 - Emit addressable parts/surface ranges, physical substrate and appearance, optical response, supports, contact proxies and three genuinely cheaper levels. Test real hit geometry including apertures. Inspect production renders at all levels from perspective and four sides. Do not infer device, destruction or placement readiness from the inspector.
+
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.

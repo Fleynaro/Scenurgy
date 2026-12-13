@@ -231,6 +231,38 @@ describe("Jedi Temple Hangar", () => {
     expect(m.contact.every(Number.isFinite)).toBe(true);
   }, 15000);
 
+  it("keeps deck material bytes unchanged under different lighting and berth occupancy", async () => {
+    const isDeck = (m: GalleryMesh) =>
+      m.material === "star-wars:templeHangar.finish.deck" ||
+      m.material === "star-wars:templeHangar.finish.inlay";
+    const digest = (m: GalleryMesh) => {
+      const hash = createHash("sha256").update(JSON.stringify([m.color, m.roughness, m.metallic]));
+      if (m.surfaceMap) hash.update(m.surfaceMap.rgba);
+      if (m.colors) hash.update(m.colors);
+      return hash.digest("hex");
+    };
+    for (const lod of tiers) {
+      const lit = await buildTempleHangar(lod, { pairs: 4, gain: 3, lamp: 0xff7134 });
+      const alternate = await buildTempleHangar(lod, {
+        pairs: 1,
+        gain: 0,
+        lamp: 0x3452ff,
+        west: false,
+        east: false,
+      });
+      const a = lit.complete.filter(isDeck),
+        b = alternate.complete.filter(isDeck);
+      expect(a.length).toBeGreaterThan(0);
+      expect(a.some((m) => m.surfaceMap !== undefined)).toBe(lod !== 2);
+      expect(a.map(digest).sort()).toEqual(b.map(digest).sort());
+      const lens = "star-wars:templeHangar.finish.light";
+      expect(lit.complete.some((m) => m.material === lens && (m.emission ?? 0) > 0)).toBe(true);
+      expect(alternate.complete.some((m) => m.material === lens && (m.emission ?? 0) > 0)).toBe(
+        false,
+      );
+    }
+  }, 30000);
+
   it("anchors each reusable cartridge on its own real mount at every level", async () => {
     for (const build of [buildTempleFlightAperture, buildTempleCargoCase, buildTemplePendant]) {
       const contacts = new Set<string>();

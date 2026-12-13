@@ -61,30 +61,14 @@ export function capsuleLight(p: Piece, x: number, b: number, run: number, r: num
   glass.face("glass", [-x0, 0.1, -r], [-x0, 0.1, r], [x0, 0.1, r], [x0, 0.1, -r], "solid");
 }
 
-/** Bake an inexpensive textile exposure mask from the very same capsule
- * centres as the skylights. No per-fragment loops or runtime light objects.
- * One normalised plan map shades the carpet and the steps together. This
- * is soft, static pigmentation, not a claim about real-time irradiance.
- *
+/** Continuous textile pigment across the carpet and stair runner. The
+ * only variation is yarn, never the projected position of a roof opening.
  * @param width - Room width in metres.
  * @param depth - Overall axial length in metres.
- * @param first - Entry-facing edge of the bank of glazed panels.
- * @param b - Half-panel pitch along Z.
- * @param count - Number of light wells.
- * @param run - Half-length of one outer oval, including round ends.
- * @param r - End radius, also the half-width along Z.
  * @param size - Power-of-two texture edge at the resident detail.
+ * @returns An intrinsic albedo chart with the same UVs as the floor.
  */
-export function runnerChart(
-  width: number,
-  depth: number,
-  first: number,
-  b: number,
-  count: number,
-  run: number,
-  r: number,
-  size: number,
-) {
+export function runnerChart(width: number, depth: number, size: number) {
   return (xyz: Float32Array) => {
     const rgba = new Uint8Array(size * size * 4),
       uv = new Float32Array((xyz.length / 3) * 2);
@@ -94,25 +78,14 @@ export function runnerChart(
       uv[j++] = 0.5 + (xyz[i] ?? 0) / width;
       uv[j++] = 0.5 + (xyz[i + 2] ?? 0) / depth;
     }
+    // Five hash bits vary the thread pigment by at most eight sRGB
+    // counts. Keep it neutral so the selected dye determines the hue.
     for (let j = 0; j < size; j++) {
-      const z = ((j + 0.5) / size - 0.5) * depth;
-      // Distance to the nearest well is sufficient even in a long room;
-      // clamp the index, not the distance, at the ends of the bank.
-      const cell = Math.max(0, Math.min(count - 1, Math.floor((z - first) / (2 * b))));
-      const dz = z - first - (2 * cell + 1) * b;
       for (let i = 0; i < size; i++) {
-        const x = Math.abs(((i + 0.5) / size - 0.5) * width);
-        // Round the ends with a capsule distance field, blur by one quarter
-        // of the panel spacing and leave the alcoves in soft shadow.
-        const dx = Math.max(0, x - run + r);
-        const glow = Math.max(0, Math.min(1, (r + 0.5 * b - Math.hypot(dx, dz)) / b));
-        const light = glow * glow * (3 - 2 * glow);
         const thread = (Math.imul(i + 37 * j, 0x5f356495) >>> 27) / 4;
-        const value = 159 + thread + 84 * light;
+        const value = 247 + thread;
         const k = (j * size + i) * 4;
-        rgba[k] = value;
-        rgba[k + 1] = value;
-        rgba[k + 2] = value + 4;
+        rgba[k] = rgba[k + 1] = rgba[k + 2] = value;
         rgba[k + 3] = 255;
       }
     }

@@ -14,25 +14,30 @@ export function frame(at: Vec3, yaw: number, x: number, y: number, z: number): V
   return [at[0] + x * c - z * s, at[1] + y, at[2] + x * s + z * c];
 }
 /** sRGB pigments, not intensity. Lit glass is emissive, while the pale stone
- * stays diffuse even for identical input colours. Separate shades supply
- * permanent crevice occlusion without painting the wall with a view or ship.
+ * stays diffuse even for identical input colours. Only mortar has its own darker pigment.
  * @param c - Pigments and response. @returns PBR coats indexed by material. */
 function finishes(c: HangarControls) {
-  const coat = (n: number, shade: number, metallic: number, roughness: number, emission = 0) => {
+  const coat = (
+    n: number,
+    shade: number,
+    metallic: number,
+    roughness: number,
+    emission?: number,
+  ) => {
     const v = (bits: number) => Math.min(1, (((n >>> bits) & 255) / 255) * shade);
     return {
       color: [v(16), v(8), v(0)] as const,
       metallic,
       roughness,
-      emission,
-      weathering: emission ? 0 : c.wear,
+      emission: emission ?? 0,
+      weathering: emission === undefined ? c.wear : 0,
       weatheringScale: 0.7,
     };
   };
   return {
     stone: coat(c.stone, 1.11, 0, 0.79),
     cap: coat(c.stone, 1.11, 0, 0.68),
-    shadow: coat(c.stone, 0.64, 0, 0.84),
+    shadow: coat(c.stone, 1.11, 0, 0.84),
     joint: coat(c.stone, 0.48, 0, 0.85),
     shaft: coat(c.alloy, 1.38, 0.38, 0.42),
     collar: coat(c.alloy, 0.58, 0.51, 0.43),
@@ -209,32 +214,12 @@ export class Masonry {
         (g.section === "east" || g.section === "west") &&
         ["shaft", "stone", "cap", "shadow"].includes(g.paint);
       const stone = arcade && coat ? coat(positions, this.assembly ? this.c.bays : 1) : undefined;
-      // The turntable's directional light is occluded by the solid vault.
-      // Approximate broad indirect contact under the parked courier and at
-      // the wall feet using existing deck vertices, never a transparent decal.
-      const colors =
-        this.assembly && g.section === "deck" && (g.paint === "plate" || g.paint === "seam")
-          ? new Float32Array((4 * positions.length) / 3)
-          : undefined;
-      if (colors)
-        for (let i = 0, k = 0; i < positions.length; i += 3, k += 4) {
-          const x = Math.abs(positions[i] ?? 0),
-            z = positions[i + 2] ?? 0;
-          const span = 5 + 10 * Math.exp(-(((z + 8) / 13) ** 2));
-          const ship = this.c.royal ? 0.52 * Math.exp(-((x / span) ** 2) - (z / 33) ** 4) : 0;
-          const tint = 1 - ship - 0.33 * Math.exp(-Math.abs(this.c.span / 2 - x) / 3);
-          colors[k] = tint;
-          colors[k + 1] = tint;
-          colors[k + 2] = tint;
-          colors[k + 3] = 1;
-        }
       return {
         part: "hangar." + g.section,
         material: "star-wars:theed-" + g.paint,
         ...this.pigment[g.paint],
         positions,
         ...(stone ? { surfaceMap: stone } : {}),
-        ...(colors ? { colors } : {}),
         normals: new Float32Array(g.n),
         indices: g.p.length / 3 <= 65536 ? new Uint16Array(g.i) : new Uint32Array(g.i),
         surfaces: g.ranges,

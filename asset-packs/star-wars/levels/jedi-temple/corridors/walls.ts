@@ -132,8 +132,8 @@ function windowBay(f: Panel, id: string) {
       edge = s < 0 ? 0 : h;
     const x0 = s < 0 ? -a : r + b,
       x1 = s < 0 ? -r - b : a;
-    // Vertical bands outside the arch are split at the lens height
-    // for an actual local falloff instead of a flat per-panel tint.
+    // Keep the existing joint locations around the mounting row. Moving
+    // a fitting moves joints, but not the stone grain in local metres.
     const levels = [0, w.p.c.lampHeight - 0.65, w.p.c.lampHeight, w.p.c.lampHeight + 0.72, h];
     let prev = 0;
     for (const y of levels.slice(1)) {
@@ -177,7 +177,7 @@ function windowBay(f: Panel, id: string) {
 }
 
 /** @param f - Bay wall. @param id - Stable section prefix. The wall is
- * one invariant contact rectangle but optical cells sample the lens cone.
+ * one invariant contact rectangle with a finer visual masonry grid.
  * Do not turn joint paint or bronze badges into colliders. */
 function masonry(f: Panel, id: string, pitch = f.w.p.c.pitch) {
   const { w } = f,

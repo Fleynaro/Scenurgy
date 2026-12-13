@@ -45,15 +45,15 @@ export class Frame {
 }
 
 /** @param c - Finishes are shared by the two chambers and the loose chair.
- * @returns PBR inputs. Diffuse ambient lift helps an enclosed gallery without
- * implying a dynamic light or emission from the room's collision shell. */
+ * @returns Intrinsic PBR inputs. Only the actual diffuser and projected
+ * points emit; stone, glass and upholstery respond to scene lighting. */
 function swatches(c: TowerSettings) {
   const paint = (
     value: number,
     gain = 1,
     metallic = 0.05,
     roughness = 0.77 - 0.53 * c.polish,
-    emission = c.ambient,
+    emission = 0,
   ) => {
     const v = (s: number) => Math.min(1, (((value >> s) & 255) * gain) / 255);
     return { color: [v(16), v(8), v(0)] as Vec3, metallic, roughness, emission };

@@ -74,7 +74,7 @@ export async function buildTempleHangar(lod: Detail = 0, edits: Edits = {}) {
     accuracy: "conservative",
     survey,
   });
-  const chart = lod === 2 ? undefined : deckChart(p, lod);
+  const chart = lod === 2 ? undefined : deckChart(c, lod);
   hall.meshes = hall.meshes.map((m) => {
     if (m.material !== key("finish.deck") && m.material !== key("finish.inlay")) return m;
     if (chart) return { ...m, surfaceMap: chart(m.positions) };

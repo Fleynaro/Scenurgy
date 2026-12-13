@@ -13,7 +13,7 @@ export function sconce(f: Panel, id: string) {
   const at = f.move(0, 0, r * 1.36),
     hub = at.o;
   w.record(id, "sconce", hub);
-  if (w.recording) w.lights.push(at.at(0, tube / 2));
+  if (w.recording) w.lampCount++;
   const pt = (theta: number, y: number, radius: number) =>
     at.at(Math.cos(theta) * radius, y, Math.sin(theta) * radius);
   // Profile along +Y: narrow heel, flared lip, softly illuminated aperture.

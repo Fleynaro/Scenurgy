@@ -160,7 +160,7 @@ export function workshop<const T extends Table>(
     ["glow", "Lens brightness", 1.26, 2.4],
     ["wear", "Worn paint", 0.43, 1],
     ["gloss", "Steel polish", 0.59, 1],
-    ["fill", "Reflected fill", 0.21, 0.65],
+    ["fill", "Metal reflectance", 0.21, 0.65],
   ] as const) {
     defaults[key] = v;
     fields.push({ key, kind: "range", group: "Coatings", label, min: 0, max, step: 0.01 });
@@ -188,9 +188,9 @@ export function workshop<const T extends Table>(
           lens = pigments[key] === "lens";
         out[mark("finish." + key)] = {
           rgb: Number(p[key]),
-          metallic: metal ? 0.48 : 0.13,
+          metallic: metal ? 0.48 * (1 + Number(p.fill)) : 0.13,
           roughness: metal ? 0.81 - 0.54 * Number(p.gloss) : lens ? 0.26 : 0.66,
-          emission: lens ? Number(p.glow) : Number(p.fill),
+          emission: lens ? Number(p.glow) : 0,
           weathering: lens ? 0 : Number(p.wear),
           clearFinish: metal ? 0.65 * Number(p.gloss) : 0,
         };

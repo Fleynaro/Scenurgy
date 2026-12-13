@@ -16,6 +16,8 @@ const ranges = {
   eastRiser: [0.15, 0.19, 0.005, 0.17, "East riser height (m)", "Circulation"],
   galleryBays: [5, 7, 1, 6, "Rear gallery bays", "Circulation"],
   wingLength: [23, 29, 0.5, 26, "Wing link length (m)", "Circulation"],
+  liftRise: [7, 40, 0.05, 18.9, "Lift travel (m)", "Towers"],
+  approachBays: [4, 9, 1, 8, "Flat lift approach bays", "Towers"],
   towerFlights: [5, 8, 1, 7, "Council flights", "Towers"],
   towerSteps: [12, 17, 1, 15, "Council risers per flight", "Towers"],
   towerRise: [0.15, 0.19, 0.005, 0.18, "Council riser (m)", "Towers"],
@@ -29,6 +31,8 @@ const ranges = {
   lod: [0, 2, 1, 1, "Detail level", "Inspection"],
 } as const;
 const toggles = {
+  councilStairs: [false, "Historical staircase instead of lift", "Towers"],
+  parkUp: [false, "Park car at upper landing", "Towers"],
   cutaway: [false, "Survey · peel structure in preview only", "Inspection"],
   west: [true, "West LAAT/i", "Hangar"],
   east: [true, "East LAAT/i", "Hangar"],
@@ -36,9 +40,19 @@ const toggles = {
 export type TempleSettings = { readonly [K in keyof typeof ranges]: number } & {
   readonly [K in keyof typeof toggles]: boolean;
 };
+// New casts use a lift. Imported complete drafts predate that provider
+// and must retain their authored flight layout and room coordinates.
+export const liftDefaults = { councilStairs: true, parkUp: false, liftRise: 18.9, approachBays: 8 };
+function visibility(key: string) {
+  if (key.startsWith("tower")) return { visibleWhen: [{ councilStairs: [true] }] };
+  if (key === "parkUp" || key === "liftRise" || key === "approachBays")
+    return { visibleWhen: [{ councilStairs: [false] }] };
+  return {};
+}
 export const templeFields: readonly GalleryField[] = [
   ...Object.entries(ranges).map<GalleryField>(([key, [min, max, step, , label, group]]) => ({
     key,
+    ...visibility(key),
     min,
     max,
     step,
@@ -49,6 +63,7 @@ export const templeFields: readonly GalleryField[] = [
   })),
   ...Object.entries(toggles).map<GalleryField>(([key, [, label, group]]) => ({
     key,
+    ...visibility(key),
     label,
     group,
     kind: "toggle",
@@ -71,5 +86,11 @@ export function templeControls(lod: Detail, edits: Partial<TempleSettings> = {})
   // is 0.29 thick. Reserve a small service void above the uppermost finial.
   // Ignore arithmetic noise only, never a physical fraction of a millimetre.
   if (upper < 16.2 - 1e-9) throw RangeError("Overlapping hall slabs: increase east or west risers");
-  return { ...c, lod, bridge, upper };
+  return {
+    ...c,
+    lod,
+    bridge,
+    upper,
+    councilRise: c.councilStairs ? c.towerFlights * c.towerSteps * c.towerRise : c.liftRise,
+  };
 }
