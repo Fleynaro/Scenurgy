@@ -6,10 +6,10 @@ The original nine model builders are independent: the Jedi Archives, a skylight 
 
 Open **Model library → Star Wars → Levels** to edit each module. The three families are also exported as independent TypeScript entry points:
 
-| Entry point | Family |
-| --- | --- |
-| `@scenurgy/star-wars-pack/levels/jedi-temple/halls` | [Archives](halls/archives/README.md), [Skylight Hall](halls/skylight/README.md) and [Processional Hall](halls/processional/README.md) |
-| `@scenurgy/star-wars-pack/levels/jedi-temple/towers` | [High Council Chamber](towers/council/README.md) and [Star Map Rotunda](towers/rotunda/README.md) |
+| Entry point                                             | Family                                                                                                                                                                                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@scenurgy/star-wars-pack/levels/jedi-temple/halls`     | [Archives](halls/archives/README.md), [Skylight Hall](halls/skylight/README.md) and [Processional Hall](halls/processional/README.md)                                                                                             |
+| `@scenurgy/star-wars-pack/levels/jedi-temple/towers`    | [High Council Chamber](towers/council/README.md) and [Star Map Rotunda](towers/rotunda/README.md)                                                                                                                                 |
 | `@scenurgy/star-wars-pack/levels/jedi-temple/corridors` | [Window Gallery](corridors/window-gallery/README.md), [Processional Stair](corridors/processional-stair/README.md), [Gilded Arcade](corridors/gilded-arcade/README.md) and [Lantern Passage](corridors/lantern-passage/README.md) |
 
 The [additional screenshots](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5) add independent annex rooms, two corridor families and a hangar. The [annex](annex/README.md) includes the Archives Stack Hall, Beacon Room, Briefing Room, Laboratory, Terminal Colonnade and Blue-Runner Colonnade. Both colonnades have optional left/right quarter-turns, not just rotated straight modules. The [hangar](hangar/README.md) can be assembled without aircraft, or with instances of the existing LAAT/i, and has separately editable fixtures.
@@ -24,4 +24,4 @@ A different clear section requires a real Levels transition with matching values
 
 The optional sky is a presentation-only draw from the [shared preview stock](../shared/preview-sky.ts). It adds no physical geometry, optical surface or layout dependency.
 
-There is deliberately no aggregate temple builder, prescribed room arrangement, exterior building, or persistent World example in this change.
+The [connected interior builder](assembly/README.md) arranges these same modules into a multi-level Temple based on the supplied plan. It adds no exterior building or persistent World example. The individual builders remain independently editable.

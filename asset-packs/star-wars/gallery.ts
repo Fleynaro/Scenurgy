@@ -1,4 +1,5 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
 import { jediAnnexCards } from "./levels/jedi-temple/annex";
 import { templeHangarCards } from "./levels/jedi-temple/hangar";
 import { templeCorridorCards } from "./levels/jedi-temple/corridors";
@@ -74,6 +75,7 @@ export default [
   ...templeCorridorCards,
   ...jediHallCards(starWarsManifest),
   ...jediTowerCards,
+  ...jediAssemblyCards(starWarsManifest),
   ...jediAnnexCards(starWarsManifest),
   ...templeHangarCards,
   ...broadsideCards(starWarsManifest),

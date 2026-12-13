@@ -6,6 +6,10 @@ Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../A
 
 Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Expose independent low-level controls; whole-object styles are editable parameter presets, never opaque style enums. Document each builder's parameters in its own README (or link its canonical reference) and embed genuine generated screenshots. The shared gate applies even where historical recipes must remain unchanged.
 
+## Visual realism gate
+
+Apply the [shared realism and efficient PBR rules](../AGENTS.md#6-visual-realism-and-efficient-pbr) to every Star Wars builder and assembled level. Reuse parameterized wall, floor, light and window materials across modules; check joins and physically plausible responses in a properly lit production scene. A glazing panel should reveal the real geometry behind it, not a backdrop used to hide a missing room.
+
 ## Mandatory builder acceptance rules
 
 These requirements are release gates, not optional suggestions. Apply them to every new builder and every modification of an existing builder, including geometry helpers, composed providers and gallery-only examples. Read the repository-wide instructions and the governing SDK, builder, materials, testing and Semantic Vision plans first. Preserve public contracts and pinned historical recipes.
