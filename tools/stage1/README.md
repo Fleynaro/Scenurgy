@@ -4,6 +4,26 @@
 
 Run `npm run verify:stage1` in the checkout with the pinned Node version. It emits a JSON **pending** verdict and exits nonzero. The [entry point](verify.mjs) only inspects inputs: no network, suite dispatch, device enrollment, artifact creation, baseline acceptance or helpfully invented test results. A missing manifest is a release blocker, not a request to generate one. `npm run verify:foundation` remains a separate executable local regression suite. A green foundation run does not close T11.
 
+## A focused local execution
+
+After `npm ci` on the exact Node version in `.nvmrc`, run
+`npm run verify:stage1:local` from a clean candidate checkout. This separate
+[command](local.mjs) executes only the three [pinned furnishing cases](local-profile.ts)
+for the local `goal-driven/GD02/independent-provider-substitution` slice:
+an independently installed seating provider and cold recipe, actual geometric
+refusal with bounded substitution, and an exact pin that must not be replaced.
+The [shared fixture runner](../provider-fixtures/builder.ts) accepts only exact
+executed file/title pairs and fails on skipped, absent or additional results.
+It runs one local worker, with no shell commands or selectors read from evidence.
+
+The JSON result identifies the source revision, lock file digest, Node profile,
+exact case outcomes and the digest of the child process report. Exit 0 means
+only this scoped source run passed; exit 1 is a failed run and exit 2 blocks
+dispatch on a dirty/unavailable checkout, wrong Node version or unexpected
+arguments. No manifest, snapshot updates, build pin or release approval is
+produced. Release preflight is still pending; outside review, device and full
+profile blockers are deliberately untouched.
+
 ## Inputs and names
 
 The [input reader](inputs.ts) defaults to `test-results/stage1/manifest.json` (ignored generated evidence), or reads one local regular file with `npm run verify:stage1 -- --manifest /path/to/manifest.json`. Use an external/ignored path so adding a manifest does not change the source whose identity it records. Input is limited to 2 MiB and 4,096 rows per collection. The reader collects the current full Git commit, the SHA-256 of the actual package-lock bytes, the pinned Node version and checkout cleanliness. It never follows artifact references or executes commands inside a manifest. No arguments are forwarded to Playwright, a reproducer or an acceptance command.

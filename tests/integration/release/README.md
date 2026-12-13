@@ -7,3 +7,8 @@
 Run `npx vitest run tests/integration/release`. These tests verify the **verifier's rejection behavior**, not an engine gate, an approved visual or a physical-device run.
 
 Goal-driven regressions require six suite-qualified production discriminators and distinct development and unseen property cohorts under GD03. They drop unseen evidence while inflating the development case count, reuse the same input fixture across profiles, try a visual or automated record in place of the GD06 architecture review, and confirm that unauthenticated metadata keeps the candidate pending.
+
+[Local gate controls](local-profile.test.ts) verify that dirty source, wrong
+runtime flags and a child report with no tests cannot pass the narrow GD02
+entry point. The actual furnishing cases run separately with the
+[local reproduction command](../../../tools/stage1/README.md#a-focused-local-execution).
