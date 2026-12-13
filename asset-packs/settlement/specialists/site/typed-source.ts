@@ -1,3 +1,4 @@
+import { componentGraphs, checkComponentGraphs } from "./topology";
 import { walkNetworkOperation } from "./walk-network";
 import {
   canonicalHash,
@@ -79,7 +80,16 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
         ),
       ),
     );
-  if (!kit.promenades && !kit.packedFloors && !kit.strata && !kit.walkNetworks && !decks) return;
+  const graphs = componentGraphs(ir, kit.metadata, kit.stock);
+  if (
+    !kit.promenades &&
+    !kit.packedFloors &&
+    !kit.strata &&
+    !kit.walkNetworks &&
+    !decks &&
+    !graphs.size
+  )
+    return;
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -112,7 +122,8 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.promenades === true ||
     kit.packedFloors === true ||
     kit.walkNetworks === true ||
-    request.crossings !== undefined
+    request.crossings !== undefined ||
+    request.items.some((i) => kit.stock.form(i.form)?.graphOperation !== undefined)
   );
 }
 
@@ -155,6 +166,8 @@ export async function checkSiteSource(
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
   if (kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks)
     ensure(priorRevision === 0);
+  checkComponentGraphs(ir, request, kit.stock, kit.metadata);
+  if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently
   // fits a broader interval. A resealed construction cannot relax the ticket.
   if (

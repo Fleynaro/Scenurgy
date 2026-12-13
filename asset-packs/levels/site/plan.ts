@@ -1,4 +1,6 @@
 import { sitePalette, sitePedestrian, type SiteStyle } from "@scenurgy/settlement-pack";
+import type { BoundedGraph } from "@scenurgy/contracts";
+import { circulation } from "./circulation";
 import { matchPassageEndpoint } from "../plan/connection";
 import { fraction, planLevel } from "../plan/search";
 import { baseFinish, type Finish, type Passage, type Profile, type Room } from "../plan/spec";
@@ -66,6 +68,7 @@ export type Junction = 0 | 3 | 4;
  * @param depth - Odd-cell parcel depth, in metres.
  * @param extended - Whether the lot reserves additional attached bays.
  * @param degree - Required portal count at the common landing; never a preset id.
+ * @param graphDemand - Optional installed internal connectivity, not a road graph.
  * @returns A connected instance of the normal Levels graph grammar. The
  * central, rectangular bay is the survey's measured furnishing host. Extra
  * cells grow independently at the two free ends of its required through aisle;
@@ -78,6 +81,7 @@ export function planWing(
   depth: number,
   extended: boolean,
   degree: Junction = 0,
+  graphDemand?: BoundedGraph,
 ) {
   if (floors !== 1 && !(extended && floors === 2)) throw RangeError("Unserved deck count");
   const finish = lining(style, seed);
@@ -133,7 +137,11 @@ export function planWing(
     });
   };
   let mouth = "core";
-  if (extended) {
+  if (graphDemand) {
+    const extendedGraph = circulation(graphDemand, seed, floors, width, height, aperture, storey);
+    rooms.push(...extendedGraph.rooms);
+    links.push(...extendedGraph.links);
+  } else if (extended) {
     // A branch node is beyond the measured furnishing floor. Local items
     // therefore keep the existing through aisle clear, independent of their
     // envelope and orientation; none can block an outward lateral portal.

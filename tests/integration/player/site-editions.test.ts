@@ -125,7 +125,7 @@ it("keeps pre-branch room and palette reader versions exact", async () => {
   const priorLock = "2391c2b10793328c8b0d1662c4b7b4be56dfa1a224cabd276c93e385a2e61d6f";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.3\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.1\.0-/u);
   expect(prior.metadata.packPin("palette")).toEqual(active.metadata.packPin("palette"));
@@ -138,7 +138,7 @@ it("does not reinterpret prior street frontage as an authored metric turn", asyn
   expect(active.metadata.packPin("streetfronts")).toBeDefined();
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("streetfronts")).toBeUndefined();
-  expect(prior.metadata.packPin("rooms")).toEqual(active.metadata.packPin("rooms"));
+  expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
 }, 20000);
 
 it("keeps the previous wet surface and exact metric front readers", async () => {
@@ -151,6 +151,16 @@ it("keeps the previous wet surface and exact metric front readers", async () => 
     (await installUpland(subalpineSitePack)).metadata.packPin("habitat"),
   );
   expect(prior.metadata.packPin("streetfronts")).toEqual(active.metadata.packPin("streetfronts"));
+}, 20000);
+
+it("retains pre-graph rooms for the original cascade catalog", async () => {
+  const priorLock = "8978644b6815b9b2e33560d8f9fd663bb25f155d65dd8e3bd139cb106b47f677";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.3\.0-/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
+  expect(prior.metadata.packPin("habitat")).toEqual(active.metadata.packPin("habitat"));
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {

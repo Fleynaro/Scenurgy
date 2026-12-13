@@ -51,10 +51,16 @@ export function cut(x: number, tri: Vec3[]): Section | undefined {
 
 /** @param extended - Require a connected additional room beyond the furnishing bay.
  * @param item - Hard placement and storey claims. @param mesh - One physical LOD.
+ * @param arrival - Exact landing at the end of the street-to-floor route.
  * @returns Evidence from real triangle spans along the through aisle. Blocker
  * bounds are deliberately conservative. An extra partition, absent tread,
  * unreachable upper floor or a changed sill cannot be accepted by slot count. */
-export function verifyWing(extended: boolean, item: SiteItem, mesh: SiteGeometry): boolean {
+export function verifyWing(
+  extended: boolean,
+  item: SiteItem,
+  mesh: SiteGeometry,
+  arrival = "rear",
+): boolean {
   const { min, max } = mesh.bounds;
   const width = mesh.coverage.cellSize * item.width,
     end = (mesh.coverage.cellSize * item.depth) / 2;
@@ -91,7 +97,7 @@ export function verifyWing(extended: boolean, item: SiteItem, mesh: SiteGeometry
         const a = point(batch, i),
           b = point(batch, i + 1),
           c = point(batch, i + 2);
-        if (part === "cell.rear.floor.deck") {
+        if (part === "cell." + arrival + ".floor.deck") {
           // The native room fan's first vertex is its physical centre.
           start = a[2];
           rear++;

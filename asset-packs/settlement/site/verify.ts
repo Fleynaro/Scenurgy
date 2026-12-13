@@ -7,6 +7,7 @@ import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
 import { needsLanding } from "./relief";
 import { stockSpill } from "./footprint";
+import { sameTopology } from "./topology";
 import { admitsCentre } from "./centres";
 import {
   stockExtents,
@@ -40,6 +41,7 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
     a.floors === b.floors &&
     a.entrance === b.entrance &&
     a.facing === b.facing &&
+    sameTopology(a.topology, b.topology) &&
     a.support === b.support &&
     sameStyle(a.style, b.style) &&
     vector(a.pin, b.pin) &&

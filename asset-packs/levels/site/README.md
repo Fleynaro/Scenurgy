@@ -51,3 +51,37 @@ The planner fits a rectangular hub beyond the service floor, distributes a round
 ![Four-way upper landing with a circular destination, rectangular destination, desk, stairs and envelope](junction.jpg)
 
 The [installed Standard test](../../../tests/integration/player/p20-branching.test.ts) uses seed 984743, two elevations, separate desk, chair and hamper requests, a street connection and the two structural constraints above. It recovers a checkpoint, proves both detail tiers, displaces a connector by five centimetres and lowers a ceiling in separate negative probes. Disallowing both eligible topologies leaves the journal untouched. The Chromium views use the same fixed inspection harness as above and the actual recovered near geometry.
+
+## Named circulation graphs
+
+Use **rooms 1.3.0** to require particular connections rather than a minimum junction degree. Keep the ordinary `rooms:Interior` item and service constraints. Add a graph to the draft's existing shapes and refer to it in a hard constraint. Nothing in the graph prescribes module positions, openings or a builder.
+
+```ts
+const modules = {
+  kind: "graph",
+  directed: true,
+  nodes: ["hall", "bay", "stacks", "loft", "balcony"],
+  edges: [
+    { id: "east", from: "hall", to: "bay" },
+    { id: "main", from: "hall", to: "loft" },
+    { id: "span", from: "loft", to: "balcony" },
+    { id: "aisle", from: "loft", to: "stacks" },
+  ],
+};
+const command = {
+  ...draft,
+  shapes: { ...draft.shapes, modules },
+  constraints: [
+    ...draft.constraints,
+    author.require("paths", "rooms:circulation", author.ref("venue"), author.shape("modules")),
+  ],
+};
+```
+
+A directed edge means “grow this connection away from the entrance”, not “walk one way”. IDs are local labels, not direction, position or style hints. The [planner](circulation.ts) derives the root, orders subtrees by size and searches free sockets. It backtracks when a landing would be reused or fail to fit. One leaf gets a circular chamber, the remaining chambers are rectangular, and each connector mates two matching cross sections. Adjacent arms can use different profiles. The existing entrance, separate furnishing bay, room cuts and corridor sweeps remain part of the same physical assembly. Set `floors: 2` on the venue for one 3.2 m flight to the largest connected branch. It is not necessary to name that branch.
+
+**Boundaries:** fresh named owner, one or two elevations, directed tree of 3–8 nodes, 2–3 children at its root and 0–3 at each other node. Use unique node and edge IDs of up to 20 ASCII letters, digits, underscores or hyphens, starting with a letter. The minimum reservation is 39 × 72 m. A five-by-three grid bounds the socket search to 512 probes; some valid trees may still not fit. Cycles, unconnected chambers, excessive degree and omitted proof cannot silently become a smaller wing. Ordinary requests without a graph keep their existing choices, and `legacyRoomsV12` preserves the previous vocabulary and recipes.
+
+![A furnished entry, two distinct junctions, stair flight and mixed profiles recovered in one Standard World](circulation.jpg)
+
+The [installed example](../../../tests/integration/player/p20-circulation.test.ts) uses a different seven-node tree, seed 527713 and an independent street link. Both detail tiers survive checkpoint recovery. The [physical reader](survey-network.ts) joins the named connectors back to measured floor rims, including every tread between the lower and upper hubs. Reassigning endpoints across floors or moving one tread fails verification. A cyclic requirement leaves the World unchanged. The image shows the recovered near tier with the same inspection lighting as above. It is not a city-density or mobile performance benchmark.

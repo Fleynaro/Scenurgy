@@ -1,3 +1,4 @@
+import { parseSymbol } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
@@ -93,6 +94,10 @@ export interface SiteStockRecipe {
   readonly type: string;
   /** Optional explicit authored design pin for this resolver. */
   readonly design?: string;
+  /** Optional, catalog-pinned signature (entity,graph) -> boolean. When
+   * present the recipe requires that exact input, and is never an implicit
+   * fallback for ordinary clients requesting only its output capability. */
+  readonly graphOperation?: string;
   /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
   readonly width: number;
   readonly depth: number;
@@ -147,6 +152,14 @@ export function siteStockRegistry(
   const offers = new Map<string, SiteStockRecipe>();
   for (const recipe of recipes) {
     const key = recipe.provider + "/" + recipe.type;
+    if (
+      recipe.graphOperation !== undefined &&
+      (!recipe.verify ||
+        !parseSymbol(recipe.graphOperation, "").startsWith(
+          parseSymbol(recipe.provider, "").slice(0, recipe.provider.indexOf(":") + 1),
+        ))
+    )
+      throw RangeError("Unowned graph operation");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
     forms.set(row.form, row);
@@ -207,7 +220,8 @@ export function buildSiteStock(
   access = false,
 ): void {
   const recipe = registry.form(item.form);
-  if (!recipe) throw RangeError("Missing site stock geometry");
+  if (!recipe || recipe.graphOperation !== item.topology?.operation)
+    throw RangeError("Missing site stock geometry");
   recipe.build(frame, item, width, depth, seed, access);
 }
 /** @param item - Selected physical recipe and resolved floor count and finish.
@@ -233,6 +247,7 @@ export function stockExtents(
   const recipe = registry.form(item.form);
   if (
     !recipe ||
+    recipe.graphOperation !== item.topology?.operation ||
     (item.pavedEntry && (!recipe.pavedSill || !item.entrance || !pavedSill(item, step)))
   )
     return;

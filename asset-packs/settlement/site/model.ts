@@ -6,6 +6,7 @@ import type {
   SignedAvenue,
 } from "./regions/contracts";
 import type { TributaryRun } from "./regions/tributary-grant";
+import type { BoundedGraph } from "@scenurgy/contracts";
 import type { CentreMask } from "./centres";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
@@ -68,6 +69,9 @@ export interface SiteItem {
   readonly pin?: Cell;
   /** Required actual asset-local +Z orientation. Unspecified retains the whole legal domain. */
   readonly facing?: SiteTurn;
+  /** Required internal connectivity in a supplier-owned namespace. The
+   * graph is local to this owner; its nodes do not allocate new World roles. */
+  readonly topology?: { readonly operation: string; readonly graph: BoundedGraph };
   readonly region?: readonly [number, number, number, number];
   /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */
   readonly allowedCells?: readonly number[];

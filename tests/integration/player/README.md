@@ -21,6 +21,8 @@ a real World.Generate commit into the independent static-surface preflight. Rein
 the same vertices under a foreign local frame fails. This is the CPU handoff, distinct from
 the native contact and browser rendering tests.
 
+[Named interior graph](p20-circulation.test.ts) fits two connected junctions from a directed tree without authored coordinates. Both recovered tiers must preserve named connections, service placements and actual storey access. A swapped branch, foreign operation, displaced stair or cycle cannot substitute for that graph.
+
 [Branching interior](p20-branching.test.ts) requests a four-way circulation pattern through structural constraints, furnishes the lower floor, cold-loads both geometry tiers and checks that a shifted crossing or lowered beam invalidates the proof.
 
 [Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.

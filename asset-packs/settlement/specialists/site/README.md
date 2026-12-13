@@ -24,6 +24,10 @@ The worker and in-process fallback use one [coupled operation](operation.ts). Th
 
 [A partially supplied district](../../../../tests/integration/settlement/site-feeder-capacity.test.ts) counts the distinct foundation pages the original street can possibly support. This is an optimistic upper bound for one proposed field: overlap, a bad stock envelope or missing support can still reduce it. If the upper bound falls below the required minimum, search may propose an additional dry mouth even when the district already contains a street. The full assignment and all retained port characteristics must still be proven; the allowance and one-owner-per-streaming-page constraint have not changed.
 
+## Internal component connections
+
+A provider can require a hard `(entity, graph) → boolean` operation on one fresh named owner. The [projection](topology.ts) matches the registered operation and catalog signature, checks a small, canonical [graph](../../site/topology.ts) and carries the exact shape through selection. This is not a street network, a population template, a list of extra entities or permission to alter a saved site. [Cold source verification](typed-source.ts) rejoins the operation, shape and explicit floor demand against the original command, independently of the proposed stock row. The provider proves its own geometry; for example, see the [Levels reader](../../../levels/site/survey-network.ts).
+
 ## Sparse pedestrian networks
 
 The [walknet capability](walk-network.ts) turns a connected-component requirement over

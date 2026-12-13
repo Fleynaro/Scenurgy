@@ -191,6 +191,7 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
 /** @param extended - Reserve space for attached modules and vertical circulation.
  * @param fitPanels - Subdivide fitted trim at each bend of the actual tube.
  * @param degree - Required number of sockets at the branch landing.
+ * @param graphOperation - Input authority for an explicit topology, if installed.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
@@ -198,9 +199,19 @@ export function buildWing(
   extended: boolean,
   fitPanels: boolean,
   degree: Junction = 0,
+  graphOperation?: string,
 ): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access) => {
-    const { cells, runs, entry } = planWing(seed, item.style, item.floors, depth, extended, degree);
+    if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
+    const { cells, runs, entry } = planWing(
+      seed,
+      item.style,
+      item.floors,
+      depth,
+      extended,
+      degree,
+      item.topology?.graph,
+    );
     for (const cell of cells) mount(frame, cell, seed, fitPanels);
     for (const run of runs) mount(frame, run, seed, fitPanels);
     const [x, , z] = entry.b.at;

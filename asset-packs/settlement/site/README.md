@@ -120,6 +120,10 @@ work account. A hard pin on the costly location stays unresolved with
 
 The [two-pack control](../../../tests/integration/generation/site-assessments.test.ts) first observes an unconstrained placement. An independent policy requires another position and asks a separately installed instrument to measure it. Removing the instrument refuses publication, and reversing installation order reproduces the cold readback. Service capacities count distinct directed consumers over the full graph. A stock capacity cannot enlarge an exclusive physical contact port.
 
+### Provider-bound component graphs
+
+An installed stock recipe can opt into one qualified `graphOperation` and must supply a physical reader. The [bounded graph input](topology.ts) records exact local node IDs, directedness, edge IDs and endpoints alongside that operation. The limit is eight nodes, eight edges and 1,536 bytes per owner, 6,144 bytes of graph commitments per request. No code or solver-supplied coordinates travel in these values. [Placement verification](verify.ts) compares them with the original role before checking actual geometry. A graph-bearing candidate cannot stand in for an ordinary one or vice versa. [Levels circulation](../../levels/site/README.md#named-circulation-graphs) is one implementation.
+
 ### Nested placement
 
 [Supported volumes](interiors.ts) participate in the ordinary placement search. An

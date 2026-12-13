@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
-import { author, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { author, parseDurableId, parseLocalId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import {
   buildSiteGeometry,
@@ -228,6 +228,25 @@ it("cannot trade away a pinned third floor or publish its contents alone", async
 it("admits every linked article at both tiers across independent style, pitch and seed extremes", async () => {
   const { stock } = await installSiteProviders(suppliers);
   for (const r of suppliers.flatMap((pack) => pack.recipes)) {
+    const id = (name: string) => parseLocalId(name, "");
+    // Exercise every recipe with its required input; never invent a
+    // no-graph fallback just so an independent inventory sweep can run.
+    const topology = r.graphOperation
+      ? {
+          operation: r.graphOperation,
+          graph: {
+            kind: "graph" as const,
+            directed: true,
+            nodes: ["a", "b", "c", "d", "e"].map(id),
+            edges: [
+              { id: id("one"), from: id("a"), to: id("b") },
+              { id: id("three"), from: id("b"), to: id("d") },
+              { id: id("two"), from: id("a"), to: id("c") },
+              { id: id("z"), from: id("b"), to: id("e") },
+            ],
+          },
+        }
+      : undefined;
     for (const [seed, pitch, period, richness] of [
       [913, 1, 1, 0],
       [36113, 1.3, 0, 1],
@@ -238,6 +257,7 @@ it("admits every linked article at both tiers across independent style, pitch an
       const result = stockExtents(
         {
           id: "probe",
+          ...(topology && { topology }),
           form: r.form,
           entrance: r.entrance,
           floors: period === 1 ? r.maxFloors : 1,

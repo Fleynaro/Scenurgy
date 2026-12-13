@@ -6,13 +6,14 @@ type Fan = { at: Vec3; rim: Vec3[] };
 type Strip = { from: number; to: number; region: number };
 
 /** @param mesh - A single, fully indexed owner at the actual transferred precision.
+ * @param pattern - Exact set of named floor slots for this receiver.
  * @returns Physical module centres and perimeters from the existing fan geometry.
  * Never consult the authoring graph when checking which sockets actually survived. */
-function fans(mesh: SiteGeometry) {
+export function fans(mesh: SiteGeometry, pattern = /^cell\.(rear|arm\d+)\.floor\.deck$/u) {
   const found = new Map<string, Fan>();
   for (const batch of mesh.batches)
     for (const part of batch.parts) {
-      const id = /^cell\.(rear|arm\d+)\.floor\.deck$/u.exec(part.part)?.[1];
+      const id = pattern.exec(part.part)?.[1];
       if (!id) continue;
       for (let i = part.firstFace * 3; i < (part.firstFace + part.faceCount) * 3; i += 3) {
         const pivot = point(batch, i),
@@ -40,7 +41,7 @@ function fans(mesh: SiteGeometry) {
  * The native 48-sided drum retains over half its rim after a single cut;
  * clipped jamb vertices on that polygon remain within 0.3% of its radius.
  * Do not count a mere collection of panels as a round or a square room. */
-function curved({ at, rim }: Fan) {
+export function curved({ at, rim }: Fan) {
   if (rim.length === 4) {
     const p = rim[0];
     if (!p) return;
@@ -66,12 +67,20 @@ function curved({ at, rim }: Fan) {
 
 /** @param id - Stable semantic path of this module and its connector.
  * @param a - Landing centre. @param b - End-room centre at the same elevation.
- * @param mesh - Independent transfer.
+ * @param mesh - Independent transfer. @param source - Portal owner.
+ * @param target - Opposing room, not a connector-local endpoint.
  * @returns Each shoulder and the centreline must cross three contiguous,
  * correctly oriented surfaces: landing, sweep, then room. In addition, reject
  * ANY obstacle entering the entire walk prism, not only one of the three rays.
  * Site placement applies a later rigid cardinal rotation to the whole assembly. */
-function reachable(id: string, a: Vec3, b: Vec3, mesh: SiteGeometry) {
+export function reachable(
+  id: string,
+  a: Vec3,
+  b: Vec3,
+  mesh: SiteGeometry,
+  source = "rear",
+  target = id,
+) {
   const dx = b[0] - a[0],
     dz = b[2] - a[2],
     length = Math.hypot(dx, dz);
@@ -87,11 +96,11 @@ function reachable(id: string, a: Vec3, b: Vec3, mesh: SiteGeometry) {
   for (const batch of mesh.batches)
     for (const range of batch.parts) {
       const region =
-        range.part === "cell.rear.floor.deck"
+        range.part === "cell." + source + ".floor.deck"
           ? 0
           : range.part.startsWith("link." + id + ".") && range.part.endsWith(".floor.deck")
             ? 1
-            : range.part === "cell." + id + ".floor.deck"
+            : range.part === "cell." + target + ".floor.deck"
               ? 2
               : -1;
       for (let i = 3 * range.firstFace; i < 3 * (range.firstFace + range.faceCount); i += 3) {

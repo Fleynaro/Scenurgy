@@ -1,0 +1,177 @@
+import type { BoundedGraph } from "@scenurgy/contracts";
+import { fraction } from "../plan/search";
+import type { Passage, Profile, Room } from "../plan/spec";
+
+/** Graph IDs live in a namespace disjoint from the automatic service core,
+ * street entrance, and arrival throat. Preserve user identities in the mesh,
+ * not the ordinal of a chosen search branch. */
+export const nodeId = (id: string) => "n_" + id;
+export const edgeId = (id: string) => "e_" + id;
+type Edge = BoundedGraph["edges"][number];
+type Station = readonly [number, number];
+
+/** @param graph - Normalized named connectivity. A directed edge is one
+ * outward construction dependency, not a one-way door for a pedestrian.
+ * @returns One connected, rooted tree. Decline impossible sockets, cycles,
+ * detached components and overlong part paths instead of deleting edges. */
+export function rooted(graph: BoundedGraph) {
+  const key = /^[A-Za-z][A-Za-z0-9_-]{0,19}$/u;
+  if (
+    !graph.directed ||
+    graph.nodes.length < 3 ||
+    graph.nodes.length > 8 ||
+    graph.edges.length !== graph.nodes.length - 1
+  )
+    return;
+  const outgoing = new Map(graph.nodes.map((id) => [id, [] as Edge[]]));
+  const incoming = new Set<string>();
+  for (const e of graph.edges) {
+    const row = outgoing.get(e.from);
+    if (!row || row.length === 3 || !outgoing.has(e.to) || !key.test(e.id) || incoming.has(e.to))
+      return;
+    row.push(e);
+    incoming.add(e.to);
+  }
+  const root = graph.nodes.find((id) => !incoming.has(id));
+  if (!root || (outgoing.get(root)?.length ?? 0) < 2 || graph.nodes.some((id) => !key.test(id)))
+    return;
+  const order = [root];
+  for (const id of order) for (const e of outgoing.get(id) ?? []) order.push(e.to);
+  if (order.length !== graph.nodes.length) return;
+  return { root, outgoing, order };
+}
+
+/** Port assignment in a compact metric envelope. Seed fixes preference, never
+ * legality. A later conflict releases the prior socket *and* its landing.
+ * The front row stays behind the reserved central furnishing bay. Opposing
+ * cells are separated by >=8 m, leaving >=2.8 m between 5.2 m outer rooms.
+ * The first interval is longer when a stair needs 31 real treads.
+ * @param tree - Directed tree without collisions in its symbolic names.
+ * @param seed - Addressed variation. @returns Named cardinal stations, the
+ * primary axial edge and the ordinary connectors in parent-before-child order. */
+function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number) {
+  const { root, outgoing, order } = tree;
+  const sizes = new Map<string, number>();
+  for (const id of [...order].reverse())
+    sizes.set(id, 1 + (outgoing.get(id) ?? []).reduce((n, e) => n + (sizes.get(e.to) ?? 0), 0));
+  // Lead to the most connected subtree first to avoid spending the through
+  // flight on a dead end. No role label or known sequence selects the layout.
+  const edges = order.flatMap((id) =>
+    [...(outgoing.get(id) ?? [])].sort(
+      (a, b) =>
+        (sizes.get(b.to) ?? 0) - (sizes.get(a.to) ?? 0) ||
+        fraction(seed, "edge/" + a.id) - fraction(seed, "edge/" + b.id),
+    ),
+  );
+  const primary = edges[0];
+  if (!primary) throw RangeError("Missing topology");
+  const cells = new Map<string, Station>([[root, [0, 0]]]);
+  let debt = 512;
+  function visit(i: number): boolean {
+    const edge = edges[i];
+    if (!edge) return true;
+    const origin = cells.get(edge.from);
+    if (!origin) throw Error("Missing parent");
+    const sign = fraction(seed, "side/" + edge.id) < 0.5 ? 1 : -1;
+    for (const [dx, dz] of [
+      [0, -1],
+      [sign, 0],
+      [-sign, 0],
+      [0, 1],
+    ] as const) {
+      if (--debt < 0) throw RangeError("Socket trial allowance exhausted");
+      if (i === 0 && dz !== -1) continue;
+      const x = origin[0] + dx,
+        z = origin[1] + dz;
+      if (
+        Math.abs(x) > 2 ||
+        z > 0 ||
+        z < -2 ||
+        [...cells.values()].some(([u, v]) => u === x && v === z)
+      )
+        continue;
+      cells.set(edge.to, [x, z]);
+      if (visit(i + 1)) return true;
+      cells.delete(edge.to);
+    }
+    return false;
+  }
+  if (!visit(0)) throw RangeError("No circulation embedding in the admitted lot");
+  return { cells, edges, primary };
+}
+
+/** @param graph - Sparse explicit topology, free of placement presets.
+ * @param seed - Native planner seed. @param floors - Number of elevations.
+ * @param width - Inner sweep width, metres. @param height - Doorway height.
+ * @param aperture - Inherited vault shape. @param rise - Actual storey rise.
+ * @returns Inputs for the native Levels SAT and portal solver. There is no
+ * second shell generator: all wall cuts, adapters, geometry and collision
+ * evidence still come from the standard fitted cells and sweeps. */
+export function circulation(
+  graph: BoundedGraph,
+  seed: number,
+  floors: number,
+  width: number,
+  height: number,
+  aperture: Profile,
+  rise: number,
+) {
+  const tree = rooted(graph);
+  if (!tree) throw RangeError("Unsupported component graph");
+  const { cells, edges, primary } = embed(tree, seed);
+  const leaves = tree.order.filter((id) => !tree.outgoing.get(id)?.length);
+  const drum = leaves[Math.floor(fraction(seed, "drum") * leaves.length)];
+  const rooms = tree.order.map((id): Room => {
+    const diameter = 4.6 + fraction(seed, "size/" + id) * 0.6;
+    return {
+      id: nodeId(id),
+      shape: id === drum ? "round" : "box",
+      width: diameter,
+      depth: diameter,
+      height: height + 0.85 + fraction(seed, "roof/" + id) * 0.3,
+    };
+  });
+  const radius = (id: string) => {
+    const size = rooms.find((r) => r.id === nodeId(id))?.width;
+    if (!size) throw Error("Unknown module");
+    // The round terminal is a planar chord cut. Its half-chord includes
+    // the same 20 cm of jamb on each side as the shared seat function.
+    return id === drum ? Math.sqrt((size / 2) ** 2 - (width / 2 + 0.2) ** 2) : size / 2;
+  };
+  // Keep a straight, empty apron between the central service aisle and
+  // the named lower junction. A branch can never cut a furnishing bay.
+  const links: Passage[] = [
+    { id: "stem", from: "core", to: nodeId(tree.root), bearing: -90, run: 2.5, profile: aperture },
+  ];
+  for (const e of edges) {
+    const a = cells.get(e.from),
+      b = cells.get(e.to);
+    if (!a || !b) throw Error("Unmeasured endpoint");
+    const climb = e === primary && floors === 2;
+    const bearing = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+    const gap = floors === 2 && a[1] !== b[1] && Math.max(a[1], b[1]) === 0 ? 14.7 : 8;
+    // Give both sockets the same local cross section. A single flat layer
+    // of facing over a twisted, short round-to-square adapter can sink into
+    // its backing before reaching the next bay. Neighbouring arms still
+    // have independent profiles; only a single span must match itself.
+    const profile =
+      e.to === drum
+        ? "round"
+        : climb
+          ? aperture
+          : fraction(seed, "portal/" + e.id) > 0.5
+            ? "square"
+            : aperture;
+    links.push({
+      id: edgeId(e.id),
+      from: nodeId(e.from),
+      to: nodeId(e.to),
+      bearing,
+      run: gap - radius(e.from) - radius(e.to),
+      ...(climb && { stairs: true, rise, finish: { overhead: 0 } }),
+      profile,
+      endProfile: profile,
+    });
+  }
+  return { rooms, links };
+}

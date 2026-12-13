@@ -1,3 +1,4 @@
+import { componentGraphs } from "./topology";
 import { projectZonePaint } from "./zone-paint";
 import { measuredBay } from "../../site/lattice";
 import { projectRegions } from "./regional";
@@ -89,7 +90,14 @@ function prepare(
   const roots = ir.entities.filter((e) => e.type === siteRoot);
   const ground = roots[0];
   ensure(ground && roots.length === 1);
-  const roles = new Set(ir.entities.filter((e) => e !== ground).map((e) => e.id));
+  const roles = new Set<string>(ir.entities.filter((e) => e !== ground).map((e) => e.id));
+  const graphs = componentGraphs(ir, catalog, stock);
+  ensure(
+    !identities || (!graphs.size && !identities.site.record.request.items.some((i) => i.topology)),
+  );
+  for (const owner of graphs.keys()) ensure(roles.has(owner));
+  // A component graph is scoped to one physical owner, not a repeated group.
+  for (const group of populations) ensure(!graphs.has(group.role));
   const calls = ir.constraints.map(call);
   const inherited = new Set(ir.constraints.filter((c) => c.inherited).map(call));
   const services: SiteLink[] = [];
@@ -224,6 +232,7 @@ function prepare(
     )
       continue;
     const { op, args } = c;
+    if (args[0]?.kind === "role" && graphs.get(args[0].ref)?.operation === op) continue;
     if (op === "site:limit") {
       const key = args[0],
         max = number(args[1]);
@@ -354,11 +363,14 @@ function prepare(
         if (e === ground) return e.design ? "RejectedAssignment" : { role: e.id, cost: 0 };
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";
+        const topology = graphs.get(e.id);
+        if (recipe.graphOperation !== topology?.operation) return "RejectedAssignment";
         if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
           return "RejectedAssignment";
         const item = refine(
           {
             form: recipe.form,
+            ...(topology && { topology }),
             id: e.id,
             ...parcelCells(recipe, step),
             style: preferred,

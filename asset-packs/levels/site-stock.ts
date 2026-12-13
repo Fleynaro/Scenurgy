@@ -5,6 +5,7 @@ import type {
 import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
+import { circulationOperation, verifyCirculation } from "./site/survey-network";
 import { verifyWing } from "./site/readback";
 
 /** @param extended - A connected spine requires more reserve than a single
@@ -101,7 +102,7 @@ function junction(degree: 3 | 4): SiteProviderLink {
   };
 }
 const branches = [junction(3), junction(4)];
-const current: SiteProviderPack = {
+export const legacyRoomsV12: SiteProviderPack = {
   ...legacyRoomsV11,
   version: "1.2.0",
   symbols: [
@@ -141,5 +142,46 @@ const current: SiteProviderPack = {
     "rooms:FourWay": "An arrival, two lateral corridors and a through passage at one landing.",
   },
   recipes: [...legacyRoomsV11.recipes, ...branches],
+};
+/** One implementation of the existing Branching type with an explicit,
+ * operator-bound internal graph. The 5-by-3 packing lattice covers at most
+ * 2*8 + 2.6 m from the aisle and 9.3 + 14.7 + 8 + 2.6 m behind the datum,
+ * plus the envelope trim. Missing graph: only the old scalar offers apply. */
+const traced: SiteProviderLink = {
+  ...offer(true, "1.1.0"),
+  form: "rooms:Circulation",
+  type: "rooms:Branching",
+  provider: "rooms:build.Circulation",
+  services: ["rooms:Interior", "rooms:Branching"],
+  version: "1.3.0",
+  graphOperation: circulationOperation,
+  parcel: { widthM: 39, depthM: 72 },
+  build: buildWing(true, true, 0, circulationOperation),
+  verify: verifyCirculation,
+};
+const current: SiteProviderPack = {
+  ...legacyRoomsV12,
+  version: "1.3.0",
+  symbols: [
+    ...legacyRoomsV12.symbols,
+    {
+      id: circulationOperation,
+      kind: "operation",
+      label: "Require internal component connections",
+      signature: { args: [{ kind: "entity" }, { kind: "graph" }], result: { kind: "boolean" } },
+    },
+    {
+      id: traced.provider,
+      kind: "provider",
+      label: "Fit an authored room graph",
+      outputs: [traced.type],
+    },
+  ],
+  usage: {
+    ...legacyRoomsV12.usage,
+    [circulationOperation]:
+      "Bind one directed tree of 3–8 local room IDs. The root has 2–3 children, others 0–3. site:floors 2 adds one real flight to a connected subtree. The engine chooses positions and section profiles.",
+  },
+  recipes: [...legacyRoomsV12.recipes, traced],
 };
 export default current;
