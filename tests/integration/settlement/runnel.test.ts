@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
 import {
   runnelSitePack,
+  beddedSitePack,
   shoulderSitePack,
   installSiteProviders,
   restoreSite,
 } from "@scenurgy/settlement-pack/specialists";
 import { excursion } from "./site-footpath";
+import { compare } from "./mineral-read";
 import { signedWindow } from "./runnel-window";
 import {
   observeRiverSpans,
@@ -152,6 +154,12 @@ it.each([
         live = await cross(next);
       expect(live.ticks).toBeGreaterThan(120);
       expect(live).toEqual(previous);
+      // Both signed controls and the physical bridge crossing are held
+      // fixed if a later provider independently seats the dry minerals.
+      const seated = await survey(seed, brief, beddedSitePack);
+      expect(seated.plan).toEqual(next.plan);
+      expect(compare(next.near.mesh, seated.near.mesh).size).toBeGreaterThan(5);
+      expect(await cross(seated)).toEqual(live);
       const window = await signedWindow(next, old);
       if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
         console.info("Runnel trial", { live, window });

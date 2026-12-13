@@ -25,6 +25,9 @@ export interface SiteGroundProvider {
   readonly contour?: number;
   /** Optional dry incision pressure, in [0,1]. Never a cosmetic LOD choice. */
   readonly runnel?: number;
+  /** Fraction of each complete dry stone chord to embed (0.10–0.45).
+   * Absent retains the original horizontal cluster frame. */
+  readonly rockBurial?: number;
   /** Resolve jittered stations on the actual half-quad diagonals of signed
    * pages. Absent means the original full-quad root height, even at a cut. */
   readonly rootSeat?: "halves/v1";

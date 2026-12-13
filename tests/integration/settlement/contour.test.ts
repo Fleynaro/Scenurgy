@@ -20,6 +20,7 @@ import {
   contourSitePack,
   plumeSitePack,
   runnelSitePack,
+  beddedSitePack,
   shoulderSitePack,
   restoreSite,
   installSiteProviders,
@@ -164,6 +165,7 @@ it.each([
 it.each([
   { current: contourSitePack, previous: plumeSitePack },
   { current: runnelSitePack, previous: shoulderSitePack },
+  { current: beddedSitePack, previous: runnelSitePack },
 ] as const)(
   "keeps the dry cave throat open, including the actual return walk in $current.version",
   async ({ current: alternate, previous: baseline }) => {
@@ -200,7 +202,8 @@ it.each([
       next.kit.stock,
     );
     expect(substrate(direct).fixed).toBe(substrate(old).fixed);
-    expect(substrate(direct).ground).not.toBe(substrate(old).ground);
+    if (alternate === beddedSitePack) expect(substrate(direct).ground).toBe(substrate(old).ground);
+    else expect(substrate(direct).ground).not.toBe(substrate(old).ground);
     expect(
       await walkDescent(next.plan, next.near.mesh, {
         fallMm: 4500,

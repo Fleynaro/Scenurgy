@@ -52,6 +52,8 @@ export interface SiteFrontier {
   readonly contour?: SiteGroundProvider["contour"];
   /** Same limited dry-slope incision on either side of a signed seam. */
   readonly runnel?: SiteGroundProvider["runnel"];
+  /** Adopt the same measured bearing for locally owned mineral shells. */
+  readonly rockBurial?: SiteGroundProvider["rockBurial"];
   /** Optional station receiver on the clipped signed ground; immutable across LODs. */
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
   /** Same continuous uphill response as the original field. */
@@ -215,6 +217,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
     ...(stock?.landscape?.runnel && { runnel: stock.landscape.runnel }),
+    ...(stock?.landscape?.rockBurial && { rockBurial: stock.landscape.rockBurial }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
     ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
     ...(stock?.landscape?.crownFan && { crownFan: stock.landscape.crownFan }),

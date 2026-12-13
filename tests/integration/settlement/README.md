@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Fitted rock checks](mineral-bed.test.ts) hold 1.12 and 1.13 against
+[independent rays and shear recovery](mineral-read.ts), paired native
+contacts and distant neighbouring supports. Run
+`npm exec -- vitest run tests/integration/settlement/mineral-bed.test.ts --maxWorkers=1 --minWorkers=1`.
+[Coverage and limits](../../../asset-packs/settlement/builders/site/README.md#measured-mineral-beds).
+
 [Dry runnels](runnel.test.ts) compare two real 1.11/1.12 cold surfaces
 with [independent triangle measurements](runnel-read.ts), Havok resets,
 a two-way bridge walk and a [25-page window](runnel-window.ts). The

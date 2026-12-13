@@ -38,6 +38,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param contours - Absolute dry support law in this same local frame.
  * @param crownFit - Response strength applied to the actual upslope rise around the collar.
  * @param crownFan - Optional shape of the local directional ground stencil.
+ * @param rockBurial - Optional fraction below grade per dry Nature shell.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -53,12 +54,14 @@ export function woodland(
   contours?: ContourField,
   crownFit?: number,
   crownFan?: SiteGroundProvider["crownFan"],
+  rockBurial?: number,
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
   const f = habitatFinish(p.seed, key[0], key[1], pitch, t.y);
   const draw = (lane: number) => noise(f.key, lane, 1);
-  let anchored = false;
+  let anchored = false,
+    protectedBed = false;
   // A shore or road cut refines the base triangle and can change its internal
   // height. In those quads seat exactly on the preserved dry station instead.
   // This includes the defining half-cell rim between a survey and its frontier.
@@ -67,6 +70,9 @@ export function woodland(
       const near =
         i < 0 || j < 0 || i >= p.size || j >= p.size ? undefined : p.tiles[i + j * p.size];
       if (!near || near.water || near.road || near.bridge) anchored = true;
+      // Pads and cave aprons have cleared cover even on apparently dry land.
+      if (rockBurial && near && (near.excluded || (!near.vegetation && !near.rock)))
+        protectedBed = true;
     }
   }
   // Largest crown uses 0.408 pitch. A jitter of at most 0.069 per axis
@@ -142,7 +148,18 @@ export function woodland(
     const w = pitch * (0.16 + 0.13 * draw(15)),
       h = w * (0.57 + draw(16));
     if (finish === "woodland/v3" || finish === "woodland/v4" || finish === "woodland/v5") {
-      natureOutcrop(root(17, 0.08), "outcrop:" + key.join(":") + ":", f.key, w, h);
+      // The installed dry fan is suppressed on signed half-quad crossings.
+      // Keep the entire original cluster at those splits and at protected
+      // neighbours; no unmeasured road or bank seat can be substituted.
+      const mid = (p.size - 1) / 2;
+      const bed =
+        rockBurial && crownFan && !anchored && !protectedBed
+          ? {
+              burial: rockBurial,
+              grade: (u: number, v: number) => grade(u / pitch + mid, v / pitch + mid),
+            }
+          : undefined;
+      natureOutcrop(root(17, 0.08), "outcrop:" + key.join(":") + ":", f.key, w, h, bed);
       return;
     }
     turned(

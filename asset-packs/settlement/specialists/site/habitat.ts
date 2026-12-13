@@ -249,3 +249,25 @@ export const runnelSitePack: SiteProviderPack = {
     runnel: 1,
   },
 };
+
+/** Fit the archived native mineral shells to the same dry bearing fans.
+ * The provider owns one metric burial depth, not a camera-dependent offset. */
+export const beddedSitePack: SiteProviderPack = {
+  ...runnelSitePack,
+  version: "1.13.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.13.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
+    crownFan: "sectors/v1",
+    runnel: 1,
+    rockBurial: 0.28,
+  },
+};

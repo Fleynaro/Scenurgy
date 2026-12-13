@@ -229,7 +229,20 @@ function writeFrontierBlock(
         !divided(z - 1, baseZ)
           ? frontier.crownFan
           : undefined;
-      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours, seat, frontier.crownFit, fan);
+      cover(
+        s,
+        local,
+        x,
+        z,
+        t,
+        [gx, gz],
+        frontier.finish,
+        contours,
+        seat,
+        frontier.crownFit,
+        fan,
+        frontier.rockBurial,
+      );
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);
       const collector = issuedCollector(frontier, gx, gz);

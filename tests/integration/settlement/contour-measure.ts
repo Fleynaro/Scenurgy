@@ -122,7 +122,7 @@ export function substrate(mesh: SiteGeometry, dx = 0, dz = 0) {
  * objects such as stems and boulders. @returns Number of consecutive land
  * triangles recovered as a subsequence, with bit-identical winding and coordinates. */
 export function matchingFaces(
-  land: ReturnType<typeof substrate>,
+  land: Pick<ReturnType<typeof substrate>, "facets">,
   contacts: {
     readonly positions: Float32Array;
     readonly indices: Uint16Array | Uint32Array;

@@ -41,6 +41,7 @@ import {
   hillsideSitePack,
   shoulderSitePack,
   runnelSitePack,
+  beddedSitePack,
 } from "./habitat";
 import { tributaryPermit } from "./tributary";
 import { blockPremisesLimit } from "../../site/regions/contracts";
@@ -254,7 +255,8 @@ export async function installSiteProviders(
         !paths.includes(seatedSitePack) &&
         !paths.includes(hillsideSitePack) &&
         !paths.includes(shoulderSitePack) &&
-        !paths.includes(runnelSitePack)) ||
+        !paths.includes(runnelSitePack) &&
+        !paths.includes(beddedSitePack)) ||
       !paths.includes(regionalSitePack))
   )
     fault("Signed tributaries require the exact graded field and a sealed regional permit");
@@ -469,6 +471,11 @@ export async function installSiteProviders(
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||
             !p.landscape.finish)) ||
+        (p.landscape.rockBurial !== undefined &&
+          (!Number.isFinite(p.landscape.rockBurial) ||
+            p.landscape.rockBurial < 0.1 ||
+            p.landscape.rockBurial > 0.45 ||
+            !directional)) ||
         (p.landscape.runnel !== undefined &&
           (!Number.isFinite(p.landscape.runnel) ||
             p.landscape.runnel < 0 ||
@@ -597,6 +604,7 @@ export async function installSiteProviders(
             ...(p.landscape.crownFit !== undefined && { crownFit: p.landscape.crownFit }),
             ...(p.landscape.crownFan && { crownFan: p.landscape.crownFan }),
             ...(p.landscape.runnel !== undefined && { runnel: p.landscape.runnel }),
+            ...(p.landscape.rockBurial !== undefined && { rockBurial: p.landscape.rockBurial }),
             ...(p.landscape.cascade && { cascade: p.landscape.cascade }),
           },
         }),

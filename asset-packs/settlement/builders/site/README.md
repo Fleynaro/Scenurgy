@@ -676,6 +676,51 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Measured mineral beds
+
+[Bedded habitat 1.13](../../specialists/site/habitat.ts) is an opt-in replacement
+for 1.12, **not** a change to saved Worlds. Previously [Nature rock](../../../nature/builders/understory/rock/README.md)
+and its detached chip shared a horizontal planting frame. On a steep bank
+the chip could sit metres above its own bearing, or disappear underground.
+
+[Woodland](woodland.ts) admits a bed only on a complete dry fan. Survey
+edges, split authority, water, roads, bridge seats and cleared or excluded
+neighbours keep the original projection. Each [closed shell](mineral-bed.ts)
+intersects its own vertical centreline. A fraction `rockBurial` (default
+0.28, sealed range 0.10–0.45) of that chord goes below the measured facet.
+Two central secants tilt the shell in Y, limited to 0.85 rise/run and 72%
+of chord thickness. The transform preserves signed volume, adjusts normals
+and moves **no near X/Z vertex**. The samples stay within 0.37 pitch of
+the station, inside the [cliff cut exclusion](#dry-cliff-runnels).
+The far reader now normalises the same cluster before omitting the chip.
+Eligible primary rocks therefore match the near triangles even at distance.
+There is still only one native land body, not a separate rigid body per chip.
+
+[Two cold comparisons](../../../../tests/integration/settlement/mineral-bed.test.ts)
+pin both old render streams and the old directed contact digest. The counts
+below are per **central chord**, not a claim that every chip is unobstructed.
+
+| Survey | Fitted / all shells | Old fitted chips >5 mm above / entirely below grade | Peak fitted depth error |
+| --- | ---: | ---: | ---: |
+| Paired lakes 356093 | 164 / 176 | 51 / 22 | 0.0026 mm |
+| River valley 812439 | 62 / 76 | 24 / 6 | 0.0047 mm |
+
+On 11 unobstructed paired probes, optics and Havok found the old overhead
+chips and real gaps, then no stale overhead hit and a new land contact above
+grade. At `outcrop:24:8:spall-1` the old gap was 2.425 m. Peak mineral
+hit residual was 1.10 mm. The Native input byte **counts**, both draw
+counts and both packet sizes are unchanged, not the vertex digests.
+A [separate signed window](../../../../tests/integration/settlement/runnel-window.ts)
+527.5 km away checked 54 fitted shells in 25 pages (12 X and one Z
+cross-owner tangent footprints) against independent substrate rays.
+Peak wire plus contact input: 773,892 B. Extra support strips are read
+by the test afterwards, not requested by the page producer.
+
+This is static embedment, not a simulation of rolling or mutual stability.
+Overhangs, rounded silhouettes and covered parts are possible. The protected
+neighbourhoods still use the old cluster frame. No measured mobile cost or
+visual sign-off is implied.
+
 ### Dry cliff runnels
 
 Install [runnelSitePack](../../specialists/site/habitat.ts) **instead of**

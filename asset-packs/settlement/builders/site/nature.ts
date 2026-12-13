@@ -1,3 +1,4 @@
+import { bedMineral, type MineralBed } from "./mineral-bed";
 import { fittedWinding } from "./fitted-winding";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import {
@@ -34,6 +35,7 @@ function material(medium: string | undefined): SiteMaterial {
  * @param height - Metres above the root collar. @param thin - Grass optics.
  * @param indexed - Retain bounded shoot or full resident tree indices on capable sinks.
  * @param sector - Optional dry ground fan for the whole tree, including wood.
+ * @param bed - Independent bearings for closed, disjoint Nature rock shells.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
@@ -48,6 +50,7 @@ export function transplant(
   thin = false,
   indexed?: "sprays" | "tree",
   sector?: CrownSector,
+  bed?: MineralBed,
 ) {
   const { positions, normals, colors, indices: raw, surfaces } = source.batch;
   if (!colors) throw Error("Missing Nature pigment");
@@ -108,7 +111,14 @@ export function transplant(
   // The count of first visits cannot exceed the source index count.
   const addresses = s.mesh.indexed && indexed ? new Uint32Array(points.length) : undefined;
   let next = 1;
-  for (const { slot, firstIndex, indexCount } of surfaces) {
+  for (const surface of surfaces) {
+    const { slot, firstIndex, indexCount } = surface;
+    if (bed) {
+      // The dimmer LOD omits the loose chip only AFTER measuring the
+      // common radius. A boulder must not inflate when its chip disappears.
+      if (!s.fine && slot !== "boulder") continue;
+      bedMineral(bed, surface, raw, points, shading);
+    }
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
     if (
@@ -264,8 +274,19 @@ export function naturePlant(
  * @param key - Fracture seed. @param radius - Reserved disc in metres.
  * @param height - Exposed summit height. A low tier of the actual stone
  * reader preserves split planes and bedding without the inspector's dense
- * noise mesh. Only resident rock carries a detached spall. */
-export function natureOutcrop(s: Stock, id: string, key: number, radius: number, height: number) {
-  const source = rock.resident({ seed: growthSeed(key), rubble: s.fine ? 1 : 0, scatter: 0.82 }, 3);
-  transplant(s, source, id, radius, height);
+ * noise mesh. Only resident rock carries a detached spall.
+ * @param bed - Optional measured burial on uncut dry ground. */
+export function natureOutcrop(
+  s: Stock,
+  id: string,
+  key: number,
+  radius: number,
+  height: number,
+  bed?: MineralBed,
+) {
+  const source = rock.resident(
+    { seed: growthSeed(key), rubble: s.fine || bed ? 1 : 0, scatter: 0.82 },
+    3,
+  );
+  transplant(s, source, id, radius, height, false, undefined, undefined, bed);
 }

@@ -43,6 +43,7 @@ export {
   hillsideSitePack,
   shoulderSitePack,
   runnelSitePack,
+  beddedSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

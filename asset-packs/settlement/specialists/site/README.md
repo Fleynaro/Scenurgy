@@ -432,6 +432,11 @@ directional crown assessment. A different pressure or omission needs a
 different lock; it cannot re-interpret the same checkpoint. The installed
 provider still owns `site:Surface`, not a new request or a camera flag.
 
+For [individually seated dry rocks](../../builders/site/README.md#measured-mineral-beds),
+install `beddedSitePack` in place of `runnelSitePack`. The 1.13 supplier
+seals its burial fraction along with the directional terrain assessment.
+The 1.12 supplier remains a distinct owner for restoring earlier worlds.
+
 ### Requiring a route across the declared river
 
 A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.

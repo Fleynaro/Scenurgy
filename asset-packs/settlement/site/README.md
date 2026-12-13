@@ -229,6 +229,10 @@ inside unwalkable dry facets; this never changes a grid station, approved
 grade, road, water or shoulder support. An actual off-station query must
 use the emitted surface, not interpolate an independent slope from the map.
 
+[Mineral beds](../builders/site/README.md#measured-mineral-beds) optionally
+use these complete dry facets for per-shell contact. The retained source
+carries the burial fraction, never a camera offset or a new rock placement.
+
 For the [regression matrix](../../../tests/integration/settlement/site-habitat.test.ts)
 run `npm exec -- vitest run tests/integration/settlement/site-habitat.test.ts`.
 The provisional High country request at seed 50103 (31 stations at 4 m,

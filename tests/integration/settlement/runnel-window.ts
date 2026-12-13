@@ -8,7 +8,10 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import { openFrontierReader } from "../../../apps/client/compute/site";
-import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import {
+  readSiteSurfaces,
+  type SiteContactSource,
+} from "../../../apps/client/rendering/site/physical-surfaces";
 import { transport } from "../assets/site-transport";
 import type { survey } from "./forest-work";
 import { joins } from "./slope-range";
@@ -20,10 +23,21 @@ type Trial = Awaited<ReturnType<typeof survey>>;
 type Page = { mesh: SiteGeometry; offset: Cell };
 
 /** @param fresh - New World checkpoint. @param archive - Same survey at 1.11.
+ * @param minerals - Optional 1.13 observer; 1.12 then supplies the archive.
  * @returns Cold seam counts, cost and observed scar count. The paired
  * reader uses a separate installation. Never rely on a local halo owner
  * also being loaded when the next request arrives. */
-export async function signedWindow(fresh: Trial, archive: Trial) {
+export async function signedWindow(
+  fresh: Trial,
+  archive: Trial,
+  minerals?: (
+    near: Page[],
+    far: Page[],
+    old: SiteGeometry[],
+    contacts: SiteContactSource[],
+    collar: Page[],
+  ) => void,
+) {
   const { plan, request, kit } = fresh,
     pitch = plan.cellSize;
   const source = planSiteFrontier(request, plan, kit.stock, kit),
@@ -51,7 +65,9 @@ export async function signedWindow(fresh: Trial, archive: Trial) {
       kit.metadata.lock,
     );
     const near: Page[] = [],
-      far: Page[] = [];
+      far: Page[] = [],
+      original: SiteGeometry[] = [],
+      contacts: SiteContactSource[] = [];
     // Produce diagonally opposite arrivals first; the seam proof itself
     // consumes row-major pages, not the actual delivery order.
     for (let k = 0; k < 25; k++) {
@@ -93,6 +109,10 @@ export async function signedWindow(fresh: Trial, archive: Trial) {
         if (!replay || !near[0]) throw Error("Missing initial owner");
         expect(fingerprint(replay)).toBe(fingerprint(near[0].mesh));
       }
+      if (minerals) {
+        original[slot] = before;
+        contacts[slot] = support.contacts[0];
+      }
       near[slot] = { mesh, offset };
       far[slot] = { mesh: coarse, offset };
     }
@@ -100,7 +120,22 @@ export async function signedWindow(fresh: Trial, archive: Trial) {
     expect(joins(far, axis, pitch)).toEqual(seams);
     expect(peak).toBeLessThan(1536 * 1024);
     expect(added).toBeLessThanOrEqual(64 * 2 * 192);
-    expect(grooves).toBeGreaterThan(100);
+    if (minerals) {
+      expect(grooves).toBe(0);
+      // Owner intervals run from -3.5 to +4.5 pitches. A station's
+      // negative X/Z shoulder may rest on a different owner. Reconstruct
+      // the two missing strips only AFTER the independent reads. These
+      // are not extra prerequisites for the actual worker projection.
+      const collar: Page[] = [];
+      for (let i = -3; i <= 2; i++)
+        for (let j = -3; j <= 2; j++) {
+          if (i !== -3 && j !== -3) continue;
+          const mesh = buildFrontierBlock(source, [centre(0) + i, centre(1) + j]).geometry;
+          if (!mesh) throw Error("No mineral support page");
+          collar.push({ mesh, offset: [i * frontierSide * pitch, j * frontierSide * pitch] });
+        }
+      minerals(near, far, original, contacts, collar);
+    } else expect(grooves).toBeGreaterThan(100);
     expect(service.detached()).toBe(true);
     ok = true;
     return { peak, added, grooves, ...seams };
