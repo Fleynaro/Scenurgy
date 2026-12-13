@@ -1,6 +1,7 @@
 import type { BoundedGraph } from "@scenurgy/contracts";
 import { fraction } from "../plan/search";
-import type { Arrangement } from "./circulation";
+import { stationDomains } from "./domains";
+import type { Arrangement, TrialProbe } from "./circulation";
 
 /** @param graph - Normalized connectivity.
  * @returns The 1.4 reader admits exactly one independent cycle and a
@@ -20,21 +21,23 @@ export function network(graph: BoundedGraph) {
 
 /** @param graph - Already normalized names and oriented endpoints.
  * @param minEntry - Number of sockets besides the incoming service aisle.
+ * @param capacity - A larger declared station inventory may include a tree.
+ * Omission is the original non-tree-only admission under the 8 + 8 packet.
  * @returns Undirected incidence, admissible street roots and possible
  * single flights. No positions, named scenarios or solver results. The
  * editor and the independent reader can use this structural check too. */
-function inspect(graph: BoundedGraph, minEntry: number) {
+function inspect(graph: BoundedGraph, minEntry: number, capacity?: typeof stationCapacity) {
   const { nodes, edges } = graph;
-  // Trees use their original placement contract. Everything else needs
-  // closure of all incidental links, not an enumerated list of cycles.
+  // The original small, branching trees retain their placement contract.
+  // Everything else uses the same incidence constraints, even larger trees.
   // The packet, not a named layout or cycle rank, bounds the work.
   const valid = (id: string) => /^[A-Za-z][A-Za-z0-9_-]{0,19}$/u.test(id);
   if (
     !graph.directed ||
-    nodes.length < 4 ||
-    nodes.length > 8 ||
-    edges.length < nodes.length ||
-    edges.length > 8 ||
+    nodes.length < (capacity ? 3 : 4) ||
+    nodes.length > (capacity?.nodes ?? 8) ||
+    edges.length < nodes.length - (capacity ? 1 : 0) ||
+    edges.length > (capacity?.edges ?? 8) ||
     nodes.some((id) => !valid(id)) ||
     new Set(nodes).size !== nodes.length ||
     new Set(edges.map((e) => e.id)).size !== edges.length
@@ -99,9 +102,46 @@ const adjacent = stations.map(([x, z]) =>
   stations.flatMap(([u, v], j) => (Math.abs(x - u) + Math.abs(z - v) === 1 ? [j] : [])),
 );
 
+/** Even a graph occupying the whole footprint has at most one room per
+ * station and one passage per undirected neighbour pair. The Site byte and
+ * geometry limits also apply and can still rule out a dense candidate. */
+export const stationCapacity = Object.freeze({
+  nodes: stations.length,
+  edges: adjacent.reduce((total, row) => total + row.length, 0) / 2,
+});
+
+/** @param graph - An authored component graph, not a placement guide.
+ * @returns Structural admission for both trees and multi-loop networks. */
+export function supportedNetwork(graph: BoundedGraph) {
+  return inspect(graph, 1, stationCapacity);
+}
+
+/** @param graph - Admitted directed obligations, with no station hints.
+ * @param seed - Addressed tie-break, not a layout selector.
+ * @param floors - Number of elevations, one or two.
+ * @param probe - Optional shared work account, including local exhaustion.
+ * @param allowance - Optional smaller per-attempt station limit for a
+ * constrained worker. It applies across every entrance, rise and rollback.
+ * @returns A necessary discrete fit only. A planner can use this to
+ * budget or reject a parcel before geometry. It cannot replace the native
+ * portal solver, optical or physical transfer verification. */
+export function planInteriorStations(
+  graph: BoundedGraph,
+  seed: number,
+  floors: number,
+  probe?: TrialProbe,
+  allowance = 1024,
+) {
+  if ((floors !== 1 && floors !== 2) || !Number.isSafeInteger(seed))
+    throw RangeError("Invalid station demand");
+  return embedCircuit(graph, seed, floors, supportedNetwork, { probe, allowance });
+}
+
 /** @param graph - A simple connected graph admitted by this edition.
  * @param seed - Addressed candidate order. @param floors - One or two.
  * @param admit - Installed structural policy, defaulting to the retained single circuit.
+ * @param propagation - Optional larger search edition, with a caller-owned
+ * debit hook and a local allowance that may only be lowered, never reset.
  * @returns A complete incidence-preserving assignment or a bounded refusal.
  * This only chooses stations; the existing Levels solver still has to fit
  * every portal, sweep, rise, chamber and each two-ended connection. */
@@ -110,6 +150,7 @@ export function embedCircuit(
   seed: number,
   floors: number,
   admit = circuit,
+  propagation?: { probe?: TrialProbe | undefined; allowance?: number },
 ): Arrangement {
   const geometry = admit(graph);
   if (!geometry) throw RangeError("Invalid circulation loop");
@@ -120,9 +161,22 @@ export function embedCircuit(
     used = new Set<number>();
   // Charge attempted placements across *all* choices of root and rise.
   // No retry or orientation silently resets the allowance.
-  let remaining = 1024;
+  let remaining = propagation?.allowance ?? 1024;
+  if (!Number.isSafeInteger(remaining) || remaining < 0 || remaining > 1024)
+    throw RangeError("Invalid station allowance");
+  const probe = propagation?.probe;
+  const refine = propagation && stationDomains(neighbours, adjacent, probe);
+  function charge() {
+    if (--remaining < 0) {
+      probe?.("exhausted");
+      throw RangeError("Circuit station allowance exhausted");
+    }
+    probe?.("trial");
+  }
   function fit(): boolean {
     if (selected.size === graph.nodes.length) return true;
+    const supported = refine?.(selected);
+    if (refine && !supported) return false;
     let next: string | undefined,
       domain: number[] = [];
     for (const [id, adj] of neighbours) {
@@ -140,6 +194,7 @@ export function embedCircuit(
       const options = adjacent[first]?.filter(
         (p) =>
           !used.has(p) &&
+          (!supported || supported(id, p)) &&
           linked.every((q) => adjacent[p]?.includes(q)) &&
           (adjacent[p]?.length ?? 0) >= adj.length,
       );
@@ -154,7 +209,7 @@ export function embedCircuit(
     for (const p of domain.sort(
       (a, b) => fraction(seed, key + String(a)) - fraction(seed, key + String(b)),
     )) {
-      if (--remaining < 0) throw RangeError("Circuit station allowance exhausted");
+      charge();
       selected.set(next, p);
       used.add(p);
       if (fit()) return true;
@@ -173,6 +228,7 @@ export function embedCircuit(
     for (const primary of choices) {
       // The incoming aisle is on the centre column. A flight continues it
       // straight away from the street; the remaining sockets are free.
+      if (propagation) charge();
       selected.clear();
       used.clear();
       selected.set(root, 2);

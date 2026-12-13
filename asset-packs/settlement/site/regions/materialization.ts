@@ -11,6 +11,7 @@ import {
   installedBlockStreets,
   installedConnector,
   installedDensePages,
+  installedUrbanPairs,
 } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
@@ -177,7 +178,12 @@ export function issuedUrbanBlocks(field: SiteFrontier): boolean {
  * @returns Whether this source may deliver the bounded multi-premise format. */
 export function issuedDensePages(field: SiteFrontier): boolean {
   const kit = signedSources.get(field);
-  return !!kit && installedDensePages(kit, kit.metadata.lock);
+  return (
+    !!kit &&
+    (installedDensePages(kit, kit.metadata.lock) ||
+      (installedUrbanPairs(kit, kit.metadata.lock) &&
+        field.plan.blockStreets?.some((g) => g.subdivide) === true))
+  );
 }
 
 /** @param request - Retained joint demand. @param plan - Exact surface recipe.

@@ -1,4 +1,5 @@
 import { componentGraphs } from "./topology";
+import { acceptsGraph } from "../../site/topology";
 import { projectZonePaint } from "./zone-paint";
 import { measuredBay } from "../../site/lattice";
 import { projectSiteMeasurements } from "./measurement-source";
@@ -223,11 +224,11 @@ function prepare(
     } else throw new ProjectionFault("Unsupported");
     map.set(id, obj);
   };
-  const measured = projectSiteMeasurements(ir, stock, expanded);
+  const measured = projectSiteMeasurements(ir, stock, expanded, identities !== undefined);
   ensure(!stock.hasMeasuredRules || !frontages.length);
   const forRole = new Map<string, Set<string>>();
   for (const { operation, role: id } of measured) {
-    ensure(!identities && roles.has(id));
+    ensure(roles.has(id) && (!identities || identities.fixed.has(id)));
     const interfaces = forRole.get(id) ?? new Set<string>();
     interfaces.add(operation);
     forRole.set(id, interfaces);
@@ -240,6 +241,7 @@ function prepare(
       consumed.has(c) ||
       c.op === "streetlanes:collector" ||
       c.op === "streetjunctions:transverse" ||
+      c.op === "urbanpairs:subdivide" ||
       c.op.startsWith("regional:")
     )
       continue;
@@ -380,7 +382,7 @@ function prepare(
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";
         const topology = graphs.get(e.id);
-        if (recipe.graphOperation !== topology?.operation) return "RejectedAssignment";
+        if (!acceptsGraph(recipe, topology)) return "RejectedAssignment";
         if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
           return "RejectedAssignment";
         const item = refine(

@@ -6,9 +6,18 @@ import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
 import { circulationOperation, verifyCirculation } from "./site/survey-network";
-import { circuit, embedCircuit, network } from "./site/circuit";
+import {
+  circuit,
+  embedCircuit,
+  network,
+  planInteriorStations,
+  stationCapacity,
+  supportedNetwork,
+} from "./site/circuit";
 import { rooted } from "./site/circulation";
 import { verifyWing } from "./site/readback";
+
+export { planInteriorStations };
 
 /** @param extended - A connected spine requires more reserve than a single
  * service volume. Site may backtrack to a smaller offer unless a hard type,
@@ -199,7 +208,9 @@ const connected: SiteProviderLink = {
     rooted(graph) || circuit(graph)
       ? undefined
       : "Use a directed tree of 3–8 rooms or one even loop with branches. Start every name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
-  build: buildWing(true, true, 0, circulationOperation, embedCircuit),
+  build: buildWing(true, true, 0, circulationOperation, (graph, seed, floors) =>
+    embedCircuit(graph, seed, floors),
+  ),
   verify: (item, mesh) => verifyCirculation(item, mesh, circuit),
 };
 export const legacyRoomsV14: SiteProviderPack = {
@@ -227,7 +238,7 @@ const linked: SiteProviderLink = {
   ),
   verify: (item, mesh) => verifyCirculation(item, mesh, network),
 };
-const current: SiteProviderPack = {
+export const legacyRoomsV15: SiteProviderPack = {
   ...legacyRoomsV14,
   version: "1.5.0",
   usage: {
@@ -236,5 +247,29 @@ const current: SiteProviderPack = {
       "Connect 3–8 named rooms with up to 8 directed links. One entry must reach all rooms. Loops must be even and may share rooms or passages. For two floors include an entry branch outside all loops. The engine fits portals and stairs.",
   },
   recipes: [...legacyRoomsV12.recipes, linked],
+};
+/** Keep one graph type, one compiler and one receiver. Only this recipe
+ * owns the whole station inventory; never upgrade an older packet in place. */
+const supported: SiteProviderLink = {
+  ...linked,
+  version: "1.6.0",
+  graphNodeLimit: stationCapacity.nodes,
+  graphEdgeLimit: stationCapacity.edges,
+  graphIssue: (graph) =>
+    supportedNetwork(graph)
+      ? undefined
+      : "Use 3–15 named rooms, up to 22 directed links and one entry that reaches every room. Loops must be even. Name rooms and links with up to 20 ASCII letters, digits, underscores or hyphens, starting with a letter.",
+  build: buildWing(true, true, 0, circulationOperation, planInteriorStations),
+  verify: (item, mesh) => verifyCirculation(item, mesh, supportedNetwork),
+};
+const current: SiteProviderPack = {
+  ...legacyRoomsV15,
+  version: "1.6.0",
+  usage: {
+    ...legacyRoomsV15.usage,
+    [circulationOperation]:
+      "Fit 3–15 named rooms and at most 22 directed links in a 5 by 3 parcel. One entrance must reach every room. Four openings maximum, including the entrance. Use even loops and an independent entry branch for stairs. Keep names short: 1,536 bytes per graph.",
+  },
+  recipes: [...legacyRoomsV12.recipes, supported],
 };
 export default current;

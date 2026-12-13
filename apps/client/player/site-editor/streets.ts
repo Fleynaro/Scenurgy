@@ -265,6 +265,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const subdivide = element("input");
+  subdivide.type = "checkbox";
+  if (vocabulary.urbanPairs)
+    optional.append(
+      labeled("Allow two independent lots per page", subdivide),
+      element(
+        "p",
+        "Applies to this district and groups with identical bounds. Each lot needs its own dry grading collar and street entrance. Set a minimum count to require more buildings.",
+        "site-intro",
+      ),
+    );
   let current: Zone | undefined,
     selected: (typeof sides)[number] | undefined = "West";
   const sideBar = element("div", undefined, "site-actions");
@@ -329,6 +340,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       type: type.value,
       ...endpoints(),
       count: [count[0].valueAsNumber, count[1].valueAsNumber],
+      ...(vocabulary.urbanPairs && subdivide.checked && { subdivide: true as const }),
       ...(vocabulary.streetLanes && twoWay.checked && { collectorLane: lane.valueAsNumber }),
       ...(vocabulary.streetJunctions &&
         paired.checked && { transverseLane: transverse.valueAsNumber }),
@@ -386,6 +398,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     ownStyle.checked = !!zone?.style;
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
+    subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
     transverse.value = String(zone?.transverseLane ?? 3);
     levels[0].value = String(zone?.floors?.[0] ?? 1);
@@ -477,6 +490,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.min.join(", ") +
               " → " +
               zone.end.join(", ") +
+              (zone.subdivide ? " · subdivision allowed" : "") +
               (zone.collectorLane !== undefined
                 ? " · 2 × " + String(zone.collectorLane) + " m"
                 : "") +

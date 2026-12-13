@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-pairs"
   | "street-junctions"
   | "street-lanes"
   | "street-fronts"
@@ -77,7 +78,8 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
 }
 
 /** @param kit - Locally linked reader and writer. An exterior street can
- * cross several signed pages, but never increases their owner allowance.
+ * cross several signed pages. Only the explicit subdivision grant may
+ * spend a second owner slot on an independently checked page.
  * @param edition - The strongest member of the validated dependency chain.
  * No author command or receiver DTO selects this constructor. */
 export function noteBlockStreets(kit: RegionKit, edition: BlockEdition): void {
@@ -128,7 +130,14 @@ export function installedStreetLanes(kit: RegionKit | undefined, catalog: unknow
 /** @param kit - Realm-local reader. @param catalog - Correlated request pin.
  * @returns Authority to pair independently authored motor street widths. */
 export function installedStreetJunctions(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "street-junctions");
+  return installed(kit, catalog, "street-junctions") || installedUrbanPairs(kit, catalog);
+}
+
+/** @param kit - Sealed local implementation. @param catalog - Independently resolved lock.
+ * @returns Whether the recipient may apply explicit subdivision grants to its
+ * own verified street domains. Never confers the unrelated legacy dense role. */
+export function installedUrbanPairs(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-pairs");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

@@ -423,6 +423,7 @@ export function sketchCandidate(
         min: [grid(box.min[0] / step), grid(box.min[2] / step)],
         end: [grid(box.max[0] / step), grid(box.max[2] / step)],
         count: [scalar(args[3]), scalar(args[4])],
+        ...(extra("urbanpairs:subdivide") && { subdivide: true as const }),
         ...(collector && { collectorLane: scalar(collector[1]) }),
         ...(transverse && { transverseLane: scalar(transverse[1]) }),
         ...(levels && { floors: [scalar(levels[1]), scalar(levels[2])] as const }),

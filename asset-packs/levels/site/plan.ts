@@ -1,6 +1,6 @@
 import { sitePalette, sitePedestrian, type SiteStyle } from "@scenurgy/settlement-pack";
 import type { BoundedGraph } from "@scenurgy/contracts";
-import { circulation, type CircuitFit } from "./circulation";
+import { circulation, type CircuitFit, type TrialProbe } from "./circulation";
 import { matchPassageEndpoint } from "../plan/connection";
 import { fraction, planLevel } from "../plan/search";
 import { baseFinish, type Finish, type Passage, type Profile, type Room } from "../plan/spec";
@@ -70,6 +70,7 @@ export type Junction = 0 | 3 | 4;
  * @param degree - Required portal count at the common landing; never a preset id.
  * @param graphDemand - Optional installed internal connectivity, not a road graph.
  * @param close - Optional bounded circuit planner from this provider edition.
+ * @param probe - Optional shared search meter for registered component providers.
  * @returns A connected instance of the normal Levels graph grammar. The
  * central, rectangular bay is the survey's measured furnishing host. Extra
  * cells grow independently at the two free ends of its required through aisle;
@@ -84,6 +85,7 @@ export function planWing(
   degree: Junction = 0,
   graphDemand?: BoundedGraph,
   close?: CircuitFit,
+  probe?: TrialProbe,
 ) {
   if (floors !== 1 && !(extended && floors === 2)) throw RangeError("Unserved deck count");
   const finish = lining(style, seed);
@@ -149,6 +151,7 @@ export function planWing(
       aperture,
       storey,
       close,
+      probe,
     );
     rooms.push(...extendedGraph.rooms);
     links.push(...extendedGraph.links);

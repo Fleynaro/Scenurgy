@@ -1,22 +1,30 @@
 import { canonicalJson } from "@scenurgy/contracts";
 import type { GenerationIR, Term } from "@scenurgy/contracts";
-import type { RelationRecord } from "@scenurgy/world";
+import type { AssetBinding, RelationRecord } from "@scenurgy/world";
 import { siteRoot, supportRelation } from "@scenurgy/settlement-pack";
-import type { SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
+import type { SitePlan, SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import type { ExpandedConstructiveGoals } from "@scenurgy/solver";
 import type { SiteInstallation } from "./installation";
 import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
-import { measuredSiteKey, siteMeasuredLimit, type SiteMeasuredDemand } from "../../site/measured";
+import {
+  measuredSiteKey,
+  mergeSiteMeasurements,
+  siteMeasuredLimit,
+  type SiteMeasuredDemand,
+} from "../../site/measured";
 import { ensure } from "./survey";
 
 /** @param ir - Exact admitted hard calls, not worker output. @param stock - Installed readers.
  * @returns Canonical direct measurement obligations with independently re-checkable local operands.
  * @param closure - Trusted branch supplied only by the bounded positive agenda. An authenticated
- * original role still needs explicit new-owner authority. Client rule effects are not supported. */
+ * original role still needs exact existing-owner authority on amendment.
+ * @param occupied - Only explicit existing-only roles with immutable World identities.
+ * Client rule effects are not supported. */
 export function projectSiteMeasurements(
   ir: GenerationIR,
   stock: SiteStockRegistry,
   closure?: ExpandedConstructiveGoals,
+  occupied = false,
 ): readonly SiteMeasuredDemand[] {
   if (!stock.hasMeasurements) return [];
   const known = (t: Term) => t.kind === "call" && stock.measurement(t.op) !== undefined;
@@ -40,9 +48,11 @@ export function projectSiteMeasurements(
         target?.kind === "role" &&
         !target.path.length &&
         role &&
-        !role.worldRef &&
         !role.subject &&
-        (role.reuse === "new" || (role.reuse === "bind-compatible" && supplied.has(id))) &&
+        (occupied
+          ? role.reuse === "existing-only" && role.worldRef?.startsWith("site:")
+          : !role.worldRef &&
+            (role.reuse === "new" || (role.reuse === "bind-compatible" && supplied.has(id)))) &&
         raw?.kind === "quantity" &&
         raw.value.unit === "m",
     );
@@ -106,4 +116,59 @@ export function recoverSiteMeasurements(
       "RejectedAssignment",
     );
   return projectSiteMeasurements(closure.ir, stock, closure);
+}
+
+export interface RetainedMeasureSource {
+  readonly revision: number;
+  readonly bindings: Readonly<Record<string, string>>;
+  readonly before: {
+    readonly request: SiteRequest;
+    readonly plan: SitePlan;
+    readonly assets: readonly AssetBinding[];
+  };
+}
+
+/** @param ir - Exact amendment receipt, not a retained success flag.
+ * @param stock - Current pinned geometry provider directory.
+ * @param retained - Independently validated preceding archive and this receipt's local aliases.
+ * @returns Cumulative obligations only for the original owner and its pinned recipe.
+ * No observed body, nominal size, world object reference or new geometry is trusted from the worker. */
+export function recoverRetainedMeasurements(
+  ir: GenerationIR,
+  stock: SiteStockRegistry,
+  retained: RetainedMeasureSource,
+) {
+  ensure(stock.hasMeasurements && !stock.hasMeasuredRules);
+  const demands = projectSiteMeasurements(ir, stock, undefined, true);
+  ensure(demands.length > 0);
+  const byRole = new Map(ir.entities.map((role) => [role.id as string, role]));
+  const items = new Map(retained.before.plan.placed.map((piece) => [piece.id, piece]));
+  const bindings = new Map(
+    retained.before.assets.map((binding) => [binding.owner as string, binding]),
+  );
+  const added = demands.map((incoming) => {
+    const pin = byRole.get(incoming.role)?.worldRef;
+    ensure(
+      pin &&
+        Object.hasOwn(retained.bindings, incoming.role) &&
+        retained.bindings[incoming.role] === pin,
+    );
+    const role = pin.slice("site:".length);
+    const old = items.get(role),
+      binding = bindings.get(pin);
+    const expected = old && stock.form(old.form);
+    ensure(
+      old &&
+        expected &&
+        binding?.recipe.provider === expected.provider &&
+        binding.recipe.outputType === expected.type &&
+        binding.recipe.catalog === ir.catalog &&
+        stock.measurement(incoming.operation)?.accepts(expected.type),
+      "RejectedAssignment",
+    );
+    return { ...incoming, role };
+  });
+  const merged = mergeSiteMeasurements(retained.before.request.measurements, added);
+  ensure(merged.length <= siteMeasuredLimit, "BudgetExceeded");
+  return merged;
 }

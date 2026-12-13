@@ -1,6 +1,6 @@
 import type { Catalog, GenerationIR, Term } from "@scenurgy/contracts";
 import type { SiteItem, SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
-import { sameTopology, topologyBytes, topologySize } from "../../site/topology";
+import { acceptsGraph, sameTopology, topologyBytes, topologySize } from "../../site/topology";
 import { ensure } from "./survey";
 
 type Commitment = NonNullable<SiteItem["topology"]>;
@@ -39,6 +39,10 @@ export function componentGraphs(ir: GenerationIR, catalog: Catalog, stock: SiteS
     const graph = ir.shapes[shape.shape];
     ensure(graph?.kind === "graph");
     const value = { operation: op, graph };
+    ensure(
+      stock.rows.some((row) => acceptsGraph(row, value)),
+      "BudgetExceeded",
+    );
     const n = topologySize(value);
     ensure(n && (bytes += n) <= topologyBytes, "BudgetExceeded");
     const prior = attached.get(target);
@@ -69,10 +73,7 @@ export function checkComponentGraphs(
   }
   for (const item of request.items) {
     const graph = graphs.get(item.id);
-    ensure(
-      stock.form(item.form)?.graphOperation === graph?.operation &&
-        sameTopology(graph, item.topology),
-    );
+    ensure(acceptsGraph(stock.form(item.form), graph) && sameTopology(graph, item.topology));
     graphs.delete(item.id);
   }
   ensure(!graphs.size);

@@ -22,7 +22,13 @@ export interface Arrangement {
   readonly drum: string;
   readonly through: boolean;
 }
-export type CircuitFit = (graph: BoundedGraph, seed: number, floors: number) => Arrangement;
+export type TrialProbe = (phase: "trial" | "exhausted") => void;
+export type CircuitFit = (
+  graph: BoundedGraph,
+  seed: number,
+  floors: number,
+  probe?: TrialProbe,
+) => Arrangement;
 
 /** @param graph - Normalized named connectivity. A directed edge is one
  * outward construction dependency, not a one-way door for a pedestrian.
@@ -61,9 +67,10 @@ export function rooted(graph: BoundedGraph) {
  * cells are separated by >=8 m, leaving >=2.8 m between 5.2 m outer rooms.
  * The first interval is longer when a stair needs 31 real treads.
  * @param tree - Directed tree without collisions in its symbolic names.
- * @param seed - Addressed variation. @returns Named cardinal stations, the
+ * @param seed - Addressed variation. @param probe - Optional shared trial debit.
+ * @returns Named cardinal stations, the
  * primary axial edge and the ordinary connectors in parent-before-child order. */
-function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number) {
+function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number, probe?: TrialProbe) {
   const { root, outgoing, order } = tree;
   const sizes = new Map<string, number>();
   for (const id of [...order].reverse())
@@ -93,7 +100,11 @@ function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number) {
       [-sign, 0],
       [0, 1],
     ] as const) {
-      if (--debt < 0) throw RangeError("Socket trial allowance exhausted");
+      if (--debt < 0) {
+        probe?.("exhausted");
+        throw RangeError("Socket trial allowance exhausted");
+      }
+      probe?.("trial");
       if (i === 0 && dz !== -1) continue;
       const x = origin[0] + dx,
         z = origin[1] + dz;
@@ -122,6 +133,7 @@ function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number) {
  * @param width - Inner sweep width, metres. @param height - Doorway height.
  * @param aperture - Inherited vault shape. @param rise - Actual storey rise.
  * @param close - Optional additional-edge solver, supplied by newer recipe pins only.
+ * @param probe - Optional enclosing stock work account.
  * @returns Inputs for the native Levels SAT and portal solver. There is no
  * second shell generator: all wall cuts, adapters, geometry and collision
  * evidence still come from the standard fitted cells and sweeps. */
@@ -134,9 +146,10 @@ export function circulation(
   aperture: Profile,
   rise: number,
   close?: CircuitFit,
+  probe?: TrialProbe,
 ) {
   const tree = rooted(graph);
-  const pattern = tree ? embed(tree, seed) : close?.(graph, seed, floors);
+  const pattern = tree ? embed(tree, seed, probe) : close?.(graph, seed, floors, probe);
   if (!pattern) throw RangeError("Unsupported component graph");
   const { cells, edges, primary, root, drum, through } = pattern;
   const rooms = pattern.order.map((id): Room => {

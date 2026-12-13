@@ -204,7 +204,7 @@ export function buildWing(
   graphOperation?: string,
   close?: CircuitFit,
 ): SiteStockRecipe["build"] {
-  return (frame, item, _width, depth, seed, access) => {
+  return (frame, item, _width, depth, seed, access, probe) => {
     if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
     const { cells, runs, entry } = planWing(
       seed,
@@ -215,6 +215,7 @@ export function buildWing(
       degree,
       item.topology?.graph,
       close,
+      probe,
     );
     for (const cell of cells) mount(frame, cell, seed, fitPanels);
     for (const run of runs) mount(frame, run, seed, fitPanels);

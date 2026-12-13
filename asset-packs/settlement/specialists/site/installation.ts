@@ -10,6 +10,7 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanPairSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -120,6 +121,7 @@ export interface SiteInstallation {
   readonly streetLanes?: true;
   /** Separately sealed, level dual-profile junction reader and author. */
   readonly streetJunctions?: true;
+  /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
@@ -310,6 +312,11 @@ export async function installSiteProviders(
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
+  const subdivision = paths.includes(urbanPairSitePack);
+  if (paths.some((p) => p.namespace === urbanPairSitePack.namespace && p !== urbanPairSitePack))
+    fault("Urban subdivision requires the exact issued page constructor");
+  if (subdivision && !junctions)
+    fault("Urban subdivision requires the matching signed street graph");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -684,6 +691,7 @@ export async function installSiteProviders(
     ...(urban && { blockPremises: blockPremisesLimit }),
     ...(lanes && { streetLanes: true as const }),
     ...(junctions && { streetJunctions: true as const }),
+    ...(subdivision && { urbanPairs: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
@@ -708,21 +716,23 @@ export async function installSiteProviders(
   if (streets)
     noteBlockStreets(
       installation,
-      junctions
-        ? "street-junctions"
-        : lanes
-          ? "street-lanes"
-          : fronts
-            ? "street-fronts"
-            : ribbons
-              ? "street-ribbons"
-              : footways
-                ? "street-sections"
-                : infill
-                  ? "parcel-infill"
-                  : urban
-                    ? "urban-blocks"
-                    : "block-streets",
+      subdivision
+        ? "urban-pairs"
+        : junctions
+          ? "street-junctions"
+          : lanes
+            ? "street-lanes"
+            : fronts
+              ? "street-fronts"
+              : ribbons
+                ? "street-ribbons"
+                : footways
+                  ? "street-sections"
+                  : infill
+                    ? "parcel-infill"
+                    : urban
+                      ? "urban-blocks"
+                      : "block-streets",
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

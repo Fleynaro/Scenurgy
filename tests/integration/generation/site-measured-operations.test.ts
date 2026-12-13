@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { author, parseDurableId, parseWorldSeed, type GenerationDraft } from "@scenurgy/contracts";
+import {
+  author,
+  canonicalHash,
+  parseDurableId,
+  parseWorldSeed,
+  type GenerationDraft,
+} from "@scenurgy/contracts";
 import { installGenerationPacks, type GenerationPack } from "@scenurgy/generation/installation";
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { defineRule, ensureExists, entity, quantity, require as need } from "@scenurgy/rule-sdk";
@@ -10,6 +16,7 @@ import {
   verifySite,
   supportRelation,
   type SiteMeasuredTarget,
+  type SiteRequest,
   type SiteSketch,
 } from "@scenurgy/settlement-pack";
 import {
@@ -19,8 +26,9 @@ import {
   siteGeneration,
   type SiteProviderLink,
   type SiteProviderPack,
+  type SiteRecord,
 } from "@scenurgy/settlement-pack/specialists";
-import { WorldJournal } from "@scenurgy/world";
+import { WorldJournal, type WorldReplayCheckpoint } from "@scenurgy/world";
 import { altered } from "../settlement/site-source";
 import { payload } from "../../../apps/client/compute/site/packet";
 
@@ -506,4 +514,258 @@ it("preserves explicit supplier designs and refuses an ambiguous or unauthorized
     expect(outcome.journal.head().revision).toBe(0);
     expect(outcome.journal.batches(undefined, 1)).toEqual([]);
   }
+}, 12_000);
+
+const heldDisplay = "retained-display";
+const alternateDisplay = "other-display";
+const alias = "selected-stock";
+
+/** @returns Two actual native bookcases in an ordinary genesis, with distinct owners but
+ * equal capability. The second can physically satisfy a forged retarget as well. */
+async function measuredOccupied() {
+  const packs = [realFurniture(), independentReader([])];
+  const initial = place(ownerType, heldDisplay);
+  return standard(
+    packs,
+    {
+      ...initial,
+      items: [...initial.items, { id: alternateDisplay, form: ownerType, pin: [6, 4] }],
+    },
+    160,
+    operation,
+    {
+      semantics: [],
+      draft: (draft) => ({
+        ...draft,
+        constraints: [
+          ...draft.constraints,
+          author.require("second.minimum", operation, author.ref(alternateDisplay), 1.6),
+        ],
+      }),
+    },
+  );
+}
+
+/** @param world - Actual immutable current writer head.
+ * @param metres - Exact new requirement. @param dependent - Add an independently built counter.
+ * @returns The ordinary reviewed amendment with an explicit prior-revision and owner pin. */
+function measuredAmendment(
+  world: WorldJournal,
+  metres: number,
+  dependent = false,
+): GenerationDraft {
+  const head = world.head();
+  const ground = world.read().byType("site:Surface", undefined, 2)[0];
+  if (!ground) throw Error("No containing survey");
+  return {
+    ...siteDraft(head, place()),
+    expectedRevision: head.revision,
+    commandId: dependent ? "review:add-dependent" : "review:measure-stock",
+    entities: [
+      { id: "at-survey", type: "site:Surface", reuse: "existing-only", worldRef: ground.id },
+      { id: alias, type: ownerType, reuse: "existing-only", worldRef: "site:" + heldDisplay },
+      ...(dependent ? [{ id: "new-counter", type: mount, reuse: "new" as const }] : []),
+    ],
+    constraints: [
+      author.require("require.actual-height", operation, author.ref(alias), metres),
+      ...(dependent
+        ? [
+            author.require(
+              "use-display",
+              supportRelation,
+              author.ref("new-counter"),
+              author.ref(alias),
+            ),
+          ]
+        : []),
+    ],
+    shapes: {},
+  };
+}
+
+it("records immutable stock measurements, then adds a dependent without binding the old stock again", async () => {
+  const { result, head, journal, installation } = await measuredOccupied();
+  expect(result).toMatchObject({ kind: "Committed" });
+  const prior = await restoreSite(journal, undefined, installation);
+  const durable = parseDurableId("site:" + heldDisplay, "");
+  const oldBinding = journal.read().asset(durable);
+  if (!oldBinding) throw Error("Missing independently bound bookcase");
+  const writer = await siteGeneration(journal, undefined, {
+    installation,
+    recordConstraints: true,
+  });
+  // An unresolved delivery can leave a protocol claim pending. Test the domain
+  // rollback on a cold twin, separately from saving the accepted revisions.
+  const rejected = WorldJournal.recover(head, journal.captureRootCheckpoint());
+  const refusedWriter = await siteGeneration(rejected, undefined, {
+    installation,
+    recordConstraints: true,
+  });
+  const denied = await refusedWriter.handle(
+    { ...measuredAmendment(rejected, 4.1), commandId: "review:impossible" },
+    signal,
+  );
+  expect(denied).toMatchObject({ kind: "Unresolved" });
+  expect(rejected.head().revision).toBe(1);
+  expect(rejected.read().asset(durable)).toEqual(oldBinding);
+  expect(rejected.batches(undefined, 10)).toHaveLength(1);
+
+  const measured = measuredAmendment(journal, 1.7);
+  expect(await writer.handle(measured, signal)).toMatchObject({
+    kind: "Committed",
+    outcome: { bindings: { [alias]: durable }, revision: 2 },
+  });
+  expect(journal.batchAtRevision(2)?.events.map((e) => e.kind)).toEqual(["Constraint.Append"]);
+  expect(journal.read().asset(durable)).toEqual(oldBinding);
+  const cold = WorldJournal.recover(head, structuredClone(journal.captureRootCheckpoint()));
+  const middle = await restoreSite(cold, undefined, installation);
+  expect(middle.plan).toEqual(prior.plan);
+  expect(middle.request.measurements).toEqual([
+    ...(prior.request.measurements ?? []),
+    { operation, role: heldDisplay, metres: 1.7 },
+  ]);
+  const restarted = await siteGeneration(cold, undefined, {
+    installation,
+    recordConstraints: true,
+  });
+  expect(await restarted.handle(measured, signal)).toMatchObject({ kind: "GenerationFinalized" });
+
+  const second = await restarted.handle(measuredAmendment(cold, 1.72, true), signal);
+  expect(second).toMatchObject({
+    kind: "Committed",
+    outcome: { bindings: { [alias]: durable, "new-counter": "site:new-counter" }, revision: 3 },
+  });
+  expect(cold.batchAtRevision(3)?.events.map((e) => e.kind)).toEqual([
+    "Entity.Genesis",
+    "Relation.Add",
+    "Asset.Bind",
+  ]);
+  expect(cold.read().asset(durable)).toEqual(oldBinding);
+  const recovered = WorldJournal.recover(head, structuredClone(cold.captureRootCheckpoint()));
+  const final = await restoreSite(recovered, undefined, installation);
+  expect(final.edges).toContainEqual({
+    from: "site:new-counter",
+    to: durable,
+    relation: supportRelation,
+  });
+  expect(final.plan.placed.find((piece) => piece.id === heldDisplay)).toEqual(
+    prior.plan.placed.find((piece) => piece.id === heldDisplay),
+  );
+  expect(final.plan.placed.find((piece) => piece.id === "new-counter")?.form).toBe(mount);
+  expect(final.request.measurements).toEqual([
+    ...(middle.request.measurements ?? []),
+    { operation, role: heldDisplay, metres: 1.72 },
+  ]);
 });
+
+it("rejects changed thresholds and aliases even when the revised appendix digest and both physical bodies are valid", async () => {
+  const { head, journal, installation } = await measuredOccupied();
+  const writer = await siteGeneration(journal, undefined, {
+    installation,
+    recordConstraints: true,
+  });
+  const request = measuredAmendment(journal, 1.7);
+  const maybe = request.entities.map(({ worldRef, ...role }) => ({
+    ...role,
+    ...(role.id !== alias && worldRef !== undefined && { worldRef }),
+  }));
+  const rejected = WorldJournal.recover(head, journal.captureRootCheckpoint());
+  const refusedWriter = await siteGeneration(rejected, undefined, {
+    installation,
+    recordConstraints: true,
+  });
+  const inexact = await refusedWriter.handle(
+    { ...request, commandId: "review:inexact", entities: maybe },
+    signal,
+  );
+  expect(inexact).toMatchObject({ kind: "Unresolved" });
+  expect((await writer.handle(request, signal)).kind).toBe("Committed");
+  const saved = journal.captureRootCheckpoint();
+  const stable = await restoreSite(journal, undefined, installation);
+  for (const edit of [
+    "drop-old-threshold",
+    "relax-new-threshold",
+    "retarget",
+    "strip-source",
+  ] as const) {
+    const forged = await changeMeasuredAppendix(
+      saved,
+      (facts) => {
+        const { siteSource, ...plain } = facts;
+        if (!siteSource) throw Error("Missing exact typed amendment");
+        expect(siteSource.ir.entities.find((r) => r.id === alias)?.worldRef).toBe(
+          "site:" + heldDisplay,
+        );
+        const items = facts.request.measurements ?? [];
+        const changed: SiteRequest = {
+          ...facts.request,
+          measurements: items.flatMap((proof) =>
+            edit === "drop-old-threshold" && proof.role === heldDisplay && proof.metres === 1.6
+              ? []
+              : [
+                  proof.metres === 1.7 && edit === "relax-new-threshold"
+                    ? { ...proof, metres: 1.61 }
+                    : proof.metres === 1.7 && edit === "retarget"
+                      ? { ...proof, role: alternateDisplay }
+                      : proof,
+                ],
+          ),
+        };
+        expect(verifySite(changed, stable.plan, installation.stock)).toBe(true);
+        return edit === "strip-source" ? plain : { ...facts, request: changed };
+      },
+      edit === "retarget" ? "site:" + alternateDisplay : undefined,
+    );
+    await expect(
+      restoreSite(WorldJournal.recover(head, forged), undefined, installation),
+    ).rejects.toThrow();
+  }
+});
+
+async function changeMeasuredAppendix(
+  saved: WorldReplayCheckpoint,
+  change: (facts: Omit<SiteRecord, "plan">) => Omit<SiteRecord, "plan">,
+  retarget?: string,
+): Promise<WorldReplayCheckpoint> {
+  const type = "site:Obligations";
+  let amended = 0;
+  const batches = await Promise.all(
+    saved.batches.map(async (batch) => {
+      const changeAlias =
+        retarget !== undefined && batch.revision === 2
+          ? { [alias]: parseDurableId(retarget, "") }
+          : undefined;
+      return {
+        ...batch,
+        events: await Promise.all(
+          batch.events.map(async (event) => {
+            if (event.kind !== "Constraint.Append" || event.constraint.type !== type) return event;
+            const { constraint } = event;
+            const body = constraint.data[type] as
+              | {
+                  readonly facts: Omit<SiteRecord, "plan">;
+                  readonly bindings: Record<string, string>;
+                }
+              | undefined;
+            if (!body) throw Error("Missing occupied constraint");
+            ++amended;
+            const data = {
+              ...constraint.data,
+              [type]: {
+                ...body,
+                facts: change(body.facts),
+                ...(changeAlias && { bindings: { ...body.bindings, ...changeAlias } }),
+              },
+            };
+            return {
+              ...event,
+              constraint: { ...constraint, data, digest: await canonicalHash(data) },
+            };
+          }),
+        ),
+      };
+    }),
+  );
+  expect(amended).toBe(1);
+  return { ...saved, batches };
+}

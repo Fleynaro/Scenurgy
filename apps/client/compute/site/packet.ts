@@ -16,6 +16,7 @@ import {
   installedStreetFronts,
   installedStreetLanes,
   installedStreetJunctions,
+  installedUrbanPairs,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -166,6 +167,7 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.subdivide === undefined || f.subdivide === true) &&
             (f.collectorLane === undefined ||
               (typeof v.cellSize === "number" && fitsCollectorLane(v.cellSize, f.collectorLane))) &&
             (f.transverseLane === undefined ||
@@ -307,6 +309,8 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     !installedStreetJunctions(kit, catalog)
   )
     return false;
+  if (candidate.blockStreets?.some((g) => g.subdivide) && !installedUrbanPairs(kit, catalog))
+    return false;
   const run = candidate.tributary;
   return run
     ? run.catalog === catalog && installedTributary(kit, catalog)
@@ -413,6 +417,11 @@ export function payload(
     !installedStreetJunctions(installation, v.catalog)
   )
     throw Error("Unlinked signed motor junction");
+  if (
+    v.request.frontages?.some((z) => z.subdivide) &&
+    !installedUrbanPairs(installation, v.catalog)
+  )
+    throw Error("Unlinked signed subdivision");
   if (v.op === "plan") {
     const observed = v.observation;
     if (observed === undefined) return { op: "plan", request: v.request };

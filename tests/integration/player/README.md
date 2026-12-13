@@ -14,6 +14,11 @@ The [director brief](p20-nature-input.ts) contains only outlines, area and proxi
 field pressure and survey samples. It never chooses a specimen or calls a builder.
 See the [measured comparison](../../../asset-packs/settlement/builders/site/README.md#forest-pressure-across-a-river-and-a-scree-field).
 
+[Branching hillside](p20-karst.test.ts) uses the [same Standard gateway](montane-author.ts)
+with a [dry network and river basin](p20-karst-input.ts). Both received levels
+must preserve [rock partitions](p20-karst-probe.ts); the native near survey must
+support every walk and the return. See the [cold view and costs](../../../asset-packs/settlement/builders/site/README.md#branches-inside-a-standard-watershed).
+
 [The gallery examples](gallery-examples.test.ts) exercise the ordinary installed player path for High country and Three hollows, cold recovery, four physical descents and the return to the same exterior stations.
 
 [The portal projection test](portal-projection.test.ts) feeds the frame and mesh recovered from
@@ -30,6 +35,8 @@ The same [circulation tests](p20-circulation.test.ts) use the live structured ed
 [Branching interior](p20-branching.test.ts) requests a four-way circulation pattern through structural constraints, furnishes the lower floor, cold-loads both geometry tiers and checks that a shifted crossing or lowered beam invalidates the proof.
 
 [Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.
+
+[Larger interior graphs](p20-circulation.test.ts) fit a 12-room floor with 17 links and an 11-room branched upper network with 14 links through the same ordinary Composer. Both recovered detail tiers require every portal, furniture support and intact circulation. A competing four-junction tree cannot fit and leaves the journal empty. See the [bounded station contract](../../../asset-packs/levels/site/README.md#fill-the-parcel-without-prescribing-room-positions).
 
 [Portable preset tests](custom-presets.test.ts) round-trip two different installations without a browser, disk, model or World writer. They check fresh IDs, precise decimal tokens, a 128-bit seed, omitted and explicit seed/revision assertions, malformed files and independent catalog/scope authority.
 

@@ -1,3 +1,4 @@
+import { mergeSiteMeasurements, siteMeasuredLimit } from "../../site/measured";
 import { canonicalJson, parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, GenerationIR } from "@scenurgy/contracts";
 import type { GenerationSnapshot } from "@scenurgy/generation";
@@ -394,6 +395,11 @@ export function joinSite(
     })),
   );
   const typeLimits = union(base.typeLimits ?? [], request.typeLimits ?? []);
+  const measurements = mergeSiteMeasurements(
+    base.measurements,
+    request.measurements?.map((demand) => ({ ...demand, role: name(demand.role) })),
+  );
+  ensure(measurements.length <= siteMeasuredLimit, "BudgetExceeded");
   return {
     request: {
       ...base,
@@ -403,6 +409,7 @@ export function joinSite(
       ...(featureLinks.length && { featureLinks }),
       ...(populations.length && { populations }),
       ...(typeLimits.length && { typeLimits }),
+      ...(measurements.length && { measurements }),
     },
     decisions,
     edges,

@@ -10,6 +10,7 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanPairSitePack,
 } from "./specialists/site/regional";
 import { contourSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -39,6 +40,7 @@ export default [
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanPairSitePack,
   karstSitePack,
   foldedSitePack,
   cleftSitePack,

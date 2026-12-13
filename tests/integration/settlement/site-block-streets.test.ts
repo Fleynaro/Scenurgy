@@ -13,6 +13,8 @@ import {
   frontierDisplayKeyBytes,
   frontierOwnerHeaderBytes,
   installedUrbanBlocks,
+  issuedDensePages,
+  plotId,
   regionIssue,
   regionalVersion,
   indexSignedPlots,
@@ -42,11 +44,13 @@ import {
   streetFrontSitePack,
   streetLaneSitePack,
   streetJunctionSitePack,
+  urbanPairSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
 import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
+import { inspectPairs } from "./street-pairs";
 import { inspectJunctions } from "./street-junctions";
 import { inspectLanes } from "./street-lanes";
 import { inspectBend } from "./street-bends";
@@ -402,7 +406,8 @@ it("requires the authentic block reader and its urban extension together", async
 });
 
 /** Count a single winding of each horizontal indexed floor plate. In the
- * installed apartment and office fixtures each floor is a single solid slab:
+ * installed apartment and office fixtures each floor is a single solid slab;
+ * for the house we measure only the base stone (never infer upper plates):
  * its two skins have opposite winding, vertical risers have zero plan area.
  * The roof, apron and balcony are neither usable floor area nor a second
  * footprint. This measures plate projections, not net leasable room area. */
@@ -411,7 +416,8 @@ function slabAreas(mesh: SiteGeometry, id: string) {
     all = 0;
   for (const batch of mesh.batches)
     for (const part of batch.parts) {
-      if (part.owner !== id || !/\.f\d+\.slab\./.test(part.part)) continue;
+      if (part.owner !== id || (part.part !== "base.stone" && !/\.f\d+\.slab\./.test(part.part)))
+        continue;
       const v = batch.positions;
       const at = (i: number) => Number(batch.indices[i]) * 3;
       for (let i = part.firstFace * 3; i < (part.firstFace + part.faceCount) * 3; i += 3) {
@@ -422,7 +428,7 @@ function slabAreas(mesh: SiteGeometry, id: string) {
           (Number(v[b]) - Number(v[a])) * (Number(v[c + 2]) - Number(v[a + 2])) -
           (Number(v[b + 2]) - Number(v[a + 2])) * (Number(v[c]) - Number(v[a]));
         if (twice <= 0) continue;
-        if (part.part.includes(".f0.")) ground += twice / 2;
+        if (part.part === "base.stone" || part.part.includes(".f0.")) ground += twice / 2;
         all += twice / 2;
       }
     }
@@ -1043,4 +1049,161 @@ it("refuses infeasible motor junction widths without a partial road or building 
     expect(result.kind).not.toBe("Committed");
     expect(journal.snapshot()).toEqual(before);
   }
+}, 45000);
+
+// With a separate grading collar and a foundation contained by one owner,
+// only pages X -3..-1 and Z 0..2 can hold any eligible pivot. The original
+// one-owner limit therefore admits at most nine premises regardless of roads.
+function subdivisions(cellSize: number, houses: number, blocks: number): SiteSketch {
+  const box = { min: [-26, -2], end: [-2, 26] } as const;
+  return {
+    ...sample,
+    cellSize,
+    frontages: [
+      ...(houses
+        ? [
+            {
+              ...box,
+              id: "homes",
+              type: "built:Dwelling",
+              floors: [1, 2] as const,
+              count: [houses, houses] as const,
+              ...(cellSize >= 9 && { collectorLane: 3.1, transverseLane: 3 }),
+            },
+          ]
+        : []),
+      {
+        ...box,
+        id: "residents",
+        type: "built:MultiFamily",
+        floors: [2, 3],
+        count: [blocks, blocks],
+        subdivide: true,
+      },
+    ],
+  };
+}
+
+it.each([
+  [6, 3, 9],
+  [9, 7, 5],
+] as const)(
+  "subdivision keeps real grading, doors and cold native page limits at %i m",
+  async (pitch, houses, blocks) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(subdivisions(pitch, houses, blocks)), vocabulary);
+    const data = await generate(input);
+    const { field, grid, request, kit, plan, plots } = await read(data);
+    expect(issuedDensePages(field)).toBe(true);
+    expect(issuedDensePages({ ...field })).toBe(false);
+    expect(grid.subdivide).toBe(true);
+    expect(grid.zone).toBe("homes");
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(plots.filter((p) => p.item.form === "built:Dwelling")).toHaveLength(houses);
+    expect(plots.filter((p) => p.item.form === "built:Apartments")).toHaveLength(blocks);
+    const stats = await inspectPairs(field, slabAreas);
+    expect(stats.pages).toBeGreaterThan(12);
+    expect(stats.shared).toBeGreaterThanOrEqual(3);
+    expect(stats.owners).toBe(12);
+    const sites = 24 * 28;
+    if (pitch === 6) {
+      expect(stats.foundations / sites).toBeGreaterThan(0.24);
+      expect(stats.collar / sites).toBeGreaterThan(0.58);
+      expect(stats.plates / (pitch * pitch * sites)).toBeGreaterThan(0.085);
+      expect(stats.spans).toEqual(["3:3", "5:3"]);
+      return;
+    }
+    expect(stats.mixed).toBeGreaterThan(0);
+    expect(stats.motorFronts).toBeGreaterThan(0);
+    expect(Number.isFinite(stats.setback)).toBe(true);
+    expect(stats.setback).toBeGreaterThan(1.5);
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      cell: [-2, 2],
+      request,
+      plan,
+      catalog: kit.metadata.lock,
+    };
+    const witness = { kind: "Witness", work: 1, plan };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(siteReply(witness, request, kit, kit.metadata.lock).kind).toBe("Witness");
+    const single = { ...grid };
+    delete single.subdivide;
+    const missing = { ...plan, blockStreets: [single] };
+    expect(() => payload({ ...bind, plan: missing }, kit)).toThrow();
+    expect(() =>
+      siteReply({ ...witness, plan: missing }, request, kit, kit.metadata.lock),
+    ).toThrow();
+    expect(checkDistricts(request, missing, kit)).toBe(false);
+    // Shift the second address one station along a real straight street. It
+    // still owns a valid frontage and disjoint foundation, but now also tries
+    // to own its neighbour's dry shoulder. No alias or malformation is needed.
+    const move = plots.find(
+      ({ item, front }) =>
+        item.turn % 2 === 1 &&
+        plots.some(
+          (q) =>
+            q.item.turn === item.turn &&
+            q.front[0] === front[0] &&
+            q.front[1] === front[1] - 5 &&
+            pageOf(q.item.at).join(":") === pageOf(item.at).join(":"),
+        ),
+    );
+    if (!move) throw Error("Missing same-page parallel doors");
+    const front: Cell = [move.front[0], move.front[1] - 1];
+    const at: Cell = [move.item.at[0], move.item.at[1] - 1];
+    expect(field.sample(...front)).toMatchObject({ road: true, port: move.port, y: move.item.y });
+    const moved = {
+      ...move,
+      front,
+      item: { ...move.item, at, id: plotId(move.zone, front, move.item.turn) },
+    };
+    const overlap = { ...plan, districts: plots.map((p) => (p === move ? moved : p)) };
+    expect(planSiteFrontier(request, overlap, kit.stock, kit).kind).toBe("Unresolved");
+    expect(checkDistricts(request, overlap, kit)).toBe(false);
+    const base = [
+      regionalSitePack,
+      blockStreetSitePack,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      streetSectionSitePack,
+      streetRibbonSitePack,
+      streetFrontSitePack,
+      streetLaneSitePack,
+    ];
+    await expect(installSiteProviders([...base, urbanPairSitePack])).rejects.toThrow();
+    await expect(
+      installSiteProviders([...base, streetJunctionSitePack, { ...urbanPairSitePack }]),
+    ).rejects.toThrow();
+    const prior = await installSiteProviders([...base, streetJunctionSitePack, siteBuildings]);
+    expect(() => readSiteSketch(canonicalJson(input), sketchVocabulary(prior))).toThrow();
+    expect(() => payload({ ...bind, catalog: prior.metadata.lock }, prior)).toThrow();
+    expect(checkDistricts(request, plan, prior)).toBe(false);
+    // Neither the new catalog alone nor the road graph conveys land rights.
+    const ordinary = {
+      ...request,
+      frontages:
+        request.frontages?.map((z) => {
+          const copy = { ...z };
+          delete copy.subdivide;
+          return copy;
+        }) ?? [],
+    };
+    expect(checkDistricts(ordinary, plan, kit)).toBe(false);
+    expect(checkDistricts(ordinary, missing, kit)).toBe(false);
+  },
+  45000,
+);
+
+it("subdivision keeps 5×5 foundations exclusive and cannot halve them to satisfy a count", async () => {
+  const { plots } = await read(await generate(subdivisions(5.5, 0, 5)));
+  expect(plots).toHaveLength(5);
+  expect(plots.every(({ item }) => item.width === 5 && item.depth === 5)).toBe(true);
+  expect(new Set(plots.map((p) => pageOf(p.item.at).join(":"))).size).toBe(5);
+  const { result, before, journal } = await generate(subdivisions(5.5, 0, 10));
+  expect(result.kind).not.toBe("Committed");
+  expect(journal.snapshot()).toEqual(before);
 }, 45000);

@@ -330,9 +330,15 @@ export function readSiteSketch(
           "style",
           ...(vocabulary.streetLanes ? ["collectorLane"] : []),
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
+          ...(vocabulary.urbanPairs ? ["subdivide"] : []),
         ],
         path,
       );
+      if (row.subdivide !== undefined && row.subdivide !== true)
+        return invalid(
+          path + "/subdivide",
+          "Omit this permission or set it to true to allow two complete lots per page.",
+        );
       const transverse = row.transverseLane;
       if (transverse !== undefined && !fitsCollectorLane(cellSize, transverse))
         return invalid(
@@ -412,6 +418,7 @@ export function readSiteSketch(
           "Shared districts must agree on the cross-street lane width.",
         );
       frontages.push({
+        ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),
         ...(transverse !== undefined && { transverseLane: transverse }),
         id,

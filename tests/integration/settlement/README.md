@@ -26,6 +26,12 @@ and checks nested contact, changed floor policies, physical tampering and the
 atomic rejection of an unsupported floor count. The stock sweep varies parcel
 pitch, finishes and seed across all ten linked furnishing and prop builders.
 
+[Room station tests](room-stations.test.ts) reconstruct 256 different connectivity demands
+from a known embeddable lattice and measure the fully connected 15-room variant.
+The tests separate the shared probe budget from an independent local search ceiling,
+and validate scoped admission and historical cardinality. See the [installed
+geometry checks](../player/p20-circulation.test.ts) for cold and tamper evidence.
+
 [Under-specified retail activity](site-activity-composition.test.ts) asks for trade
 without naming a role. An independently registered rule and directed service
 contract link the existing Buildings and Vehicles factories. A surveyed footprint

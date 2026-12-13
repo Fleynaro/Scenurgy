@@ -34,6 +34,17 @@ export function measuredSiteKey({ operation, role, metres }: SiteMeasuredDemand)
   return "site-measured/" + operation + "/" + role + "/" + String(metres);
 }
 
+/** @param before - Prior obligations in their published order. @param more - Newly authorized
+ * observations rewritten to durable local owner names. @returns Cumulative unique requirements. */
+export function mergeSiteMeasurements(
+  before: readonly SiteMeasuredDemand[] = [],
+  more: readonly SiteMeasuredDemand[] = [],
+) {
+  return [
+    ...new Map([...before, ...more].map((demand) => [measuredSiteKey(demand), demand])).values(),
+  ];
+}
+
 /** @param value - Wire or independently retained projection. @returns Its bounded structural eligibility,
  * not permission to run. The receiver still checks exact installation and actual owner types. */
 export function validSiteMeasurements(value: unknown): value is readonly SiteMeasuredDemand[] {

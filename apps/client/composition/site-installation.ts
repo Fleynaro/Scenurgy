@@ -587,6 +587,35 @@ const historical: readonly {
       "streetjunctions",
     ],
   },
+  {
+    // Exact shared contours and multi-loop rooms before signed parcel subdivision.
+    lock: "e4870febcfddaa8ca865acd748ec39c6a70118e2c1080429fa8bf5039bb14d5e",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.8.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.5.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

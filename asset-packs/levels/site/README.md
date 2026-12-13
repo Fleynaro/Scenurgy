@@ -115,3 +115,48 @@ mid → centre      side → centre    east → end      centre → end
 Both routes use the mid-to-centre passage. The names have no effect on connector type: removing the entry branch leaves no legal single flight. Conversely, even a connected, even-loop graph can fail to fit: two distinct cardinal stations cannot have three different common neighbours. Neither missing passages nor partial publication are acceptable.
 
 The [cold checks](../../../tests/integration/player/p20-circulation.test.ts) compare both end planes of every named span in both transferred meshes, including the separate stair in the shared-passage case. They open a seam on one route and lower a ceiling on the other. Run `npx vitest run tests/integration/player/p20-circulation.test.ts -t "two cycles|common neighbours"` for both non-isomorphic layouts and the geometric refusal.
+
+## Fill the parcel without prescribing room positions
+
+**rooms 1.6.0** accepts the same `rooms:circulation` shape in the existing
+editor. It can now use every station in the 39 × 72 m reservation. The
+five-by-three footprint has **15 stations and 22 adjacent pairs** (12
+transverse and 10 longitudinal). This is a ceiling, not a promise that every
+graph fits. The [packet limits](../../settlement/site/topology.ts) still
+apply: keep labels short, especially when many paths share a junction. A
+serial entrance is valid; the street already occupies one socket. A second
+elevation still requires one entry branch outside all cycles. There is no
+third storey, diagonal span or extra furniture bay.
+
+The [domain pass](domains.ts) removes boundary stations from four-socket
+rooms, then propagates possible neighbour stations across **all** links.
+A single remaining position also prevents any other room taking that space.
+An augmenting-path check rejects groups competing for too few stations.
+For example, four four-way junctions need four interior cells; this parcel
+has just three. These tests can only reject candidates. They do not fit a
+single wall or certify a route.
+
+`planInteriorStations` from [site-stock](../site-stock.ts) exposes this discrete
+search for a preflight. Its arguments are the normalized graph, seed, floor
+count, optional trial observer and optional smaller search allowance. Each
+attempt starts from clean masks. At most 1,024 station decisions are allowed
+across all proposed entrances, stair choices and backtracks. The active
+worker pays for decisions and domain revisions from the **same** delivery
+account as geometry and placement. Exhausting either budget cannot authorize
+fewer rooms. The compact branching trees already supported in 1.3 keep
+their original 512-probe fitter. `legacyRoomsV15` preserves both the previous
+8 + 8 admission and its exact unpropagated search for older catalog locks.
+
+[Cold measurements](../../../tests/integration/player/p20-circulation.test.ts)
+use no layout hints: 12 rooms with six independent cycles, and 11 rooms
+reached via a stair to a network on the upper floor. The two scenes check
+34 and 28 actual passage end planes respectively on each recovered tier. Both
+include an independently furnished entrance and street connection. These are
+geometry checks, not measurements of frame rate or player navigation.
+
+[Station tests](../../../tests/integration/settlement/room-stations.test.ts)
+vary the names, seed and all 256 subsets of eight optional links in a
+15-room floor. The full 22-link variant also builds both native meshes and
+checks their measured dimensions. Reproduce the new checks with
+`npx vitest run tests/integration/settlement/room-stations.test.ts` and
+`npx vitest run tests/integration/player/p20-circulation.test.ts -t "measures six|measures eleven|four internal"`.

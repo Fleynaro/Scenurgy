@@ -191,6 +191,26 @@ export const streetJunctionSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** The permission applies only to the exact named land, not every page in
+ * this world. Counts, native dimensions and independent entrances still bind. */
+export const urbanPairSitePack: SiteProviderPack = freezeData({
+  namespace: "urbanpairs",
+  version: "1.0.0",
+  symbols: [
+    {
+      id: "urbanpairs:subdivide",
+      kind: "operation",
+      label: "Allow two independent lots on a block page",
+      signature: { args: [text], result: { kind: "boolean" } },
+    },
+  ],
+  recipes: [],
+  usage: {
+    "urbanpairs:subdivide":
+      "Signed frontage group key. Commission block streets and permit two distinct buildings per signed page in that exact district (including groups with identical bounds). Each lot keeps a separate dry foundation, full grading collar and street entrance. Set frontage minima separately; no guaranteed sharing and no footprint shrinking.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -272,6 +292,10 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.subdivide !== undefined) {
+      ensure(Object.is(zone.subdivide, true));
+      constraints.push(author.require(key + "Subdivide", "urbanpairs:subdivide", zone.id));
+    }
     if (zone.collectorLane !== undefined)
       constraints.push(
         author.require(key + "Collector", "streetlanes:collector", zone.id, zone.collectorLane),
@@ -329,6 +353,7 @@ export function localSide(ir: GenerationIR, step: number) {
 export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
+  const subdivisions = new Set<string>();
   const collectors = new Map<string, number>(),
     transverses = new Map<string, number>();
   const styles = new Map<string, SiteStyle>(),
@@ -336,6 +361,12 @@ export function projectRegions(ir: GenerationIR, step: number) {
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
+    if (t.op === "urbanpairs:subdivide") {
+      const key = label(t.args[0]);
+      ensure(!subdivisions.has(key));
+      subdivisions.add(key);
+      continue;
+    }
     if (t.op === "streetlanes:collector" || t.op === "streetjunctions:transverse") {
       const key = label(t.args[0]);
       const target = t.op === "streetlanes:collector" ? collectors : transverses;
@@ -397,12 +428,19 @@ export function projectRegions(ir: GenerationIR, step: number) {
     floors.delete(z.id);
     return {
       ...z,
+      ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
       ...(transverseLane !== undefined && { transverseLane }),
       ...(style && { style }),
       ...(levels && { floors: levels }),
     };
   });
-  ensure(styles.size === 0 && floors.size === 0 && collectors.size === 0 && transverses.size === 0);
+  ensure(
+    subdivisions.size === 0 &&
+      styles.size === 0 &&
+      floors.size === 0 &&
+      collectors.size === 0 &&
+      transverses.size === 0,
+  );
   return { size, frontages };
 }

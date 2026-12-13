@@ -127,7 +127,7 @@ it("keeps pre-branch room and palette reader versions exact", async () => {
   const priorLock = "2391c2b10793328c8b0d1662c4b7b4be56dfa1a224cabd276c93e385a2e61d6f";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.6\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.1\.0-/u);
   expect(prior.metadata.packPin("palette")).toEqual(active.metadata.packPin("palette"));
@@ -159,7 +159,7 @@ it("retains pre-graph rooms for the original cascade catalog", async () => {
   const priorLock = "8978644b6815b9b2e33560d8f9fd663bb25f155d65dd8e3bd139cb106b47f677";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.6\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
   expect(prior.metadata.packPin("habitat")).toEqual(
@@ -201,7 +201,7 @@ it("keeps tree-only room stock for the prior motor-junction world", async () => 
   const priorLock = "9517d9349f4293c48bb2809a86b715072c259efdc460c2f6c33b0ab5ed59bc64";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.6\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.3\.0-/u);
   expect(prior.metadata.packPin("streetjunctions")).toEqual(
@@ -214,12 +214,23 @@ it("keeps the previous canopy and single-cycle rooms exact after both providers 
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
   expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.8\.0-/u);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.6\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.4\.0-/u);
   expect(prior.metadata.packPin("habitat")).toEqual(
     (await installUpland(plumeSitePack)).metadata.packPin("habitat"),
   );
+}, 20000);
+
+it("keeps the previous multi-loop and single-owner edition fixed", async () => {
+  const priorLock = "e4870febcfddaa8ca865acd748ec39c6a70118e2c1080429fa8bf5039bb14d5e";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.6\.0-/u);
+  expect(active.metadata.packPin("urbanpairs")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(prior.metadata.packPin("urbanpairs")).toBeUndefined();
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {

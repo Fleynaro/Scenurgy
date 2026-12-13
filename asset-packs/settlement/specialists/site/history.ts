@@ -1,6 +1,11 @@
 import { checkDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
-import { checkSiteSource, needsSiteSource, type TypedSiteSource } from "./typed-source";
+import {
+  checkSiteSource,
+  genesisSiteSource,
+  needsSiteSource,
+  type TypedSiteSource,
+} from "./typed-source";
 import { siteFacingOperation, supportsSiteOrientation } from "./orientation";
 import { supportsSpatialPalette } from "./palette";
 import { matchesParcel } from "../../site/parcel";
@@ -73,7 +78,7 @@ export function fitsSiteHistory(snapshot: GenerationSnapshot, proposal: Proposal
 
 /** Data retained by the surface recipe and checked against the committed owners on restore. */
 export interface SiteRecord {
-  /** Only the original surface carrier retains an opt-in typed source. */
+  /** Exact root or amendment source retained by the applicable typed carrier. */
   readonly siteSource?: TypedSiteSource;
   readonly request: SiteRequest;
   readonly decisions: readonly SiteDecision[];
@@ -191,6 +196,7 @@ export async function prepareBatch(
     // propose a different path, but that alone never authorizes a terrain change.
     const satisfied = verifySite(data.request, previous.plan, installation.stock);
     if (
+      (installation.stock.hasMeasurements && data.siteSource !== undefined) ||
       canonicalJson(restrictions(data.request)) !== canonicalJson(restrictions(previous.request)) ||
       data.decisions.some((d) => d.uses.some((use) => !oldActivities.get(d.id)?.has(use))) ||
       !satisfied
@@ -294,6 +300,7 @@ export async function restoreSite(
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     validateRecord(entry.data, kit);
+    const prior = checked;
     if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit))
       await checkSiteSource(
         entry.data.siteSource,
@@ -310,13 +317,19 @@ export async function restoreSite(
         },
         kit,
         entry.data.edges,
+        undefined,
+        prior &&
+          entry.delta && {
+            revision: entry.delta.revision,
+            bindings: entry.delta.bindings,
+            before: prior,
+          },
       );
-    const prior = checked;
     if (
       prior &&
       (!entry.delta ||
-        needsSiteSource(prior.request, kit) ||
-        needsSiteSource(entry.data.request, kit) ||
+        genesisSiteSource(prior.request, kit) ||
+        genesisSiteSource(entry.data.request, kit) ||
         prior.request.frontages !== undefined ||
         entry.data.request.frontages !== undefined ||
         !keepsObligations(prior, entry.data) ||
@@ -531,14 +544,18 @@ interface SurveyAppendix extends SiteDelta {
 /** @param before - Verified prior plan. @param next - Verified extension with unchanged owners.
  * @param delta - Pinned command aliases and occupied cells. @returns Canonical scoped evidence. */
 function encodeObligations(before: SiteRecord, next: SiteRecord, delta: SiteDelta) {
-  const { request, edges, decisions, plan } = next;
+  const { request, edges, decisions, plan, siteSource } = next;
   const changes: (readonly [number, SitePlan["tiles"][number]])[] = [];
   // Exact historical reuse is the common path. Avoid even serializing terrain in that case.
   if (before.plan !== plan)
     plan.tiles.forEach((tile, i) => {
       if (canonicalJson(before.plan.tiles[i]) !== canonicalJson(tile)) changes.push([i, tile]);
     });
-  const body: SurveyAppendix = { ...delta, facts: { request, edges, decisions }, changes };
+  const body: SurveyAppendix = {
+    ...delta,
+    facts: { request, edges, decisions, ...(siteSource && { siteSource }) },
+    changes,
+  };
   return { [siteObligations]: body };
 }
 
@@ -591,6 +608,7 @@ function keepsObligations(before: SiteRecord, next: SiteRecord) {
     retains(a.featureLinks, b.featureLinks) &&
     retains(a.populations, b.populations) &&
     retains(a.typeLimits, b.typeLimits) &&
+    retains(a.measurements, b.measurements) &&
     retains(before.edges, next.edges) &&
     before.decisions.every((d) => {
       const current = choices.get(d.id);

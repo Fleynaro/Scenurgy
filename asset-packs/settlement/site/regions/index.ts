@@ -1,3 +1,4 @@
+import { pairedDistricts, pairPotential } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { spillsApron, infillDemand } from "./infill";
 import { freezeData } from "@scenurgy/contracts";
@@ -77,17 +78,23 @@ export function planDistricts(
     if (issue) return { kind: "Unresolved", reason: issue };
     const { field, kit } = context,
       { plan } = field;
-    const admitted = pageFit && installedDenseAuthor(kit, kit.metadata.lock) ? pageFit : undefined;
-    const capacity = admitted ? densePageOwnerLimit : 1;
+    const paired = pairedDistricts(context, zones);
+    const legacy = installedDenseAuthor(kit, kit.metadata.lock);
+    const admitted = pageFit && (legacy || paired.size) ? pageFit : undefined;
     // Large deliveries require a bounded exterior schedule on a real grid.
     // The historical middle-tier residential meshes have no such reservation.
     const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
-    if ((large || zones.some((z) => z.collectorLane !== undefined)) && !field.plan.blockStreets)
+    if (
+      (large || zones.some((z) => z.collectorLane !== undefined || z.subdivide)) &&
+      !field.plan.blockStreets
+    )
       return { kind: "Unresolved", reason: "NoFrontage" };
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
     const proposals = zones.map((zone) => {
-      const tight = pressure?.has(zone.id);
+      const shared = admitted && paired.has(zone.id);
+      const capacity = admitted && (legacy || shared) ? densePageOwnerLimit : 1;
+      const tight = !shared && pressure?.has(zone.id);
       const available = kit.stock.rows.filter((r) => serves(context, zone, r));
       const style = zone.style ?? plan.style;
       const offers: Offer[] = [];
@@ -179,32 +186,64 @@ export function planDistricts(
       return { zone, offers };
     });
     if (installedBlockStreets(kit, kit.metadata.lock)) {
-      // A millimetre of facade freedom cannot create an extra signed owner
-      // on the same page. Check collective capacity *before* exponential
-      // parcel backtracking, including groups competing for one exact box.
-      const groups = new Map<string, { pages: Set<string>; required: number }>();
+      // A millimetre of facade freedom cannot create a new page. Check
+      // collective capacity *before* exponential parcel backtracking. Only
+      // a commissioned, potentially disjoint pair can add a second slot.
+      const groups = new Map<string, { pages: Set<string>; required: number; offers: Offer[][] }>();
       for (const { zone, offers } of proposals) {
         const key = [...zone.min, ...zone.end].join(":");
-        const group = groups.get(key) ?? { pages: new Set<string>(), required: 0 };
+        const group = groups.get(key) ?? {
+          pages: new Set<string>(),
+          required: 0,
+          offers: [] as Offer[][],
+        };
         group.required += zone.count[0];
         const pages = new Set(offers.map((o) => o.block));
-        if (pages.size < zone.count[0]) return { kind: "Unresolved", reason: "NoFrontage" };
+        const shared = admitted && paired.has(zone.id);
+        if (shared) group.offers.push(offers);
+        if (
+          pages.size < zone.count[0] &&
+          (!shared || pages.size + pairPotential(offers).pages.size < zone.count[0])
+        )
+          return { kind: "Unresolved", reason: "NoFrontage" };
         for (const page of pages) group.pages.add(page);
         groups.set(key, group);
       }
-      for (const group of groups.values())
-        if (group.pages.size < group.required) return { kind: "Unresolved", reason: "NoFrontage" };
+      for (const group of groups.values()) {
+        const potential = group.offers.length ? pairPotential(group.offers.flat()) : undefined;
+        if (group.pages.size + (potential?.pages.size ?? 0) < group.required)
+          return { kind: "Unresolved", reason: "NoFrontage" };
+        if (!potential?.pages.size) continue;
+        // Keep complementary candidates adjacent without selecting a particular
+        // page corner or story type. The previous affinity order breaks ties.
+        for (const offers of group.offers) {
+          const rank = new Map<string, number>();
+          for (const offer of offers)
+            if (potential.candidates.has(offer) && !rank.has(offer.block))
+              rank.set(offer.block, rank.size);
+          const priority = (offer: Offer) =>
+            potential.candidates.has(offer) ? (rank.get(offer.block) ?? rank.size) : rank.size;
+          offers.sort((a, b) => priority(a) - priority(b));
+        }
+      }
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
     const measure = districtProof(context);
     const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
-      blocks = new Map<string, { owners: number; bytes: number }>(),
+      blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
       occupied = new Set<string>();
     const selected: StreetPlot[] = [];
     const add = (offer: Offer) => {
       probe();
-      const page = blocks.get(offer.block) ?? { owners: 0, bytes: 0 };
-      if (page.owners >= capacity || offer.apron.some((k) => occupied.has(k))) return false;
+      const domain = paired.get(offer.plot.zone);
+      const capacity = admitted && (legacy || domain !== undefined) ? densePageOwnerLimit : 1;
+      const page = blocks.get(offer.block) ?? { owners: 0, bytes: 0, domain };
+      if (
+        page.domain !== domain ||
+        page.owners >= capacity ||
+        offer.apron.some((k) => occupied.has(k))
+      )
+        return false;
       if (!withinLimits(context, [...selected, offer.plot])) return false;
       let match = checks.get(offer);
       if (match === undefined) {

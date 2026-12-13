@@ -26,6 +26,8 @@ export interface LiteralTransitionRequest {
   readonly headroomMm: number;
   /** Declared bedding plane to verify against actual signed soil (metres). */
   readonly bedM: number;
+  /** Opt-in long retaining earthwork. The omitted profile is the exact historical short splice. */
+  readonly profile?: "flat-retained-grade/1";
 }
 
 export interface LiteralTransitionSurvey {
@@ -56,7 +58,16 @@ interface Checked {
 export type LiteralTransitionCheck = Checked | Refusal;
 
 const collar = literalScale / 8;
-const runMax = 8 * literalScale;
+// Long approaches deliberately use the same exact eight corners and flat
+// footprint test as the short splice. The broader envelope is opt-in and
+// stays within the same frame, face and owner budgets; it is not a soil rating.
+const splice = { min: 2 * collar, max: 8 * literalScale, height: 4 * literalScale, grade: 1000 };
+const retainedGrade = {
+  min: 8 * literalScale,
+  max: 56 * literalScale,
+  height: 6 * literalScale,
+  grade: 150,
+};
 const scanMax = 24576;
 const allY = 257 * literalScale;
 const quads = [
@@ -103,6 +114,8 @@ function rectangle(a: number, b: number, low: number, high: number, axis: Axis):
 /** @param r - Authored candidate dimensions, not statements of physical contact.
  * @returns A local convex transition prism, or a scoped refusal. */
 function shape(r: LiteralTransitionRequest): Shape | Refusal {
+  if (r.profile !== undefined && r.profile !== "flat-retained-grade/1") return reject("Profile");
+  const limit = r.profile === "flat-retained-grade/1" ? retainedGrade : splice;
   if (
     !r.owner ||
     !r.frame ||
@@ -115,7 +128,7 @@ function shape(r: LiteralTransitionRequest): Shape | Refusal {
     r.widthMm > 16000 ||
     !Number.isSafeInteger(r.gradePermille) ||
     r.gradePermille < 1 ||
-    r.gradePermille > 1000 ||
+    r.gradePermille > limit.grade ||
     !aligned(r.headroomMm) ||
     r.headroomMm < 125 ||
     r.headroomMm > 16000
@@ -135,10 +148,10 @@ function shape(r: LiteralTransitionRequest): Shape | Refusal {
   if (axis === undefined) return unknown("Unsupported");
   const transverse = axis === 0 ? 2 : 0;
   const run = Math.abs(b[axis] - a[axis]);
-  if (run < 2 * collar || run > runMax) return unknown("Unsupported");
+  if (run < limit.min || run > limit.max) return unknown("Unsupported");
   if (BigInt(Math.abs(b[1] - a[1])) * 1000n > BigInt(run) * BigInt(r.gradePermille))
     return reject("Grade");
-  if (bed >= Math.min(a[1], b[1]) || Math.max(a[1], b[1]) - bed > 4 * literalScale)
+  if (bed >= Math.min(a[1], b[1]) || Math.max(a[1], b[1]) - bed > limit.height)
     return reject("Profile");
   const half = (r.widthMm / 2000) * literalScale;
   const sign = Math.sign(b[axis] - a[axis]);

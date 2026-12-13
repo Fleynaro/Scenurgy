@@ -1,6 +1,10 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { denseProofWork } from "../../site/regions/dense-proof";
-import { denseReadOnly, installedDenseAuthor } from "../../site/regions/connection-identity";
+import {
+  denseReadOnly,
+  installedDenseAuthor,
+  installedUrbanPairs,
+} from "../../site/regions/connection-identity";
 import { checkDistricts } from "../../site/regions/binding";
 import { executeSiteOperation } from "./operation";
 import { verifyPassage, type CourseReader } from "../course/activation";
@@ -183,7 +187,7 @@ export async function siteGeneration(
           cost.grounding -= units;
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
-        admitSiteSource(ticket.ir, kit);
+        admitSiteSource(ticket.ir, kit, snapshot.head.revision);
         // The independent host must refuse an authoring bypass even if an
         // embedding supplies a successful placement for a reader-only lock.
         if (denseReadOnly(kit)) throw new ProjectionFault("Unsupported");
@@ -195,7 +199,7 @@ export async function siteGeneration(
             kit.packedFloors ||
             kit.strata ||
             kit.walkNetworks ||
-            stock.hasMeasurements) &&
+            stock.hasMeasuredRules) &&
             snapshot.head.revision !== 0) ||
           (passage && !options.course)
         )
@@ -213,6 +217,8 @@ export async function siteGeneration(
             }
           : ticket.ir;
         const context = occupiedSite(snapshot, journal);
+        if (stock.hasMeasurements && snapshot.head.revision !== 0 && !context)
+          throw new ProjectionFault("IncompleteContext");
         for (const inventory of sitePopulations(basis, metadata, stock, cost.survey, debit)) {
           if (examined >= 32) {
             reason = stronger(reason, "BudgetExceeded");
@@ -289,10 +295,6 @@ export async function siteGeneration(
     async evaluate({ signal, ticket, trace, snapshot, delivery }, plan, rows, seed) {
       const key = delivery ?? ticket;
       let budget: SpatialBudget | undefined;
-      if (installedDenseAuthor(kit, metadata.lock)) {
-        budget = pageAudits.get(key) ?? new SpatialBudget(denseProofWork);
-        pageAudits.set(key, budget);
-      }
       try {
         const matched: RuleSupport[] | undefined = options.inspect ? [] : undefined;
         const ids = plan.identities;
@@ -303,6 +305,15 @@ export async function siteGeneration(
         };
         const joined = ids ? joinSite(branch, ids, stock) : branch;
         const request = joined.request;
+        // Ordinary signed streets must not pay the whole-graph subdivision
+        // charge. When authorized, retries share their original work account.
+        if (
+          installedDenseAuthor(kit, metadata.lock) ||
+          (installedUrbanPairs(kit, metadata.lock) && request.frontages?.some((z) => z.subdivide))
+        ) {
+          budget = pageAudits.get(key) ?? new SpatialBudget(denseProofWork);
+          pageAudits.set(key, budget);
+        }
         const observation = ids?.site.observation;
         if (!ids && !availableSurvey(snapshot, request))
           return { kind: "Unresolved", reason: "RejectedAssignment" };
@@ -354,8 +365,9 @@ export async function siteGeneration(
         const layout = retry?.candidate ?? proposed;
         // Source authority is copied from this writer ticket, never from a
         // placement reply. Confirm a future reader can reproject it before publication.
+        const ground = ids?.site.ground ?? plan.ground;
         const siteSource = needsSiteSource(request, kit)
-          ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground: plan.ground }
+          ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground }
           : undefined;
         if (siteSource) {
           const account = resources.get(key);
@@ -364,7 +376,7 @@ export async function siteGeneration(
             request,
             {
               ...ticket.intent,
-              ground: plan.ground,
+              ground,
               seed: snapshot.head.seed,
               priorRevision: snapshot.head.revision,
             },
@@ -376,11 +388,16 @@ export async function siteGeneration(
                 account.grounding -= units;
               },
             },
+            ids && {
+              revision: snapshot.head.revision + 1,
+              bindings: ids.bindings,
+              before: { ...ids.site.record, assets: ids.site.assets },
+            },
           );
         }
         const value = await prepareBatch(
           kit,
-          ids?.site.ground ?? plan.ground,
+          ground,
           { ...joined, plan: layout, ...(siteSource && { siteSource }) },
           ticket.intent.hash,
           ids && { ...ids.site.record, assets: ids.site.assets },

@@ -33,6 +33,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
       old
         ? {
             ...old,
+            ...(z.subdivide && { subdivide: true as const }),
             ...(z.collectorLane !== undefined && { collectorLane: z.collectorLane }),
             ...(z.transverseLane !== undefined && { transverseLane: z.transverseLane }),
             count: [old.count[0] + z.count[0], old.count[1] + z.count[1]],
@@ -52,19 +53,24 @@ export function collectorAgreement(
   zones: readonly FrontageZone[] | undefined,
   routes: readonly BlockStreets[] | undefined,
 ): boolean {
-  const active = routes?.filter((g) => g.collectorLane !== undefined) ?? [];
-  if (!zones?.some((z) => z.collectorLane !== undefined || z.transverseLane !== undefined))
+  const active = routes?.filter((g) => g.collectorLane !== undefined || g.subdivide) ?? [];
+  if (
+    !zones?.some(
+      (z) => z.collectorLane !== undefined || z.transverseLane !== undefined || z.subdivide,
+    )
+  )
     return !active.length;
   const groups = blockDomains(zones);
   if (groups.some((g) => g.transverseLane !== undefined && g.collectorLane === undefined))
     return false;
-  const required = groups.filter((g) => g.collectorLane !== undefined);
+  const required = groups.filter((g) => g.collectorLane !== undefined || g.subdivide);
   return (
     required.length === active.length &&
     required.every((g) =>
       active.some(
         (r) =>
           r.zone === g.id &&
+          r.subdivide === g.subdivide &&
           r.collectorLane === g.collectorLane &&
           r.transverseLane === g.transverseLane,
       ),
@@ -95,7 +101,11 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
       const r = v as Partial<BlockStreets>;
       return (
         Object.keys(v).length ===
-          4 + Number(r.collectorLane !== undefined) + Number(r.transverseLane !== undefined) &&
+          4 +
+            Number(r.collectorLane !== undefined) +
+            Number(r.transverseLane !== undefined) +
+            Number(r.subdivide !== undefined) &&
+        (r.subdivide === undefined || Object.is(r.subdivide, true)) &&
         (r.transverseLane === undefined ||
           (r.collectorLane !== undefined && fitsCollectorLane(10, r.transverseLane))) &&
         (r.collectorLane === undefined || fitsCollectorLane(10, r.collectorLane)) &&
@@ -247,9 +257,10 @@ export function readBlockStreets(
     const zone = domains.get(route.zone);
     if (
       !zone ||
+      zone.subdivide !== route.subdivide ||
       zone.collectorLane !== route.collectorLane ||
       zone.transverseLane !== route.transverseLane ||
-      (zone.collectorLane === undefined && !needsAvenue(field, zone)) ||
+      (!zone.subdivide && zone.collectorLane === undefined && !needsAvenue(field, zone)) ||
       !trace(context, zone, route, map, plots)
     )
       return;
@@ -257,7 +268,8 @@ export function readBlockStreets(
   }
   // Single-domain trial probes need not cover neighbouring requests yet.
   // Once owners are present the collector obligation is indivisible.
-  if (plots && [...domains.values()].some((z) => z.collectorLane !== undefined)) return;
+  if (plots && [...domains.values()].some((z) => z.collectorLane !== undefined || z.subdivide))
+    return;
   return {
     ...field,
     plan: { ...field.plan, blockStreets: routes },

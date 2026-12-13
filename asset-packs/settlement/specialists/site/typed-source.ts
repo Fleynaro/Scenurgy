@@ -14,7 +14,12 @@ import { siteContext, siteFrame } from "./catalog";
 import { ensure, ProjectionFault } from "./survey";
 import { requestedPassage } from "../course/demand";
 import { checkReachSource } from "./reach-source";
-import { projectSiteMeasurements, recoverSiteMeasurements } from "./measurement-source";
+import {
+  projectSiteMeasurements,
+  recoverRetainedMeasurements,
+  recoverSiteMeasurements,
+  type RetainedMeasureSource,
+} from "./measurement-source";
 import type { RelationRecord } from "@scenurgy/world";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
@@ -38,8 +43,9 @@ const limits = { ...defaultInputLimits, maxBytes: 64 * 1024 };
 
 /** @param ir - Original typed ticket. @param kit - Host admission capability.
  * Reject an oversized opt-in carrier before any worker or alternative search.
- * This budget applies to normalized typed data, not the length of input JSON. */
-export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
+ * This budget applies to normalized typed data, not the length of input JSON.
+ * @param revision - Generation's exact captured World head. */
+export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
   const decks = ir.constraints.some(
     (c) => c.expression.kind === "call" && c.expression.op === "reach:cross",
   );
@@ -83,7 +89,13 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
       ),
     );
   const graphs = componentGraphs(ir, kit.metadata, kit.stock);
-  projectSiteMeasurements(ir, kit.stock);
+  if (kit.stock.hasMeasurements && revision !== 0)
+    ensure(
+      ir.expectedRevision === revision &&
+        projectSiteMeasurements(ir, kit.stock, undefined, true).length > 0,
+      "RejectedAssignment",
+    );
+  else projectSiteMeasurements(ir, kit.stock);
   if (
     !kit.promenades &&
     !kit.packedFloors &&
@@ -115,21 +127,25 @@ export async function siteSeed(seed: WorldSeed, providerVersion: string) {
   return parseInt(hash.slice(0, 8), 16);
 }
 
-/** @param request - Verified application of opt-in typed obligations.
- * @param kit - Never infer an ordered-course requirement from the flattened paint field.
- * @returns Whether the terrain owner needs one shared origin, independent of operator count. */
-export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
-  // Use the installation itself as the marker. Otherwise a save stripped of
-  // its entire typed carrier could look like ordinary road paint.
+/** @param request - Verified survey projection. @param kit - Exact readers.
+ * @returns Whether reprojecting the original typed source requires a genesis carrier. */
+export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
   return (
     kit.strata === true ||
     kit.promenades === true ||
     kit.packedFloors === true ||
     kit.walkNetworks === true ||
-    kit.stock.hasMeasurements ||
+    kit.stock.hasMeasuredRules ||
     request.crossings !== undefined ||
     request.items.some((i) => kit.stock.form(i.form)?.graphOperation !== undefined)
   );
+}
+
+/** @param request - Verified survey projection. @param kit - Exact readers.
+ * @returns Whether the writer must retain the original typed intent under this edition.
+ * Use the installation itself as the marker: stripping the carrier cannot look like a legacy save. */
+export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
+  return kit.stock.hasMeasurements || genesisSiteSource(request, kit);
 }
 
 /** @param source - Optional original terrain carrier, never worker-authored.
@@ -137,6 +153,7 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
  * @param origin - Host ticket or actual World birth batch plus immutable seed.
  * @param edges - Directed services verified against the staged or restored World batch.
  * @param account - Remaining logical work for this writer delivery, including discarded attempts.
+ * @param retained - Exact previous checked physical state and this amendment’s receipt aliases.
  * @param kit - Pinned trusted installation, not a catalog supplied by the worker.
  * Match the original unexpanded IR; only then replay the operators' projections.
  * No assignment, provider alternative or placement search runs on cold restore. */
@@ -147,6 +164,7 @@ export async function checkSiteSource(
   kit: SiteInstallation,
   edges: readonly RelationRecord[],
   account?: Parameters<typeof recoverSiteMeasurements>[5],
+  retained?: RetainedMeasureSource,
 ) {
   if (!needsSiteSource(request, kit)) {
     ensure(source === undefined);
@@ -172,6 +190,21 @@ export async function checkSiteSource(
       canonicalJson(ir.context) === canonicalJson(siteContext),
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
+  if (retained) {
+    ensure(
+      !genesisSiteSource(request, kit) &&
+        !request.frontages &&
+        priorRevision > 0 &&
+        retained.revision === priorRevision + 1 &&
+        ir.expectedRevision === priorRevision &&
+        request.seed === retained.before.request.seed,
+    );
+    ensure(
+      canonicalJson(recoverRetainedMeasurements(ir, kit.stock, retained)) ===
+        canonicalJson(request.measurements ?? []),
+    );
+    return;
+  }
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
   if (
     kit.promenades ||

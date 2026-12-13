@@ -4,6 +4,9 @@ import { frontierSide, type FrontierPort } from "../frontier";
 import { itemKey, noise } from "../lattice";
 import { infillBands, infillDemand } from "./infill";
 import { needsAvenue } from "./avenue-reading";
+import type { SitePlan } from "../model";
+import type { DistrictFit } from "./dense-proof";
+import { subdivisionBands } from "./urban-pairs";
 import type { DistrictNetwork } from "./avenues";
 import { blockDomains, blockSeparation, readBlockStreets } from "./block-streets";
 import { regionIssue, type BlockStreets, type FrontageZone, type RegionContext } from "./contracts";
@@ -39,9 +42,11 @@ function grid(
   // works (wet station or conflicting grant), the ordinary chart still gets
   // a chance. Every line must pass the unchanged physical street reader.
   const lines = (direction: 0 | 1, salt: number) =>
-    tight && trial < 2
-      ? infillBands(zone.min[direction], zone.end[direction], trial === 0 ? 0 : -1)
-      : bands(zone.min[direction], zone.end[direction], cellSize, salt);
+    zone.subdivide && trial < 2
+      ? subdivisionBands(zone.min[direction], zone.end[direction], trial ^ direction)
+      : tight && trial < 2
+        ? infillBands(zone.min[direction], zone.end[direction], trial === 0 ? 0 : -1)
+        : bands(zone.min[direction], zone.end[direction], cellSize, salt);
   const rows = lines(axis, skew);
   const columns = lines(cross, skew ^ 0x62e2b6a5).filter(
     (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
@@ -49,6 +54,7 @@ function grid(
   if (rows.length < 2 || columns.length < 2) return;
   return {
     zone: zone.id,
+    ...(zone.subdivide && { subdivide: true as const }),
     port: port.id,
     rows,
     columns,
@@ -60,12 +66,14 @@ function grid(
 /** @param context - Already linked signed site implementation.
  * @param zones - Original service groups. @param budget - One account for
  * the base street and all subsequent attempts from newly measured feeders.
- * @returns A candidate only on a proved collective frontage shortfall. The
+ * @param audit - When subdividing, meter every affected signed page in this exact graph.
+ * @returns A candidate on a proved shortfall or explicit street commission. The
  * weaker ordinary solve remains free to commission a different dry mouth. */
 export function tryBlockStreets(
   context: RegionContext,
   zones: readonly FrontageZone[],
   budget: SpatialBudget,
+  audit?: (plan: SitePlan) => DistrictFit,
 ): DistrictNetwork | undefined {
   if (regionIssue(context, zones)) return;
   const { field } = context;
@@ -77,7 +85,7 @@ export function tryBlockStreets(
     const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
     area += cells;
     budget.spend(cells);
-    if (zone.collectorLane === undefined && !needsAvenue(field, zone)) continue;
+    if (!zone.subdivide && zone.collectorLane === undefined && !needsAvenue(field, zone)) continue;
     // An existing road must actually enter this volume. A distant parallel
     // street on another side of the survey grants no construction right.
     const ports = field.ports.filter((p) => {
@@ -109,7 +117,12 @@ export function tryBlockStreets(
   budget.spend(area * 3);
   const next = readBlockStreets(context, zones, selected);
   if (!next) return;
-  const result = planDistricts({ ...context, field: next }, zones);
+  const result = planDistricts(
+    { ...context, field: next },
+    zones,
+    undefined,
+    audit ? (plots) => audit({ ...next.plan, districts: plots }) : undefined,
+  );
   if (result.kind !== "Planned") return result.reason === "NoFrontage" ? undefined : result;
   budget.spend(area * 3);
   if (!readBlockStreets(context, zones, selected, result.plots)) return;

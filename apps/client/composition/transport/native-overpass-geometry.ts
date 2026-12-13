@@ -22,10 +22,10 @@ import {
 import { materializeNativeBridgeDeck } from "@scenurgy/settlement-pack/transport/native-road-span";
 import type { AssetBinding } from "@scenurgy/world";
 import { sheetHashes } from "../../rendering/site/transport/streams";
-import type { readIndexedRoadSite } from "./grade-replay";
+import type { IndexedRoadTraffic } from "./grade-replay";
 import type { NativeOverpassDemand } from "./native-overpass-contract";
 
-type Source = NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>;
+type Source = IndexedRoadTraffic;
 type Axis = 0 | 2;
 const peers = (axis: Axis): Axis => (axis === 0 ? 2 : 0);
 const streams = ["geometry", "collision"] as const;

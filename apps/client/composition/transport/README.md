@@ -367,3 +367,40 @@ opposite approaches on both axes and independent pitches/grades, dual
 World and cold Havok rays across the seam, loss of only a native cap or
 soil surface, and atomic excessive-grade refusal. No browser or phone
 performance measurement is provided.
+
+## Connect one retained lower stub to an upper portal
+
+A [separately pinned edition](../site/native-ground-link.edition.ts) admits
+`routeground:reach` through the same normal reviewed generation writer.
+It receives the crossing requirement, **a separate already retained lower
+stub's station**, and the hard grade limit. It derives the usable outward
+rim of the lower road, the opposing upper cut and their run; no new road
+pixels, an assumed intersection or a rounded lower rim can substitute for
+the observed endpoints.
+
+The wedge is one closed paved retaining approach shaped to the actual
+old pavement (down to the original Float32 rim) and the level native
+Routes deck. It rests on the complete, independently checked flat dry
+bed. Both native and visible streams must confirm the inward collars,
+outward clearance, full bedding and an unobstructed grade corridor.
+The original crossing also retains its separate measured headroom and
+bearings. A paved road in the middle of the proposed footprint blocks the
+whole write even if the two endpoints are sound.
+
+Only the checked static connection and upper span are written in the
+atomic F11 batch. The unchanged low roads still belong to the original
+terrain owner. Cold read derives the exact same end measurements,
+grade, grade stock and native span; it cannot approve new construction.
+This profile is straight, aligned, 8–56 m, on observed flat dry land,
+and never sharper than the explicit 50–150 permille cap. It neither
+carves terrain nor adds an intersection to a retained through-road.
+Banking, turns, changes in road section, runoff/structural-load analysis,
+vehicle simulation, a second approach, default opening and general
+interchange placement are not covered.
+
+[World tests](../../../../tests/integration/spatial/native-ground-link-world.test.ts)
+exercise opposed signed orientations at about 11.0% and 9.8%. Cold Havok
+tests read the actual two meshes at each seam and through the entire
+climb, including clear capsule sweeps and an independently supported
+underpass. The tests also cover a steeper request, an already paved
+cross-street halfway up, and a hole in only the original native ground.

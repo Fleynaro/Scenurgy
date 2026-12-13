@@ -4,6 +4,7 @@ import { readBlockStreets } from "./block-streets";
 import {
   installedBlockStreets,
   installedDenseAuthor,
+  installedUrbanPairs,
   installedFeederBranches,
 } from "./connection-identity";
 import { auditDensePages, denseProofWork } from "./dense-proof";
@@ -160,9 +161,11 @@ export function populateDistricts(
   const dry = kit.feeders && !work?.retained;
   const branches = installedFeederBranches(kit);
   const shortfall = new Map<string, number>();
-  const dense = installedDenseAuthor(kit, kit.metadata.lock)
-    ? (work?.dense ?? new SpatialBudget(denseProofWork))
-    : undefined;
+  const dense =
+    installedDenseAuthor(kit, kit.metadata.lock) ||
+    (installedUrbanPairs(kit, kit.metadata.lock) && request.frontages.some((g) => g.subdivide))
+      ? (work?.dense ?? new SpatialBudget(denseProofWork))
+      : undefined;
   const streets =
     !work?.retained && installedBlockStreets(kit, kit.metadata.lock)
       ? new SpatialBudget(360_000, work?.signal)
@@ -170,7 +173,12 @@ export function populateDistricts(
   const grid = (source: typeof context) => {
     if (!streets || !request.frontages) return;
     try {
-      return tryBlockStreets(source, request.frontages, streets);
+      return tryBlockStreets(
+        source,
+        request.frontages,
+        streets,
+        dense ? (plan) => auditDensePages(request, plan, kit, dense, work?.signal) : undefined,
+      );
     } catch (error) {
       if (error !== streets.exhausted) throw error;
       return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
@@ -354,7 +362,10 @@ export function checkDistricts(
   if (request.frontages === undefined)
     return plan.districts === undefined && plan.feeders === undefined && plan.avenue === undefined;
   if (!kit.regional || !Array.isArray(plan.districts)) return false;
-  if (installedDenseAuthor(kit, kit.metadata.lock)) {
+  if (
+    installedDenseAuthor(kit, kit.metadata.lock) ||
+    (installedUrbanPairs(kit, kit.metadata.lock) && request.frontages.some((z) => z.subdivide))
+  ) {
     const fit = auditDensePages(request, plan, kit, dense?.budget, dense?.signal);
     if (fit === "Exhausted" && dense) throw dense.budget.exhausted;
     return fit === "Fits";

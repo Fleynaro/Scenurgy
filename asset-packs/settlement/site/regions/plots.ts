@@ -1,3 +1,4 @@
+import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { FrontEnvelope, angledFaceBytes } from "../../builders/site/oblique-front";
 import { rigidVariant } from "../../builders/site/rigid-variant";
@@ -303,17 +304,19 @@ export function verifyDistricts(
 ): boolean {
   try {
     const list = (x: unknown): boolean => Array.isArray(x);
-    if (!context.field.plan.blockStreets && zones.some((z) => z.collectorLane !== undefined))
+    if (
+      !context.field.plan.blockStreets &&
+      zones.some((z) => z.collectorLane !== undefined || z.subdivide)
+    )
       return false;
     const limit =
       context.field.plan.blockStreets && installedUrbanBlocks(context.kit, context.grant.catalog)
         ? blockPremisesLimit
         : frontageGroupLimit;
     if (regionIssue(context, zones) || !list(plots) || plots.length > limit) return false;
-    const capacity = installedDensePages(context.kit, context.kit.metadata.lock)
-      ? densePageOwnerLimit
-      : 1;
-    const owned = new Map<string, { count: number; bytes: number }>(),
+    const paired = pairedDistricts(context, zones);
+    const legacy = installedDensePages(context.kit, context.kit.metadata.lock);
+    const owned = new Map<string, { count: number; bytes: number; domain: string | undefined }>(),
       locks = new Set<string>(),
       counts = new Map<string, number>();
     const measure = districtProof(context);
@@ -351,8 +354,10 @@ export function verifyDistricts(
       )
         return false;
       const b = districtBlock(p.at);
-      const page = owned.get(b) ?? { count: 0, bytes: 0 };
-      if (page.count >= capacity) return false;
+      const domain = paired.get(lot.zone);
+      const capacity = legacy || domain !== undefined ? densePageOwnerLimit : 1;
+      const page = owned.get(b) ?? { count: 0, bytes: 0, domain };
+      if (page.domain !== domain || page.count >= capacity) return false;
       if (
         !visitPad(p, (x, z) => {
           const key = [x, z].join(":");

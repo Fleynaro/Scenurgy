@@ -7,7 +7,11 @@ import { solveSite } from "../../site/solve";
 import type { SiteInstallation } from "./installation";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { denseProofWork } from "../../site/regions/dense-proof";
-import { denseReadOnly, installedDenseAuthor } from "../../site/regions/connection-identity";
+import {
+  denseReadOnly,
+  installedDenseAuthor,
+  installedUrbanPairs,
+} from "../../site/regions/connection-identity";
 
 type Assignment = Extract<SiteResult, { kind: "Witness" }>;
 type Refusal = Extract<SiteResult, { kind: "Unresolved" }>;
@@ -43,9 +47,11 @@ export async function executeSiteOperation(
       detail: "Signed page edition is read-only",
     };
 
-  const dense = installedDenseAuthor(kit, kit.metadata.lock)
-    ? new SpatialBudget(denseProofWork)
-    : undefined;
+  const dense =
+    installedDenseAuthor(kit, kit.metadata.lock) ||
+    (installedUrbanPairs(kit, kit.metadata.lock) && request.frontages?.some((z) => z.subdivide))
+      ? new SpatialBudget(denseProofWork)
+      : undefined;
   let attempts = 0;
   let rejectedDetail: string | undefined;
   let canChangeFrontage: boolean | undefined;

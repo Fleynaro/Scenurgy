@@ -237,3 +237,20 @@ The held-out controls use two separately built reference lane pairs, two axes an
 elevations, two actual Routes surface recipes, and every native LOD. An incomplete
 collision stream, wrong snapshot, denied direction, narrowed section, and cancellation
 must all refuse before providing a successful proposal.
+
+### Long earthwork between existing cuts
+
+`LiteralTransitionRequest.profile = "flat-retained-grade/1"` extends the
+same exact retaining wedge verifier to an 8–56 m straight approach, up
+to 6 m above its observed flat bedding and with a maximum requested
+grade of 150 permille. It uses the same eight Float32-representable
+corners and independently triangulated render and native contact
+streams. The old profile still permits at most an 8 m splice and keeps
+its exact recipes. The new envelope spends the same bounded face-read
+budget and still checks both real end collars, open interior and full
+bedding footprint; dimensions never imply that the land is clear or flat.
+
+The [native upper connection](../../../apps/client/composition/transport/README.md#connect-one-retained-lower-stub-to-an-upper-portal)
+uses this as a true paved embankment with retaining faces, not as a
+floating deck, visual road overlay or judgement of long-term load
+capacity. This kernel receives no World mutation rights.

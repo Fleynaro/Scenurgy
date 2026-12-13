@@ -918,3 +918,58 @@ junction arms; the larger measured draw plus contact is 1,714,030 bytes.
 The old grant cannot be replayed on high-relief terrain beyond the cut
 limit. A legal collector with an oversize transverse is refused, not
 narrowed. Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t "motor junction"`.
+
+### Subdividing urban lots without sharing foundations
+
+`urbanpairs` 1.0.0 requires the exact signed junction installation. In
+the editor choose **Allow two independent lots per page**, or specify
+`frontages[].subdivide: true`. This compiles to
+`urbanpairs:subdivide(groupId)`. It commissions a block street graph
+and permits a second distinct address in the same 8×8 signed page.
+Specify minimum counts separately. This is permission, not an instruction
+to duplicate a model, reduce its dimensions or build on both sides of
+every street. All service groups with **identical surveyed bounds** share
+the permission. Adjacent volumes, other streets, old catalogs and
+unrequested pages acquire no second address.
+
+[Subdivision](urban-pairs.ts) moves alternate street candidates one
+station, keeping room for opposing entrances. A pair of 3×3 foundations
+needs ten consecutive stations including two exclusive 5×5 grading collars.
+Both foundations must fit in one page; their dry shoulders may cross page
+boundaries. Two 5×5 foundations cannot fit, even before checking the
+collars. Four extremal edges per page give a linear-time _optimistic_
+pairing test across differently sized and turned lots. The planner still
+checks occupancy, terrain, public access, physical doors, storeys, style,
+native stock and byte limits. Installing a compatible supplier changes the
+eligible logical offers; no name, builder type or prefab position controls
+the pairing algorithm.
+
+The writer and verifier independently apply the [existing indexed page
+audit](dense-proof.ts) to **every** affected page, including neighbours
+that read a grading collar through their two-station construction halo.
+A pair shares the original 1.5 MiB stock and 3 MiB transfer, contact and
+display-key allowances. Each retains its own stable frontage ID, semantic
+parts and native support. Ordered receipt IDs cannot vanish or exchange
+positions; a legacy singular lookup on a paired page refuses the read.
+The 300,000-unit cumulative audit still limits the amount of land that
+can be subdivided in one operation. Exhausting it is not proof that a
+different arrangement is impossible.
+
+[Cold integration](../../../../tests/integration/settlement/street-pairs.ts)
+uses independent Babylon/Havok shapes, not a geometry-size estimate. In
+the same 24×28-station grant there are only nine possible owner pages.
+At 6 m pitch, three houses plus nine apartments use 162 of 672 stations
+for foundations (24.1%), 390 including the full collars (58.0%). The
+actual indexed ground plates cover 2,544.88 m² (10.52% of the gross
+24,192 m²), not the whole graded area. At 9 m, seven houses and five
+apartments share eight owner pages, including a mixed pair. Six entrances
+meet stations carrying motor lanes. The smallest projected separation
+between a ground plate and the lanes at its own front is 8.06 m. Both
+cases checked 20 affected pages each, with peaks of 1,182,386 and
+1,509,400 bytes respectively. Removing the grant, swapping owners,
+moving a valid address onto another collar and demanding ten large lots
+in nine eligible pages all fail. This is a nonvisual placement policy;
+stock providers still own render detail. This does not prove dense
+high-rise coverage, vehicle dynamics, unlimited district growth or
+mobile performance. Reproduce with
+`vitest run tests/integration/settlement/site-block-streets.test.ts -t subdivision`.

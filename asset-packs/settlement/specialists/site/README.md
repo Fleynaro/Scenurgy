@@ -172,9 +172,21 @@ or placement search on recovery. A different provider for the same role can stil
 retry under the ordinary geometry budget. A request with several possible
 symbolic peers is unresolved in this edition, even if a geometric offer might
 happen to satisfy one peer: choosing a peer on cold recovery would not prove the
-original activation. Client-authored local rule effects, rewritten
-population/route inventories when a measured policy is installed, occupied
-amendments and regional page geometry are outside this contract. See the
+original activation. Client-authored local rule effects, rewritten population/route inventories
+when a measured policy is installed, and regional page geometry are outside
+this contract.
+
+The direct measurement edition can also append a clause without moving or
+rebuilding a retained body. Require an exact expected revision and an
+explicit `existing-only` World reference; an unpinned type or an alias
+alone does not authorize the observation. If the actual prior recipe passes
+both LODs, an authorized measured-only edit uses the same `Constraint.Append`
+as ordinary retained obligations. An edit with new stock instead retains the
+source on its first new binding. Cold recovery joins the original review,
+alias, prior physical recipe and exact normalized length; old requirements
+remain in force. A geometrically valid alternative body cannot reuse its
+proof. Constructive-policy measurements with occupied subjects are not
+supported. See the
 [native mixed-pack tests](../../../../tests/integration/generation/site-measured-operations.test.ts).
 
 ### Linking service policies

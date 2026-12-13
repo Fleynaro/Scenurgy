@@ -370,6 +370,44 @@ and the earthen floor too regular. This is a bounded dry tree, not a loop,
 a multi-level network, flowing water, a field test on a phone or a default
 gallery change.
 
+### Branches inside a Standard watershed
+
+The [catchment brief](../../../../tests/integration/player/p20-karst-input.ts)
+uses `karst:UndergroundNetwork` with `explore`, not a named builder or a list
+of tunnels. It keeps the entire footprint inside the hillside outline and at
+least two stations from the generated river, alongside a 42-cell forest and
+a 24-cell scree field. The service already ships in Standard. It is a dry
+network inside one graded parcel, not a claim that an unqualified `explore`
+request always needs branching or that these tunnels extend into other chunks.
+
+[Cold player checks](../../../../tests/integration/player/p20-karst.test.ts)
+use the normal installed World command and recover by exact catalog lock.
+They transfer both survey levels through local worker scheduling. At one
+section common to every exit, the [independent probe](../../../../tests/integration/player/p20-karst-probe.ts)
+casts against the received triangles to find the floor, ceiling, cover,
+cap and both walls. It requires measurable rock between neighbouring
+passages. On the native near cook one player walks from unmodified land
+through the shared entrance into **every** branch, pushes against each
+closed end and retraces the route. There is no reset inside the cave.
+A 24 m wide lease or water at a required dry centre leaves the journal
+unchanged. Neither case silently substitutes a single chamber.
+
+| World seed | Pitch | Opening | Terminals | Measured fall to sampled floors | Near / far cave faces | Accepted ticks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 239709 | 4 m | north | 2 | 4.418 m | 1,297 / 403 | 1,008 |
+| 830159 | 3.6 m | west | 4 | 4.584 m | 2,273 / 675 | 1,718 |
+
+![Four dry branches seen from inside the common passage](karst-standard-fork.jpg)
+
+Cold Chromium WebGL2 / Babylon capture of the second World, 1180 × 780.
+Run `outwash(3.6)` through the [player path](../../../../tests/integration/player/montane-author.ts)
+with seed 830159. Use the recovered unpaged near survey with
+[openSiteView](../../../../apps/client/rendering/site/index.ts), eye
+(16.9, 1.82, 5.4), target (29.2, 1.52, 5.4), vertical FOV 1.06 radians,
+near clip 0.03 m. Five material batches, 79,616 triangles in this view.
+The upright ribs and level floor still suggest a quarry. This image
+does not establish multi-storey traversal or performance on a device.
+
 ## Grading a connected interior threshold
 
 The opt-in [workroom edition](../../specialists/site/venue.ts) physically joins the last dry [road arm](landscape.ts) and the [shell](shell.ts). The ownership seam is not a change of slope. The run starts at the level hub rim, continues across the parcel boundary and ends at the plinth lip. Interpolating a single plane over both spans removes the old 45 mm step. The [half-stride limit](../../site/road-profile.ts) includes normal lift of the capsule on an incline: a height field suitable for a point can still trap the actor. A pitch too small for that bound does not receive the offer.

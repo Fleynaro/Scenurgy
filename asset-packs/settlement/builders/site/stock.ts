@@ -4,7 +4,8 @@ import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
 import type { SiteParcel } from "../../site/parcel";
 import { standardServices, type ServicePolicy } from "../../semantics/services";
-import type { SiteSurveySpecialist } from "../../site/assessment";
+import { AssessmentGap, type SiteSurveySpecialist } from "../../site/assessment";
+import { acceptsGraph, topologySize, validGraphLimits } from "../../site/topology";
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { sitePalette, type Palette } from "./palette";
@@ -98,6 +99,11 @@ export interface SiteStockRecipe {
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
   readonly graphOperation?: string;
+  /** Optional pair of operation-local limits. Both are part of the immutable
+   * descriptor and catalog hash; omitted means the original eight of each.
+   * Neither overrides the common per-owner or per-request byte allowance. */
+  readonly graphNodeLimit?: number;
+  readonly graphEdgeLimit?: number;
   /** Optional local editing diagnostic for direct graph operands. Neither a
    * grant nor an alternative to the authoritative build and physical proof. */
   readonly graphIssue?: (graph: BoundedGraph) => string | undefined;
@@ -132,6 +138,9 @@ export interface SiteStockRecipe {
     seed: number,
     /** Only the bounded planning probe and a connected dry frontage enable this. */
     access?: boolean,
+    /** Graph search can debit speculative decisions even before a single
+     * surface is emitted. Local exhaustion is not an unsupported asset. */
+    probe?: (phase: "trial" | "exhausted") => void,
   ) => void;
   /** Independently inspect actual local triangles and attributed part ranges at this detail. */
   readonly verify?: (item: SiteItem, geometry: SiteGeometry) => boolean;
@@ -184,6 +193,7 @@ export function siteStockRegistry(
         ))
     )
       throw RangeError("Unowned graph operation");
+    if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
     forms.set(row.form, row);
@@ -249,13 +259,17 @@ export function buildSiteStock(
   access = false,
 ): void {
   const recipe = registry.form(item.form);
-  if (!recipe || recipe.graphOperation !== item.topology?.operation)
+  if (
+    !recipe ||
+    !acceptsGraph(recipe, item.topology) ||
+    (item.topology && !topologySize(item.topology))
+  )
     throw RangeError("Missing site stock geometry");
   recipe.build(frame, item, width, depth, seed, access);
 }
 /** @param item - Selected physical recipe and resolved floor count and finish.
  * @param step - Survey pitch in metres. @param seed - Survey seed.
- * @param spend - Charge for each emitted face. @param registry - Exact trusted installation.
+ * @param spend - Charge for each emitted face and optional component search trial. @param registry - Exact trusted installation.
  * @param inspect - Optional local surface probe shared with support verification.
  * @param compactOnly - An explicitly linked exterior schedule only issues
  * the provider's final LOD. The provider verifier still consumes every face.
@@ -276,7 +290,8 @@ export function stockExtents(
   const recipe = registry.form(item.form);
   if (
     !recipe ||
-    recipe.graphOperation !== item.topology?.operation ||
+    !acceptsGraph(recipe, item.topology) ||
+    (item.topology && !topologySize(item.topology)) ||
     (item.pavedEntry && (!recipe.pavedSill || !item.entrance || !pavedSill(item, step)))
   )
     return;
@@ -290,6 +305,18 @@ export function stockExtents(
     // Distinguish a broken external implementation from a caller-owned abort.
     // Neither the verifier nor the provider can reset the delivery's work limit.
     const interrupted: { cause?: unknown } = {};
+    // A caller-owned abort or allowance must escape the ordinary fallback
+    // path even when an installed implementation catches its own failure.
+    function debit(phase: "trial" | "exhausted") {
+      if ("cause" in interrupted) throw interrupted.cause;
+      try {
+        if (phase === "exhausted") throw new AssessmentGap("BudgetExceeded");
+        spend?.();
+      } catch (error) {
+        interrupted.cause = error;
+        throw error;
+      }
+    }
     const frame = new Stock(
       {
         detail,
@@ -330,6 +357,9 @@ export function stockExtents(
         item.depth * step,
         variant ?? stockSeed(item.id, seed),
         true,
+        // Descriptors without graph limits predate speculative charges.
+        // Replaying them must not consume a different placement allowance.
+        spend && recipe.graphNodeLimit !== undefined ? debit : undefined,
       );
       if ("cause" in interrupted) throw interrupted.cause;
       if (!measured.valid || !measured.faces) return;

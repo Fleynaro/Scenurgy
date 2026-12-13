@@ -7,7 +7,7 @@ import {
   type GenerationDraft,
 } from "@scenurgy/contracts";
 import { openRequirementEditor, type GraphEdit } from "@scenurgy/world-host/requirement-editor";
-import { legacyRoomsV13, legacyRoomsV14 } from "@scenurgy/levels-pack/site-stock";
+import { legacyRoomsV13, legacyRoomsV14, legacyRoomsV15 } from "@scenurgy/levels-pack/site-stock";
 import { allocatePlayerDraft } from "@scenurgy/player-sdk";
 import {
   buildSiteGeometry,
@@ -410,7 +410,9 @@ async function confirmConnections(
     expect(check.finish(mesh)).toBeGreaterThan(0);
     const owner = plan.placed.find((p) => p.id === "venue");
     if (!owner?.topology) throw Error("Unbound component graph");
-    expect(owner.topology.graph.edges).toEqual(edit.graph.edges);
+    expect(owner.topology.graph.edges).toEqual(
+      [...edit.graph.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    );
     expect(plan.placed.find((p) => p.id === "work")?.bay?.owner).toBe(owner.id);
     checkThresholds(mesh, owner.id, edit.graph, floors);
     if (detail !== "near") continue;
@@ -510,6 +512,74 @@ it("refuses three common neighbours on a cardinal lattice, with no partial publi
     ["right", "south"],
   ]);
   const { journal, result, before } = await generate(false, demand, 1);
+  expect(result.kind).toBe("Unresolved");
+  expect(journal.snapshot().view).toBe(before.view);
+  expect(journal.head().revision).toBe(0);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+}, 30000);
+
+it("measures six independent closures through all 12 chambers and 17 passages after recovery", async () => {
+  const demand = connections([
+    ["bow", "spur"],
+    ["bow", "court"],
+    ["bow", "bell"],
+    ["court", "hall"],
+    ["court", "deck"],
+    ["spur", "side"],
+    ["deck", "scope"],
+    ["bell", "side"],
+    ["bell", "hall"],
+    ["bell", "rim"],
+    ["side", "walk"],
+    ["hall", "bay"],
+    ["hall", "scope"],
+    ["scope", "end"],
+    ["rim", "walk"],
+    ["rim", "bay"],
+    ["bay", "end"],
+  ]);
+  await confirmConnections(demand, 1, legacyRoomsV15, ["link13", "link15"]);
+}, 45000);
+
+it("measures eleven rooms with a single entry branch to an elevated network on both cold tiers", async () => {
+  const demand = connections([
+    ["entry", "desk"],
+    ["desk", "arch"],
+    ["desk", "loft"],
+    ["desk", "well"],
+    ["arch", "axis"],
+    ["well", "axis"],
+    ["loft", "pier"],
+    ["well", "pier"],
+    ["arch", "yard"],
+    ["axis", "bowl"],
+    ["yard", "bowl"],
+    ["loft", "stage"],
+    ["pier", "leaf"],
+    ["stage", "leaf"],
+  ]);
+  await confirmConnections(demand, 2, legacyRoomsV15, ["link11", "link14"]);
+}, 45000);
+
+it("refuses four internal four-way junctions in a parcel with only three such stations", async () => {
+  // Degree, parity and reachability all pass. B, C, G and J each need all
+  // four walls; only three cells can supply them in this physical envelope.
+  const demand = connections([
+    ["a", "b"],
+    ["b", "c"],
+    ["b", "d"],
+    ["b", "e"],
+    ["c", "f"],
+    ["c", "g"],
+    ["c", "h"],
+    ["g", "i"],
+    ["g", "j"],
+    ["g", "k"],
+    ["j", "l"],
+    ["j", "m"],
+    ["j", "n"],
+  ]);
+  const { journal, result, before } = await generate(false, demand, 2);
   expect(result.kind).toBe("Unresolved");
   expect(journal.snapshot().view).toBe(before.view);
   expect(journal.head().revision).toBe(0);

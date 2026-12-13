@@ -5,6 +5,7 @@ import type { SiteFrontier } from "../frontier";
 import {
   installedStreetLanes,
   installedStreetJunctions,
+  installedUrbanPairs,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -61,6 +62,9 @@ export interface FrontageZone extends StationBox {
   readonly collectorLane?: number;
   /** Independent lane width between collectors, excluding terminal returns. */
   readonly transverseLane?: number;
+  /** Explicit permission for two measured owners on one signed page inside
+   * these exact bounds. Absence preserves the single-owner contract. */
+  readonly subdivide?: true;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -118,6 +122,9 @@ export interface BlockStreets {
   readonly collectorLane?: number;
   /** Interior rows only. Both widths must fit, neither substitutes for the other. */
   readonly transverseLane?: number;
+  /** Explicit permission for two measured owners on one signed page inside
+   * these exact bounds. Absence preserves the single-owner contract. */
+  readonly subdivide?: true;
   /** Original independently measured public road. */ readonly port: string;
   /** Stations along the arterial axis at which to run cross streets. */ readonly rows: readonly number[];
   /** Stations on the transverse axis at which to run parallel collectors. */ readonly columns: readonly number[];
@@ -239,6 +246,8 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.subdivide !== undefined &&
+        (!Object.is(zone.subdivide, true) || !installedUrbanPairs(kit, grant.catalog))) ||
       (zone.collectorLane !== undefined &&
         (!installedStreetLanes(kit, grant.catalog) ||
           !fitsCollectorLane(field.plan.cellSize, zone.collectorLane) ||

@@ -1,7 +1,7 @@
 import type { SiteStockRegistry } from "../builders/site/stock";
 import { validMask, validReaches } from "./reaches";
 import { centreMaskWordLimit, validCentreMask } from "./centres";
-import { topologyBytes, topologySize } from "./topology";
+import { acceptsGraph, topologyBytes, topologySize } from "./topology";
 import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
 import { validSiteMeasurements } from "./measured";
@@ -104,7 +104,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     // Only an independently registered metric reservation may exceed nine cells.
     // Reject compromised dimensions before allocating or iterating a projected area.
     const row = stock?.form(item.form);
-    if (row?.graphOperation !== item.topology?.operation) return "Unbound stock graph";
+    if (!acceptsGraph(row, item.topology)) return "Unbound stock graph";
     if (item.topology !== undefined) {
       const bytes = topologySize(item.topology);
       if (!bytes || (graphBytes += bytes) > topologyBytes) return "Invalid stock graph";
