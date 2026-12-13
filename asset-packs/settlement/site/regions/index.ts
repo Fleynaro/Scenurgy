@@ -40,6 +40,8 @@ interface Offer {
   /** The candidate committed if the entire search succeeds. */ readonly plot: StreetPlot;
   /** Exact signed block taking the stock geometry. */ readonly block: string;
   /** Grading and foundation station keys, including the access station. */ readonly apron: readonly string[];
+  /** Other legal storeys of this exact provider, if the drawn one fails measurement. */
+  readonly floorRange?: Cell;
   /** Style affinity plus stable draw; not a feasibility certificate. */ readonly score: number;
 }
 
@@ -176,6 +178,7 @@ export function planDistricts(
                 plot,
                 block,
                 apron,
+                ...(lo < hi && { floorRange: [lo, hi] as const }),
                 score:
                   styleCost +
                   promenadeSetback(zone, front) +
@@ -245,6 +248,50 @@ export function planDistricts(
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
       occupied = new Set<string>();
     const selected: StreetPlot[] = [];
+    const floorRetry = { eligible: false, enabled: false, examined: new Set<Offer>() };
+    const measureOffer = (offer: Offer, item: SitePlacement) => {
+      let plot = item === offer.plot.item ? offer.plot : { ...offer.plot, item };
+      const candidate = streetChord(context, effective, plot);
+      let bytes = 0;
+      return measure(
+        item,
+        spend,
+        (size, frontNormal, advanceMm) => {
+          bytes = size;
+          if (frontNormal)
+            plot = { ...plot, frontNormal, ...(advanceMm !== undefined && { advanceMm }) };
+        },
+        candidate,
+        inset.has(plot.zone),
+      ) &&
+        (!alignments.has(plot.zone) || !!plot.frontNormal)
+        ? { bytes, plot }
+        : false;
+    };
+    const checkedOffer = (offer: Offer) => {
+      let match = checks.get(offer);
+      if (match === undefined) {
+        match = measureOffer(offer, offer.plot.item);
+        checks.set(offer, match);
+        if (!match && offer.floorRange) floorRetry.eligible = true;
+      }
+      if (!match && floorRetry.enabled && offer.floorRange && !floorRetry.examined.has(offer)) {
+        floorRetry.examined.add(offer);
+        const [lo, hi] = offer.floorRange;
+        const count = hi - lo + 1;
+        const item = offer.plot.item;
+        for (let offset = 1; offset < count; ++offset) {
+          probe();
+          const floors = lo + ((item.floors - lo + offset) % count);
+          match = measureOffer(offer, { ...item, floors });
+          if (match) {
+            checks.set(offer, match);
+            break;
+          }
+        }
+      }
+      return match;
+    };
     const add = (offer: Offer) => {
       probe();
       const domain = paired.get(offer.plot.zone);
@@ -257,28 +304,7 @@ export function planDistricts(
       )
         return false;
       if (!withinLimits(context, [...selected, offer.plot])) return false;
-      let match = checks.get(offer);
-      if (match === undefined) {
-        const candidate = streetChord(context, effective, offer.plot);
-        let measured = 0,
-          plot = offer.plot;
-        match =
-          measure(
-            offer.plot.item,
-            spend,
-            (size, frontNormal, advanceMm) => {
-              measured = size;
-              if (frontNormal)
-                plot = { ...plot, frontNormal, ...(advanceMm !== undefined && { advanceMm }) };
-            },
-            candidate,
-            inset.has(offer.plot.zone),
-          ) &&
-          (!alignments.has(offer.plot.zone) || !!plot.frontNormal)
-            ? { bytes: measured, plot }
-            : false;
-        checks.set(offer, match);
-      }
+      const match = checkedOffer(offer);
       if (!match) return false;
       const { bytes, plot } = match;
       if (page.bytes + bytes > stockPageBytes) {
@@ -321,7 +347,16 @@ export function planDistricts(
       }
       return false;
     };
-    if (!place(0, 0, 0))
+    let placed = place(0, 0, 0);
+    // Keep the exact original successful selection and optional infill. Only
+    // an actual refusal opens other heights on the same already-drawn lots.
+    // The restored stack reuses approval bytes and unsuccessful readings;
+    // neither terrain, candidate order nor remaining work is resampled.
+    if (!placed && floorRetry.eligible) {
+      floorRetry.enabled = true;
+      placed = place(0, 0, 0);
+    }
+    if (!placed)
       return {
         kind: "Unresolved",
         reason: fitState.resourceRefused ? "BudgetExceeded" : "NoFrontage",

@@ -321,6 +321,24 @@ The [signed owner index](materialization.ts) is a detached, immutable page looku
 
 An [optional exact reader edition](../../../../apps/client/composition/site/dense-page.edition.ts) now recognizes up to two independently fitted owners on one signed page. Their near stock shares the former 1.5 MiB stock allowance, and their complete names, indexed part streams and bounds are checked again by the host receiving the actual worker reply. A second owner reserves 1,152 bytes for its header within the same 5 MiB shared transfer and 3 MiB per-page limit. The legacy 4,096-byte singleton packet and stock stream are unchanged. A three-owner page, copied installation and swapped part attribution all refuse. The existing regional renderer can bind such a page from an explicitly issued dense source: identical owner order is required for all contacts, every visible owner is independently ray-checked, and the combined draw, both native inputs and the digest share one 3 MiB page. An incomplete second owner never withdraws the previous frame. This exact reader edition is still not a writer or a Player choice.
 
+### Physically checked storey intervals
+
+A signed district's floor interval says which storeys the director allows,
+not that every storey of every installed provider fits every surveyed lot.
+The original seeded draw is tried first and a complete original solution is
+unchanged. If a required layout fails after a real stock check refuses a
+draw, the existing bounded search may inspect other permitted heights of
+that exact choice. Each additional native check spends the same attempt's
+remaining budget. The provider, style, plot and road datum stay fixed: no
+alternate height is available for an exact pin.
+
+[The combined Worker test](../../../../tests/integration/player/p20-district-floor-retry.test.ts)
+keeps relief, a measured street and furnished Levels in the same World. A
+wider third-storey hoist breaks the signed apron, but the native two-storey
+alternative fits the original lot. The exact three-storey request writes no
+partial batch. Cold readback verifies the retained recipe and doesn't rerun
+the height search.
+
 ### Independently pinned authoring
 
 The separate `denseauthor` edition uses the ordinary World.Generate layout capability, existing signed frontage vocabulary and exact current-revision F11 commit. The [Dense signed districts tool](../../../../apps/client/player/README.md#author-a-dense-signed-district) explicitly selects it inside the existing Composer. It neither changes the active Standard lock nor makes the earlier `densepages` lock writable. During district search, every selected offer reserves part of the same two-owner/1.5 MiB stock allowance and locks its actual apron. Backtracking refunds only occupancy, never consumed probe work. When a whole candidate exceeds the resident budget, the same search can try a cheaper compatible provider; unknown or exhausted work never becomes an admitted lot.
