@@ -29,7 +29,16 @@ import {
   submitRegionalFrontage,
 } from "../../../apps/client/composition/site/regional-frontage";
 import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
-import { bakeSiteShape } from "../../../apps/client/rendering/site/native-ground";
+import { bakeSiteShape, siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import type { SolidRayDomain } from "../../../apps/client/physics/physical-ray";
+import {
+  regionalLotSitePack,
+  reviewRegionalLot,
+  submitRegionalLot,
+  restoreRegionalLot,
+} from "../../../apps/client/composition/site/regional-lot";
+import { measureRegionalLot } from "../../../apps/client/composition/site/regional-lot-stock";
 import { transport } from "../assets/site-transport";
 import { native } from "../physics/static-contact-scene";
 
@@ -41,6 +50,7 @@ it("publishes sole ownership of one untouched far edge and a measured dry side a
     settlementHoldSitePack,
     nativeConnectSitePack,
     regionalFrontageSitePack,
+    regionalLotSitePack,
   ]);
   const root = {
     world: id("regional"),
@@ -207,6 +217,25 @@ it("publishes sole ownership of one untouched far edge and a measured dry side a
     expect(retained.frontage.headroomMm).toBe(2000);
     expect(retained.witness.data.road).toBe(retained.asset.recipe.digest);
 
+    const candidate = await measureRegionalLot(
+      world,
+      kit,
+      approved.owner,
+      services(coldLane),
+      signal,
+    );
+    assert(candidate.kind === "Measured", JSON.stringify(candidate));
+    expect(candidate.from[1]).toBe(0.125);
+    expect(candidate.near.target[1]).toBe(Math.fround(0.045));
+    expect(candidate.far.target).toEqual(candidate.near.target);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("actual lot proof", {
+        from: candidate.from,
+        to: candidate.near.target,
+        type: candidate.row.type,
+        charge: candidate.charge,
+        bound: candidate.use,
+      });
     const [mesh] = retained.contacts;
     assert(mesh);
     await native((scene, engine) => {
@@ -238,6 +267,116 @@ it("publishes sole ownership of one untouched far edge and a measured dry side a
       receipt: { outcome: accepted.outcome },
     });
     expect(world.captureRootCheckpoint()).toEqual(saved);
+    const homes = await reviewRegionalLot(
+      world,
+      kit,
+      approved.owner,
+      id("house"),
+      services(lane),
+      signal,
+    );
+    assert(homes.kind === "Review", JSON.stringify(homes));
+    expect(homes.owner).toEqual(candidate.lot);
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+    await expect(submitRegionalLot(world, { ...homes }, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    const commissioned = await submitRegionalLot(world, homes, signal);
+    assert(commissioned.kind === "Committed", JSON.stringify(commissioned));
+    expect(world.head().revision).toBe(4);
+    expect(world.read().reservationUse(approved.owner)).toBe(used);
+    expect(world.read().asset(initial.owner)).toBe(initial);
+    for (const claim of claims) expect(world.read().reservation(claim.id)).toBe(claim);
+    const homeUse = world.read().reservationUse(homes.owner);
+    assert(homeUse);
+    const side = retained.frontage.outward[0] !== 0 ? 0 : 1;
+    const afterRim = retained.frontage.outward[side] > 0;
+    expect(homeUse.bounds[afterRim ? "min" : "max"][side]).toBe(
+      used.bounds[afterRim ? "max" : "min"][side],
+    );
+    expect(homeUse.witness).toBe(used.witness);
+    const archive = world.captureRootCheckpoint();
+    const home = await restoreRegionalLot(
+      WorldJournal.recover(root, structuredClone(archive)),
+      kit,
+      homes.owner,
+      services(coldLane),
+      signal,
+    );
+    assert(home);
+    expect(home.asset).toEqual(world.read().asset(homes.owner));
+    expect(home.checked.road).toEqual(retained.asset);
+    expect(home.geometry).toHaveLength(2);
+    expect(home.asset.recipe.provider).toBe("built:build.Dwelling");
+    const standalone = validatePreparedAsset(home.asset.recipe).construction;
+    expect(standalone.colliders.map((m) => m.part)).toEqual(["premises", "threshold-link"]);
+    expect(standalone.lods.map((l) => l.ports)).toEqual([["from-road"], ["from-road"]]);
+    await native((scene) => {
+      const phase = home.checked;
+      const owners = new Map<PhysicsBody, ReturnType<typeof id>>();
+      const drop: (() => void)[] = [];
+      let tick = 0;
+      const current = (): SolidRayDomain => ({
+        frame: siteFrame,
+        epoch: 1,
+        tick,
+        owners,
+        covered: { min: [-3, -2, phase.near.target[2] - 2], max: [3, 5, phase.from[2] + 2] },
+      });
+      const driver = createGroundedTraversal(scene, current, siteWalker);
+      const bridge = id("actual-bridge-part");
+      try {
+        for (const [owner, mesh] of [
+          [initial.owner, phase.soil.collision],
+          [approved.owner, phase.roadContact],
+          [bridge, phase.near.join.collision],
+          [homes.owner, phase.near.contact],
+        ] as const) {
+          const attachment = bakeSiteShape(scene, { ...mesh, owner });
+          const node = new TransformNode(owner, scene);
+          const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+          body.shape = attachment;
+          owners.set(body, owner);
+          drop.push(() => {
+            body.dispose();
+            attachment.dispose();
+            node.dispose();
+          });
+        }
+        const start = phase.from[2] + 0.65;
+        const end = phase.near.target[2] - 0.55;
+        const stationed = driver.reset(current(), [0, 1.4, start]);
+        assert(stationed.kind === "Placed", JSON.stringify(stationed));
+        expect(stationed.pose.support).toBe(approved.owner);
+        const supports = new Set<string>();
+        const walk = (from: number, to: number) => {
+          const n = Math.ceil(Math.abs(to - from) / siteWalker.stepMetres);
+          for (let i = 0; i < n; i++) {
+            tick++;
+            const next = driver.step(current(), [0, (to - from) / (n * siteWalker.stepMetres)]);
+            assert(next.kind === "Moved", JSON.stringify({ tick, next, start, end }));
+            supports.add(next.pose.support);
+          }
+        };
+        walk(start, end);
+        expect(driver.snapshot()?.support).toBe(homes.owner);
+        walk(end, start);
+        expect(driver.snapshot()?.support).toBe(approved.owner);
+        expect(supports).toContain(bridge);
+        expect(tick).toBeGreaterThan(10);
+      } finally {
+        driver.dispose();
+        for (const close of drop) close();
+      }
+      return Promise.resolve();
+    });
+    await expect(submitRegionalLot(world, homes, signal)).resolves.toMatchObject({
+      kind: "GenerationFinalized",
+      receipt: { outcome: commissioned.outcome },
+    });
+    expect(world.captureRootCheckpoint()).toEqual(archive);
+
     if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
       console.log("owned regional frontage", {
         extent: used.bounds,

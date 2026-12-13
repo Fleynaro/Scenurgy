@@ -97,17 +97,15 @@ async function measure(
   services: RegionalBearingServices,
   signal: AbortSignal,
   restored?: AssetBinding,
+  lotSource?: true,
+  companion?: AssetBinding,
 ) {
   if (!current(journal, before, signal)) return;
-  const stock = await inspectHeldSettlementBearing(
-    journal,
-    kit,
-    hold,
-    widthMm,
-    services,
-    signal,
-    restored ? { restored } : {},
-  );
+  const stock = await inspectHeldSettlementBearing(journal, kit, hold, widthMm, services, signal, {
+    ...(restored && { restored }),
+    ...(lotSource && { lotSource }),
+    ...(companion && { companion }),
+  });
   if (!current(journal, before, signal) || stock.kind !== "BearingCandidate") return;
   const { frontage, liveClaims, tract, evidence } = stock;
   const [near, far] = stock.layouts;
@@ -456,6 +454,8 @@ export async function restoreRegionalFrontage(
   owner: DurableId,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  lotSource?: true,
+  companion?: AssetBinding,
 ) {
   const before = journal.snapshot();
   const { head, view } = before;
@@ -493,6 +493,8 @@ export async function restoreRegionalFrontage(
     services,
     signal,
     bound,
+    lotSource,
+    companion,
   );
   if (!checked) return;
   const prior = { ...head, revision: born.priorRevision };
@@ -509,6 +511,15 @@ export async function restoreRegionalFrontage(
     canonicalJson(result.proposal.bindings) === canonicalJson(born.outcome.bindings) &&
     canonicalJson(result.asset) === canonicalJson(bound)
   )
-    return result;
+    return {
+      ...result,
+      ...(lotSource &&
+        checked.stock.lotSource && {
+          lotSource: checked.stock.lotSource,
+          liveClaims: checked.stock.liveClaims,
+          roadTiers: [checked.near.stock.layer, checked.far.stock.layer] as const,
+          roadOriginMm: checked.stock.evidence.originMm,
+        }),
+    };
   return undefined;
 }

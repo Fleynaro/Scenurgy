@@ -62,12 +62,44 @@ export async function readSiteSurfaces(
   pause?: () => Promise<void>,
   maxContactBytes?: number,
 ): Promise<SiteSurfaces | undefined> {
+  return readIndexedSurfaces(geometry, plan, signal, true, pause, maxContactBytes);
+}
+
+/** Checked local stock has one nominated owner and does not fabricate a
+ * ground mesh. The signed surrounding ground must be read separately by its
+ * own authoritative source. Ordinary Site reads still require that owner. */
+export function readPlacedStockSurfaces(
+  geometry: SiteGeometry,
+  item: SitePlan["placed"][number],
+  signal: AbortSignal,
+  maxContactBytes: number,
+) {
+  if (geometry.coverage.size !== 1 || geometry.owners.length !== 1)
+    return Promise.resolve(undefined);
+  return readIndexedSurfaces(
+    geometry,
+    { size: 1, cellSize: geometry.coverage.cellSize, placed: [item] },
+    signal,
+    false,
+    undefined,
+    maxContactBytes,
+  );
+}
+
+async function readIndexedSurfaces(
+  geometry: SiteGeometry,
+  plan: Pick<SitePlan, "placed" | "size" | "cellSize">,
+  signal: AbortSignal,
+  requireGround: boolean,
+  pause?: () => Promise<void>,
+  maxContactBytes?: number,
+): Promise<SiteSurfaces | undefined> {
   const c = geometry.coverage,
     owners = new Set(plan.placed.map((p) => p.id)),
     areas = new Map<string | null, { positions: number[]; indices: number[] }>(),
     opaque: OpaqueRange[] = [];
   if (
-    geometry.detail !== "near" ||
+    (requireGround && geometry.detail !== "near") ||
     c.size !== plan.size ||
     c.cellSize !== plan.cellSize ||
     c.firstRow !== 0 ||
@@ -157,7 +189,7 @@ export async function readSiteSurfaces(
     if (end * 3 !== batch.indices.length) return;
   }
   signal.throwIfAborted();
-  if (!areas.has(null)) return;
+  if (requireGround ? !areas.has(null) : areas.has(null) || areas.size !== 1) return;
   // Enforce the SAME width decision for each owner before allocating any
   // native input. A duplicate index in two owners really is two charges.
   if (maxContactBytes !== undefined) {

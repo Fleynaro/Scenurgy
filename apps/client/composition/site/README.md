@@ -89,3 +89,37 @@ outside it. The operation stays dormant in Standard/Player; loading or
 flying cannot authorize generation. The aperture is a physical recipient,
 not an already built route to a dwelling, proof of circulation, or a
 permission to spend the remaining held plot.
+
+## Reach an existing held dwelling from the owned frontage
+
+The dormant [parcel edition](regional-lot.ts) makes one separate explicit
+World.Generate after the existing road is committed. The approved original
+deterministic plot supplies the installed building constructor and exact
+pose. [Preparation](regional-lot-stock.ts) reads only the authenticated
+terrain and road scope, follows the actual SDK aperture into the held lot,
+and measures the complete old ground below the new footprint. It reads the
+native building's actual attributed apron, not a guessed entrance from its
+AABB. The [common exact transition verifier](../../../../asset-packs/settlement/transport/literal-transition.ts)
+joins the two measured endpoints; it does not snap the actual +45 mm
+apron onto the road’s +125 mm or use the legacy lattice-only profile.
+Both visible tiers and native contact prove the same full supported
+connection. Local subtraction precedes any native Float32 conversion.
+
+[The SDK binder](regional-lot-binding.ts) retains measured stock ranges,
+the actual near collision and the independently sealed ramp. It does not
+cast the historical finite Site binding into an SDK recipe. The existing
+F11 transaction adds only one real dwelling/approach asset on a disjoint
+subarea of the approved v2 hold. A versioned evidence appendix on the live
+prior road records the mate without changing the road or terrain recipe.
+Ordinary unapproved delivery remains powerless. Cold recovery revalidates
+the same original survey, both owned bindings, both display tiers and
+their immutable subarea uses; replay is not a new placement authorization.
+
+[The cross-owner regression](../../../../tests/integration/settlement/site-held-frontage.test.ts)
+binds one native dwelling approximately 6,772 km from the start, without
+intervening chunk generation. Its walkway changes from 125 mm to the actual
+45 mm indexed apron over one metre and leaves the original dry ground
+untouched. This is exterior access to a real housing shell, not access
+through a door, furnished interiors, arbitrary terrain grading or default
+expansion on flight. Only an exact bounded one-page dry existing bedding
+datum and an already adopted frontage qualify on this edition.

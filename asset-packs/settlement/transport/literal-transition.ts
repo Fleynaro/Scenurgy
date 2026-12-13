@@ -30,6 +30,19 @@ export interface LiteralTransitionRequest {
   readonly profile?: "flat-retained-grade/1";
 }
 
+/**
+ * Explicit two-measured-ends form. Both endpoints must be actual Float32
+ * values measured from the owned indexed surfaces; no fabrication-rounding onto
+ * the legacy 125 mm target grid is allowed. The narrow short-splice budgets,
+ * flat-ground contact, exact wedge and separate ownership proof still apply.
+ */
+export interface MeasuredPavementJoinRequest
+  extends Omit<LiteralTransitionRequest, "toMm" | "profile"> {
+  readonly toM: Vec3;
+}
+type TransitionRequest = LiteralTransitionRequest | MeasuredPavementJoinRequest;
+type EndpointMode = "legacy-grid" | "two-measured";
+
 export interface LiteralTransitionSurvey {
   readonly from: BearingContributor;
   readonly to: BearingContributor;
@@ -113,16 +126,43 @@ function rectangle(a: number, b: number, low: number, high: number, axis: Axis):
 
 /** @param r - Authored candidate dimensions, not statements of physical contact.
  * @returns A local convex transition prism, or a scoped refusal. */
-function shape(r: LiteralTransitionRequest): Shape | Refusal {
-  if (r.profile !== undefined && r.profile !== "flat-retained-grade/1") return reject("Profile");
-  const limit = r.profile === "flat-retained-grade/1" ? retainedGrade : splice;
+const isLegacyProfile = (profile: unknown) =>
+  profile === undefined || profile === "flat-retained-grade/1";
+
+function shape(r: TransitionRequest, mode: EndpointMode): Shape | Refusal {
+  let exact: Vec3;
+  let limit = splice;
+  if (mode === "two-measured") {
+    if (
+      !("toM" in r) ||
+      "toMm" in r ||
+      !triple(r.toM) ||
+      !r.toM.every((v) => Number.isFinite(v) && Math.abs(v) <= 64 && Math.fround(v) === v)
+    )
+      return reject("Profile");
+    exact = r.toM;
+  } else {
+    if (
+      !("toMm" in r) ||
+      "toM" in r ||
+      !isLegacyProfile(r.profile) ||
+      !triple(r.toMm) ||
+      !r.toMm.every(aligned)
+    )
+      return reject("Profile");
+    if (r.profile === "flat-retained-grade/1") limit = retainedGrade;
+    exact = [r.toMm[0] / 1000, r.toMm[1] / 1000, r.toMm[2] / 1000];
+  }
   if (
     !r.owner ||
     !r.frame ||
     !triple(r.fromM) ||
-    !r.fromM.every((v) => Number.isFinite(v) && Math.abs(v) <= 64) ||
-    !triple(r.toMm) ||
-    !r.toMm.every(aligned) ||
+    !r.fromM.every(
+      (v) =>
+        Number.isFinite(v) &&
+        Math.abs(v) <= 64 &&
+        (mode !== "two-measured" || Math.fround(v) === v),
+    ) ||
     !aligned(r.widthMm / 2) ||
     r.widthMm < 500 ||
     r.widthMm > 16000 ||
@@ -135,15 +175,20 @@ function shape(r: LiteralTransitionRequest): Shape | Refusal {
   )
     return reject("Profile");
   const [ax, ay, az] = r.fromM.map(literalTick);
+  const [bx, by, bz] = exact.map(literalTick);
   const bed = literalTick(r.bedM);
-  if (ax === undefined || ay === undefined || az === undefined || bed === undefined)
+  if (
+    ax === undefined ||
+    ay === undefined ||
+    az === undefined ||
+    bx === undefined ||
+    by === undefined ||
+    bz === undefined ||
+    bed === undefined
+  )
     return unknown("Unsupported");
-  const a: Point = [ax, ay, az];
-  const b: Point = [
-    (r.toMm[0] / 1000) * literalScale,
-    (r.toMm[1] / 1000) * literalScale,
-    (r.toMm[2] / 1000) * literalScale,
-  ];
+  const a: Point = [ax, ay, az],
+    b: Point = [bx, by, bz];
   const axis = a[2] === b[2] && a[0] !== b[0] ? 0 : a[0] === b[0] && a[2] !== b[2] ? 2 : undefined;
   if (axis === undefined) return unknown("Unsupported");
   const transverse = axis === 0 ? 2 : 0;
@@ -202,7 +247,7 @@ function failedFaces(why: FaceRefusal, stream: Stream) {
  * @param f - Candidate local shape. @param signal - Lifetime of the host's measurement.
  * @returns The free terminal, native/visible bed and corridor proof in this one frame. */
 function inspect(
-  r: LiteralTransitionRequest,
+  r: TransitionRequest,
   s: LiteralTransitionSurvey,
   f: Shape,
   signal?: AbortSignal,
@@ -354,7 +399,28 @@ export function verifyLiteralRoadTransition(
   stock: BearingContributor,
   signal?: AbortSignal,
 ): LiteralTransitionCheck {
-  const f = shape(request);
+  return verifyTransition(request, survey, stock, "legacy-grid", signal);
+}
+
+/** Independently confirm joins between two already authenticated indexed
+ * physical rims, including a non-quantized facade sill. */
+export function verifyMeasuredPavementJoin(
+  request: MeasuredPavementJoinRequest,
+  survey: LiteralTransitionSurvey,
+  stock: BearingContributor,
+  signal?: AbortSignal,
+): LiteralTransitionCheck {
+  return verifyTransition(request, survey, stock, "two-measured", signal);
+}
+
+function verifyTransition(
+  request: TransitionRequest,
+  survey: LiteralTransitionSurvey,
+  stock: BearingContributor,
+  mode: EndpointMode,
+  signal?: AbortSignal,
+): LiteralTransitionCheck {
+  const f = shape(request, mode);
   if ("kind" in f) return f;
   if (stock.id !== request.owner || stock.frame !== request.frame) return reject("Scope");
   for (const stream of streams) if (!exactWedge(stock[stream], f)) return reject("Mesh", stream);
@@ -371,7 +437,27 @@ export function buildLiteralRoadTransition(
   survey: LiteralTransitionSurvey,
   signal?: AbortSignal,
 ): (Checked & { readonly stock: BearingContributor }) | Refusal {
-  const f = shape(request);
+  return buildTransition(request, survey, "legacy-grid", signal);
+}
+
+/** Prepare the same independently checked rigid wedge with two measured
+ * source-format ends. This is not an alternate route writer or an inferred
+ * postcondition about actor clearance beyond the verified collars. */
+export function buildMeasuredPavementJoin(
+  request: MeasuredPavementJoinRequest,
+  survey: LiteralTransitionSurvey,
+  signal?: AbortSignal,
+): (Checked & { readonly stock: BearingContributor }) | Refusal {
+  return buildTransition(request, survey, "two-measured", signal);
+}
+
+function buildTransition(
+  request: TransitionRequest,
+  survey: LiteralTransitionSurvey,
+  mode: EndpointMode,
+  signal?: AbortSignal,
+): (Checked & { readonly stock: BearingContributor }) | Refusal {
+  const f = shape(request, mode);
   if ("kind" in f) return f;
   const proof = inspect(request, survey, f, signal);
   if (proof.kind !== "Verified") return proof;

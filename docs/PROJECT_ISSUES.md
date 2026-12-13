@@ -1069,6 +1069,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Owned edge on untouched far ground, 2026-12-13.** An explicit [held-frontage edition](../apps/client/composition/site/README.md#publish-one-verified-held-frontage) publishes a native dry road and measured lateral attachment on two unpainted field pages in the same World/F11 reservation-use transaction. Old land and unbuilt plots keep their previous ownership. Nonlevel terrain and real connected Buildings lot publication remain open; normal flight gains no write permission.
 
+**One reachable held dwelling, 2026-12-13.** The [parcel recipient](../apps/client/composition/site/README.md#reach-an-existing-held-dwelling-from-the-owned-frontage) uses the installed building emitter and actual apron, checks the original bedding and the supported two-height seam and atomically binds one new SDK housing shell under the existing F11 writer. This positive test does not authorize general settlement placement, interior activity, ground changes or default player-triggered publication.
+
 ### P20-deps
 
 **Locked dependency audit findings**

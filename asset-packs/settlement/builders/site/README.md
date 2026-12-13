@@ -727,3 +727,11 @@ for the retained near mesh, not frame-time or mobile performance claims.
 The cliff faces deliberately remain steep and stylised. This is a static
 interpolation of a verified hydraulic profile, not a simulation of spray,
 erosion, discharge or sediment transport.
+
+[One measured placed native lot](placed-stock.ts) reuses the installed
+stock constructor with its own independently verified apron/part capture.
+No artificial ground is drawn. Complete near and far outputs retain
+their original optical and solid ranges under a caller-owned byte budget.
+Only the [reviewed regional recipient](../../../../apps/client/composition/site/README.md#reach-an-existing-held-dwelling-from-the-owned-frontage)
+may join the actual apron to an authenticated existing frontage, through
+a separate verified static body and the installed World writer.

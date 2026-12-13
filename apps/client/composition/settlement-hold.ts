@@ -78,7 +78,11 @@ async function currentSource(
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
   signal: AbortSignal,
-  replay?: { readonly asset: AssetBinding; readonly hold: DurableId },
+  replay?: {
+    readonly asset: AssetBinding;
+    readonly hold: DurableId;
+    readonly companion?: AssetBinding;
+  },
 ) {
   const { head, view } = snapshot;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
@@ -92,18 +96,26 @@ async function currentSource(
   }
   const [owner, second] = view.byType(siteRoot, undefined, 2);
   const carrier = owner && view.asset(owner.id);
-  const used = replay && view.reservationUse(replay.asset.owner);
-  // A cold receipt can reread underlying soil for its own exact already
-  // used asset. It cannot turn that occupied terrain back into a vacancy.
+  const prior = replay ? [replay.asset, ...(replay.companion ? [replay.companion] : [])] : [];
+  // A joined cold read may see its actual two separately owned consumers.
+  // Core World already enforces exclusive nonoverlapping reserved-use
+  // footprints. Every extra binding must be returned by that exact current
+  // projection and tied to the same hold, never a fictitious absence.
   if (
     replay &&
-    (view.asset(replay.asset.owner) !== replay.asset ||
-      view.entity(replay.asset.owner)?.status !== "live" ||
-      replay.asset.frame !== siteFrame ||
-      replay.asset.recipe.catalog !== head.catalog ||
-      !used ||
-      used.obligation !== replay.hold ||
-      used.recipe !== replay.asset.recipe.digest)
+    (new Set(prior).size !== prior.length ||
+      prior.some((asset) => {
+        const used = view.reservationUse(asset.owner);
+        return (
+          view.asset(asset.owner) !== asset ||
+          view.entity(asset.owner)?.status !== "live" ||
+          asset.frame !== siteFrame ||
+          asset.recipe.catalog !== head.catalog ||
+          !used ||
+          used.obligation !== replay.hold ||
+          used.recipe !== asset.recipe.digest
+        );
+      }))
   )
     return incomplete;
   if (
@@ -112,9 +124,9 @@ async function currentSource(
     !owner ||
     owner.status !== "live" ||
     second ||
-    inventory.assets.length !== (replay ? 2 : 1) ||
+    inventory.assets.length !== 1 + prior.length ||
     !carrier ||
-    inventory.assets.some((asset) => asset !== carrier && asset !== replay?.asset) ||
+    inventory.assets.some((asset) => asset !== carrier && !prior.includes(asset)) ||
     carrier.owner !== owner.id ||
     carrier.recipe.catalog !== head.catalog
   )
@@ -317,6 +329,7 @@ export async function reopenHeldSettlement(
   hold: DurableId,
   signal: AbortSignal,
   restored?: AssetBinding,
+  companion?: AssetBinding,
 ) {
   signal.throwIfAborted();
   if (!centeredHoldEdition(kit)) return unsupported;
@@ -366,7 +379,7 @@ export async function reopenHeldSettlement(
     kit,
     snapshot,
     signal,
-    restored && { asset: restored, hold },
+    restored && { asset: restored, hold, ...(companion && { companion }) },
   );
   if (binding.kind !== "Source") return binding;
   const { source, carrier } = binding;

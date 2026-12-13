@@ -64,6 +64,14 @@ export type RegionalBearingServices = {
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
 };
+export interface RegionalBearingRead {
+  /** Existing bound route under exact archive recovery only. */
+  readonly restored?: AssetBinding;
+  readonly companion?: AssetBinding;
+  /** Preserve one measured original soil page for the recipient plot.
+   * All other temporary contact streams are still released on return. */
+  readonly lotSource?: true;
+}
 type Refusal = "IncompleteContext" | "BudgetExceeded" | "Stale" | "Unsupported" | "Obstructed";
 const unresolved = (reason: Refusal) => ({ kind: "Unresolved", reason }) as const;
 const compareCells = (a: Cell, b: Cell) => a[0] - b[0] || a[1] - b[1];
@@ -269,7 +277,7 @@ export async function inspectHeldSettlementBearing(
   widthMm: number,
   services: RegionalBearingServices,
   signal: AbortSignal,
-  frontage?: { readonly restored?: AssetBinding },
+  frontage?: RegionalBearingRead,
 ) {
   const { telemetry, trace } = services;
   const span = telemetry.start("site.regional.bearing", {}, telemetry.extract(trace));
@@ -307,7 +315,7 @@ async function prepareBearing(
   widthMm: number,
   { pool, telemetry, trace }: RegionalBearingServices,
   signal: AbortSignal,
-  frontage?: { readonly restored?: AssetBinding },
+  frontage?: RegionalBearingRead,
 ) {
   signal.throwIfAborted();
   if (
@@ -317,7 +325,14 @@ async function prepareBearing(
     widthMm % 250
   )
     return unresolved("Unsupported");
-  const held = await reopenHeldSettlement(journal, kit, hold, signal, frontage?.restored);
+  const held = await reopenHeldSettlement(
+    journal,
+    kit,
+    hold,
+    signal,
+    frontage?.restored,
+    frontage?.companion,
+  );
   if (held.kind !== "Source") return held;
   const { scope, source, request, carrier, current, choice } = held;
   const plan = profile(held, widthMm);
@@ -508,6 +523,9 @@ async function prepareBearing(
   });
   signal.throwIfAborted();
   if (!current()) return unresolved("Stale");
+  const lotSource =
+    port && frontage?.lotSource && observed.find(({ cell }) => compareCells(cell, port.page) === 0);
+  const nominated = port && choice.plots.find(({ item }) => item.id === port.plot);
   return {
     kind: "BearingCandidate" as const,
     digest,
@@ -518,6 +536,20 @@ async function prepareBearing(
     layouts,
     plots: choice.plots,
     ...(port && { frontage: port, liveClaims: held.claims, tract: carrier.owner }),
+    ...(lotSource &&
+      nominated && {
+        lotSource: {
+          lot: nominated,
+          page: lotSource.cell,
+          nativeMm: lotSource.nativeMm,
+          ground: lotSource.ground,
+          obstacles: lotSource.obstacles,
+          chart: held.chart,
+          seed: source.plan.seed,
+          holdBudget: scope.maxBytes,
+          flatLevelM: reviewedDatum,
+        },
+      }),
   };
 }
 

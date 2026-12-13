@@ -29,7 +29,7 @@ export interface NativeConnectReceipt<Demand> {
 
 /** Repack the actual indexed visible faces into stable semantic batches. No
  * display vertex is substituted for contact, including the two joint seams. */
-function draw(id: GeometryBatch["id"], mesh: RouteMesh): GeometryBatch {
+export function nativeIndexedDraw(id: GeometryBatch["id"], mesh: RouteMesh): GeometryBatch {
   const count = mesh.indices.length,
     positions = new Float32Array(3 * count),
     normals = new Float32Array(positions.length),
@@ -95,7 +95,7 @@ export async function bindNativeConnection<Demand>(
   const frame = part[0]?.piece.frame;
   if (!frame || part.some(({ piece }) => piece.frame !== frame))
     throw new RangeError("Missing native route frame");
-  const geometry = part.map(({ id, piece }) => draw(id, piece.geometry));
+  const geometry = part.map(({ id, piece }) => nativeIndexedDraw(id, piece.geometry));
   const levels = [geometry];
   const all = [...part];
   const actualContacts = new Map(
@@ -116,7 +116,7 @@ export async function bindNativeConnection<Demand>(
       )
         throw new RangeError("A native route LOD cannot replace its verified contact");
       all.push({ id, piece });
-      projected.push(draw(id, piece.geometry));
+      projected.push(nativeIndexedDraw(id, piece.geometry));
     }
     levels.push(projected);
   }

@@ -262,3 +262,12 @@ native soffit over original flat dry terrain. It has independently checked
 whole-width body contact and LOD-neutral physics, and uses the existing
 surface/grade/cut measurement before accepting stock. It is detached and
 does not install a curved World writer.
+
+[Two measured pavement ends](literal-transition.ts) use the original
+short-prism verifier with a separate explicit source-format profile.
+Both endpoint heights must be exactly representable Float32 vertices on
+actual indexed source collars; a destination is never rounded to the
+legacy 125 mm grid. Original topology, independent full-width bearing,
+grade, gap and ownership checks remain mandatory. The [owned road to
+building fixture](../../../tests/integration/settlement/site-held-frontage.test.ts)
+exercises a physically different 125 mm / 45 mm connection.
