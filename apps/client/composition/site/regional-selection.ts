@@ -44,6 +44,8 @@ import {
 export type { RegionalRetainingSelection } from "./regional-pair-profile";
 import { certifyRegionalLotShape } from "./regional-lot-binding";
 import { measureRegionalCandidateLot } from "./regional-lot-stock";
+import { hasRegionalSequence } from "./regional-sequence-contract";
+import type { readSingleRegionalPair } from "./regional-pair-occupancy";
 
 const edition = "site:regional-dry-selection/v1";
 const retainingEdition = "site:regional-retaining-selection/v1";
@@ -266,6 +268,36 @@ async function measureSelection(
   }
 }
 
+interface AdditionalRegionalSelection {
+  readonly kind: "MeasuredReadOnly";
+  readonly prior: Extract<
+    Awaited<ReturnType<typeof readSingleRegionalPair>>,
+    { kind: "Measured" }
+  >["roster"];
+  readonly candidate: QualifiedRegionalSettlement;
+}
+const additionalScopes = new WeakMap<
+  AdditionalRegionalSelection,
+  {
+    readonly journal: WorldJournal;
+    readonly kit: SiteInstallation;
+    readonly policy: RegionalSelectionPolicy;
+    readonly scope: DiscoveryScope;
+    current(): boolean;
+  }
+>();
+
+/** Only the matching host's fresh explicit review can borrow these source
+ * facts. This is not a write grant and never registers the raw candidate. */
+export function readAdditionalSelectionScope(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  measured: AdditionalRegionalSelection,
+) {
+  const owned = additionalScopes.get(measured);
+  return owned?.journal === journal && owned.kit === kit && owned.current() ? owned : undefined;
+}
+
 /** Inspect one disjoint second candidate within the original saved Director
  * policy, after physically authenticating the already occupied first group.
  * @param journal - Original World or authenticated read-only Continue.
@@ -322,9 +354,15 @@ export async function inspectAdditionalRegionalSettlement(
     checked,
   );
   if (!current()) return stale;
-  return candidate.kind === "Qualified"
-    ? freezeData({ kind: "MeasuredReadOnly" as const, prior: roster, candidate })
-    : candidate;
+  if (candidate.kind !== "Qualified") return candidate;
+  const result: AdditionalRegionalSelection = freezeData({
+    kind: "MeasuredReadOnly",
+    prior: roster,
+    candidate,
+  });
+  if (hasRegionalSequence(kit.metadata) && !journal.head().parent)
+    additionalScopes.set(result, { journal, kit, current, scope, policy });
+  return result;
 }
 
 /** Readout of physically qualified native stock. Not a delegated author token. */

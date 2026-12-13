@@ -1,0 +1,300 @@
+import { assert, expect, it } from "vitest";
+import {
+  canonicalHash,
+  parseDurableId,
+  parseWorldSeed,
+  planarOverlaps,
+  planarTicks,
+  type Vec3,
+} from "@scenurgy/contracts";
+import type { Cell } from "@scenurgy/settlement-pack";
+import { siteDraft, siteFrame, siteGeneration } from "@scenurgy/settlement-pack/specialists";
+import { Telemetry } from "@scenurgy/telemetry";
+import { WorldFault, WorldJournal } from "@scenurgy/world";
+import {
+  reserveReviewedSettlement,
+  reviewSequentialSettlementHold,
+} from "../../../apps/client/composition/settlement-hold";
+import { siteForLock } from "../../../apps/client/composition/site-installation";
+import { createFlightRegionalAuthor } from "../../../apps/client/composition/site/flight-region-author";
+import { reviewSavedFlightRegion } from "../../../apps/client/composition/site/flight-region-review";
+import {
+  reviewRegionalRaisedPair,
+  submitRegionalRaisedPair,
+} from "../../../apps/client/composition/site/regional-pair";
+import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
+import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
+import { transport } from "../assets/site-transport";
+
+const name = (id: string) => parseDurableId("sequence-check:" + id, "");
+const near: Cell = [64_100, -86_000],
+  next: Cell = [64_108, -86_000];
+const metres = (n: number) => n * 72 - 54;
+const eye = ([x, z]: Cell): Vec3 => [metres(x + 0.5), 86, metres(z + 0.5)];
+
+/** Actual supported surfaces in two different regions, explicitly reviewed
+ * on *one* timeline. No named exact path, pad, plot, provider or known geometry
+ * in the original source. Both writes use the ordinary F11 journal. */
+it("publishes two explicitly reviewed disjoint regional pairs and reopens both cold", async () => {
+  const kit = await siteForLock(regionalSequenceCatalog);
+  const uuid = "06cbb94c-094a-4c46-99b1-325f528af387";
+  const root = {
+    world: parseDurableId("player:world-" + uuid, ""),
+    timeline: parseDurableId("player:root-" + uuid, ""),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    seed: parseWorldSeed(472913),
+    catalog: kit.metadata.lock,
+  };
+  const world = new WorldJournal(root);
+  const signal = new AbortController().signal;
+  const host = await siteGeneration(world, undefined, { installation: kit });
+  const initial = siteDraft(root, {
+    size: 24,
+    cellSize: 4.5,
+    relief: 0.53,
+    vegetation: 0,
+    style: { hue: 48, period: 0.27, richness: 0.45 },
+    rivers: 0,
+    lakes: 0,
+    samples: [],
+    items: [],
+    links: [],
+  });
+  const created = await host.handle(
+    {
+      ...initial,
+      shapes: {
+        ...initial.shapes,
+        country: {
+          kind: "volume",
+          min: [metres(near[0]), -64, metres(near[1])],
+          max: [metres(near[0] + 12), 256, metres(near[1] + 12)],
+        },
+      },
+      constraints: [
+        ...initial.constraints,
+        {
+          id: "continue.housing",
+          op: "continuation:region",
+          args: [{ shape: "country" }, "built:Housing", 2, 2, 1, 2, 2500],
+        },
+        { id: "continue.retaining", op: "continuation:retaining", args: [750, 750, 750, 750, 150] },
+      ],
+    },
+    signal,
+  );
+  assert(created.kind === "Committed", JSON.stringify(created));
+  const telemetry = new Telemetry("test.two-regional-releases", false);
+  const span = telemetry.start("one.timeline");
+  const lane = transport(telemetry, kit);
+  const services = {
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  };
+  try {
+    const point = () => eye(near);
+    const author = createFlightRegionalAuthor(world, kit, () => services);
+    assert(author);
+    const first = await reviewSavedFlightRegion(world, kit, point(), () => services, signal);
+    assert(first.kind === "Qualified", JSON.stringify(first));
+    const firstHold = await author.reserve(first, point, signal);
+    assert(firstHold.kind === "Held", JSON.stringify(firstHold));
+    const oldest = await author.build(firstHold, point, signal);
+    assert(oldest.kind === "Built", JSON.stringify(oldest));
+    const completedFirst = world.captureRootCheckpoint();
+    const prev = [world.read().asset(oldest.road), world.read().asset(oldest.dwelling)];
+    const previousHold = world.read().reservation(firstHold.reservation);
+    assert(previousHold);
+    const oldOccupied = world.read().occupancy(siteFrame, 100).reservations;
+    await expect(
+      reviewSequentialSettlementHold(world, kit, near, name("old-area"), services, signal),
+    ).resolves.toEqual({ kind: "Refused", reason: "OverlapsPriorReservation" });
+    expect(world.captureRootCheckpoint()).toStrictEqual(completedFirst);
+    const requested = await reviewSequentialSettlementHold(
+      world,
+      kit,
+      next,
+      name("second-hold"),
+      services,
+      signal,
+    );
+    assert(requested.kind === "SequentialReview", JSON.stringify(requested));
+    expect(world.captureRootCheckpoint()).toStrictEqual(completedFirst);
+    await expect(
+      reserveReviewedSettlement(world, { ...requested.reserve }, signal),
+    ).resolves.toMatchObject({ kind: "Unresolved", reason: "Stale" });
+    const secondHold = await reserveReviewedSettlement(world, requested.reserve, signal);
+    assert(secondHold.kind === "Committed", JSON.stringify(secondHold));
+    expect(secondHold.outcome.revision).toBe(4);
+    expect(world.read().occupancy(siteFrame, 100).assets).toHaveLength(3);
+    const reserved = world.captureRootCheckpoint();
+    const ensured = reserved.batches[3]?.events;
+    assert(ensured);
+    const rects = ensured.flatMap((event) =>
+      event.kind === "Reservation.Claim" ? [event.reservation.bounds] : [],
+    );
+    expect(rects.length).toBeGreaterThan(0);
+    expect(
+      rects.every((r) =>
+        oldOccupied.every(
+          ({ bounds }) => !planarOverlaps(planarTicks(r, ""), planarTicks(bounds, "")),
+        ),
+      ),
+    ).toBe(true);
+    await expect(
+      restoreSequentialRegions(WorldJournal.recover(root, reserved), kit, services, signal),
+    ).resolves.toBeUndefined();
+    const newReview = await reviewRegionalRaisedPair(
+      world,
+      kit,
+      requested.reserve.edge,
+      requested.qualification,
+      name("second-build"),
+      services,
+      signal,
+    );
+    assert(newReview.kind === "Review", JSON.stringify(newReview));
+    await expect(submitRegionalRaisedPair(world, { ...newReview }, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    expect(world.captureRootCheckpoint()).toStrictEqual(reserved);
+    const applied = await submitRegionalRaisedPair(world, newReview, signal);
+    assert(applied.kind === "Committed", JSON.stringify(applied));
+    expect(applied.outcome.revision).toBe(5);
+    expect(world.head().timeline).toBe(root.timeline);
+    expect(world.read().asset(oldest.road)).toBe(prev[0]);
+    expect(world.read().asset(oldest.dwelling)).toBe(prev[1]);
+    expect(world.read().reservation(firstHold.reservation)).toBe(previousHold);
+    expect(world.read().occupancy(siteFrame, 100).assets).toHaveLength(5);
+    const saved = world.captureRootCheckpoint();
+    expect(saved.batches.slice(0, 3)).toEqual(completedFirst.batches);
+    expect(saved.receipts.slice(0, 3)).toEqual(completedFirst.receipts);
+    const cold = WorldJournal.recover(root, saved).fork(name("readonly"));
+    const before = cold.snapshot();
+    const both = await restoreSequentialRegions(cold, kit, services, signal);
+    assert(both, "Cold sequence refused fully matched native history");
+    expect(both.first.asset.owner).toBe(oldest.road);
+    expect(both.first.dwelling.asset.owner).toBe(oldest.dwelling);
+    expect(both.second.asset.owner).toBe(newReview.owner);
+    expect(both.second.dwelling.asset.owner).toBe(newReview.companions?.[0]);
+    expect(both.first.used.obligation).not.toBe(both.second.used.obligation);
+    for (const body of [both.first, both.second]) {
+      expect(body.native.retaining?.plate.collision.indices.length).toBeGreaterThan(0);
+      expect(body.native.near.geometry.batches.length).toBeGreaterThan(0);
+      expect(body.native.far.contact.indices.length).toBeGreaterThan(0);
+      expect(body.display.pages.length).toBeLessThanOrEqual(4);
+    }
+    expect(cold.snapshot()).toStrictEqual(before);
+    expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+
+    // Corrupt the *prior* birth witness of an otherwise internally valid
+    // checkpoint. Make the document digest self-consistent; an archive
+    // still cannot replace the actual measured native co-birth.
+    const originalBirth = saved.batches[2];
+    assert(originalBirth);
+    const events = await Promise.all(
+      originalBirth.events.map(async (event) => {
+        if (event.kind !== "Constraint.Append") return event;
+        const data = { ...event.constraint.data, output: "f".repeat(64) };
+        return {
+          ...event,
+          constraint: { ...event.constraint, data, digest: await canonicalHash(data) },
+        };
+      }),
+    );
+    const altered = {
+      ...saved,
+      batches: [
+        ...saved.batches.slice(0, 2),
+        { ...originalBirth, events },
+        ...saved.batches.slice(3),
+      ],
+    };
+    try {
+      const suspect = WorldJournal.recover(root, altered);
+      await expect(
+        restoreSequentialRegions(suspect, kit, services, signal),
+      ).resolves.toBeUndefined();
+    } catch (error) {
+      if (!(error instanceof WorldFault)) throw error;
+      expect(error.code).toBe("InvalidProposal");
+    }
+    // The source terrain remains signed independently of the old/born
+    // journal. An actual transferred Worker page with changed triangles
+    // must prevent both cold groups from being released as a complete read.
+    let damaged = false;
+    const unverifiedTerrain = transport(telemetry, kit, (reply) => {
+      if (damaged || !reply || typeof reply !== "object" || !("value" in reply)) return;
+      const rows = Array.isArray(reply.value) ? (reply.value as unknown[]) : [reply.value];
+      for (const row of rows) {
+        if (
+          !row ||
+          typeof row !== "object" ||
+          !("geometry" in row) ||
+          !row.geometry ||
+          typeof row.geometry !== "object" ||
+          !("batches" in row.geometry) ||
+          !Array.isArray(row.geometry.batches)
+        )
+          continue;
+        const batch: unknown = row.geometry.batches[0];
+        if (
+          !batch ||
+          typeof batch !== "object" ||
+          !("positions" in batch) ||
+          !(batch.positions instanceof Float32Array)
+        )
+          continue;
+        batch.positions[1] = Number(batch.positions[1]) + 0.0625;
+        damaged = true;
+        break;
+      }
+    });
+    try {
+      await expect(
+        restoreSequentialRegions(
+          cold,
+          kit,
+          {
+            ...services,
+            pool: { prepareAfterAdmission: unverifiedTerrain.pool },
+          },
+          signal,
+        ),
+      ).resolves.toBeUndefined();
+      expect(damaged).toBe(true);
+      expect(cold.snapshot()).toStrictEqual(before);
+      expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+    } finally {
+      unverifiedTerrain.pool.dispose();
+    }
+    // A short proof cannot truncate a longer *real* terminal history. The
+    // refusal uses the same authoritative journal operations, no padded JSON.
+    const tooLong = WorldJournal.recover(root, saved);
+    for (let i = saved.head.commandCursor; i < 17; i++) {
+      const commandId = name("cancel-" + String(i));
+      const intent = { ...root, commandId, hash: await canonicalHash(commandId) };
+      const claimed = tooLong.begin(intent, {
+        ...root,
+        continuity: root.world,
+        genesisTypes: [],
+        subjectGenesis: [],
+        destroyIds: [],
+        roles: [],
+        relationWrites: [],
+      });
+      assert(claimed.kind === "Attempt");
+      tooLong.cancelCommand(intent, { ...root, commandId }, claimed.attempt);
+    }
+    expect(tooLong.head().revision).toBe(5);
+    expect(tooLong.head().commandCursor).toBe(17);
+    await expect(restoreSequentialRegions(tooLong, kit, services, signal)).resolves.toBeUndefined();
+  } finally {
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 60_000);

@@ -242,6 +242,36 @@ The observer is
 bounded to one previously built pair and a short retained prefix, not a
 general spatial history index or a second cumulative publication.
 
+## Review and publish a second disjoint region on one timeline
+
+The explicit [native sequence edition](regional-sequence.edition.ts) adds
+no default generation or Player command. Its [second hold reviewer](../settlement-hold.ts)
+starts a fresh measurement of the saved Director policy. It does not accept
+a detached candidate or a copied earlier receipt. First explicitly submit
+the new reviewed reserve, then separately review and submit the existing
+[native F11 pair release](regional-pair.ts). The original lock retains its
+single-pair authority.
+
+The second hold pins one exact prior native co-birth witness. Its original
+birth is independently recovered from its own authenticated event and
+terminal receipt cursors. Both previous owners, their whole exclusive
+holds and their exact live uses must survive. Only those prior residents
+can enter the extended occupancy check. The entire new surveyed rectangle
+must remain disjoint from prior reservations on the signed millimetre
+chart; the new road and house still consume only their own verified hold.
+No search or reservation of intervening chunks is needed. The ordinary
+CAS writer cannot partially birth the second pair.
+
+The [cold sequence reader](regional-sequence-read.ts) verifies both native
+pairs and the complete terrain/owner/hold census, or returns no pair set.
+The [targeted integration](../../../../tests/integration/settlement/site-regional-sequence.test.ts)
+publishes both road/house pairs on one timeline, each with its own
+separately approved Reserve and Build, then restores them from a cold
+child. The sites are 576 m apart over 7,700 km from the starting survey. Edited prior history, changed ground packets, overlap
+and a history over the 16-terminal-receipt bound are refused. This is
+a two-pair native authoring and readback proof: not a new Player button,
+available preview renderer, unlimited city expansion, or camera grant.
+
 ## One owned road across the regional line
 
 The optional [through-seam marker and physical checker](regional-seam.ts)

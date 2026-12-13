@@ -4,6 +4,8 @@ import {
   canonicalJson,
   freezeData,
   parseSymbol,
+  planarOverlaps,
+  planarTicks,
   type DurableId,
   type PlanarBounds,
 } from "@scenurgy/contracts";
@@ -13,7 +15,7 @@ import {
   type GenerationSnapshot,
   type GenerationUnresolved,
 } from "@scenurgy/generation";
-import { siteRoot } from "@scenurgy/settlement-pack";
+import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
 import { centeredSiteClaimChart, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import {
   captureSettlementDemand,
@@ -35,7 +37,17 @@ import {
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldFault, type AssetBinding, type WorldJournal } from "@scenurgy/world";
-import type { QualifiedRegionalSettlement } from "./site/regional-selection";
+import type {
+  QualifiedRegionalSettlement,
+  RegionalSelectionServices,
+} from "./site/regional-selection";
+import type { RegionalBearingServices } from "./site/regional-bearing";
+import type { ReverifiedRegionalPrior } from "./site/regional-sequence-history";
+import {
+  hasRegionalSequence,
+  parseRegionalPrior,
+  type RegionalPrior,
+} from "./site/regional-sequence-contract";
 import {
   measuredRegionalClaim,
   readRegionalReservation,
@@ -151,6 +163,7 @@ const reviews = new WeakMap<
     readonly kit: SiteInstallation;
     readonly reviewed: MeasuredRegionalClaim;
     readonly check: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>;
+    readonly residents: readonly RegionalScopedResident[];
   }
 >();
 
@@ -179,7 +192,12 @@ export async function readRegionalSettlementSource(
         readonly hold: DurableId;
         readonly companion?: AssetBinding;
       }
-    | { readonly scoped: readonly RegionalScopedResident[] },
+    | { readonly scoped: readonly RegionalScopedResident[] }
+    | {
+        readonly chain: ReverifiedRegionalPrior;
+        /** Authentic current born pair, present only during actual replay. */
+        readonly latest: readonly RegionalScopedResident[];
+      },
 ) {
   const { head, view } = snapshot;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
@@ -193,20 +211,36 @@ export async function readRegionalSettlementSource(
   }
   const [owner, second] = view.byType(siteRoot, undefined, 2);
   const carrier = owner && view.asset(owner.id);
-  const prior: readonly RegionalScopedResident[] = !replay
-    ? []
-    : "scoped" in replay
-      ? replay.scoped
-      : [
-          { asset: replay.asset, hold: replay.hold },
-          ...(replay.companion ? [{ asset: replay.companion, hold: replay.hold }] : []),
-        ];
+  let prior: readonly RegionalScopedResident[],
+    cap = 2;
+  if (replay && "chain" in replay) {
+    const { priorResidents } = await import("./site/regional-sequence-history");
+    const first = priorResidents(journal, kit, snapshot, replay.chain);
+    if (
+      !first ||
+      (replay.latest.length !== 0 && replay.latest.length !== 2) ||
+      replay.latest.some(({ hold }) => hold === replay.chain.link.hold)
+    )
+      return incomplete;
+    if (!current()) return stale;
+    prior = [...first, ...replay.latest];
+    cap = 4;
+  } else {
+    prior = !replay
+      ? []
+      : "scoped" in replay
+        ? replay.scoped
+        : [
+            { asset: replay.asset, hold: replay.hold },
+            ...(replay.companion ? [{ asset: replay.companion, hold: replay.hold }] : []),
+          ];
+  }
   // Each extra resident must be an exact named current projected binding
   // whose own still-live physical reservation comes from this very carrier.
   // A cap or a missing receipt never means that any other area is vacant.
   const assets = prior.map((r) => r.asset);
   if (
-    assets.length > 2 ||
+    assets.length > cap ||
     new Set(assets).size !== assets.length ||
     prior.some(({ asset, hold }) => {
       const used = view.reservationUse(asset.owner),
@@ -348,6 +382,74 @@ export async function reviewSelectedSettlementHold(
   return entry.current() ? review : stale;
 }
 
+/** Fresh explicit second-region review. No detached candidate supplied by
+ * the caller can be promoted, and this review cannot commit a claim or a body. */
+export async function reviewSequentialSettlementHold(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  address: Cell,
+  commandId: DurableId,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+) {
+  if (
+    !hasRegionalSequence(kit.metadata) ||
+    journal.head().catalog !== kit.metadata.lock ||
+    journal.head().parent ||
+    journal.head().revision !== 3
+  )
+    return unsupported;
+  const [
+    { inspectAdditionalRegionalSettlement, readAdditionalSelectionScope },
+    { priorLinkFromPair },
+  ] = await Promise.all([
+    import("./site/regional-selection"),
+    import("./site/regional-sequence-history"),
+  ]);
+  const measured = await inspectAdditionalRegionalSettlement(
+    journal,
+    kit,
+    address,
+    services,
+    signal,
+  );
+  if (measured.kind !== "MeasuredReadOnly") return measured;
+  const context = readAdditionalSelectionScope(journal, kit, measured);
+  const { candidate } = measured;
+  if (!context || !candidate.retaining) return incomplete;
+  const retaining = readRetainedRegionalPairProfile({
+    widthMm: candidate.pavementWidthMm,
+    output: candidate.retaining.output,
+    road: candidate.retaining.road.limits,
+    lot: candidate.retaining.lot.limits,
+  });
+  if (!retaining) return incomplete;
+  const active = await prepareHoldReview(
+    journal,
+    kit,
+    context.policy.discovery,
+    [context.scope.edge.lower, context.scope.edge.upper],
+    context.policy.demand,
+    commandId,
+    signal,
+    referenceMeasuredHoldChoice(candidate.candidate, candidate.choice, candidate.digest, retaining),
+    { link: priorLinkFromPair(measured.prior), services },
+  );
+  if (!context.current()) return stale;
+  return active.kind === "Review"
+    ? Object.freeze({
+        kind: "SequentialReview" as const,
+        reserve: active,
+        qualification: candidate.digest,
+      })
+    : active;
+}
+
+interface SequentialHoldSource {
+  readonly link: RegionalPrior;
+  readonly services: RegionalBearingServices;
+}
+
 /** Prepare the identical reservation protocol for historical first-choice and
  * explicitly opted-in measured choice readers under their own pinned interpretations. */
 async function prepareHoldReview(
@@ -359,6 +461,7 @@ async function prepareHoldReview(
   commandId: DurableId,
   signal: AbortSignal,
   selected?: MeasuredHoldChoice,
+  sequence?: SequentialHoldSource,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   signal.throwIfAborted();
   // The historical vocabulary deliberately remains available for replay,
@@ -377,7 +480,18 @@ async function prepareHoldReview(
     neighbours,
   );
   if (scope.kind !== "Scoped") return unsupported;
-  const binding = await readRegionalSettlementSource(journal, kit, snapshot, signal);
+  const confirm =
+    sequence && (await import("./site/regional-sequence-history")).verifyRegionalPrior;
+  const first =
+    sequence && (await confirm?.(journal, kit, snapshot, sequence.link, sequence.services, signal));
+  if (sequence && !first) return incomplete;
+  const binding = await readRegionalSettlementSource(
+    journal,
+    kit,
+    snapshot,
+    signal,
+    first && { chain: first, latest: [] },
+  );
   if (binding.kind !== "Source") return binding;
   const { carrier, source } = binding;
   const chart = centeredSiteClaimChart(source.plan);
@@ -423,6 +537,14 @@ async function prepareHoldReview(
   let material: RegionalClaimMaterial;
   let reviewed: MeasuredRegionalClaim;
   try {
+    const envelope = latticeBounds(scope.bounds.min, scope.bounds.end, pitch, chart.originMm);
+    if (
+      first &&
+      binding.reservations.some(({ bounds }) =>
+        planarOverlaps(planarTicks(envelope, ""), planarTicks(bounds, "")),
+      )
+    )
+      return incomplete;
     material = {
       owner: carrier.owner,
       ownerType: siteRoot,
@@ -430,7 +552,7 @@ async function prepareHoldReview(
       carrierRecipe: carrier.recipe.digest,
       partition: scope.partition,
       edge: [scope.edge.axis, ...scope.edge.lower],
-      envelope: latticeBounds(scope.bounds.min, scope.bounds.end, pitch, chart.originMm),
+      envelope,
       rectangles: latticeFootprint(cells, pitch, chart.originMm),
       evidence: {
         scope,
@@ -439,6 +561,7 @@ async function prepareHoldReview(
         choice,
         chart,
         ...(selected && { selected }),
+        ...(first && { sequentialPrior: first.link }),
       },
     };
     reviewed = await measuredRegionalClaim(snapshot, authority, commandId, material);
@@ -452,7 +575,16 @@ async function prepareHoldReview(
     reviewed,
     choice.id,
     async (before, stop) => {
-      const current = await readRegionalSettlementSource(journal, kit, before, stop);
+      const proof =
+        sequence && (await confirm?.(journal, kit, before, sequence.link, sequence.services, stop));
+      if (sequence && !proof) return false;
+      const current = await readRegionalSettlementSource(
+        journal,
+        kit,
+        before,
+        stop,
+        proof && { chain: proof, latest: [] },
+      );
       return (
         current.kind === "Source" &&
         current.carrier.recipe.digest === material.carrierRecipe &&
@@ -472,6 +604,7 @@ async function prepareHoldReview(
       );
     },
     signal,
+    first,
   );
 }
 
@@ -488,8 +621,26 @@ export async function reviewRegionalClaimMaterial(
   choice: string,
   check: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>,
   signal: AbortSignal,
+  prior?: ReverifiedRegionalPrior,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   const { head, view } = reviewed.expected;
+  let residents: readonly RegionalScopedResident[] = [];
+  if (prior || reviewed.plan.evidence.sequentialPrior !== undefined) {
+    if (
+      !prior ||
+      !hasRegionalSequence(kit.metadata) ||
+      canonicalJson(prior.link) !== canonicalJson(reviewed.plan.evidence.sequentialPrior ?? null)
+    )
+      return unsupported;
+    const scoped = (await import("./site/regional-sequence-history")).priorResidents(
+      journal,
+      kit,
+      reviewed.expected,
+      prior,
+    );
+    if (!scoped) return incomplete;
+    residents = scoped;
+  }
   const authority = siteAuthority(head, kit);
   const admitted = await new GenerationGateway(kit.metadata, authority).admit(reviewed.draft);
   signal.throwIfAborted();
@@ -507,6 +658,7 @@ export async function reviewRegionalClaimMaterial(
     kit,
     reviewed,
     check,
+    residents,
   });
   return approval;
 }
@@ -527,7 +679,7 @@ export async function reserveReviewedSettlement(
   signal.throwIfAborted();
   const proof = reviews.get(review);
   if (proof?.journal !== journal || !permitted()) return stale;
-  const { kit, reviewed, check } = proof;
+  const { kit, reviewed, check, residents } = proof;
   if (journal.head().catalog !== kit.metadata.lock) return stale;
   const coordinator = await siteGeneration(journal, undefined, {
     installation: kit,
@@ -541,6 +693,7 @@ export async function reserveReviewedSettlement(
         review.hash,
         async (snapshot, lifetime) =>
           permitted() && (await check(snapshot, lifetime)) && permitted(),
+        residents,
       ),
   });
   try {
@@ -570,6 +723,7 @@ export async function reopenHeldSettlement(
   signal: AbortSignal,
   restored?: AssetBinding,
   companion?: AssetBinding,
+  services?: RegionalBearingServices,
 ) {
   signal.throwIfAborted();
   if (!centeredHoldEdition(kit)) return unsupported;
@@ -614,12 +768,30 @@ export async function reopenHeldSettlement(
     edge.upper,
   ] as unknown as DiscoveryEdgeInput);
   if (scope.kind !== "Scoped" || canonicalJson(scope) !== canonicalJson(prior)) return incomplete;
+  const previous = parseRegionalPrior(proof.sequentialPrior);
+  if (
+    proof.sequentialPrior !== undefined &&
+    (!previous || !services || !hasRegionalSequence(kit.metadata))
+  )
+    return unsupported;
+  const earlier =
+    previous && services
+      ? await (
+          await import("./site/regional-sequence-history")
+        ).verifyRegionalPrior(journal, kit, snapshot, previous, services, signal)
+      : undefined;
+  if (previous && !earlier) return incomplete;
+  const latest = restored
+    ? [{ asset: restored, hold }, ...(companion ? [{ asset: companion, hold }] : [])]
+    : [];
   const binding = await readRegionalSettlementSource(
     journal,
     kit,
     snapshot,
     signal,
-    restored && { asset: restored, hold, ...(companion && { companion }) },
+    earlier
+      ? { chain: earlier, latest }
+      : restored && { asset: restored, hold, ...(companion && { companion }) },
   );
   if (binding.kind !== "Source") return binding;
   const { source, carrier } = binding;
@@ -659,6 +831,19 @@ export async function reopenHeldSettlement(
   } catch (error) {
     if (error instanceof ContractFault || error instanceof RangeError) return incomplete;
     throw error;
+  }
+  if (earlier) {
+    const wanted = planarTicks(
+      latticeBounds(scope.bounds.min, scope.bounds.end, source.plan.cellSize, chart.originMm),
+      "",
+    );
+    if (
+      binding.reservations.some(
+        ({ obligation, bounds }) =>
+          obligation !== hold && planarOverlaps(wanted, planarTicks(bounds, "")),
+      )
+    )
+      return incomplete;
   }
   if (
     canonicalJson(expected) !== canonicalJson(saved.claims.map((c) => c.bounds)) ||

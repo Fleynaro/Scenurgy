@@ -8,6 +8,7 @@ import { readRegionalSettlementSource } from "../settlement-hold";
 import { reopenCompanionRoot } from "./companion-read";
 import { regionalContinuationCatalog } from "./regional-continuation.edition";
 import { readSingleRegionalPair } from "./regional-pair-occupancy";
+import { hasRegionalSequence } from "./regional-sequence-contract";
 import type { RegionalSelectionPolicy, RegionalSelectionServices } from "./regional-selection";
 
 const incomplete = { kind: "Unresolved", reason: "IncompleteContext" } as const;
@@ -27,7 +28,10 @@ export async function repeatRegionalGround(
   const snap = journal.snapshot(),
     { head, view } = snap;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
-  if (head.catalog !== regionalContinuationCatalog || kit.metadata.lock !== head.catalog)
+  if (
+    kit.metadata.lock !== head.catalog ||
+    (head.catalog !== regionalContinuationCatalog && !hasRegionalSequence(kit.metadata))
+  )
     return unsupported;
   const reader = head.parent ? reopenCompanionRoot(journal) : journal;
   if (!reader) return incomplete;

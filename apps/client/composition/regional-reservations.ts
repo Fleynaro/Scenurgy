@@ -24,6 +24,7 @@ import type {
 } from "@scenurgy/generation";
 import {
   WorldFault,
+  type AssetBinding,
   type PlanarReservation,
   type Proposal,
   type WorldJournal,
@@ -196,7 +197,13 @@ export function regionalClaims(plan: ClaimDocument, digest: string, revision: nu
   );
 }
 
-function vacancy(view: WorldView, plan: ClaimDocument): true | GenerationUnresolved {
+type PreviousHeldResident = { readonly asset: AssetBinding; readonly hold: DurableId };
+
+function vacancy(
+  view: WorldView,
+  plan: ClaimDocument,
+  prior: readonly PreviousHeldResident[],
+): true | GenerationUnresolved {
   let inventory: ReturnType<WorldView["occupancy"]>;
   try {
     inventory = view.occupancy(plan.frame, 100);
@@ -205,13 +212,22 @@ function vacancy(view: WorldView, plan: ClaimDocument): true | GenerationUnresol
       return { kind: "Unresolved", reason: "IncompleteContext" };
     throw error;
   }
-  // The adapter currently proves a single live carrier. Other bindings
-  // cannot be declared harmless without an independent physical inventory.
-  const [carrier] = inventory.assets;
+  // Only the default single carrier, or the exact pair whose independently
+  // read retained link is in this same reviewed claim, may occupy the frame.
+  // An unrelated resident never becomes vacancy.
+  const carrier = inventory.assets.find(({ owner }) => owner === plan.owner);
   if (
-    inventory.assets.length !== 1 ||
-    carrier?.owner !== plan.owner ||
-    carrier.recipe.digest !== plan.carrierRecipe
+    inventory.assets.length !== 1 + prior.length ||
+    (prior.length !== 0 && (prior.length !== 2 || !plan.evidence.sequentialPrior)) ||
+    carrier?.recipe.digest !== plan.carrierRecipe ||
+    prior.some(
+      ({ asset, hold }) =>
+        view.asset(asset.owner) !== asset ||
+        !inventory.assets.includes(asset) ||
+        asset.owner === carrier.owner ||
+        view.reservationUse(asset.owner)?.obligation !== hold,
+    ) ||
+    new Set(prior.map(({ asset }) => asset.owner)).size !== prior.length
   )
     return { kind: "Unresolved", reason: "IncompleteContext" };
   if (view.reservation(plan.id)) return { kind: "Unresolved", reason: "RejectedAssignment" };
@@ -231,6 +247,7 @@ export function withMeasuredRegionalClaim(
   reviewed: MeasuredRegionalClaim,
   approvalHash: string,
   verifyMaterial: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>,
+  prior: readonly PreviousHeldResident[] = [],
 ): GenerationExecution {
   const { plan, digest, expected } = reviewed;
   const next = expected.head.revision + 1;
@@ -285,7 +302,7 @@ export function withMeasuredRegionalClaim(
     async solve(context) {
       if (!routed(context.ticket)) return base.solve(context);
       if (!pinned(context.snapshot)) return { kind: "Unresolved", reason: "Stale" };
-      const clear = vacancy(context.snapshot.view, plan);
+      const clear = vacancy(context.snapshot.view, plan, prior);
       return clear === true ? { kind: "Candidate", proposal } : clear;
     },
     async verify(checked, context) {
@@ -295,7 +312,7 @@ export function withMeasuredRegionalClaim(
         checked.before !== expected.view ||
         checked.resultingCatalog !== plan.catalog ||
         canonicalJson(checked.proposal) !== canonicalJson(proposal) ||
-        vacancy(checked.before, plan) !== true ||
+        vacancy(checked.before, plan, prior) !== true ||
         checked.before.asset(plan.owner) !== checked.after.asset(plan.owner)
       )
         return false;

@@ -1,3 +1,4 @@
+import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
 import type { SiteEditionLink } from "./editions";
 import { nativeStandardPins } from "./native-connect.edition";
 
@@ -8,7 +9,12 @@ export const regionalContinuationCatalog =
 /** @returns Exact pins for the author, worker and cold reader. The focused
  * continuation edition omits two unrelated fixture namespaces, rather than
  * raising the shared catalog pack cap or substituting them in old worlds. */
-export async function loadRegionalContinuationSite() {
+export const loadRegionalContinuationSite = () => installContinuationProfile();
+
+export async function installContinuationProfile(
+  additions: readonly SiteProviderPack[] = [],
+  omitted: readonly string[] = [],
+) {
   const [
     { installPinnedSiteProviders },
     { regionalContinuationSitePack },
@@ -28,7 +34,7 @@ export async function loadRegionalContinuationSite() {
   ]);
   return installPinnedSiteProviders(
     nativeStandardPins.filter(
-      ([namespace]) => !["station-fixtures", "civic-fixtures"].includes(namespace),
+      ([namespace]) => !["station-fixtures", "civic-fixtures", ...omitted].includes(namespace),
     ),
     [
       nativeConnectSitePack,
@@ -38,6 +44,7 @@ export async function loadRegionalContinuationSite() {
       regionalLotSitePack,
       regionalEmbeddedBearingSitePack,
       regionalContinuationSitePack,
+      ...additions,
     ],
   );
 }

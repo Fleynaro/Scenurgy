@@ -399,6 +399,7 @@ export async function inspectHeldSettlementBearing(
       signal,
       frontage?.restored,
       frontage?.companion,
+      services,
     );
     const result =
       held.kind === "Source"
