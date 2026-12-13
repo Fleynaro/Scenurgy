@@ -72,7 +72,47 @@ export const localSourceScope = {
   releaseAuthority: false,
 } as const;
 
-const localProfiles = [localStage1Profile, localSignedFeedback] as const;
+const composedWorld = "tests/integration/player/p20-composed-world.test.ts";
+
+/** Known GD03 regressions only. These are complementary native witnesses,
+ * not one universal combined scene, unseen property inputs or a release run. */
+export const localCrossPackComposition = {
+  assertion: "goal-driven/GD03/local-cross-pack-regressions",
+  profile: "node-single-worker-cross-pack-composition-v1",
+  reproduce:
+    "npm run verify:stage1:local -- --profile node-single-worker-cross-pack-composition-v1",
+  fixtures: [
+    {
+      id: "standard-furnished-level-cave-and-district",
+      file: composedWorld,
+      title: "publishes a real furnished Level, cave and signed district together through Standard",
+    },
+    {
+      id: "unsupported-cave-no-partial-publication",
+      file: composedWorld,
+      title: "does not publish the other packs when the independent rocky passage is unsupported",
+    },
+    {
+      id: "shared-apartment-slab-and-private-room-native-walk",
+      file: "tests/integration/settlement/shared-infill.test.ts",
+      title:
+        "walks from the public approach up a retained native slab opening to private rooms on both banks after cold restore",
+    },
+    {
+      id: "player-continue-native-fitted-home-and-street",
+      file: "tests/integration/player/p20-fitted-home.test.ts",
+      title:
+        "walks from independent Streetscape stock through a genuine fitted Building to both interior suppliers after Continue",
+    },
+    {
+      id: "signed-market-independent-native-fixtures",
+      file: "tests/integration/player/p20-verge-market.test.ts",
+      title: "adds one independent native utility while preserving both market walks",
+    },
+  ] as const satisfies readonly (ExactVitestCase & { readonly id: string })[],
+} as const;
+
+const localProfiles = [localStage1Profile, localSignedFeedback, localCrossPackComposition] as const;
 
 /** @param argv - Empty for the preserved default, otherwise one known profile key.
  * @returns A checked-in exact fixture list. No flag, selector, shell command or
