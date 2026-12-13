@@ -11,6 +11,7 @@
     "./regional-discovery": "./regional-discovery.ts",
     "./specialists": "./specialists/site/index.ts",
     "./specialists/input": "./specialists/site/catalog.ts",
+    "./specialists/workroom": "./specialists/site/workroom.ts",
     "./specialists/site/orientation": "./specialists/site/orientation.ts",
     "./specialists/course": "./specialists/course/index.ts",
     "./legacy-river-site": "./compatibility/river-site/river-site-generation.ts",

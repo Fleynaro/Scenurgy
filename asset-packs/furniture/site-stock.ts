@@ -59,7 +59,8 @@ function item(
 
 // Seats and writing surfaces also meet the shared opposing use-port depth
 // bounds. An open bank or a deep extension leaf is not a seated workplace.
-const pack = siteAssetPack("furnish", "1.0.0", {}, [
+/** Retained native implementation for exact opted-in Site catalogues. */
+export const furnitureSiteV1 = siteAssetPack("furnish", "1.0.0", {}, [
   item(desk, "WritingDesk", "Writing desk", "site:Work", [1.58, 0.9], (s, p) => ({
     drawers: 2 + Math.round(3 * s.richness),
     open: 0,
@@ -102,4 +103,4 @@ const pack = siteAssetPack("furnish", "1.0.0", {}, [
     doors: Math.round(s.richness * 3),
   })),
 ]);
-export default pack;
+export default furnitureSiteV1;

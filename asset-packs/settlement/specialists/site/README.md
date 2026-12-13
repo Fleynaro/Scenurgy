@@ -69,33 +69,36 @@ The [historical reader](history.ts) starts at the actual surface owner's genesis
 
 ### Shared fitted-room service
 
-A [native workroom regression](../../../../tests/integration/generation/site-cross-family-workroom.test.ts)
-links the existing fitted Building and the modular Levels stock. Merely
-adding a neutral role and a work policy leaves that role unsupported:
-the two compiled providers own different, valid interior interfaces.
-Nominal similarity and the presence of both executables do not admit
-either for a new workload.
+The [opt-in workroom edition](../../../../apps/client/composition/site/workroom.edition.ts)
+links the existing fitted Building and modular Levels stock. A Director
+can request an abstract `workable:Interior` and
+`workable:use.work(ref("room"))` in one ordinary World.Generate. The trusted
+host selects the exact shipped workroom lock; the same lock resolves through
+the lazy packet and cold reader. Adding the vocabulary alone does not
+authorize either original family or change Standard, the default catalogue
+or the Player menu.
 
-The smallest local contract is a qualified type/use owned by one pinned
-pack plus an explicit versioned declaration by each contributing provider.
-The fixture certifies only offers with an actual measured floor contact
-for the dependent work surface. Each provider keeps its own distinct
-floor and clearance checks; the common type neither renames the part
-nor supplies a geometry override. A Rule SDK program depends only on
-the neutral pin and the existing Site contract. It can derive a working
-surface and activate its seated prerequisite on either admitted owner.
-No provider identifiers, concrete builders or inferred children appear
-in the Director command.
+The [neutral type and Rule SDK program](workroom.ts) use ordinary Site
+semantics. An owner can opt in with an explicit type declaration at its own
+version and with the precise dependency pin. The
+[Buildings](../../../buildings/workroom-fit-out.ts) and
+[Levels](../../../levels/site/workroom-stock.ts) declarations enroll only
+their already furnished-capable families and keep their own physical
+work-surface contact. The existing native provider IDs, recipe rows and
+floor preparation stay unchanged. The new type metadata has new exact
+pack and catalogue digests. The policy derives a working surface and
+activates its seated prerequisite without choosing a particular supplier.
 
-A compact envelope admits a native Levels Gallery; an explicit exclusion
-leaves a fitted native OpenHouse. Both dependencies share the verified
-floor in near and far meshes and survive cold replay. A source edit that
-removes the exclusion is rejected even though the physical plan still
-fits. With no co-owned declaration, both original families remain
-available through their own types while the shared request is unsupported.
-An impossible exact footprint or exclusion of all eligible families
-refuses without a provider trial or partial publication. This is an
-optional fixture, not an activation or a widened Standard catalogue.
+The [ordinary World regression](../../../../tests/integration/generation/site-cross-family-workroom.test.ts)
+admits a native Levels Gallery in a compact parcel and a fitted OpenHouse
+when Levels is excluded. Both actual furnishings bear on the same verified
+floor in near and far streams. At the same accepted inputs the old native
+stock emits the same geometry bytes. A hard outside-only or oversized
+family, or exclusion of all eligible families, refuses before a provider
+trial. Cold restore rejects removing an authored exclusion even if the
+unchanged physical plan still fits. The
+[historical controls](../../../../tests/integration/generation/site-workroom-previous.test.ts)
+keep both earlier provider archives and the Standard lock exact.
 
 The local relation does not transfer a floor to a separate World
 recipient. That next seam needs an exact source owner/recipe pin, scoped

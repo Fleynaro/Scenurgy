@@ -8,6 +8,7 @@
     "./stack-fit-out": "./site/stack-fit-out.ts",
     "./shared-fit-out": "./site/shared-fit-out.ts",
     "./site-stock": "./site-stock.ts",
+    "./workroom-site-stock": "./site/workroom-stock.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
     "./examples": "./examples.ts",

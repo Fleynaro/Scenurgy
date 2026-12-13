@@ -1,7 +1,9 @@
 import { assert, expect, it } from "vitest";
 import { fitDwelling } from "@scenurgy/buildings-pack/fit-out";
+import { fitWorkroom } from "@scenurgy/buildings-pack/workroom-fit-out";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { legacyRoomsV11 } from "@scenurgy/levels-pack/site-stock";
+import { workroomRooms } from "@scenurgy/levels-pack/workroom-site-stock";
 import furniture from "@scenurgy/furniture-pack/site-stock";
 import {
   canonicalHash,
@@ -9,11 +11,8 @@ import {
   GenerationGateway,
   parseDurableId,
   parseWorldSeed,
-  type PackPin,
 } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry, type GenerationDecision } from "@scenurgy/generation";
-import { installGenerationPacks } from "@scenurgy/generation/installation";
-import { defineRule, ensureExists, entity, require as need } from "@scenurgy/rule-sdk";
 import {
   buildSiteGeometry,
   supportRelation,
@@ -28,116 +27,39 @@ import {
   siteDraft,
   siteLayoutCapability,
   type SiteInstallation,
-  type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
+import {
+  linkWorkroomSemantics,
+  siteWorkroomType as type,
+  siteWorkroomUse as use,
+  workroomSitePack,
+} from "@scenurgy/settlement-pack/specialists/workroom";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { siteForLock } from "../../../apps/client/composition/site-installation";
+import {
+  loadWorkroomSite,
+  workroomCatalog,
+} from "../../../apps/client/composition/site/workroom.edition";
+import { fingerprint } from "../settlement/wet-rim";
 import { altered } from "../settlement/site-source";
 
-const type = "workable:Interior";
-const use = "workable:use.work";
 const stop = new AbortController().signal;
-const source = "tests/integration/generation/site-cross-family-workroom.test.ts";
-const vocabulary: SiteProviderPack = {
-  namespace: "workable",
-  version: "1.0.0",
-  recipes: [],
-  symbols: [
-    { id: type, kind: "type", label: "Interior with a furnished working surface" },
-    {
-      id: use,
-      kind: "operation",
-      label: "Require seated work inside this interior",
-      signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
-    },
-  ],
-  uses: [{ type, operation: use }],
-};
-const subject = entity("host", type, { requestedBy: use });
-const work = ensureExists("workroom-policy:surface", "site:Work", {
-  owner: subject,
-  via: supportRelation,
-});
-const rule = defineRule({
-  id: "workroom-policy:require",
-  name: "Furnish a usable private work area",
-  description:
-    "The selected interior receives one actual work surface and its ordinary seated use.",
-  source,
-  match: subject,
-  then: [
-    work,
-    need("working-floor", supportRelation, subject, work),
-    need("seated-use", "site:use.work", work),
-  ],
-});
-
 const nativeBuilding = fitDwelling(partitions);
+const originalFamilies = [nativeBuilding, legacyRoomsV11, furniture] as const;
 
-/** @param supplied - Installed native provider, not an implementation ID in a request.
- * @param capability - Its known work-surface contact, checked by the existing Site verifier.
- * @param pin - Exact independent neutral vocabulary pin.
- * @returns A fixture-only successor: the same builders retain their own distinct
- * floor/contact geometry. A neutral type cannot enroll an exterior-only recipe. */
-function certified(pack: SiteProviderPack, capability: string, pin: PackPin): SiteProviderPack {
-  assert(
-    pack.contacts?.some(
-      ({ parent, dependency, interior }) =>
-        parent === capability && dependency === "site:Work" && interior !== undefined,
-    ),
-  );
-  const eligible = new Set(
-    pack.recipes.filter((r) => r.services.includes(capability)).map((r) => r.type),
-  );
-  assert(eligible.size > 0);
-  return {
-    ...pack,
-    version: "1.1.101",
-    dependencies: [...(pack.dependencies ?? []), pin],
-    symbols: pack.symbols.map((symbol) =>
-      symbol.kind === "type" && eligible.has(symbol.id)
-        ? { ...symbol, parents: [...(symbol.parents ?? []), type] }
-        : symbol,
-    ),
-    recipes: pack.recipes.map((r) =>
-      eligible.has(r.type)
-        ? { ...r, services: [...r.services, type], version: "common-workroom/v1/" + r.version }
-        : r,
-    ),
-  };
-}
-
-async function installed(bridge: boolean, reverse = false) {
+/** @returns A typed but unenrolled caller. Neither of the original physical
+ * providers gains the common capability just by installing its vocabulary. */
+async function unoffered() {
   const core = retainedSourceSiteCore;
-  const plain = await installSiteProviders([vocabulary], [], core);
-  const neutral = plain.metadata.packPin(vocabulary.namespace);
-  assert(neutral);
-  // The policy depends only on World/Site and the exact neutral contract;
-  // it neither enumerates donor packs nor declares their floor slot names.
-  const semantics = await installGenerationPacks([
-    {
-      id: "workroom-policy",
-      semantics: () =>
-        Promise.resolve([
-          {
-            namespace: "workroom-policy",
-            version: "1.0.0",
-            source,
-            pack: "Private working use",
-            dependencies: [plain.pin, neutral],
-            rules: [rule],
-            predicates: [],
-          },
-        ]),
-    },
-  ]).semantics("site:setting");
-  const donors = bridge
-    ? [
-        certified(nativeBuilding, "built:Habitable", neutral),
-        certified(legacyRoomsV11, "rooms:Interior", neutral),
-      ]
-    : [nativeBuilding, legacyRoomsV11];
-  const providers = [vocabulary, furniture, ...donors];
-  return installSiteProviders(reverse ? providers.reverse() : providers, semantics, core);
+  const declarations = await installSiteProviders([workroomSitePack], [], core);
+  const pin = declarations.metadata.packPin(workroomSitePack.namespace);
+  assert(pin);
+  return installSiteProviders(
+    [...originalFamilies, workroomSitePack],
+    await linkWorkroomSemantics(declarations.pin, pin),
+    core,
+  );
 }
 
 const samples = [
@@ -157,7 +79,11 @@ type Sample = (typeof samples)[number];
  * @param sample - Exact owner pin and free vs compact physical envelope.
  * @param reject - Additional hard prohibition, independent of service choice.
  * @returns Normal admission and ordinary World delivery, with diagnostic evidence. */
-async function ordinary(kit: SiteInstallation, sample: Sample, reject?: "all" | "exact-tall") {
+async function ordinary(
+  kit: SiteInstallation,
+  sample: Sample,
+  reject?: "all" | "exact-tall" | "exterior",
+) {
   const root = {
     world: parseDurableId("workspace:survey", ""),
     timeline: parseDurableId("workspace:main", ""),
@@ -185,7 +111,12 @@ async function ordinary(kit: SiteInstallation, sample: Sample, reject?: "all" | 
     items: [
       {
         id: sample.id,
-        form: reject === "exact-tall" ? "built:Habitable" : type,
+        form:
+          reject === "exact-tall"
+            ? "built:Habitable"
+            : reject === "exterior"
+              ? "built:Dwelling"
+              : type,
         uses: [use],
         pin: sample.pin,
         ...(sample.tight && { region: [x - 3, z - 3, x + 3, z + 3] }),
@@ -208,9 +139,11 @@ async function ordinary(kit: SiteInstallation, sample: Sample, reject?: "all" | 
   const journal = new WorldJournal(root),
     before = journal.snapshot();
   const trace: GenerationDecision[] = [];
-  const host = new InstalledLayoutRegistry([siteLayoutCapability(kit)], {
-    trace: (event) => trace.push(event),
-  });
+  const options = { trace: (event: GenerationDecision) => trace.push(event) };
+  const host =
+    kit.metadata.lock === workroomCatalog
+      ? await installedWorldGeneration(options)
+      : new InstalledLayoutRegistry([siteLayoutCapability(kit)], options);
   const result = await host.handle(journal, canonicalJson(draft), stop);
   return { result, root, journal, trace, before };
 }
@@ -218,7 +151,7 @@ async function ordinary(kit: SiteInstallation, sample: Sample, reject?: "all" | 
 it.each(samples)(
   "uses the same abstract room and dependency chain in $wanted",
   async (sample) => {
-    const active = await installed(true);
+    const active = await siteForLock(workroomCatalog);
     const attempt = await ordinary(active, sample);
     expect(attempt.result, canonicalJson(attempt.result)).toMatchObject({
       kind: "Committed",
@@ -226,10 +159,14 @@ it.each(samples)(
     });
     const saved = attempt.journal.captureRootCheckpoint();
     expect(saved.batches).toHaveLength(1);
-    const reverse = await installed(true, true);
-    expect(reverse.metadata.lock).toBe(active.metadata.lock);
+    const [independent, original] = await Promise.all([
+      loadWorkroomSite(),
+      installSiteProviders(originalFamilies),
+    ]);
+    expect(independent).not.toBe(active);
+    expect(independent.metadata.lock).toBe(active.metadata.lock);
     const journal = WorldJournal.recover(attempt.root, structuredClone(saved));
-    const reopened = await restoreSite(journal, undefined, reverse);
+    const reopened = await restoreSite(journal, undefined, independent);
     const { plan, request, edges } = reopened;
     const [x, z] = sample.pin;
     expect(request.items.find((p) => p.id === sample.id)?.region).toEqual(
@@ -238,6 +175,40 @@ it.each(samples)(
     const origin = plan.placed.find((p) => p.id === sample.id);
     assert(origin);
     expect(origin).toMatchObject({ form: sample.wanted, at: sample.pin });
+    const old = original.stock.form(origin.form);
+    const now = independent.stock.form(origin.form);
+    assert(old && now);
+    expect(now).toMatchObject({
+      provider: old.provider,
+      type: old.type,
+      services: old.services,
+      parcel: old.parcel,
+    });
+    const contract = independent.metadata.packPin(workroomSitePack.namespace);
+    assert(contract);
+    const earlierRecipe = [nativeBuilding, legacyRoomsV11]
+      .flatMap((pack) => pack.recipes)
+      .find(({ form }) => form === origin.form);
+    const nominatedRecipe = [fitWorkroom(partitions, contract), workroomRooms(contract)]
+      .flatMap((pack) => pack.recipes)
+      .find(({ form }) => form === origin.form);
+    assert(earlierRecipe && nominatedRecipe);
+    expect(nominatedRecipe.version).toBe(earlierRecipe.version);
+    const binding = journal.read().asset(parseDurableId("site:" + origin.id, ""));
+    const name = old.provider.split(":")[0];
+    assert(name);
+    const priorPin = original.metadata.packPin(name),
+      nowPin = independent.metadata.packPin(name);
+    assert(priorPin && nowPin);
+    expect(nowPin.digest).not.toBe(priorPin.digest);
+    expect(binding?.recipe).toMatchObject({
+      provider: old.provider,
+      outputType: old.type,
+      recipeVersion: 1,
+      catalog: workroomCatalog,
+      packageDigest: nowPin.digest,
+      construction: { form: old.form, style: origin.style, floors: origin.floors },
+    });
     expect(plan.placed).toHaveLength(3);
     expect(edges).toHaveLength(2);
     const furnishing = (owner: string) => {
@@ -256,16 +227,21 @@ it.each(samples)(
     expect(reopened.decisions.find((d) => d.id === desk.id)?.supports).toContainEqual(
       expect.objectContaining({ rule: "workroom-policy:require" }),
     );
-    expect(reverse.stock.form(desk.form)?.provider).toMatch(/^furnish:/u);
-    expect(reverse.stock.form(seat.form)?.provider).toMatch(/^furnish:/u);
+    expect(independent.stock.form(desk.form)?.provider).toMatch(/^furnish:/u);
+    expect(independent.stock.form(seat.form)?.provider).toMatch(/^furnish:/u);
     const bay = desk.bay;
     assert(bay);
-    const aperture = reverse.stock.policy.contacts.find(
+    const aperture = independent.stock.policy.contacts.find(
       (c) => c.parent === bay.parent && c.dependency === bay.dependency,
     )?.interior?.surface;
     assert(aperture);
     for (const lod of ["near", "far"] as const) {
-      const surface = buildSiteGeometry(plan, lod, 0, plan.size, undefined, reverse.stock);
+      const surface = buildSiteGeometry(plan, lod, 0, plan.size, undefined, independent.stock);
+      // The optional graph changes metadata, not any original physical
+      // implementation or its local controls at the same input/pose.
+      expect(fingerprint(surface)).toBe(
+        fingerprint(buildSiteGeometry(plan, lod, 0, plan.size, undefined, original.stock)),
+      );
       const measured = new Set<number>();
       for (const batch of surface.batches)
         for (const run of batch.parts) {
@@ -279,6 +255,7 @@ it.each(samples)(
       expect(measured.size).toBe(1);
       const [floor] = measured;
       assert(floor !== undefined);
+      expect(floor - origin.y).toBeCloseTo(sample.deckM, 6);
       for (const p of [desk, seat]) {
         const bounds = surface.owners.find(({ id }) => id === p.id)?.bounds;
         assert(bounds);
@@ -286,7 +263,7 @@ it.each(samples)(
         expect(bounds.max[1]).toBeGreaterThan(floor + 0.29);
       }
     }
-    expect(await canonicalHash(await restoreSite(journal, undefined, reverse))).toBe(
+    expect(await canonicalHash(await restoreSite(journal, undefined, independent))).toBe(
       await canonicalHash(reopened),
     );
     expect(journal.captureRootCheckpoint()).toEqual(saved);
@@ -296,11 +273,11 @@ it.each(samples)(
         const typeLimits = record.request.typeLimits?.filter((l) => l.type !== "rooms:Interior");
         assert(typeLimits && typeLimits.length === 3);
         const candidate = { ...record.request, typeLimits };
-        expect(verifySite(candidate, record.plan, reverse.stock)).toBe(true);
+        expect(verifySite(candidate, record.plan, independent.stock)).toBe(true);
         return { ...record, request: candidate };
       });
       await expect(
-        restoreSite(WorldJournal.recover(attempt.root, weakened), undefined, reverse),
+        restoreSite(WorldJournal.recover(attempt.root, weakened), undefined, independent),
       ).rejects.toThrow("RejectedAssignment");
     }
   },
@@ -308,7 +285,7 @@ it.each(samples)(
 );
 
 it("does not infer a shared floor capability or silently relax an exclusion", async () => {
-  const [blank, linked] = await Promise.all([installed(false), installed(true)]);
+  const [blank, linked] = await Promise.all([unoffered(), siteForLock(workroomCatalog)]);
   const axes = { setting: "site:setting" };
   expect([...blank.metadata.providerOutputsForType("built:Habitable", axes)]).not.toHaveLength(0);
   expect([...blank.metadata.providerOutputsForType("rooms:Interior", axes)]).not.toHaveLength(0);
@@ -318,9 +295,11 @@ it("does not infer a shared floor capability or silently relax an exclusion", as
     ordinary(blank, samples[0]),
     ordinary(linked, samples[0], "all"),
     ordinary(linked, samples[0], "exact-tall"),
+    ordinary(linked, samples[1], "exterior"),
   ]);
   expect(refusals.map(({ result }) => result)).toEqual([
     { kind: "Unresolved", reason: "Unsupported" },
+    { kind: "Unresolved", reason: "RejectedAssignment" },
     { kind: "Unresolved", reason: "RejectedAssignment" },
     { kind: "Unresolved", reason: "RejectedAssignment" },
   ]);
