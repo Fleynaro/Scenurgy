@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import { allocatePlayerDraft } from "@scenurgy/player-sdk";
-import type { Cell, SiteGeometry, SiteSketch } from "@scenurgy/settlement-pack";
+import type { Cell, NativeGroundBuild, SiteGeometry, SiteSketch } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
   frontierOrigin,
@@ -54,6 +54,10 @@ import { withNativeContacts, type ChamberBody } from "../physics/native-contact-
 import { inspectMetricFront } from "../settlement/street-fronts";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import { selectSidewalkVerge } from "../../../apps/client/composition/transport/sidewalk-fixtures/selection";
+import {
+  openSidewalkRead,
+  type SidewalkMeasurement,
+} from "../../../apps/client/composition/transport/sidewalk-receiver";
 
 const box = { min: [-70, -31] as const, end: [-4, 45] as const };
 const style = { period: 0.8, hue: 192, richness: 0.4 };
@@ -843,4 +847,178 @@ it("reviews and reopens four real functional fixtures on a measured nonflat mark
   assert(market);
   await probeMixed(field, market, view.source, fixtures);
   expect(opened.journal.snapshot()).toStrictEqual(cold);
+}, 90_000);
+
+/** Count occurrences actually retained in the display, not factory settings
+ * or foliage encoded in a paint layer. */
+function visiblePlanterCrowns(stock: NativeGroundBuild) {
+  const ids = stock.geometry.flatMap(({ surfaces }) =>
+    surfaces.flatMap(({ slot }) => /^plant\.([0-9]+)\.blade\./u.exec(slot)?.[1] ?? []),
+  );
+  return new Set(ids).size;
+}
+
+function visibleFinish(stock: NativeGroundBuild, part: string) {
+  assert(stock.geometry.some(({ surfaces }) => surfaces.some(({ slot }) => slot === part)));
+  const slot = stock.construction.slots.find(({ id }) => id === part);
+  assert(slot);
+  const finish = stock.palette[slot.appearance];
+  assert(finish);
+  return { rgb: finish.rgb, substance: slot.substance };
+}
+
+it("retains the survey palette for historical verge stock even when the real plot palette changes", async () => {
+  const alternate = { period: 0.17, richness: 0.83, hue: 24 };
+  assert(sketch.frontages);
+  const sameStreet = {
+    ...sketch,
+    frontages: sketch.frontages.map((zone) => ({ ...zone, style: alternate })),
+  };
+  const original = await originate(sidewalkFenceCatalog);
+  const edited = await originate(sidewalkFenceCatalog, sameStreet);
+  expect(original.plan.style).toStrictEqual(style);
+  expect(edited.plan.style).toStrictEqual(style);
+  expect(edited.plan.blockStreets).toStrictEqual(original.plan.blockStreets);
+  expect(edited.plan.districts?.map(({ item }) => item.style)).toEqual(
+    Array.from({ length: 6 }, () => alternate),
+  );
+  expect(original.plan.districts?.find(({ zone }) => zone === "market")?.item.style).not.toEqual(
+    alternate,
+  );
+  expect(edited.street.walkWidth).toBe(1.18);
+
+  // Select on real surveyed ground once; submit the exact same physical
+  // bounds, role assignments, seeds and station addresses separately to both
+  // admitted journals, not a copied approval or a replayed event.
+  const scope = { min: [-436.5, -5, -213.75], max: [-354.75, 13, -167.25] } as const;
+  const base = publicBandDraft(original.world.head(), "palette-audit", scope, 1, true);
+  const request: GenerationDraft = {
+    ...base,
+    constraints: [],
+    entities: base.entities.filter(({ id }) => id === "entry-gap" || id === "planted-edge"),
+  };
+  const picked = await selectSidewalkVerge(
+    original.world,
+    canonicalJson(request),
+    { ...roadsideProfile, zone: original.street.zone, clearWidthMm: 1180 },
+    signal,
+  );
+  assert(picked.kind === "Witness", canonicalJson(picked));
+  const placements = picked.value.placements.map((p) => {
+    const pin = picked.value.bodies.find(({ role }) => role === p.role);
+    assert(pin);
+    return { ...p, capability: pin.type };
+  });
+  expect(new Set(picked.value.bodies.map(({ provider }) => provider.split(":")[0]))).toEqual(
+    new Set(["fence-access", "street-fixtures"]),
+  );
+
+  const comparer = await openSidewalkRead(edited.world, signal);
+  assert(comparer);
+  const probes = new Map<
+    string,
+    { readonly local: SidewalkMeasurement; readonly hues: SidewalkMeasurement }
+  >();
+  const sealed = edited.world.captureRootCheckpoint();
+  for (const p of placements) {
+    const seat = await comparer(p.address);
+    assert(seat);
+    const measured = seat.measure({ ...p, exactType: p.capability, style: alternate });
+    const hues = seat.measure({
+      ...p,
+      exactType: p.capability,
+      style: { ...style, hue: alternate.hue },
+    });
+    assert(measured && hues);
+    expect(measured.widthM).toBe(1.18);
+    expect(hues.widthM).toBe(1.18);
+    expect(measured.vergeEvidence).toBeDefined();
+    expect(hues.vergeEvidence).toBeDefined();
+    probes.set(p.capability, { local: measured, hues });
+  }
+  // This is a measured read probe, not authority to publish provider params.
+  expect(edited.world.captureRootCheckpoint()).toStrictEqual(sealed);
+
+  const host = await sidewalkFixtureGeneration();
+  async function publish(survey: typeof original) {
+    const prior = survey.world.captureRootCheckpoint();
+    const command = canonicalJson(
+      placeSidewalkFixtureDraft(
+        survey.world.head(),
+        parseDurableId("verge:legacy-palette-audit", ""),
+        { bounds: scope, placements },
+      ),
+    );
+    const approved = await reviewSidewalkFixtures(survey.world, command, signal);
+    assert(approved);
+    expect(survey.world.captureRootCheckpoint()).toStrictEqual(prior);
+    const committed = await host.handle(survey.world, command, signal, approved);
+    assert(committed.kind === "Committed", canonicalJson(committed));
+    const after = survey.world.captureRootCheckpoint();
+    expect(after.head.catalog).toBe(sidewalkFenceCatalog);
+    expect(after.batches[0]).toStrictEqual(prior.batches[0]);
+    const opened = await continueSaved(after);
+    const view = await readPlayerSiteCompanions(opened.capability, opened.journal, signal);
+    const assets = await restoreSidewalkFixtures(opened.journal, signal);
+    assert(view && assets);
+    expect(assets).toHaveLength(2);
+    expect(view.site.plan.districts).toStrictEqual(survey.plan.districts);
+    return { assets, view };
+  }
+  const [a, b] = [await publish(original), await publish(edited)];
+  for (const { asset, measured } of a.assets) {
+    const type = asset.recipe.outputType;
+    assert(type);
+    const retained = b.assets.find((m) => m.asset.recipe.outputType === type);
+    const probe = probes.get(type);
+    assert(retained && probe);
+    expect(retained.asset.recipe.provider).toBe(asset.recipe.provider);
+    expect(retained.asset.recipe.packageDigest).toBe(asset.recipe.packageDigest);
+    expect(retained.asset.pose).toStrictEqual(asset.pose);
+    expect(retained.measured.passage).toStrictEqual(measured.passage);
+    expect(retained.measured.oppositePassage).toStrictEqual(measured.oppositePassage);
+    for (const tier of ["near", "far"] as const) {
+      const old = measured.native[tier],
+        read = retained.measured.native[tier],
+        local = probe.local.native[tier],
+        hueOnly = probe.hues.native[tier];
+      expect(read).toStrictEqual(old);
+      // A hue-only edit demonstrably affects the emitted palette without
+      // being able to change ground support, positions or parts.
+      expect(hueOnly.geometry).toStrictEqual(old.geometry);
+      expect(hueOnly.construction).toStrictEqual(old.construction);
+      expect(hueOnly.palette).not.toStrictEqual(old.palette);
+      if (type === "street-fixtures:Planter") {
+        expect(visibleFinish(read, "bed.base.wall").substance).toBe("streetscape:substance.steel");
+        expect(visibleFinish(local, "bed.base.wall").substance).toBe(
+          "streetscape:substance.timber",
+        );
+        expect(visiblePlanterCrowns(read)).toBe(11);
+        expect(visiblePlanterCrowns(local)).toBe(14);
+        const petal = old.geometry
+          .flatMap(({ surfaces }) => surfaces.map(({ slot }) => slot))
+          .find((slot) => slot.endsWith(".blossom.corolla"));
+        assert(petal);
+        expect(visibleFinish(hueOnly, petal).rgb).not.toBe(visibleFinish(old, petal).rgb);
+      } else {
+        expect(type).toBe("fence-access:GatedFence");
+        expect(visibleFinish(read, "pier.1.post.shaft").substance).toBe(
+          "streetscape:substance.steel",
+        );
+        expect(visibleFinish(local, "pier.1.post.shaft").substance).toBe(
+          "streetscape:substance.timber",
+        );
+        expect(visibleFinish(hueOnly, "gate.1.hinge.0").rgb).not.toBe(
+          visibleFinish(old, "gate.1.hinge.0").rgb,
+        );
+        expect(inspectFenceOpening(read)?.widthM).toBe(0.84);
+        expect(inspectFenceOpening(local)?.widthM).toBe(0.84);
+      }
+    }
+  }
+  const field = planCompanionField(b.view, edited.kit);
+  assert(field.kind === "Planned");
+  const market = field.plan.districts?.find(({ zone }) => zone === "market");
+  assert(market);
+  await probeMixed(field, market, b.view.source, b.assets);
 }, 90_000);

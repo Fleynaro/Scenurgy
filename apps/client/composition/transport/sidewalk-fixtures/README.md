@@ -359,6 +359,39 @@ license already occupied pages, let a fixture reserve the entire interval
 or guarantee all supported-looking scopes fit. A wider two-sided search
 can still exhaust the same finite budget.
 
+### Geographic style stops at the published verge receiver
+
+A signed frontage can carry independent period, richness and hue for its
+building group. The historical verge placement command does not carry a
+style value. Its elected native stock is measured with the **whole survey**
+palette at both tiers, even when every frontage group around the same
+promenade has an explicit common regional palette. The signed street
+identifies a physical outlet: its zone key is the canonical first
+obligation in a volume, not a palette selected for the pavement or its
+public fixtures. Choosing the nearest plot or that key's provider would
+silently make an unrelated role's preference authoritative.
+
+The [cold market audit](../../../../../tests/integration/player/p20-verge-market.test.ts)
+reviews and publishes the same supported gate and planter in two independently
+compiled versions of one six-building district. Only the building groups'
+style inputs change; the authored metres, station coordinates, stock pins,
+seeds and both commissioned 1.18 m walks remain fixed. Their cold bindings
+recover identical indexed fixture geometry and palettes at both tiers.
+Havok still checks passage along both sidewalks and the open gate. In a
+separate read-only measurement of the same existing stations, explicitly
+passing the regional palette changes real gate posts and planter walls
+from steel to timber and the native planter from 11 to 14 visible crowns.
+A hue-only input changes the colour of actual emitted hinge/petal parts
+without changing any indexed geometry. That measured alternative is not
+published by the existing receipt.
+
+Supporting geographical palettes for public fixtures requires an explicit
+spatial context bound to the measured verge, with a rule for overlapping
+or conflicting hard style scopes. It would need a distinct pinned receipt
+and independent fit/replay; a different colour or body profile may also
+alter the materialization and fit budget. Historical editions do not gain
+this behavior implicitly.
+
 ### Author an interval in the existing Composer
 
 This is opt-in for the exact native open-fence catalog. Download the inert
