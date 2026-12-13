@@ -1,3 +1,4 @@
+import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
 const normalized = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
 /** @param recipe - Optional transient capability. @returns Indexed descriptors.
@@ -21,7 +22,7 @@ export function profilesFor(recipe: FractureRecipe) {
       !Number.isFinite(c.thickness) ||
       c.thickness < 0 ||
       c.thickness > recipe.scale ||
-      (c.coreColor && (c.coreColor.length !== 3 || !c.coreColor.every(normalized))) ||
+      (c.coreColor && (!finiteTriple(c.coreColor) || !c.coreColor.every(normalized))) ||
       (c.breakaway !== undefined && typeof c.breakaway !== "boolean")
     )
       throw new RangeError("Invalid fracture response");

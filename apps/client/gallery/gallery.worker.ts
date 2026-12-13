@@ -1,3 +1,8 @@
+import {
+  createGalleryDamageSession,
+  type GalleryDamageSession,
+  type FractureHit,
+} from "@scenurgy/asset-runtime";
 import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
@@ -19,6 +24,13 @@ const installed = discoverWardrobe(
 );
 const telemetry = new Telemetry("scenurgy.gallery.worker", false);
 const scope = self as unknown as DedicatedWorkerGlobalScope;
+
+// GallerySession serializes requests; this is one worker-local scratch copy,
+// never a second pool or a mutation of the displayed model or signed World.
+// A late close from a cancelled preview must not release a newer one.
+let range:
+  | { epoch: number; damage: GalleryDamageSession; hit: FractureHit | undefined }
+  | undefined;
 
 /** @param model - Validated, ephemeral geometry. @param spin - Encode only one initial view
  * unless the user starts scrubbing. @returns Compressed imagery, never a GPU context per card. */
@@ -42,6 +54,34 @@ async function run(task: Task): Promise<void> {
     scope.postMessage({ ...result, token: task.token }, transfer);
   };
   try {
+    if (task.kind === "range.close") {
+      if (range?.epoch === task.epoch) range = undefined;
+      send({ kind: task.kind });
+      return;
+    }
+    if (task.kind === "range.pick" || task.kind === "range.impact") {
+      if (!range || range.epoch !== task.epoch) throw Error("Flight expired. Reopen the range.");
+      if (task.kind === "range.pick") {
+        range.hit = range.damage.pick(task.origin, task.direction);
+        send({ kind: task.kind, hit: range.hit });
+      } else {
+        const hit = range.hit;
+        if (!hit) throw Error("No pending contact.");
+        range.hit = undefined;
+        const delta = range.damage.impact(hit, task.intensity, task.radiusScale);
+        // Clone only changed geometry. Transferring the current indices would
+        // detach the survivor tree used by the next pick. Map pixels are already
+        // resident on the GPU; only the UV coordinates can have changed.
+        const changed = delta.changed.map(({ index, mesh }) => ({
+          index,
+          mesh: mesh.surfaceMap
+            ? { ...mesh, surfaceMap: { ...mesh.surfaceMap, rgba: new Uint8Array(0) } }
+            : mesh,
+        }));
+        send({ kind: task.kind, delta: { ...delta, changed } });
+      }
+      return;
+    }
     if (task.kind === "motion") {
       const span = telemetry.start(
         "motion.bake",
@@ -78,6 +118,18 @@ async function run(task: Task): Promise<void> {
     const registry = await installed;
     if (task.kind === "catalog") {
       send({ kind: "catalog", catalog: registry.catalog });
+      return;
+    }
+    if (task.kind === "range.open") {
+      range = undefined;
+      const model = await buildPreview(registry, task.key, {
+        ...task,
+        values: { ...task.values, destructible: true },
+      });
+      measure(model);
+      const damage = createGalleryDamageSession(model);
+      range = { epoch: task.token, damage, hit: undefined };
+      send({ kind: task.kind, epoch: task.token, scale: damage.scale });
       return;
     }
     const model = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);

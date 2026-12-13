@@ -44,3 +44,8 @@ export function jitter(seed: number) {
     return (x >>> 0) / 4294967296;
   };
 }
+/** @param values - Tuple crossing the worker boundary. @returns True if its
+ * runtime coordinates, not just static declaration, form a finite triple. */
+export function finiteTriple(values: readonly number[]) {
+  return values.length === 3 && values.every(Number.isFinite);
+}

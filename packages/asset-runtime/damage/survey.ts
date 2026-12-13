@@ -1,3 +1,4 @@
+import { finiteTriple } from "./geometry";
 import type { GalleryMesh, FractureComponent, SurfaceRange } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { at, cross, dot, offset, sub, unit, vertex } from "./geometry";
@@ -104,12 +105,7 @@ export function nearest(
   direction: Vec3,
   reach: number,
 ): FractureHit | undefined {
-  if (
-    !(reach >= 0) ||
-    origin.length !== 3 ||
-    direction.length !== 3 ||
-    !origin.every(Number.isFinite)
-  )
+  if (!(reach >= 0) || !finiteTriple(origin) || !finiteTriple(direction))
     throw new RangeError("Invalid pick segment");
   const d = unit(direction);
   let best: FractureHit | undefined;

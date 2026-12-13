@@ -1,3 +1,4 @@
+import { finiteTriple } from "./geometry";
 import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { profilesFor, admitDraws } from "./admission";
@@ -36,10 +37,9 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   function impact(hit: FractureHit, intensity: number, radiusScale = 1): FractureDelta {
     if (
       hit.revision !== revision ||
-      !hit.point.every(Number.isFinite) ||
-      hit.point.length !== 3 ||
+      !finiteTriple(hit.point) ||
       !(Math.abs(Math.hypot(...hit.normal) - 1) < 1e-5) ||
-      hit.normal.length !== 3 ||
+      !finiteTriple(hit.normal) ||
       !(intensity >= 0 && intensity <= 1) ||
       !(radiusScale >= 0.25 && radiusScale <= 2) ||
       !at(pages, hit.mesh).some(
@@ -52,7 +52,8 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     const stamps = new Map<string, Stamp>();
     const drafts = new Map<number, Map<number, Cut>>();
     const release = new Release(parts, intensity);
-    let cutCount = 0;
+    let cutCount = 0,
+      corners = 0;
     // Local search always uses the latest surviving geometry.
     for (const [index, list] of pages.entries()) {
       const mesh = at(meshes, index);
@@ -67,7 +68,12 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
         for (let i = page.first; i < page.end; i += 3) {
           const cut = carve(mesh, i, stamp);
           if (!cut) continue;
-          if (++cutCount > 100000) throw new RangeError("Fracture edit budget exceeded");
+          // A giant coincident stack may split into many strips per face.
+          // Bound scratch space during clipping, not only final GPU vertices.
+          corners += cut.inside.length;
+          for (const poly of cut.retained) corners += poly.length;
+          if (++cutCount > 100000 || corners > 450000)
+            throw new RangeError("Fracture edit budget exceeded");
           let byFace = drafts.get(index);
           if (!byFace) {
             byFace = new Map();

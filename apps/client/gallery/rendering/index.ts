@@ -1,3 +1,4 @@
+import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
@@ -81,6 +82,9 @@ export interface MotionLayer {
 
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
+  /** @param start - Start a transient layer on the current model.
+   * @returns Release it without writing to the source model. */
+  flight(start: (host: FlightHost) => FlightLayer): () => void;
   /** @param model - Complete worker projection. @param fit - Reset the camera and pose when true.
    * @returns Preview controls for a rig, valid until the next successful replacement or disposal. */
   setModel(model: GalleryModel, fit: boolean): RigPlayer | undefined;
@@ -175,6 +179,7 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let player: RigPlayer | undefined;
+  let flight: FlightLayer | undefined;
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
@@ -391,6 +396,7 @@ export function createViewer(
       camera.alpha += Math.min(now - last, 80) * 0.00026;
       pristine = false;
     }
+    const activeFlight = flight?.tick(last ? Math.max(0, Math.min(now - last, 80)) / 1000 : 0);
     last = now;
     engine.beginFrame();
     scene.render();
@@ -400,6 +406,7 @@ export function createViewer(
       canvas.dataset.ready = String(!awaitingShaders && items.length > 0);
     }
     if (
+      activeFlight ||
       awaitingShaders ||
       player?.playing ||
       options.rotate ||
@@ -561,6 +568,41 @@ export function createViewer(
     dirty();
   }
 
+  /** @param mesh - Destination draw. @param source - Worker geometry.
+   * The range uploads only replacement streams and uses the same winding,
+   * normals, UV and procedural-detail conventions as the clean projection. */
+  function geometry(mesh: Mesh, source: GalleryMesh): void {
+    const data = new VertexData();
+    data.positions = source.positions;
+    data.indices = source.indices;
+    if (source.normals) data.normals = source.normals;
+    else {
+      data.normals = new Float32Array(source.positions.length);
+      VertexData.ComputeNormals(source.positions, source.indices, data.normals, {
+        useRightHandedSystem: true,
+      });
+    }
+    if (source.colors) {
+      data.colors = source.colors;
+      mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
+    }
+    if (source.surfaceMap) data.uvs = source.surfaceMap.uv;
+    data.applyToMesh(mesh, !!source.skin?.morphs.length);
+    // Bind a separate immutable datum before a pose can update positions.
+    // The UV pair follows a fibre bundle. Volumetric noise consumes XYZ.
+    if (source.detail?.strength)
+      mesh.setVerticesData(
+        "detailCoord",
+        source.flow ?? source.positions,
+        false,
+        source.flow ? 2 : 3,
+      );
+    mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+    // Concentric transparent shells share a centre. Use an explicit final
+    // blend tier rather than relying on mesh creation/selection order.
+    if (source.scatteringShell) mesh.alphaIndex = 1;
+    mesh.receiveShadows = !space;
+  }
   /** Apply selection, same-part visibility and real native material wireframe. */
   function present(): void {
     const part = selectedPart();
@@ -575,6 +617,7 @@ export function createViewer(
   }
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
   function clearModel(): void {
+    flight?.dispose();
     layer?.dispose();
     for (const { mesh } of items) {
       stage.shadows.removeShadowCaster(mesh);
@@ -597,7 +640,7 @@ export function createViewer(
     if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
       engine.setHardwareScalingLevel(1 / quality.scale);
     else engine.resize();
-    if (pristine && items.length) frameView(view);
+    if (!flight && pristine && items.length) frameView(view);
     else {
       ortho();
       wake();
@@ -639,6 +682,7 @@ export function createViewer(
     "pointerup",
     (e) => {
       if (
+        !flight &&
         !layer &&
         press?.id === e.pointerId &&
         Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 4
@@ -707,7 +751,7 @@ export function createViewer(
     signal.throwIfAborted();
     // The manual painter consumes the pending wake, avoiding duplicate GPU work
     // while exporting a large sheet on an otherwise idle stage.
-    if (!options.rotate && !player?.playing) {
+    if (!flight && !options.rotate && !player?.playing) {
       cancelAnimationFrame(frame);
       frame = last = 0;
     }
@@ -720,6 +764,63 @@ export function createViewer(
   }
   stage.light(options.light, options.intensity);
   return {
+    flight(start) {
+      if (!alive || player || layer || flight || !items.length)
+        throw Error("Flight requires a static preview.");
+      const previous = options;
+      this.setOptions({ ...options, grid: false, rotate: false, isolate: false, wireframe: false });
+      const fit = () => {
+        frameView(context() ? "scene" : "perspective");
+        camera.getViewMatrix(true);
+      };
+      camera.detachControl();
+      press = undefined;
+      fit();
+      const restore = () => {
+        if (!alive) return;
+        camera.attachControl(canvas, false);
+        this.setOptions(previous);
+        fit();
+      };
+      try {
+        const mounted = start({
+          scene,
+          camera,
+          canvas,
+          group: space ? 1 : 0,
+          fit,
+          wake,
+          original: (index) => items[index]?.mesh,
+          upload: (mesh, source, index) => {
+            geometry(mesh, source);
+            mesh.isPickable = false;
+            mesh.renderingGroupId = space ? 1 : 0;
+            // Structured cloning duplicates pixels by identity; keep the original GPU texture.
+            mesh.material =
+              (index === undefined ? undefined : items[index]?.mesh.material) ??
+              material(source, false);
+            dirty();
+          },
+        });
+        const lease: FlightLayer = {
+          tick: (seconds) => mounted.tick(seconds),
+          dispose: () => {
+            if (flight !== lease) return;
+            flight = undefined;
+            mounted.dispose();
+            restore();
+          },
+        };
+        flight = lease;
+        dirty();
+        return () => {
+          lease.dispose();
+        };
+      } catch (error) {
+        restore();
+        throw error;
+      }
+    },
     setModel(model, fit) {
       const measured = measureModel(model);
       const previous = fit ? undefined : player?.pose;
@@ -740,36 +841,7 @@ export function createViewer(
         for (const source of model.meshes) {
           const mesh = new Mesh(source.part, scene);
           items.push({ source, mesh });
-          const data = new VertexData();
-          data.positions = source.positions;
-          data.indices = source.indices;
-          if (source.normals) data.normals = source.normals;
-          else {
-            data.normals = new Float32Array(source.positions.length);
-            VertexData.ComputeNormals(source.positions, source.indices, data.normals, {
-              useRightHandedSystem: true,
-            });
-          }
-          if (source.colors) {
-            data.colors = source.colors;
-            mesh.hasVertexAlpha = source.colors.some((alpha, i) => i % 4 === 3 && alpha < 0.999);
-          }
-          if (source.surfaceMap) data.uvs = source.surfaceMap.uv;
-          data.applyToMesh(mesh, !!source.skin?.morphs.length);
-          // Bind a separate immutable datum before a pose can update positions.
-          // The UV pair follows a fibre bundle. Volumetric noise consumes XYZ.
-          if (source.detail?.strength)
-            mesh.setVerticesData(
-              "detailCoord",
-              source.flow ?? source.positions,
-              false,
-              source.flow ? 2 : 3,
-            );
-          mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
-          // Concentric transparent shells share a centre. Use an explicit final
-          // blend tier rather than relying on mesh creation/selection order.
-          if (source.scatteringShell) mesh.alphaIndex = 1;
-          mesh.receiveShadows = !space;
+          geometry(mesh, source);
           if (space) {
             if (source.background) {
               mesh.isPickable = false;
