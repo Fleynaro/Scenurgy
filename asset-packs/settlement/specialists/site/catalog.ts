@@ -375,6 +375,7 @@ export {
   runnelSitePack,
   beddedSitePack,
   rootedSitePack,
+  shoreSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

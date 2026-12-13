@@ -1,5 +1,6 @@
 import { type ContourField, contourLift } from "./contour";
 import { natureOutcrop } from "./nature";
+import { bankBed } from "./bank-mineral";
 import { habitatFinish, type CrownSector } from "@scenurgy/nature-pack/landscape";
 import type { Cell, SitePlan, SiteTile } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
@@ -40,6 +41,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param crownFan - Optional shape of the local directional ground stencil.
  * @param rockBurial - Optional fraction below grade per dry Nature shell.
  * @param bladeSeat - Optional off-axis grass anchoring on known soil.
+ * @param bankSeat - Optional dry chord measurement under a clipped bank.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -57,6 +59,7 @@ export function woodland(
   crownFan?: SiteGroundProvider["crownFan"],
   rockBurial?: number,
   bladeSeat?: SiteGroundProvider["bladeSeat"],
+  bankSeat?: SiteGroundProvider["bankSeat"],
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -151,8 +154,8 @@ export function woodland(
       h = w * (0.57 + draw(16));
     if (finish === "woodland/v3" || finish === "woodland/v4" || finish === "woodland/v5") {
       // The installed dry fan is suppressed on signed half-quad crossings.
-      // Keep the entire original cluster at those splits and at protected
-      // neighbours; no unmeasured road or bank seat can be substituted.
+      // Keep the entire original cluster there. Anchored shore stations can
+      // qualify only with a separate measurement of the clipped dry facets.
       const mid = (p.size - 1) / 2;
       const bed =
         rockBurial && crownFan && !anchored && !protectedBed
@@ -160,7 +163,9 @@ export function woodland(
               burial: rockBurial,
               grade: (u: number, v: number) => grade(u / pitch + mid, v / pitch + mid),
             }
-          : undefined;
+          : bankSeat && rockBurial && crownFan && anchored
+            ? bankBed(p, x, z, key, finish, w, rockBurial)
+            : undefined;
       natureOutcrop(root(17, 0.08), "outcrop:" + key.join(":") + ":", f.key, w, h, bed);
       return;
     }

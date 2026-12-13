@@ -31,6 +31,8 @@ export interface SiteGroundProvider {
   /** Seat each optical grass strip at its own dry facet; absent keeps
    * the historical clump-wide soil plane, including older off-axis roots. */
   readonly bladeSeat?: "facet/v1";
+  /** Optional measured dry mineral support beside clipped water. */
+  readonly bankSeat?: "clipped/v1";
   /** Resolve jittered stations on the actual half-quad diagonals of signed
    * pages. Absent means the original full-quad root height, even at a cut. */
   readonly rootSeat?: "halves/v1";

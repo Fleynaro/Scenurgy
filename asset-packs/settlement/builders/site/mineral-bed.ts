@@ -1,12 +1,40 @@
 import type { SurfaceRange } from "@scenurgy/asset-sdk";
 import type { SitePoint } from "./stream";
 
-/** Admitted only on a complete dry support neighbourhood. */
+/** Admitted only for a complete dry bearing footprint. */
 export interface MineralBed {
   /** Fraction of a measured vertical chord below the surface (0.10–0.45). */
   readonly burial: number;
   /** Metres at local frame coordinates, using the actual dry facet. */
   readonly grade: (x: number, z: number) => number;
+}
+
+/** @param a - First facet point in local metres. @param b - Second point.
+ * @param c - Third point. @param x - Probe column. @param z - Probe row.
+ * @returns Height under a vertical line, or no hit outside the facet.
+ * The stone chord and its substrate use the same signed barycentric test. */
+export function verticalHit(
+  a: SitePoint,
+  b: SitePoint,
+  c: SitePoint,
+  x: number,
+  z: number,
+): number | undefined {
+  const u = x - a[0],
+    w = z - a[2],
+    bx = b[0] - a[0],
+    bz = b[2] - a[2],
+    cx = c[0] - a[0],
+    cz = c[2] - a[2];
+  const det = bx * cz - bz * cx;
+  // Vertical walls have zero projected area. Ignore both orientations
+  // of those; the bottom and top of this closed shell are what matter.
+  if (det === 0) return;
+  const s = (u * cz - w * cx) / det,
+    t = (w * bx - u * bz) / det;
+  // Permit a ray exactly on a shared edge, not extrapolation onto a lip.
+  if (Math.min(s, t, 1 - s - t) < -1e-10) return;
+  return a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1]);
 }
 
 /** @param v - Indexed, scaled, yawed shell in survey metres.
@@ -31,21 +59,8 @@ function chord(
       b = v[Number(raw[k + 1])],
       c = v[Number(raw[k + 2])];
     if (!a || !b || !c) throw Error("Missing mineral vertex");
-    const u = x - a[0],
-      w = z - a[2],
-      bx = b[0] - a[0],
-      bz = b[2] - a[2],
-      cx = c[0] - a[0],
-      cz = c[2] - a[2];
-    const det = bx * cz - bz * cx;
-    // Vertical walls have zero projected area. Ignore both orientations
-    // of those; the bottom and top of this closed shell are what matter.
-    if (det === 0) continue;
-    const s = (u * cz - w * cx) / det,
-      t = (w * bx - u * bz) / det;
-    // Permit a ray exactly on a shared edge, not extrapolation onto a lip.
-    if (Math.min(s, t, 1 - s - t) < -1e-10) continue;
-    const y = a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1]);
+    const y = verticalHit(a, b, c, x, z);
+    if (y === undefined) continue;
     bottom = Math.min(bottom, y);
     top = Math.max(top, y);
   }

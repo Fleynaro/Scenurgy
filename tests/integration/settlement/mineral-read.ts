@@ -113,14 +113,16 @@ export function compare(a: SiteGeometry, b: SiteGeometry) {
 
 /** @param pages - Dereferenced land, including neighbouring owners.
  * @param pitch - Station interval. @param burial - Installed chord fraction.
+ * @param bank - Also admit independently clipped earth adjacent to wet triangles.
  * @returns A bearing verifier reading real transferred earth, not the
  * sampler or the production fit. */
-export function bearing(pages: Page[], pitch: number, burial: number) {
+export function bearing(pages: Page[], pitch: number, burial: number, bank = false) {
   const land = projection(pages, pitch);
+  const dry = (part: string) => part === "ground" || (bank && part === "bank");
   return (faces: Face[], offset: Cell = [0, 0], before?: ReturnType<typeof chord>) => {
     const v = chord(faces);
     const hit = land(v.x + offset[0], v.z + offset[1]);
-    if (!hit || hit.part !== "ground") throw Error("No dry mineral bearing");
+    if (!hit || !dry(hit.part)) throw Error("No dry mineral bearing");
     const error = Math.abs(hit.y - v.low - v.span * burial);
     if (v.low >= hit.y || v.high <= hit.y || error > 0.00005)
       throw Error(
@@ -139,7 +141,7 @@ export function bearing(pages: Page[], pitch: number, burial: number) {
     if (before) {
       const yAt = (x: number, z: number) => {
         const q = land(v.x + offset[0] + x, v.z + offset[1] + z);
-        if (q?.part !== "ground") throw Error("Missing dry secant");
+        if (!q || !dry(q.part)) throw Error("Missing dry secant");
         return q.y;
       };
       const sx = (yAt(u, 0) - yAt(-u, 0)) / (2 * u),

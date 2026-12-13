@@ -182,7 +182,8 @@ export function land(
  * @param crownFit - Optional metric slope response of the installed tree cohort.
  * @param crownFan - Direction-aware growth where the incident facets are known.
  * @param rockBurial - Optional embedment on the same complete dry facets.
- * @param bladeSeat - Optional position-aware grass strip contact. */
+ * @param bladeSeat - Optional position-aware grass strip contact.
+ * @param bankSeat - Optional dry mineral support beside a hydraulic cut. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -197,6 +198,7 @@ export function cover(
   crownFan?: SiteGroundProvider["crownFan"],
   rockBurial?: number,
   bladeSeat?: SiteGroundProvider["bladeSeat"],
+  bankSeat?: SiteGroundProvider["bankSeat"],
 ): void {
   if (finish) {
     woodland(
@@ -213,6 +215,7 @@ export function cover(
       crownFan,
       rockBurial,
       bladeSeat,
+      bankSeat,
     );
     return;
   }
@@ -548,6 +551,7 @@ export function surfaceFeatures(
         registry.landscape?.crownFan,
         registry.landscape?.rockBurial,
         registry.landscape?.bladeSeat,
+        registry.landscape?.bankSeat,
       );
       if (tile.road)
         road(

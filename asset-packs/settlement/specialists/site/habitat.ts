@@ -294,3 +294,27 @@ export const rootedSitePack: SiteProviderPack = {
     bladeSeat: "facet/v1",
   },
 };
+
+/** Measure both shells against incident clipped dry facets, not a
+ * horizontal rock cluster. No change to the authenticated water profile. */
+export const shoreSitePack: SiteProviderPack = {
+  ...rootedSitePack,
+  version: "1.15.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.15.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
+    crownFan: "sectors/v1",
+    runnel: 1,
+    rockBurial: 0.28,
+    bladeSeat: "facet/v1",
+    bankSeat: "clipped/v1",
+  },
+};

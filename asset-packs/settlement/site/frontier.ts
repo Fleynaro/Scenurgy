@@ -58,6 +58,8 @@ export interface SiteFrontier {
   readonly rockBurial?: SiteGroundProvider["rockBurial"];
   /** The same dry grass bearings on both sides of a signed seam. */
   readonly bladeSeat?: SiteGroundProvider["bladeSeat"];
+  /** Measure dry rock footprints on the same signed, clipped earth. */
+  readonly bankSeat?: SiteGroundProvider["bankSeat"];
   /** Optional station receiver on the clipped signed ground; immutable across LODs. */
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
   /** Same continuous uphill response as the original field. */
@@ -244,6 +246,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.runnel && { runnel: stock.landscape.runnel }),
     ...(stock?.landscape?.rockBurial && { rockBurial: stock.landscape.rockBurial }),
     ...(stock?.landscape?.bladeSeat && { bladeSeat: stock.landscape.bladeSeat }),
+    ...(stock?.landscape?.bankSeat && { bankSeat: stock.landscape.bankSeat }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
     ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
     ...(stock?.landscape?.crownFan && { crownFan: stock.landscape.crownFan }),

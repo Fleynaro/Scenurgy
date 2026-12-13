@@ -720,6 +720,61 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Rock contact beside clipped water
+
+[Shore habitat 1.15](../../specialists/site/habitat.ts) is an opt-in addition
+to [dry mineral beds](#measured-mineral-beds). The station right above the
+river is dry, but its surrounding surface is **not** the dry two-triangle
+diagonal. It can include bank clipping, exposed lips and a waterfall.
+In 1.14 the whole rock cluster stayed horizontal here. Omitting a chip
+before fitting the distant cluster could also change the boulder's scale.
+
+[The bearing reader](bank-mineral.ts) measures the four incident quads
+with the production [clipping function](terrain-surface.ts), using only
+the existing local halo. A station qualifies only when the entire square
+enclosing both shells, plus a rounding margin, clears every wet polygon
+bound. The [fit](mineral-bed.ts) seats 28% of each centre chord below
+its own dry triangle. Horizontal near coordinates, pigment, part keys,
+ground and water stay fixed. Both tiers fit the full cluster **before**
+dropping the distant chip. The primary then has identical near, far and
+native triangles, not just the same anchor. There is still one static land
+body; the small near chip does not become a simulated object.
+
+![Matched CPU projection and two unscaled vertical sections of a riverbank boulder and its detached chip](bank-sections.png)
+
+Top: CPU orthographic projection of the near indexed land, water and
+mineral triangles of A, vertex colours and normals with simple diffuse
+lighting. Camera centred at (26.13, 2.38, 11.86) m, width 4.50 m,
+azimuth 110° from +Z towards +X, elevation 13°. No plants, PBR or
+Babylon capture. Below: actual cuts through the two horizontal vertex
+centroids, with the submitted earth profile filled down to the frame.
+A compares the near section with the dashed far boulder. In B the old
+chip's lower centre was 2.306 m above its support. The same vertical
+line now passes through 22 mm of stone below the slope.
+
+[Two cold surveys](../../../../tests/integration/settlement/bank-mineral.test.ts)
+use opposite river **axes**, 35.5 m relief and an unplaced 52-station
+rock demand within two cells of the river. Counts are unchanged across
+editions. The ordered native input **digest** changes, not its byte count.
+
+| Seed | Newly fitted shells | Max old primary near/far shift → new | Near / far faces | Draws | Wire bytes near / far | Native input bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 231647 | 14 | 54.45 mm → 0 | 38,646 / 21,338 | 5 / 5 | 3,550,510 / 2,507,158 | 455,586 |
+| 176639 | 34 | 26.62 mm → 0 | 54,920 / 28,600 | 10 / 5 | 4,855,868 / 3,383,718 | 650,508 |
+
+At eight unobstructed bearings the optical and native land hits track
+the correct shells in both editions (peak Havok height error 1.25 mm).
+Five displaced chips also clear their old overhead probe segment.
+Two distant 5 × 5 signed windows at approximately 654 km and 465 km
+cover another 46 fitted shells. The receiver checks both tiers, reversed
+reconstruction and adjacent supports. Peak signed packet including
+contact input: 513,026 B. No mobile or timing claim.
+
+Rims, divided seams, roads, bridge seats, exclusions, clearings and
+uncertain wet bounds keep the original cluster frame. A legacy gap can
+remain in these cases. This is not a guarantee of stability under gravity
+or a replacement for the installed Standard or Highland Brook catalog.
+
 ### Grass roots on dry slopes
 
 [Rooted habitat 1.14](../../specialists/site/habitat.ts) is opt-in. The

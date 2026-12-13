@@ -54,6 +54,13 @@ stream independently; missing contact also blocks Havok at tick 43 / 41.
 These are detached probes, not a multi-page excavation, a terrain write
 or a persistent remote portal. The same command above runs both cases.
 
+[Clipped riverbank rocks](bank-mineral.test.ts) exercise both river axes,
+a protected cave, jagged wet and road collars, and two remote windows.
+[The receiver](bank-read.ts) checks directed shells, matching contact
+triangles, projected wet separation, visible Havok hits and exact primary
+LOD equality. [CPU sections, charges and limits](../../../asset-packs/settlement/builders/site/README.md#rock-contact-beside-clipped-water).
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/bank-mineral.test.ts --minWorkers=1 --maxWorkers=1`.
+
 [Dry blade seats](alpine-slope.test.ts) check two cold uplands, a
 road and reservation control, and independently rebuilt river pages.
 The [actual indexed readback](blade-read.ts) measures the two endpoints
