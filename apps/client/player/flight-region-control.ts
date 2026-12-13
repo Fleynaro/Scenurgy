@@ -1,8 +1,13 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FlightRegionReview } from "../composition/site/flight-region-review";
+import type { FlightRegionalAuthor } from "../composition/site/flight-region-author";
 
 /** An optional local review capability, outside camera and writer APIs. */
 export interface FlightRegionControl {
+  /** Live root-only actions; a cold Continue never carries this port. */
+  readonly author?: FlightRegionalAuthor;
+  /** @param eye - Logical eye. @returns An exact coarse coordinate key independent of residency. */
+  positionKey?(eye: Vec3): string | undefined;
   /** @param eye - One signed logical camera sample.
    * @param signal - Cancel this attempt or its owning flight session.
    * @returns Only a bounded text result; nothing is written. */

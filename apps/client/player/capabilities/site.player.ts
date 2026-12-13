@@ -1,5 +1,6 @@
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { publishFlightRegionControl } from "../flight-region-control";
+import type { FlightRegionalAuthor } from "../../composition/site/flight-region-author";
 import {
   bundledSite,
   densePageAuthorSite,
@@ -644,25 +645,93 @@ const sitePresentation: {
         !opticalOnly,
       );
       if (kit.metadata.lock === regionalContinuationCatalog && !opticalOnly) {
+        const [{ centeredSiteClaimChart }, { regionAtSiteCamera }] = await Promise.all([
+          import("@scenurgy/settlement-pack/frontier"),
+          import("@scenurgy/settlement-pack/specialists"),
+        ]);
+        const chart = centeredSiteClaimChart(plan);
+        const allowAuthor = ownsWriter && !journal.head().parent && !!chart;
+        let author: FlightRegionalAuthor | undefined;
+        const withdrawn = { kind: "Unresolved", reason: "Stale" } as const;
+        const advertise = (revision: number, description: string) => {
+          if (controls.signal.aborted) return;
+          status.dataset.worldRevision = String(revision);
+          status.textContent = description;
+        };
+        const actions: FlightRegionalAuthor = {
+          current: (receipt, eye) => author?.current(receipt, eye) ?? false,
+          async reserve(receipt, eye, attempt) {
+            const accepted = await author?.reserve(
+              receipt,
+              eye,
+              AbortSignal.any([attempt, controls.signal]),
+            );
+            if (accepted?.kind === "Held")
+              advertise(
+                accepted.revision,
+                "Regional land reserved. No new assets have been placed.",
+              );
+            if (accepted?.kind === "Recorded")
+              advertise(
+                accepted.revision,
+                "Regional command recorded, but its result could not be reopened in this view.",
+              );
+            return accepted ?? withdrawn;
+          },
+          async renew(receipt, eye, attempt) {
+            return (
+              (await author?.renew(receipt, eye, AbortSignal.any([attempt, controls.signal]))) ??
+              withdrawn
+            );
+          },
+          async build(receipt, eye, attempt) {
+            const accepted = await author?.build(
+              receipt,
+              eye,
+              AbortSignal.any([attempt, controls.signal]),
+            );
+            if (accepted?.kind === "Built")
+              advertise(
+                accepted.revision,
+                "Regional road and building recorded. This view shows the earlier survey; save a checkpoint to keep the new revision.",
+              );
+            if (accepted?.kind === "Recorded")
+              advertise(
+                accepted.revision,
+                "Regional command recorded, but its result could not be reopened in this view.",
+              );
+            return accepted ?? withdrawn;
+          },
+        };
         releaseReview = publishFlightRegionControl(display.flight, {
+          ...(chart && { positionKey: (eye) => regionAtSiteCamera(chart, eye)?.join(":") }),
+          ...(allowAuthor && { author: actions }),
           async review(eye, attempt) {
             const { reviewSavedFlightRegion } = await import(
               "../../composition/site/flight-region-review"
             );
             const lifetime = AbortSignal.any([attempt, controls.signal]);
             const review = telemetry.start("player.site.review-region", {}, parent);
+            const services = (trace: TraceCarrier) => ({
+              pool: { prepareAfterAdmission: activeCompute() },
+              telemetry,
+              trace,
+            });
             try {
               const result = await reviewSavedFlightRegion(
                 journal,
                 kit,
                 eye,
-                () => ({
-                  pool: { prepareAfterAdmission: activeCompute() },
-                  telemetry,
-                  trace: telemetry.inject(review),
-                }),
+                () => services(telemetry.inject(review)),
                 lifetime,
               );
+              if (result.kind === "Qualified" && allowAuthor && !author && !lifetime.aborted) {
+                const { createFlightRegionalAuthor } = await import(
+                  "../../composition/site/flight-region-author"
+                );
+                lifetime.throwIfAborted();
+                author = createFlightRegionalAuthor(journal, kit, () => services(trace));
+              }
               review.setAttribute("scenurgy.site.region_review", result.kind);
               telemetry.finish(review, "ok");
               return result;
@@ -1237,7 +1306,7 @@ export const registration = {
           ...site,
           ...siteAuthoring(() => siteForLock(regionalContinuationCatalog)),
           requirementsHint:
-            "Save an explicit regional continuation rule in Director JSON. In free flight, Review next region checks one approved area; it never builds automatically.",
+            "Save an explicit continuation rule in Director JSON, then review one region in free flight. An eligible raised result can be reserved and built with separate approvals.",
           promptHint:
             "Use continuation:region with a centered metric volume covering whole 16×16-station regions, abstract frontage type, plot and floor ranges, and pavement width in mm. Optional continuation:retaining supplies road and lot exposure/burial mm and walking grade in per mille. Leave plots and roads to the engine.",
         },

@@ -196,11 +196,13 @@ native test the same declared role and verified dwelling are observed after
 reopen. The browser test checks cancellation and out-of-scope review without
 a World write. Old worlds without that declaration gain no authority.
 
-The remaining flight slice is to offer the already verified prior-hold and
-joint-publication decisions in the UI, then reopen the authored revision at
-that window without duplicate owners or a scan from the start. Cancelled or
-missing intent, camera motion, and read-only Continue must not publish. See
-the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
+An eligible live root can now separately approve the hold and apply the
+pair through those flight controls. Cancelling during verification or leaving
+the reviewed region creates neither body; an already approved hold remains
+until the ordinary reservation lifecycle changes it. Read-only Continue
+cannot submit either action. The next slice is to stage the verified authored
+region for ordinary presentation: the original viewport must not claim to
+show the new owners. See the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
 
 ## Mixed-scale checkpoint
 

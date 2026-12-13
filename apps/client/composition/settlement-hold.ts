@@ -512,15 +512,20 @@ export async function reviewRegionalClaimMaterial(
 
 /** Submit the original reviewed command through the existing Site coordinator
  * and its independent prep/CAS. Copied text (or a copied review object) alone
- * cannot mint a new reservation. No road or building creation is requested. */
+ * cannot mint a new reservation. No road or building creation is requested.
+ * @param journal - Originally reviewed writer. @param review - Branded hold request.
+ * @param signal - Active command lifetime.
+ * @param permitted - Optional host-only effect-time condition, such as a still-open
+ * viewport over the exact reviewed region. It may only narrow this approval. */
 export async function reserveReviewedSettlement(
   journal: WorldJournal,
   review: SettlementHoldReview,
   signal: AbortSignal,
+  permitted: () => boolean = () => true,
 ) {
   signal.throwIfAborted();
   const proof = reviews.get(review);
-  if (proof?.journal !== journal) return stale;
+  if (proof?.journal !== journal || !permitted()) return stale;
   const { kit, reviewed, check } = proof;
   if (journal.head().catalog !== kit.metadata.lock) return stale;
   const coordinator = await siteGeneration(journal, undefined, {
@@ -528,14 +533,23 @@ export async function reserveReviewedSettlement(
     // An exact one-shot refusal must not leave an unresolved command claim
     // blocking saves. Cancellation records only the command outcome.
     finalizeUnpublishedReview: (ticket) => ticket.intent.hash === review.hash,
-    compose: (base) => withMeasuredRegionalClaim(base, reviewed, review.hash, check),
+    compose: (base) =>
+      withMeasuredRegionalClaim(
+        base,
+        reviewed,
+        review.hash,
+        async (snapshot, lifetime) =>
+          permitted() && (await check(snapshot, lifetime)) && permitted(),
+      ),
   });
   try {
+    if (!permitted()) return stale;
     return await coordinator.handle(review.command, signal, {
       ...reviewed.expected,
       hash: review.hash,
     });
   } catch (error) {
+    if (!permitted()) return stale;
     if (
       error instanceof WorldFault &&
       (error.code === "StaleRevision" || error.code === "StaleObservation")

@@ -1,32 +1,59 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FlightSession } from "@scenurgy/player-sdk";
-import type { FlightRegionReview } from "../composition/site/flight-region-review";
+import type {
+  FlightRegionReview,
+  QualifiedFlightRegion,
+} from "../composition/site/flight-region-review";
+import type {
+  FlightRegionalHold,
+  RegionalBuildResult,
+  RegionalHoldResult,
+} from "../composition/site/flight-region-author";
 import type { FlightRegionControl } from "./flight-region-control";
 
 const refusals: Readonly<Record<string, string>> = {
   Scope: "This position and its neighboring region are outside the saved continuation scope.",
-  Stale: "The World changed. Review the region again.",
+  Stale: "The World or camera region changed. Review the region again.",
   UnsupportedRole: "No compatible installed provider could serve the saved requirement.",
   NeedsEarthworks: "The saved construction limits cannot support this terrain.",
   BudgetExceeded: "The regional search reached its work or memory limit.",
 };
 
-/** @param result - Checked summary, never a writer receipt.
- * @returns Plain-language status for visual and screen-reader users. */
-function describe(result: FlightRegionReview) {
+type Receipt = QualifiedFlightRegion | FlightRegionalHold;
+type Reply = FlightRegionReview | RegionalHoldResult | RegionalBuildResult;
+type Action = "review" | "reserve" | "build" | "renew";
+type Attempt = {
+  readonly what: Action;
+  readonly lifetime: AbortController;
+  readonly region: string | undefined;
+};
+
+/** @param result - Verified summary or the exact terminal state.
+ * @param previous - Prior approval, if a confirmed reservation must remain disclosed.
+ * @returns Truthful status for visible text and screen readers, never an implied render. */
+function describe(result: Reply, previous?: Receipt) {
   if (result.kind === "NeedsInput")
     return "No saved regional continuation rule. Nothing was built.";
-  if (result.kind === "Refused")
+  if (result.kind === "Held")
+    return `Land reserved at revision ${String(result.revision)}. Nothing was built. Building the measured road and premises requires separate approval.`;
+  if (result.kind === "Built")
+    return `Road and building recorded at revision ${String(result.revision)}. This flight shows the earlier survey. Save a checkpoint to keep the new revision.`;
+  if (result.kind === "Recorded")
+    return `Regional command recorded at revision ${String(result.revision)}, but its result could not be reopened in this view. Do not repeat it blindly.`;
+  if (result.kind === "Refused" || result.kind === "Unresolved")
     return (
       (refusals[result.reason] ?? "No complete compatible plan was verified here.") +
-      " Nothing was built."
+      (previous?.kind === "Held"
+        ? " Your reservation remains; no assets were added."
+        : " Nothing was built.")
     );
   const { measured, planned, region, type, provider } = result;
   return `Region ${region.join(", ")} · ${type}: ${String(planned)} planned, ${String(measured)} measured with ${provider}. Nothing was built.`;
 }
 
-/** @param props - An active flight session separately bound to an authored reader.
- * @returns One explicit region review button and status; no keyboard shortcuts or passive jobs. */
+/** @param props - Active flight over the same World. The author port exists
+ * only on a live root and remains unable to widen the selected scope.
+ * @returns Explicit review, optional reserve/build controls and truthful status. */
 export function FlightRegionReviewControl({
   control,
   session,
@@ -34,53 +61,177 @@ export function FlightRegionReviewControl({
   readonly control: FlightRegionControl;
   readonly session: FlightSession;
 }) {
-  const active = useRef<AbortController | undefined>(undefined);
+  const active = useRef<Attempt | undefined>(undefined);
   const [text, announce] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Action>();
+  const [receipt, store] = useState<Receipt>();
+  const [recorded, remember] = useState<FlightRegionalHold>();
+  const author = control.author;
+  const camera = () => session.position();
   useLayoutEffect(() => {
-    setBusy(false);
+    setBusy(undefined);
+    store(undefined);
+    remember(undefined);
     announce("");
     return () => {
       const prior = active.current;
       active.current = undefined;
-      prior?.abort();
+      prior?.lifetime.abort();
     };
   }, [control, session]);
+  useLayoutEffect(() => {
+    if (!control.positionKey || (!busy && !receipt)) return;
+    let frame = 0;
+    const poll = () => {
+      const point = session.position();
+      const job = active.current;
+      if (job && job.region !== control.positionKey?.(point)) {
+        // Record a sticky retirement at the first observed changed frame.
+        // The F11 host also checks the actual live position before publish.
+        job.lifetime.abort();
+        if (job.what === "review") {
+          active.current = undefined;
+          setBusy(undefined);
+          store(undefined);
+          announce("The camera region changed. Review it again. Nothing was built.");
+        }
+      }
+      if (!active.current && receipt && author && !author.current(receipt, point)) {
+        store(undefined);
+        announce(
+          receipt.kind === "Held"
+            ? "Building approval cleared. Your recorded reservation remains."
+            : "The World or camera region changed. Review it again. Nothing was built.",
+        );
+      }
+      frame = requestAnimationFrame(poll);
+    };
+    frame = requestAnimationFrame(poll);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [author, busy, control, receipt, session]);
 
-  function activate() {
-    if (active.current) {
-      const prior = active.current;
+  function stop() {
+    const prior = active.current;
+    if (!prior) return;
+    prior.lifetime.abort();
+    if (prior.what === "review") {
       active.current = undefined;
-      prior.abort();
-      setBusy(false);
+      setBusy(undefined);
       announce("Regional review cancelled. Nothing was built.");
-      return;
+    } else {
+      // A synchronous World commit may already be recorded. Wait for its
+      // terminal response instead of promising a rollback of real facts.
+      announce("Cancelling and checking what was recorded…");
     }
-    const attempt = new AbortController();
+  }
+
+  /** @param what - One deliberate user action. @param run - Its exact authorized recipient.
+   * Snapshot the original camera before delivering any asynchronous source work. */
+  function start(what: Action, run: (signal: AbortSignal) => Promise<Reply>) {
+    if (active.current) return;
+    const attempt = {
+      what,
+      lifetime: new AbortController(),
+      region: control.positionKey?.(camera()),
+    };
     active.current = attempt;
-    setBusy(true);
-    announce("Checking the saved requirements against this region…");
-    void control
-      .review(session.position(), attempt.signal)
+    setBusy(what);
+    announce(
+      what === "review"
+        ? "Checking the saved requirements against this region…"
+        : what === "reserve"
+          ? "Checking and recording the exclusive land reservation…"
+          : what === "renew"
+            ? "Reopening the already recorded reservation…"
+            : "Rechecking the reserved road, foundation and entrance…",
+    );
+    void run(attempt.lifetime.signal)
       .then((result) => {
-        if (active.current === attempt) announce(describe(result));
+        if (active.current !== attempt) return;
+        if (result.kind === "Held") remember(result);
+        if (result.kind === "Built") remember(undefined);
+        if (result.kind === "Qualified" || result.kind === "Held")
+          store(author?.current(result, camera()) ? result : undefined);
+        else if (
+          result.kind === "Built" ||
+          result.kind === "Recorded" ||
+          (receipt && !author?.current(receipt, camera()))
+        )
+          store(undefined);
+        announce(describe(result, receipt ?? recorded));
       })
       .catch(() => {
-        if (active.current === attempt)
-          announce("The regional review did not finish. Nothing was built.");
+        if (active.current !== attempt) return;
+        const cancelled = attempt.lifetime.signal.aborted;
+        announce(
+          (cancelled ? "Regional action cancelled." : "The regional action did not finish.") +
+            (receipt?.kind === "Held" || recorded
+              ? " Your recorded reservation remains."
+              : " No assets were added."),
+        );
       })
       .finally(() => {
         if (active.current !== attempt) return;
         active.current = undefined;
-        setBusy(false);
+        setBusy(undefined);
       });
   }
 
   return (
     <div className="flight-region-review">
-      <button type="button" onClick={activate}>
-        {busy ? "Cancel regional review" : "Review next region"}
+      <button
+        type="button"
+        onClick={() => {
+          if (busy) {
+            stop();
+            return;
+          }
+          store(undefined);
+          const eye = camera();
+          start("review", (signal) => control.review(eye, signal));
+        }}
+      >
+        {busy === "review"
+          ? "Cancel regional review"
+          : busy
+            ? "Cancel regional action"
+            : "Review next region"}
       </button>
+      {author && receipt?.kind === "Qualified" && (
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => {
+            start("reserve", (signal) => author.reserve(receipt, camera, signal));
+          }}
+        >
+          Reserve this land
+        </button>
+      )}
+      {author && receipt?.kind === "Held" && (
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => {
+            start("build", (signal) => author.build(receipt, camera, signal));
+          }}
+        >
+          Build verified road and building
+        </button>
+      )}
+      {author && recorded && !receipt && (
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => {
+            start("renew", (signal) => author.renew(recorded, camera, signal));
+          }}
+        >
+          Review recorded reservation
+        </button>
+      )}
       <p role="status" aria-label="Regional review" hidden={!text}>
         {text}
       </p>

@@ -1,4 +1,4 @@
-import type { Vec3 } from "@scenurgy/contracts";
+import { freezeData, type Vec3 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
 import { centeredSiteClaimChart } from "@scenurgy/settlement-pack/frontier";
 import {
@@ -13,9 +13,14 @@ import {
   supportsRegionalContinuation,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
+import type { GenerationSnapshot } from "@scenurgy/generation";
 import type { WorldJournal } from "@scenurgy/world";
 import { reopenCompanionRoot } from "./companion-read";
-import { selectRegionalSettlement, type RegionalSelectionServices } from "./regional-selection";
+import {
+  selectRegionalSettlement,
+  type QualifiedRegionalSettlement,
+  type RegionalSelectionServices,
+} from "./regional-selection";
 
 /** Nothing in the flight result carries a reservation or writer receipt. */
 export type FlightRegionReview =
@@ -31,6 +36,37 @@ export type FlightRegionReview =
       readonly measured: number;
     };
 
+/** Exact ordinary review shape; only the original object can index private evidence. */
+export type QualifiedFlightRegion = Extract<FlightRegionReview, { readonly kind: "Qualified" }>;
+
+interface FlightChoice {
+  readonly allowed: GenerationSnapshot;
+  readonly selected: QualifiedRegionalSettlement;
+  /** Placement chart and cell are captured before the caller regains control. */
+  readonly at: (position: Vec3) => boolean;
+}
+const choices = new WeakMap<
+  QualifiedFlightRegion,
+  FlightChoice & { readonly journal: WorldJournal; readonly kit: SiteInstallation }
+>();
+
+/** @param journal - Original live root. @param kit - Exact installed edition.
+ * @param reviewed - The original blinded result; copying it cannot produce authority.
+ * @returns A measured choice only for a retaining-enabled, unmodified live root. */
+export function readFlightRegionalChoice(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  reviewed: QualifiedFlightRegion,
+): FlightChoice | undefined {
+  const choice = choices.get(reviewed);
+  return choice?.journal === journal &&
+    choice.kit === kit &&
+    journal.head() === choice.allowed.head &&
+    journal.read() === choice.allowed.view
+    ? choice
+    : undefined;
+}
+
 /** @param journal - Exact current root, never a view-owned mutable copy.
  * @param kit - Independently installed edition. @param eye - One logical camera sample.
  * @param services - Lazy observer borrow from the same bounded normal Site pool.
@@ -44,7 +80,8 @@ export async function reviewSavedFlightRegion(
   services: () => RegionalSelectionServices,
   signal: AbortSignal,
 ): Promise<FlightRegionReview> {
-  const { head, view } = journal.snapshot();
+  const allowed = journal.snapshot();
+  const { head, view } = allowed;
   const frozenEye: Vec3 = [eye[0], eye[1], eye[2]];
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
   signal.throwIfAborted();
@@ -73,7 +110,7 @@ export async function reviewSavedFlightRegion(
   if (!continuation) return { kind: "NeedsInput" };
   const chart = centeredSiteClaimChart(source.plan);
   const address = chart && regionAtSiteCamera(chart, frozenEye);
-  if (!address || !includesDiscoveryCell(continuation.regions, address))
+  if (!chart || !address || !includesDiscoveryCell(continuation.regions, address))
     return { kind: "Refused", reason: "Scope", ...(address && { region: address }) };
   const { demand, retaining, pavementWidthMm } = continuation;
   const pending = await selectRegionalSettlement(
@@ -108,12 +145,26 @@ export async function reviewSavedFlightRegion(
   if (!current()) return { kind: "Refused", reason: "Stale" };
   if (pending.kind !== "Qualified")
     return { kind: "Refused", reason: pending.reason, region: address };
-  return {
+  const reviewed: QualifiedFlightRegion = freezeData({
     kind: "Qualified",
     region: address,
     type: demand.type,
     provider: pending.venue.provider,
     planned: pending.plannedPlots,
     measured: pending.measuredVenues,
-  };
+  });
+  // A historical fork can get the same public evidence, but its temporary
+  // reconstructed parent reader is never kept by a writer-side receipt.
+  if (reader === journal && !head.parent && pending.retaining)
+    choices.set(reviewed, {
+      journal,
+      kit,
+      allowed,
+      selected: pending,
+      at(position) {
+        const here = regionAtSiteCamera(chart, position);
+        return here?.[0] === address[0] && here[1] === address[1];
+      },
+    });
+  return reviewed;
 }

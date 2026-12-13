@@ -135,23 +135,41 @@ pair inside the original verified scope. It uses the existing shared Site
 Worker with at most 1,024 station reads, four distinct candidate pages
 and 3 MiB of combined allowance per request. **Cancel regional review**, exiting flight, or replacing the view
 retires the attempt. **G / Extend terrain** remains presentation-only.
-The result distinguishes the number of provisionally planned plots from
-the one physical provider measurement. It does not reserve land, create
-a building, or turn the camera into Director authority. An old finite
-population or frontage does not become a repeatable rule; unmarked
-surveys return **No saved regional continuation rule** without starting
-Workers. Standard worlds do not gain the new control.
+The result distinguishes provisionally planned plots from the one physically
+measured provider. A review does not reserve land or create a building. An
+old finite population or frontage is not a repeatable rule, and **Standard**
+worlds do not gain a continuation control.
 
-The [flight review regression](../../../tests/integration/settlement/site-flight-region.test.ts)
-reopens the original scope with the normal bounded cold Continue prefix
-(up to 16 retained batches and terminal receipts) and checks the same
-native result and unchanged archive. The [browser smoke](../../../tests/browser/site-flight-region.spec.ts)
-submits the real Director JSON, cancels explicitly, checks the
-out-of-scope status, and leaves the ordinary G action and revision intact. The current reader requires a complete bounded original interior-free
-terrain carrier; a world with other established regional constructions
-is not assumed vacant. This is not a writer UI. Later owner materialization needs the ordinary separately authorized
-scope/hold and existing exact F11 checks, and this review cannot promise
-arbitrary terrain/slope support.
+A successful raised-profile review in the original **live** World offers
+two deliberately separate actions. **Reserve this land** records only the
+checked footprint. **Build verified road and building** then independently
+rechecks the same ground, retained hold, port and both native constructions
+and records their two owners in one ordinary F11 commit, or neither. The
+planned remainder is not built. A level-only review and a read-only
+**Continue** never offer these actions. Moving to another coarse region,
+closing flight, changing the World or cancelling retires the current
+approval. A previously confirmed reservation remains. **Review recorded
+reservation** can reopen that exact visible-session hold at the same
+domain revision and epoch; it performs no writes and a later Build click
+is still required. It cannot resume a closed or forked World.
+
+The open flight scene does not load the newly recorded owners. The status
+shows the authored revision separately from the earlier displayed survey.
+**Save a checkpoint** retains the logical road and building; a verified
+native reader can reopen both without re-running placement. Do not expect
+the ordinary Continue viewport to render the new pair yet. The current
+reader also requires a complete bounded original terrain carrier and does
+not assume an occupied world is vacant.
+
+The [flight integration](../../../tests/integration/settlement/site-flight-region.test.ts)
+uses a real scoped Director charter at over 7,700 km from the original
+survey, checks read-only cold Continue, reserves independently, publishes
+both verified residents and reopens the native threshold. It also cancels
+and crosses a viewport region during real Worker readback without partial
+construction. Cold preview is limited to 16 retained batches and terminal
+receipts; it never resurrects write permission. The [browser smoke](../../../tests/browser/site-flight-region.spec.ts)
+submits real Director JSON and checks cancellation, out-of-scope status and
+unchanged G controls at the actual camera, not positive far publication.
 
 ## Preview a regional crossing without saving it
 

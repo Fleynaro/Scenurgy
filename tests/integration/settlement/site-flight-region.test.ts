@@ -25,6 +25,8 @@ import {
   regionalContinuationCatalog,
 } from "../../../apps/client/composition/site/regional-continuation.edition";
 import { reviewSavedFlightRegion } from "../../../apps/client/composition/site/flight-region-review";
+import { createFlightRegionalAuthor } from "../../../apps/client/composition/site/flight-region-author";
+import { restoreRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
 import { routeConnect } from "../../../apps/client/composition/transport/native-connect-contract";
 import { transport } from "../assets/site-transport";
 
@@ -257,3 +259,224 @@ it("does not fabricate a draft on old or unmarked surveys and rejects an inadmis
     expect(world.read()).toBe(before.view);
   }
 }, 30_000);
+
+it("authorizes one exact retained hold and separately publishes both verified owners from flight", async () => {
+  const kit = await loadRegionalContinuationSite();
+  const { root, draft } = request(kit, "warm", true);
+  const journal = new WorldJournal(root);
+  const entry = await siteGeneration(journal, undefined, { installation: kit });
+  const opened = await entry.handle(draft, signal);
+  assert(opened.kind === "Committed", JSON.stringify(opened));
+  const rootSave = journal.captureRootCheckpoint();
+  const telemetry = new Telemetry("test.player-flight-author", false);
+  const span = telemetry.start("exact.two.stage.application");
+  const lane = transport(telemetry, kit);
+  const services = () => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  const point = () => camera(box.min);
+  const author = createFlightRegionalAuthor(journal, kit, services);
+  assert(author);
+  try {
+    const choice = await reviewSavedFlightRegion(journal, kit, point(), services, signal);
+    assert(choice.kind === "Qualified", JSON.stringify(choice));
+    expect(journal.captureRootCheckpoint()).toEqual(rootSave);
+    expect(author.current(choice, point())).toBe(true);
+    await expect(author.reserve({ ...choice }, point, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    const fork = WorldJournal.recover(root, structuredClone(rootSave)).fork(id("no-fork-writer"));
+    expect(createFlightRegionalAuthor(fork, kit, services)).toBeUndefined();
+
+    const held = await author.reserve(choice, point, signal);
+    assert(held.kind === "Held", JSON.stringify(held));
+    expect(held.revision).toBe(2);
+    const preserved = journal.read().reservation(held.reservation);
+    assert(preserved);
+    const afterHold = journal.captureRootCheckpoint();
+    const reserveEvents = afterHold.batches[1]?.events;
+    assert(reserveEvents && reserveEvents.length > 1);
+    expect(reserveEvents[0]?.kind).toBe("Constraint.Append");
+    expect(reserveEvents.slice(1).every(({ kind }) => kind === "Reservation.Claim")).toBe(true);
+    expect(journal.read().occupancy(siteAuthority(root, kit).scope.frame, 10).assets).toHaveLength(
+      1,
+    );
+    await expect(author.build({ ...held }, point, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    await expect(author.reserve(choice, point, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    expect(journal.captureRootCheckpoint()).toEqual(afterHold);
+
+    const published = await author.build(held, point, signal);
+    assert(published.kind === "Built", JSON.stringify(published));
+    expect(published.revision).toBe(3);
+    expect(published.road).not.toBe(published.dwelling);
+    expect(journal.read().reservation(held.reservation)).toBe(preserved);
+    const complete = journal.captureRootCheckpoint();
+    expect(complete.batches[2]?.events.map(({ kind }) => kind)).toEqual([
+      "Reservation.Use",
+      "Reservation.Use",
+      "Entity.Genesis",
+      "Entity.Genesis",
+      "Asset.Bind",
+      "Asset.Bind",
+      "Constraint.Append",
+    ]);
+    const cold = WorldJournal.recover(root, structuredClone(complete));
+    const restored = await restoreRegionalRaisedPair(cold, kit, published.road, services(), signal);
+    assert(restored);
+    expect(restored.asset).toEqual(journal.read().asset(published.road));
+    expect(restored.dwelling.asset).toEqual(journal.read().asset(published.dwelling));
+    expect(restored.native.near.target[1] - restored.native.from[1]).toBe(0.125);
+    expect(restored.native.from[2] - restored.native.near.target[2]).toBe(1);
+    expect(restored.native.near.contact.indices.length).toBeGreaterThan(100);
+    expect(cold.captureRootCheckpoint()).toEqual(complete);
+    await expect(author.build(held, point, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    expect(journal.captureRootCheckpoint()).toEqual(complete);
+  } finally {
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);
+
+it.each(["cancel", "move"] as const)(
+  "refuses an explicit flight build after %s during independent F11 Worker verification",
+  async (mode) => {
+    const kit = await loadRegionalContinuationSite();
+    const { root, draft } = request(kit, mode === "cancel" ? "warm" : "retire-move", true);
+    const telemetry = new Telemetry("test.retired-flight-author", false);
+    const span = telemetry.start("retire.measured.pair");
+    let watch = false,
+      enteredF11 = false,
+      interrupted = false;
+    const journal = new WorldJournal(root, {
+      instrumentation: {
+        start(phase) {
+          // The pre-review builds both bodies without touching World. Only
+          // the independently staged F11 candidate checks Asset.Bind here.
+          if (watch && phase === "world.asset.check") enteredF11 = true;
+          return telemetry.observe(phase);
+        },
+      },
+    });
+    const entry = await siteGeneration(journal, undefined, { installation: kit });
+    assert((await entry.handle(draft, signal)).kind === "Committed");
+    const action = new AbortController();
+    const origin = camera(box.min);
+    let eye = origin;
+    const lane = transport(telemetry, kit, (reply) => {
+      if (
+        !watch ||
+        !enteredF11 ||
+        interrupted ||
+        typeof reply !== "object" ||
+        reply === null ||
+        !("value" in reply)
+      )
+        return;
+      const value = reply.value as { readonly geometry?: unknown } | undefined;
+      if (!value?.geometry) return;
+      interrupted = true;
+      if (mode === "cancel") action.abort();
+      // The adjacent signed region is inside the same charter but not the
+      // exact region the user reviewed. It still must retire this approval.
+      else eye = camera([box.min[0], box.min[1] + 1]);
+    });
+    const services = () => ({
+      pool: { prepareAfterAdmission: lane.pool },
+      telemetry,
+      trace: telemetry.inject(span),
+    });
+    const author = createFlightRegionalAuthor(journal, kit, services);
+    assert(author);
+    try {
+      const quiet = journal.captureRootCheckpoint();
+      const selected = await reviewSavedFlightRegion(journal, kit, origin, services, signal);
+      assert(selected.kind === "Qualified", JSON.stringify(selected));
+      const outside = () => camera(box.end);
+      await expect(author.reserve(selected, outside, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      await expect(author.reserve(selected, () => origin, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      expect(journal.captureRootCheckpoint()).toEqual(quiet);
+      const refreshed = await reviewSavedFlightRegion(journal, kit, origin, services, signal);
+      assert(refreshed.kind === "Qualified", JSON.stringify(refreshed));
+      const hold = await author.reserve(refreshed, () => origin, signal);
+      assert(hold.kind === "Held", JSON.stringify(hold));
+      const before = journal.captureRootCheckpoint();
+      const reservation = journal.read().reservation(hold.reservation);
+      assert(reservation);
+      watch = true;
+      const build = author.build(hold, () => eye, action.signal);
+      if (mode === "cancel") await expect(build).rejects.toMatchObject({ name: "AbortError" });
+      else await expect(build).resolves.toEqual({ kind: "Unresolved", reason: "Stale" });
+      expect({ enteredF11, interrupted }).toEqual({ enteredF11: true, interrupted: true });
+      expect(journal.read().reservation(hold.reservation)).toBe(reservation);
+      expect(journal.captureRootCheckpoint().batches).toEqual(before.batches);
+      eye = origin;
+      await expect(author.build(hold, () => eye, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      expect(
+        journal.read().occupancy(siteAuthority(root, kit).scope.frame, 10).assets,
+      ).toHaveLength(1);
+      const prior = journal.captureRootCheckpoint();
+      await expect(author.renew({ ...hold }, () => origin, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      await expect(author.renew(hold, outside, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      const renewed = await author.renew(hold, () => origin, signal);
+      assert(renewed.kind === "Held", JSON.stringify(renewed));
+      expect(renewed).not.toBe(hold);
+      expect(renewed.reservation).toBe(hold.reservation);
+      expect(journal.captureRootCheckpoint()).toEqual(prior);
+      await expect(author.renew(hold, () => origin, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      if (mode === "move") {
+        watch = false;
+        const appliedAgain = await author.build(renewed, () => origin, signal);
+        assert(appliedAgain.kind === "Built", JSON.stringify(appliedAgain));
+        expect(journal.read().reservation(hold.reservation)).toBe(reservation);
+      } else {
+        // Writer replacement alone, without any domain edit, invalidates
+        // both a new Build and a renewal of this old live view's approval.
+        journal.acquireWriter();
+        await expect(author.build(renewed, () => origin, signal)).resolves.toEqual({
+          kind: "Unresolved",
+          reason: "Stale",
+        });
+        await expect(author.renew(renewed, () => origin, signal)).resolves.toEqual({
+          kind: "Unresolved",
+          reason: "Stale",
+        });
+        expect(journal.captureRootCheckpoint().batches).toEqual(before.batches);
+        expect(journal.read().reservation(hold.reservation)).toBe(reservation);
+      }
+    } finally {
+      lane.pool.dispose();
+      telemetry.finish(span, "ok");
+    }
+  },
+  30_000,
+);

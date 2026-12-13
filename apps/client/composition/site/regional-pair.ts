@@ -57,6 +57,7 @@ interface BornPair {
  * @param services - Existing bounded Worker services for signed terrain reads.
  * @param signal - Common cancellation lifetime for all source/SDK checks.
  * @param born - Optional authenticated co-birth, present only during replay.
+ * @param permitted - Additional effect-time fence that can only narrow live approval.
  * @returns Native two-provider binder/draft or an unsupported/incomplete read. */
 async function preparePair(
   world: WorldJournal,
@@ -67,9 +68,11 @@ async function preparePair(
   services: RegionalBearingServices,
   signal: AbortSignal,
   born?: BornPair,
+  permitted: () => boolean = () => true,
 ) {
   const { head, view } = before;
-  const current = () => !signal.aborted && world.head() === head && world.read() === view;
+  const current = () =>
+    !signal.aborted && world.head() === head && world.read() === view && permitted();
   signal.throwIfAborted();
   if (!hasEmbeddedBearing(kit) || !current() || head.parent || !digest.test(qualification)) return;
   const saved = await readRegionalReservation(world, hold, kit.metadata);
@@ -259,6 +262,7 @@ async function preparePair(
  * @param commandId - Caller-chosen durable explicit command identity.
  * @param services - Existing bounded signed-source Worker and trace context.
  * @param signal - Review lifetime, including independent physical preparation.
+ * @param permitted - Host-only effect-time fence; initial and independent F11 preparation both check it.
  * @returns Original branded World review or a classified refusal. */
 export function reviewRegionalRaisedPair(
   world: WorldJournal,
@@ -268,13 +272,25 @@ export function reviewRegionalRaisedPair(
   commandId: DurableId,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  permitted?: () => boolean,
 ) {
   return reviewVerifiedRegionalRoad(
     world,
     kit,
     hold,
     commandId,
-    (before, lifetime) => preparePair(world, kit, before, hold, qualification, services, lifetime),
+    (before, lifetime) =>
+      preparePair(
+        world,
+        kit,
+        before,
+        hold,
+        qualification,
+        services,
+        lifetime,
+        undefined,
+        permitted,
+      ),
     signal,
   );
 }
