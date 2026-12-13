@@ -15,6 +15,32 @@ export async function loadScopedContinuationSite() {
   return installPinnedSiteProviders(nativeStandardPins, [scopedRegionalContinuationSitePack]);
 }
 
+/** An opt-in native preview reader. The base v2 lock remains source-only. */
+export const scopedContinuationPreviewCatalog =
+  "7495a6c9b34794f7db5c4bb10603461f145566acecc420fe51d59d1612adda86";
+
+/** @returns Verified signed road and bearing readers; no regional hold,
+ * lot publication or measured-choice writer is linked in this edition. */
+export async function loadScopedContinuationPreviewSite() {
+  const [
+    { installPinnedSiteProviders },
+    { scopedRegionalContinuationSitePack },
+    { nativeConnectSitePack },
+    { regionalEmbeddedBearingSitePack },
+  ] = await Promise.all([
+    import("../site-installation"),
+    import("@scenurgy/settlement-pack/specialists"),
+    import("../transport/native-connect-contract"),
+    import("./regional-grade"),
+  ]);
+  return installPinnedSiteProviders(nativeStandardPins, [
+    scopedRegionalContinuationSitePack,
+    nativeConnectSitePack,
+    regionalEmbeddedBearingSitePack,
+  ]);
+}
+
 export default [
   { catalog: scopedContinuationCatalog, load: loadScopedContinuationSite },
+  { catalog: scopedContinuationPreviewCatalog, load: loadScopedContinuationPreviewSite },
 ] satisfies readonly SiteEditionLink[];

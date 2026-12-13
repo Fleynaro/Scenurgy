@@ -5,10 +5,12 @@ import {
   includesDiscoveryCell,
   regionalSettlementCapability,
   siteDiscoveryPartition,
+  type DiscoveryEdgeInput,
 } from "@scenurgy/settlement-pack/regional-discovery";
 import {
   regionAtSiteCamera,
   restoreSite,
+  selectSiteRegionalContinuation,
   siteFrame,
   supportsRegionalContinuation,
   type SiteInstallation,
@@ -16,16 +18,29 @@ import {
 import type { GenerationSnapshot } from "@scenurgy/generation";
 import type { WorldJournal } from "@scenurgy/world";
 import { reopenCompanionRoot } from "./companion-read";
+import { routeConnect } from "../transport/native-connect-contract";
 import {
+  pairedRegionalScope,
   selectRegionalSettlement,
   type QualifiedRegionalSettlement,
   type RegionalSelectionServices,
 } from "./regional-selection";
 
+/** Identity of the original charter and canonical pair, never a grant. */
+interface FlightReviewedScope {
+  readonly clause: string;
+  readonly edge: DiscoveryEdgeInput;
+}
+
 /** Nothing in the flight result carries a reservation or writer receipt. */
 export type FlightRegionReview =
   | { readonly kind: "NeedsInput" }
-  | { readonly kind: "Refused"; readonly reason: string; readonly region?: Cell }
+  | {
+      readonly kind: "Refused";
+      readonly reason: string;
+      readonly region?: Cell;
+      readonly scope?: FlightReviewedScope;
+    }
   | {
       readonly kind: "Qualified";
       readonly region: Cell;
@@ -34,10 +49,14 @@ export type FlightRegionReview =
       readonly provider: string;
       readonly planned: number;
       readonly measured: number;
+      /** Scoped editions can name the exact charter and adjacent read; neither is a grant. */
+      readonly scope?: FlightReviewedScope;
     };
 
 /** Exact ordinary review shape; only the original object can index private evidence. */
 export type QualifiedFlightRegion = Extract<FlightRegionReview, { readonly kind: "Qualified" }>;
+
+const sameCell = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
 interface FlightChoice {
   readonly allowed: GenerationSnapshot;
@@ -65,6 +84,14 @@ export function readFlightRegionalChoice(
     journal.read() === choice.allowed.view
     ? choice
     : undefined;
+}
+
+/** @param kit - Exact installed edition. @returns Whether this recipient has
+ * both retained Director policies and the existing native preview reader. */
+export function supportsSavedFlightRegionReview(kit: SiteInstallation) {
+  return (
+    supportsRegionalContinuation(kit.metadata) && !!kit.metadata.packPin(routeConnect.namespace)
+  );
 }
 
 /** @param journal - Exact current root, never a view-owned mutable copy.
@@ -106,13 +133,59 @@ export async function reviewSavedFlightRegion(
   }
   signal.throwIfAborted();
   if (!current()) return { kind: "Refused", reason: "Stale" };
-  const { continuation } = source;
-  if (!continuation) return { kind: "NeedsInput" };
+  const { continuation, continuationPolicies } = source;
+  if (!continuation && !continuationPolicies) return { kind: "NeedsInput" };
   const chart = centeredSiteClaimChart(source.plan);
   const address = chart && regionAtSiteCamera(chart, frozenEye);
-  if (!chart || !address || !includesDiscoveryCell(continuation.regions, address))
-    return { kind: "Refused", reason: "Scope", ...(address && { region: address }) };
-  const { demand, retaining, pavementWidthMm } = continuation;
+  if (!chart || !address) return { kind: "Refused", reason: "Scope" };
+  const anchor = { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed };
+  const discovery = {
+    ...anchor,
+    partition: siteDiscoveryPartition,
+    capability: regionalSettlementCapability,
+    mode: "discover",
+    // Original closed fields and reservations come from the retained source.
+    blocked: [],
+    maxSamples: 1024,
+    maxPages: 4,
+    maxBytes: 3 * 1024 * 1024,
+  } as const;
+
+  let policy = continuation;
+  let inspected: QualifiedFlightRegion["scope"];
+  if (continuationPolicies) {
+    if (continuation) return { kind: "Refused", reason: "InvalidSource", region: address };
+    const { origin } = continuationPolicies;
+    if (
+      origin.world !== anchor.world ||
+      origin.frame !== anchor.frame ||
+      origin.catalog !== anchor.catalog ||
+      origin.seed !== anchor.seed
+    )
+      return { kind: "Refused", reason: "InvalidSource", region: address };
+    // Pair by the original seed before specializing the scope. If a neighbor
+    // lies under a different clause there is no authorized alternate mate.
+    const pair = await pairedRegionalScope(
+      { ...discovery, regions: continuationPolicies.base.policy.regions },
+      anchor,
+      address,
+      signal,
+    );
+    if (!current()) return { kind: "Refused", reason: "Stale" };
+    if (pair.kind !== "Scoped") return { ...pair, region: address };
+    const selected = selectSiteRegionalContinuation(continuationPolicies, [
+      pair.edge.lower,
+      pair.edge.upper,
+    ]);
+    if (selected.kind !== "Selected") return { ...selected, region: address };
+    policy = selected.policy;
+    inspected = { clause: selected.id, edge: selected.edge };
+  }
+  if (!policy || !includesDiscoveryCell(policy.regions, address))
+    return { kind: "Refused", reason: "Scope", region: address };
+  if (!supportsSavedFlightRegionReview(kit))
+    return { kind: "Refused", reason: "Unsupported", region: address };
+  const { demand, retaining, pavementWidthMm } = policy;
   const pending = await selectRegionalSettlement(
     reader,
     kit,
@@ -120,22 +193,7 @@ export async function reviewSavedFlightRegion(
       demand: { ...demand, style: source.request.style },
       pavementWidthMm,
       ...(retaining && { retaining }),
-      discovery: {
-        world: head.world,
-        frame: siteFrame,
-        catalog: head.catalog,
-        seed: head.seed,
-        partition: siteDiscoveryPartition,
-        capability: regionalSettlementCapability,
-        mode: "discover",
-        regions: continuation.regions,
-        // Existing closed terrain fields and reservations stay in the authenticated
-        // source; the flight cannot insert another synthetic vacancy mask.
-        blocked: [],
-        maxSamples: 1024,
-        maxPages: 4,
-        maxBytes: 3 * 1024 * 1024,
-      },
+      discovery: { ...discovery, regions: policy.regions },
     },
     address,
     services(),
@@ -144,7 +202,20 @@ export async function reviewSavedFlightRegion(
   signal.throwIfAborted();
   if (!current()) return { kind: "Refused", reason: "Stale" };
   if (pending.kind !== "Qualified")
-    return { kind: "Refused", reason: pending.reason, region: address };
+    return {
+      kind: "Refused",
+      reason: pending.reason,
+      region: address,
+      ...(inspected && { scope: inspected }),
+    };
+  // The native qualifier must return the exact edge checked by the policy
+  // resolver. Never relabel a proof obtained from another neighboring pair.
+  if (
+    inspected &&
+    (!sameCell(pending.edge.lower, inspected.edge[0]) ||
+      !sameCell(pending.edge.upper, inspected.edge[1]))
+  )
+    return { kind: "Refused", reason: "InvalidSource", region: address };
   const reviewed: QualifiedFlightRegion = freezeData({
     kind: "Qualified",
     region: address,
@@ -152,10 +223,17 @@ export async function reviewSavedFlightRegion(
     provider: pending.venue.provider,
     planned: pending.plannedPlots,
     measured: pending.measuredVenues,
+    ...(inspected && { scope: inspected }),
   });
-  // A historical fork can get the same public evidence, but its temporary
-  // reconstructed parent reader is never kept by a writer-side receipt.
-  if (reader === journal && !head.parent && pending.retaining)
+  // Only the legacy singleton can enter the original live author flow.
+  // Neither a scoped review nor a recovered fork may acquire a writer receipt.
+  if (
+    continuation &&
+    !continuationPolicies &&
+    reader === journal &&
+    !head.parent &&
+    pending.retaining
+  )
     choices.set(reviewed, {
       journal,
       kit,
@@ -163,7 +241,7 @@ export async function reviewSavedFlightRegion(
       selected: pending,
       at(position) {
         const here = regionAtSiteCamera(chart, position);
-        return here?.[0] === address[0] && here[1] === address[1];
+        return here !== undefined && sameCell(here, address);
       },
     });
   return reviewed;
