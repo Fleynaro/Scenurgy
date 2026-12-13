@@ -163,7 +163,10 @@ test("an omitted arm blocks both districts; a corrected World admits only the re
   await flight(page);
   await expect(status).toHaveAttribute("data-frontier-residents", "2");
   await expect(status).toHaveAttribute("data-frontier-districts", "[]");
+  await expect(status).toHaveAttribute("data-frontier-peak-running", "3");
+  expect(page.workers()).toHaveLength(1);
   const first = await status.evaluate((e) => Object.fromEntries(Object.entries(e.dataset)));
+  expect(Number(first.frontierTrips)).toBeLessThan(Number(first.frontierLoads));
   const observation = await status.evaluateHandle((e) => {
     const history: Record<string, string | undefined>[] = [];
     const observer = new MutationObserver(() =>

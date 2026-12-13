@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { siteFrontierVersion } from "@scenurgy/settlement-pack/frontier";
-import { walkingDelivery } from "../../apps/client/compute/site/frontier-delivery";
+import { deliverSignedPages } from "../../apps/client/compute/site/frontier-delivery";
 import { payload } from "../../apps/client/compute/site/packet";
 
 const cells = [
@@ -41,7 +41,7 @@ it("admits only compact distinct signed addresses with no replacement authority"
 });
 it("does not silently retry a malformed group or expose its apparently valid first page", async () => {
   let singles = 0;
-  const read = walkingDelivery(
+  const read = deliverSignedPages(
     (cell) => {
       singles++;
       return Promise.resolve({ cell });
@@ -61,7 +61,7 @@ it("does not reopen a cancelled sibling after a split or send cancelled queued a
     singles = 0;
   const pending = new AbortController(),
     discard = new AbortController();
-  const read = walkingDelivery(
+  const read = deliverSignedPages(
     (cell) => {
       singles++;
       return Promise.resolve({ cell });

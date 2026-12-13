@@ -3,6 +3,7 @@ import type { FrontierBlock } from "@scenurgy/settlement-pack/frontier";
 import { frontierPacketBytes } from "./packet";
 
 type Read = (cell: Cell, signal: AbortSignal) => Promise<FrontierBlock>;
+type DemandFence = () => boolean;
 interface Order {
   readonly address: Cell;
   readonly signal: AbortSignal;
@@ -11,26 +12,35 @@ interface Order {
 }
 
 /**
- * Keep the previously measured three producer slots and one shared worker credit.
+ * Keep bounded producer slots and one worker credit for a realm-local source.
  * Only dispatch siblings that are already due. Do not wait for the next animation
  * frame or manufacture speculative demand to fill a batch. All members remain
  * charged until receipt; a cancelled group cannot release the transport early.
- * @param read - Verified individual source/open operation.
+ * @param read - Verified individual source/open operation. Check the third
+ * argument before chaining a compact miss into a new full bind.
  * @param warm - True only after the complete generation request was accepted.
  * @param group - Verified collective receipt, or a typed request to use individuals.
+ * Its fence requires at least one of the original addresses to remain demanded.
  * @param maxBytes - Each consumer's own input ceiling, independent of the shared cap.
+ * @param slots - Exact maximum of simultaneous producer requests for this view.
+ * @param width - Maximum addresses in one packet; richer pages can reserve
+ * more bytes each without stalling a third preparing page.
  * @returns Per-cell promises. Neither grouping nor fallback changes the cell digest.
  */
-export function walkingDelivery(
-  read: Read,
+export function deliverSignedPages(
+  read: (cell: Cell, signal: AbortSignal, demand: DemandFence) => Promise<FrontierBlock>,
   warm: () => boolean,
   group: (
     cells: readonly Cell[],
     signal: AbortSignal,
+    demand: DemandFence,
   ) => Promise<readonly FrontierBlock[] | "source-missing" | "split">,
   maxBytes: number,
+  slots: 2 | 3 = 3,
+  width: 2 | 3 = slots,
 ): Read {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw RangeError("Invalid walk allowance");
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || width > slots)
+    throw RangeError("Invalid signed delivery allowance");
   const channel = new AbortController().signal;
   const pending: Order[] = [];
   let running = false,
@@ -46,14 +56,19 @@ export function walkingDelivery(
   }
   async function individual(job: Order) {
     if (!live(job)) return;
-    const result = await read(job.address, channel);
-    validate(result);
-    if (live(job)) job.resolve(result);
+    // Do not abort the shared carrier in the instant a producer retires:
+    // its slot is still charged until the transfer actually settles. The
+    // demand fence prevents paying again for a now-unneeded source rebind.
+    const result = await read(job.address, channel, () => !job.signal.aborted);
+    if (live(job)) {
+      validate(result);
+      job.resolve(result);
+    }
   }
   async function pump() {
     while (pending.length) {
       // Cold, replaced or evicted sources first require one full admission.
-      const jobs = pending.splice(0, warm() ? 3 : 1).filter(live);
+      const jobs = pending.splice(0, warm() ? width : 1).filter(live);
       const first = jobs[0];
       if (!first) continue;
       try {
@@ -64,6 +79,7 @@ export function walkingDelivery(
         const result = await group(
           jobs.map((job) => job.address),
           channel,
+          () => jobs.some((job) => !job.signal.aborted),
         );
         if (result === "source-missing" || result === "split") {
           // A miss has cleared the warm flag. Never retry a malformed group
@@ -80,13 +96,13 @@ export function walkingDelivery(
           if (live(job)) job.resolve(block);
         }
       } catch (error) {
-        for (const job of jobs) job.reject(error);
+        for (const job of jobs) if (live(job)) job.reject(error);
       }
     }
     running = false;
   }
   return (cell, signal) => {
-    if (charged >= 3) return Promise.reject(Error("Too many pending signed pages"));
+    if (charged >= slots) return Promise.reject(Error("Too many pending signed pages"));
     ++charged;
     return new Promise<FrontierBlock>((resolve, reject) => {
       pending.push({ address: [cell[0], cell[1]], signal, resolve, reject });

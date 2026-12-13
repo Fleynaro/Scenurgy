@@ -119,22 +119,32 @@ populate or consume that slot.
 ## Standard spectator continuation
 
 **G** on the active bundled Standard takes a short-lived shared compute loan
-for that spectator activation. The unchanged native residency admits exactly
-one outstanding producer and verifies actual geometry at each handoff. A
+for that spectator activation. Simple sites and springs keep one producer;
+surveys with several signed district premises can prepare up to three resident
+pages but carry at most two already requested demands per packet. This overlaps the
+primary Worker building the next pages with independent native/visual
+preparation of the previous pages. Babylon uploads and authority stay on the
+owning scene. The renderer verifies the complete window at every handoff. A
 full bind claims up to the existing 8 MiB before calculating the signed
 source address and packet digest; an individual compact read encodes at most
 1 KiB and charges the existing 6 MiB source/result envelope plus 2 KiB. No
-packet version, cell lease, or total byte limit changes. These are bounds on
+packet version, per-cell charge, or total byte limit changes. These are bounds on
 encoded work, not measurements of JavaScript, GPU or mobile memory.
 
 A different reader may replace the worker's single memo, but not any World
 or already displayed page. A current compact miss triggers exactly one full
-check of the same installed source. A retired miss cannot rebind the memo.
+check of the same installed source. A retired individual or group cannot
+start that next bind even when the original transfer still owns its credit.
 Leaving flight or failing verification ends only that loan. Walking borrows the
 same bounded transport but still opens an independently verified native source
 and groups only already demanded cells. The [native mixed regression](../../../../tests/integration/assets/site-frontier-compute.test.ts)
 measures a held terrain survey, 25 accepted blocks, a distinct signed source,
 a late reversal, and exact original geometry returned without new work.
+The [dense exterior fixture](../../../../tests/integration/settlement/site-dense-page-owners.test.ts)
+measures actual distinct dwelling roof contacts and optical ownership,
+checks the retained-road seam, then evicts and re-creates the exact same
+district. It reverses a delayed window demand and rejects corruption in
+one grouped sibling without changing the active window.
 
 The 8 MiB envelope reserves 1 MiB (one maximum source packet) alongside the current
 operation's packet, decoding allowance and result. This bounds encoded payload, not a
@@ -143,11 +153,14 @@ compares detached buffers before and after eviction and cancellation. The
 [hostile transport tests](../../../../tests/integration/assets/site-worker.test.ts)
 exercise failed admission, identity, region changes and mutable installation isolation.
 
-## Grouped walking transport
+<a id="grouped-walking-transport"></a>
 
-[Walking delivery](frontier-delivery.ts) can combine **already requested**
+## Grouped signed page transport
+
+[Signed delivery](frontier-delivery.ts) can combine **already requested**
 neighbouring reads. It does not predict cells, wait a frame to fill a group,
-or use a second worker. A cold source first passes individual admission.
+or install a second copy of the signed source. Every signed bind, compact read
+and group stays on the primary realm. A cold source first passes individual admission.
 A compact `frontier.group` then contains the lock, source and two or three
 distinct signed addresses in order. On shared admission both compact operations
 have a 1 KiB input limit and the same 6 MiB source/result charge plus 2 KiB of
@@ -163,9 +176,10 @@ source first. An invalid result is an error, not permission to retry.
 and byte charge before handing a complete set back. Siblings cannot share
 backing arrays. Every page still undergoes separate solid, owner, signature
 and native activation checks. Each of the three producer slots stays charged
-through the transfer, even if all orders are cancelled. Spectator delivery is
-unchanged. See [adversarial envelopes](../../../../tests/unit/frontier-delivery.test.ts)
-and [real transfers](../../../../tests/integration/assets/site-group.test.ts).
+through the transfer, even if all orders are cancelled. See
+[adversarial envelopes](../../../../tests/unit/frontier-delivery.test.ts) and
+[real transfers](../../../../tests/integration/assets/site-group.test.ts),
+including a cancelled individual miss delivering after source eviction.
 
 Each signed page also reserves a fixed 4 KiB of that same allowance for
 its source, address, coverage, up to ten draw headers and bounds of zero

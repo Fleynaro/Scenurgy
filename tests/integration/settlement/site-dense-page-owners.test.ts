@@ -660,17 +660,22 @@ it("publishes both unpinned homes through the normal actor and keeps them ground
   let damage = false,
     struck = 0;
   const stream = transport(telemetry, undefined, (received) => {
-    if (!damage || !record(received) || !record(received.value)) return;
-    if (!record(received.value.geometry) || canonicalJson(received.value.cell) !== "[3,1]") return;
-    const geometry = received.value.geometry as unknown as SiteGeometry;
-    const own = expected[1];
-    for (const b of geometry.batches) {
-      const part = b.parts.find((p) => p.owner === own);
-      if (!part) continue;
-      const v = 3 * Number(b.indices[part.firstFace * 3]);
-      b.positions[v] = Number(b.positions[v]) + 0.003;
-      struck++;
-      return;
+    if (!damage || !record(received)) return;
+    const pages: readonly unknown[] = Array.isArray(received.value)
+      ? received.value
+      : [received.value];
+    for (const page of pages) {
+      if (!record(page) || !record(page.geometry) || canonicalJson(page.cell) !== "[3,1]") continue;
+      const geometry = page.geometry as unknown as SiteGeometry;
+      const own = expected[1];
+      for (const b of geometry.batches) {
+        const part = b.parts.find((p) => p.owner === own);
+        if (!part) continue;
+        const v = 3 * Number(b.indices[part.firstFace * 3]);
+        b.positions[v] = Number(b.positions[v]) + 0.003;
+        struck++;
+        return;
+      }
     }
   });
   const engine = new NullEngine(),
@@ -779,7 +784,10 @@ it("publishes both unpinned homes through the normal actor and keeps them ground
         .toEqual([String(x), String(z)]);
       expect(status.dataset.collisionReady).toBe("true");
       expect(status.dataset.frontierBlocks).toBe("25");
-      expect(Number(status.dataset.frontierPeakRunning)).toBe(1);
+      expect(Number(status.dataset.frontierPeakRunning)).toBe(3);
+      expect(Number(status.dataset.frontierTrips)).toBeLessThan(
+        Number(status.dataset.frontierLoads),
+      );
       expect(Number(status.dataset.frontierBytes)).toBeLessThanOrEqual(25 * densePageBytes);
     };
     const activeNative = () => {
@@ -931,6 +939,21 @@ it("publishes both unpinned homes through the normal actor and keeps them ground
     flight = display.expand({ position: eye([2, 1], 1), yaw: Math.PI / 2, pitch: 0 });
     await ready([2, 1]);
     const before = await measure(true);
+    const stable = status.dataset.frontierSignature;
+    // Hold a real disjoint window's carrier receipt, then return to the
+    // displayed district before it settles. Its roof shapes and original
+    // road bearing must stay present instead of the late sibling winning.
+    const delayed = stream.holdNext();
+    flight.project(eye([8, 1], 1), [1, 0]);
+    const deliver = await delayed;
+    try {
+      flight.project(eye([2, 1], -1), [-1, 0]);
+      expect(flight.status()).toBe("streaming");
+      expect(status.dataset.frontierSignature).toBe(stable);
+    } finally {
+      deliver();
+    }
+    expect(activeNative().getBodies()).toEqual(expect.arrayContaining(before.roofs));
     flight.project(eye([8, 1], 1), [1, 0]);
     await ready([8, 1]);
     expect(status.dataset.frontierDistricts).toBe("[]");

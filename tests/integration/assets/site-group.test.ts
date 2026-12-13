@@ -17,7 +17,7 @@ import {
   frontierSource,
   siteOutputBytes,
 } from "../../../apps/client/compute/site/packet";
-import { walkingDelivery } from "../../../apps/client/compute/site/frontier-delivery";
+import { deliverSignedPages } from "../../../apps/client/compute/site/frontier-delivery";
 import { roadSurvey } from "./site-road";
 import { transport } from "./site-transport";
 
@@ -147,6 +147,21 @@ it("holds all three credits through a delayed transfer and re-admits a cold grou
     }
     expect((await settled).map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"]);
     await other([1, 2], live);
+    // An old single compact miss must not chain into a new full source bind
+    // after its demand retires. Its carrier still owns the original credit
+    // through the genuine delayed terminal transfer.
+    const dead = new AbortController();
+    const holdMiss = stream.holdNext();
+    const retired = read(cells[0] ?? [-1, 0], dead.signal);
+    const rejected = expect(retired).rejects.toMatchObject({ name: "AbortError" });
+    const replyMiss = await holdMiss;
+    const sentBefore = stream.sent.length;
+    dead.abort();
+    replyMiss();
+    await rejected;
+    expect(stream.sent).toHaveLength(sentBefore);
+    expect(stream.packets[sentBefore - 1]).toBe(0);
+
     const mark = stream.sent.length;
     const again = await Promise.all(cells.map((cell) => read(cell, live)));
     // A compact miss, one complete admission, two ordinary compact reads.
@@ -200,7 +215,7 @@ it("declines an exhausted late page and falls back to original full cells withou
   expect(fitFrontierBlocks(field, [first, last], 8192, live)).toBeUndefined();
   const calls: Cell[] = [];
   let attempts = 0;
-  const read = walkingDelivery(
+  const read = deliverSignedPages(
     (cell, signal) => {
       calls.push(cell);
       const block = fitFrontierBlocks(field, [cell], siteOutputBytes, signal)?.[0];

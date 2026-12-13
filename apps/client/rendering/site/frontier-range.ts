@@ -119,6 +119,7 @@ interface Block {
  * @param field - Host-verified continuation. @param native - Private Havok scene.
  * @param read - Worker channel bound to this exact source.
  * @param cell - One signed block in the original survey pitch. @param signal - Lease fence.
+ * @param cooperate - Yield between heavy indexed urban contact batches before native cooking.
  * @returns A disabled visual lease with independently prepared contact geometry. */
 async function prepare(
   host: DisplayHost,
@@ -127,6 +128,7 @@ async function prepare(
   read: ReadBlock,
   cell: Cell,
   signal: AbortSignal,
+  cooperate: boolean,
 ) {
   const { geometry } = await read(cell, signal);
   signal.throwIfAborted();
@@ -138,7 +140,7 @@ async function prepare(
     geometry,
     signal,
     cell,
-    undefined,
+    cooperate ? pause : undefined,
     remaining,
   );
   const meshes = new Map<Mesh, SiteBatch>();
@@ -343,6 +345,7 @@ export async function openFrontier(host: DisplayHost) {
     let retained: FrontierSolids | undefined;
     let borrowed: ReturnType<NonNullable<SiteFrontierHost["borrowFrontier"]>> | undefined;
     let transportLimit = 0;
+    let concurrency: 1 | 3 = 1;
     /** Retire only this scene's transport. Active terrain or another valid
      * reader may still own the realm and its one exact source memo. */
     const releaseLoan = () => {
@@ -363,8 +366,8 @@ export async function openFrontier(host: DisplayHost) {
       const stats = stream.stats();
       Object.assign(status.dataset, {
         frontierLoads: String(stats.providerCalls),
+        ...(concurrency > 1 && { frontierTrips: String(trips) }),
         ...(local && {
-          frontierTrips: String(trips),
           frontierForecasts: String(stats.forecasts),
           frontierForecastHits: String(stats.forecastHits),
         }),
@@ -458,6 +461,16 @@ export async function openFrontier(host: DisplayHost) {
           report("NoRoad", "No verified dry road leaves this survey.");
           return;
         }
+        // A signed district can have independently realized neighbouring
+        // stock pages. Overlap renderer preparations while retaining the
+        // single authenticated packet carrier. A pair leaves more of the
+        // packet envelope for each dense page; the third producer can
+        // prepare the previous receipt while the pair is being built.
+        // Empty landscape and
+        // private spring spectators preserve their inexpensive serial path.
+        const urban =
+          !spring && field.growth !== undefined && (field.plan.districts?.length ?? 0) > 1;
+        concurrency = local || urban ? 3 : 1;
         status.dataset.frontierStage = "physics";
         if (!(await enableNativePhysics(native, current))) {
           if (current())
@@ -496,9 +509,11 @@ export async function openFrontier(host: DisplayHost) {
             host.telemetry,
             host.trace,
             host.catalog,
-            local
+            concurrency !== 1
               ? {
                   maxPageBytes: blockBytes,
+                  slots: concurrency,
+                  ...(urban && !local && { width: 2 as const }),
                   onDispatch: () => {
                     ++trips;
                   },
@@ -521,11 +536,11 @@ export async function openFrontier(host: DisplayHost) {
           // Includes charged native input and the dense broadleaf near tier. Both
           // active and incoming windows remain bounded independently of distance.
           cellBytes: blockBytes,
-          maxInFlight: local ? 3 : 1,
+          maxInFlight: concurrency,
           observe: (name) => telemetry.observe(name, parent),
           async load(cell, signal) {
             charges();
-            const result = await prepare(host, field, native, read, pair(cell), signal);
+            const result = await prepare(host, field, native, read, pair(cell), signal, urban);
             if (current()) status.dataset.frontierPrepared = String(++complete);
             return result;
           },

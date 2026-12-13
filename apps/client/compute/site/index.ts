@@ -7,7 +7,7 @@ import {
   type SiteFrontier,
 } from "@scenurgy/settlement-pack/frontier";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
-import { walkingDelivery } from "./frontier-delivery";
+import { deliverSignedPages } from "./frontier-delivery";
 import { issuedSpringField } from "./spring-source";
 import { bundledSite } from "../../composition/site-installation";
 import { record, type SiteJob } from "./wire";
@@ -45,6 +45,13 @@ export { siteOutputBytes };
 export type SiteCompute =
   | Pick<ComputePool, "submit">
   | { readonly prepareAfterAdmission: Pick<ComputePool, "submitDeferred"> };
+
+interface SignedDelivery {
+  readonly maxPageBytes: number;
+  readonly onDispatch: () => void;
+  readonly slots?: 2 | 3;
+  readonly width?: 2 | 3;
+}
 
 /** @param pool - Persistent client compute budget. @param input - Complete operation identity.
  * @param telemetry - Host telemetry. @param trace - Explicit generation parent. @param signal - Attempt.
@@ -135,6 +142,7 @@ async function dispatch<T>(
           return telemetry.observe("compute.dispatch", telemetry.extract(child));
         },
         decode: (v: unknown) => {
+          check?.();
           if (
             !record(v) ||
             v.kind !== "site.result" ||
@@ -327,7 +335,7 @@ export async function materializeSite(
  * @param pool - Existing World worker. @param request - Admitted survey inputs.
  * @param frontier - Host-verified field, including the full retained plan.
  * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
- * @param walking - The caller has exactly three independently charged page slots and one carrier.
+ * @param delivery - Optional two or three independently charged slots and one stateful carrier.
  * @param connector - Optional realm-local installation; every full bind needs the same authority.
  * @param current - Additional live lease fence supplied by the borrowing display.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
@@ -338,7 +346,7 @@ export function openFrontierReader(
   telemetry: Telemetry,
   trace: TraceCarrier,
   catalog: string,
-  walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
+  delivery?: SignedDelivery,
   connector?: SiteInstallation,
   current?: () => boolean,
 ) {
@@ -347,7 +355,7 @@ export function openFrontierReader(
     (() => {
       if (!current()) throw Error("Retired signed flight read");
     });
-  return readPages(pool, request, frontier, telemetry, trace, catalog, walking, connector, check);
+  return readPages(pool, request, frontier, telemetry, trace, catalog, delivery, connector, check);
 }
 
 /** @param current - Additional lease and World liveness, never an issuer.
@@ -356,13 +364,13 @@ export function openFrontierReader(
  * decoded page. Independent read-only pack clients retain their ordinary
  * API without acquiring the viewport's native handoff authority. */
 export function springPageReader(current: () => boolean): typeof openFrontierReader {
-  return (pool, request, field, telemetry, trace, catalog, walking, kit) => {
+  return (pool, request, field, telemetry, trace, catalog, delivery, kit) => {
     const check = () => {
       if (!current() || !kit || issuedSpringField(kit, catalog, request, field.plan) !== field)
         throw Error("Retired or unissued spring reader");
     };
     check();
-    return readPages(pool, request, field, telemetry, trace, catalog, walking, kit, check);
+    return readPages(pool, request, field, telemetry, trace, catalog, delivery, kit, check);
   };
 }
 
@@ -373,28 +381,39 @@ async function readPages(
   telemetry: Telemetry,
   trace: TraceCarrier,
   catalog: string,
-  walking?: { readonly maxPageBytes: number; readonly onDispatch: () => void },
+  delivery?: SignedDelivery,
   connector?: SiteInstallation,
   check?: () => void,
 ) {
   const shared = "prepareAfterAdmission" in pool;
+  /** Applying a per-demand check never cancels the other group members' transport.
+   * It prevents a retired compact receipt from re-admitting or decoding a source
+   * after the current view no longer needs any part of that receipt. */
+  const fence = (demand?: () => boolean) =>
+    demand
+      ? () => {
+          check?.();
+          if (!demand()) throw new DOMException("Retired signed page demand", "AbortError");
+        }
+      : check;
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
   const identify = () => frontierSource(catalog, snapshot.request, snapshot.plan);
   // The privately linked channel retains its original eager identity. A shared
   // forward read waits before serializing the cold source as well as its packet.
   let source = shared ? undefined : await identify();
-  /** @param lifetime - Exact charged cold binding. An abandoned attempt cannot
-   * install a host source pin or enable a compact request. */
-  const prepareSource = async (lifetime: AbortSignal) => {
-    if (source !== undefined) return;
-    const identity = await identify();
-    lifetime.throwIfAborted();
-    check?.();
-    source = identity;
-  };
   let warm = false;
-  const individual = async (cell: Cell, signal: AbortSignal) => {
+  const individual = async (cell: Cell, signal: AbortSignal, demand?: () => boolean) => {
     const address: Cell = [cell[0], cell[1]];
+    const current = fence(demand);
+    /** @param lifetime - Exact charged cold binding. An abandoned demand cannot
+     * install a host source pin or enable a compact request. */
+    const prepareSource = async (lifetime: AbortSignal) => {
+      if (source !== undefined) return;
+      const identity = await identify();
+      lifetime.throwIfAborted();
+      current?.();
+      source = identity;
+    };
     const decode = (raw: unknown) => {
       if (!record(raw) || raw.source !== source) throw Error("Foreign continuation source");
       return frontierReply(raw, frontier, address);
@@ -408,9 +427,9 @@ async function readPages(
         signal,
         (raw) => (raw === "source-missing" ? undefined : decode(raw)),
         catalog,
-        walking?.onDispatch,
+        delivery?.onDispatch,
         connector,
-        check,
+        current,
       );
       if (block) return block;
       warm = false;
@@ -423,19 +442,19 @@ async function readPages(
       signal,
       decode,
       catalog,
-      walking?.onDispatch,
+      delivery?.onDispatch,
       connector,
-      check,
+      current,
       source === undefined ? prepareSource : undefined,
     );
     warm = true;
     return block;
   };
-  if (!walking) return individual;
-  return walkingDelivery(
+  if (!delivery) return individual;
+  return deliverSignedPages(
     individual,
     () => warm,
-    async (cells, signal) => {
+    async (cells, signal, demand) => {
       // The first individual handoff, not opening this reader, paid for and
       // authenticated the exact signed source. Group work still uses the same
       // primary realm; portable cell lanes may not consume its memo.
@@ -449,14 +468,16 @@ async function readPages(
         signal,
         (raw) => frontierGroupReply(raw, walkSource, frontier, cells),
         catalog,
-        walking.onDispatch,
+        delivery.onDispatch,
         connector,
-        check,
+        fence(demand),
       );
       if (result === "source-missing") warm = false;
       return result;
     },
-    walking.maxPageBytes,
+    delivery.maxPageBytes,
+    delivery.slots,
+    delivery.width,
   );
 }
 
