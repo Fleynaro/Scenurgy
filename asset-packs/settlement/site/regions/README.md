@@ -2183,11 +2183,13 @@ before F11, and cold recovery binds both to the authenticated direct genesis
 request. No extra owner, seam, surface mutation or retained amendment follows
 from a dimension requirement.
 
-The ordinary [portable-input test](../../../../tests/integration/player/urban-footprint.test.ts)
-uses the existing generation recipient through a separate trusted host link.
-This is not a Standard/private preset migration or a menu registration. It
-controls the selection of existing native designs, not arbitrary resizing of
-stock or an unrestricted downtown layout.
+Import [Sized frontage](../../../../apps/client/player/examples/README.md#import-a-street-with-two-building-widths)
+through the existing editable Player preset file path. The
+[portable-input test](../../../../tests/integration/player/urban-footprint.test.ts)
+checks structured edits, the linked sketch, normal generation and cold
+Continue. This does not migrate Standard or add a menu tool. It controls
+selection of existing native designs, not arbitrary resizing of stock or
+unrestricted downtown layout.
 
 At seed 486201 both two-storey housing groups choose detached stock when the
 width and depth are omitted. The two bands instead select two 10.17–10.50 m

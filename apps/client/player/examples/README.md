@@ -274,6 +274,28 @@ side and gaps no longer than 55 m along the two oblique tangents. It is
 not a claim of uninterrupted frontage. See the [measured gaps and walk](../../../../asset-packs/settlement/site/regions/README.md#more-requested-addresses-unchanged-station-clearance-112-only)
 and the [Player round-trip test](../../../../tests/integration/player/linked-cores.test.ts).
 
+## Import a street with two building widths
+
+Download [Sized frontage](native-footprints.json). On `/world.html` choose
+**Custom presets → Open preset file**, review the draft, then choose
+**Generate from JSON**. Follow the public road north from the local survey
+to a slanted walking street. Its six premises include two detached homes,
+two wider apartment buildings and two shops.
+
+In **Edit structured requirements**, select `court-footprint`,
+`terrace-footprint` or `trade-footprint`. Each `urbanrims:footprint` row
+accepts a group key, minimum and maximum façade width, then minimum and
+maximum depth, in integer millimetres. For example, try tightening
+`terrace-footprint` from **22,700** to **22,150** maximum width. These limits
+select existing native shapes, not a different parcel size or a rescale.
+**Edit spatial sketch** preserves these linked requirements. Keep their
+group keys aligned with the named frontage groups.
+
+Choose **Save checkpoint**, then **Continue** from the home screen. The
+[exact import](../../composition/site/urban-footprint.edition.ts) creates a
+fresh World only. It does not change Standard, Turned district, or the menu.
+An impossible native footprint cannot be substituted to make a draft pass.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

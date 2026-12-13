@@ -1,8 +1,8 @@
 import { assert, expect, it } from "vitest";
-import { canonicalHash, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { compactCommercialSiteBuildings } from "@scenurgy/buildings-pack/site";
+import { canonicalHash, canonicalJson, parseWorldSeed } from "@scenurgy/contracts";
+import type { ReviewedPlayerRequest } from "@scenurgy/player-sdk";
 import { allocatePlayerDraft } from "@scenurgy/player-sdk";
-import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
+import type { Cell, SiteGeometry, SiteRequest, SiteSketch } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
   checkDistricts,
@@ -12,27 +12,24 @@ import {
   type SiteFrontier,
   type StreetPlot,
 } from "@scenurgy/settlement-pack/frontier";
-import {
-  restoreSite,
-  siteDraft,
-  siteLayoutCapability,
-  urbanFootprintSitePack,
-  urbanLateralSitePack,
-} from "@scenurgy/settlement-pack/specialists";
+import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
+import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
-import {
-  exportGenerationPreset,
-  readGenerationPreset,
-} from "@scenurgy/world-host/generation-presets";
+import { exportGenerationPreset } from "@scenurgy/world-host/generation-presets";
+import { openRequirementEditor } from "@scenurgy/world-host/requirement-editor";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import { urbanFootprintCatalog } from "../../../apps/client/composition/site/urban-footprint.edition";
+import { openFrontierReader } from "../../../apps/client/compute/site";
 import {
-  bundledSite,
-  installPinnedSiteProviders,
-  siteForLock,
-} from "../../../apps/client/composition/site-installation";
-import { siteAuthoring } from "../../../apps/client/player/capabilities/site.player";
+  authoringTools,
+  playerCapabilities,
+  resolvePlayerCatalog,
+} from "../../../apps/client/player/capabilities/registry";
+import editable from "../../../apps/client/player/examples/native-footprints.json?raw";
 import previous from "../../../apps/client/player/examples/linked-turned.json?raw";
 import { rebindPlayerPreset } from "../../../apps/client/player/preset-files";
+import { transport } from "../assets/site-transport";
 import { occupiedPages } from "../settlement/street-seams";
 import { continueSaved } from "../spatial/signed-companion-continue";
 
@@ -42,27 +39,9 @@ type Group = NonNullable<SiteSketch["frontages"]>[number];
 const slender: NonNullable<Group["footprint"]> = [9000, 11800, 9250, 11700];
 const broad: NonNullable<Group["footprint"]> = [18000, 22700, 14000, 17100];
 const publicHall: NonNullable<Group["footprint"]> = [21000, 25800, 19300, 22100];
-const optIn = () =>
-  installPinnedSiteProviders(
-    [
-      ["regional", "1.0.0"],
-      ["feeder", "1.0.0"],
-      ["feederbranches", "1.0.0"],
-      ["blockstreet", "1.0.0"],
-      ["urbanblocks", "1.0.0"],
-      ["parcelinfill", "1.0.0"],
-      ["streetsections", "1.0.0"],
-      ["streetribbons", "1.0.0"],
-      ["streetfronts", "1.0.0"],
-      ["streetlanes", "1.0.0"],
-      ["streetjunctions", "1.0.0"],
-    ],
-    [urbanLateralSitePack, urbanFootprintSitePack, compactCommercialSiteBuildings],
-  );
-
 /** New authored slopes, counts and finish. Both housing roles overlap in
  * storeys and share one public road, so neither type nor angle assigns size. */
-function survey(swapped: boolean, contradiction = false, unrestricted = false): SiteSketch {
+function survey(swapped: boolean, unrestricted = false): SiteSketch {
   const uv = ([a, b]: Cell): Cell => (swapped ? [b, a] : [a, b]);
   const region = {
     min: uv([5, -61]),
@@ -91,12 +70,10 @@ function survey(swapped: boolean, contradiction = false, unrestricted = false): 
       {
         ...region,
         id: petite,
-        type: contradiction ? "built:Dwelling" : "built:Housing",
+        type: "built:Housing",
         count,
         floors: [2, 2],
-        ...(unrestricted
-          ? {}
-          : { footprint: contradiction ? [slender[0], slender[1], broad[2], broad[3]] : slender }),
+        ...(unrestricted ? {} : { footprint: slender }),
         promenade: [uv([35, -55]), uv(swapped ? [28, -15] : [28, -14])],
         continuity: true,
       },
@@ -124,35 +101,74 @@ function survey(swapped: boolean, contradiction = false, unrestricted = false): 
 }
 
 async function publish(seed: number, sketch: SiteSketch) {
-  const kit = await optIn();
-  const author = siteAuthoring(() => Promise.resolve(kit), 0);
   const context = allocatePlayerDraft(parseWorldSeed(seed), "324aca97-8262-4298-a1de-be2f468d1076");
-  const root = await author.genesis(context);
-  const { metadata, authority } = await author.admission(context);
-  const command = canonicalJson({ ...siteDraft(root, sketch), expectedRevision: 0 });
-  const portable = await exportGenerationPreset(command, metadata, authority);
-  const reader = readGenerationPreset(portable);
-  const { command: rebound, hash } = await reader.rebind(
-    metadata,
-    authority,
-    parseDurableId("proof:native-footprint", ""),
-  );
-  expect(JSON.parse(await exportGenerationPreset(rebound, metadata, authority))).toEqual(
-    JSON.parse(portable),
-  );
+  const { capability, genesis } = await resolvePlayerCatalog(urbanFootprintCatalog, context);
+  const { metadata, authority } = await capability.admission(context);
+  const command = canonicalJson({ ...siteDraft(genesis, sketch), expectedRevision: 0 });
+  return openPortable(await exportGenerationPreset(command, metadata, authority));
+}
+
+/** No test deployment supplies the writer or the continued edition. The
+ * imported file only selects the same exact compiled host as the Player. */
+async function openPortable(bytes: string) {
+  const { capability, request } = await rebindPlayerPreset(bytes);
+  const reviewed = await capability.review(request, request.command);
+  const root = await capability.genesis(reviewed);
   const journal = new WorldJournal(root);
   const before = journal.snapshot();
-  // Same ordinary aggregate host and basic recipient. The separately
-  // installed opt-in link is supplied by the test host, not by the file.
-  const writer = await installedWorldGeneration({}, [siteLayoutCapability(kit)]);
-  const result = await writer.handle(journal, rebound, stop);
-  return { kit, root, journal, before, result, metadata, authority, rebound, portable, hash };
+  const result = await (await installedWorldGeneration()).handle(journal, reviewed.command, stop);
+  return { capability, root, journal, before, result, hash: reviewed.hash };
+}
+
+/** Read every occupied near page through the normal transferable path.
+ * The worker must independently find the lazy edition from the saved lock. */
+async function receivedNear(
+  request: SiteRequest,
+  field: SiteFrontier,
+  plots: readonly StreetPlot[],
+) {
+  const telemetry = new Telemetry("test.native-footprint-import", false);
+  const span = telemetry.start("footprint.continue");
+  const worker = transport(telemetry);
+  try {
+    const read = await openFrontierReader(
+      worker.pool,
+      request,
+      field,
+      telemetry,
+      telemetry.inject(span),
+      urbanFootprintCatalog,
+    );
+    const addresses = new Map(
+      plots.flatMap((lot) =>
+        occupiedPages(lot.item).map((cell) => [cell.join(":"), cell] as const),
+      ),
+    );
+    const page = new Map<string, SiteGeometry>();
+    for (const [name, cell] of [...addresses].reverse()) {
+      const { geometry } = await read(cell, stop);
+      assert(geometry, name);
+      page.set(name, geometry);
+    }
+    expect(worker.detached()).toBe(true);
+    expect(worker.packets.length).toBeGreaterThan(1);
+    return page;
+  } finally {
+    worker.pool.dispose();
+    span.end();
+    await telemetry.shutdown();
+  }
 }
 
 /** Independently recover the native dimensions from the indexed delivered
  * pages. Reassemble opposite split halves in one world frame, then invert
  * the real street bearing. A rotated AABB is not the builder's footprint. */
-function measure(field: SiteFrontier, lot: StreetPlot, detail: "near" | "far") {
+function measure(
+  field: SiteFrontier,
+  lot: StreetPlot,
+  detail: "near" | "far",
+  delivered?: ReadonlyMap<string, SiteGeometry>,
+) {
   const normal = lot.frontNormal;
   assert(normal);
   const length = Math.hypot(...normal);
@@ -164,7 +180,9 @@ function measure(field: SiteFrontier, lot: StreetPlot, detail: "near" | "far") {
     zmax = -Infinity,
     count = 0;
   for (const cell of occupiedPages(lot.item)) {
-    const { geometry } = buildFrontierBlock(field, cell, detail);
+    const geometry = delivered
+      ? delivered.get(cell.join(":"))
+      : buildFrontierBlock(field, cell, detail).geometry;
     assert(geometry && verifyFrontierStock(field, cell, geometry));
     const [dx, dz] = frontierOrigin(field.plan, cell);
     for (const batch of geometry.batches)
@@ -192,25 +210,80 @@ async function recover(birth: Awaited<ReturnType<typeof publish>>) {
   assert(birth.result.kind === "Committed", canonicalJson(birth.result));
   expect(birth.result.outcome.hash).toBe(birth.hash);
   const saved = birth.journal.captureRootCheckpoint();
-  const kit = await optIn();
-  expect(kit.metadata.lock).toBe(birth.kit.metadata.lock);
-  const cold = WorldJournal.recover(birth.root, structuredClone(saved));
+  // Only the browser's storage seam is substituted; this is the actual
+  // bookmark Continue route and independently resolved exact cold provider.
+  const { capability, journal: cold } = await continueSaved(saved);
+  expect(capability).toBe(birth.capability);
+  expect(cold.head()).toMatchObject({ catalog: urbanFootprintCatalog, parent: { revision: 1 } });
+  const kit = await siteForLock(cold.head().catalog);
+  const baseline = cold.snapshot();
   const { request, plan } = await restoreSite(cold, undefined, kit);
-  expect(cold.captureRootCheckpoint()).toEqual(saved);
+  expect(cold.snapshot()).toEqual(baseline);
+  expect(birth.journal.captureRootCheckpoint()).toEqual(saved);
   const field = planSiteFrontier(request, plan, kit.stock, kit);
   assert(field.kind === "Planned" && plan.districts);
   return { request, plan, field, kit, cold, plots: plan.districts };
 }
 
-it("selects two real sizes for the same abstract housing type and keeps the measured streets after cold recovery", async () => {
+async function editorFor(bytes: string) {
+  const { capability, request } = await rebindPlayerPreset(bytes);
+  const reviewed = await capability.review(request, request.command);
+  const { metadata, authority } = await capability.admission(reviewed);
+  return { capability, reviewed, metadata, authority };
+}
+
+async function editFootprint(
+  source: Awaited<ReturnType<typeof editorFor>>,
+  draft: ReviewedPlayerRequest,
+  id: string,
+  args: readonly string[],
+) {
+  const editor = await openRequirementEditor(draft.command, source.metadata, source.authority);
+  return editor.apply({
+    replace: id,
+    id,
+    op: "urbanrims:footprint",
+    args,
+    priority: { strength: "hard" },
+  });
+}
+
+it("imports and edits signed footprints, then independently cold-reads the same walking street and native widths", async () => {
   const seed = 486201;
   const authored = survey(false);
-  const original = await recover(await publish(seed, survey(false, false, true)));
+  const original = await recover(await publish(seed, survey(false, true)));
   expect(original.plots.filter((lot) => lot.zone === "terrace").map((p) => p.item.form)).toEqual([
     "built:Dwelling",
     "built:Dwelling",
   ]);
-  const born = await publish(seed, authored);
+  const source = await editorFor(editable);
+  expect(playerCapabilities).not.toContain(source.capability);
+  expect(authoringTools(source.capability)).toBeUndefined();
+  const linked = await source.capability.editFields?.link?.(source.reviewed);
+  assert(linked);
+  expect(await source.capability.editFields?.recover(source.reviewed)).toBeUndefined();
+  expect(linked.descriptors.map(({ name }) => name)).toEqual([
+    "court-footprint · urbanrims:footprint",
+    "terrace-footprint · urbanrims:footprint",
+    "trade-footprint · urbanrims:footprint",
+  ]);
+  const map = await linked.author(
+    source.reviewed.seed,
+    "76f84bf4-f71a-4a18-a5da-475b61c11dd5",
+    linked.fields,
+  );
+  const { metadata, authority } = await source.capability.admission(map);
+  expect(metadata.lock).toBe(urbanFootprintCatalog);
+  const roundTrip = await exportGenerationPreset(map.command, metadata, authority);
+  expect(JSON.parse(roundTrip)).toEqual(JSON.parse(editable));
+  expect(JSON.parse(roundTrip)).toMatchObject({ intent: { expectedRevision: 0 } });
+  const changed = [broad[0], 22_150, broad[2], broad[3]] as const;
+  const edit = await editFootprint({ ...source, metadata, authority }, map, "terrace-footprint", [
+    '"terrace"',
+    ...changed.map(String),
+  ]);
+  const reexport = await exportGenerationPreset(edit.command, metadata, authority);
+  const born = await openPortable(reexport);
   const { request, plan, plots, field, kit, cold } = await recover(born);
   expect(plan.blockStreets).toEqual(original.plan.blockStreets);
   expect(plan.placed).toEqual(original.plan.placed);
@@ -224,14 +297,19 @@ it("selects two real sizes for the same abstract housing type and keeps the meas
       ),
   ).toBe(true);
   assert(authored.frontages && request.frontages);
-  expect(request.frontages).toEqual(authored.frontages);
+  const reviewedGroups = authored.frontages.map((group) =>
+    group.id === "terrace" ? { ...group, footprint: changed } : group,
+  );
+  expect(request.frontages).toEqual(reviewedGroups);
   expect(checkDistricts(request, plan, kit)).toBe(true);
   expect(plan.placed.find((item) => item.id === "guide")?.at).toEqual([17, 5]);
   expect(plan.blockStreets).toHaveLength(1);
   expect(plots.length).toBe(6);
   expect(new Set(plots.map((lot) => lot.item.turn)).size).toBeGreaterThan(1);
   const evidence: { form: string; widthMm: number; depthMm: number }[] = [];
-  for (const [i, group] of authored.frontages.entries()) {
+  const beforeDelivery = cold.snapshot();
+  const delivered = await receivedNear(request, field, plots);
+  for (const [i, group] of reviewedGroups.entries()) {
     assert(group.footprint);
     const [minW, maxW, minD, maxD] = group.footprint;
     const same = plots.filter((lot) => lot.zone === group.id);
@@ -239,7 +317,7 @@ it("selects two real sizes for the same abstract housing type and keeps the meas
     for (const lot of same) {
       expect(lot.item.form).toBe(["built:Dwelling", "built:Apartments", "built:Shop"][i]);
       expect(lot.item.floors).toBe(group.floors?.[0]);
-      const near = measure(field, lot, "near");
+      const near = measure(field, lot, "near", delivered);
       const far = measure(field, lot, "far");
       expect(near[0]).toBeGreaterThanOrEqual(minW);
       expect(near[0]).toBeLessThanOrEqual(maxW);
@@ -254,6 +332,7 @@ it("selects two real sizes for the same abstract housing type and keeps the meas
       });
     }
   }
+  expect(cold.snapshot()).toEqual(beforeDelivery);
   if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
     console.info("NATIVE FOOTPRINT", JSON.stringify({ lock: kit.metadata.lock, evidence }));
   // Tightening just the native depth must fail a physically checked layout,
@@ -276,7 +355,29 @@ it("selects two real sizes for the same abstract housing type and keeps the meas
 }, 32_000);
 
 it("refuses a physically impossible depth on a fixed residence without publishing any group or pinned item", async () => {
-  const { journal, before, result } = await publish(486201, survey(false, true));
+  const source = await editorFor(editable);
+  const bound = await editFootprint(source, source.reviewed, "court-footprint", [
+    '"court"',
+    String(slender[0]),
+    String(slender[1]),
+    String(broad[2]),
+    String(broad[3]),
+  ]);
+  const editor = await openRequirementEditor(bound.command, source.metadata, source.authority);
+  const group = editor.rows.find(
+    (row) => row.op === "regional:frontage" && row.args[0] === '"court"',
+  );
+  assert(group);
+  const fixed = await editor.apply({
+    replace: group.id,
+    id: group.id,
+    op: group.op,
+    args: ['"court"', '"built:Dwelling"', ...group.args.slice(2)],
+    priority: { strength: "hard" },
+  });
+  const { journal, before, result } = await openPortable(
+    await exportGenerationPreset(fixed.command, source.metadata, source.authority),
+  );
   expect(result, canonicalJson(result)).toMatchObject({ kind: "Unresolved" });
   expect(journal.head()).toBe(before.head);
   expect(journal.read()).toBe(before.view);
@@ -288,7 +389,7 @@ it("preserves the unchanged budget and atomic failure when wider stock exceeds t
   const seed = 918283;
   // Seven addresses fit on the transposed street without the new demand,
   // but choosing only compact alternatives does not satisfy its broad band.
-  const light = await recover(await publish(seed, survey(true, false, true)));
+  const light = await recover(await publish(seed, survey(true, true)));
   expect(light.plots).toHaveLength(7);
   expect(
     light.plots
@@ -307,6 +408,15 @@ it("preserves the unchanged budget and atomic failure when wider stock exceeds t
 }, 28_000);
 
 it("does not change or broaden the original editable Turned district", async () => {
+  await expect(
+    rebindPlayerPreset(editable.replace(urbanFootprintCatalog, "f".repeat(64))),
+  ).rejects.toThrow("Saved World catalog unavailable or ambiguous");
+  const withoutFence = JSON.parse(editable) as { intent: { expectedRevision?: 0 } };
+  delete withoutFence.intent.expectedRevision;
+  const unfenced = await rebindPlayerPreset(canonicalJson(withoutFence));
+  await expect(
+    unfenced.capability.review(unfenced.request, unfenced.request.command),
+  ).rejects.toThrow();
   const { capability, request } = await rebindPlayerPreset(previous);
   const root = await capability.genesis(request);
   const world = new WorldJournal(root);

@@ -15,6 +15,7 @@ import { metricRiftCatalog } from "./metric-rift.edition";
 import { walkApproachCatalog } from "./walk-approach.edition";
 import { nativeLoungeCatalog } from "./native-lounge.edition";
 import { fittedContactCatalog } from "./fitted-contact.edition";
+import { urbanFootprintCatalog } from "./urban-footprint.edition";
 
 type SitePorts = Pick<
   NonNullable<Parameters<typeof siteLayoutCapability>[2]>,
@@ -63,6 +64,7 @@ export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze
   Object.freeze({ catalog: bendSettlementCatalog }),
   Object.freeze({ catalog: nativeLoungeCatalog }),
   Object.freeze({ catalog: fittedContactCatalog, expectedRevision: 0 }),
+  Object.freeze({ catalog: urbanFootprintCatalog, expectedRevision: 0 }),
 ]);
 
 /** @param catalog - A checked-in exact digest, not a capability name supplied by a file. */

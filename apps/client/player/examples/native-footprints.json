@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "2d18af2a8e0ad98a95216eb4dc4be7c13f022b7dac74c9a9025968c8d8fc5bf4",
+  "setting": "site:setting",
+  "defaultSeed": "486201",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "entities": [
+      {
+        "id": "guide",
+        "reuse": "new",
+        "type": "site:Lamp"
+      }
+    ],
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [6.25],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0.74, 0.26, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.7, 0.48, 59],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "course.northwalk"
+          },
+          "road"
+        ],
+        "id": "course.northwalk",
+        "op": "site:course"
+      },
+      {
+        "args": [
+          {
+            "ref": "guide"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [23],
+        "id": "surveySide",
+        "op": "regional:survey"
+      },
+      {
+        "args": [
+          "court",
+          "built:Housing",
+          {
+            "shape": "frontage0"
+          },
+          2,
+          2
+        ],
+        "id": "frontage0",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["court"],
+        "id": "frontage0Continuity",
+        "op": "urbanrims:continuity"
+      },
+      {
+        "args": [
+          "court",
+          {
+            "shape": "frontage0Promenade"
+          }
+        ],
+        "id": "frontage0Promenade",
+        "op": "urbanrims:promenade"
+      },
+      {
+        "args": ["court"],
+        "id": "frontage0Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["court"],
+        "id": "frontage0Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["court"],
+        "id": "frontage0Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["court"],
+        "id": "frontage0Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["court", 2, 2],
+        "id": "frontage0Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "terrace",
+          "built:Housing",
+          {
+            "shape": "frontage1"
+          },
+          2,
+          2
+        ],
+        "id": "frontage1",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["terrace", 1.2],
+        "id": "frontage1Sidewalk",
+        "op": "urbanrims:sidewalk"
+      },
+      {
+        "args": ["terrace"],
+        "id": "frontage1Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["terrace"],
+        "id": "frontage1Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["terrace"],
+        "id": "frontage1Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["terrace"],
+        "id": "frontage1Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["terrace", 2, 2],
+        "id": "frontage1Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "trade",
+          "built:Shop",
+          {
+            "shape": "frontage2"
+          },
+          2,
+          2
+        ],
+        "id": "frontage2",
+        "op": "regional:frontage"
+      },
+      {
+        "args": [
+          "trade",
+          {
+            "shape": "frontage2Lead"
+          }
+        ],
+        "id": "frontage2Lead",
+        "op": "urbanrims:lead"
+      },
+      {
+        "args": ["trade"],
+        "id": "frontage2Sidegrade",
+        "op": "urbanpairs:sidegrade"
+      },
+      {
+        "args": ["trade"],
+        "id": "frontage2Seam",
+        "op": "urbanpairs:seam"
+      },
+      {
+        "args": ["trade"],
+        "id": "frontage2Lateral",
+        "op": "urbanpairs:lateral"
+      },
+      {
+        "args": ["trade"],
+        "id": "frontage2Subdivide",
+        "op": "urbanpairs:subdivide"
+      },
+      {
+        "args": ["trade", 3, 3],
+        "id": "frontage2Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["trade", 0.56, 0.37, 38],
+        "id": "frontage2Palette",
+        "op": "regional:palette"
+      },
+      {
+        "id": "court-footprint",
+        "op": "urbanrims:footprint",
+        "args": ["court", 9000, 11800, 9250, 11700],
+        "strength": "hard"
+      },
+      {
+        "id": "terrace-footprint",
+        "op": "urbanrims:footprint",
+        "args": ["terrace", 18000, 22700, 14000, 17100],
+        "strength": "hard"
+      },
+      {
+        "id": "trade-footprint",
+        "op": "urbanrims:footprint",
+        "args": ["trade", 21000, 25800, 19300, 22100],
+        "strength": "hard"
+      }
+    ],
+    "shapes": {
+      "course.northwalk": {
+        "kind": "path",
+        "vertices": [
+          [71.875, 3.125],
+          [71.875, 140.625]
+        ]
+      },
+      "frontage0": {
+        "kind": "volume",
+        "max": [268.75, 256, -50],
+        "min": [31.25, -64, -381.25]
+      },
+      "frontage0Promenade": {
+        "kind": "path",
+        "vertices": [
+          [221.875, -340.625],
+          [178.125, -84.375]
+        ]
+      },
+      "frontage1": {
+        "kind": "volume",
+        "max": [268.75, 256, -50],
+        "min": [31.25, -64, -381.25]
+      },
+      "frontage2": {
+        "kind": "volume",
+        "max": [268.75, 256, -50],
+        "min": [31.25, -64, -381.25]
+      },
+      "frontage2Lead": {
+        "kind": "path",
+        "vertices": [
+          [71.875, -340.625],
+          [71.875, -84.375]
+        ]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [109.375, 0, 34.375]
+      }
+    },
+    "extent": {
+      "min": [0, -64, -381.25],
+      "max": [268.75, 256, 143.75],
+      "unit": "m"
+    },
+    "seed": "486201",
+    "expectedRevision": 0
+  }
+}
