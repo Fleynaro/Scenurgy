@@ -1,5 +1,5 @@
 import { demandedLandings } from "./landings";
-import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
+import { interiorFloors, fitsInterior, coversFloor, prepareTrialFloorReader } from "./interiors";
 import { hasFrontage } from "../builders/site/frontage";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
@@ -81,6 +81,21 @@ export function verifySite(
   return verifyCandidate(r, plan, registry, budget, undefined, observe);
 }
 
+/** @param request - Complete authorized tuple for one fresh assignment search.
+ * @param registry - Exact installed native stock.
+ * @param budget - Scope and cancellation of that search.
+ * @returns A planning-only Boolean verifier. The terminal and cold readers
+ * continue to use verifySite without any inherited floor observations. */
+export function prepareSiteTrialVerifier(
+  request: SiteRequest,
+  registry: SiteStockRegistry,
+  budget: SpatialBudget,
+) {
+  const reader = prepareTrialFloorReader(request, registry, budget);
+  return (plan: SitePlan) =>
+    verifyCandidate(request, plan, registry, budget, undefined, undefined, reader);
+}
+
 /** @param r - Exact authored obligations. @param plan - Fresh detached orientation trial.
  * @param registry - Linked, trusted constructors. @param budget - Remaining delivery account.
  * @returns The same survey verdict, additionally debiting each actual near and far
@@ -99,6 +114,8 @@ export function verifyTerminalCandidate(
 /** @param r - Original obligations. @param plan - Detached candidate.
  * @param registry - Exact linked stock. @param budget - Optional shared probe limit.
  * @param spendFace - Only a new terminal search incurs this extra geometry cost.
+ * @param observe - Optional native slot consumer.
+ * @param trialFloor - Private positive-only local reading cache for this candidate search.
  * @returns The common independent verdict, preserving original gap classification. */
 function verifyCandidate(
   r: SiteRequest,
@@ -107,11 +124,13 @@ function verifyCandidate(
   budget?: SpatialBudget,
   spendFace?: () => void,
   observe?: (placement: SitePlacement) => StockObservation | undefined,
+  trialFloor?: ReturnType<typeof prepareTrialFloorReader>,
 ): boolean {
   try {
     if (r.measurements !== undefined && !validSiteMeasurements(r.measurements)) return false;
     const measured = r.measurements && observeSiteMeasurements(r.measurements, observe, budget);
-    if (!measure(r, plan, registry, budget, spendFace, measured?.observe ?? observe)) return false;
+    if (!measure(r, plan, registry, budget, spendFace, measured?.observe ?? observe, trialFloor))
+      return false;
     if (measured?.exhausted()) {
       if (budget) throw new AssessmentGap("BudgetExceeded");
       return false;
@@ -138,6 +157,8 @@ function verifyCandidate(
  * @param budget - Charge candidate cell measurements to the shared placement account.
  * @param registry - Trusted stock links and contact policies.
  * @param r - Admitted roots. @param plan - Candidate cell and stock records.
+ * @param observe - Independent native slot observation.
+ * @param trialFloor - Optional scoped positive floor receipt reader; never supplied by replay.
  * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
 function measure(
   r: SiteRequest,
@@ -146,6 +167,7 @@ function measure(
   budget?: SpatialBudget,
   spendFace?: () => void,
   observe?: (placement: SitePlacement) => StockObservation | undefined,
+  trialFloor?: ReturnType<typeof prepareTrialFloorReader>,
 ): boolean {
   if (
     siteIssue(r, registry) ||
@@ -405,12 +427,14 @@ function measure(
     for (const span of crossings.values()) demands.add(idx(span.channel));
   }
   const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
-  const interiors = interiorFloors(r, registry, undefined, {
-    posedFrontage(owner) {
-      const pose = byOwner.get(owner);
-      return !!pose && hasFrontage(pose, plan);
-    },
-  });
+  const interiors = trialFloor
+    ? trialFloor(plan, byOwner)
+    : interiorFloors(r, registry, undefined, {
+        posedFrontage(owner) {
+          const pose = byOwner.get(owner);
+          return !!pose && hasFrontage(pose, plan);
+        },
+      });
   if (!interiors) return false;
   const extents = new Map<string, SiteBounds>();
   const hostIds = new Set<string>();

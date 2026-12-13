@@ -20,7 +20,7 @@ import { buildRegionalPage } from "./regional-page-output";
 import { planRegionalWindowField } from "./regional-window-plan";
 import { examineRegionalTerrain } from "./regional-reconnaissance";
 import { regionalWindowEnvelopeBytes } from "./regional-window-reply";
-import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
+import { canonicalHash, canonicalJson, decodeBoundedJson, freezeData } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
 import { buildSiteRowPage, verifySite, type Cell } from "@scenurgy/settlement-pack";
 import { trialRegionalCrossing } from "@scenurgy/settlement-pack/regional-discovery";
@@ -249,7 +249,9 @@ export async function executeSiteWork(
         input.request.frontages && span.isRecording() ? new SignedPlanTrace() : undefined;
       const assignment = await executeSiteOperation(
         kit,
-        input.request,
+        // Decoding gave this job its own plain-data snapshot. Freeze it before
+        // any transient local geometry evidence can be reused across poses.
+        freezeData(input.request),
         signal,
         input.observation,
         decisions,

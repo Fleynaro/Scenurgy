@@ -518,6 +518,25 @@ does not imply unchanged contact. Existing editions without this admission
 policy keep their original rules. The [worker regression](../../../tests/integration/settlement/site-native-support.test.ts)
 demonstrates the rule across independently supplied room and storage stock.
 
+For a fresh frozen request, [candidate verification](verify.ts) can reuse
+the [last successful local floor reading](interiors.ts) while its exact provider
+tuple and complete connected/detached phase remain unchanged. The reading is
+in the owner's construction frame; it does not decide where an object is
+placed or whether it fits. Every proposal still rechecks the transformed
+occupancy, route and assessment inputs. A different phase needs a new native
+read. Missing or negative evidence is not stored, and a canceled lookup
+cannot return a cached result. The Worker freezes its own decoded planning
+input; a mutable or oversized input keeps the uncached path. The independently
+verified candidate, F11, and the cold reader do not borrow this attempt's memo.
+
+The [connected street and interior regression](../../../tests/integration/settlement/site-native-support.test.ts)
+keeps the accepted and exact-pinned checkpoint bytes and the refused World's
+facts unchanged. Near/far native floor calls fall from 22 to 10 in each
+accepted control, and from 15,256 to 14 at the bounded refusal. Downstream
+positional checks still evaluate 10, 10 and 7,622 candidates respectively.
+These are counts of local native bearing calls for those exact fixture inputs,
+not timings or estimates of total generation speed.
+
 ## Scoped socket floors
 
 A host may pin a local floor resolver and a typed operation

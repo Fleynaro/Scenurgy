@@ -51,7 +51,7 @@ import {
   type Paint,
   type Terrain,
 } from "./terrain";
-import { verifySite } from "./verify";
+import { prepareSiteTrialVerifier, verifySite } from "./verify";
 
 type Turn = SitePlacement["turn"];
 interface Choice {
@@ -99,6 +99,7 @@ function relation(link: SiteLink, a: Cell, b: Cell): boolean {
  * @param until - Per-variant fair share of the overall quota, ensuring terrain can also backtrack.
  * @param extents - Measured local stock bounds in metres.
  * @param registry - Exact installed stock, contact and survey readers.
+ * @param verifyTrial - Local search-owned verifier, not the final independent World proof.
  * @param gap - Records a candidate's missing physical evidence without cutting other branches.
  * @param observation - Protected terrain and existing owners for this survey.
  * @param accept - Optional downstream physical check on each locally verified candidate.
@@ -113,6 +114,7 @@ function assign(
   until: number,
   extents: ReadonlyMap<string, SiteBounds>,
   registry: SiteStockRegistry,
+  verifyTrial: (plan: SitePlan) => boolean,
   gap: (reason: AssessmentGap) => void,
   observation?: SiteObservation,
   accept?: (plan: SitePlan) => boolean,
@@ -564,7 +566,7 @@ function assign(
       gradeChannels(r, plan, tiles, budget, registry);
     try {
       if (
-        !verifySite(r, plan, registry, budget) ||
+        !verifyTrial(plan) ||
         (observation && !preservesSite(r, plan, observation, registry, budget))
       )
         return;
@@ -855,6 +857,9 @@ export function solveSite(
       if (!missing || strongerTrialFailure(missing.reason, error.reason) !== missing.reason)
         missing = error;
     };
+    const verifyTrial = observed
+      ? (plan: SitePlan) => verifySite(request, plan, registry, budget)
+      : prepareSiteTrialVerifier(request, registry, budget);
     const negotiated = negotiateSite(
       request,
       budget,
@@ -874,6 +879,7 @@ export function solveSite(
           until,
           extents,
           registry,
+          verifyTrial,
           remember,
           observed,
           options.acceptCandidate,

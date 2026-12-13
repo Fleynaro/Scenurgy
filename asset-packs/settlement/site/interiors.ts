@@ -1,3 +1,4 @@
+import { freezeData } from "@scenurgy/contracts";
 import {
   stockExtents,
   type SiteStockRegistry,
@@ -5,9 +6,10 @@ import {
 } from "../builders/site/stock";
 import type { SiteBounds, SiteDetail } from "../builders/site/stream";
 import { sitePose } from "./contact";
+import { hasFrontage } from "../builders/site/frontage";
 import { measuredBay } from "./lattice";
 import { nativeFloorBearing, siteFloorContact, SiteFloorBearingFailure } from "./floor-bearing";
-import type { SitePlacement, SiteRequest, SitePopulation } from "./model";
+import type { SitePlan, SitePlacement, SiteRequest, SitePopulation } from "./model";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 
 import { matchesSocket } from "./socket";
@@ -434,4 +436,90 @@ export function coversFloor(
     if (cells.size > maximum) return false;
   }
   return !complete || cells.size >= minimum;
+}
+
+/** A local observer does not receive a World transform. Its inputs are the
+ * exact admitted role recipes and, for native support, the delivery phase.
+ * The trial verifier separately checks every placed body's transformed
+ * bounds, occupants, collision clearances and roads on every candidate. */
+type TrialFloors = Pick<ReadonlyMap<string, Floor>, "get">;
+
+type TrialFloorReader = (
+  plan: SitePlan,
+  placed: ReadonlyMap<string, SitePlacement>,
+) => TrialFloors | undefined;
+
+/** @param request - The data visible to a local floor constructor.
+ * @returns True only when a caller cannot edit the tuple between trial
+ * callbacks. A shallow freeze does not make nested stock controls immutable. */
+function fixedFloorInput(request: SiteRequest): boolean {
+  if (!Object.isFrozen(request)) return false;
+  // This metadata walk owns no geometry budget and has a hard local cap.
+  // Large or noncanonical in-process inputs keep the uncached reader.
+  const stack: unknown[] = [];
+  for (const key of ["items", "cellSize", "seed"] as const) {
+    const descriptor = Object.getOwnPropertyDescriptor(request, key);
+    if (!descriptor || !("value" in descriptor)) return false;
+    stack.push(descriptor.value);
+  }
+  let remaining = 4096;
+  while (stack.length) {
+    const value = stack.pop();
+    if (typeof value === "function") return false;
+    if (value === null || typeof value !== "object") continue;
+    if (!Object.isFrozen(value)) return false;
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return false;
+    const keys = Reflect.ownKeys(value);
+    remaining -= keys.length;
+    if (remaining < 0) return false;
+    for (const key of keys) {
+      if (typeof key !== "string") return false;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !("value" in descriptor)) return false;
+      stack.push(descriptor.value);
+    }
+  }
+  return true;
+}
+
+/** @param request - Exact frozen request for one fresh local placement invocation.
+ * @param stock - Its exact installed provider and policy graph, never a current lookup.
+ * @param budget - That invocation's fence, including cancellation.
+ * @returns One positive-only memo, private to tentative verification, if it is
+ * safe. It has no command identity or cross-attempt lifetime. */
+export function prepareTrialFloorReader(
+  request: SiteRequest,
+  stock: SiteStockRegistry,
+  budget: SpatialBudget,
+): TrialFloorReader | undefined {
+  const owners = [...new Set(request.items.flatMap(({ bay }) => (bay ? [bay.owner] : [])))];
+  if (!owners.length || !fixedFloorInput(request)) return;
+  let previous: { phase: string; floor: TrialFloors } | undefined;
+  return (plan, placed) => {
+    // A retired attempt cannot obtain even a previously verified local read.
+    budget.spend(0);
+    let phase = "";
+    const front = new Set<string>();
+    let complete = true;
+    for (const id of owners) {
+      const pose = placed.get(id);
+      complete &&= pose !== undefined;
+      const connected = !!pose && hasFrontage(pose, plan);
+      if (connected) front.add(id);
+      phase += connected ? "1" : "0";
+    }
+    if (complete && previous?.phase === phase) return previous.floor;
+    const floor = interiorFloors(request, stock, undefined, {
+      posedFrontage: (owner) => front.has(owner),
+    });
+    budget.spend(0);
+    // An unavailable surface has not been proved, even in a repeated phase.
+    if (!floor || !complete) return floor;
+    // Cache inert records, not an editable map or a candidate's support decision.
+    for (const room of floor.values()) freezeData(room);
+    const view = Object.freeze({ get: (role: string) => floor.get(role) });
+    previous = { phase, floor: view };
+    return view;
+  };
 }
