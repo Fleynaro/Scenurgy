@@ -79,6 +79,14 @@ Forbidden, preserved, closed, over-grade and budget-limited trials refuse.
 The same Standard river pages and journal remain road-free and unchanged:
 the test does not enable discovery in the public writer or player.
 
+[Owned far pavement](site-far-pavement.test.ts) checks a real dry
+opening 6,392 km from the original survey. It seals both indexed path
+halves, checks exact World millimetres after two actual native window
+rebases, and rejects an altered signed transfer, a different outlet
+and fractional/off-window inputs. Only 30 distinct pages serve the
+two far windows. The original signed Terrain carrier and cold archive
+are unchanged; this is not a new regional road write.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.

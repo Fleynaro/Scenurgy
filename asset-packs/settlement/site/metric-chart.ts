@@ -41,3 +41,25 @@ export function centeredSiteClaimChart({
     originMm: [minimum, minimum],
   });
 }
+
+/** Address an edge or centre before any metre conversion. An even doubled
+ * station names a cell edge; an odd one names the centre of that cell.
+ * @param chart - Exact centered Site claim chart.
+ * @param halfStations - Signed [2·x, 2·z] addresses.
+ * @returns The physical XZ coordinate in exact millimetres, or no integral point. */
+export function siteChartPointMm(
+  chart: CenteredSiteClaimChart,
+  halfStations: Cell,
+): Cell | undefined {
+  if (!halfStations.every(Number.isSafeInteger)) return;
+  const axis = (i: 0 | 1) => {
+    const doubled =
+      2n * BigInt(chart.originMm[i]) + BigInt(halfStations[i]) * BigInt(chart.pitchMm);
+    if (doubled % 2n) return;
+    const mm = Number(doubled / 2n);
+    return Number.isSafeInteger(mm) ? mm : undefined;
+  };
+  const x = axis(0),
+    z = axis(1);
+  return x === undefined || z === undefined ? undefined : [x, z];
+}

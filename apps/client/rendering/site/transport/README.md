@@ -233,6 +233,59 @@ tests](../../../../../tests/integration/spatial/road-source-lineage.test.ts)
 cover two rotated surveys, late receipts, nested recovery, independent sibling
 reissue and refusal to generate a new Site on a continuation.
 
+## Read a remote pavement opening on an already authorized road
+
+The [pavement port reader](pavement-port.ts) starts with the original
+retained outlet, its actual live Terrain binding and the original
+terminal receipt. The host requests one signed seam and a width in
+exact millimetres. Both adjacent stations must already have the
+same dry, level outlet lineage. A different valid outlet, an interior
+station away from a page cut, water and an unavailable or off-lattice
+source cannot nominate this port. The aperture must fit the retained
+Site authority. This is not permission to excavate, build a road or
+claim shoulder space.
+
+The reader uses the existing worker channel for two ordinary signed
+pages and independently reconstructs them under the same retained
+source and 1.5 MB per-page ceiling. A page digest must match. Each
+side must cover its entire 0.25 m-deep test rectangle with exact
+upward **path** triangles in both the visual and contact inputs.
+A ground patch, thin notch or relabelled triangle cannot replace
+pavement. The World, source recipe, original outlet and canonical
+signed station identify the port. The measured width and both
+stream fingerprints are separate evidence; neither a copied receipt
+nor a camera position mints a local projection.
+
+The absolute XZ address remains in exact signed millimetres. Each
+incident walking basis is captured from the ordinary dry-road
+placement adapter. Subtract that basis before converting the small
+offset to Binary64 metres and then to native precision. Never cast
+an absolute World coordinate to Float32 first. Signed axes and
+fractional scope inputs that cannot be represented by the exact
+chart are rejected rather than snapped.
+
+The [native regression](../../../../../tests/integration/settlement/site-far-pavement.test.ts)
+reads the original lane nearby and the retained continuation at
+−6,392,075 m. At the far cut, absolute Float32 erases the difference
+between 120 mm and 180 mm; both ordinary neighboring 5×5 windows
+keep all 12 sampled positions within the same 0.5 × 2 m measured
+aperture and report the same owners and World millimetres. The second
+window reuses 20 of the first window's signed shapes. The two actual
+port-page transfers total 78,600 bytes. Cold readback produces the
+identical far receipt. A valid different lane, out-of-scope
+window, fractional input and a changed worker path vertex all fail.
+No pages between the bounded test windows are prepared.
+
+This is an indexed pavement/approach witness, not a vehicular routing,
+clearance or doorway claim. The port refers to the existing Terrain
+carrier; temporary native page owner IDs are not new durable road
+entities. It neither creates a street in previously unpainted land
+nor attaches a sparse hold, emits an event, changes a roster or drives
+a player. The required original source reader still refuses a frame
+with other live claims. A new region needs its own verified native
+dry collar, authenticated source and compatible exact occupancy
+before any verified reservation can be realized.
+
 ## Publishing one measured local crossing
 
 [Layered road execution](execute.ts) connects a host-linked transport plan to
