@@ -223,5 +223,33 @@ software render is not a hardware performance measurement.
 
 ![Restored ground view at the foot of the staircase, looking west through the portal](turning-courts-stair.jpg)
 
-
 ![Restored upper landing, looking into the branching hallway after all 31 steps](turning-courts-landing.jpg)
+
+### Two nearby regions (custom preset)
+
+Import [the two-region charter](two-near-regions.json) through **Custom
+presets → Open preset file** on `/world.html`, then **Generate from JSON**. This optional exact edition
+is not in the default menu. The editable JSON saves one two-edge quota
+and two local continuations separated by a region that cannot approve
+another edge. It specifies dwellings, road width and retaining limits,
+not the crossing coordinates, plots or mesh recipes.
+
+1. Enter **Free flight**. Follow the X/Y/Z position HUD in metres. In the
+   southern region, near **X 198, Y 24, Z −18**, choose **Review next region**,
+   **Reserve this land**, then **Build verified road and building**. Moving
+   the camera or pressing **G** does not reserve or build anything.
+2. Stay in this live World. Fly to the northern region, near **X 198,
+   Y 24, Z 198**, and repeat the three actions. Use Shift to fly faster.
+   If the old terrain window stops movement, turn off **G** first.
+3. Exit flight, choose **Save checkpoint** (or **Replace checkpoint**), then
+   open **Continue → Free flight → G**. The checkpoint bookmarks the latest
+   pair; the earlier one remains
+   available from its signed terrain window. Continue has no write controls.
+
+Review and Reserve do not add any assets to the World. Moving to a different region or
+cancelling before Build does not release land you already reserved. This
+edition does not resume that pending reservation from a checkpoint.
+[The headless integration](../../../../tests/integration/settlement/site-repeat-nearby-flight.test.ts)
+checks a freshly rebound import, both distinct actual co-births, the
+ordinary Continue recipient and both local optical/Havok windows. It is
+not a Chromium run or a mobile performance measurement.

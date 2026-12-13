@@ -26,6 +26,7 @@ const refusals: Readonly<Record<string, string>> = {
   NoRaisedOpportunity: "No dry edge with the saved retaining limits was found in this review.",
   WindowReleaseComplete:
     "This edition supports only one hold and build approval in the live World.",
+  ReleaseBudgetSpent: "The saved regional release budget is fully used.",
   SequenceComplete:
     "Both reviewed regions are already recorded. No third region is supported by this edition.",
 };
@@ -46,7 +47,7 @@ type Attempt = {
 /** @param result - Verified summary or the exact terminal state.
  * @param previous - Prior approval, if a confirmed reservation must remain disclosed.
  * @returns Truthful status for visible text and screen readers, never an implied render. */
-function describe(result: Reply, previous?: Receipt) {
+function describe(result: Reply, previous: Receipt | undefined, split: boolean) {
   if (result.kind === "NeedsInput")
     return "No saved regional continuation rule. Nothing was built.";
   if (result.kind === "Held")
@@ -75,7 +76,10 @@ function describe(result: Reply, previous?: Receipt) {
   const { measured, planned, region, type, provider } = result;
   if (result.window) {
     const cross = result.window.crossingMm.map((n) => (n / 1000).toFixed(3));
-    return `Region ${region.join(", ")} · ${type} via ${provider}. Crossing (metres): ${cross.join(", ")}; station ${String(result.window.station)}. Approval reserves land, then builds one road and one building. Nothing was built yet.`;
+    const next = split
+      ? "First reserve this land. Building the verified road and premises requires separate approval."
+      : "Approval reserves land, then builds one road and one building.";
+    return `Region ${region.join(", ")} · ${type} via ${provider}. Crossing (metres): ${cross.join(", ")}; station ${String(result.window.station)}. ${next} Nothing was built yet.`;
   }
   return `Region ${region.join(", ")} · ${type}: ${String(planned)} planned, ${String(measured)} measured with ${provider}. Nothing was built.`;
 }
@@ -96,9 +100,10 @@ export function FlightRegionReviewControl({
   const [receipt, store] = useState<Receipt>();
   const [recorded, remember] = useState<FlightRegionalHold>();
   const { author, release } = control;
+  const renew = author?.renew;
   const eligible = (approval: Receipt, point: ReturnType<FlightSession["position"]>) =>
-    approval.kind === "Qualified" && approval.window
-      ? release?.current(approval, point)
+    approval.kind === "Qualified" && approval.window && release
+      ? release.current(approval, point)
       : author?.current(approval, point);
   const camera = () => session.position();
   useLayoutEffect(() => {
@@ -196,7 +201,7 @@ export function FlightRegionReviewControl({
           (receipt && !eligible(receipt, camera()))
         )
           store(undefined);
-        announce(describe(result, receipt ?? recorded));
+        announce(describe(result, receipt ?? recorded, !!author && !release));
       })
       .catch(() => {
         if (active.current !== attempt) return;
@@ -270,12 +275,12 @@ export function FlightRegionReviewControl({
           Build verified road and building
         </button>
       )}
-      {author && recorded && !receipt && (
+      {renew && recorded && !receipt && (
         <button
           type="button"
           disabled={!!busy}
           onClick={() => {
-            start("renew", (signal) => author.renew(recorded, camera, signal));
+            start("renew", (signal) => renew(recorded, camera, signal));
           }}
         >
           Review recorded reservation

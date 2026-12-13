@@ -590,14 +590,14 @@ typed-budget reader by itself supplies no writing stock.
 
 The separate [native writing installation](regional-window-write.edition.ts)
 supports a hard authored budget of one or two distinct regional edges.
-This edition does not add a Player tool or change an older save. The
-existing writer factory still requires a separate live explicit action
-per edge with the exact current World, immutable source prefix, complete
-authored scope, provider and transverse station. It runs the same ordinary
-World.Generate/F11 Reserve then native co-birth; the two native owners
-publish together, or not at all. Canceled construction does not reclaim
-a hold. This profile cannot resume a canceled hold or dynamically enlarge
-the original Director quota.
+This edition adds no menu/default or migration for older saves. Its exact
+imported Player recipient reuses the existing Flight panel; review is
+read-only, Reserve records only land, and Build requires a separately
+approved live receipt for the exact same World, region, provider and
+transverse station. The two native owners publish in the same ordinary
+World.Generate/F11 batch, or neither does. Moving away or cancelling
+construction leaves a committed reservation untouched. This profile
+cannot resume a canceled hold or dynamically enlarge the Director quota.
 
 The [repeat proof](regional-repeat-write-proof.ts) records exact previous
 hold, two bindings and co-birth witness inside the next held declaration.
@@ -616,8 +616,12 @@ same bounded Worker. The second Reserve and pair preserve the exact older
 journal prefix. Cold replay can remeasure the older pair at its historical
 publication boundary and the newer pair from the current verified root.
 Duplicate held edges and a genuinely distinct third request cannot consume
-any extra allocation. Neither a normal Player recipient for both pairs
-nor arbitrary repeated growth is supplied by this installation.
+any extra allocation. The [nearby import and Continue check](../../../../tests/integration/settlement/site-repeat-nearby-flight.test.ts)
+uses editable Director JSON, two independent Flight decisions per region,
+and the ordinary exact cold recipient. Both complete pairs can be restored
+through bounded signed windows; a saved pending hold remains recorded but
+cannot be turned into a displayed pair or resumed in Continue. This is
+not an unbounded release or automatic generation on camera movement.
 
 ## One explicit bounded regional release
 

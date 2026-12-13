@@ -6,7 +6,10 @@ import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { sidewalkFenceCatalog } from "../../composition/site/sidewalk-fixtures.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
-import { scopedWindowWriteCatalog } from "../../composition/site/regional-window-write-contract";
+import {
+  scopedRepeatWriteCatalog,
+  scopedWindowWriteCatalog,
+} from "../../composition/site/regional-window-write-contract";
 import type {
   FlightRegionalAuthor,
   FlightRegionalBuilt,
@@ -336,7 +339,9 @@ export async function readPlayerSiteCompanions(
         ? regionalSequenceCatalog
         : capability === scopedWindowReleaseTool
           ? scopedWindowWriteCatalog
-          : undefined;
+          : capability === scopedRepeatReleaseTool
+            ? scopedRepeatWriteCatalog
+            : undefined;
   const continuation = toolLock && installedSiteCompanion(toolLock);
   const link = continuation
       ? { catalog: toolLock, load: continuation }
@@ -568,7 +573,8 @@ const sitePresentation: {
           ? undefined
           : ({ detail: "near", maxBytes: worker.siteOutputBytes, signal } as const);
       const courseOption = course ? { read: course, signal } : undefined;
-      const scopedWriter = this === scopedWindowReleaseTool;
+      const repeatWriter = this === scopedRepeatReleaseTool;
+      const scopedWriter = this === scopedWindowReleaseTool || repeatWriter;
       const regionalArchive =
         (this === regionalContinuationTool || scopedWriter) &&
         source.kind === "restored" &&
@@ -812,12 +818,17 @@ const sitePresentation: {
               );
             return accepted ?? withdrawn;
           },
-          async renew(receipt, eye, attempt) {
-            return (
-              (await author?.renew(receipt, eye, AbortSignal.any([attempt, controls.signal]))) ??
-              withdrawn
-            );
-          },
+          ...(allowAuthor && {
+            async renew(receipt, eye, attempt) {
+              return (
+                (await author?.renew?.(
+                  receipt,
+                  eye,
+                  AbortSignal.any([attempt, controls.signal]),
+                )) ?? withdrawn
+              );
+            },
+          }),
           async build(receipt, eye, attempt) {
             const accepted = await author?.build(
               receipt,
@@ -837,7 +848,7 @@ const sitePresentation: {
               );
             if (
               accepted?.kind === "Built" &&
-              accepted.sequence === "reopen" &&
+              (accepted.sequence === "reopen" || (repeatWriter && !accepted.sequence)) &&
               authoredBookmark?.revision === accepted.revision
             )
               return { ...accepted, bookmarkReady: true };
@@ -846,32 +857,33 @@ const sitePresentation: {
         };
         releaseReview = publishFlightRegionControl(display.flight, {
           ...(chart && { positionKey: (eye) => regionAtSiteCamera(chart, eye)?.join(":") }),
-          ...(allowAuthor && { author: actions }),
-          ...(allowScoped && {
-            release: {
-              current: (approval, eye) => scoped?.current(approval, eye) ?? false,
-              async approve(approval, eye, attempt) {
-                const accepted = await scoped?.approve(
-                  approval,
-                  eye,
-                  AbortSignal.any([attempt, controls.signal]),
-                );
-                if (accepted?.kind === "Built" && (await rememberRegion(accepted)))
-                  return { ...accepted, bookmarkReady: true };
-                if (accepted?.kind === "Reserved")
-                  advertise(
-                    accepted.revision,
-                    "Regional land remains reserved; no road or building was placed.",
+          ...((allowAuthor || (allowScoped && repeatWriter)) && { author: actions }),
+          ...(allowScoped &&
+            !repeatWriter && {
+              release: {
+                current: (approval, eye) => scoped?.current(approval, eye) ?? false,
+                async approve(approval, eye, attempt) {
+                  const accepted = await scoped?.approve(
+                    approval,
+                    eye,
+                    AbortSignal.any([attempt, controls.signal]),
                   );
-                if (accepted?.kind === "Recorded")
-                  advertise(
-                    accepted.revision,
-                    "Regional build recorded, but its result could not be reopened in this view.",
-                  );
-                return accepted ?? withdrawn;
+                  if (accepted?.kind === "Built" && (await rememberRegion(accepted)))
+                    return { ...accepted, bookmarkReady: true };
+                  if (accepted?.kind === "Reserved")
+                    advertise(
+                      accepted.revision,
+                      "Regional land remains reserved; no road or building was placed.",
+                    );
+                  if (accepted?.kind === "Recorded")
+                    advertise(
+                      accepted.revision,
+                      "Regional build recorded, but its result could not be reopened in this view.",
+                    );
+                  return accepted ?? withdrawn;
+                },
               },
-            },
-          }),
+            }),
           async review(eye, attempt) {
             const lifetime = AbortSignal.any([attempt, controls.signal]);
             const review = telemetry.start("player.site.review-region", {}, parent);
@@ -889,6 +901,7 @@ const sitePresentation: {
                   () => services(trace),
                   () => !controls.signal.aborted,
                 );
+                if (repeatWriter) author = scoped?.author;
                 result = (await scoped?.review(eye, lifetime)) ?? {
                   kind: "Refused" as const,
                   reason: "Stale",
@@ -1109,6 +1122,24 @@ const scopedWindowReleaseTool: PlayerCapability = {
     if (source.kind === "restored" && (source.continueLiveEdits || !source.journal.head().parent))
       throw new PlayerPlanningFault("This regional checkpoint only has a read-only receiver.");
     return sitePresentation.open.call(this, source, controls, telemetry, signal);
+  },
+};
+
+/** Exact imported-only recipient, with no default/menu activation. Review
+ * addresses one region; Reserve and Build are distinct live World actions. */
+const scopedRepeatReleaseTool: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(scopedRepeatWriteCatalog)),
+  requirementsHint:
+    "Import an exact scoped charter and release budget. In free flight, separately review, reserve and build each qualifying region; Continue is read-only.",
+  promptHint:
+    "Use continuation:region for the broad scope, continuation:override for independently bounded scopes, continuation:retaining for bearing limits and continuation:releaseBudget for at most two approved edges. Do not give road or plot coordinates.",
+  open(source, controls, telemetry, signal) {
+    if (source.kind === "restored" && (source.continueLiveEdits || !source.journal.head().parent))
+      throw new PlayerPlanningFault("This regional checkpoint only has a read-only receiver.");
+    // The linked sketch may wrap this recipient with another form author.
+    // It still opens in the same exact release edition, not the default Site.
+    return sitePresentation.open.call(scopedRepeatReleaseTool, source, controls, telemetry, signal);
   },
 };
 
@@ -1671,6 +1702,7 @@ export const registration = {
       return [recipient];
     }
     if (lock === scopedContinuationPreviewCatalog) return [scopedRegionalPreview];
+    if (lock === scopedRepeatWriteCatalog) return [scopedRepeatReleaseTool];
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
     // This exact catalog already has its ordinary author-and-read tool.

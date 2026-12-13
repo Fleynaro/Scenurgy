@@ -67,11 +67,11 @@ export interface FlightRegionalAuthor {
   /** @param receipt - This author's original retained hold, even if its old approval was retired.
    * @param camera - Live scope receiver. @param signal - Explicit recovery lifetime.
    * @returns A fresh non-writing review of that exact reserve, never a new claim or build. */
-  renew(
+  readonly renew?: (
     receipt: FlightRegionalHold,
     camera: Camera,
     signal: AbortSignal,
-  ): Promise<RegionalHoldResult>;
+  ) => Promise<RegionalHoldResult>;
   /** @param receipt - Separately committed hold. @param camera - Live scope receiver.
    * @param signal - New separately authorized attempt. @returns Both owners or refusal. */
   build(
@@ -89,7 +89,7 @@ export function createFlightRegionalAuthor(
   journal: WorldJournal,
   kit: SiteInstallation,
   services: () => RegionalSelectionServices,
-): FlightRegionalAuthor | undefined {
+): (FlightRegionalAuthor & Required<Pick<FlightRegionalAuthor, "renew">>) | undefined {
   if (journal.head().parent || journal.head().catalog !== kit.metadata.lock) return;
   const held = new WeakMap<FlightRegionalHold, HeldEvidence>();
   const retired = new WeakSet<FlightReceipt>();

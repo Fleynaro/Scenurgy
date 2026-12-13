@@ -7,16 +7,31 @@ import {
 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
 import type { centeredSiteClaimChart } from "@scenurgy/settlement-pack/frontier";
-import { regionAtSiteCamera, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
+import {
+  regionAtSiteCamera,
+  selectSiteRegionalContinuation,
+  type SiteInstallation,
+} from "@scenurgy/settlement-pack/specialists";
 import type { WorldJournal } from "@scenurgy/world";
-import type { FlightRegionalBuilt } from "./flight-region-author";
+import type {
+  FlightRegionalAuthor,
+  FlightRegionalBuilt,
+  FlightRegionalHold,
+} from "./flight-region-author";
 import type { FlightRegionReview, QualifiedFlightRegion } from "./flight-region-review";
 import type { RegionalSelectionServices } from "./regional-selection";
-import { planPortableRegionalWindows, type SignedRegionalWindowPlan } from "./regional-window";
+import {
+  planPortableRegionalWindows,
+  readRegionalWindowSource,
+  type SignedRegionalWindowPlan,
+} from "./regional-window";
 import { measureRegionalWindowCandidate } from "./regional-window-candidate";
-import { createScopedWindowReleaseHost } from "./regional-window-write";
+import { createScopedWindowReleaseHost, type ScopedWindowHeld } from "./regional-window-write";
+import { exactNativeWindowPolicy } from "./regional-window-hold";
+import type { ReviewedRepeat } from "./regional-repeat-write-proof";
 import {
   hasScopedWindowWrite,
+  hasScopedRepeatWrite,
   scopedWindowReleaseEdition,
   windowWriteHead,
 } from "./regional-window-write-contract";
@@ -42,8 +57,8 @@ export type ScopedFlightReleaseResult =
  * @param kit - Compiled exact Site edition. @param chart - The verified original Site chart.
  * @param services - Lazy borrow from the same bounded compute pool.
  * @param ownsWriter - Live viewport authority, distinct from a camera or scout result.
- * @returns The existing Flight panel's optional one-shot author. Only approve
- * makes a current typed write intent; a review alone cannot mint a hold. */
+ * @returns The existing Flight panel's exact author. Only its explicit
+ * action makes a typed write intent; a review cannot mint a hold. */
 export function createScopedFlightWindowAuthor(
   journal: WorldJournal,
   kit: SiteInstallation,
@@ -51,17 +66,27 @@ export function createScopedFlightWindowAuthor(
   services: () => RegionalSelectionServices,
   ownsWriter: () => boolean,
 ) {
-  if (!hasScopedWindowWrite(kit.metadata) || journal.head().parent || !ownsWriter()) return;
-  const pending = new WeakMap<
-    QualifiedFlightRegion,
+  const repeated = hasScopedRepeatWrite(kit.metadata);
+  if ((!repeated && !hasScopedWindowWrite(kit.metadata)) || journal.head().parent || !ownsWriter())
+    return;
+  type Observation = {
+    readonly head: ReturnType<typeof journal.head>;
+    readonly view: ReturnType<typeof journal.read>;
+    readonly report: SignedRegionalWindowPlan;
+    readonly matches: (eye: Vec3) => boolean;
+    readonly focus: Cell;
+    readonly output: string;
+    readonly stop: AbortSignal;
+    readonly progress?: "review-another" | "reopen";
+  };
+  const pending = new WeakMap<QualifiedFlightRegion, Observation>();
+  const held = new WeakMap<
+    FlightRegionalHold,
     {
-      readonly head: ReturnType<typeof journal.head>;
-      readonly view: ReturnType<typeof journal.read>;
-      readonly report: SignedRegionalWindowPlan;
-      readonly matches: (eye: Vec3) => boolean;
-      readonly focus: Cell;
-      readonly output: string;
-      readonly stop: AbortSignal;
+      original: Observation;
+      receipt: ScopedWindowHeld;
+      split: NonNullable<ReturnType<typeof createScopedWindowReleaseHost>["split"]>;
+      setEye: (camera: () => Vec3) => void;
     }
   >();
   let completed = false;
@@ -82,13 +107,123 @@ export function createScopedFlightWindowAuthor(
     return false;
   }
 
+  /** Remove the original preview before any asynchronous approval. The
+   * Phase-1 signal must not be treated as the next phase's authorization. */
+  async function issue(receipt: QualifiedFlightRegion, camera: () => Vec3, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const original = pending.get(receipt);
+    if (!original || !receipt.window || !current(receipt, camera())) return stale;
+    pending.delete(receipt);
+    let active = true,
+      eye = camera;
+    const allowed = () => (active &&= ownsWriter() && original.matches(eye()));
+    const recipient = createScopedWindowReleaseHost(journal, kit, services(), allowed);
+    const reviewed = await recipient.review(
+      original.report,
+      {
+        edition: scopedWindowReleaseEdition,
+        source: windowWriteHead(original.head),
+        edge: receipt.window.edge,
+        transverseStation: receipt.window.station,
+        provider: receipt.provider,
+        command: parseDurableId("player:scoped-window-" + crypto.randomUUID(), ""),
+      },
+      signal,
+    );
+    if (reviewed.kind !== "ScopedWindowReleaseApproval")
+      return { kind: "Unresolved" as const, reason: reviewed.reason };
+    // Same station and provider are necessary but not sufficient. Never
+    // silently substitute a different bearing or threshold fit on Reserve.
+    if (reviewed.output !== original.output)
+      return { kind: "Unresolved" as const, reason: "OfferChanged" };
+    return {
+      kind: "Issue" as const,
+      original,
+      recipient,
+      reviewed,
+      setEye: (next: () => Vec3) => {
+        eye = next;
+      },
+    };
+  }
+
+  function currentHeld(receipt: FlightRegionalHold, eye: Vec3) {
+    const proof = held.get(receipt);
+    if (!proof) return false;
+    if (proof.original.matches(eye) && proof.split.current(proof.receipt)) return true;
+    held.delete(receipt);
+    return false;
+  }
+
+  // No recovery or auto-resume for an abandoned hold. JSON or archived
+  // receipts never convey permission to build in a different live World.
+  const author: FlightRegionalAuthor | undefined = repeated
+    ? {
+        current: (receipt, eye) =>
+          receipt.kind === "Held" ? currentHeld(receipt, eye) : current(receipt, eye),
+        async reserve(receipt, camera, signal) {
+          const issued = await issue(receipt, camera, signal);
+          if (issued.kind !== "Issue") return issued;
+          const split = issued.recipient.split;
+          if (!split) return stale;
+          const result = await split.reserve(issued.reviewed, signal);
+          if (result.kind !== "ScopedWindowHeld")
+            return {
+              kind: "Unresolved",
+              reason: result.kind === "Unresolved" ? result.reason : result.kind,
+            };
+          const display = freezeData({
+            kind: "Held" as const,
+            region: receipt.region,
+            proposal: receipt,
+            reservation: result.reservation,
+            revision: result.revision,
+          });
+          if (!signal.aborted && issued.original.matches(camera()) && split.current(result))
+            held.set(display, {
+              original: issued.original,
+              receipt: result,
+              split,
+              setEye: issued.setEye,
+            });
+          // Even a late cancellation must say that the reservation was recorded.
+          return display;
+        },
+        async build(receipt, camera, signal) {
+          const proof = held.get(receipt);
+          if (!proof || !currentHeld(receipt, camera())) return stale;
+          held.delete(receipt);
+          proof.setEye(camera);
+          const result = await proof.split.build(proof.receipt, signal);
+          if (result.kind === "Built") {
+            completed = proof.original.progress !== "review-another";
+            return {
+              ...result,
+              focus: proof.original.focus,
+              ...(proof.original.progress && { sequence: proof.original.progress }),
+            };
+          }
+          if (result.kind === "Recorded") {
+            completed = true;
+            return result;
+          }
+          return { kind: "Unresolved", reason: result.reason };
+        },
+      }
+    : undefined;
+
   return {
     current,
+    author,
     /** @param eye - Position recorded by the explicit review click, not an ambient demand.
      * @param signal - Review lifetime. @returns Read-only native evidence or a classified stop. */
     async review(eye: Vec3, signal: AbortSignal): Promise<FlightRegionReview> {
       signal.throwIfAborted();
-      if (completed) return { kind: "Refused", reason: "WindowReleaseComplete" };
+      if (completed)
+        return {
+          kind: "Refused",
+          reason: repeated ? "ReleaseBudgetSpent" : "WindowReleaseComplete",
+        };
       const region = regionAtSiteCamera(chart, eye);
       if (!region) return { kind: "Refused", reason: "Scope" };
       const source = journal.snapshot();
@@ -116,6 +251,27 @@ export function createScopedFlightWindowAuthor(
       const row = report.plan.find((r) => r.kind === "Opportunity" && r.requirement.retaining);
       if (!row || row.kind !== "Opportunity")
         return { kind: "Refused", reason: "NoRaisedOpportunity", region };
+      let repeat: ReviewedRepeat | undefined;
+      if (repeated) {
+        const typed = readRegionalWindowSource(journal, kit, report);
+        const edge = [row.edge.lower, row.edge.upper] as const;
+        const scope = typed && selectSiteRegionalContinuation(typed.typed, edge);
+        if (!typed || scope?.kind !== "Selected" || scope.id !== row.clause)
+          return { kind: "Refused", reason: "IncompleteContext", region };
+        const { reviewScopedRepeatBudget } = await import("./regional-repeat-write-proof");
+        const counted = await reviewScopedRepeatBudget(
+          journal,
+          kit,
+          edge,
+          exactNativeWindowPolicy(scope, typed.style),
+          reader,
+          signal,
+        );
+        if (!same(source)) return { kind: "Refused", reason: "Stale", region };
+        if (counted.kind !== "ReviewedRepeat")
+          return { kind: "Refused", reason: counted.reason, region };
+        repeat = counted;
+      }
       const native = await measureRegionalWindowCandidate(
         journal,
         kit,
@@ -123,6 +279,8 @@ export function createScopedFlightWindowAuthor(
         row.id,
         reader,
         signal,
+        undefined,
+        repeat?.census,
       );
       signal.throwIfAborted();
       if (!same(source)) return { kind: "Refused", reason: "Stale", region };
@@ -151,6 +309,11 @@ export function createScopedFlightWindowAuthor(
         focus: fit.retaining.lot.sourcePage,
         output: fit.retaining.output,
         stop: signal,
+        ...(repeat?.witness.prior
+          ? { progress: "reopen" as const }
+          : repeat?.witness.maxEdges === 2
+            ? { progress: "review-another" as const }
+            : {}),
         matches(eye) {
           const here = regionAtSiteCamera(chart, eye);
           return here?.[0] === x && here[1] === z;
@@ -167,32 +330,10 @@ export function createScopedFlightWindowAuthor(
       camera: () => Vec3,
       signal: AbortSignal,
     ): Promise<ScopedFlightReleaseResult> {
-      signal.throwIfAborted();
-      const original = pending.get(receipt);
-      if (!original || !receipt.window || !current(receipt, camera())) return stale;
-      pending.delete(receipt);
-      let active = true;
-      const allowed = () =>
-        (active &&= !signal.aborted && ownsWriter() && original.matches(camera()));
-      const recipient = createScopedWindowReleaseHost(journal, kit, services(), allowed);
-      const reviewed = await recipient.review(
-        original.report,
-        {
-          edition: scopedWindowReleaseEdition,
-          source: windowWriteHead(original.head),
-          edge: receipt.window.edge,
-          transverseStation: receipt.window.station,
-          provider: receipt.provider,
-          command: parseDurableId("player:scoped-window-" + crypto.randomUUID(), ""),
-        },
-        signal,
-      );
-      if (reviewed.kind !== "ScopedWindowReleaseApproval")
-        return { kind: "Unresolved", reason: reviewed.reason };
-      // Same station and provider are necessary but not sufficient. A changed
-      // bearing/threshold fit must be reviewed again, not silently substituted.
-      if (reviewed.output !== original.output)
-        return { kind: "Unresolved", reason: "OfferChanged" };
+      if (repeated) return stale;
+      const issued = await issue(receipt, camera, signal);
+      if (issued.kind !== "Issue") return issued;
+      const { recipient, reviewed, original } = issued;
       const result = await recipient.publish(reviewed, signal);
       if (result.kind === "Built" || result.kind === "Recorded" || result.kind === "Reserved")
         completed = true;

@@ -8,6 +8,7 @@ import { geometryBytes } from "../../compute/site/packet";
 import { nativeIndexedDraw } from "../transport/native-connect-stock";
 import { roadDraws } from "../../rendering/site/transport/draws";
 import type { SiteCompanionMember } from "./companion-read";
+import type { restoreRegionalRaisedPair } from "./regional-pair";
 
 type HorizontalAxis = 0 | 1;
 type SignedPage = { readonly cell: Cell; readonly nativeMm: Cell };
@@ -404,4 +405,37 @@ export function regionalHomeCompanion(
     contactBytes(indexed.near.collision) +
     contactBytes(indexed.far.collision);
   return bytes > maxScopeBytes ? undefined : { asset, cell: page.cell, bytes, indexed };
+}
+
+type RetainedPair = NonNullable<Awaited<ReturnType<typeof restoreRegionalRaisedPair>>>;
+
+/** Each already accepted native pair is projected using exact signed page
+ * addresses and the existing seam compiler. Never derive a page/owner from
+ * the camera, construction bounds or fragment count. */
+export function regionalRaisedPairCompanions(pair: RetainedPair) {
+  const { display, native } = pair;
+  if (!native.retaining || !pair.levels) return;
+  const containingPage = display.pages.find(({ cell }) =>
+    cell.every((n, axis) => n === display.lotPage[axis]),
+  );
+  if (!containingPage || containingPage.nativeMm.some((n, axis) => n !== display.lotPageMm[axis]))
+    return;
+  const road = regionalRoadCompanions(
+    pair.asset,
+    pair.levels,
+    display.contacts,
+    display.originMm,
+    display.pitchMm,
+    display.pages,
+  );
+  const home = regionalHomeCompanion(
+    pair.dwelling.asset,
+    native.near,
+    native.far,
+    native.originMm,
+    native.turn,
+    containingPage,
+    native.retaining.plate,
+  );
+  return road && home ? [...road, home] : undefined;
 }

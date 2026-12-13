@@ -34,7 +34,10 @@ import {
   regionalHomeCompanion,
   regionalRoadCompanions,
 } from "../../../apps/client/composition/site/regional-companion-mesh";
-import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
+import {
+  authoringTools,
+  resolvePlayerCatalog,
+} from "../../../apps/client/player/capabilities/registry";
 import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
 import { inspectRaisedCompanionWindow } from "./raised-companion-window";
 import { companionWorkerTransport } from "./companion-worker-transport";
@@ -311,13 +314,13 @@ it("uses a signed two-edge budget to publish and independently recover two real 
     ).toBeUndefined();
     expect(actual.dispatched).toHaveLength(beforePoisonedRead);
 
-    // A registered Site stock loader is not itself an ordinary Player recipient.
-    await expect(
-      resolvePlayerCatalog(root.catalog, {
-        seed: root.seed,
-        identity: { world: root.world, timeline: root.timeline },
-      }),
-    ).rejects.toThrow("Saved World catalog unavailable or ambiguous");
+    // The new exact Player recipient is import/Continue only: no Tools/menu
+    // entry can implicitly give a standard world a different writer.
+    const { capability } = await resolvePlayerCatalog(root.catalog, {
+      seed: root.seed,
+      identity: { world: root.world, timeline: root.timeline },
+    });
+    expect(authoringTools(capability)).toBeUndefined();
     const site = await restoreSite(load, undefined, kit);
     const pairs = [r1, r2];
     const members = pairs.flatMap((pair) => {

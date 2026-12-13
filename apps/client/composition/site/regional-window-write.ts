@@ -45,6 +45,13 @@ export interface ScopedWindowReleaseApproval {
   readonly output: string;
   readonly transverseStation: number;
 }
+/** A separate, locally issued receipt for committed land, not transferable
+ * build consent. Neither the saved hold nor a cloned display value opens the host. */
+export interface ScopedWindowHeld {
+  readonly kind: "ScopedWindowHeld";
+  readonly reservation: DurableId;
+  readonly revision: number;
+}
 interface Prepared {
   readonly owner: WorldJournal;
   readonly kit: SiteInstallation;
@@ -110,14 +117,121 @@ export function createScopedWindowReleaseHost(
   services: RegionalSelectionServices,
   ownsWriter: () => boolean,
 ) {
-  const owned = new WeakMap<
-    ScopedWindowReleaseApproval,
+  type Run = {
+    initial: Prepared;
+    reserve: Extract<Awaited<ReturnType<typeof reviewScopedWindowHold>>, { kind: "Review" }>;
+    pair: DurableId;
+    qualification: string;
+  };
+  const owned = new WeakMap<ScopedWindowReleaseApproval, Run>();
+  const heldRuns = new WeakMap<
+    ScopedWindowHeld,
     {
-      initial: Prepared;
-      reserve: Extract<Awaited<ReturnType<typeof reviewScopedWindowHold>>, { kind: "Review" }>;
-      pair: DurableId;
+      run: Run;
+      after: ReturnType<typeof world.snapshot>;
     }
   >();
+
+  async function reserveLand(approval: ScopedWindowReleaseApproval, signal: AbortSignal) {
+    const run = owned.get(approval);
+    owned.delete(approval);
+    signal.throwIfAborted();
+    if (!run?.initial.current()) return stale;
+    const held = await reserveReviewedSettlement(world, run.reserve, signal, run.initial.current);
+    if (held.kind !== "Committed") return held;
+    const output = freezeData({
+      kind: "ScopedWindowHeld" as const,
+      reservation: run.reserve.edge,
+      revision: held.outcome.revision,
+    });
+    heldRuns.set(output, { run, after: world.snapshot() });
+    return output;
+  }
+
+  function receiptCurrent(held: ScopedWindowHeld) {
+    const claim = heldRuns.get(held);
+    return (
+      !!claim &&
+      ownsWriter() &&
+      world.head() === claim.after.head &&
+      world.read() === claim.after.view &&
+      claim.after.head.revision === held.revision &&
+      claim.after.view.reservation(held.reservation)?.verifiedRevision === held.revision &&
+      world.batchAtRevision(held.revision)?.outcome.hash === claim.run.reserve.hash
+    );
+  }
+
+  async function buildOnLand(held: ScopedWindowHeld, signal: AbortSignal) {
+    const claim = heldRuns.get(held);
+    const accepted = receiptCurrent(held);
+    heldRuns.delete(held);
+    if (!claim) return stale;
+    const { reserve, pair, qualification } = claim.run;
+    const { after } = claim;
+    const stop = (reason: string) => ({
+      kind: "Reserved" as const,
+      hold: held.reservation,
+      revision: held.revision,
+      reason,
+    });
+    let active = accepted;
+    const current = () =>
+      (active &&=
+        !signal.aborted &&
+        ownsWriter() &&
+        world.head() === after.head &&
+        world.read() === after.view);
+    if (!current()) return stop(signal.aborted ? "Cancelled" : "Stale");
+    retainedFences.set(current, {
+      owner: world,
+      kit,
+      held: reserve.edge,
+      command: pair,
+      qualification,
+    });
+    try {
+      const checked = await reviewRegionalRaisedPair(
+        world,
+        kit,
+        reserve.edge,
+        qualification,
+        pair,
+        services,
+        signal,
+        current,
+      );
+      if (!current()) return stop(signal.aborted ? "Cancelled" : "Stale");
+      if (checked.kind !== "Review") return stop(checked.reason);
+      const [dwelling] = checked.companions ?? [];
+      if (!dwelling) return stop(incomplete.reason);
+      const built = await submitRegionalRaisedPair(world, checked, signal);
+      if (built.kind !== "Committed")
+        return stop(built.kind === "Unresolved" ? built.reason : built.kind);
+      const revision = built.outcome.revision,
+        batch = world.batchAtRevision(revision);
+      if (
+        !batch ||
+        batch.outcome.hash !== checked.hash ||
+        world.birthBatch(checked.owner) !== batch ||
+        world.birthBatch(dwelling) !== batch ||
+        world.read().reservationUse(checked.owner)?.obligation !== reserve.edge ||
+        world.read().reservationUse(dwelling)?.obligation !== reserve.edge
+      )
+        return { kind: "Recorded" as const, revision };
+      return {
+        kind: "Built" as const,
+        revision,
+        road: checked.owner,
+        dwelling,
+        hold: reserve.edge,
+      };
+    } catch (error) {
+      if (signal.aborted || !ownsWriter()) return stop("Cancelled");
+      throw error;
+    } finally {
+      retainedFences.delete(current);
+    }
+  }
   return {
     async review(
       plan: SignedRegionalWindowPlan,
@@ -214,94 +328,23 @@ export function createScopedWindowReleaseHost(
       };
       live.set(receipt, initial);
       // The ingress capability exists only inside this host's review. The
-      // eventual caller sees a one-shot publish handle, not a Reserve mint.
+      // caller receives only a scoped, single-use receipt, not a Reserve mint.
       const reserve = await reviewScopedWindowHold(world, kit, receipt, reserveId, signal).finally(
         () => live.delete(receipt),
       );
       if (reserve.kind !== "Review" || !current())
         return reserve.kind === "Review" ? stale : reserve;
-      owned.set(receipt, { initial, reserve, pair });
+      owned.set(receipt, { initial, reserve, pair, qualification: receipt.qualification });
       return receipt;
     },
     async publish(approval: ScopedWindowReleaseApproval, signal: AbortSignal) {
-      signal.throwIfAborted();
-      const run = owned.get(approval);
-      owned.delete(approval);
-      if (!run?.initial.current()) return stale;
-      const { reserve, pair, initial } = run;
-      const held = await reserveReviewedSettlement(world, reserve, signal, initial.current);
-      if (held.kind !== "Committed") return held;
-      const revision = held.outcome.revision,
-        after = world.snapshot();
-      const stop = (reason: string) => ({
-        kind: "Reserved" as const,
-        hold: reserve.edge,
-        revision,
-        reason,
-      });
-      let active = true;
-      const current = () =>
-        (active &&=
-          !signal.aborted &&
-          ownsWriter() &&
-          world.head() === after.head &&
-          world.read() === after.view);
-      if (
-        after.head.revision !== revision ||
-        after.view.reservation(reserve.edge)?.verifiedRevision !== revision ||
-        world.batchAtRevision(revision)?.outcome.hash !== reserve.hash ||
-        !current()
-      )
-        return stop(signal.aborted ? "Cancelled" : "Stale");
-      retainedFences.set(current, {
-        owner: world,
-        kit,
-        held: reserve.edge,
-        command: pair,
-        qualification: approval.qualification,
-      });
-      try {
-        const checked = await reviewRegionalRaisedPair(
-          world,
-          kit,
-          reserve.edge,
-          approval.qualification,
-          pair,
-          services,
-          signal,
-          current,
-        );
-        if (!current()) return stop(signal.aborted ? "Cancelled" : "Stale");
-        if (checked.kind !== "Review") return stop(checked.reason);
-        const [dwelling] = checked.companions ?? [];
-        if (!dwelling) return stop(incomplete.reason);
-        const built = await submitRegionalRaisedPair(world, checked, signal);
-        if (built.kind !== "Committed")
-          return stop(built.kind === "Unresolved" ? built.reason : built.kind);
-        const revision = built.outcome.revision,
-          batch = world.batchAtRevision(revision);
-        if (
-          !batch ||
-          batch.outcome.hash !== checked.hash ||
-          world.birthBatch(checked.owner) !== batch ||
-          world.birthBatch(dwelling) !== batch ||
-          world.read().reservationUse(checked.owner)?.obligation !== reserve.edge ||
-          world.read().reservationUse(dwelling)?.obligation !== reserve.edge
-        )
-          return { kind: "Recorded" as const, revision };
-        return {
-          kind: "Built" as const,
-          revision,
-          road: checked.owner,
-          dwelling,
-          hold: reserve.edge,
-        };
-      } catch (error) {
-        if (signal.aborted || !ownsWriter()) return stop("Cancelled");
-        throw error;
-      } finally {
-        retainedFences.delete(current);
-      }
+      const held = await reserveLand(approval, signal);
+      return held.kind === "ScopedWindowHeld" ? buildOnLand(held, signal) : held;
     },
+    // Only the new exact edition offers two distinct Flight actions. The old
+    // explicit one-shot path still calls the same serialized pair of steps.
+    split: hasScopedRepeatWrite(kit.metadata)
+      ? { reserve: reserveLand, build: buildOnLand, current: receiptCurrent }
+      : undefined,
   };
 }

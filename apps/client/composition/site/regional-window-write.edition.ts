@@ -44,7 +44,12 @@ async function loadScopedReleaseWriter(repeated: boolean) {
 }
 
 export default [
-  { catalog: scopedRepeatWriteCatalog, load: loadScopedRepeatWriteSite },
+  {
+    catalog: scopedRepeatWriteCatalog,
+    load: loadScopedRepeatWriteSite,
+    companions: () =>
+      import("./regional-repeat-companion").then((m) => m.readRepeatedRegionCompanions),
+  },
   {
     catalog: scopedWindowWriteCatalog,
     load: loadScopedWindowWriteSite,
