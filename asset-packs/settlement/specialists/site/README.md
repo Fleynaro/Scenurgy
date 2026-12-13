@@ -187,6 +187,12 @@ a new persistent regional rules layer for future commands or a replacement for
 the [existing signed-frontage palette](../../site/regions/README.md).
 Run [the gateway and geometry tests](../../../../tests/integration/generation/site-scoped-palette.test.ts)
 for native buildings, nested scopes, and deliberately incompatible requests.
+The [independent Buildings and Levels test](../../../../tests/integration/player/p20-spatial-style.test.ts)
+changes each outer axis in isolation on otherwise identical worlds and remeasures
+near/far geometry, substrates, paint and both connected physical seams after
+cold recovery. Builders translate the resolved scalars with ordinary local
+functions; the coordinator does not select a style preset. Richness here is a
+finish-quality/expense proxy, not a monetary price, budget or resource ledger.
 
 Run `npm exec vitest run tests/integration/assets/site-stock-kit.test.ts`. Two instruments satisfy one abstract type, a local period override reverses their order and a small parcel eliminates the preferred supplier. Changing both the request and plan cannot shrink a metric reservation. These are site-level checks, not claims about another pack’s geometry or mobile readiness.
 
