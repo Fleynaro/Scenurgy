@@ -349,6 +349,32 @@ region's bounded 25-page window is active. The other region remains
 signed history until inspected. Both viewpoints use the same immutable
 save, no additional residency grant or browser/mobile performance claim.
 
+## Read-only sparse signed regional windows
+
+An optional [window planner](regional-window.ts) reopens the existing
+signed v2 Director charter and exact inner overrides. A query is a union
+of up to four explicit coarse windows, not its enclosing rectangle or
+a camera radius. At most 16 input cells, 64 incident edges and 128 local
+terrain samples are allowed. It reserves every candidate edge's sample
+and wire credits before opening the source and rechecks the encoded
+result (at most 128 KiB). It builds no geometry pages.
+
+Both sides derive the same partition, world/seed/metric edge identity and
+transverse observation slot. Out-of-charter and split-clause edges are
+reported without sampling them. A wet, retained, unknown or over-grade
+station is a deferred observation, not proof that all of that edge is
+closed. An opportunity records two signed station samples, not a road,
+verified bearing surface, free lot, reservation or writer permission.
+The world/seed edge identity does not change on a local policy refinement;
+only the affected planning records take a new decision hash.
+
+The [two translated hold-outs](../../../../tests/integration/settlement/site-regional-window.test.ts)
+prove the same commitments from opposite endpoints, overlapping unions,
+reordered declarations and a cold authenticated root (no new saved
+record). Each visits 3 coarse cells and 12 terrain stations more than
+1,500 coarse cells apart, with no intervening generation; no default
+catalog, Player control or F11 authority is added.
+
 ## One explicit bounded regional release
 
 The opt-in [host prototype](regional-publication.ts) prepares one second
