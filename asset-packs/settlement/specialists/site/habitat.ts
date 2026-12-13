@@ -135,3 +135,19 @@ export const cascadeSitePack: SiteProviderPack = {
     cascade: "spill/v1",
   },
 };
+
+/** Same sovereign field and cascade as 1.6. Resolve close optical sprays
+ * inside the old wood envelope, without changing distant or rigid facets. */
+export const plumeSitePack: SiteProviderPack = {
+  ...cascadeSitePack,
+  version: "1.7.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.7.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+  },
+};

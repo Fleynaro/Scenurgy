@@ -5,6 +5,7 @@ import {
   riparianSitePack,
   siteDraft,
   cascadeSitePack,
+  plumeSitePack,
   subalpineSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
@@ -145,7 +146,7 @@ it("keeps the previous wet surface and exact metric front readers", async () => 
   const priorLock = "b5e095c7483fa6b4d0bbb34a576fa4c608fad47475e2264a1c9ffba002b6cdd3";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.6\.0-/u);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.7\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("habitat")).toEqual(
     (await installUpland(subalpineSitePack)).metadata.packPin("habitat"),
@@ -160,7 +161,9 @@ it("retains pre-graph rooms for the original cascade catalog", async () => {
   expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.3\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
-  expect(prior.metadata.packPin("habitat")).toEqual(active.metadata.packPin("habitat"));
+  expect(prior.metadata.packPin("habitat")).toEqual(
+    (await installUpland(cascadeSitePack)).metadata.packPin("habitat"),
+  );
 }, 20000);
 
 it("cannot grant vehicle lanes by reopening a pedestrian catalog", async () => {
@@ -171,6 +174,16 @@ it("cannot grant vehicle lanes by reopening a pedestrian catalog", async () => {
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("streetlanes")).toBeUndefined();
   expect(prior.metadata.packPin("streetfronts")).toEqual(active.metadata.packPin("streetfronts"));
+}, 20000);
+
+it("keeps the previous canopy reader and collector rights byte-exact", async () => {
+  const priorLock = "99e5d785600ada195087baf11712c7b4e3ee32c79a9bc971a6ff2e535b6c2dcc";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.7\.0-/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("habitat")?.version).toMatch(/^1\.6\.0-/u);
+  expect(prior.metadata.packPin("streetlanes")).toEqual(active.metadata.packPin("streetlanes"));
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
@@ -332,12 +345,12 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   for (const packageName of ["built", "move", "district", "hollow", "regional", "traverse"])
     expect(active.metadata.packPin(packageName)).toEqual(former.metadata.packPin(packageName));
   // The terrain upgrade is intentional. Both editions must still select their
-  // own exact provider manifests; reopening the old World must not gain 1.6.0.
+  // own exact provider manifests; reopening the old World must not gain 1.7.0.
   const oldTerrain = former.metadata.packPin("habitat"),
     newTerrain = active.metadata.packPin("habitat");
   expect(oldTerrain?.version).toMatch(/^1\.2\.1-[0-9a-f]{64}$/u);
-  expect(newTerrain?.version).toMatch(/^1\.6\.0-[0-9a-f]{64}$/u);
-  expect(newTerrain).toEqual((await installUpland(cascadeSitePack)).metadata.packPin("habitat"));
+  expect(newTerrain?.version).toMatch(/^1\.7\.0-[0-9a-f]{64}$/u);
+  expect(newTerrain).toEqual((await installUpland(plumeSitePack)).metadata.packPin("habitat"));
   expect(newTerrain?.digest).not.toBe(oldTerrain?.digest);
   for (const edition of [historical, native, regional]) {
     const grant = await siteForLock(edition);

@@ -10,7 +10,7 @@ export class SiteSurfaceDetail extends MaterialPluginBase {
    * @param frame - Displayed survey frame, also used by the adjacent signed blocks. */
   constructor(
     m: PBRMaterial,
-    private readonly stock: "earth" | "wood" | "water",
+    private readonly stock: "earth" | "wood" | "water" | "leaf",
     private readonly frame: FinishFrame,
   ) {
     // Babylon caches effects by defines. A later plugin (the shared
@@ -35,7 +35,9 @@ export class SiteSurfaceDetail extends MaterialPluginBase {
   }
   /** @param buffer - Existing finish buffer. Read the active frame, not a queued origin. */
   public override bindForSubMesh(buffer: UniformBuffer): void {
-    const p = this.frame[this.stock];
+    // Foliage shares the 5.3 samples/metre earth lattice. Integer
+    // harmonics of a reduced phase stay periodic across a signed rebase.
+    const p = this.frame[this.stock === "leaf" ? "earth" : this.stock];
     buffer.updateFloat4("sitePhase", p.x, p.y, p.z, p.w);
   }
   /** @param stage - Native shader stage. @returns Fragment albedo contribution for this stock. */
@@ -62,6 +64,17 @@ export class SiteSurfaceDetail extends MaterialPluginBase {
         float soilPatch=siteField(p*.62+sitePhase.zw);
         float fade=1.-smoothstep(.05,.6,length(fwidth(p)));
         surfaceAlbedo*=.90+.19*soilPatch+.14*(blade-.5)*fade;
+      `,
+      leaf: `
+        // Filtered albedo only. Triangle coverage still controls shadows,
+        // contact and CPU visibility; never discard a hit in the shader.
+        vec2 p=(vPositionW.xz+vPositionW.y*vec2(.73,-.94))*5.3+sitePhase.xy;
+        float rangeAA=length(fwidth(p));
+        float bush=siteField(p);
+        float blade=siteField(vec2(3.*p.x+p.y,2.*p.y-p.x));
+        float groups=(smoothstep(.25,.75,bush)-.5)*(1.-smoothstep(.25,1.45,rangeAA));
+        float veins=(blade-.5)*(1.-smoothstep(.08,.78,rangeAA));
+        surfaceAlbedo*=vec3(1.)+vec3(1.06,.89,.60)*groups+veins*.84;
       `,
       wood: `
         vec2 p=vec2(vPositionW.x+.8*vPositionW.z,vPositionW.y+.36*vPositionW.z);

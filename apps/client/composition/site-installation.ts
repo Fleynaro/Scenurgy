@@ -473,6 +473,34 @@ const historical: readonly {
       "streetfronts",
     ],
   },
+  {
+    // Exact two-lane collector catalog before open near woodland crowns.
+    lock: "99e5d785600ada195087baf11712c7b4e3ee32c79a9bc971a6ff2e535b6c2dcc",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.6.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.3.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

@@ -41,6 +41,10 @@ export class TreeMesh {
   private readonly surfaces: SurfaceRange[] = [];
   private readonly recess: number[] = [];
 
+  /** @param plumes - Open, pigmented reduction for a non-atlas resident.
+   * The growth inspector and archived foliage use the original geometry. */
+  constructor(private readonly plumes = false) {}
+
   /** Flush only the actual carved faces, not a decal or the whole trunk. */
   bindCavity() {
     if (this.recess.length) this.part("hollow", () => this.ix.push(...this.recess));
@@ -135,6 +139,13 @@ export class TreeMesh {
             (0.11 * Math.cos(theta * 5 + t * 2.7) + 0.058 * Math.cos(theta * 9 - t * 5));
           r *= 1 + s;
           tone *= 1 + 1.25 * s;
+          if (this.plumes) {
+            // Darken the damp collar. Keeping this grain address on the
+            // angular generator (not the vertex index) rejoins the UV seam
+            // and avoids four horizon rings looking like horizontal stripes.
+            const stripe = Math.round(9 * Math.atan2(outward[0], outward[2]));
+            tone *= (0.53 + 0.6 * sat(t * 6)) * (0.7 + 0.71 * noise(stem.seed, stripe, 3409));
+          }
           if (stem.hollow > 0) {
             // The +Z opening avoids the seam. A gently raised callus surrounds
             // a deep bowl; even the widest opening retains a wall at the back.
@@ -249,9 +260,10 @@ export class TreeMesh {
   ) {
     const draw = (lane: number) => noise(seed, address, lane + 4096);
     const angle = tau * draw(0);
+    const plumes = this.plumes;
     const apex = this.vertex(add(centre, up, height), up, rgb, 1.31, 1, 0.5, 1);
     const foot = this.vertex(
-      add(centre, up, -height * (0.92 - 0.25 * needle)),
+      plumes ? centre : add(centre, up, -height * (0.92 - 0.25 * needle)),
       [0, -1, 0],
       rgb,
       0.27,
@@ -260,6 +272,10 @@ export class TreeMesh {
       0,
     );
     const n = 5;
+    // Hold the five skirt tips only on the open reduction. Keep all ten
+    // original XZ anchors, the same apex and no point above that apex:
+    // the measured canopy fit cannot rescale an existing stem or limb.
+    const skirt: Vec3[] | undefined = plumes ? [] : undefined;
     for (let k = 0; k < 2; ++k)
       for (let j = 0; j < n; ++j) {
         const lane = k * n + j;
@@ -267,20 +283,56 @@ export class TreeMesh {
         const ray = radial(a);
         const scale = k ? 0.84 - 0.53 * needle : 0.97 + 0.11 * needle;
         const factor = scale * (0.76 + 0.45 * draw(12 + lane));
-        const y =
-          (k ? 0.61 - 0.11 * needle : -0.31 - 0.13 * needle) + 0.36 * (draw(24 + lane) - 0.5);
-        const point = add(add(centre, ray, radius * factor), up, height * y);
+        const heightDraw = draw(24 + lane) - 0.5;
+        const elevation = plumes
+          ? (k ? 0.52 : -0.3) + 0.75 * heightDraw
+          : (k ? 0.61 - 0.11 * needle : -0.31 - 0.13 * needle) + 0.36 * heightDraw;
+        const shade = k ? 0.76 : plumes ? 0.31 : 0.36;
+        const point = add(add(centre, ray, radius * factor), up, height * elevation);
+        if (!k) skirt?.push(point);
         const altitude = k ? 0.7 + 0.56 * needle : -0.34 + 0.27 * needle;
         this.vertex(
           point,
           unit(add(ray, up, altitude)),
           rgb,
-          (k ? 0.76 : 0.36) + 0.51 * draw(35 + lane),
+          shade + (plumes ? 0.81 : 0.51) * draw(35 + lane),
           1,
           j / n,
           k,
         );
       }
+    if (skirt) {
+      // A convex mix of two neighbouring tips and the branch node keeps
+      // each spur inside the measured radius. Needle weight lowers these
+      // lateral tips without moving its parent or the bore of the trunk.
+      const spurs = apex + 2 + n * 2;
+      for (let j = 0; j < n; ++j) {
+        const lower = skirt[j],
+          next = skirt[(j + 1) % n];
+        if (!lower || !next) throw Error("Unmeasured shoot");
+        const fan = mix(lower, next, 0.31 + 0.35 * draw(51 + j));
+        const side = mix(centre, fan, 0.76 + 0.24 * draw(61 + j));
+        const crest: Vec3 = [
+          side[0],
+          centre[1] + height * (0.37 - 0.28 * needle + 0.73 * (draw(71 + j) - 0.5)),
+          side[2],
+        ];
+        const normal = unit(add(unit(add(crest, centre, -1)), up, 0.62));
+        this.vertex(crest, normal, rgb, 0.7 + draw(102 + j) * 0.86, 1, j / n, 0.5);
+      }
+      // Each low and high folded pair shares the actual woody centre.
+      // Leave out the web between alternating rays: a hole under a tip
+      // must reveal whatever geometry is physically behind this branch.
+      for (let j = 0; j < n; ++j) {
+        const a = apex + 2 + j,
+          prev = spurs + ((j + n - 1) % n);
+        this.face(foot, a, prev);
+        this.face(a + n, a, prev);
+        this.face(apex, a + n, spurs + j);
+        this.face(foot, a + n, spurs + j);
+      }
+      return;
+    }
     // Each skew quad shares its diagonal. Wind against actual normals,
     // not a guessed outside plane on the steeper conifer tier.
     for (let j = 0; j < n; ++j) {

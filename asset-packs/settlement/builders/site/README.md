@@ -443,6 +443,53 @@ The crowns remain stylised aggregates: no atlas, wind, instanced canopy,
 woody fracture or mobile frame-time guarantee is implied. The [measured
 descent](descent/README.md) is a separate offer, not forced by the biome.
 
+### Open woodland sprays
+
+Install [plumeSitePack](../../specialists/site/habitat.ts) (habitat 1.7,
+`woodland/v5`) **instead of** `cascadeSitePack` (1.6, `woodland/v4`) to
+change the near stand. Do not swap editions on a recovered World. Both
+use the same highlands, streams, cascades, exclusion tests, canopy
+envelope and rooted [Nature specimens](../../../nature/builders/tree/growth/resident.ts).
+The survey accepts colour and normals but no alpha-tested leaf atlas.
+Closing every shoot into an opaque pentagonal lobe in 1.6 made it look
+like a solid cone, even when the underlying tree had ten distinct limbs.
+
+Each new spray spends the same 20 triangles on paired folds with gaps
+between them. A camera or optical ray can see through to the actual
+geometry behind the branch. Pigment on the root collar and leaf faces
+is independent of contact. [Indexing](nature.ts) only shares existing
+wood vertices within each part. It preserves woody face order, winding,
+ownership and optical addresses, and pays for the five extra vertices
+per spray. At site LOD1 this saves 960 transfer bytes on each 244-face
+tree. Inspection LOD0 costs 4,000 bytes more per 712-face tree and is
+not used by the survey. LOD2 retains the 64-face silhouette byte for byte.
+
+![Habitat 1.6, closed shoots at the river bend](plumes-before.jpg)
+![Habitat 1.7, perforated shoots from the same position](plumes-after.jpg)
+
+Chromium WebGL2 / Babylon, 1180 × 780, world seed 737341,
+[natureBrief](../../../../tests/integration/player/p20-nature-input.ts)
+(0.94, 4.57, 34.25). Commit and cold reopen each edition separately.
+Pass the installed stock and seed to [openSiteView](../../../../apps/client/rendering/site/index.ts)
+with the restored near survey. Camera (−53, 36, 52), target (4, 8, −17),
+vertical field of view 0.72 radians. The unpaged captures use five material
+batches. The foreground still reads as angular clumps, not individual twigs.
+
+[Cold transfer and native sightline checks](../../../../tests/integration/settlement/plumes.test.ts)
+use two paid packets and nine material batches per level in each edition.
+Occupied stations include rock and undergrowth. Bytes count the actual
+transferred typed arrays, not GPU allocations, textures or frame time.
+
+| Seed   | Occupied / trees | Near faces | Near bytes 1.6 → 1.7  | Near contact input bytes 1.6 → 1.7 | Far faces / unchanged bytes |
+| ------ | ---------------- | ---------- | --------------------- | ---------------------------------- | --------------------------- |
+| 737341 | 655 / 277        | 96,007     | 6,702,482 → 6,436,562 | 1,230,408 → 828,594                | 37,051 / 4,592,426          |
+| 812439 | 703 / 439        | 128,664    | 7,695,024 → 7,273,584 | 1,280,280 → 728,154                | 42,590 / 5,278,500          |
+
+[Signed-block and page controls](../../../../tests/integration/settlement/highland.test.ts)
+check the 1.5 MiB signed block allowance including native contacts,
+reverse delivery and exact reconstruction through 4 KiB pages. Run
+`npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
+
 ### Forest pressure across a river and a scree field
 
 [This held-out brief](../../../../tests/integration/player/p20-nature-input.ts)

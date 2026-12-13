@@ -15,6 +15,7 @@ import {
   foldedSitePack,
   highlandSitePack,
   subalpineSitePack,
+  plumeSitePack,
   cleftSitePack,
   installSiteProviders,
   karstSitePack,
@@ -95,7 +96,7 @@ it("gives free ridges more prominence without raising explicit heights, empty co
   expect(result.plan.tiles[request.size]).toMatchObject({ y: 19.5, vegetation: 0, rock: 1 });
 });
 
-it.each(["woodland/v3", "woodland/v4"] as const)(
+it.each(["woodland/v3", "woodland/v4", "woodland/v5"] as const)(
   "keeps %s measured Nature stems, sprays, canes and individual blades addressable at all three reductions",
   (edition) => {
     for (const form of ["spruce", "fir", "oak", "birch", "shrub", "tuft"] as const) {
@@ -148,7 +149,7 @@ it.each(["woodland/v3", "woodland/v4"] as const)(
   },
 );
 
-it.each([highlandSitePack, subalpineSitePack])(
+it.each([highlandSitePack, subalpineSitePack, plumeSitePack])(
   "preserves $version signed block choices through reversed dispatch and fits even a saturated 8×8 stand with native contacts",
   async (habitat) => {
     const { stock } = await installSiteProviders([habitat]);
@@ -267,8 +268,13 @@ it.each([
   25000,
 );
 
-it("keeps far cover exact and resumes an indexed spray at the minimum paid page without losing, doubling or retinting a corner", async () => {
-  const { stock } = await installSiteProviders([subalpineSitePack]);
+it.each([subalpineSitePack, plumeSitePack])(
+  "keeps $version far cover exact and resumes an indexed spray at the minimum paid page without losing, doubling or retinting a corner",
+  paidSpray,
+);
+
+async function paidSpray(habitat: typeof subalpineSitePack) {
+  const { stock } = await installSiteProviders([habitat]);
   const old = await installSiteProviders([highlandSitePack]);
   const project = solveSite({ ...request, size: 8, vegetation: 1 }, { stock });
   if (project.kind !== "Witness") throw Error(JSON.stringify(project));
@@ -324,4 +330,4 @@ it("keeps far cover exact and resumes an indexed spray at the minimum paid page 
     return;
   }
   throw Error("No indexed spray in measured stand");
-});
+}

@@ -2,6 +2,11 @@
 
 [Integration suite map](../README.md)
 
+[Near foliage](plumes.test.ts) compares two cold terrain installations,
+including old mesh bytes, transfers, dereferenced native triangles and
+paired optical gaps and occupied rays for four growth habits. See the
+[paired Babylon views](../../../asset-packs/settlement/builders/site/README.md#open-woodland-sprays).
+
 [Graded cascades](spill.test.ts) compare the 1.5 and 1.6 installations on
 the same cold river, including a narrow cave walk and bridge controls.
 The [independent mesh check](spill-measure.ts) cancels oriented wet edges,

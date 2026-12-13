@@ -187,3 +187,10 @@ height adapts to the actual leader rise. The previous fold survives as the
 default and always supplies the distant silhouette. This is not a substitute
 for the native atlas and its fine optical leaf holes at inspection distance.
 See [retained views and coverage tests](../../../../settlement/builders/site/README.md#versioned-highlands-and-measured-resident-foliage).
+
+For a survey without an atlas, `clustered: "plumes"` exposes an alternative
+20-triangle shoot. Ten skirt and crown anchors retain their horizontal
+extent. Five intermediate tips lie inside the old footprint. Folding
+towards the woody node leaves actual holes through the fan; the colour
+shader never discards a covered pixel. The distant fold and the Gallery
+walk are unchanged. See the [paired views and measured resident costs](../../../../settlement/builders/site/README.md#open-woodland-sprays).

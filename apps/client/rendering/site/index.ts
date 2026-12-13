@@ -87,8 +87,14 @@ const angles: Record<SiteViewAngle, readonly [number, number]> = {
   top: [Math.PI / 2, 0.006],
 };
 /** @param slot - Pack material contract. @param scene - Native owner.
- * @param frame - Current signed material projection. @returns Shared PBR finish. */
-function finish(slot: SiteMaterial, scene: Scene, frame: FinishFrame): PBRMaterial {
+ * @param frame - Current signed material projection. @param dapple - Keyed leaf pigment.
+ * @returns Shared PBR finish. */
+function finish(
+  slot: SiteMaterial,
+  scene: Scene,
+  frame: FinishFrame,
+  dapple: boolean,
+): PBRMaterial {
   const m = new PBRMaterial("site-" + slot, scene);
   m.albedoColor = Color3.White();
   m.metallic = slot === "metal" ? 0.44 : slot === "water" ? 0.08 : 0;
@@ -111,7 +117,7 @@ function finish(slot: SiteMaterial, scene: Scene, frame: FinishFrame): PBRMateri
     m.twoSidedLighting = true;
   }
   if (slot === "stone") new StoneDetail(m, frame);
-  if (slot === "earth" || slot === "wood" || slot === "water")
+  if (slot === "earth" || slot === "wood" || slot === "water" || (slot === "leaf" && dapple))
     new SiteSurfaceDetail(m, slot, frame);
   return m;
 }
@@ -251,7 +257,12 @@ export async function openSiteView(
     /** @param label - Shared material slot, independent of tile and source.
      * @returns A fresh scene-owned finish with the ordinary readiness hooks. */
     const createMaterial = (label: SiteMaterial) => {
-      const mat = finish(label, world, frame);
+      const mat = finish(
+        label,
+        world,
+        frame,
+        geometry.detail === "near" && options.stock?.landscape?.finish === "woodland/v5",
+      );
       if (label === "water") atmosphere.reflectWater(mat);
       if (options.frontier || rim) new WindowHorizon(mat, footprint);
       mat.onError = (_effect, errors) => {

@@ -25,13 +25,17 @@ export type CrownTraits = Pick<
 
 /** @param traits - Validated in the ordinary growth vector domain.
  * @param tier - Inspection, resident, distant.
- * @param clustered - Resolve each close spray into two rings of lobes. @returns One unscaled,
+ * @param clustered - Resolve close shoots as solid lobes or perforated plumes. @returns One unscaled,
  * local Y-up shoot graph with the regular tree's original surface names.
  * Only write the requested representation. Five paired whorls give ten
  * boughs; the distant cadence keeps one per height (137° successive yaw)
  * instead of chopping off the leader. A close look restores forked wood.
  * A neutral aspect keeps radial and vertical fitting independent of pitch. */
-export function residentTree(traits: CrownTraits, tier: 0 | 1 | 2, clustered = false) {
+export function residentTree(
+  traits: CrownTraits,
+  tier: 0 | 1 | 2,
+  clustered: boolean | "plumes" = false,
+) {
   const p = growth({
     ...traits,
     height: 5,
@@ -47,7 +51,7 @@ export function residentTree(traits: CrownTraits, tier: 0 | 1 | 2, clustered = f
     arch: 0.12,
     crooked: 0.22,
   });
-  const mesh = new TreeMesh();
+  const mesh = new TreeMesh(clustered === "plumes" && tier !== 2);
   // Return explicit media from the same walk, never derive physical contact
   // or opacity by splitting a surface ID in the survey adapter.
   const media = new Map<string, string>();

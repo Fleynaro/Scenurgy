@@ -25,7 +25,7 @@ function material(medium: string | undefined): SiteMaterial {
  * @param source - Geometry and the material declarations of the same walk.
  * @param id - Signed station namespace. @param radius - Reserved plan radius.
  * @param height - Metres above the root collar. @param thin - Grass optics.
- * @param indexedLeaves - Retain local leaf indices on capable sinks only.
+ * @param indexed - Retain bounded shoot or full resident tree indices on capable sinks.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
@@ -38,7 +38,7 @@ export function transplant(
   radius: number,
   height: number,
   thin = false,
-  indexedLeaves = false,
+  indexed?: "sprays" | "tree",
 ) {
   const { positions, normals, colors, indices, surfaces } = source.batch;
   if (!colors) throw Error("Missing Nature pigment");
@@ -76,7 +76,7 @@ export function transplant(
   for (const { slot, firstIndex, indexCount } of surfaces) {
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
-    if (indexedLeaves && mat === "leaf" && s.mesh.indexed) {
+    if (s.mesh.indexed && (indexed === "tree" || (indexed === "sprays" && mat === "leaf"))) {
       // One feature is one page address. Keep local indices in first use
       // order, preserving the original triangle order for ray inspection.
       const local = new Map<number, number>(),
@@ -132,7 +132,7 @@ const growthSeed = (seed: number) => 1 + (seed % 999999);
 
 /** @param s - Survey frame. @param p - Admitted ecological habit.
  * @param tier - Inspection / resident / distant. @param id - Stable prefix.
- * @param clustered - New shaded satellite lobes for inspection and resident stock.
+ * @param clustered - Resolve compact shoots, solid lobes or perforated leaf fans.
  * The habit merely weights continuous axes. Every specimen gets independent
  * pigment, depth, asymmetric crown and leader variation, without selecting
  * a gallery preset or redrawing the distribution at a different LOD. */
@@ -141,7 +141,7 @@ export function naturePlant(
   p: SitePlant,
   tier: PlantTier,
   id: string,
-  clustered = false,
+  clustered: boolean | "plumes" = false,
 ) {
   const { form, radius, height } = p;
   const seed = growthSeed(p.seed),
@@ -201,7 +201,13 @@ export function naturePlant(
     tier,
     clustered,
   );
-  transplant(s, source, id, radius, height, false, clustered && tier !== 2);
+  // Resident wood has 18 source vertices on the stem (72 corners)
+  // and four on each limb. Keep that indexing to pay for the open fans,
+  // not coarser bark or a larger page. Inspection has a denser eight-sided
+  // stem outside the 32-vertex patch envelope; index only its sprays.
+  const index =
+    clustered === "plumes" && tier === 1 ? "tree" : clustered && tier !== 2 ? "sprays" : undefined;
+  transplant(s, source, id, radius, height, false, index);
 }
 
 /** @param s - Outcrop frame. @param id - Signed station namespace.

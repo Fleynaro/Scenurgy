@@ -6,6 +6,13 @@
 
 The player uploads completed material batches through [openSiteView](index.ts). Each Babylon mesh retains its source triangle table, and picking looks up the actual hit's owner and local part. The [daylight projection](../atmosphere/README.md) supplies the sun, moon and hemispheric fill. Shadows are cached between significant solar rotations. Lamp finishes brighten through dusk without inferring an electrical state or adding a light per lamp. The backdrop only receives shadows. Metre-space [surface detail](surface-detail.ts) adds filtered grain to exposed soil, timber and water. All finishes, native buffers, input listeners, resize observation and render loop belong to the returned lease.
 
+A near view with the installed [woodland/v5 finish](../../../../asset-packs/settlement/builders/site/README.md#open-woodland-sprays)
+also filters the shared leaf material's albedo. This includes understory
+on that same slot. The pigment uses integer harmonics of the earth phase
+so adjacent signed blocks agree. It changes neither triangle coverage nor
+opacity and adds no material batch, texture or cutout. Unkeyed and far
+views keep the original leaf shader.
+
 [Batch upload](batch-upload.ts) binds one set of owned indexed streams to
 one PBR mesh; [display fingerprinting](display-hash.ts) covers every stream,
 material slot and ordered face range, but not the live world transform.
