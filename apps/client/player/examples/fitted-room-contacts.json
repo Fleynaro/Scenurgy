@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "9a50af7d333e97d6329b0089dcbe35b87a71a0cf551f8dbad191884781fcc91f",
+  "setting": "site:setting",
+  "defaultSeed": "409723",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [2.15],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0.12, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.72, 0.42, 184],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          "south"
+        ],
+        "id": "facing0",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          2
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "visitor-clock"
+          },
+          {
+            "shape": "pin1"
+          }
+        ],
+        "id": "pin1",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "visitor-clock"
+          },
+          "north"
+        ],
+        "id": "facing1",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "ground"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "upper"
+          },
+          {
+            "shape": "pin3"
+          }
+        ],
+        "id": "pin3",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "visitor-clock"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "visitor-clock"
+          },
+          20
+        ],
+        "id": "link1",
+        "op": "site:apart"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "ground"
+          }
+        ],
+        "id": "link2",
+        "op": "site:servedBy"
+      },
+      {
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "upper"
+          }
+        ],
+        "id": "link3",
+        "op": "site:servedBy"
+      },
+      {
+        "id": "room.ground",
+        "op": "built:inUnit",
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "ground"
+          },
+          "1.left.1"
+        ],
+        "strength": "hard"
+      },
+      {
+        "id": "room.upper",
+        "op": "built:inUnit",
+        "args": [
+          {
+            "ref": "host"
+          },
+          {
+            "ref": "upper"
+          },
+          "2.left.1"
+        ],
+        "strength": "hard"
+      }
+    ],
+    "entities": [
+      {
+        "id": "host",
+        "reuse": "new",
+        "type": "built:MultiFamily"
+      },
+      {
+        "id": "visitor-clock",
+        "reuse": "new",
+        "type": "civic-fixtures:PublicClock"
+      },
+      {
+        "id": "ground",
+        "reuse": "new",
+        "type": "furnish:LinenChest"
+      },
+      {
+        "id": "upper",
+        "reuse": "new",
+        "type": "props:Hamper"
+      }
+    ],
+    "shapes": {
+      "pin0": {
+        "kind": "point",
+        "position": [46.225, 0, 37.625]
+      },
+      "pin1": {
+        "kind": "point",
+        "position": [37.625, 0, 78.475]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [35.475, 0, 29.025]
+      },
+      "pin3": {
+        "kind": "point",
+        "position": [35.475, 0, 29.025]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [88.14999999999999, 256, 88.14999999999999],
+      "unit": "m"
+    },
+    "seed": "409723",
+    "expectedRevision": 0
+  }
+}

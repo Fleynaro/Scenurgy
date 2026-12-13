@@ -69,6 +69,27 @@ These are import files, not new menu tools. The **Walkable interiors** tool and 
 courts** keep their original catalogue. Use **Download custom preset**
 after editing; do not replace the digest in a file.
 
+## Import a two-storey furnished apartment building
+
+Download [Fitted room contacts](fitted-room-contacts.json). At `/world.html`, choose
+**Custom presets → Open preset file**, review the draft, then choose
+**Generate from JSON**. The freestanding clock marks the other end of the
+dry road. The chest is in the first-floor room, and the hamper is one
+flight up. They share a horizontal pin, but not a floor.
+
+**Edit spatial sketch** retains both room requirements alongside the map.
+To edit either room address, use **Edit structured requirements**:
+`built:inUnit(host, ground, "1.left.1")` and
+`built:inUnit(host, upper, "2.left.1")` select exact rooms on the building.
+Keep the matching `site:servedBy` relations. An explicit `site:near`
+is still an independent ground-distance requirement.
+
+Choose **Save checkpoint**, then return home and choose **Continue**.
+This file selects the [exact fitted-room edition](../../composition/site/fitted-contact.edition.ts)
+for a fresh World. It does not change Standard or add a menu tool. The
+[headless import test](../../../../tests/integration/player/fitted-room-import.test.ts)
+checks the same native contacts at both detail levels after Continue.
+
 ## Walk the upper loop
 
 [West-facing gallery](west-gallery.json) is an editable import, not a separate World
