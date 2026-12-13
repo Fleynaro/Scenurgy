@@ -1212,6 +1212,11 @@
       "sha256": "4d28a3afecfc2ebddf5d262c6f368f56e23b511e8cf4f0e36cd24e84efa20a03"
     },
     {
+      "key": "star-wars/arc-170",
+      "image": "asset-packs/star-wars/spacecraft/ships/arc-170/hd.jpg",
+      "sha256": "cf79f91bc14a7e55bcf4f79136cbbd574b7815d8f6b385def15f3777c33d0833"
+    },
+    {
       "key": "star-wars/arclight-cruiser",
       "image": "asset-packs/star-wars/spacecraft/ships/cruiser/hd.jpg",
       "sha256": "1aba65ea9e11314818376994b08834d3083d0179696492c3147331bf63323e19"

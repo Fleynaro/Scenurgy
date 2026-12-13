@@ -12,3 +12,5 @@ are independent Models cards and SDK builds. Both accept the [same flight deck](
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
 
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.
+
+The [ARC-170 Starfighter](arc-170/README.md) has two separate tandem cockpits, adjustable radiator foils and a removable astromech behind the second seat.

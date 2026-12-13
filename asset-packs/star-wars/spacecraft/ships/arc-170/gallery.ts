@@ -1,0 +1,182 @@
+import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { buildGalleryProvider, type GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
+import {
+  astromechDefaults,
+  astromechFields,
+  type AstromechControls,
+} from "../../shared/astromech-well";
+import { withAstromech } from "../../shared/astromech-bay";
+import { levels } from "../../shared/carrier-gallery";
+import { platedAlloy } from "../../shared/plated-alloy";
+import { linkArc170 } from "./builder";
+import { paint, arc170Symbols, type Finish } from "./identity";
+import {
+  decodeArc170Parameters,
+  arc170Defaults,
+  arc170Fields,
+  type Arc170Controls,
+} from "./parameters";
+import { frame } from "./frame";
+import { mul } from "../../shared/sheet-metal";
+
+/** @param p - Independent livery and circuit controls.
+ * @returns Intrinsic stocks. Bare conductors use the existing plated alloy
+ * response; coloured enamel remains a dielectric with restrained clearcoat.
+ * Only apertures and indicator lenses emit. No sky or lamp light in pigment. */
+export function arc170Finishes(p: Arc170Controls) {
+  const wear = p.wear / 100,
+    gloss = p.polish / 100;
+  const enamel = {
+    metallic: 0.14,
+    roughness: 0.69 - 0.42 * gloss,
+    weathering: wear,
+    weatheringScale: 12,
+    clearFinish: 0.42 * gloss,
+  };
+  const lamp = { emission: p.panelLights * 0.022, roughness: 0.19, metallic: 0.08 };
+  const coats: Record<Finish, GalleryFinish> = {
+    ivory: { ...enamel, rgb: p.enamel },
+    accent: { ...enamel, rgb: p.squadron },
+    blue: { ...enamel, rgb: p.capColor },
+    shell: { ...enamel, rgb: p.shellColor, metallic: 0.43 },
+    steel: platedAlloy(0xa5a39d, gloss, wear),
+    graphite: { rgb: 0x393d42, metallic: 0.45, roughness: 0.594, weathering: wear },
+    cast: { ...enamel, rgb: p.frameColor, metallic: 0.38 },
+    copper: platedAlloy(0xb26c45, gloss, wear),
+    dark: { rgb: 0x15181e, roughness: 0.579, metallic: 0.17 },
+    pad: { rgb: p.cushion, roughness: 0.797 },
+    glass: {
+      rgb: p.glassColor,
+      opacity: p.opacity / 100,
+      roughness: 0.134,
+      metallic: 0.09,
+      clearFinish: 0.75,
+    },
+    red: { ...lamp, rgb: 0xd81217 },
+    amber: { ...lamp, rgb: 0xff9a33 },
+    display: { ...lamp, rgb: 0x419dac },
+    exhaust: {
+      rgb: p.power > 0 ? p.glowColor : 0x231a1b,
+      emission: p.power * 0.039,
+      roughness: 0.4,
+    },
+  };
+  return Object.fromEntries(
+    Object.entries(coats).map(([id, value]) => [paint(id as Finish), value]),
+  );
+}
+/** @returns Inspection metadata only. Separate from the retained World install. */
+export async function arc170InspectionManifest() {
+  const { starWarsManifest } = await import("../../../worker-assets");
+  return {
+    ...starWarsManifest,
+    version: "1.18.0-arc170.1",
+    symbols: [...starWarsManifest.symbols, ...arc170Symbols],
+  };
+}
+const example = (
+  name: string,
+  description: string,
+  patch: Partial<Arc170Controls & AstromechControls>,
+) => ({
+  name,
+  description,
+  values: { ...arc170Defaults, ...astromechDefaults, ...patch, lod: "near" },
+});
+export const arc170Gallery = {
+  id: "arc-170",
+  name: "ARC-170 starfighter",
+  category: "Vehicles",
+  description:
+    "Two independently opening cockpits, removable astromech and folding split radiators.",
+  tags: [
+    "Star Wars",
+    "Galactic Republic",
+    "ARC-170",
+    "ARC-170 Starfighter",
+    "Starfighter",
+    "Astromech",
+  ],
+  featured: true,
+  fields: [
+    ...arc170Fields,
+    ...astromechFields,
+    {
+      key: "lod",
+      kind: "select",
+      label: "Geometry detail",
+      group: "Representation",
+      options: levels,
+    },
+  ],
+  presets: [
+    example(
+      "Republic · Extended",
+      "Separated radiator leaves, two empty tandem stations and a red-trimmed R2.",
+      { customEnamel: true, droidAccent: 0xb3312c },
+    ),
+    example(
+      "Republic · Boarding",
+      "Hoods raised independently, gear down, radiators folded and drives idle.",
+      {
+        gear: true,
+        canopy: 104,
+        aftCanopy: 104,
+        power: 0,
+        foilAngle: 0,
+        domeTurn: 32,
+        customEnamel: true,
+        droidAccent: 0xb3312c,
+      },
+    ),
+    example("Hangar · Refit", "Empty well, pilot access only, clean cobalt livery.", {
+      gear: true,
+      canopy: 97,
+      astromech: false,
+      foilAngle: 0,
+      power: 0,
+      squadron: 0x304e7c,
+      wear: 12,
+      polish: 76,
+    }),
+    example(
+      "Survey · Dusk",
+      "Broad sweep with an amber band, navigation hatch unlatched and R7 installed.",
+      {
+        squadron: 0xb7672a,
+        enamel: 0x697687,
+        span: 23.7,
+        sweep: 1.04,
+        foilAngle: 31,
+        aftCanopy: 17,
+        droidSeries: "R7",
+        domeTurn: -44,
+      },
+    ),
+  ],
+  /** @param values - Inspector edits. @returns Validated aircraft plus the separate optional child. */
+  async build(values) {
+    const { lod = "near", ...raw } = values,
+      resident = { ...astromechDefaults },
+      aircraft: Record<string, number | boolean | string> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: value });
+      else aircraft[key] = value;
+    }
+    checkedGalleryValues({ fields: astromechFields }, resident);
+    // An empty refit should admit the full chassis through the aperture.
+    if (!resident.astromech) aircraft.retainer = false;
+    const p = decodeArc170Parameters(aircraft),
+      f = frame(p),
+      level = levels.findIndex((e) => e.value === lod);
+    const ship = await buildGalleryProvider(
+      await arc170InspectionManifest(),
+      linkArc170,
+      p,
+      level,
+      416,
+      arc170Finishes(p),
+    );
+    return withAstromech(ship, resident, mul(f.lip, f.k), f.k, level);
+  },
+} satisfies GalleryBuilder;

@@ -18,6 +18,7 @@ import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
 import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
 import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
+import { arc170Gallery } from "./spacecraft/ships/arc-170";
 import { firesprayGallery } from "./spacecraft/ships/slave-i";
 import { xWingGallery } from "./spacecraft/ships/x-wing";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
@@ -137,7 +138,7 @@ export default [
   tieFighterGallery,
   tieInterceptorGallery,
   tieBomberGallery,
-  ...retractable([firesprayGallery, xWingGallery, yWingGallery]),
+  ...retractable([arc170Gallery, firesprayGallery, xWingGallery, yWingGallery]),
   ...onDeck([vultureDroidGallery, mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,

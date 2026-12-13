@@ -79,6 +79,7 @@
     "./spacecraft/tie-fighter": "./spacecraft/ships/tie-fighter/index.ts",
     "./spacecraft/tie-interceptor": "./spacecraft/ships/tie-interceptor/index.ts",
     "./spacecraft/tie-bomber": "./spacecraft/ships/tie-bomber/index.ts",
+    "./spacecraft/arc-170": "./spacecraft/ships/arc-170/index.ts",
     "./spacecraft/slave-i": "./spacecraft/ships/slave-i/index.ts",
     "./spacecraft/x-wing": "./spacecraft/ships/x-wing/index.ts",
     "./spacecraft/y-wing": "./spacecraft/ships/y-wing/index.ts",
