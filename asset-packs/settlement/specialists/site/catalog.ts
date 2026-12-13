@@ -24,6 +24,7 @@ export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
 export { karstSitePack, erodedKarstSitePack, incisedKarstSitePack } from "./karst";
 export { descentSitePack, cleftSitePack, foldedSitePack } from "./descent";
+export { throughSitePack } from "./through";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
 export { strataSitePack } from "./strata";

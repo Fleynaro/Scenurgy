@@ -325,6 +325,12 @@ seals the `replace-graded-pad/v1` descriptor with the metric reservation. A
 new cap, service or construction implementation requires a new edition.
 See [the joint and measured readback](../../builders/site/README.md#graded-excavation).
 
+[throughSitePack](through.ts) installs the optional
+[daylight traverse](../../builders/site/through/README.md).
+Its service `through:DaylightTraverse` asks for two open cuts and a dry,
+winding physical route. One public approach leads to an exit court within
+the same owner, not an independently occupied parcel beyond it.
+
 [karstSitePack](karst.ts) adds a different **opt-in** capability:
 `karst:UndergroundNetwork` is an abstract descendant of `site:Explore`.
 Install it with `installSiteProviders([cavernSitePack, karstSitePack])` on

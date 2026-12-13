@@ -1,0 +1,164 @@
+import { sitePedestrian, type SiteItem } from "../../../site/model";
+import { excavation, column, type Triangle } from "../cavern-check";
+import { clear } from "../karst-check";
+import { passageClaims } from "../karst-claims";
+import type { SiteGeometry, SitePoint } from "../stream";
+import { supported } from "../descent/ribbon";
+import { openSheet } from "../descent/sheet";
+import { apron, collar, throughParcel, type ThroughDemand } from "./route";
+
+const half = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
+const crown = sitePedestrian.height + sitePedestrian.skinMetres;
+
+/** @param floor - Real wearing surface triangles between both sills.
+ * @param q - Metric constraints, not the producer's path.
+ * @returns Sort positions by their measured longitudinal coordinates.
+ * A sill ends in two toes; an inner section has two additional vertices
+ * defining its level bed. Alternating bends must physically reach both
+ * sides of the authorised corridor, not merely carry bend labels. */
+function readBends(floor: readonly Triangle[], q: ThroughDemand) {
+  const rows = new Map<number, Set<number>>();
+  for (const triangle of floor)
+    for (const [x, , z] of triangle) {
+      let row = rows.get(z);
+      if (!row) rows.set(z, (row = new Set()));
+      row.add(x);
+    }
+  const waves = (rows.size - 3) / 4;
+  if (!Number.isInteger(waves) || waves < 2 || waves > 4) return;
+  const rail: SitePoint[] = [];
+  for (const [z, points] of [...rows].sort(([a], [b]) => b - a)) {
+    const xs = [...points].sort((a, b) => a - b);
+    const end = rail.length === 0 || rail.length === rows.size - 1;
+    if (points.size !== (end ? 2 : 4)) return;
+    const x = end ? 0 : (Number(xs[1]) + Number(xs[2])) / 2;
+    if (!end && Number(xs[2]) - Number(xs[1]) < q.bedMm / 1000) return;
+    const previous = rail.at(-1);
+    if (previous && Math.abs(x - previous[0]) > ((previous[2] - z) * Math.PI) / 4 + 0.00002) return;
+    rail.push([x, -q.fallMm / 1000, z]);
+  }
+  const side = Math.sign(Number(rail[2]?.[0]));
+  if (!side || (q.bank === "west" && side > 0) || (q.bank === "east" && side < 0)) return;
+  const bow = q.bowMm / 1000;
+  for (let i = 0; i <= waves * 4; i++) {
+    const x = Number(rail[i + 1]?.[0]),
+      target = side * (-1) ** Math.floor(i / 4);
+    if (
+      i % 4 === 0
+        ? Math.abs(x) > 0.00002
+        : i % 4 === 2
+          ? Math.abs(x * target - bow) > 0.00002
+          : !(x * target > 0 && x * target < bow)
+    )
+      return;
+  }
+  return { rail, waves, bank: side > 0 ? ("east" as const) : ("west" as const) };
+}
+
+/** @param item - Resolved dry lease. @param g - Actual local draw and cook.
+ * @param q - Versioned provider envelope. @returns Either the physical
+ * light-to-light path or the first refusal. No route seed, owner-reported
+ * polyline or hinted index range participates in this measurement. */
+export function inspectThrough(item: SiteItem, g: SiteGeometry, q: ThroughDemand) {
+  const step = g.coverage.cellSize;
+  const parcel = throughParcel(q);
+  if (
+    item.form !== "through:Passage" ||
+    item.floors !== 1 ||
+    item.bay ||
+    item.joint ||
+    !(step >= 1 && step <= 10) ||
+    item.width < 5 ||
+    item.depth < 9 ||
+    ![item.width, item.depth].every((v) => v < 48 && v % 2 === 1) ||
+    item.width * step < parcel.widthM ||
+    item.depth * step < parcel.depthM
+  )
+    return { kind: "Refused" as const, reason: "Parcel" };
+  const read = excavation(item, g, 8192);
+  if (!read) return { kind: "Refused" as const, reason: "Seam" };
+  const { faces, depth } = read;
+  const groups = passageClaims(g, faces);
+  if (!groups || groups.size !== 13 || !groups.has("traverse:vault"))
+    return { kind: "Refused" as const, reason: "Claims" };
+  for (const side of ["entry", "exit"]) {
+    const prefix = side + ":";
+    if (!groups.has(prefix + "vault")) return { kind: "Refused" as const, reason: "Claims" };
+    const arch = groups.get(prefix + "arch") ?? [];
+    const reverse = ([x, y, z]: SitePoint): SitePoint => [-x, y, -z];
+    if (
+      !openSheet(
+        side === "entry"
+          ? arch
+          : arch.map(([a, b, c]): Triangle => [reverse(a), reverse(b), reverse(c)]),
+        true,
+      )
+    )
+      return { kind: "Refused" as const, reason: "Arch" };
+    for (const part of ["approach:floor", "mantle:floor", "floor"])
+      if (!openSheet(groups.get(prefix + part) ?? [], false))
+        return { kind: "Refused" as const, reason: prefix + part };
+  }
+  const floor = groups.get("traverse:floor") ?? [];
+  if (!openSheet(floor, false) || !openSheet(groups.get("landing:floor") ?? [], false))
+    return { kind: "Refused" as const, reason: "Sheet" };
+  const bends = readBends(floor, q);
+  if (!bends) return { kind: "Refused" as const, reason: "Bends" };
+  const mid = apron / 2,
+    run = (2 * depth - apron) / 4,
+    gate = (-4.7 * q.fallMm) / 4940;
+  const { rail, waves, bank } = bends;
+  if (
+    Math.abs(Number(rail[0]?.[2]) - mid - run + collar) > 0.00002 ||
+    Math.abs(Number(rail.at(-1)?.[2]) - mid + run - collar) > 0.00002
+  )
+    return { kind: "Refused" as const, reason: "Sill" };
+  const route: SitePoint[] = [
+    [0, 0, depth],
+    [0, gate, mid + run],
+    ...rail,
+    [0, gate, mid - run],
+    [0, 0, -depth + apron],
+    [0, 0, -depth + mid],
+  ];
+  let headroom = Infinity,
+    grade = 0;
+  for (let leg = 1; leg < route.length; leg++) {
+    const a = route[leg - 1],
+      b = route[leg];
+    if (!a || !b) throw Error("Missing section");
+    const dx = b[0] - a[0],
+      dz = b[2] - a[2],
+      length = Math.hypot(dx, dz);
+    grade = Math.max(grade, Math.abs(a[1] - b[1]) / length);
+    if (dz >= 0 || grade > q.gradePermille / 1000 + 1e-6)
+      return { kind: "Refused" as const, reason: "Grade", leg };
+    // Clip the full ribbon and upright body slab before sampling. Missing
+    // triangles or a cap between adjacent samples cannot pass these tests.
+    if (!supported(groups, a, b, q.bedMm / 2000))
+      return { kind: "Refused" as const, reason: "Bed", leg };
+    if (!clear(faces, a, b)) return { kind: "Refused" as const, reason: "Body", leg };
+    const steps = Math.ceil(length / 0.6);
+    for (let k = 0; k <= steps; k++)
+      for (const d of [-half, 0, half]) {
+        const t = k / steps,
+          x = a[0] + t * dx + (d * dz) / length,
+          z = a[2] + t * dz - (d * dx) / length,
+          y = a[1] + t * (b[1] - a[1]);
+        const at = column(faces, x, z, y + 0.9);
+        const distance = Math.abs(z - mid) - run;
+        if (Math.abs(at.floor - y) > 0.008)
+          return { kind: "Refused" as const, reason: "Floor", leg };
+        if (distance < -0.25 && (!Number.isFinite(at.ceiling) || at.top - at.ceiling < 0.3))
+          return { kind: "Refused" as const, reason: "Cover", leg };
+        // The common Nature profile can recess a lintel outward by up
+        // to 1.35 of its 16 approach metres. Require sky beyond its
+        // scaled envelope rather than flattening the original opening.
+        if (distance > (1.35 * run) / 16 + 0.0001 && Number.isFinite(at.ceiling))
+          return { kind: "Refused" as const, reason: "Sky", leg };
+        headroom = Math.min(headroom, at.ceiling - at.floor);
+        if (headroom < crown) return { kind: "Refused" as const, reason: "Headroom", leg };
+      }
+  }
+  return { kind: "Measured" as const, route, bank, waves, grade, headroom };
+}

@@ -2,6 +2,11 @@
 
 [Integration suite map](../README.md)
 
+[Daylight traverses](through.test.ts) test 144 isolated sections and three
+cold signed sites. The [rim check](through-rim.ts) measures both drawing
+schedules against the adjacent terrain and the [native walk](through-walk.ts)
+returns after a non-cardinal, daylight-to-daylight passage.
+
 [Independent channel grades](incised-karst.test.ts) check the same dry
 footprints and all displayed exterior triangles before and after a
 1.2 installation. [Cold rays](incision-path.ts) measure half-stride

@@ -313,6 +313,13 @@ A separate optional [folded route](descent/README.md) reaches another
 level under its own upper shelf. It reuses the same open graded collar,
 not a teleport, an overlay or a change to earlier single-level cuts.
 
+## Two daylight portals
+
+A [dry traverse](through/README.md) winds between two independently
+sampled openings. The back court remains inside the graded ring, not a
+second public road reservation. The reader derives actual bends and
+checks the swept walking strip before admission.
+
 ## Branching dry cuts
 
 The [optional network supplier](../../specialists/site/karst.ts) needs at least

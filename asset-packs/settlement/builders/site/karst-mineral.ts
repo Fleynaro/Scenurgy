@@ -106,11 +106,12 @@ export function bedrock(plan: KarstPlan, seed: number, channels?: ChannelBed) {
 export type MineralField = ReturnType<typeof bedrock>;
 
 /** @param destination - Real stock, including worker budget and semantics.
- * @param field - Installed local geology. @param run - Dry half-depth.
+ * @param field - Installed local geology. @param run - Dry half-depth for a single rolled entrance.
+ * Omit for a pre-shaped section with independent collar planes.
  * @returns A local strip writer. Weld normals only within one optical part;
  * retain a crease where opposing planes meet. Store at most one strip,
  * never a second complete cave. No texture, additional draw or exterior prop. */
-export function mineralSkin(destination: Stock, field: MineralField, run: number) {
+export function mineralSkin(destination: Stock, field: Pick<MineralField, "colour">, run?: number) {
   const faces: { vertex: readonly Corner[]; n: SitePoint }[] = [];
   const vertices = new Map<string, Corner>();
   const arch: Triangle[] = [];
@@ -225,7 +226,7 @@ export function mineralSkin(destination: Stock, field: MineralField, run: number
    * triangles stay put. Both incident sheets receive one shared position. */
   function lip(v: SitePoint): SitePoint {
     const [x, y, z] = v;
-    if (y <= 0) return v;
+    if (run === undefined || y <= 0) return v;
     const wave = 0.55 + 0.31 * Math.cos(0.65 * x + 0.28 * z) + 0.12 * Math.sin(0.86 * x + 1.72 * y);
     return [x, y, z + smooth(y / 1.7) * (1 + z / run) * wave];
   }
