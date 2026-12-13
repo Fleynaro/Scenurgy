@@ -173,3 +173,17 @@ Reproduce with `npm exec -- vitest run tests/integration/nature/tree-grove.test.
 and `npm exec -- playwright test tests/browser/tree-grove.spec.ts --project=chromium-reference`
 (after the normal browser prerequisites). The browser fixture is a test-only
 WebGL consumer, not a new game route or a photograph.
+
+### Indexed woodland reductions
+
+[The resident entry point](resident.ts) reuses the same anchored branching
+walk, numeric traits and pigments when [the site adapter](../../../../settlement/builders/site/nature.ts)
+has no foliage atlas. The three explicit reductions are inspection (forks),
+resident (paired main shoots) and distant (one shoot per tier). Setting
+`clustered` resolves close sprays into an offset pair of pentagonal rings
+around the emitted parent. Each opaque cluster is one fan address with
+12 shared vertices and 20 triangles. Needle weight tapers the upper ring;
+height adapts to the actual leader rise. The previous fold survives as the
+default and always supplies the distant silhouette. This is not a substitute
+for the native atlas and its fine optical leaf holes at inspection distance.
+See [retained views and coverage tests](../../../../settlement/builders/site/README.md#versioned-highlands-and-measured-resident-foliage).

@@ -14,7 +14,7 @@ export interface SiteGroundProvider {
   readonly sample: (input: HabitatQuery) => HabitatStation;
   /** Optional station material/cover contract, independently fingerprinted.
    * Omitting it retains the exact historical survey mesh, even with a new field. */
-  readonly finish?: "woodland/v1" | "woodland/v2" | "woodland/v3";
+  readonly finish?: "woodland/v1" | "woodland/v2" | "woodland/v3" | "woodland/v4";
   /** Optional hydrograph owns grades, not water membership or road layout. */
   readonly drainage?: "headwaters/v1" | "headwaters/v2";
   /** Optional height transition on free dry ground. The second edition

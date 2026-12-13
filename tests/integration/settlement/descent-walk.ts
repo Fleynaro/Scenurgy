@@ -19,7 +19,9 @@ import { withGalleryGround } from "./gallery-walk";
  * exact XZ of the upper walking surface. The visual hit is a second check. */
 export function walkDescent(plan: SitePlan, mesh: SiteGeometry, q: DescentDemand) {
   return withGalleryGround(plan, mesh, (ground, surfaces, scene) => {
-    const owner = plan.placed.find((i) => i.form === "fold:Sink");
+    const owner = plan.placed.find(
+      (i) => i.form === (q.talus === undefined ? "fold:Sink" : "rift:Sink"),
+    );
     if (!owner) throw Error("Missing folded owner");
     const read = inspectDescent(
       owner,

@@ -22,7 +22,7 @@ export const siteContext = freezeData({
 export const siteFrame = parseDurableId("site:ground", "");
 export { cavernSitePack } from "./cavern";
 export { karstSitePack } from "./karst";
-export { descentSitePack, foldedSitePack } from "./descent";
+export { descentSitePack, cleftSitePack, foldedSitePack } from "./descent";
 export { districtSitePack } from "./district";
 export { traverseSitePack } from "./traverse";
 export { strataSitePack } from "./strata";
@@ -338,6 +338,7 @@ export {
   evergreenSitePack,
   foothillSitePack,
   highlandSitePack,
+  subalpineSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

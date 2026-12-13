@@ -12,6 +12,9 @@ export interface DescentDemand {
   /** Optional maximum horizontal aperture (millimetres), 0.75 m inside
    * the gate, 1.1 m above its centre line. Omission retains the wide rim. */
   readonly throatMm?: number;
+  /** Optional maximum number of seated mineral fragments, not a minimum
+   * density. The free central aisle and bare rim always take precedence. */
+  readonly talus?: number;
 }
 
 /** A dry single-turn helix tessellated along the actual slope breaks.
@@ -45,6 +48,11 @@ export function routeDescent(request: DescentDemand, seed: number): DescentRoute
       (!Number.isInteger(request.throatMm) ||
         request.throatMm < 4600 ||
         request.throatMm > 6500)) ||
+    (request.talus !== undefined &&
+      (request.throatMm === undefined ||
+        !Number.isInteger(request.talus) ||
+        request.talus < 0 ||
+        request.talus > 48)) ||
     !["west", "east", "either"].includes(bank) ||
     !Number.isSafeInteger(seed)
   )

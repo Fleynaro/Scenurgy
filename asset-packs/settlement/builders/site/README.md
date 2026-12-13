@@ -400,3 +400,45 @@ complementary indexed triangles at the required projected corners. A
 shoulder across the page cut cannot cover a different owner's notch.
 This test runs during preparation, never per render frame. It is not a
 substitute for placing the resulting shapes and checking actual travel.
+
+### Versioned highlands and measured resident foliage
+
+The [habitat providers](../../specialists/site/habitat.ts) offer **one**
+landscape per installation. `highlandSitePack` (1.4.0, woodland/v3)
+retains its original compact folds. `subalpineSitePack` (1.5.0,
+woodland/v4) preserves its ridge field, moisture-driven station selection,
+signed identifiers, exclusions, exact surveyed samples and distant plants.
+Only inspection and resident crowns change. New installs must explicitly
+select this grant; recovering an old catalogue must not silently upgrade it.
+
+[Nature growth](../../../nature/builders/tree/growth/README.md) supplies
+the mesh for each addressed tree. [The adapter](nature.ts) also seats real
+boulders, shrubs and curled blades on the triangulated ground. Its scale
+fits measured root-relative height and radial extent; the corresponding
+inverse transpose maps normals before yaw. The [woodland field](woodland.ts)
+reserves each disc independently of load order. Signed pages and retained
+rows use the same sampler. No cover is added to a hard zero, road or pad.
+Bright crowns are optical but do not cook as solid posts.
+
+A close bough's two rings of five lobes share twelve corners across twenty
+triangles. [The page writer](stream.ts) charges positions, normals, paint,
+worst-case indices and slot headers before admitting a whole indexed patch.
+At most 32 corners and 60 triangles are admitted per patch; a partial
+feature cannot advance a resume cursor. Legacy fans keep their exact old
+ordering. [Focused tests](../../../../tests/integration/settlement/highland.test.ts)
+compare far meshes, check restored dry walks, reverse dispatch of distant
+cells, and reassemble a row using 4 KiB pages. The signed 8 × 8 test
+charges actual contact buffers against a combined 1.5 MiB sample budget.
+
+![Cold restored signed highland river](canopy-river.jpg)
+![Low-poly resident crowns from inside the watershed](canopy-east.jpg)
+
+These are local Chromium WebGL2 captures after a World commit and cold
+recovery, not a performance measurement. Recreate the second view with
+the helper flow from the focused test: seed 175127, size 30, pitch 4.9 m,
+relief 36 m, vegetation 0.97, one river, no lakes, placements or pins.
+Use the near mesh and a camera at (-53,36,52), target (4,8,-17), FOV 0.72.
+The full retained sample had 165,873 triangles over five material batches.
+The crowns remain stylised aggregates: no atlas, wind, instanced canopy,
+woody fracture or mobile frame-time guarantee is implied. The [measured
+descent](descent/README.md) is a separate offer, not forced by the biome.

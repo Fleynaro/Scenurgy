@@ -1,2 +1,4 @@
-/** Exact pre-highland habitat used by retained Standard Worlds only. */
-export { riparianSitePack as default } from "./specialists/site/habitat";
+import { highlandSitePack, riparianSitePack } from "./specialists/site/habitat";
+
+/** Earlier authenticated landscape providers remain readers, never fresh offers. */
+export default [riparianSitePack, highlandSitePack] as const;

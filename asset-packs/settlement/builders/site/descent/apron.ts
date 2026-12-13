@@ -1,4 +1,5 @@
 import { Stock, noise, mix, type SitePoint, type SiteMesh } from "../stream";
+import { sowTalus } from "./talus";
 import type { Triangle } from "../cavern-check";
 import { lintel } from "./sheet";
 
@@ -79,13 +80,32 @@ function weather(p: SitePoint, half: number, run: number, phase: number): SitePo
  * @param run - Approach length in metres.
  * @param throat - Maximum clear width in metres.
  * @param seed - Owner stream independent of triangulation and LOD.
+ * @param talus - Optional bounded weathered bed, independent of mesh tier.
  * @returns A bounded corner weld for the receiving mantle, arch and
  * zipper only. Scalar interior triangles go straight to the writer.
  * The stock sink is local and synchronous; no uncharged SiteMesh is
  * allocated for a second complete interior. */
-export function rockApron(s: Stock, half: number, run: number, throat: number, seed: number) {
+export function rockApron(
+  s: Stock,
+  half: number,
+  run: number,
+  throat: number,
+  seed: number,
+  talus?: number,
+) {
   const phase = 6.28 * noise(seed, 51, 79);
-  const displace = shoulder(half, run, throat, phase);
+  const transport = shoulder(half, run, throat, phase);
+  // Preserve the throat and join exactly. Disturb only the lifted mantle
+  // of the new profile; it remains a single-valued height over the same
+  // footprint. The old fold reader must see precisely the original crest.
+  const displace = (v: SitePoint): SitePoint => {
+    const p = transport(v);
+    const [x, y, z] = p;
+    if (talus === undefined || y <= 0 || Math.abs(x) >= half || Math.abs(z) >= run) return p;
+    const strata =
+      0.5 * Math.sin(0.59 * x + 0.16 * z + phase) + 0.29 * Math.sin(1.17 * x - 0.55 * z - phase);
+    return [x, Math.min(4.7, y * (1.22 + strata)), z];
+  };
   const corners = new Map<string, Corner>();
   const faces: { part: string; earth: boolean; n: SitePoint; c: readonly Corner[] }[] = [];
   /** @param v - Raw physical corner. @param earth - Wearing surface
@@ -150,10 +170,17 @@ export function rockApron(s: Stock, half: number, run: number, throat: number, s
       emit(part, earth, [a, b, c]);
       return;
     }
+    // The front wall is checked in (X,Y), not by an axis-aligned box.
+    // Only lift its interior fan hub along Z. Shared edges, including the
+    // outside approach and its verified walking grade, remain coincident.
+    const bulge =
+      talus && part === "arch"
+        ? 0.13 + 0.55 * (1 + Math.cos(phase + 2.27 * a[0] - 1.33 * b[1] + 0.73 * c[0]))
+        : 0;
     const centre: SitePoint = [
       (a[0] + b[0] + c[0]) / 3,
       (a[1] + b[1] + c[1]) / 3,
-      (a[2] + b[2] + c[2]) / 3,
+      (a[2] + b[2] + c[2]) / 3 + bulge,
     ];
     // A single conforming fan level. Edge decisions depend on that
     // edge alone, never the selected neighbouring material or slot.
@@ -164,7 +191,18 @@ export function rockApron(s: Stock, half: number, run: number, throat: number, s
     ] as const) {
       if (fixed(p, q)) emit(part, earth, [p, q, centre]);
       else {
-        const middle: SitePoint = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+        // Lift exposed crest edges only; never lower a high endpoint into
+        // an arch fan. Both sheets see the same symmetric midpoint formula.
+        const x = (p[0] + q[0]) * 0.5,
+          y = (p[1] + q[1]) * 0.5;
+        const ridge =
+          talus && p[2] === 0 && q[2] === 0 && p[1] >= 0 && q[1] >= 0
+            ? Math.min(
+                4.87,
+                y + 0.85 + 0.76 * Math.sin(1.4 * x + phase) + 0.08 * Math.cos(2.41 * x - phase),
+              )
+            : y;
+        const middle: SitePoint = [x, ridge, (p[2] + q[2]) / 2];
         emit(part, earth, [p, middle, centre]);
         emit(part, earth, [middle, q, centre]);
       }
@@ -203,6 +241,15 @@ export function rockApron(s: Stock, half: number, run: number, throat: number, s
           shade,
           c.map((v) => v.tint),
         );
+      }
+      if (talus) {
+        const bed: Triangle[] = [];
+        for (const { part, c } of faces) {
+          if (part !== "approach" && part !== "mantle") continue;
+          const [a, b, d] = c;
+          if (a && b && d) bed.push([a.p, b.p, d.p]);
+        }
+        sowTalus(s, bed, half, run, seed, talus);
       }
     },
   };

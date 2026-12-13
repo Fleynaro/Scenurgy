@@ -478,8 +478,8 @@ export function plant(
   finish: NonNullable<SiteGroundProvider["finish"]>,
 ): void {
   const { form, seed, height: h, radius: r } = p;
-  if (finish === "woodland/v3") {
-    naturePlant(s, p, tier, label(p));
+  if (finish === "woodland/v3" || finish === "woodland/v4") {
+    naturePlant(s, p, tier, label(p), finish === "woodland/v4");
     return;
   }
   if (form === "tuft") {
@@ -524,7 +524,8 @@ export function materializeSitePlant(
   if (
     (!Object.is(finish, "woodland/v1") &&
       !Object.is(finish, "woodland/v2") &&
-      !Object.is(finish, "woodland/v3")) ||
+      !Object.is(finish, "woodland/v3") &&
+      !Object.is(finish, "woodland/v4")) ||
     !kinds.includes(p.form) ||
     ![0, 1, 2].includes(tier) ||
     !Number.isSafeInteger(p.seed) ||

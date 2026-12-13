@@ -319,3 +319,50 @@ it("retains positive projected width and independent lateral hits at both author
     }
   }
 }, 15000);
+
+it("retains a certified narrow throat with bounded solid talus across independent pitches, depths, banks and detail tiers", () => {
+  for (const [base, step, throatMm, talus, seed] of [
+    [compact, 2.3, 4600, 0, 731],
+    [deep, 3.8, 5000, 48, 4125],
+    [{ fallMm: 4200, gradePermille: 198, bank: "east" }, 5.75, 6250, 19, 987193],
+  ] as const) {
+    const q = { ...base, throatMm, talus };
+    const item = reserve(q, step);
+    expect(item.form).toBe("rift:Sink");
+    let previous = 0;
+    for (const detail of [8, 16, 32] as const) {
+      const mesh = materializeDescent(q, item, step, seed, detail);
+      const read = inspectDescent(item, mesh, q);
+      if (read.kind !== "Measured") throw Error([seed, detail, read.reason, read.leg].join("/"));
+      expect(throatWidth(mesh)).toBeLessThanOrEqual(throatMm / 1000);
+      let chips = 0,
+        triangles = 0;
+      for (const { parts, positions, indices, material } of mesh.batches) {
+        triangles += indices.length / 3;
+        for (const slot of parts) {
+          if (!slot.part.startsWith("talus:")) continue;
+          expect(slot.part).toMatch(/^talus:\d+:boulder$/);
+          expect(material).toBe("stone");
+          ++chips;
+          let min = Infinity,
+            max = -Infinity;
+          for (let j = slot.firstFace * 3; j < (slot.firstFace + slot.faceCount) * 3; ++j) {
+            const x = Number(positions[3 * Number(indices[j])]);
+            min = Math.min(min, x);
+            max = Math.max(max, x);
+          }
+          // A whole solid lies on one side. Checking the absolute offsets
+          // of individual vertices alone could miss a spanning triangle.
+          expect(min > 1.18 || max < -1.18).toBe(true);
+        }
+      }
+      expect(chips).toBeLessThanOrEqual(talus);
+      if (talus) expect(chips).toBeGreaterThan(3);
+      expect(triangles).toBeGreaterThan(previous);
+      previous = triangles;
+    }
+  }
+  for (const talus of [-1, 49, 4.5, Infinity])
+    expect(() => descentSitePack({ ...compact, throatMm: 5000, talus })).toThrow();
+  expect(() => descentSitePack({ ...compact, talus: 5 })).toThrow();
+}, 20000);

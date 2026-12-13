@@ -282,3 +282,37 @@ places and a straight horizon across the edge of the isolated pad.
 This is an aperture and contact result, not a claim of finished natural
 appearance. The optical harness used isolated assembled owner packets,
 not a shipped menu, surrounding streamed views or handset measurements.
+
+## Weathered alternative and loose talus
+
+A host may install `cleftSitePack` beside the original `foldedSitePack`.
+Its demand is `rift:NarrowDescent`; its bound recipe is `rift:Sink`.
+It is the same route contract with 4,500 mm of fall, a 205 mm/m maximum
+interior grade, either bank, a measured 4,850 mm maximum throat width and
+a ceiling of 38 detached stones. A custom `descentSitePack` can supply
+an integer `talus` of 0–48 with a measured `throatMm`; zero suppresses
+loose stones. Omitting `talus` preserves the former `fold` identities.
+A talus grant without a prescribed throat, an impossible parcel or a
+blocked aisle is not repaired by silently installing the wider route.
+
+[The apron](apron.ts) lifts shared outer crest midpoints identically on both
+sheets and displaces arch fan centres toward the approach. It does not
+raise the walking floor. [Flank stock](talus.ts) samples the emitted bed,
+reserves disjoint discs outside a 2.38 m central stripe and beds watertight
+Nature boulders in it. Only four proposals per allowed fragment are tried:
+the amount is a ceiling, not permission to obstruct the walk. Every
+`talus:<ordinal>:boulder` is real solid stone and participates in the
+[measured inspection](check.ts). No external prop or decorative image
+covers a missing threshold. A narrow pass does not automatically connect
+to distant caverns, change the approach reservation or enable wet levels.
+
+![Dry threshold viewed from the approach](canopy-rock.jpg)
+![Looking back from inside after walking through the same portal](canopy-looking-out.jpg)
+
+These Chromium WebGL2 views use [the cold-recovery trial](../../../../../tests/integration/settlement/highland.test.ts)
+with seed 88031, pitch 4 m, 24 × 24 stations, relief 21 m, vegetation 0.64,
+and only the narrow descent requested. Camera positions → targets in site metres:
+(2,0.58,-15.3) → (2,-1.65,-4.5), (2,-1.62,-0.48) → (2,-0.2,-8).
+The local camera views complement the separate actual two-way native walk;
+they are not ray or clearance evidence. Reproduce the focused checks with
+`npm exec -- vitest run tests/integration/settlement/highland.test.ts tests/integration/settlement/descent-geometry.test.ts`.

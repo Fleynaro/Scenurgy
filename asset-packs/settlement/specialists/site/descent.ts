@@ -10,46 +10,61 @@ import { routeDescent, type DescentDemand } from "../../builders/site/descent/ro
  * two different grades would happen to require the same minimum parcel.
  * An older karst/hollow service cannot silently become multi-level. */
 export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
-  const { fallMm, gradePermille, bank, throatMm } = parameters;
+  const { fallMm, gradePermille, bank, throatMm, talus } = parameters;
+  // The earlier broad and narrow grants are still exact replay readers.
+  // A new namespace lets a director request either entrance in one world.
+  const namespace = talus === undefined ? "fold" : "rift";
+  const type = talus === undefined ? "fold:LowerGallery" : "rift:NarrowDescent";
+  const form = namespace + ":Sink";
+  const provider = namespace + ":incise";
   const contract = Object.freeze({
     fallMm,
     gradePermille,
     bank,
+    ...(talus === undefined ? {} : { talus }),
     ...(throatMm === undefined ? {} : { throatMm }),
   });
   // Tied sides have the same footprint and neither has placement priority.
   const shape = routeDescent(contract, 0);
   const version =
-    throatMm === undefined
-      ? "1.0.0-" + [fallMm, gradePermille, bank].join(".")
-      : "1.1.0-" + [fallMm, gradePermille, bank, throatMm].join(".");
+    talus !== undefined
+      ? "1.2.0-" + [fallMm, gradePermille, bank, throatMm, talus].join(".")
+      : throatMm === undefined
+        ? "1.0.0-" + [fallMm, gradePermille, bank].join(".")
+        : "1.1.0-" + [fallMm, gradePermille, bank, throatMm].join(".");
   return {
-    namespace: "fold",
+    namespace,
     version,
     symbols: [
       {
-        id: "fold:LowerGallery",
+        id: type,
         kind: "type",
-        label: "Reach an overlapping lower gallery",
+        label:
+          talus === undefined
+            ? "Reach an overlapping lower gallery"
+            : "Rock-lined cleft into a lower gallery",
         parents: ["site:Explore"],
       },
       {
-        id: "fold:Sink",
+        id: form,
         kind: "type",
-        label: "Dry folded subterranean passage",
-        parents: ["fold:LowerGallery"],
+        label:
+          talus === undefined
+            ? "Dry folded subterranean passage"
+            : "Weathered dry subterranean passage",
+        parents: [type],
       },
       {
-        id: "fold:incise",
+        id: provider,
         kind: "provider",
         label: "Descend beneath a retained shelf",
-        outputs: ["fold:Sink"],
+        outputs: [form],
       },
     ],
     usage: {
-      "fold:LowerGallery":
+      [type]:
         "Demand a supported descent from an upper cave to a physically overlapping lower cave. Both are reached through one dry surface entrance.",
-      "fold:Sink":
+      [form]:
         "Fold the walking passage to descend " +
         String(fallMm) +
         " mm at an interior design grade of at most " +
@@ -61,13 +76,18 @@ export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
           ? ""
           : " Maximum width 0.75 m inside the entrance at 1.1 m eye height: " +
             String(throatMm) +
-            " mm."),
+            " mm.") +
+        (talus === undefined
+          ? ""
+          : " Leave a narrow throat and distribute up to " +
+            String(talus) +
+            " loose boulders on the flank beds."),
     },
     recipes: [
       {
-        form: "fold:Sink",
-        type: "fold:Sink",
-        provider: "fold:incise",
+        form,
+        type: form,
+        provider,
         version,
         width: 5,
         depth: 7,
@@ -78,7 +98,7 @@ export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
         entrance: true,
         useApproach: false,
         groundJoint: "replace-graded-pad/v1",
-        services: ["fold:LowerGallery", "site:Explore"],
+        services: [type, "site:Explore"],
         build(s, item, width, depth, seed) {
           buildDescent(contract, s, item, width, depth, seed);
         },
@@ -97,4 +117,14 @@ export const foldedSitePack = descentSitePack({
   fallMm: 4500,
   gradePermille: 205,
   bank: "either",
+});
+
+/** A measured dry throat and detached mineral stock; this is an alternative,
+ * not a new shape secretly emitted under a previously signed profile. */
+export const cleftSitePack = descentSitePack({
+  fallMm: 4500,
+  gradePermille: 205,
+  bank: "either",
+  throatMm: 4850,
+  talus: 38,
 });

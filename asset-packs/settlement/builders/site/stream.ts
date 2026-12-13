@@ -147,6 +147,84 @@ export class SiteMesh {
     shading?: readonly SitePoint[],
     tints?: readonly number[],
   ): void {
+    this.append(owner, part, material, tint, points, shading, tints);
+  }
+
+  /** @param owner - Semantic placement or null for surveyed land.
+   * @param part - One stable local feature. @param material - Shared PBR finish.
+   * @param points - World-space corners in order of first use.
+   * @param shading - Unit lighting normals, one per corner.
+   * @param tints - Encoded sRGB, one per corner. @param triangles - Local indices.
+   * Append a small indivisible addressed patch, not a tessellated polygon.
+   * A leaf cluster can use the same shaded tip repeatedly. Expanding every
+   * facet separately multiplies transfer cost, not visual fidelity. The patch
+   * stays below a 4 KiB minimum page even with worst case 32-bit indices.
+   * Every position contributes to the measured bounds and must be referenced. */
+  indexed(
+    owner: string | null,
+    part: string,
+    material: SiteMaterial,
+    points: readonly SitePoint[],
+    shading: readonly SitePoint[],
+    tints: readonly number[],
+    triangles: readonly number[],
+  ): void {
+    const n = points.length;
+    if (
+      n < 3 ||
+      n > 32 ||
+      shading.length !== n ||
+      tints.length !== n ||
+      !triangles.length ||
+      triangles.length > 180 ||
+      triangles.length % 3
+    )
+      throw Error("Invalid indexed surface");
+    let first = 0;
+    for (const i of triangles) {
+      if (!Number.isSafeInteger(i) || i < 0 || i >= n || i > first)
+        throw Error("Invalid patch corner order");
+      if (i === first) ++first;
+    }
+    if (first !== n) throw Error("Unmeasured indexed corner");
+    // append checks the first triangle (the same as a legacy polygon).
+    // Neither that test nor a finite AABB can reveal a collapsed interior
+    // facet in an arbitrary patch, so check the remaining faces too.
+    for (let i = 3; i < triangles.length; i += 3) {
+      const a = points[Number(triangles[i])],
+        b = points[Number(triangles[i + 1])],
+        c = points[Number(triangles[i + 2])];
+      if (!a || !b || !c) throw Error("Missing indexed corner");
+      const u = b[0] - a[0],
+        v = b[1] - a[1],
+        w = b[2] - a[2];
+      const x = c[0] - a[0],
+        y = c[1] - a[1],
+        z = c[2] - a[2];
+      const area = (v * z - w * y) ** 2 + (w * x - u * z) ** 2 + (u * y - v * x) ** 2;
+      if (!Number.isFinite(area) || area <= 1e-18)
+        throw Error("Degenerate indexed surface " + part);
+    }
+    this.append(owner, part, material, 0, points, shading, tints, triangles);
+  }
+
+  /** @param owner - Placement. @param part - Logical slot.
+   * @param material - Batch key. @param tint - Fallback swatch.
+   * @param points - World positions. @param shading - Optional smooth normals.
+   * @param tints - Optional per-vertex paint. @param triangles - Optional explicit
+   * addressed topology, otherwise the unchanged convex fan. A rejected patch
+   * never partially contributes to a page, an owner, or its measured bounds. */
+  private append(
+    owner: string | null,
+    part: string,
+    material: SiteMaterial,
+    tint: Swatch,
+    points: readonly SitePoint[],
+    shading?: readonly SitePoint[],
+    tints?: readonly number[],
+    triangles?: readonly number[],
+  ) {
+    const count = triangles ? triangles.length / 3 : points.length - 2;
     let s = this.streams.get(material);
     if (this.page) {
       const index = this.next++;
@@ -156,7 +234,7 @@ export class SiteMesh {
         same = prior?.owner === owner && prior.part === part;
       const charge =
         points.length * 40 +
-        (points.length - 2) * 12 +
+        count * 12 +
         (same ? 0 : 80 + part.length * 2 + (owner?.length ?? 0) * 2);
       if (this.bytes + charge > this.page.maxBytes) {
         this.resume = index;
@@ -213,10 +291,12 @@ export class SiteMesh {
       this.whole.add(p);
       extent?.add(p);
     }
-    for (let i = 2; i < points.length; i++) s.indices.push(base, base + i - 1, base + i);
+    if (triangles) {
+      for (const k of triangles) s.indices.push(base + k);
+    } else for (let i = 2; i < points.length; i++) s.indices.push(base, base + i - 1, base + i);
     const last = s.parts.at(-1);
-    if (last && last.owner === owner && last.part === part) last.faceCount += points.length - 2;
-    else s.parts.push({ owner, part, firstFace: first, faceCount: points.length - 2 });
+    if (last && last.owner === owner && last.part === part) last.faceCount += count;
+    else s.parts.push({ owner, part, firstFace: first, faceCount: count });
   }
   /** Keep empty/invalid continuations distinct from a legitimate band split. */
   private requireOutput(): void {
@@ -264,6 +344,8 @@ export class Stock {
   readonly sin: number;
   constructor(
     readonly mesh: Pick<SiteMesh, "detail"> & {
+      /** Optional direct patch sink; observers still receive every triangle. */
+      readonly indexed?: SiteMesh["indexed"];
       // Only the independent survey observer consumes these declarations.
       // Neither is transmitted by the worker or changes the draw stream.
       readonly observeSlots?: boolean;

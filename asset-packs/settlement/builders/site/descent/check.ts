@@ -72,7 +72,7 @@ export type DescentReading =
 export function inspectDescent(item: SiteItem, g: SiteGeometry, q: DescentDemand): DescentReading {
   const step = g.coverage.cellSize;
   if (
-    item.form !== "fold:Sink" ||
+    item.form !== (q.talus === undefined ? "fold:Sink" : "rift:Sink") ||
     item.floors !== 1 ||
     item.bay ||
     item.joint ||
@@ -100,6 +100,21 @@ export function inspectDescent(item: SiteItem, g: SiteGeometry, q: DescentDemand
     ].every((part) => slots.has(part))
   )
     return { kind: "Refused", reason: "Claims" };
+  // A counted fragment is one genuine addressed solid, never an uncharged
+  // proxy. Its entire projection must stay on one side of the free aisle:
+  // testing |x| per corner would accept a triangle spanning both banks.
+  if (q.talus !== undefined) {
+    let remaining = q.talus;
+    for (const [name, group] of groups) {
+      if (!name.startsWith("talus:")) continue;
+      if (!/^talus:\d+:boulder$/.test(name) || --remaining < 0)
+        return { kind: "Refused", reason: "Claims" };
+      const side = Math.sign(group[0]?.[0][0] ?? 0);
+      for (const tri of group)
+        for (const point of tri)
+          if (side * point[0] < 1.18) return { kind: "Refused", reason: "Passage" };
+    }
+  }
   const at = projection(faces);
   if (!at) return { kind: "Refused", reason: "Parcel" };
   // Observe the actual bank. Both widths and signs are ambiguous from

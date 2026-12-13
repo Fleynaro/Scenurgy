@@ -102,3 +102,19 @@ export const highlandSitePack: SiteProviderPack = {
     shoulder: "upland/v2",
   },
 };
+
+/** A full clustered crown around the same admitted stems and crags.
+ * Hard samples, station draws and distant silhouettes remain unchanged;
+ * an old world does not inherit new geometry or paging boundaries. */
+export const subalpineSitePack: SiteProviderPack = {
+  ...highlandSitePack,
+  version: "1.5.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.5.0",
+    sample: highlandStation,
+    finish: "woodland/v4",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+  },
+};

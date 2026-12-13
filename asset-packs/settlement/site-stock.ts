@@ -5,12 +5,12 @@ import {
   regionalSitePack,
   urbanBlocksSitePack,
 } from "./specialists/site/regional";
-import { highlandSitePack } from "./specialists/site/habitat";
+import { subalpineSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
 import { karstSitePack } from "./specialists/site/karst";
-import { foldedSitePack } from "./specialists/site/descent";
+import { cleftSitePack, foldedSitePack } from "./specialists/site/descent";
 import { scopedPaletteSitePack } from "./specialists/site/palette";
 
 // These independently versioned additions share a distribution package, not a
@@ -20,7 +20,7 @@ export default [
   districtSitePack,
   cavernSitePack,
   traverseSitePack,
-  highlandSitePack,
+  subalpineSitePack,
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,
@@ -28,5 +28,6 @@ export default [
   urbanBlocksSitePack,
   karstSitePack,
   foldedSitePack,
+  cleftSitePack,
   scopedPaletteSitePack,
 ] as const;

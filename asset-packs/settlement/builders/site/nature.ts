@@ -25,18 +25,20 @@ function material(medium: string | undefined): SiteMaterial {
  * @param source - Geometry and the material declarations of the same walk.
  * @param id - Signed station namespace. @param radius - Reserved plan radius.
  * @param height - Metres above the root collar. @param thin - Grass optics.
+ * @param indexedLeaves - Retain local leaf indices on capable sinks only.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
  * All faces pass through the paged survey sink so paging and native contact
  * see the same transformed, fully addressed polygons as the renderer. */
-function transplant(
+export function transplant(
   s: Stock,
   source: { readonly batch: GeometryBatch; readonly media: ReadonlyMap<string, string> },
   id: string,
   radius: number,
   height: number,
   thin = false,
+  indexedLeaves = false,
 ) {
   const { positions, normals, colors, indices, surfaces } = source.batch;
   if (!colors) throw Error("Missing Nature pigment");
@@ -74,6 +76,32 @@ function transplant(
   for (const { slot, firstIndex, indexCount } of surfaces) {
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
+    if (indexedLeaves && mat === "leaf" && s.mesh.indexed) {
+      // One feature is one page address. Keep local indices in first use
+      // order, preserving the original triangle order for ray inspection.
+      const local = new Map<number, number>(),
+        ix: number[] = [],
+        verts: SitePoint[] = [],
+        smooth: SitePoint[] = [],
+        swatches: number[] = [];
+      for (let i = firstIndex; i < firstIndex + indexCount; ++i) {
+        const key = Number(indices[i]);
+        let j = local.get(key);
+        if (j === undefined) {
+          const v = points[key],
+            n = shading[key];
+          if (!v || !n) throw Error("Unbound Nature patch");
+          j = local.size;
+          local.set(key, j);
+          verts.push(v);
+          smooth.push(n);
+          swatches.push(Number(tints[key]));
+        }
+        ix.push(j);
+      }
+      s.mesh.indexed(s.owner, part, mat, verts, smooth, swatches, ix);
+      continue;
+    }
     for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
       const a = Number(indices[i]),
         b = Number(indices[i + 1]),
@@ -104,10 +132,17 @@ const growthSeed = (seed: number) => 1 + (seed % 999999);
 
 /** @param s - Survey frame. @param p - Admitted ecological habit.
  * @param tier - Inspection / resident / distant. @param id - Stable prefix.
+ * @param clustered - New shaded satellite lobes for inspection and resident stock.
  * The habit merely weights continuous axes. Every specimen gets independent
  * pigment, depth, asymmetric crown and leader variation, without selecting
  * a gallery preset or redrawing the distribution at a different LOD. */
-export function naturePlant(s: Stock, p: SitePlant, tier: PlantTier, id: string) {
+export function naturePlant(
+  s: Stock,
+  p: SitePlant,
+  tier: PlantTier,
+  id: string,
+  clustered = false,
+) {
   const { form, radius, height } = p;
   const seed = growthSeed(p.seed),
     draw = (lane: number) => noise(p.seed, lane, 37);
@@ -164,8 +199,9 @@ export function naturePlant(s: Stock, p: SitePlant, tier: PlantTier, id: string)
       flush: needle ? mix(0x386649, 0x6c8547, draw(11)) : mix(0x729337, 0xa2af50, draw(11)),
     },
     tier,
+    clustered,
   );
-  transplant(s, source, id, radius, height);
+  transplant(s, source, id, radius, height, false, clustered && tier !== 2);
 }
 
 /** @param s - Outcrop frame. @param id - Signed station namespace.

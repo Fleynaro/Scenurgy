@@ -21,7 +21,7 @@ export function buildDescent(
 ) {
   const plan = routeDescent(q, seed);
   if (
-    item.form !== "fold:Sink" ||
+    item.form !== (q.talus === undefined ? "fold:Sink" : "rift:Sink") ||
     item.floors !== 1 ||
     width < plan.span ||
     depth < plan.reach ||
@@ -36,7 +36,7 @@ export function buildDescent(
   const apron =
     q.throatMm === undefined
       ? undefined
-      : rockApron(s, (width - step) / 2, (depth - step) / 2, q.throatMm / 1000, seed);
+      : rockApron(s, (width - step) / 2, (depth - step) / 2, q.throatMm / 1000, seed, q.talus);
   buildCavern(apron?.stock ?? s, item, width, depth, seed, detail, {
     neck: 1.5,
     vertical: -plan.high / 4.94,

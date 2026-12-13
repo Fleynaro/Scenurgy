@@ -10,6 +10,7 @@ export {
   cavernSitePack,
   karstSitePack,
   descentSitePack,
+  cleftSitePack,
   foldedSitePack,
   installSiteProviders,
   siteAuthority,
@@ -29,6 +30,7 @@ export {
   evergreenSitePack,
   foothillSitePack,
   highlandSitePack,
+  subalpineSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

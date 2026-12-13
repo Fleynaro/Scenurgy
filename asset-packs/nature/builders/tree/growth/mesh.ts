@@ -1,7 +1,7 @@
 import type { GeometryBatch, SurfaceRange } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { parseLocalId } from "@scenurgy/contracts";
-import { add, cross, mix, sat, tau, unit, up } from "./arbor";
+import { add, cross, mix, noise, radial, sat, tau, unit, up } from "./arbor";
 import type { Curve } from "./arbor";
 import type { Growth } from "./controls";
 
@@ -225,6 +225,71 @@ export class TreeMesh {
         j = start + ((k + 1) % 3);
       this.face(root, i, j);
       this.face(tip, j, i);
+    }
+  }
+
+  /** @param centre - Midpoint on the emitted woody axis in local metres.
+   * @param radius - Plan width of this broad spray. @param height - Vertical
+   * reach above it. @param needle - Pendant skirt weight, from 0 to 1.
+   * @param rgb - Original spray pigment. @param seed - Specimen key.
+   * @param address - Stable (shoot, bud) address.
+   * Two angularly staggered belts make a cloud around the tip. The five
+   * lower lobes carry the skirt; the five upper ones catch skylight. All
+   * slopes are encoded by real vertices; there is no atlas in the receiver.
+   * Alternate which silhouette recedes, keeping each coarse bud convex in
+   * the radial direction so it never turns into a camera-facing sail. */
+  cluster(
+    centre: Vec3,
+    radius: number,
+    height: number,
+    needle: number,
+    rgb: Vec3,
+    seed: number,
+    address: number,
+  ) {
+    const draw = (lane: number) => noise(seed, address, lane + 4096);
+    const angle = tau * draw(0);
+    const apex = this.vertex(add(centre, up, height), up, rgb, 1.31, 1, 0.5, 1);
+    const foot = this.vertex(
+      add(centre, up, -height * (0.92 - 0.25 * needle)),
+      [0, -1, 0],
+      rgb,
+      0.27,
+      1,
+      0.5,
+      0,
+    );
+    const n = 5;
+    for (let k = 0; k < 2; ++k)
+      for (let j = 0; j < n; ++j) {
+        const lane = k * n + j;
+        const a = angle + (tau / n) * (j + 0.46 * k + 0.21 * (draw(1 + lane) - 0.5));
+        const ray = radial(a);
+        const scale = k ? 0.84 - 0.53 * needle : 0.97 + 0.11 * needle;
+        const factor = scale * (0.76 + 0.45 * draw(12 + lane));
+        const y =
+          (k ? 0.61 - 0.11 * needle : -0.31 - 0.13 * needle) + 0.36 * (draw(24 + lane) - 0.5);
+        const point = add(add(centre, ray, radius * factor), up, height * y);
+        const altitude = k ? 0.7 + 0.56 * needle : -0.34 + 0.27 * needle;
+        this.vertex(
+          point,
+          unit(add(ray, up, altitude)),
+          rgb,
+          (k ? 0.76 : 0.36) + 0.51 * draw(35 + lane),
+          1,
+          j / n,
+          k,
+        );
+      }
+    // Each skew quad shares its diagonal. Wind against actual normals,
+    // not a guessed outside plane on the steeper conifer tier.
+    for (let j = 0; j < n; ++j) {
+      const a = apex + 2 + j,
+        b = apex + 2 + ((j + 1) % n);
+      this.face(apex, b + n, a + n);
+      this.face(foot, a, b);
+      this.face(a, a + n, b);
+      this.face(b, a + n, b + n);
     }
   }
 
