@@ -1,6 +1,6 @@
 import { buildSiteGeometry, siteRoot, type SiteGeometry } from "@scenurgy/settlement-pack";
 import type { DurableId } from "@scenurgy/contracts";
-import type { AssetBinding, WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldHistoryReader, WorldJournal } from "@scenurgy/world";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { buildRoadBearing, measureBearingSeat } from "@scenurgy/settlement-pack/transport/bearing";
 import type { BearingCandidate } from "@scenurgy/settlement-pack/transport/bearing-chain";
@@ -77,7 +77,7 @@ export async function readIndexedGradeView(
  * Site read for both terminal and grade proof, never a permission or an
  * inferred empty inventory. Caller authenticates original owner and occupancy. */
 export async function readIndexedRoadSite(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   kit: SiteInstallation,
   current: () => boolean,
   signal: AbortSignal,

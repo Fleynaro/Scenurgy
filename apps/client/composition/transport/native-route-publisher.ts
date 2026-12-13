@@ -20,7 +20,13 @@ import {
   type SiteOperation,
   type siteLayoutCapability,
 } from "@scenurgy/settlement-pack/specialists";
-import type { AssetBinding, Proposal, WorldHead, WorldJournal } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  Proposal,
+  WorldHead,
+  WorldHistoryReader,
+  WorldJournal,
+} from "@scenurgy/world";
 import { deploymentHost } from "../installed";
 import { siteForLock } from "../site-installation";
 import { readIndexedRoadSite } from "./grade-replay";
@@ -45,7 +51,7 @@ export interface NativeRouteEdition<Demand> {
     journal: WorldJournal,
     before: GenerationSnapshot,
     after: readonly DurableId[],
-  ) => { readonly source: WorldJournal; readonly surface: AssetBinding } | undefined;
+  ) => { readonly source: WorldHistoryReader; readonly surface: AssetBinding } | undefined;
   readonly measure: (
     source: NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>,
     terrain: AssetBinding,
