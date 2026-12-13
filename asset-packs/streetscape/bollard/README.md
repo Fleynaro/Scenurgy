@@ -55,3 +55,11 @@ Night markers, measured on the actual SDK gallery path. The stable logical inven
 | Far    |       192 |         6336 |            2 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Bollards & link barriers · Night markers**
+
+![Bollards & link barriers, Night markers, rendered in the asset inspector](../previews/hd/bollard.jpg)

@@ -57,3 +57,11 @@ Canal walks, measured on the actual SDK gallery path. The stable logical invento
 | Far    |       192 |         7488 |            3 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Directional route posts · Canal walks**
+
+![Directional route posts, Canal walks, rendered in the asset inspector](../previews/hd/direction-post.jpg)

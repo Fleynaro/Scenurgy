@@ -29,3 +29,11 @@ The bounded edition has 34 boxes, 408 triangles in each stream, 816 visual verti
 `verifyCrossingDeck(request, candidate)` [reads both streams](verify.ts) separately through the [bounded part/range validator](../geometry/prism-stream.ts) and the [oriented face-boundary verifier](../geometry/prism-readback.ts), then measures the reconstructed section, full-width masonry-to-deck contacts, suspended low point, and the unobstructed clear corridor. It does not trust a part's name to prove its shape. Torn, reversed, duplicated, hidden or wrongly bound faces fail even when byte counts match. An equivalent correct quad diagonal does not fail. A `Verified` result establishes local geometry, not a physics registration or World grant.
 
 Run `npm exec vitest run tests/unit/crossing-deck.test.ts`. Independent line/triangle intersections inspect open joints and deck/support faces across translated placements. The tests alter the displayed or physical pier alone to actually close an opening, sink one end support, damage topology and bindings, and exercise exact-coordinate limits and exporter failures.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Straight crossing deck · Complete crossing**
+
+![Straight crossing deck, Complete crossing, rendered in the asset inspector](../previews/hd/crossing-deck.jpg)

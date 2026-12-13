@@ -63,3 +63,11 @@ Ranges are inclusive; the quantum is measured from the minimum. Packed colours a
 | `polish`    | Polish                 | 0 … 1 / 0.01             | `0.41`    |
 | `metal`     | Frame enamel           | sRGB8 #000000 to #FFFFFF | `#29494C` |
 | `trim`      | Anodized fittings      | sRGB8 #000000 to #FFFFFF | `#CE9849` |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Street clock · Brass dial**
+
+![Street clock, Brass dial, rendered in the asset inspector](../previews/hd/street-clock.jpg)

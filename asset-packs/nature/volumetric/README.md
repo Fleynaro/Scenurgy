@@ -82,3 +82,11 @@ Run `npm exec -- vitest run tests/integration/nature/terrain-portal.test.ts`. Th
 This first strict voxel edition supplies a reusable hollow-solid and opening contract. It does **not** yet supply a naturalistic smooth cave surface, multi-LOD tile ring, global tunnel routing, full dungeon topology or a guaranteed stair connecting stacked spaces. Public semantic registration/selection, authorizing a terrain change at F11, runtime streaming/replay and the full P07/P10 fixtures are separate release work.
 
 [Room and passage topology](topology/README.md) measures the supported graph of a closed, flat section from both actual streams using the shared [boundary readback](boundary.ts). It detects independent room cycles and physically hidden bypasses; it does not turn an exterior mouth certificate into a whole-level route proof.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Subtractive rock · Rock arch**
+
+![Subtractive rock, Rock arch, rendered in the asset inspector](../previews/hd/subtractive-volume.jpg)

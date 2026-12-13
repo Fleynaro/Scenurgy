@@ -1,3 +1,4 @@
+import { mineralStock } from "../gallery/mineral";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { canonicalHash } from "@scenurgy/contracts";
 import { frame } from "../gallery/ground";
@@ -111,12 +112,19 @@ export default {
     if (result.kind !== "Built") throw new Error("Rock build: " + result.reason);
     const g = result.mesh.geometry;
     return {
+      // Both the tunnel and the blind alcove open towards positive Z.
+      // A three-quarter default hides the passage behind its own shoulder.
+      stage: {
+        profile: "landscape",
+        camera: [11, 8 + height, 40, 7, 1 + (height + roof) / 2, 7, 0.58],
+      },
       meshes: [
         {
           part: g.id,
           material: "rock",
           color: [0.61, 0.55, 0.49],
           roughness: 0.91,
+          surfaceMap: mineralStock(g.positions, "stone", g.normals),
           positions: g.positions,
           normals: g.normals,
           indices: g.indices,

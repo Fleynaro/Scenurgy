@@ -49,3 +49,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Stable ration | Small densely pressed bale with red twine.        |           6480 / 864 / 272 |            278640 |          3 |
 | Wide web      | Green broad binding on a pale cut.                |         11664 / 6864 / 480 |            500832 |          3 |
 | Loose sheaf   | Unbound and weathered with irregular compression. |          10320 / 800 / 336 |            443760 |          2 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Hay bale · Honey roll**
+
+![Hay bale, Honey roll, rendered in the asset inspector](../previews/hd/hay-bale.jpg)

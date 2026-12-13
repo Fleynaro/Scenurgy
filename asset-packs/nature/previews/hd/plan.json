@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "nature",
+      "model": "branching-tree",
+      "preset": 0,
+      "file": "branching-tree.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "evergreen",
+      "preset": 0,
+      "file": "evergreen.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "relief-tile",
+      "preset": 0,
+      "file": "relief-tile.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "subtractive-volume",
+      "preset": 0,
+      "file": "subtractive-volume.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "lake-surface",
+      "preset": 0,
+      "file": "lake-surface.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "river-reach",
+      "preset": 0,
+      "file": "river-reach.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "vegetation-scatter",
+      "preset": 0,
+      "file": "vegetation-scatter.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "grass",
+      "preset": 0,
+      "file": "grass.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "rosette",
+      "preset": 0,
+      "file": "rosette.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "shrub",
+      "preset": 0,
+      "file": "shrub.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "nature",
+      "model": "rock",
+      "preset": 0,
+      "file": "rock.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

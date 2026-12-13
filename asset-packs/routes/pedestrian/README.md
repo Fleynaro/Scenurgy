@@ -169,3 +169,11 @@ ray hits on actual treads, unit vs mortar picks, projected area, cancellation
 and direct/Gallery replay. A new compatible `walk` provider supplies the same
 frame data without changing this builder; replacing it with a road-surface
 port or shifting the datum by a centimetre is a hard failure.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Paths, promenades & stairs · Mosaic ascent**
+
+![Paths, promenades & stairs, Mosaic ascent, rendered in the asset inspector](../previews/hd/pedestrian.jpg)

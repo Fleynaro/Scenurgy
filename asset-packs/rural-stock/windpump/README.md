@@ -59,3 +59,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Timber lift    | Short timber truss with an open six-sail wheel. |          3408 / 1808 / 944 |            146304 |          3 |
 | High plains    | Tall red frame and dense plated rotor.          |        10944 / 6320 / 2960 |            470352 |          3 |
 | Weathered ruin | Missing vanes, exposed spokes and no pump.      |         7488 / 4320 / 2016 |            321888 |          3 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Windpump · Prairie rotor**
+
+![Windpump, Prairie rotor, rendered in the asset inspector](../previews/hd/windpump.jpg)

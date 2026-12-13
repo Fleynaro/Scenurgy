@@ -1,3 +1,4 @@
+import { mineralStock, surveyStage } from "../gallery/mineral";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { frame, bank, detail, ground, survey } from "../gallery/ground";
 import { buildLakeMesh } from "../builders/water-mesh";
@@ -98,6 +99,7 @@ export default {
     });
     if (water.kind !== "WaterMesh") throw new Error("Lake mesh: " + water.reason);
     return {
+      stage: surveyStage,
       meshes: [
         ground(tile, "basin bank", [0.49, 0.55, 0.35]),
         {
@@ -105,6 +107,7 @@ export default {
           material: "lake water",
           color: [0.17, 0.57, 0.7],
           roughness: 0.21,
+          surfaceMap: mineralStock(water.positions, "water"),
           positions: water.positions,
           normals: water.normals,
           indices: water.indices,

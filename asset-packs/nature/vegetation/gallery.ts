@@ -1,3 +1,4 @@
+import { surveyStage } from "../gallery/mineral";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "../terrain/relief";
@@ -104,6 +105,7 @@ export default {
       );
     });
     return {
+      stage: surveyStage,
       meshes: [ground(tile, "forest floor", [0.5, 0.56, 0.36]), ...meshes],
       facts: {
         "Accepted sites": sites.candidates.length,

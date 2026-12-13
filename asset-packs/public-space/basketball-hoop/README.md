@@ -66,3 +66,11 @@ Ranges are inclusive; the quantum is measured from the minimum. Packed colours a
 | `polish`  | Polish                  | 0 … 1 / 0.01             | `0.41`    |
 | `metal`   | Frame enamel            | sRGB8 #000000 to #FFFFFF | `#29494C` |
 | `trim`    | Rim enamel              | sRGB8 #000000 to #FFFFFF | `#E75522` |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Basketball hoop · Glass court**
+
+![Basketball hoop, Glass court, rendered in the asset inspector](../previews/hd/basketball-hoop.jpg)

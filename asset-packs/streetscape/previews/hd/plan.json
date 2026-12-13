@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "streetscape",
+      "model": "fence",
+      "preset": 0,
+      "file": "fence.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "street-light",
+      "preset": 0,
+      "file": "street-light.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "planter",
+      "preset": 0,
+      "file": "planter.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "bollard",
+      "preset": 0,
+      "file": "bollard.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "shelter",
+      "preset": 0,
+      "file": "shelter.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "waiting-seats",
+      "preset": 0,
+      "file": "waiting-seats.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "cycle-rack",
+      "preset": 0,
+      "file": "cycle-rack.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "litter-bin",
+      "preset": 0,
+      "file": "litter-bin.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "streetscape",
+      "model": "direction-post",
+      "preset": 0,
+      "file": "direction-post.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

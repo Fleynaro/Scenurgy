@@ -31,3 +31,15 @@ Work is O(n log n) and working numeric buffers consume 24n bytes (base, spill, n
 The [geometry verifier](river-reach-measure.ts) decodes positions and actual indices from both surfaces, not the solver's result. The [coverage check](river-patch.ts) requires the two triangles of each local Cartesian cell to be complementary, positive-facing and height-continuous: a duplicated triangle cannot replace a missing one even if total area is unchanged. The survey must contain explicit grid lines on both shores, the centreline and every grade break. Actual width, admissible station levels, monotone grade, wet interior, centre depth, terrain contact at the two shorelines, and dry terrain immediately outside them are measured. Linear extrema on each aligned triangle reduce those inequalities to checks at its vertices. Exact rational comparisons against the actual binary32 elevations keep even a sub-millimetre leak from being rounded into a contact.
 
 The absolute caps are 128 guide stations, 16,384 bank faces and 65,536 terrain vertices; caller caps may be smaller. For F faces and V vertices the time is O(F + V log V) and storage O(F + V). The potential grid product is checked against actual triangle count **before** any grid allocation. Unsupported bends, partial coverage/nonconforming meshes, stale terrain or coordinates not exactly representable at the declared precision return unknown; a violated condition on this fixed measured assignment returns rejection. A refused input never returns partial wet geometry. OTel emits one aggregate result/count observation per public call. [Geometry, tamper, transport and refusal tests](../../../tests/integration/nature/river-reach.test.ts) reproduce with `npm exec vitest run tests/integration/nature/river-reach.test.ts`.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Clipped lake · Round tarn**
+
+![Clipped lake, Round tarn, rendered in the asset inspector](../previews/hd/lake-surface.jpg)
+
+**River reach · Shallow crossing**
+
+![River reach, Shallow crossing, rendered in the asset inspector](../previews/hd/river-reach.jpg)

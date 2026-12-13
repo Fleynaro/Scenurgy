@@ -85,3 +85,11 @@ Promenade triad, measured on the actual SDK gallery path. The stable logical inv
 | Far    |       416 |        15456 |            2 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Street & park lights · Promenade triad**
+
+![Street & park lights, Promenade triad, rendered in the asset inspector](../previews/hd/street-light.jpg)

@@ -57,3 +57,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Timber cold house | Short, low-pitched and open at both ends. |         4272 / 2656 / 1328 |            183696 |          3 |
 | Market span       | Long, closed and strongly framed.         |         7680 / 4512 / 2272 |            330144 |          3 |
 | Winter ruin       | Lost panes on a high masonry knee.        |         4752 / 2768 / 1328 |            204096 |          4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Glasshouse · Orangery**
+
+![Glasshouse, Orangery, rendered in the asset inspector](../previews/hd/greenhouse.jpg)

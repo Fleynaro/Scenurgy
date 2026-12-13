@@ -633,3 +633,11 @@ extents in three dimensions before accepting stacked objects at the same
 horizontal position. The [private cell example](../../buildings/README.md#furnishing-a-private-cell)
 uses 300 mm wall setbacks and a 1.36 m through aisle. This mechanism does
 not prove arbitrary sloped floors, irregular polygons or multiple hosts.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Surveyed site · Wayside well**
+
+![Surveyed site, Wayside well, rendered in the asset inspector](../previews/hd/site-surface.jpg)

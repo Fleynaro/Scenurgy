@@ -54,3 +54,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | First pole   | Low plain timber with a single jump bar.          |           1824 / 496 / 256 |             78384 |          2 |
 | Club wall    | Four striped planks and high standards.           |          3936 / 1920 / 960 |            169248 |          3 |
 | Meadow rails | Alternating spruce and mustard under a long drop. |          3936 / 1632 / 960 |            168384 |          3 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Schooling jump · Show ring**
+
+![Schooling jump, Show ring, rendered in the asset inspector](../previews/hd/horse-jump.jpg)

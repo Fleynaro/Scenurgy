@@ -65,3 +65,11 @@ Near includes I sections, bevels and small fittings. Mid uses a web taper and dr
 | Gorge crossing | 12,498 / 2,674 / 1,874     | 974,844 / 208,572 / 146,172     | 2,090                    |
 
 Across 11 examples × 3 representations the measured static contact digest and attachment frames were unchanged within each example, and actual geometry bytes and triangles decreased. Geometry bytes include indices, positions and normals only. The largest example here used 1,125 parts; the maximum measured number of draws was 13. These are CPU-side observations, **not** phone GPU, frame-rate or total heap results. Additional tests cover independent top-down picks through repeated slots, clearance at a perpendicular crossing, cancellation, a reversed branch and dissimilar materials across a real joint.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Railway track & junctions · River valley**
+
+![Railway track & junctions, River valley, rendered in the asset inspector](../previews/hd/rail.jpg)

@@ -57,3 +57,11 @@ LOD 0 includes grip detail, resolved rail stock, fasteners and paving. LOD 1 thi
 | Freight avenue  | 7,776 / 2,525 / 1,112      | 606,528 / 196,950 / 86,736      | 34 / 25 / 20           |
 
 Geometry bytes count positions, normals and indices, not contact data, semantic ranges or total heap. The highest measured surface-range count here was 641. These CPU measurements do **not** establish mobile GPU performance. This is a static **perpendicular, single-track** adapter, not a skew or multi-track crossing, a grade separator, wheel/suspension model, train interlocking, navigation proof or structural certification.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Rail, road & path crossing · Town crossing**
+
+![Rail, road & path crossing, Town crossing, rendered in the asset inspector](../../previews/hd/level-crossing.jpg)

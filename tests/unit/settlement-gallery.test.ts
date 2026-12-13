@@ -144,6 +144,10 @@ describe("settlement gallery", () => {
   it("solves a connected site and a river survey through the same descriptor", async () => {
     const built = await example("site-surface"),
       river = await example("site-surface", 1);
+    // Both dry and river cutaways include actual terrain and sidewalls.
+    // The inspection context must not add a second plane under their cut edge.
+    for (const model of [built, river])
+      expect(model.stage).toMatchObject({ profile: "landscape", floor: "none", sky: "none" });
     expect(built.facts?.["Stock instances"]).toBe(2);
     expect(built.facts?.["Road stations"]).toBeGreaterThan(0);
     expect(river.facts?.["Stock instances"]).toBe(0);

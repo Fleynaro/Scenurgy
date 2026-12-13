@@ -93,8 +93,15 @@ export class PedestrianBuilder implements GalleryBuilder {
    * @returns Only the inspection projection; keep physical data off the UI transfer. */
   async build(values: GalleryValues) {
     const checked = checkedGalleryValues(this, values);
-    const { meshes, facts } = await buildPedestrian(checked);
-    return { meshes, facts };
+    const { meshes, facts, plan } = await buildPedestrian(checked);
+    // Standalone rises have no solved terrain at the top port. Avoid
+    // drawing a false support plane metres below the upper landing, and
+    // look down into the steps rather than across the outer curb.
+    const stage =
+      Math.abs(plan.values.rise) > 0.25
+        ? ({ profile: "landscape", floor: "none", sky: "none", elevation: 0.86 } as const)
+        : ({ profile: "landscape", elevation: 0.7 } as const);
+    return { meshes, facts, stage };
   }
 }
 export const pedestrianGallery = new PedestrianBuilder();
