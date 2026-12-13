@@ -382,7 +382,7 @@ export async function siteGeneration(
               priorRevision: snapshot.head.revision,
             },
             kit,
-            joined.edges,
+            joined,
             account && {
               remaining: account.grounding,
               debit: (units) => {

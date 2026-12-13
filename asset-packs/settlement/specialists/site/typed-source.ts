@@ -22,6 +22,7 @@ import {
   type RetainedMeasureSource,
 } from "./measurement-source";
 import type { RelationRecord } from "@scenurgy/world";
+import type { SiteDecision } from "./decisions";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
  * sketches, prompts, worker masks and untyped messages are not retained here. */
@@ -152,7 +153,7 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
 /** @param source - Optional original terrain carrier, never worker-authored.
  * @param request - Independent survey projection under test.
  * @param origin - Host ticket or actual World birth batch plus immutable seed.
- * @param edges - Directed services verified against the staged or restored World batch.
+ * @param proof - Exact directed services and decisions carried with the staged or restored batch.
  * @param account - Remaining logical work for this writer delivery, including discarded attempts.
  * @param retained - Exact previous checked physical state and this amendment’s receipt aliases.
  * @param kit - Pinned trusted installation, not a catalog supplied by the worker.
@@ -164,7 +165,7 @@ export async function checkSiteSource(
   request: SiteRequest,
   origin: Origin,
   kit: SiteInstallation,
-  edges: readonly RelationRecord[],
+  proof: { readonly edges: readonly RelationRecord[]; readonly decisions: readonly SiteDecision[] },
   account?: Parameters<typeof recoverSiteMeasurements>[5],
   retained?: RetainedMeasureSource,
   survey?: ProjectionBudget,
@@ -217,7 +218,7 @@ export async function checkSiteSource(
     kit.stock.hasMeasurements
   )
     ensure(priorRevision === 0);
-  const measured = recoverSiteMeasurements(ir, request, edges, ground, kit, account);
+  const measured = recoverSiteMeasurements(ir, request, proof.edges, ground, kit, account);
   ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
   if (measured.closure) {
     // A measured pair may be physically valid after moving a pinned body or
@@ -249,7 +250,11 @@ export async function checkSiteSource(
       return matches[0];
     });
     const projectedRequest = projected.request(rows, request.seed);
-    ensure(canonicalJson(projectedRequest) === canonicalJson(request), "RejectedAssignment");
+    ensure(
+      canonicalJson(projectedRequest) === canonicalJson(request) &&
+        canonicalJson(projected.decisions) === canonicalJson(proof.decisions),
+      "RejectedAssignment",
+    );
   }
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);
   if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);

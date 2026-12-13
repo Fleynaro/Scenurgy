@@ -620,7 +620,7 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
-  const measuringPacks = new Map<string, string>();
+  const measuringPacks = new Map<string, { namespace: string; arity: number }>();
   for (const p of extensions)
     for (const assessor of p.assessments)
       for (const { operation, ownerType, peerType } of assessor.measures ?? []) {
@@ -651,14 +651,21 @@ export async function installSiteProviders(
         if (peerType !== undefined)
           metadata.resolve(peerType, "type", context, "/site/measured/peerType");
         operations.add(operation);
-        measuringPacks.set(operation, p.namespace);
+        measuringPacks.set(operation, { namespace: p.namespace, arity });
       }
   for (const rule of rules)
     for (const effect of rule.derive ?? []) {
-      const namespace = measuringPacks.get(effect.op);
-      if (namespace === undefined) continue;
-      const [target, quantity] = effect.args;
+      const registration = measuringPacks.get(effect.op);
+      if (!registration) continue;
+      const { namespace, arity } = registration;
       const pin = metadata.packPin(namespace);
+      const quantity = effect.args[arity - 1];
+      // Ordered formals are resolved by the ordinary constructive agenda;
+      // a literal identity, path, preference or incomplete measurement must
+      // not inherit authority from either of two legitimate matched roles.
+      const bareRoles = effect.args
+        .slice(0, arity - 1)
+        .every((arg) => typeof arg === "object" && "ref" in arg && !arg.path?.length);
       if (
         !pin ||
         !constructors
@@ -670,10 +677,8 @@ export async function installSiteProviders(
               dep.digest === pin.digest,
           ) ||
         (effect.strength !== "hard" && effect.strength !== undefined) ||
-        effect.args.length !== 2 ||
-        typeof target !== "object" ||
-        !("ref" in target) ||
-        target.path?.length ||
+        effect.args.length !== arity ||
+        !bareRoles ||
         typeof quantity !== "object" ||
         !("value" in quantity) ||
         !Number.isFinite(quantity.value)

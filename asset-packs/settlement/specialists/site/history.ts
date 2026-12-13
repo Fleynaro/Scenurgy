@@ -321,7 +321,7 @@ export async function restoreSite(
           seed: head.seed,
         },
         kit,
-        entry.data.edges,
+        entry.data,
         undefined,
         prior &&
           entry.delta && {

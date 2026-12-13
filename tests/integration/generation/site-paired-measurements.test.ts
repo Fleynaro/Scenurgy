@@ -1,11 +1,22 @@
 import { expect, it } from "vitest";
 import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { InstalledLayoutRegistry, type GenerationDecision } from "@scenurgy/generation";
+import { installGenerationPacks, type GenerationPack } from "@scenurgy/generation/installation";
+import {
+  defineRule,
+  entity,
+  ensureExists,
+  memberOf,
+  quantity,
+  relation,
+  require as need,
+} from "@scenurgy/rule-sdk";
 import furniture from "@scenurgy/furniture-pack/site-stock";
 import props from "@scenurgy/indoor-props-pack/site-stock";
 import {
   buildSiteGeometry,
   siteRangeBehavior,
+  supportRelation,
   validSiteMeasurements,
   verifySite,
   type SiteBounds,
@@ -22,6 +33,7 @@ import {
   siteOrientationPack,
   spatialPaletteSitePack,
   type SiteProviderPack,
+  type SiteRecord,
 } from "@scenurgy/settlement-pack/specialists";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { WorldJournal } from "@scenurgy/world";
@@ -526,3 +538,402 @@ it("never borrows a reserved approach envelope as actual emitted stock", async (
   expect(reads).toEqual([]);
   noPublication(result);
 });
+
+const benchReady = "benchservices:ready";
+const chainTypes: SiteProviderPack = {
+  namespace: "benchservices",
+  version: "1.0.0",
+  recipes: [],
+  symbols: [benchReady, "benchservices:stowage"].map((id) => ({
+    id,
+    kind: "operation",
+    label: "Activate an exact functional interface",
+    signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+  })),
+  uses: [
+    { type: peerType, operation: benchReady },
+    { type: roleType, operation: "benchservices:stowage" },
+  ],
+  contacts: [
+    { parent: peerType, dependency: roleType },
+    { parent: roleType, dependency: "site:Light" },
+  ],
+};
+const ruleSource = "tests/integration/generation/site-paired-measurements.test.ts";
+/** Ordinary physical implementation, enrolled for a new semantic interface in
+ * this optional edition. Code, datums and geometries remain those of the source.
+ * Multiple compatible stock editions are deliberately supplied in quota controls. */
+function chainStock(pack: SiteProviderPack, type: string, count = 1): SiteProviderPack {
+  const recipes = pack.recipes.map((r) =>
+    r.type === type || type === roleType ? { ...r, services: [...r.services, type] } : r,
+  );
+  if (count === 1) return { ...pack, version: "1.1.0", recipes };
+  const repeated = recipes[0];
+  if (!repeated) throw Error("Missing selectable graded stock");
+  const rows = Array.from({ length: count }, (_, i) => ({
+    ...repeated,
+    form: repeated.form + "." + String(i),
+    provider: repeated.provider + "." + String(i).padStart(2, "0"),
+  }));
+  return {
+    ...pack,
+    version: "1.2.0",
+    recipes: rows,
+    symbols: [
+      ...pack.symbols.filter((p) => p.kind !== "provider"),
+      ...rows.map(({ type, provider }) => ({
+        id: provider,
+        kind: "provider" as const,
+        label: "Independent stock offer",
+        outputs: [type],
+      })),
+    ],
+  };
+}
+
+/** Two separately hashed constructive packs. The second cannot see a
+ * provisional provider ID: its ordered formals come from the first's edge. */
+async function linkedChain(
+  v: Variant,
+  reads: Reading[],
+  {
+    count = 1,
+    pin = true,
+  }: {
+    count?: number;
+    pin?: boolean;
+  } = {},
+) {
+  const policy = assessor(reads);
+  const packs = [
+    vocabulary,
+    chainTypes,
+    spatialPaletteSitePack,
+    siteOrientationPack,
+    policy,
+    chainStock(furniture, peerType),
+    chainStock(broad, roleType, count),
+    chainStock(compact, roleType),
+  ];
+  const base = await installSiteProviders(packs);
+  const dep = (namespace: string) => {
+    const selected = base.metadata.packPin(namespace);
+    if (!selected) throw Error("Missing independent policy dependency " + namespace);
+    return selected;
+  };
+  const first = entity("requested-desk", peerType, { operation: benchReady });
+  const shelf = ensureExists("layout-work:stowage", roleType, {
+    owner: first,
+    via: supportRelation,
+  });
+  const support = entity("matched-desk", peerType);
+  const stock = memberOf(support, supportRelation, entity("matched-stock", roleType));
+  const lamp = ensureExists("clearance-light:lamp", "site:Light", {
+    owner: stock,
+    via: supportRelation,
+  });
+  const packaging: GenerationPack = {
+    id: "layout-work",
+    semantics: () =>
+      Promise.resolve([
+        {
+          namespace: "layout-work",
+          pack: "Workshop storage program",
+          version: "1.0.0",
+          source: ruleSource,
+          dependencies: [
+            base.pin,
+            dep("avenuekit"),
+            dep("benchservices"),
+            dep("furnish"),
+            dep("palette"),
+            dep("orientation"),
+          ],
+          predicates: [],
+          rules: [
+            defineRule({
+              id: "layout-work:stock",
+              name: "Assign freestanding stowage",
+              description:
+                "A declared workbench requires stowage one cell along the authorized access axis.",
+              source: ruleSource,
+              match: first,
+              then: [
+                shelf,
+                need("assigned", supportRelation, first, shelf),
+                need("work-distance", "site:near", shelf, first, 1),
+                need("work-axis", v.sideways ? "site:north" : "site:west", shelf, first, 1),
+                need("stock-direction", "orientation:facing", shelf, v.sideways ? "east" : "south"),
+                need("stock-period", "palette:period", shelf, caseScopes.stowage.period),
+                need("stock-richness", "palette:richness", shelf, caseScopes.stowage.richness),
+              ],
+            }),
+          ],
+        },
+      ]),
+  };
+  const inspection: GenerationPack = {
+    id: "clearance-light",
+    requires: [packaging.id],
+    semantics: (_setting, predecessors) =>
+      Promise.resolve([
+        {
+          namespace: "clearance-light",
+          pack: "Required work envelope and lighting",
+          version: "1.0.0",
+          source: ruleSource,
+          dependencies: [
+            base.pin,
+            dep("avenuekit"),
+            dep("benchservices"),
+            dep("furnish"),
+            dep("orientation"),
+            ...(predecessors.get(packaging.id) ?? []),
+            ...(pin ? [dep("sweepaudit")] : []),
+          ],
+          predicates: [],
+          rules: [
+            defineRule({
+              id: "clearance-light:inspect",
+              name: "Keep the service area lit and clear",
+              description:
+                "A real assigned stowage body needs light and a minimum usable separation from the workbench it serves.",
+              source: ruleSource,
+              match: relation(stock),
+              then: [
+                lamp,
+                need("assigned", supportRelation, stock, lamp),
+                need("measured-use", operation, stock, support, quantity(119, "cm")),
+                need("light-distance", "site:near", lamp, stock, 2),
+                need("light-north", "site:north", lamp, stock, 2),
+                need("light-direction", "orientation:facing", lamp, "north"),
+              ],
+            }),
+          ],
+        },
+      ]),
+  };
+  const semantics = await installGenerationPacks([inspection, packaging]).semantics("site:setting");
+  const kit = await installSiteProviders(packs, semantics);
+  return { kit, semantics, packs };
+}
+
+/** @returns A real public root where neither inferred role is in the command.
+ * An optional ambiguity control supplies two equally typed authored peers. */
+async function runChain(kit: Installation, v: Variant, ambiguous = false) {
+  const root = {
+    world: id("chain:everyday"),
+    timeline: id("chain:live"),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    seed: parseWorldSeed(v.seed),
+    catalog: kit.metadata.lock,
+  };
+  const draft = siteDraft(root, {
+    size: 11,
+    cellSize: 2.4,
+    style: { period: 0.5, richness: 0.7, hue: 99 },
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    relief: 0,
+    samples: [],
+    items: [
+      {
+        id: v.right,
+        form: peerType,
+        pin: point(v, true),
+        facing: v.sideways ? "east" : "south",
+        uses: [benchReady],
+        style: { ...caseScopes.worktop, hue: 43 },
+      },
+      ...(ambiguous
+        ? ["left-alternative", "other-alternative"].map((id): SiteSketch["items"][number] => ({
+            id,
+            form: roleType,
+          }))
+        : []),
+    ],
+    links: ambiguous
+      ? ["left-alternative", "other-alternative"].map((to) => ({
+          from: v.right,
+          to,
+          kind: "servedBy" as const,
+        }))
+      : [],
+  });
+  const journal = new WorldJournal(root),
+    before = journal.snapshot();
+  const trace: GenerationDecision[] = [];
+  const writer = new InstalledLayoutRegistry([siteLayoutCapability(kit)], {
+    trace: (event) => trace.push(event),
+  });
+  const result = await writer.handle(journal, canonicalJson(draft), signal);
+  return { root, journal, before, trace, result };
+}
+
+it.each(variants)(
+  "derives a transitive lamp and ordered measured pair from an installed service edge (seed $seed)",
+  async (v) => {
+    const measurements: Reading[] = [];
+    const { kit, packs, semantics } = await linkedChain(v, measurements);
+    const actual = await runChain(kit, v);
+    expect(actual.result, canonicalJson(actual.trace.slice(-12))).toMatchObject({
+      kind: "Committed",
+      outcome: { revision: 1 },
+    });
+    const trials = actual.trace.filter((r) => r.phase === "providers");
+    expect(trials).toHaveLength(2);
+    expect(
+      actual.trace.find((r) => r.phase === "specialist" && r.branch === trials[0]?.branch),
+    ).toMatchObject({ reason: "SearchExhausted" });
+    expect(measurements[0]).toMatchObject({ form: "joined-timber:Stock" });
+    expect(measurements[0]?.gap).toBeLessThan(1.19);
+    expect(measurements.at(-1)).toMatchObject({ form: "travel-coffer:Stock" });
+    expect(measurements.at(-1)?.gap).toBeGreaterThan(1.19);
+
+    const saved = actual.journal.captureRootCheckpoint();
+    expect(saved.batches).toHaveLength(1);
+    const exact = await installSiteProviders([...packs].reverse(), [...semantics].reverse());
+    const journal = WorldJournal.recover(actual.root, structuredClone(saved));
+    const restored = await restoreSite(journal, undefined, exact);
+    const shelf = restored.plan.placed.find((r) => r.form === "travel-coffer:Stock"),
+      lamp = restored.plan.placed.find((r) => r.form === "lamp");
+    if (!shelf || !lamp) throw Error("Missing published transitive service roles");
+    expect(restored.plan.placed).toHaveLength(3);
+    expect(restored.plan.placed.find((r) => r.id === v.right)).toMatchObject({
+      at: point(v, true),
+      turn: v.sideways ? 1 : 0,
+      style: caseScopes.worktop,
+    });
+    expect(shelf).toMatchObject({
+      at: point(v, false),
+      turn: v.sideways ? 1 : 0,
+      style: caseScopes.stowage,
+    });
+    expect(lamp.at).toEqual([shelf.at[0], shelf.at[1] - 2]);
+    expect(restored.request.measurements).toEqual([
+      { operation, role: shelf.id, peer: v.right, metres: 1.19 },
+    ]);
+    expect(restored.edges).toEqual(
+      expect.arrayContaining([
+        { from: "site:" + v.right, to: "site:" + shelf.id, relation: supportRelation },
+        { from: "site:" + shelf.id, to: "site:" + lamp.id, relation: supportRelation },
+      ]),
+    );
+    expect(restored.edges).toHaveLength(2);
+    const surface = saved.batches[0]?.events.find(
+      (e) => e.kind === "Asset.Bind" && e.binding.recipe.outputType === "site:Surface",
+    );
+    if (surface?.kind !== "Asset.Bind") throw Error("Missing original normalized source");
+    const authored = (surface.binding.recipe.construction as SiteRecord).siteSource?.ir;
+    const activation = authored?.constraints.find(
+      ({ expression }) => expression.kind === "call" && expression.op === benchReady,
+    );
+    if (!activation) throw Error("No original adopted use");
+    const shelfSupport = restored.decisions.find((r) => r.id === shelf.id)?.supports[0];
+    expect(shelfSupport).toMatchObject({
+      rule: "layout-work:stock",
+      source: activation.id,
+      grounding: { owner: v.right },
+    });
+    expect(activation.id).not.toBe(v.right);
+    const lampSupport = restored.decisions.find((r) => r.id === lamp.id)?.supports[0];
+    expect(lampSupport).toMatchObject({
+      rule: "clearance-light:inspect",
+      grounding: { owner: v.right, member: shelf.id },
+    });
+    expect(typeof lampSupport?.source).toBe("string");
+    expect(lampSupport?.source).not.toBe(shelf.id);
+    expect(journal.captureRootCheckpoint()).toEqual(saved);
+    expect(journal.read().asset(id("site:" + lamp.id))?.recipe.provider).toBe("site:build.lamp");
+    for (const detail of ["near", "far"] as const) {
+      const drawn = buildSiteGeometry(
+        restored.plan,
+        detail,
+        0,
+        restored.plan.size,
+        undefined,
+        exact.stock,
+      );
+      expect(
+        drawn.batches.some((b) =>
+          b.parts.some((part) => part.owner === lamp.id && part.faceCount > 0),
+        ),
+      ).toBe(true);
+    }
+
+    const archive = await altered(saved, (record) => {
+      expect(record.siteSource?.ir.entities.map(({ id }) => id)).not.toContain(shelf.id);
+      expect(record.siteSource?.ir.entities.map(({ id }) => id)).not.toContain(lamp.id);
+      expect(
+        record.siteSource?.ir.constraints.some(
+          ({ expression }) => expression.kind === "call" && expression.op === operation,
+        ),
+      ).toBe(false);
+      const request = {
+        ...record.request,
+        measurements: [{ operation, role: shelf.id, peer: v.right, metres: 0.1 }],
+      };
+      // The relaxed geometry would be accepted if cold read trusted the stored
+      // calculation. Neither a cooked digest nor a valid pose changes the rule.
+      expect(verifySite(request, record.plan, exact.stock)).toBe(true);
+      return { ...record, request };
+    });
+    await expect(
+      restoreSite(WorldJournal.recover(actual.root, archive), undefined, exact),
+    ).rejects.toThrow();
+    const cause = await altered(saved, (record) => ({
+      ...record,
+      decisions: record.decisions.map((d) =>
+        d.id === lamp.id
+          ? { ...d, supports: d.supports.map((s) => ({ ...s, source: "other-support" })) }
+          : d,
+      ),
+    }));
+    // The derived pair and both directed World edges are intact. The checked
+    // source must still reject a forged causal reference with valid role bindings.
+    await expect(
+      restoreSite(WorldJournal.recover(actual.root, cause), undefined, exact),
+    ).rejects.toThrow("RejectedAssignment");
+
+    const ambiguous = await runChain(kit, v, true);
+    expect(ambiguous.result).toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+    expect(ambiguous.trace.filter((r) => r.phase === "providers")).toHaveLength(0);
+    noPublication(ambiguous);
+  },
+  20_000,
+);
+
+it("charges every rejected transitive pair to one provider budget, without publishing the lamp", async () => {
+  const v = variants[0];
+  if (!v) throw Error("Missing held-out request");
+  const reads: Reading[] = [];
+  const { kit } = await linkedChain(v, reads, { count: 33 });
+  const outcome = await runChain(kit, v);
+  expect(outcome.result, canonicalJson(outcome.trace.slice(-8))).toEqual({
+    kind: "Unresolved",
+    reason: "BudgetExceeded",
+  });
+  const trials = outcome.trace.filter((r) => r.phase === "providers");
+  expect(trials).toHaveLength(32);
+  const choices = new Set(
+    trials.flatMap(
+      (r) =>
+        r.offers
+          ?.filter(({ provider }) => provider.startsWith("joined-timber:"))
+          .map(({ provider }) => provider) ?? [],
+    ),
+  );
+  expect(choices.size).toBe(32);
+  expect(
+    trials.every(({ offers }) =>
+      offers?.some(({ type }) => kit.metadata.isSubtype(type, "site:Light")),
+    ),
+  ).toBe(true);
+  expect(reads.length).toBeGreaterThan(31);
+  expect(reads.every((x) => x.gap < 1.19)).toBe(true);
+  noPublication(outcome);
+  await expect(linkedChain(v, [], { pin: false })).rejects.toThrow("exact physical reader pin");
+}, 25_000);

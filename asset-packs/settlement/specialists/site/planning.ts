@@ -465,7 +465,13 @@ function prepare(
     domains,
     ground: ground.id,
     identities,
-    decisions: explainSite(expanded, demanded),
+    decisions: explainSite(
+      expanded,
+      demanded,
+      stock.hasMeasuredPairRules && measured.some(({ peer }) => peer !== undefined)
+        ? stock.policy.rules
+        : undefined,
+    ),
     offerGap,
     request(rows: readonly Offer[], seed: number, matched?: RuleSupport[]): SiteRequest {
       const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));

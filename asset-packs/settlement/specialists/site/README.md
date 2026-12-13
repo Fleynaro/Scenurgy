@@ -216,9 +216,22 @@ replay selects the exact saved tuple within the original typed projection
 and rejects a different, physically possible peer or modified local palette.
 Missing reads and capped work are distinguishable from exhausted placement.
 There is no default activation. This edition handles direct hard genesis
-calls in a uniquely replayable local role graph; authoring with retained
-owners, rule-derived pairs, population rewrites, regional pages and hidden
-graph stock are not granted by it.
+calls in a uniquely replayable local role graph.
+
+A pinned positive Rule SDK program can also require a pair. It needs the
+exact physical reader as a direct dependency, two bare ordered formals
+and a literal length. The [transitive cases](../../../../tests/integration/generation/site-paired-measurements.test.ts)
+derive stowage from a requested desk and then light from that exact new edge.
+A measured clearance refusal discards all these provisional roles. The next
+provider can fulfill the same chain, and 32 failed tuples still exhaust the
+single delivery without writing a prefix. The [decision reader](decisions.ts)
+keeps the causal constraint ID separate from its actual matched owner and
+member. Cold re-grounds both supports against the original rules, checks the
+actual directed edges, and refuses a well-shaped archive with an altered cause
+or smaller length. Any ambiguous symbolic supplier is still unresolved.
+Retained owners, arbitrary nested physical slot ownership, local rule
+effects, population rewrites, regional pages and hidden graph stock are
+not granted by this profile.
 
 ### Linking service policies
 

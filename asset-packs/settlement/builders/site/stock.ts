@@ -216,9 +216,14 @@ export function siteStockRegistry(
     assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
     rows: Object.freeze([...forms.values()]),
     hasMeasurements: measurements.size !== 0,
-    hasMeasuredRules: policy.rules.some((rule) =>
-      rule.derive?.some((effect) => measurements.has(effect.op)),
-    ),
+    hasMeasuredRules:
+      measurements.size > 0 &&
+      policy.rules.some((rule) => rule.derive?.some((effect) => measurements.has(effect.op))),
+    hasMeasuredPairRules:
+      measurements.size > 0 &&
+      policy.rules.some((rule) =>
+        rule.derive?.some((effect) => measurements.get(effect.op)?.acceptsPeer !== undefined),
+      ),
     measurement: (operation: string) => measurements.get(operation),
     form: (key: string) => forms.get(key),
     offer: (provider: string, outputType: string) => offers.get(provider + "/" + outputType),

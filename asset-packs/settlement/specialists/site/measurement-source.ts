@@ -64,9 +64,9 @@ export function projectSiteMeasurements(
         raw?.kind === "quantity" &&
         raw.value.unit === "m",
     );
-    // A local pair is a genesis-only direct authored requirement. A retained
-    // pair would need to authenticate *both* old aliases and fixed recipes.
-    ensure(!paired || (!occupied && !supplied.has(id)));
+    // Both direct and uniquely grounded rule pairs are local genesis only.
+    // A retained pair would need to authenticate *both* old aliases and recipes.
+    ensure(!paired || !occupied);
     const role = reference(target),
       peer = paired ? reference(second) : undefined;
     ensure(peer !== role, "RejectedAssignment");
@@ -100,8 +100,8 @@ export function recoverSiteMeasurements(
 ) {
   const { stock, metadata } = kit;
   const direct = projectSiteMeasurements(ir, stock);
-  const paired = direct.some(({ peer }) => peer !== undefined);
-  if (!stock.hasMeasuredRules && !paired) return { demands: direct };
+  if (!stock.hasMeasuredRules && !direct.some(({ peer }) => peer !== undefined))
+    return { demands: direct };
   ensure(!request.populations?.length && !request.frontages?.length);
   const closure = siteConstructiveAuthority(stock).replay(
     ir,
@@ -136,10 +136,10 @@ export function recoverSiteMeasurements(
       edge.relation === supportRelation && expected.delete(canonicalJson([edge.from, edge.to])),
       "RejectedAssignment",
     );
-  return {
-    demands: projectSiteMeasurements(closure.ir, stock, closure),
-    ...(paired && { closure }),
-  };
+  const demands = projectSiteMeasurements(closure.ir, stock, closure);
+  // A generated pair can be absent from the authored roots. Its reconstructed
+  // ordered owners and required quantity still need the exact tuple replay.
+  return { demands, ...(demands.some(({ peer }) => peer !== undefined) && { closure }) };
 }
 
 export interface RetainedMeasureSource {
