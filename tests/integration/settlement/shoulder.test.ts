@@ -98,7 +98,13 @@ it.each([
       expect([...report.values()].filter((v) => v.buried)).toHaveLength(0);
       expect(current.under).toBe(0);
     }
-    if (seed === 356093) expect(await probeNature(next.plan, next.near.mesh, [12, 11])).toBe(6);
+    if (seed === 356093) {
+      // Exact transferred packet used by the paired WebGL2 shoulder capture.
+      expect(fingerprint(next.near.mesh)).toBe(
+        "f4312b2f996dc585c79e5333153bc58bcb86ffb7f2c8cd570e8deddf40438709",
+      );
+      expect(await probeNature(next.plan, next.near.mesh, [12, 11])).toBe(6);
+    }
   },
   45000,
 );

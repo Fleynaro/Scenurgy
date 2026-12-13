@@ -20,7 +20,7 @@ export const cross = (a: Vec3, b: Vec3): Vec3 => [
 ];
 /** @param a - Nonzero direction. @returns Unit tangent or explicit refusal. */
 export function unit(a: Vec3): Vec3 {
-  const n = Math.hypot(...a);
+  const n = Math.hypot(a[0], a[1], a[2]);
   if (!(n > 1e-10)) throw Error("Collapsed shoot axis");
   return [a[0] / n, a[1] / n, a[2] / n];
 }

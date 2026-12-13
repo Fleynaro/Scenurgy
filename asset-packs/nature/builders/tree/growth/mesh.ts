@@ -57,7 +57,7 @@ export class TreeMesh {
   private vertex(p: Vec3, n: Vec3, rgb: Vec3, shade: number, tile: number, u: number, v: number) {
     const index = this.xyz.length / 3;
     this.xyz.push(Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2]));
-    this.normals.push(...n);
+    this.normals.push(n[0], n[1], n[2]);
     this.colors.push(sat(rgb[0] * shade), sat(rgb[1] * shade), sat(rgb[2] * shade), 1);
     this.uv.push(
       ((tile % 2) + 0.015 + 0.97 * sat(u)) * 0.5,
@@ -70,15 +70,27 @@ export class TreeMesh {
    * Bent sections can reverse the local diagonal. Orient each quantized
    * face against its own authored normal, then verify via SDK readback. */
   private face(a: number, b: number, c: number) {
-    const d = (i: number, k: number) => Number(this.xyz[i * 3 + k]) - Number(this.xyz[a * 3 + k]);
-    const n = (k: number) =>
-      Number(this.normals[a * 3 + k]) +
-      Number(this.normals[b * 3 + k]) +
-      Number(this.normals[c * 3 + k]);
+    // One tree contributes hundreds of faces. Read each typed coordinate
+    // once rather than allocating two closures per triangle. Keep addition
+    // and cross-product order exact, including near-tangent archived faces.
+    const i = 3 * a,
+      j = 3 * b,
+      k = 3 * c,
+      p = this.xyz,
+      n = this.normals;
+    const x = Number(p[i]),
+      y = Number(p[i + 1]),
+      z = Number(p[i + 2]);
+    const bx = Number(p[j]) - x,
+      by = Number(p[j + 1]) - y,
+      bz = Number(p[j + 2]) - z;
+    const cx = Number(p[k]) - x,
+      cy = Number(p[k + 1]) - y,
+      cz = Number(p[k + 2]) - z;
     const value =
-      (d(b, 1) * d(c, 2) - d(c, 1) * d(b, 2)) * n(0) +
-      (d(b, 2) * d(c, 0) - d(c, 2) * d(b, 0)) * n(1) +
-      (d(b, 0) * d(c, 1) - d(c, 0) * d(b, 1)) * n(2);
+      (by * cz - cy * bz) * (Number(n[i]) + Number(n[j]) + Number(n[k])) +
+      (bz * cx - cz * bx) * (Number(n[i + 1]) + Number(n[j + 1]) + Number(n[k + 1])) +
+      (bx * cy - cx * by) * (Number(n[i + 2]) + Number(n[j + 2]) + Number(n[k + 2]));
     if (!Number.isFinite(value) || !value) throw Error("Degenerate tree face");
     this.ix.push(a, value > 0 ? b : c, value > 0 ? c : b);
   }

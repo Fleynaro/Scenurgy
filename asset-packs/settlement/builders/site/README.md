@@ -699,8 +699,18 @@ pairs, not the contact digests or cost of generating a branch. The same
 two 5×5 [signed windows](../../../../tests/integration/settlement/slope-range.ts)
 described below retain wet seams and measured coverage. [Babylon rays](../../../../tests/integration/settlement/shoulder-pick.ts)
 pick the displaced low face at both tiers through the real inspector; Havok
-checks the near paired basin, not every far tree. This is geometry evidence,
-not a new WebGL frame, a full intersection proof or a mobile benchmark.
+checks the near paired basin, not every far tree.
+
+**Same viewpoint:** [archived 1.10](hillside-after.jpg) and 1.11 below.
+Both near packets were recovered through World with their own locks,
+then displayed by Babylon SiteView in Chromium WebGL2 (SwiftShader),
+1,000 × 680, seed 356093, eye (−9, 51, −80), target (0, 10, 3), FOV 0.77.
+Both submit 83,748 triangles in ten draws. The low central conifers
+have visibly longer downhill skirts. Some trees on the right still
+have thin stems; the bare slopes remain angular. This is not a complete
+intersection proof, photographic-quality claim or mobile benchmark.
+
+![Directional crowns over the same paired lakes](shoulder-growth.jpg)
 
 **What if the pin is still too severe?** On the two former
 [hard sink refusals](../../../../tests/integration/settlement/shoulder-guard.test.ts),
@@ -708,6 +718,48 @@ not a new WebGL frame, a full intersection proof or a mobile benchmark.
 near leaves still intersect by 30.4 cm, so the request remains unsupported.
 The assessment must match its installed contour and directional profile.
 Neither archived saves nor Standard opt into this edition implicitly.
+
+### Signed canopy CPU audit
+
+[Two additional cold surveys](../../../../tests/integration/settlement/shoulder-cost.test.ts)
+follow a river outlet 91,037 stations away and check nine adjacent signed
+pages, not the intervening map. The windows held 375 / 256 trees and
+94 / 179 grass tufts. Both include a wooded bank, a grass bank and at
+least one dry page with over 25 m of relief. A separate
+[Landscape cover control](../../../../tests/integration/nature/ground-worker.test.ts)
+checks real sedge on mixed water and tree cells. Site tufts are not a
+claim of that cover protocol.
+
+The resident [tree writer](../../../nature/builders/tree/growth/mesh.ts)
+now evaluates winding without allocating two closures per triangle.
+[Projection](nature.ts) consumes one set of slope derivatives at a time
+and uses a single first-use table per indexed plant instead of a Map
+per part. All eight facets, normal derivatives and final face checks
+remain. The fingerprints of 72 page/tier/edition outputs cover positions,
+normals, colours, indices and optical ranges from the original readers.
+
+**Local CPU sample, not a gate.** Node 22.16, Linux cloud. Matched
+`buildFrontierBlock` calls from two esbuild Node 22 bundles, before and
+after this change, against both installed editions in the same process.
+Each round rotated the four variants in balanced order. Discard four
+warm-up rounds, then measure 16 process CPU deltas (user + system,
+including GC) per variant divided by nine pages. Times are medians in
+ms/page. Ratios are medians of matched pairs, not ratios of medians.
+
+| Survey / tier | 1.11 before → after | After / before | Optimised 1.11 / 1.10 |
+| --- | ---: | ---: | ---: |
+| 906733 near | 19.28 → 17.42 | 0.905 | 1.043 |
+| 906733 far | 9.44 → 8.35 | 0.868 | 0.988 |
+| 2557793 near | 17.34 → 15.69 | 0.913 | 1.081 |
+| 2557793 far | 7.81 → 7.71 | 0.977 | 1.081 |
+
+Small differences, especially on the second far window, are within
+run-to-run noise. No inference about worker latency, native cooking,
+rendering or mobile performance follows from these measurements.
+To compare the two currently installed readers locally, use
+`SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/shoulder-cost.test.ts --pool=forks --maxWorkers=1 --minWorkers=1`.
+This lighter repeat uses five warm-up pairs and 13 alternating pairs;
+the ordinary test checks geometry without measuring time.
 
 ### Measured uphill crowns
 

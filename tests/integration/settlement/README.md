@@ -8,6 +8,8 @@ canopy with the [new dry fan](../../../asset-packs/settlement/builders/site/READ
 check actual skirt height, orientation and ownership on both tiers.
 [Hard sinks](shoulder-guard.test.ts) distinguish a recovered pin from an
 unresolved intrusion and reject mismatched assessment seals.
+[Signed CPU controls](shoulder-cost.test.ts) pin 72 actual page outputs
+on two other watersheds, with [optional timing](../../../asset-packs/settlement/builders/site/README.md#signed-canopy-cpu-audit).
 
 [Hillside growth](slope.test.ts) checks lake and river canopies against the
 [actual indexed surface](slope-evidence.ts), including both [far river

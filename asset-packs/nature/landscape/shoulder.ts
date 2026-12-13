@@ -50,9 +50,14 @@ export interface CrownSector {
   readonly edges: readonly number[];
 }
 
+type Lift = { height: number; xx: number; yy: number; zz: number };
+
 /** @param sector - Dry fan measured before choosing the LOD.
  * @param dx - X offset from the collar after yaw. @param dz - Corresponding Z offset.
  * @param y - Open branch height above the root. @param height - Bounded leader height.
+ * @param out - Optional scratch owned by one synchronous tree walk. A
+ * successful call replaces the previous values; never share this object
+ * with submitted geometry. A flat vertex returns no displacement.
  * @returns Final height and the second row of its local Jacobian.
  * The other two rows are identity. Each incident plane uses the axis
  * endpoint and its adjacent diagonal, not bilinear interpolation. */
@@ -62,7 +67,9 @@ export function shoulderLift(
   dz: number,
   y: number,
   height: number,
+  out?: Lift,
 ) {
+  if (y <= 0) return;
   const x = sector.x + dx,
     z = sector.z + dz;
   const i = x < 0 ? 0 : 2,
@@ -74,7 +81,7 @@ export function shoulderLift(
   const sx = (x < 0 ? -1 : 1) * (alongX ? gx : corner - gz),
     sz = (z < 0 ? -1 : 1) * (alongX ? corner - gx : gz);
   const rise = sector.above + sx * x + sz * z;
-  if (rise <= 0 || y <= 0) return;
+  if (rise <= 0) return;
   // Compress the free vertical interval at an uphill tip instead of moving
   // the whole whorl. The ceiling leaves at least nine percent thickness.
   const gain = 1.06 * sector.gain;
@@ -87,5 +94,10 @@ export function shoulderLift(
   const w = q * q * (3 - 2 * q),
     d = (6 * q * (1 - q)) / (0.05 * height);
   const arc = ((level >= 0.91 ? 0 : gain) * free * w) / height;
-  return { height: y + free * roof * w, xx: sx * arc, yy: 1 + roof * (free * d - w), zz: sz * arc };
+  const result = out ?? { height: 0, xx: 0, yy: 0, zz: 0 };
+  result.height = y + free * roof * w;
+  result.xx = sx * arc;
+  result.yy = 1 + roof * (free * d - w);
+  result.zz = sz * arc;
+  return result;
 }

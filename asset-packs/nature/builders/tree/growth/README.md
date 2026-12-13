@@ -194,3 +194,8 @@ extent. Five intermediate tips lie inside the old footprint. Folding
 towards the woody node leaves actual holes through the fan; the colour
 shader never discards a covered pixel. The distant fold and the Gallery
 walk are unchanged. See the [paired views and measured resident costs](../../../../settlement/builders/site/README.md#open-woodland-sprays).
+
+The tree writer preserves face orientation after quantisation. It reads
+coordinate triples directly and keeps the original order of the cross
+product and normal sum. See the [paired signed budgets and exact output
+checks](../../../../settlement/builders/site/README.md#signed-canopy-cpu-audit).

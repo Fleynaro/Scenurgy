@@ -64,6 +64,10 @@ export function transplant(
     shading: SitePoint[] = [],
     tints: number[] = [];
   const rgb = (i: number) => Number(channel[Math.round(Number(colors[i]) * 4096)]);
+  // The lift result is consumed immediately. Do not retain a temporary
+  // derivative object per corner of every plume in a dense forest.
+  const lift = shoulderLift,
+    scratch = sector && { height: 0, xx: 0, yy: 0, zz: 0 };
   // Transform each indexed vertex once. The diagonal scale has a different
   // inverse for Y; use its inverse-transpose *before* the rigid yaw, otherwise
   // long grass and flattened outcrops acquire incorrect lighting.
@@ -74,7 +78,7 @@ export function transplant(
       y = Number(normals[i + 1]) / sy,
       z = Number(normals[i + 2]) / sx;
     if (sector) {
-      const bend = shoulderLift(sector, pos[0] - s.origin[0], pos[2] - s.origin[2], y0, height);
+      const bend = lift(sector, pos[0] - s.origin[0], pos[2] - s.origin[2], y0, height, scratch);
       // For T=(x,Y(x,y,z),z), T^-T n subtracts the two horizontal
       // partials times n.y/Yy. Use the identical deformation for every
       // endpoint to keep joined bark, limbs and optical fans continuous.
@@ -98,31 +102,41 @@ export function transplant(
     tints.push((rgb(k) << 16) | (rgb(k + 1) << 8) | rgb(k + 2));
   }
   const indices = sector ? fittedWinding(raw, points, shading) : raw;
+  // A source vertex can be used in several named patches. One address
+  // table per transplant (not a Map per patch) is enough: codes below the
+  // current first code belong to an earlier patch and are never reused.
+  // The count of first visits cannot exceed the source index count.
+  const addresses = s.mesh.indexed && indexed ? new Uint32Array(points.length) : undefined;
+  let next = 1;
   for (const { slot, firstIndex, indexCount } of surfaces) {
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
-    if (s.mesh.indexed && (indexed === "tree" || (indexed === "sprays" && mat === "leaf"))) {
+    if (
+      addresses &&
+      s.mesh.indexed &&
+      (indexed === "tree" || (indexed === "sprays" && mat === "leaf"))
+    ) {
       // One feature is one page address. Keep local indices in first use
       // order, preserving the original triangle order for ray inspection.
-      const local = new Map<number, number>(),
+      const first = next,
         ix: number[] = [],
         verts: SitePoint[] = [],
         smooth: SitePoint[] = [],
         swatches: number[] = [];
       for (let i = firstIndex; i < firstIndex + indexCount; ++i) {
         const key = Number(indices[i]);
-        let j = local.get(key);
-        if (j === undefined) {
+        let code = addresses[key] ?? 0;
+        if (code < first) {
           const v = points[key],
             n = shading[key];
           if (!v || !n) throw Error("Unbound Nature patch");
-          j = local.size;
-          local.set(key, j);
+          code = next++;
+          addresses[key] = code;
           verts.push(v);
           smooth.push(n);
           swatches.push(Number(tints[key]));
         }
-        ix.push(j);
+        ix.push(code - first);
       }
       s.mesh.indexed(s.owner, part, mat, verts, smooth, swatches, ix);
       continue;

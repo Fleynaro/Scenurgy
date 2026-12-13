@@ -262,3 +262,27 @@ it("refuses a detached ledger, discarded or injected slots, wrong generations an
     await a.close();
   }
 }, 30000);
+
+it("keeps a held-out reedbed on dry support between signed trees and water", async () => {
+  // Independent Landscape cover, not a claim that the Site grass projection
+  // has reed heads. This seed was not used in the first estuary controls.
+  const a = await landscapeFixture(733391);
+  try {
+    const cells = [
+      { x: -68, z: 378 },
+      { x: -207, z: 753 },
+      { x: -772, z: 897 },
+    ];
+    const counts: number[] = [];
+    for (const cell of cells) {
+      const { bank, sites } = await actual(a, cell);
+      expect(bank.water).toBeDefined();
+      expect(bank.forest.candidates.length).toBeGreaterThan(0);
+      physical(bank, sites);
+      counts.push(sites.filter((s) => s.form === "sedge").length);
+    }
+    expect(counts).toEqual([8, 13, 5]);
+  } finally {
+    await a.close();
+  }
+}, 15000);
