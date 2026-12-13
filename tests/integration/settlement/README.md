@@ -54,6 +54,35 @@ stream independently; missing contact also blocks Havok at tick 43 / 41.
 These are detached probes, not a multi-page excavation, a terrain write
 or a persistent remote portal. The same command above runs both cases.
 
+[Graded oblique streets](oblique-bank.test.ts) commission two mixed districts
+against separate river surveys on the optional urbanrims 1.9 edition
+(habitat 1.9). The [independent census](oblique-escrow.ts) removes only the
+signed commission, reconstructs all closed foundation pads and compares the
+same 1,600 stations per view. The [apron and bank reader](oblique-walk.ts)
+finds a complete sloping pad inside each native contact lease and derives
+the route from its actual access quads, oblique pavement and shared bend edges.
+Each near-tier Havok journey starts on the building approach, traverses the
+curved turn into the transverse street, and returns without a reset. The far
+tier must present the same path, bearing heights and water surfaces. It is
+not a second live physics scene.
+
+| Effective bearing | Owners | Original relief under selected pad | Max cut / fill | Native round trip | Steps | Dry hillside hits outside grade | Peak page bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 37 : −7 | 6 | 0.786 m | 2.197 / 0.976 m | 260.07 m | 2,496 | 38 | 796,984 |
+| 35 : 6 | 8 | 2.304 m | 1.620 / 1.805 m | 332.35 m | 3,196 | 39 | 1,050,518 |
+
+Peak counts packet, display keys and prepared solid input, not process memory.
+Water material buffers and part assignments on five signed pages in each
+view match the original survey. Rays at interior wet stations miss at the
+waterline. The original hills remain uneven outside the permitted earthwork;
+the street and its finished pads **are level**. The adverse controls first
+solve fresh bare surveys with `relief: 40`. Transplanting these same parcels at
+the new road datum would require up to 7.90 / 26.66 m of work under the two
+chosen pads, above their 3 m allowance. Both candidate layouts fail readback;
+this is not a blanket rejection of high relief or proof that no other layout
+fits. Run
+`SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/oblique-bank.test.ts --minWorkers=1 --maxWorkers=1`.
+
 [Signed river bends](signed-bends.test.ts) reproduces the formerly low
 dry corner on opposite owner axes at 4.5 m and 7.25 m pitch. The
 [native receiver](bend-window.ts) reads two independent 5×5 windows per

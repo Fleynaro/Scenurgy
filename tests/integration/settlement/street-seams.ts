@@ -289,7 +289,7 @@ export async function inspectSplitContacts(
   field: SiteFrontier,
   cut: Awaited<ReturnType<typeof inspectSplit>>,
 ) {
-  return verifyWindow(field, cut.home, cut);
+  return verifyStreetWindow(field, cut.home, cut);
 }
 
 /** Compare an archived 1.1.0 block to the same request on the split
@@ -300,14 +300,17 @@ export async function inspectPriorLane(
   current: SiteFrontier,
   centre: Cell,
 ) {
-  return verifyWindow(archived, centre, undefined, current);
+  return verifyStreetWindow(archived, centre, undefined, current);
 }
-async function verifyWindow(
+/** Real signed contact lease. Callbacks may observe uploaded inputs and
+ * inspect the live scene only while this independent 5x5 window is held. */
+export async function verifyStreetWindow(
   field: SiteFrontier,
   centre: Cell,
   cut?: Awaited<ReturnType<typeof inspectSplit>>,
   control?: SiteFrontier,
-  exercise?: (ready: FrontierReady) => void,
+  exercise?: (ready: FrontierReady, scene: Scene) => void,
+  inspectPage?: (cell: Cell, mesh: SiteGeometry) => void,
 ) {
   if (!field.growth) throw Error("Missing physical stock");
   const bytes = await readFile(
@@ -361,6 +364,7 @@ async function verifyWindow(
             }
           }
         }
+        if (geometry) inspectPage?.(cell, geometry);
         const blocks = await prepareFrontierSolids(scene, field, geometry, signal, cell);
         leases.push(blocks);
         const owners = field.growth.plots(cell);
@@ -380,7 +384,7 @@ async function verifyWindow(
     if (!current) throw Error("Missing resident evidence");
     expect(current.districtOwners.map((o) => o.id)).toEqual([...ids].sort());
     expect(current.premises).toBe(ids.size);
-    exercise?.(current);
+    exercise?.(current, scene);
     if (!cut) {
       expect(current.premises).toBeGreaterThan(0);
       expect(current.districtOwners.some((o) => o.measured)).toBe(true);
@@ -465,7 +469,7 @@ export async function inspectOppositeAccess(field: SiteFrontier, axis: 0 | 1) {
   const page: Cell = [Math.floor(centre[0] / frontierSide), Math.floor(centre[1] / frontierSide)];
   let ticks = 0,
     distance = 0;
-  const peak = await verifyWindow(field, page, undefined, undefined, (ready) => {
+  const peak = await verifyStreetWindow(field, page, undefined, undefined, (ready) => {
     const { ground, shift } = ready;
     const start: Cell = [
       (centre[0] + 0.5 - (page[0] + 0.5) * frontierSide) * pitch + shift[0],
