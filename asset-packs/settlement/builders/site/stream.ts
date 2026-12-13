@@ -66,10 +66,20 @@ export class Extent implements SiteBounds {
   readonly max: MutablePoint = [-Infinity, -Infinity, -Infinity];
   /** Include one actual emitted vertex. @param p - World point, in metres. */
   add(p: SitePoint): void {
-    for (const i of [0, 1, 2] as const) {
-      if (p[i] < this.min[i]) this.min[i] = p[i];
-      if (p[i] > this.max[i]) this.max[i] = p[i];
-    }
+    // Each emitted corner updates the global, owner and sometimes a second
+    // independent stock extent. Keep full-precision bounds and the same strict
+    // comparisons (including signed zero), without an iterable per axis.
+    const min = this.min,
+      max = this.max,
+      x = p[0],
+      y = p[1],
+      z = p[2];
+    if (x < min[0]) min[0] = x;
+    if (x > max[0]) max[0] = x;
+    if (y < min[1]) min[1] = y;
+    if (y > max[1]) max[1] = y;
+    if (z < min[2]) min[2] = z;
+    if (z > max[2]) max[2] = z;
   }
 }
 interface Stream {
@@ -226,16 +236,17 @@ export class SiteMesh {
   ) {
     const count = triangles ? triangles.length / 3 : points.length - 2;
     let s = this.streams.get(material);
+    const parts = s?.parts;
+    const last = parts?.[parts.length - 1];
+    const continued = last !== undefined && last.owner === owner && last.part === part;
     if (this.page) {
       const index = this.next++;
       if (index < this.page.firstSurface || this.resume !== undefined) return;
       // Charge possible 32-bit indices even when the finished draw fits 16-bit.
-      const prior = s?.parts.at(-1),
-        same = prior?.owner === owner && prior.part === part;
       const charge =
         points.length * 40 +
         count * 12 +
-        (same ? 0 : 80 + part.length * 2 + (owner?.length ?? 0) * 2);
+        (continued ? 0 : 80 + part.length * 2 + (owner?.length ?? 0) * 2);
       if (this.bytes + charge > this.page.maxBytes) {
         this.resume = index;
         return;
@@ -269,16 +280,26 @@ export class SiteMesh {
       blue = linear[tint & 255] ?? 0;
     const base = s.xyz.length / 3,
       first = s.indices.length / 3,
-      finite = this.page?.finitePositions;
-    for (const [i, p] of points.entries()) {
+      finite = this.page?.finitePositions,
+      flatX = nx / len,
+      flatY = ny / len,
+      flatZ = nz / len;
+    // An indexed traversal avoids one entries tuple and variable-arity
+    // spread calls per corner. Geometry remains rounded only on output.
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (!p) throw Error("Missing site surface corner");
+      const x = p[0],
+        y = p[1],
+        z = p[2];
       // Extrema alone cannot reveal a NaN: both comparisons with it are
       // false. A checked source must reject it before appending that vertex.
-      if (finite && (!Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])))
+      if (finite && (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)))
         throw Error("Nonfinite measured site corner");
-      s.xyz.push(...p);
+      s.xyz.push(x, y, z);
       const n = shading?.[i];
-      if (n) s.normals.push(...n);
-      else s.normals.push(nx / len, ny / len, nz / len);
+      if (n) s.normals.push(n[0], n[1], n[2]);
+      else s.normals.push(flatX, flatY, flatZ);
       const tint = tints?.[i];
       if (tint !== undefined)
         s.colors.push(
@@ -294,8 +315,7 @@ export class SiteMesh {
     if (triangles) {
       for (const k of triangles) s.indices.push(base + k);
     } else for (let i = 2; i < points.length; i++) s.indices.push(base, base + i - 1, base + i);
-    const last = s.parts.at(-1);
-    if (last && last.owner === owner && last.part === part) last.faceCount += count;
+    if (continued) last.faceCount += count;
     else s.parts.push({ owner, part, firstFace: first, faceCount: count });
   }
   /** Keep empty/invalid continuations distinct from a legitimate band split. */
