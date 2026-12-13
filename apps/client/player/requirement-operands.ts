@@ -1,5 +1,6 @@
+import type * as GraphControl from "./graph-control";
 import { ContractFault } from "@scenurgy/contracts";
-import type { RequirementEditor } from "@scenurgy/world-host/requirement-editor";
+import type { RequirementEditor, GraphEdit } from "@scenurgy/world-host/requirement-editor";
 
 type Field = ReturnType<RequirementEditor["describe"]>["operands"][number];
 
@@ -14,10 +15,22 @@ function label(parent: HTMLElement, name: string, element: HTMLElement): void {
 
 /** @param group - Detached/empty container owned by this argument. @param field - Scoped schema
  * and exact initial value. @param index - Operand order, preserved through gateway admission.
- * @returns A lexical JSON reader. Unsupported complex expressions remain editable in full. */
-export function renderOperand(group: HTMLElement, field: Field, index: number): () => string {
+ * @param graphs - Lazy controls for direct graph operands only.
+ * @param help - Operation usage from the independently installed grant.
+ * @returns A lexical JSON or graph reader. Unsupported complex expressions remain editable in full. */
+export function renderOperand(
+  group: HTMLElement,
+  field: Field,
+  index: number,
+  graphs?: typeof GraphControl,
+  help?: string,
+): () => string | GraphEdit {
   const title = "Argument " + String(index + 1) + " · " + field.domain,
     spec = field.input;
+  if (spec.kind === "graph") {
+    if (!graphs) throw Error("Graph control not loaded");
+    return graphs.renderGraph(group, title, spec, index, help);
+  }
   if (spec.kind === "choice") {
     const select = document.createElement("select");
     select.add(new Option("Select a value", ""));

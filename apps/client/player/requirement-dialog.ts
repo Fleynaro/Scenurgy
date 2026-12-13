@@ -1,6 +1,7 @@
+import type * as GraphControl from "./graph-control";
 import { ContractFault } from "@scenurgy/contracts";
 import type { Telemetry } from "@scenurgy/telemetry";
-import type { RequirementEditor } from "@scenurgy/world-host/requirement-editor";
+import type { RequirementEditor, GraphEdit } from "@scenurgy/world-host/requirement-editor";
 import type { EditablePlayerRequest } from "./capabilities/contract";
 import { bindRoleControls } from "./role-controls";
 import { renderOperand } from "./requirement-operands";
@@ -22,7 +23,11 @@ interface DialogState {
   /** Exact filter used by the last visible page. */
   search: string;
   /** Lexical operand producers in the signature’s declared order. */
-  readers: (() => string)[];
+  readers?: (() => string | GraphEdit)[];
+  /** A request for an optional control may finish after another row was selected. */
+  render: number;
+  graphs?: typeof GraphControl;
+  usage?: Readonly<Record<string, string>>;
 }
 
 /** @param readDraft - Capture checked bytes and an independent grant for this authoring session.
@@ -97,7 +102,8 @@ export function bindRequirementDialog(
     roleFields.hidden = !roles;
     predicateFields.hidden = roles;
     apply.textContent = roles ? "Apply role change" : "Apply requirement";
-    apply.disabled = !active?.editor || (roles ? !roleControls.ready() : !op.value);
+    apply.disabled =
+      !active?.editor || (roles ? !roleControls.ready() : !op.value || !active.readers);
   };
   const roleControls = bindRoleControls(() => active?.editor, updateSection, failure);
   section.addEventListener("change", updateSection);
@@ -106,19 +112,36 @@ export function bindRequirementDialog(
     args.replaceChildren();
     schema.textContent = "";
     apply.disabled = true;
-    if (!state?.editor || !op.value) return;
+    if (!state?.editor) return;
+    const render = ++state.render;
+    delete state.readers;
+    if (!op.value) return;
     const selected = state.editor.rows.find((r) => r.id === row.value);
     const description = state.editor.describe(
       op.value,
       selected?.op === op.value ? selected.args : [],
     );
     schema.textContent = JSON.stringify(description.schema, null, 2);
+    if (!state.graphs && description.operands.some((f) => f.input.kind === "graph")) {
+      // Keep the graph form and its styles off the ordinary player entry.
+      // An earlier import must not revive a cancelled or changed selection.
+      void import("./graph-control")
+        .then((controls) => {
+          if (active !== state || render !== state.render) return;
+          state.graphs = controls;
+          renderArgs();
+        })
+        .catch((error: unknown) => {
+          if (active === state && render === state.render) failure(error);
+        });
+      return;
+    }
     state.readers = description.operands.map((field, index) => {
       const group = document.createElement("div");
       args.append(group);
-      return renderOperand(group, field, index);
+      return renderOperand(group, field, index, state.graphs, state.usage?.[description.id]);
     });
-    apply.disabled = false;
+    updateSection();
   };
   const selectRow = (): void => {
     const editor = active?.editor;
@@ -169,7 +192,7 @@ export function bindRequirementDialog(
         "Apply the interpretation or close text input before editing other requirements.";
       return;
     }
-    const state: DialogState = { query: 0, edits: 0, next: undefined, search: "", readers: [] };
+    const state: DialogState = { query: 0, edits: 0, next: undefined, search: "", render: 0 };
     active = state;
     search.value = "";
     next.hidden = true;
@@ -192,11 +215,13 @@ export function bindRequirementDialog(
       state.telemetry = telemetry;
       lock.textContent = grant.authority.context.setting + " · Catalog " + grant.metadata.lock;
       state.draft = draft;
+      if (grant.usage) state.usage = grant.usage;
       state.editor = await api.openRequirementEditor(
         draft.request.command,
         grant.metadata,
         grant.authority,
         (name) => telemetry.observe(name),
+        grant.graphIssue,
       );
       if (active !== state) return;
       row.replaceChildren(
@@ -216,6 +241,7 @@ export function bindRequirementDialog(
   const submit = async (): Promise<void> => {
     const state = active;
     if (!state?.editor || !state.draft || apply.disabled) return;
+    if (section.value !== "roles" && !state.readers) return;
     const version = ++state.edits;
     apply.disabled = true;
     try {
@@ -229,7 +255,7 @@ export function bindRequirementDialog(
               ...(row.value ? { replace: row.value } : {}),
               id: id.value,
               op: op.value,
-              args: state.readers.map((read) => read()),
+              args: state.readers?.map((read) => read()) ?? [],
               priority:
                 mode === "soft"
                   ? { strength: mode, tier: tier.value, weight: weight.value }

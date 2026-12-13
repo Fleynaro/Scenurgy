@@ -2,6 +2,7 @@ import type { GenerationDecision } from "@scenurgy/generation";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { parseDurableId } from "@scenurgy/contracts";
 import type {
+  BoundedGraph,
   Catalog,
   DurableId,
   GenerationAuthority,
@@ -219,6 +220,14 @@ export interface PlayerCapability {
     metadata: Catalog;
     authority: GenerationAuthority;
     usage?: Readonly<Record<string, string>>;
+    /** Local diagnostic on a graph admitted by this exact edition. Never
+     * serialized to a file, transmitted to a translator or consulted as proof. */
+    graphIssue?: (
+      op: string,
+      graph: BoundedGraph,
+      strength: string,
+      ownerType?: string,
+    ) => string | undefined;
   }>;
   /** Re-admit edited bytes against the independently retained context. */
   review(context: PlayerDraftContext, command: string): Promise<ReviewedPlayerRequest>;

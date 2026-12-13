@@ -31,6 +31,8 @@ the native contact and browser rendering tests.
 
 [Schema-driven requirements](requirement-editor.test.ts) compares edited surface and passage constraints with independently authored form hashes, checks scoped catalog pagination and a renamed installation, and rejects bad operand fragments, dimensions and preference priorities.
 
+[Graph operands](graph-editor.test.ts) add a named room tree to a live map, edit shared and private graphs, and re-export an identical portable preset under a fresh root. A retained catalog still edits undirected streets without admitting the new room predicate. Invalid endpoints, cycles, unsupported targets and attempts to overwrite another row's graph leave the original draft usable. Removing local advice does not change the recipe digest.
+
 `roles.test.ts` exercises scoped entity discovery, creation, renaming, removal,
 and atomic rejection of dangling references through the production gateway.
 

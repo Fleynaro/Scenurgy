@@ -23,6 +23,17 @@ Draw a region and add an abstract role, e.g. `shelter`. In **Edit structured req
 - The [joint author](../capabilities/site.player.ts) compares the recompiled and [rejoined](../../../world-host/request-editor/linked.ts) command hash under the same grant. A changed seed starts a fresh grant, not a replay of the uploaded World. An extra revision assertion, unknown role, off-grid representation or unrepresentable base stays in the advanced editor if lossless reauthoring cannot be proved. New name collisions, dangling roles and redirected positional shapes fail closed at the editor or admission boundary. The same Site author reuses its private immutable admission of the exact original only when that object was just issued through its own gate. Copied, foreign or edited payloads go through the gate again. The candidate recompile, full rejoined hash and final World writer remain independent.
 - **What if?** A linked predicate reads `pin0` and editing moves that pin to another role. Admission could accept the type alone, so the editor also verifies the original role binding. [Integration tests](../../../../tests/integration/player/site-sketch.test.ts) cover this, a weighted graph, exact decimal spelling, fresh authority, actual placement and cold recovery. Run `npx playwright test site-editor.spec.ts --grep "stay live together"` for catalog → overlay → conflict → local brush → one JSON command. The map reviews direct assignments, not arbitrary nested logical expressions or route feasibility.
 
+### Name the rooms and connect them
+
+1. In **World composer → Standard**, choose **Start empty**. Add a `rooms:Interior` object named `venue`. For two levels, set **Object settings → Floors** to **2** and apply the settings.
+2. Choose **Edit structured requirements → New requirement**. Find `rooms:circulation` in the catalog, select `venue` and keep **Hard requirement**.
+3. Choose **New graph**, name it `wings`, and keep **Directed**. Enter `entry, hall, loft, study, stacks` as the nodes. Use **Add edge** four times: entry → hall, entry → loft, loft → study, loft → stacks. The node names identify rooms; they do not choose a room design or make a node the upper floor.
+4. Select **Apply requirement**. Open **Linked requirements** to see the connection row and shape alongside the map. A custom preset retains both. [Levels](../../../../asset-packs/levels/site/README.md#named-circulation-graphs) decides which subtree rises, places modules and validates the portals during generation. Allow a dry parcel of at least 39 × 72 m and space in front of the entry.
+
+![Structured requirement for a venue, five named nodes and four directed connections](named-graph.png)
+
+A [Chromium check](../../../../tests/browser/graph-editor.spec.ts) captures this dialog and reopens the exported preset. **Edit this graph** changes a single owner's shape. When several requirements use it, choose **Copy as new graph** to change only this one. A cycle is not valid for this supplier. Remove the offending edge and reapply: a refused edit leaves the last draft intact. A valid graph alone does not guarantee a physical fit.
+
 ### Create a site from a description
 
 The [prompt field](prompt.ts) accepts one JSON object. An empty object describes a flat, unmarked 25 × 25 survey at 4 metres per cell, with zero vegetation, rivers and lakes. The field guide, object picker, activity checkboxes, group limits and recovery form read the same [pinned vocabulary](vocabulary.ts) as the generator. Separate site packages supply qualified type and activity IDs plus their own catalog labels. Two providers for one type create one choice. The compact guide keeps at most 600 extension characters, visits independent namespaces in rounds, and introduces their functional roles before detailed variants. The [stock guide test](../../../../tests/integration/player/site-stock-prompt.test.ts) checks that a late fixture pack can still be named. Full catalog discovery retains every remaining valid choice. For example, this input requests two reading tables and a separate working surface. The planner chooses the working surface and supplies its seat.
@@ -221,9 +232,10 @@ When an aligned road course stops exactly one cell from the boundary, **Extend**
 ### Connected districts
 
 Select **World composer → Connected districts**. Define the kinds of places you want and
-their counts, density, or broad areas. To require a shared pedestrian network, build a
-Director JSON draft and add one undirected graph with an empty edge list to its `shapes`.
-Its nodes are existing draft role IDs, including entire populations. For example:
+their counts, density, or broad areas. In **Edit structured requirements**, choose
+`walknet:connect`, add an **Undirected** graph and leave its edge list empty.
+Enter existing role IDs as nodes, including entire populations. The equivalent
+Director JSON fragment is:
 
 ```json
 {

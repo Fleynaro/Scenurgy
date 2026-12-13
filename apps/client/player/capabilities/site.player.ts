@@ -23,7 +23,7 @@ import { nativeBridgeCatalog } from "../../composition/site/native-bridge.editio
 import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
-import type { DurableId, GenerationIR } from "@scenurgy/contracts";
+import type { BoundedGraph, DurableId, GenerationIR } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
@@ -87,6 +87,22 @@ export function siteAuthoring(
       metadata,
       usage,
       authority: siteAuthority(playerGenesis(context, metadata.lock), kit),
+      graphIssue(op: string, graph: BoundedGraph, strength: string, ownerType?: string) {
+        const rows = kit.stock.rows.filter((r) => r.graphOperation === op);
+        if (!rows.length) return;
+        if (strength !== "hard") return "This component graph requires a hard requirement.";
+        const eligible = rows.filter((r) => ownerType && metadata.isSubtype(r.type, ownerType));
+        if (!eligible.length) return "Choose an object role compatible with this component graph.";
+        // Several independent builders may admit the same operation. Only
+        // unanimous refusal can prevent an edit, never a single preference.
+        let first: string | undefined;
+        for (const row of eligible) {
+          const reason = row.graphIssue?.(graph);
+          if (!reason) return;
+          first ??= reason;
+        }
+        return first;
+      },
     };
   }
   const issued = new WeakMap<ReviewedPlayerRequest, SiteReview>();

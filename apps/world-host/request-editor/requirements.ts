@@ -6,6 +6,14 @@ import {
 } from "@scenurgy/contracts";
 import type { Catalog, GenerationAuthority, SymbolDefinition } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
+import {
+  checkGraphEdit,
+  composeGraphs,
+  graphOptions,
+  type GraphEdit,
+  type GraphIssue,
+} from "./graphs";
+export type { GraphEdit, GraphInput } from "./graphs";
 import { roleEditor } from "./roles";
 import { referenceOptions, operandInput } from "./operands";
 import { fields, readWire, reject, wireLimits, writeMembers } from "./wire";
@@ -19,7 +27,7 @@ export interface RequirementEdit {
   /** Catalog operation or scoped alias; never an executable provider ID. */
   readonly op: string;
   /** Ordered operand fragments, preserving exact decimal input. */
-  readonly args: readonly string[];
+  readonly args: readonly (string | GraphEdit)[];
   /** Hard and default terms have no ranking fields. Soft weights use raw JSON number tokens. */
   readonly priority:
     | { readonly strength: "hard" | "default" }
@@ -37,6 +45,7 @@ function predicate(definition: SymbolDefinition): boolean {
 
 /** @param command - Ordinary current form or advanced request. @param catalog - Installed, pinned metadata.
  * @param authority - Independently retained grant. @param observe - Optional bounded host diagnostics.
+ * @param graphIssue - Optional installed diagnostics on admitted graph operands.
  * @returns A read-only editing session. Every application rebuilds and re-admits a detached candidate,
  * preserving unrelated advanced constraints, commitment groups, scope and numeric spelling. */
 export async function openRequirementEditor(
@@ -44,6 +53,7 @@ export async function openRequirementEditor(
   catalog: Catalog,
   authority: GenerationAuthority,
   observe?: (phase: string) => OperationObservation,
+  graphIssue?: GraphIssue,
 ) {
   const catalogId = authority.catalogId;
   const gate = new GenerationGateway(catalog, authority, observe ? { start: observe } : undefined);
@@ -51,7 +61,9 @@ export async function openRequirementEditor(
   if (admitted.kind !== "Admitted") return reject("Expected generation draft", "/op");
   // Reuse the gateway’s frozen context for later discovery and schema lookup. A caller
   // retaining its original input object cannot broaden a live editor between awaits.
-  const scope = admitted.ir.context;
+  const ir = admitted.ir;
+  const scope = ir.context;
+  let graphs: ReturnType<typeof graphOptions> | undefined;
   const wire = readWire(command),
     refs = referenceOptions(wire);
   if (!Array.isArray(wire.value.constraints)) return reject("Expected constraints", "/constraints");
@@ -119,7 +131,12 @@ export async function openRequirementEditor(
                 : domain.kind,
           input: def.signature?.binder
             ? ({ kind: "json", value: values[i] ?? "" } as const)
-            : operandInput(domain, values[i], refs),
+            : operandInput(
+                domain,
+                values[i],
+                refs,
+                () => (graphs ??= freezeData(graphOptions(wire, ir))),
+              ),
         })),
       };
     },
@@ -148,8 +165,17 @@ export async function openRequirementEditor(
         if (index < 0) return reject("Original requirement unavailable", path);
         const location = path + "/" + String(index);
         const priority = edit.priority;
+        const id = edit.id;
+        const def = catalog.resolve(edit.op, "operation", scope, location + "/op");
+        const original = rows[index];
+        const { args, shapes } = composeGraphs(
+          wire,
+          def,
+          original?.op === def.id ? original.args : undefined,
+          edit.args,
+        );
         const fragments =
-          priority.strength === "soft" ? [...edit.args, priority.tier, priority.weight] : edit.args;
+          priority.strength === "soft" ? [...args, priority.tier, priority.weight] : args;
         if (
           fragments.length > wireLimits.maxArrayItems ||
           fragments.reduce((size, part) => size + part.length, 0) > wireLimits.maxBytes
@@ -179,7 +205,7 @@ export async function openRequirementEditor(
         const value = writeMembers([
           ["id", JSON.stringify(edit.id)],
           ["op", JSON.stringify(edit.op)],
-          ["args", "[" + edit.args.join(",") + "]"],
+          ["args", "[" + args.join(",") + "]"],
           ["strength", JSON.stringify(priority.strength)],
           ...(priority.strength === "soft"
             ? ([
@@ -190,16 +216,22 @@ export async function openRequirementEditor(
         ]);
         const constraints = rows.map((row) => (row.id === edit.replace ? value : row.source));
         if (edit.replace === undefined) constraints.push(value);
-        const candidate = writeMembers(
-          Object.entries(wire.value).map(([key, node]) => [
-            key,
-            key === "constraints"
-              ? "[" + constraints.join(",") + "]"
-              : wire.encode(node, "/" + key),
-          ]),
-        );
+        const members = Object.entries(wire.value)
+          .filter(([key]) => !shapes || key !== "shapes")
+          .map(
+            ([key, node]) =>
+              [
+                key,
+                key === "constraints"
+                  ? "[" + constraints.join(",") + "]"
+                  : wire.encode(node, "/" + key),
+              ] as const,
+          );
+        if (shapes) members.push(["shapes", shapes]);
+        const candidate = writeMembers(members);
         const checked = await gate.admit(candidate);
         if (checked.kind !== "Admitted") return reject("Expected generation request", "/op");
+        if (graphIssue) checkGraphEdit(checked.ir, id, graphIssue);
         ok = true;
         return { command: candidate, hash: checked.hash };
       } finally {

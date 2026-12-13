@@ -6,6 +6,7 @@ import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
 import { circulationOperation, verifyCirculation } from "./site/survey-network";
+import { rooted } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
 /** @param extended - A connected spine requires more reserve than a single
@@ -155,6 +156,10 @@ const traced: SiteProviderLink = {
   services: ["rooms:Interior", "rooms:Branching"],
   version: "1.3.0",
   graphOperation: circulationOperation,
+  graphIssue: (graph) =>
+    rooted(graph)
+      ? undefined
+      : "Use a directed tree of 3–8 rooms. Branch 2–3 ways from the entry, at most 3 elsewhere. Start each name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
   parcel: { widthM: 39, depthM: 72 },
   build: buildWing(true, true, 0, circulationOperation),
   verify: verifyCirculation,

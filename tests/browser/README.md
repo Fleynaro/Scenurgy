@@ -140,6 +140,8 @@ The [player world test](player-world.spec.ts) also starts a non-default terrain 
 
 [Portable custom presets](player-presets.spec.ts) captures a real JSON download, opens it in a separate player document that starts on a different capability, rejects file-based authority fields without changing the draft, and launches the freshly rebound World. The fixture inspects original numeric tokens, distinct command/root identities and the admitted World seed.
 
+[Editing named connections](graph-editor.spec.ts) enters two interior junctions through Standard's structured controls, checks the linked map, downloads and reopens the preset, then corrects a rejected cycle without changing the last valid bytes. The [dialog capture](../../apps/client/player/site-editor/README.md#name-the-rooms-and-connect-them) shows the editable request, not a player-world rendering. Run `npx playwright test graph-editor.spec.ts`.
+
 The [static optical batch proof](optical-worker.spec.ts) invokes the real shared module worker with two translucent panes and a shifted opaque square. Compare the independent attenuation/distance oracles, CPU reference parity, cold coverage, stale returned tick, eviction, cancellation and teardown in both module profiles. Run `npm run test:browser -- --grep "static optical batches"`.
 
 [Structured player requirements](player-requirements.spec.ts) selects actual request-local roles and renamed geometry, edits a length/unit pair without opening Director JSON, reads the operation schema, cancels a preference change and fences a stale Apply. Both profiles capture the real desktop and narrow editor and use ordinary generation.

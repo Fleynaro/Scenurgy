@@ -54,6 +54,8 @@ The [installed Standard test](../../../tests/integration/player/p20-branching.te
 
 ## Named circulation graphs
 
+To author one without JSON, [name and connect the rooms](../../../apps/client/player/site-editor/README.md#name-the-rooms-and-connect-them). The installed editor uses the same [tree check](circulation.ts) as the provider. A printable graph still has to pass physical fitting and readback.
+
 Use **rooms 1.3.0** to require particular connections rather than a minimum junction degree. Keep the ordinary `rooms:Interior` item and service constraints. Add a graph to the draft's existing shapes and refer to it in a hard constraint. Nothing in the graph prescribes module positions, openings or a builder.
 
 ```ts

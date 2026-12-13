@@ -1,4 +1,4 @@
-import { parseSymbol } from "@scenurgy/contracts";
+import { parseSymbol, type BoundedGraph } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
@@ -98,6 +98,9 @@ export interface SiteStockRecipe {
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
   readonly graphOperation?: string;
+  /** Optional local editing diagnostic for direct graph operands. Neither a
+   * grant nor an alternative to the authoritative build and physical proof. */
+  readonly graphIssue?: (graph: BoundedGraph) => string | undefined;
   /** Nominal foundation spans, odd cell counts. Physical overhangs are measured separately. */
   readonly width: number;
   readonly depth: number;

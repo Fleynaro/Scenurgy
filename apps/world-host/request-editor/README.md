@@ -10,6 +10,8 @@ On import, look up the exact local installation against the digest, allocate a f
 
 The [requirement editor](requirements.ts) opens an admitted draft without a writer. It discovers eligible predicate operations through bounded, cursor-fenced public catalog pages and exports their actual call grammars. The [operand adapter](operands.ts) derives selector candidates from request-local roles and typed shapes. Numeric widgets use the unit registry and keep original decimal tokens. Exact advanced expressions survive a round trip, and unrelated rows, commitments and scope remain unchanged. Adding or replacing a row strictly parses each operand before joining it, then re-admits the complete candidate. Admission says nothing about downstream geometric feasibility. The operation observes the shared telemetry facade without recording input.
 
+The [graph adapter](graphs.ts) reads node and edge names on demand for a direct graph domain. A candidate carries a named shape and an ordinary shape reference in the same checked command. Replacing a graph requires the same operation, argument position and sole original reference. A second user anywhere in the draft, even inside a rule, forces a distinct copy. Already-admitted nested expressions keep their exact wire form. A supplied local diagnostic runs **after** whole-document gateway admission. It cannot authorize a request, relax a constraint or replace geometry verification. See the [sharing and retained-edition checks](../../../tests/integration/player/graph-editor.test.ts).
+
 Role edits use the admitted frame and its setting-scoped type discovery. New
 roles request fresh entities. Renaming and removing roles re-admits the complete
 envelope with the original grant. Any dangling reference rejects the edit,

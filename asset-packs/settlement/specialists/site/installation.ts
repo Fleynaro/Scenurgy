@@ -377,8 +377,11 @@ export async function installSiteProviders(
     Object.assign(usage, p.usage);
     // Data-only descriptors capture the physical preconditions as well as the exact
     // implementation version. A new envelope or verification edition changes the lock.
-    const descriptors = p.recipes.map(({ build, verify, ...row }) => {
+    const descriptors = p.recipes.map(({ build, verify, graphIssue, ...row }) => {
       if (
+        // Diagnostics stay in the trusted local install. They do not change
+        // the wire recipe, catalog identity or archived surface contract.
+        (graphIssue !== undefined && (!row.graphOperation || typeof graphIssue !== "function")) ||
         !row.provider.startsWith(ns) ||
         !row.form.startsWith(ns) ||
         !row.version ||
