@@ -201,3 +201,35 @@ To repeat the member proof, compute `sealMeshLayer({ geometry, collision })`
 from the detached owner-local streams, then compare
 `roadStockDigest(choice, member, construction, seal)` with the original
 World rider. A fresh hash on its own conveys no placement or recovery authority.
+
+## Native Routes span at two retained terminals
+
+[The bounded proposal adapter](native-road-span.ts) connects two authenticated dry-road
+ends by invoking the public [Routes roadway](../../routes/roadway/README.md) fabricator.
+Its input is two already scoped terminal records with both indexed streams, not a
+caller-authored set of meshes or layer names. It keeps the former owners and source
+receipts. Independently measured direction, support and clearance must pass on the
+new native buffers and both original approaches; a contact-only loss cannot be
+repaired with visible pavement. LOD and section choices are explicit and the proposal
+never changes a pinned width or purported travel direction.
+
+This edition covers straight, same-level cardinal strips in the bounded signed
+frame. It builds in a private +Z local frame and uses exact sign-and-axis transforms
+into the survey; using trigonometry before Float32 conversion could shift an old
+edge by a representable amount. The new geometry keeps the native analytic recipe and
+both detached streams. Width/headroom and lane settings are independently checked.
+Default settings omit raised markings, sidewalks and route furniture. A curved,
+sloped, decorated or off-lattice route needs different certified evidence rather
+than rounding to fit the existing reference verifier.
+
+The original signed road stock and World versions remain unchanged. This adapter
+does not issue retained terminal authority, claim foundation/load feasibility,
+publish to the ordinary Standard World, instantiate colliders, or write any events.
+A new authority layer must separately prove ground/bridge support, snapshot currency,
+outside clearance, and durable recipe recovery before enabling it in Composer.
+
+Reproduce with `npm exec vitest run tests/integration/spatial/native-road-span.test.ts`.
+The held-out controls use two separately built reference lane pairs, two axes and
+elevations, two actual Routes surface recipes, and every native LOD. An incomplete
+collision stream, wrong snapshot, denied direction, narrowed section, and cancellation
+must all refuse before providing a successful proposal.
