@@ -72,6 +72,24 @@ an authorized substrate claim and atomic, versioned replacement of the
 original draw and contacts in the player, Worker and recovery paths. The
 ordinary signed district refusal remains in force.
 
+## Pin a retained supplier version
+
+[The Site resolver](../site-installation.ts) selects exact namespace and
+version pairs from the current and retained inventories. Its historical
+roster inherits a fixed release baseline plus per-edition overrides,
+never whichever version happens to be installed. A missing or ambiguous
+address makes that particular historical edition unavailable. The entire
+reconstructed catalog digest must still equal its saved pin. This index
+does not load or reinstall historical catalogs for an unrelated current
+or separately pinned request.
+
+The [public-space change](../../../../asset-packs/public-space/retained-site-stock.ts)
+adds Civic 1.2 as an available exact version. Civic 1.0 stays Standard
+and every earlier Site lock remains readable. The
+[focused regression](../../../../tests/integration/player/civic-site-edition.test.ts)
+checks the original lock census with both versions present and opens a
+fresh editable 1.2 plaza through the normal import recipient.
+
 ## Authorize an imported sketch without a menu tool
 
 [Imported sketch grants](imported-sketches.ts) name exact compiled digests,

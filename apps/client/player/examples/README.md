@@ -86,6 +86,19 @@ A new [exact edition](../../composition/site/walk-approach.edition.ts)
 verifies the shallow dry approach before publishing. Standard,
 all examples already on the menu, and older checkpoints are unchanged.
 
+## Import a plaza target
+
+Download [Plaza target](plaza-target.json). Under **Custom presets → Open
+preset file**, choose **Generate from JSON**, or **Edit spatial sketch**
+to change the draft first. The draft requests a static ball target beside
+a seat and a shop. The 5 m square parcel selects the smaller supported
+hoop rather than naming a builder. Save a checkpoint and **Continue**
+to recover that exact independent stock.
+
+This uses the [explicit Civic 1.2 catalog](../../composition/site/plaza-target.edition.ts).
+Standard and earlier Civics stay unchanged. The example is not a new
+menu item and contains no sports or traffic simulation.
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

@@ -32,6 +32,28 @@ const retiredModules = Object.values(
 let stock: Promise<readonly SiteProviderPack[]> | undefined;
 const suppliers = () =>
   (stock ??= Promise.all(modules.map((load) => load())).then((items) => items.flat()));
+
+type ExactSuppliers = ReadonlyMap<string, ReadonlyMap<string, SiteProviderPack | null>>;
+let exactStock: Promise<ExactSuppliers> | undefined;
+
+/** Resolve only exact compiled supplier addresses. Never rank installed versions.
+ * A collision at one address must not bind either competing implementation. */
+function availableSiteVersions(): Promise<ExactSuppliers> {
+  return (exactStock ??= Promise.all([
+    suppliers(),
+    Promise.all(retiredModules.map((load) => load())),
+  ]).then(([active, archived]) => {
+    const index = new Map<string, Map<string, SiteProviderPack | null>>();
+    for (const pack of new Set([...active, ...archived.flat()])) {
+      let releases = index.get(pack.namespace);
+      if (!releases)
+        index.set(pack.namespace, (releases = new Map<string, SiteProviderPack | null>()));
+      releases.set(pack.version, releases.has(pack.version) ? null : pack);
+    }
+    return index;
+  }));
+}
+
 let current: Promise<SiteInstallation> | undefined;
 /** @returns The completely linked, verified edition for this deployment. */
 export function bundledSite(): Promise<SiteInstallation> {
@@ -57,17 +79,13 @@ export async function installPinnedSiteProviders(
   pins: readonly (readonly [namespace: string, version: string])[],
   extra: readonly SiteProviderPack[] = [],
 ) {
-  const [active, archived, { installSiteProviders }] = await Promise.all([
-    suppliers(),
-    Promise.all(retiredModules.map((load) => load())),
+  const [known, { installSiteProviders }] = await Promise.all([
+    availableSiteVersions(),
     import("@scenurgy/settlement-pack/specialists/input"),
   ]);
-  const known = [...new Set([...active, ...archived.flat()])];
   const packs = pins.map(([namespace, version]) => {
-    const [supplier, ambiguous] = known.filter(
-      (p) => p.namespace === namespace && p.version === version,
-    );
-    if (!supplier || ambiguous) throw Error("Unlinked exact Site supplier: " + namespace);
+    const supplier = known.get(namespace)?.get(version);
+    if (!supplier) throw Error("Unlinked exact Site supplier: " + namespace);
     return supplier;
   });
   return installSiteProviders([...packs, ...extra]);
@@ -79,9 +97,39 @@ export async function stockSite(): Promise<SiteInstallation> {
   return (await import("@scenurgy/settlement-pack/specialists/input")).installedSite();
 }
 
-// These deployments had no additional semantic programs.
-// Namespace selection is only a build recipe. It does not prove compatibility. The
-// complete reconstituted catalog must match its released digest byte for byte.
+// Exact release versions inherited by the retained roster when its entry
+// does not supply an override. These are frozen historical addresses, not
+// the first, highest or only installed version. A newly retained provider
+// can coexist without changing or hiding the already-released catalogues.
+const releasedSiteVersions = new Map<string, string>([
+  ["blockstreet", "1.0.0"],
+  ["built", "1.0.0"],
+  ["civic-fixtures", "1.0.0"],
+  ["district", "1.0.0"],
+  ["feeder", "1.0.0"],
+  ["feederbranches", "1.0.0"],
+  ["furnish", "1.0.0"],
+  ["hollow", "1.1.0"],
+  ["move", "1.0.0"],
+  ["orientation", "1.0.0"],
+  ["parcelinfill", "1.0.0"],
+  ["props", "1.0.0"],
+  ["regional", "1.0.0"],
+  ["rural-fittings", "1.0.0"],
+  ["station-fixtures", "1.0.0"],
+  ["streetfronts", "1.0.0"],
+  ["streetjunctions", "1.0.0"],
+  ["streetlanes", "1.0.0"],
+  ["streetribbons", "1.0.0"],
+  ["streetsections", "1.0.0"],
+  ["traverse", "1.0.0"],
+  ["urbanblocks", "1.0.0"],
+  ["utility-fixtures", "1.0.0"],
+]);
+
+// These deployments had no additional semantic programs. Their provider
+// pins are construction inputs, never authority: the complete rebuilt
+// catalog must match its originally released digest byte for byte.
 const firstOutdoorStock = [
   "built",
   "move",
@@ -858,28 +906,24 @@ let older: Promise<readonly SiteInstallation[]> | undefined;
  * unavailable; they never authorize substitution of a newer implementation. */
 export function retainedSites(): Promise<readonly SiteInstallation[]> {
   return (older ??= (async () => {
-    const [active, original, installed, retired, { installSiteProviders }] = await Promise.all([
+    const [active, original, known, { installSiteProviders }] = await Promise.all([
       bundledSite(),
       stockSite(),
-      suppliers(),
-      Promise.all(retiredModules.map((load) => load())),
+      availableSiteVersions(),
       import("@scenurgy/settlement-pack/specialists/input"),
     ]);
-    const packs = [...new Set([...installed, ...retired.flat()])];
     const editions = new Map([[original.metadata.lock, original]]);
-    for (const { lock, namespaces, versions } of historical) {
+    roster: for (const { lock, namespaces, versions } of historical) {
       if (lock === active.metadata.lock) continue;
       const selection: SiteProviderPack[] = [];
       for (const namespace of namespaces) {
-        const version = versions?.[namespace];
-        const candidates = packs.filter(
-          (pack) =>
-            pack.namespace === namespace && (version === undefined || pack.version === version),
-        );
-        const supplier = candidates.length === 1 ? candidates[0] : undefined;
-        if (supplier) selection.push(supplier);
+        const version = versions?.[namespace] ?? releasedSiteVersions.get(namespace);
+        if (version === undefined) throw Error("Missing released Site version: " + namespace);
+        const supplier = known.get(namespace)?.get(version);
+        // A missing or ambiguous artifact must never gain a nearby edition.
+        if (!supplier) continue roster;
+        selection.push(supplier);
       }
-      if (selection.length !== namespaces.length) continue;
       const kit = await installSiteProviders(selection);
       if (kit.metadata.lock === lock) editions.set(lock, kit);
     }

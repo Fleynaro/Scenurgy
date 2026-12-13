@@ -42,7 +42,9 @@ The [mixed native check](../../tests/integration/assets/site-ball-targets.test.t
 composes a building, seating and actual street with two geographic palettes.
 It measures the target in both detail streams, verifies the open rim and
 its solid edge in native Havok, and rejects a forced goal in a one-station
-5 m parcel. Both older Civic catalogues keep their exact definitions; this
-option is not activated in Standard or the menu. It does not create a playable
+5 m parcel. Both older Civic catalogues keep their exact definitions. The
+[Plaza target draft](../../apps/client/player/examples/plaza-target.json)
+opens this exact optional edition through **Custom presets**. It is not
+activated in Standard or the menu and does not create a playable
 court, ball collision rules, scoring, automated placement on a signed city
 page, or device performance evidence.
