@@ -28,6 +28,32 @@ through the host storage seam and transfers its own plan and geometry
 using the Site worker. Native solids, optics and the two stair flights
 are exercised headlessly. This is not a browser or disk-persistence test.
 
+[Pressure cases](sampled-pressure.test.ts) re-author both portable inputs.
+Each accepted row checks near/far solids and optical corners, the aisle and
+the exported survey, then compares live and cold renderer bytes. The
+cardinal direction below is the room's entrance, not the street target.
+
+| Seed | Pitch (m) | Room / floors | Entrance | Loose role | Outcome |
+| --- | ---: | --- | --- | --- | --- |
+| 59143 | 5.12 | Wing / 2 | W | Bookcase | Whole station |
+| 17071 | 5.56 | ThreeWay / 1 | S | Linen chest | Quarter inset |
+| 72689 | 5.78 | FourWay / 2 | E | Stool | Quarter inset |
+| 72547 | 6.14 | Gallery / 1 | N | Linen chest | Quarter inset |
+| 51437 | 5.1 / 7.95 | Wing / 1 | S | Panel bed | Quarter inset at both pitches |
+| 51437 | 6.35 | Wing / 1 | S | Panel bed | No usable bank for this pair |
+| 40213 | 5.9 | Linked graph / 3 | E | Linen chest | Quarter inset |
+| 61187 | 5.35 | Linked graph / 3 | W | Stool | Whole station |
+| 40213 | 5.9 | Linked graph / 4 | E | Linen chest | Unsupported height |
+
+The bed case is intentionally non-monotone. At 6.35 m the nearest setback
+crosses the aisle and the next station overruns the measured floor. The
+open home roster returns `BudgetExceeded` after its bounded alternatives;
+binding the same two home roles to one exterior choice isolates a
+`RejectedAssignment`. Neither failure publishes. Varying pitch changes
+the site's metric extent; each request keeps its own exact 31 × 31 survey
+with the authored pin and, where present, all 22 woodland cells.
+A bank failure is not a proof that the whole brief is impossible.
+
 [Forest wing to the west shop](forest-wing-route.test.ts) combines a measured
 interior, named woodland, two western dwellings and an east-facing shop.
 The ordinary Standard writer chooses the wing station and all road cells.

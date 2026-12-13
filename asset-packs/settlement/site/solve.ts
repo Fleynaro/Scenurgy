@@ -1,5 +1,5 @@
 import { demandedLandings } from "./landings";
-import { interiorPhases } from "./interior-phase";
+import { admitsInset, interiorPhases, mayReachBank } from "./interior-phase";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import { strongerTrialFailure } from "@scenurgy/solver";
@@ -120,6 +120,24 @@ function assign(
   const measured = interiorFloors(r, registry, budget);
   if (!measured) return;
   const floors = measured;
+  const byId = new Map(r.items.map((i) => [i.id, i]));
+  // Local necessary support on this measured pair, not a constraint on
+  // another provider for either endpoint. Never infer a contradiction
+  // about other assignments, occupied surveys or unavailable measurements.
+  if (!observation)
+    for (const item of r.items) {
+      if (!item.bay || !admitsInset(item, registry)) continue;
+      budget.spend(6); // Three relative poses, two banks each.
+      if (
+        !mayReachBank(
+          byId.get(item.bay.owner),
+          floors.get(item.id),
+          extents.get(item.id),
+          r.cellSize,
+        )
+      )
+        throw new UnsupportedBank();
+    }
   const retained = new Map(observation?.plan.placed.map((piece) => [piece.id, piece]));
   const blocked = new Set(observation?.blocked);
   const selections = r.features?.length
@@ -145,7 +163,6 @@ function assign(
     r.items.filter((i) => i.allowedCells).map((i) => [i.id, new Set(i.allowedCells)]),
   );
   const locks = new Float64Array(count).fill(NaN),
-    byId = new Map(r.items.map((i) => [i.id, i])),
     connected = new Set<string>(),
     demanded = demandedLandings(r.links),
     links = new Map<string, SiteLink[]>();
@@ -744,6 +761,10 @@ function assign(
   return result.kind === "Proposed" ? result.value : undefined;
 }
 
+// A proof scoped only to this exact role pair and its measured local
+// envelope. No terrain retry can change it; a new supplier still can.
+class UnsupportedBank extends Error {}
+
 /** Bounded CPU specialist. The caller owns semantic expansion, the survey frame and commit.
  * @param request - Fully resolved inputs. @param options - Cumulative probe allowance and optional cancellation.
  * @returns A detached independently checked plan or a classified unresolved result. Finite
@@ -857,6 +878,12 @@ export function solveSite(
       throw missing;
     return negotiated;
   } catch (error) {
+    if (error instanceof UnsupportedBank)
+      return {
+        kind: "Unresolved",
+        reason: "RejectedAssignment",
+        detail: "No supported centre clear of the measured floor aisle for this supplier pair",
+      };
     if (error instanceof SiteFloorBearingFailure)
       return {
         kind: "Unresolved",

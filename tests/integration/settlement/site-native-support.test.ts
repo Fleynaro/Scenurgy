@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { buildSiteGeometry, type SiteStockFrame } from "@scenurgy/settlement-pack";
+import {
+  buildSiteGeometry,
+  solveSite,
+  stockExtents,
+  type SiteStockFrame,
+} from "@scenurgy/settlement-pack";
 import {
   installSiteProviders,
   restoreSite,
@@ -28,10 +33,12 @@ const fixture = {
 
 /** @param bearing - Whether each exact native deck surface supplies physical contact.
  * @param native - Only the new installed contact opts into native evidence.
+ * @param halfWidth - Optional measured wall extent inside the existing reservation.
  * @returns An independent rectangular room with an actual roof, rear wall and threshold. */
 function workshop(
   bearing: (detail: "near" | "far") => boolean | undefined,
   native = true,
+  halfWidth?: number,
 ): SiteProviderPack {
   return {
     namespace: "workshop",
@@ -68,7 +75,7 @@ function workshop(
         entrance: false,
         useApproach: false,
         build(s, _role, width, depth) {
-          const x = width / 2 - 0.48,
+          const x = halfWidth ?? width / 2 - 0.48,
             z = depth / 2 - 0.36,
             y = 0.31;
           s.mesh.face(
@@ -184,6 +191,13 @@ async function generate(
 ) {
   const initial = workshop(floor, native);
   const packs = [alternatives ? addSupportedAlternative(initial) : initial, goods];
+  return stage(packs);
+}
+
+/** @param packs - Both exact endpoints; a same-type physical alternative
+ * remains available through the original service selection path.
+ * @returns One ordinary public generation and the observed trial count. */
+async function stage(packs: SiteProviderPack[]) {
   const host = await installSiteProviders(packs);
   const worker = await installSiteProviders([...packs].reverse());
   const root = {
@@ -230,6 +244,81 @@ async function generate(
     await telemetry.shutdown();
   }
 }
+
+it("retains an exact tangent, reopens a blocked supplier, and never infers a missing native surface", async () => {
+  // With 2 m stations and 80 cm clear aisle, a centre offset by 50 cm
+  // overlaps the aisle. The nearest other inset is 1.5 m from the centre.
+  // The shortest half-depth of the coffer is 27 cm; wall margin is 18 cm.
+  const tight = 1.5 + 0.27 + 0.18;
+  const sampled = (width: number, observed = true) => {
+    const pack = workshop(
+      (level) => (level === "near" || observed ? true : undefined),
+      true,
+      width,
+    );
+    return {
+      ...pack,
+      version: "1.3.0",
+      contacts: (pack.contacts ?? []).map((c) => ({
+        ...c,
+        ...(c.interior && { interior: { ...c.interior, sampling: "quarter-inset/v1" as const } }),
+      })),
+    };
+  };
+  const edge = await stage([sampled(tight), goods]);
+  expect(edge.result).toMatchObject({ kind: "Committed" });
+  const exact = await restoreSite(edge.journal, undefined, edge.host);
+  expect(exact.plan.placed.find((p) => p.id === "coffer")?.interiorInset).toBe(true);
+  const thin = sampled(tight - 0.001);
+  const blocked = await stage([thin, goods]);
+  expect(blocked.result).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+  expect(blocked.journal.read()).toBe(blocked.original.view);
+  // Rotate both measured roles, not just the street. The receiving local
+  // envelope must be identical at every translation; the gap is not an
+  // excuse to reject every other supplier serving this pair of roles.
+  const { request } = exact;
+  const baseline = request.items.map((p) =>
+    stockExtents(p, request.cellSize, request.seed, undefined, edge.host.stock),
+  );
+  expect(baseline.every(Boolean)).toBe(true);
+  for (const facing of [0, 1, 2, 3] as const)
+    for (const side of [1, 3] as const) {
+      const pinned = {
+        ...request,
+        items: request.items.map((p): typeof p =>
+          p.id === "hall"
+            ? { ...p, pin: [4 + facing, side + 3], facing }
+            : { ...p, facing: ((facing + side) % 4) as typeof facing },
+        ),
+      };
+      const fit = solveSite(pinned, { stock: edge.host.stock });
+      expect(fit.kind).toBe("Witness");
+      if (fit.kind !== "Witness") throw Error("Expected a real tangent station");
+      expect(fit.plan.placed.find((p) => p.id === "coffer")).toMatchObject({
+        bay: { owner: "hall" },
+        interiorInset: true,
+        turn: (facing + side) % 4,
+      });
+      expect(
+        pinned.items.map((role) => {
+          const placed = fit.plan.placed.find((p) => p.id === role.id);
+          if (!placed) throw Error("Missing measured role");
+          return stockExtents(placed, pinned.cellSize, pinned.seed, undefined, edge.host.stock);
+        }),
+      ).toEqual(baseline);
+      const refusal = solveSite(pinned, { stock: blocked.host.stock });
+      expect(refusal).toMatchObject({ kind: "Unresolved", reason: "RejectedAssignment" });
+      if (refusal.kind === "Unresolved") expect(refusal.detail).toContain("floor aisle");
+    }
+  const missing = await stage([sampled(tight - 0.001, false), goods]);
+  expect(missing.result).toMatchObject({ kind: "Unresolved", reason: "IncompleteContext" });
+  const alternative = await stage([addSupportedAlternative(thin), goods]);
+  expect(alternative.result).toMatchObject({ kind: "Committed" });
+  expect(alternative.trials).toBe(2);
+  expect(alternative.journal.read().asset(parseDurableId("site:hall", ""))?.recipe.provider).toBe(
+    "workshop:zBearing",
+  );
+}, 15000);
 
 it("does not give optical-only deck faces bearing authority for a separately enrolled coffer", async () => {
   const valid = await generate(() => true);

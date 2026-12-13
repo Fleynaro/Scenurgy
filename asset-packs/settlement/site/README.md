@@ -165,6 +165,20 @@ sibling and both-detail bearing checks. Existing members keep their
 original phase. Joint, entrance, socket, pin and unrelated roles cannot
 acquire one. This is not continuous packing or an extra room survey.
 
+For a **fresh**, measured and phase-authorized role on a centred plate, a
+necessary-condition check can stop one failed supplier tuple early. In
+the owner's transverse frame the relative station is an integer times the
+pitch. An unturned body contributes its complete local X bounds. A body
+facing across the aisle contributes its Z bounds with zero or one quarter
+pitch setback. Reflecting both interval and setback swaps the two banks;
+no symmetry of the furniture itself is assumed. Each of the six bank
+intervals is widened slightly before testing for an integer. No integer
+means no terrain variant can help this tuple. The coordinator may still
+change either provider. An integer proves nothing about the actual fit:
+depth, occupants, obstacles, support and every original check remain due.
+Missing evidence, offset sockets, joint and pinned dependents never gain a
+contradiction from this bound. See the [exact tangent and alternate parent](../../../tests/integration/settlement/site-native-support.test.ts).
+
 The [packed contact](../specialists/site/venue.ts) distinguishes bodies from
 occupied cells. Count and density still refer to distinct identities. For
 `site:coverage`, union the positive-area cells of each member's transformed
