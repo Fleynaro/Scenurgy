@@ -81,6 +81,23 @@ const historical = [
       "feeder",
     ],
   },
+  {
+    // Standard with signed feeder branches, before the denser P20 installation.
+    // Later stock may only participate in newly authored worlds; the exact
+    // reader remains available even when the default provider set changes.
+    lock: "bee2e6e256a74ba94c0470172c78f13ccb668a2ce49a8e9dc47328665660ceb7",
+    namespaces: [
+      "built",
+      "move",
+      "district",
+      "hollow",
+      "habitat",
+      "regional",
+      "traverse",
+      "feeder",
+      "feederbranches",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch
