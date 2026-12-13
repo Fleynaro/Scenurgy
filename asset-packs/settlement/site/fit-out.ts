@@ -187,6 +187,10 @@ export type SiteCoreCut = readonly [left: number, right: number, rear: number, f
 export interface SiteSharedFitOut {
   readonly contract: "deck-stack/v1";
   readonly stepSeat?: SiteStepSeat;
+  /** Exact, bounded local installer settings. Supplied only by editions
+   * that verify their native optical and collision bindings in both LODs.
+   * No incoming role or archive can add a grant or change this policy. */
+  readonly nativeSlotPin?: string;
   readonly provider: string;
   readonly version: string;
   /** Small deterministic request, not a second geometry generation. */
@@ -200,7 +204,12 @@ export interface SiteSharedFitOut {
     seed: number,
   ) => void;
   /** Accept the exact physical owner at the requested residency. */
-  readonly verify: (host: SiteDeckStack, cut: SiteCoreCut, geometry: SiteGeometry) => boolean;
+  readonly verify: (
+    host: SiteDeckStack,
+    cut: SiteCoreCut,
+    geometry: SiteGeometry,
+    style?: SiteStyle,
+  ) => boolean;
 }
 
 /** Opt-in successor. A room reader and the partition supplier must agree

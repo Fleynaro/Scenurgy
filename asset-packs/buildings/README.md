@@ -158,6 +158,28 @@ accepts 17–24 risers per storey subject to the shared rehearsal budget,
 clearance and measured bearing. The incline editions remain separate;
 neither Standard nor saved installations switch automatically.
 
+### Installing static private doors
+
+To select a measured set of private thresholds, use the installed
+[Levels supplier](../levels/site/README.md#static-private-doors):
+
+```ts
+import { gatedCells } from "@scenurgy/levels-pack/shared-fit-out";
+
+const shared = gatedCells([
+  { unit: "2.left.1", door: "iris", open: true },
+  { unit: "2.right.2", door: "shutter", open: false },
+]);
+const fitted = furnishApartments(partitions, vertical, shared);
+```
+
+This opts into `built:1.4.2` (`1.3.2` with `fitApartments`, without
+furniture sockets). The supplier's canonical schedule and slot policy
+enter the host recipe pin. Unchanged buildings, Standard and previous
+archives do not inherit it. Replacing a closed setting requires a
+different installation and generation, not a save edit. Only open
+private cells can accept new `built:inUnit` obligations.
+
 ### Furnishing a private cell
 
 For a separate furniture role on an upper storey, install the optional

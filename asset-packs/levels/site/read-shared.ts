@@ -1,5 +1,6 @@
 import type { SiteDeckStack } from "@scenurgy/settlement-pack/fit-out";
-import { sitePedestrian, type SiteGeometry } from "@scenurgy/settlement-pack";
+import { unitName, type CellGate } from "./private-doors";
+import { sitePedestrian, siteRangeBehavior, type SiteGeometry } from "@scenurgy/settlement-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Slot } from "./stack-fit-out";
 import { addLane, connected, measure, type Lane } from "./read-stack";
@@ -16,10 +17,11 @@ interface Panel {
 }
 
 /** @param h - Signed deck and bearing contract. @param well - Admitted strip.
+ * @param gates - Installed portal obligations, never claims from geometry.
  * @returns Obligations in the physical host frame. There is an actual path
  * from outside to BOTH banks on EVERY floor: a central hall and a second
  * aisle around the well, joined by through landings at either end. */
-function evidence(h: SiteDeckStack, well: Slot) {
+function evidence(h: SiteDeckStack, well: Slot, gates?: ReadonlyMap<string, CellGate>) {
   const { head, axis, span, halfRun: d, outer, side } = well;
   const panels = new Map<string, Panel>();
   const lanes: Lane[] = [];
@@ -85,8 +87,18 @@ function evidence(h: SiteDeckStack, well: Slot) {
           id = "b" + String(bank) + "u" + String(j);
         door(id, x, z, a, b, 1.68, -sign, false);
         if (j) panel(id + ".divider", Math.min(x, end), Math.max(x, end), a, a, sign);
-        // Route into the private volume, not merely to its jamb.
-        addLane(lanes, z, sign === side ? outside : 0, (x + end) / 2, y, 0, true);
+        // Only an independently verified closed leaf may end an approach
+        // short of the wall. Preserve every other approach and floor strip.
+        const setting = gates?.get(unitName(i, bank, j));
+        const stop = setting && !setting.open ? x - sign * 0.56 : (x + end) / 2;
+        addLane(lanes, z, sign === side ? outside : 0, stop, y, 0, true);
+        if (setting?.open) {
+          // The central metre must stay free through a 480 mm recess, not
+          // just the 674 mm capsule path. Use overlapping measured strips
+          // with the ordinary walker radius, even on a reflected bank.
+          for (const shoulder of [-1, 1])
+            addLane(lanes, z + shoulder * (0.5 - radius), x - 0.24, x + 0.24, y, 0, true);
+        }
       }
     }
     for (const [j, x] of [axis - span / 2, axis + span / 2].entries())
@@ -149,11 +161,17 @@ function fills(f: Panel, tri: Vec3[]) {
 
 /** @param h - Declared bounds and support slots. @param well - Approved cut.
  * @param mesh - Actual one-tier body including host, guest and pavement.
+ * @param gates - Optional installed private portals and native slot evidence.
  * @returns Complete flights and clear support paths. Check every nearby
  * triangle, even an unknown slot, against the walker prism. The host checks
  * both slab skins and all reveals; a portal name alone grants no support. */
-export function readShared(h: SiteDeckStack, well: Slot, mesh: SiteGeometry): boolean {
-  const { lanes, panels } = evidence(h, well);
+export function readShared(
+  h: SiteDeckStack,
+  well: Slot,
+  mesh: SiteGeometry,
+  gates?: ReadonlyMap<string, CellGate>,
+): boolean {
+  const { lanes, panels } = evidence(h, well, gates);
   const support = new Set([...h.surfaces, ...h.approach.map(([slot]) => slot)]);
   const { span, halfRun: d, axis } = well;
   const steps = stairProbe(well, h);
@@ -173,6 +191,12 @@ export function readShared(h: SiteDeckStack, well: Slot, mesh: SiteGeometry): bo
   for (const batch of mesh.batches)
     for (const run of batch.parts) {
       const panel = panels.get(run.part);
+      if (gates && panel) {
+        // Primary jambs, dividers and caps must stop a resident. Outer
+        // faces are visible from the other side, but never double contact.
+        const policy = siteRangeBehavior(batch, run);
+        if (!policy.opaque || policy.solid === run.part.startsWith("outer.")) return false;
+      }
       const ramp = /^link\.rise(\d+)\.bay\.\d+\.floor\.deck$/u.exec(run.part);
       if (ramp && steps) return false;
       const rise = ramp ? rises[Number(ramp[1])] : undefined;

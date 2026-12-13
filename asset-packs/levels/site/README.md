@@ -574,6 +574,35 @@ rectangular bearings and every intervening tread and riser in both tiers.
 A missing, doubled or optical-only bearing fails before publication.
 `commonAccess` and `privateCells` retain their incline contracts.
 
+### Static private doors
+
+[The optional supplier](shared-fit-out.ts) takes an explicit installation
+schedule, not a second command writer. `gatedCells(entries, risers = 18)`
+fits an existing stepped wing. Each of up to eight entries selects a
+[unit](#local-room-addresses), a native `door` (`split`, `iris`, `shutter`
+or `swing`) and a required boolean `open`. Order is irrelevant. Duplicate
+or missing addresses fail. An empty list requests stricter frame checks
+with no extra door geometry. See the [host example](../../buildings/README.md#installing-static-private-doors).
+
+The normal passage gate sits 14 mm inside a corridor. A bank partition
+is a single wall: here the same leaf fan is flush to its real arch or
+chamfer. Each closed profile has 22 structural triangles and 22 reversed
+render-only triangles. [Readback](private-doors.ts) checks the opposed
+windings and exact indexed profile, spandrels, owner and slot policy at
+both Site detail tiers. The opening retains both control pads. Closing
+omits only the through lane and furnishing grant of that unit; the bank
+aisle must reach a point 560 mm outside. Opening requires the usual
+through lane plus a metre of clear width across the central 480 mm
+recess at walker height. Other shared panel faces must also retain
+physical frontage and opaque reverse visibility.
+
+This is static access geometry, **not** a live lock, key, animation, door
+sweep or authorization for a new gameplay action. The schedule belongs
+to a trusted installed edition, not to per-entity text in a saved world.
+Older editions still assess the historical openings without this gate
+policy. [The cold traversal](../../../tests/integration/settlement/unit-doors.test.ts)
+checks a closed/open pair and failure controls.
+
 ### Local room addresses
 
 [privateCells](shared-fit-out.ts) extends the common access supplier with

@@ -18,6 +18,16 @@ NullEngine observes depth submissions before shader compilation, not GPU
 pixels, reflected images or a mobile performance measurement. Run
 `npm exec -- vitest run tests/integration/settlement/site-glazing.test.ts tests/integration/settlement/site-signed-shadows.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Private unit doors](unit-doors.test.ts) uses two static installed variants
+of one two-storey wing. The same actor route climbs 18 steps, visits the
+upper chest, stops at an opaque shutter or passes the open threshold, and
+returns to the street. Near-detail Havok casts and opaque picks agree
+from both sides. Cold far-detail verification inspects the transferred
+faces without claiming a second physics activation. Includes a retained
+counterexample: a non-solid jamb passed historical geometry-only checks.
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/unit-doors.test.ts --maxWorkers=1 --minWorkers=1`.
+Neither state is a live unlock.
+
 [Signed basin](signed-basin.test.ts) checks the distinction between a
 local underground placement and [authority to replace a signed pad](../../../asset-packs/settlement/site/regions/README.md#local-stock-and-signed-substrate-authority).
 The [two-order window](signed-basin.ts) uses independent in-process

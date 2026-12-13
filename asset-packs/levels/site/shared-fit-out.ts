@@ -10,7 +10,9 @@ import { lining } from "./plan";
 import { project } from "./project";
 import { readShared } from "./read-shared";
 import { Skin } from "../shell/surface";
-import { opening } from "../shell/opening";
+import { opening, gate } from "../shell/opening";
+import { gateSchedule, unitName, unitPort, verifyGates, type CellGate } from "./private-doors";
+export type { CellGate } from "./private-doors";
 import { cell, type Socket } from "../plan/spatial";
 import { matchPassageEndpoint } from "../plan/connection";
 
@@ -139,14 +141,7 @@ export const commonAccess: SiteSharedFitOut = {
           if (a === undefined || b === undefined) throw RangeError("Missing room extent");
           const id = "b" + String(bank) + "u" + String(j),
             z = (a + b) / 2;
-          const port: Socket = {
-            via: id,
-            yaw: sign < 0 ? 0 : Math.PI,
-            width: 1.68,
-            height: head,
-            at: [x, y, z],
-            profile: style.period < 0.38 ? "arch" : "chamfer",
-          };
+          const port = unitPort(x, y, z, head, id, style);
           const unit = cell(
             [(x + end) / 2, y, z],
             { id, shape: "box", width: Math.abs(end - x), depth: b - a, height: clear, finish },
@@ -240,6 +235,61 @@ export function steppedCells(count = 18): SiteFittedDeck {
     },
     verify(h, cut, mesh) {
       return valid(h) && commonAccess.verify(h, cut, mesh);
+    },
+  };
+}
+
+/** @param entries - Explicit, static private-door requirements. Empty
+ * selects the stricter panel verification without adding a single gate.
+ * @param count - Actual risers per storey.
+ * @returns Opt-in, installation-bound schedule. The same host keeps all
+ * of its floors and private cells. A shut room is not advertised to any
+ * independent furnishing that requires a clear service aisle. */
+export function gatedCells(entries: readonly CellGate[], count = 18): SiteFittedDeck {
+  const parent = steppedCells(count);
+  const { selected, pin } = gateSchedule(entries);
+  const ready = (h: SiteDeckStack) =>
+    [...selected.keys()].every((name) => !!parent.locate(h, name));
+  return {
+    ...parent,
+    provider: "levels:gatedCells",
+    nativeSlotPin: pin,
+    locate(h, address) {
+      return selected.get(address)?.open === false ? undefined : parent.locate(h, address);
+    },
+    reserve(h) {
+      if (!ready(h)) throw RangeError("Missing private door");
+      return parent.reserve(h);
+    },
+    build(frame, h, cut, style, seed) {
+      parent.build(frame, h, cut, style, seed);
+      const { head } = seat(h, cut).band;
+      const finish = lining(style, seed);
+      for (const [i, [y]] of h.storeys.entries()) {
+        for (const [bank, x] of h.banks.entries()) {
+          for (let j = 0; j <= h.stations.length; j++) {
+            const setting = selected.get(unitName(i, bank, j));
+            if (!setting) continue;
+            const z = ((h.stations[j - 1] ?? -h.halfDepth) + (h.stations[j] ?? h.halfDepth)) / 2;
+            const id = "b" + String(bank) + "u" + String(j);
+            const skin = new Skin(
+              "common.f" + String(i) + ".socket." + id,
+              finish,
+              frame.fine ? 1 : 2,
+              seed,
+            );
+            gate(skin, unitPort(x, y, z, head, id, style), setting.door, setting.open, true);
+            project(frame, skin);
+          }
+        }
+      }
+    },
+    verify(h, cut, mesh, style) {
+      if (!style || h.seat?.count !== count || h.seat.insetM !== 0.29 || !ready(h)) return false;
+      const { band } = seat(h, cut);
+      return (
+        readShared(h, band, mesh, selected) && verifyGates(h, band.head, selected, style, mesh)
+      );
     },
   };
 }

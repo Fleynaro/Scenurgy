@@ -14,6 +14,8 @@ import { withGalleryGround } from "./gallery-walk";
  * @param host - One entered building. @param path - Measured floor stations.
  * @param n - Rises per adjacent floor pair. @param visit - Native, separate
  * furniture owners that must be visible within arm's reach along the walk.
+ * @param stop - Optional final threshold. Only a real obstacle at this
+ * exact delivered leaf may stop the outbound journey instead of crossing.
  * @returns Actual moved ticks. Releasing a stride or touching the landing
  * cannot replace the full ascent, round trip and real street return. */
 export async function walkSteps(
@@ -23,6 +25,7 @@ export async function walkSteps(
   path: readonly Vec3[],
   n: number,
   visit: readonly string[] = [],
+  stop?: { readonly part: string; readonly plane: Vec3 },
 ) {
   const measured = siteFlights(mesh, plan);
   if (!measured) throw Error("Missing mechanical receipt");
@@ -43,6 +46,7 @@ export async function walkSteps(
       pose: { support: "survey:land" },
     });
     const remaining = new Set(visit);
+    let stopped = false;
     let ticks = 0,
       moves = 0;
     for (const sign of [1, -1]) {
@@ -68,6 +72,25 @@ export async function walkSteps(
           if (move.kind === "Idle") {
             wait++;
             continue;
+          }
+          if (stop && sign === 1 && move.kind === "Blocked") {
+            expect([X, Y, Z]).toEqual(path.at(-1));
+            expect(move).toMatchObject({ reason: "obstacle", owner: "site:" + host.id });
+            expect(controller.snapshot()).toEqual(prior);
+            const distance = Math.hypot(stop.plane[0] - x, stop.plane[2] - z);
+            expect(distance).toBeGreaterThan(siteWalker.radius - 0.003);
+            expect(distance).toBeLessThan(
+              siteWalker.radius + siteWalker.skinMetres + siteWalker.stepMetres + 0.003,
+            );
+            const length = Math.hypot(dx, dz);
+            const contact = surfaces.inspect(
+              prior.centre,
+              [dx / length, 0, dz / length],
+              distance + 0.05,
+            );
+            expect(contact?.part.replace(/^outer\./u, "").startsWith(stop.part)).toBe(true);
+            stopped = true;
+            break;
           }
           if (move.kind !== "Moved")
             throw Error("Failed walk: " + JSON.stringify({ prior, move, X, Y, Z, ticks }));
@@ -119,6 +142,7 @@ export async function walkSteps(
     }
     expect(controller.snapshot()?.support).toBe("survey:land");
     expect([...remaining]).toEqual([]);
+    expect(stopped).toBe(!!stop);
     return moves;
   });
 }

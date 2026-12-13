@@ -29,6 +29,9 @@ export function fitApartments(
   const id = parseSymbol(part.provider, "/deck-stack/provider");
   if (
     !Object.is(part.contract, "deck-stack/v1") ||
+    (part.nativeSlotPin !== undefined &&
+      (typeof part.nativeSlotPin !== "string" ||
+        !/^[a-zA-Z0-9.-]{1,192}$/u.test(part.nativeSlotPin))) ||
     !/^\d+\.\d+\.\d+$/u.test(part.version) ||
     typeof part.reserve !== "function" ||
     typeof part.build !== "function" ||
@@ -46,7 +49,7 @@ export function fitApartments(
       seat.insetM >= 1)
   )
     throw RangeError("Invalid shared stair seat");
-  const version = seat ? "1.3.1" : "1.3.0",
+  const version = part.nativeSlotPin ? "1.3.2" : seat ? "1.3.1" : "1.3.0",
     type = "built:CommonApartments",
     provider = "built:build.CommonApartments";
   const service = "built:SharedAccess",
@@ -55,7 +58,14 @@ export function fitApartments(
     type,
     form: type,
     provider,
-    version: [version, part.contract, id, part.version].join("/"),
+    version: [
+      version,
+      part.contract,
+      id,
+      part.version,
+      ...(part.nativeSlotPin ? [part.nativeSlotPin] : []),
+    ].join("/"),
+    ...(part.nativeSlotPin && { verifySlots: "native/v1" as const }),
     ...(seat && { stepsPerStorey: seat.count, stepPanelInsetM: seat.insetM }),
     services: ["built:Housing", "built:MultiFamily", service, "site:Shelter"],
     width: 1,
@@ -100,7 +110,11 @@ export function fitApartments(
         const p = { ...controls, stairSide };
         const h = sharedSection(p, depth, seat),
           cut = part.reserve(h);
-        if (acceptsCut(h, cut) && measuredCore(p, h, cut, mesh) && part.verify(h, cut, mesh))
+        if (
+          acceptsCut(h, cut) &&
+          measuredCore(p, h, cut, mesh) &&
+          (part.nativeSlotPin ? part.verify(h, cut, mesh, item.style) : part.verify(h, cut, mesh))
+        )
           return true;
       }
       return false;
@@ -164,7 +178,7 @@ export function furnishApartments(
   const seat = part.stepSeat && Object.freeze({ ...part.stepSeat });
   const operation = "built:inUnit",
     service = "built:SharedAccess",
-    version = part.stepSeat ? "1.4.1" : "1.4.0";
+    version = part.nativeSlotPin ? "1.4.2" : part.stepSeat ? "1.4.1" : "1.4.0";
   return {
     ...old,
     version,

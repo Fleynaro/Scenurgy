@@ -50,15 +50,19 @@ export function opening(skin: Skin, port: Socket, start: Vec3, end: Vec3, height
   if (skin.style.ribs || !skin.style.erosion) rim(skin, id, at, yaw, points, h, w, true);
 }
 /** @param skin - Passage. @param shape - Entry aperture. @param kind -
- * Partition rule. @param open - Static state. @returns A door with a
- * physical control pad and independent optical owners. Leaves retract into
+ * Partition rule. @param open - Static state. @param flush - A single
+ * party wall has no corridor behind it; close that *exact* plane. A
+ * normal sweep keeps its historical 14 mm setback into the jamb.
+ * @returns A door with a physical control pad and independent optical owners.
+ * Leaves retract into
  * unmodelled pockets. No hidden opaque geometry when open. */
-export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean) {
+export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean, flush = false) {
   if (kind === "none") return;
   const { width: w, height: h, at, yaw } = shape;
   const p = (x: number, y: number, s = 0) => offset(at, yaw, s, x, y);
-  const points = section(shape).map(([x, y]) => p(x, y, 0.014)),
-    center = p(0, h * 0.5, 0.014);
+  const plane = flush ? 0 : 0.014;
+  const points = section(shape).map(([x, y]) => p(x, y, plane)),
+    center = p(0, h * 0.5, plane);
   if (!open) {
     for (let i = 0; i < points.length; i++) {
       const a = points[i],
@@ -83,12 +87,12 @@ export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean) {
     }
     const mark = "door." + kind;
     if (kind === "split") {
-      skin.box(mark + ".joint", "cavity", p(0, h / 2, 0.014), yaw, 0.056, 0.04, h);
+      skin.box(mark + ".joint", "cavity", p(0, h / 2, plane), yaw, 0.056, 0.04, h);
       for (const side of [-1, 1])
         skin.box(
           mark + ".warning." + String(side),
           "accent",
-          p(side * 0.085, h / 2, 0.014),
+          p(side * 0.085, h / 2, plane),
           yaw,
           0.06,
           0.055,
@@ -102,7 +106,7 @@ export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean) {
           skin.box(
             mark + ".slat." + String(i),
             "rib",
-            p(0, a[1], 0.014),
+            p(0, a[1], plane),
             yaw,
             0.048,
             Math.abs(2 * a[0]),
@@ -112,12 +116,12 @@ export function gate(skin: Skin, shape: Socket, kind: Door, open: boolean) {
     } else if (kind === "iris")
       skin.pipe(mark + ".lock", "accent", p(0, h / 2, -0.045), p(0, h / 2, 0.06), w * 0.074, 12);
     else {
-      skin.box(mark + ".handle", "steel", p(w * 0.24, 1.1, 0.014), yaw, 0.18, 0.05, 0.36);
+      skin.box(mark + ".handle", "steel", p(w * 0.24, 1.1, plane), yaw, 0.18, 0.05, 0.36);
       for (const i of [0, 1])
         skin.box(
           mark + ".hinge." + String(i),
           "rib",
-          p(-w * 0.375, h * (i ? 0.73 : 0.27), 0.014),
+          p(-w * 0.375, h * (i ? 0.73 : 0.27), plane),
           yaw,
           0.12,
           0.09,
