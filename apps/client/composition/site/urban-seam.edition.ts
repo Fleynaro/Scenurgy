@@ -28,7 +28,10 @@ export const urbanWallShareCatalog =
 /** Surveyed integer normals require a new exact receiver, not a widened archive. */
 export const urbanBearingCatalog =
   "71f390cf68bdbfdcf7cd2aad82af85fb17da35b85d9015828a2fadd3e692a253";
+/** Independent street-wall interruptions require an explicit new issue. */
+export const urbanGapCatalog = "19650f8381bd6d03661d1dae972ff775a281d1ffb6f4f9f37327eaa17dce3d87";
 type Survey =
+  | "gap"
   | "bearing"
   | "seam"
   | "support"
@@ -49,6 +52,7 @@ async function load(survey: Survey) {
       urbanSpacingSitePack,
       urbanWallShareSitePack,
       urbanBearingSitePack,
+      urbanGapSitePack,
     },
   ] = await Promise.all([
     import("../site-installation"),
@@ -64,6 +68,7 @@ async function load(survey: Survey) {
     spacing: urbanSpacingSitePack,
     share: urbanWallShareSitePack,
     bearing: urbanBearingSitePack,
+    gap: urbanGapSitePack,
   };
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
@@ -115,4 +120,5 @@ export default [
   { catalog: urbanSpacingCatalog, load: () => load("spacing") },
   { catalog: urbanWallShareCatalog, load: () => load("share") },
   { catalog: urbanBearingCatalog, load: () => load("bearing") },
+  { catalog: urbanGapCatalog, load: () => load("gap") },
 ] satisfies readonly SiteEditionLink[];

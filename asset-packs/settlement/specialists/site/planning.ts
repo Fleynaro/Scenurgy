@@ -297,6 +297,7 @@ function prepare(
       c.op === "urbanpairs:subdivide" ||
       c.op === "urbanrims:lead" ||
       c.op === "urbanrims:continuity" ||
+      c.op === "urbanrims:maxWallGap" ||
       c.op === "urbanrims:wallShare" ||
       c.op === "urbanrims:sidewalk" ||
       c.op === "urbanrims:promenade" ||

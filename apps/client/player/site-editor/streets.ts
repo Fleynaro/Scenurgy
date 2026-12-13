@@ -366,6 +366,21 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       ),
     );
   }
+  const maxGap = element("input");
+  if (vocabulary.urbanGap) {
+    maxGap.type = "number";
+    maxGap.step = "any";
+    maxGap.min = "0";
+    maxGap.placeholder = "No upper limit";
+    optional.append(
+      labeled("Maximum blank street wall per side (m)", maxGap),
+      element(
+        "p",
+        "Positive metres, once per measured promenade with exact counts. Both sides need occupied fronts. Count the full straight section including the gaps at each end, not the return tapers or hubs.",
+        "site-intro",
+      ),
+    );
+  }
   const continuity = element("input");
   continuity.type = "checkbox";
   if (vocabulary.urbanContinuity)
@@ -553,12 +568,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Enter a fraction above 0 through 1, or clear the field.";
       return;
     }
+    if (maxGap.validity.badInput || (maxGap.value.trim() && !(maxGap.valueAsNumber > 0))) {
+      feedback.textContent = "Enter a positive gap limit in metres or clear the field.";
+      return;
+    }
     if (sidewalk.validity.badInput) {
       feedback.textContent = "Enter a width in metres or clear the field.";
       return;
     }
     const draft: Zone = {
       ...(vocabulary.urbanContinuity && continuity.checked && { continuity: true as const }),
+      ...(vocabulary.urbanGap && maxGap.value.trim() && { maxWallGap: maxGap.valueAsNumber }),
       ...(vocabulary.urbanWallShare &&
         wallShare.value.trim() && { wallShare: wallShare.valueAsNumber }),
       ...(vocabulary.urbanWalks && sidewalk.value.trim() && { walkWidth: sidewalk.valueAsNumber }),
@@ -635,6 +655,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     wallShare.value = zone?.wallShare === undefined ? "" : String(zone.wallShare);
+    maxGap.value = zone?.maxWallGap === undefined ? "" : String(zone.maxWallGap);
     continuity.checked = !!zone?.continuity;
     common.checked = !!zone?.sharedGrade;
     seam.checked = !!zone?.pageSeam;
@@ -651,6 +672,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     optional.open =
       seam.checked ||
       zone?.wallShare !== undefined ||
+      zone?.maxWallGap !== undefined ||
       continuity.checked ||
       zone?.walkWidth !== undefined ||
       !!zone?.publicLead ||
@@ -750,6 +772,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.sideSeam ? " · front or side cut" : zone.pageSeam ? " · front cut" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
+              (zone.maxWallGap !== undefined
+                ? " · longest blank ≤ " + String(zone.maxWallGap) + " m per side"
+                : "") +
               (zone.wallShare !== undefined
                 ? " · wall fraction ≥ " + String(zone.wallShare) + " per side"
                 : "") +

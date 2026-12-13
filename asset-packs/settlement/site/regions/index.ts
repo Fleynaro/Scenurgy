@@ -493,7 +493,7 @@ export function planDistricts(
       i: number,
       start: number,
       achieved: number,
-      guided: boolean,
+      guided: false | "split" | "bands",
       branch?: readonly Offer[],
     ): boolean => {
       const group = proposals[i];
@@ -521,7 +521,9 @@ export function planDistricts(
       if (achieved === group.zone.count[0]) return place(i + 1, 0, 0, guided);
       if (guided && (probes >= probeLimit / 2 || faces >= faceLimit / 2)) return false;
       const candidates = branch ?? group.offers;
-      const ranked = guided ? prefer?.(group.zone.id, candidates, start, selected) : undefined;
+      const ranked = guided
+        ? prefer?.(group.zone.id, candidates, start, selected, guided === "bands")
+        : undefined;
       const ordered = ranked ?? candidates;
       for (let j = ranked ? 0 : start; j < ordered.length; j++) {
         const offer = ordered[j];
@@ -537,7 +539,13 @@ export function planDistricts(
       }
       return false;
     };
-    let placed = (!!prefer && place(0, 0, 0, true)) || place(0, 0, 0, false);
+    // Preserve the ordinary witness when it already meets the bound.
+    // An opt-in failure can ask for one more finite-roster placement under
+    // the same half-account. Ordinary backtracking retains its allowance.
+    let placed =
+      (!!prefer && place(0, 0, 0, "split")) ||
+      (!!policy?.spread && place(0, 0, 0, "bands")) ||
+      place(0, 0, 0, false);
     // Keep the exact original successful selection and optional infill. Only
     // an actual refusal opens other heights on the same already-drawn lots.
     // The restored stack reuses approval bytes and unsuccessful readings;

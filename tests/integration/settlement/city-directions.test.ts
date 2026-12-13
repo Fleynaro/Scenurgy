@@ -6,6 +6,7 @@ import {
   urbanSpacingCatalog,
   urbanWallShareCatalog,
   urbanBearingCatalog,
+  urbanGapCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -1199,3 +1200,141 @@ it("bearing authority refuses an impossible fit without snapping or omitting a r
     ),
   ).rejects.toThrow(/Unresolved/);
 }, 30000);
+
+// Exactly the same compact request as the coverage experiment. The gap
+// and share are deliberately commissioned by two different services, not
+// on two different roads. Neither one can count only its own occupants.
+function restrictGap(input: SiteSketch, metres: number): SiteSketch {
+  return {
+    ...input,
+    frontages: input.frontages?.map((z) => (z.promenade ? { ...z, maxWallGap: metres } : z)) ?? [],
+  };
+}
+it.each([
+  { seed: 729, flip: false, share: 0.35 },
+  { seed: 34921, flip: true, share: 0.33 },
+])(
+  "holds the maximum street-wall gap on both measured sides ($seed)",
+  async ({ seed, flip, share }) => {
+    const axis = flip ? 0 : 1;
+    const input = requiredWalls(flip, share);
+    const bounded = restrictGap(input, 42);
+    const prior = await world(input, seed, urbanBearingCatalog);
+    const q = await world(bounded, seed, urbanGapCatalog);
+    expect(q.request.frontages).toEqual(bounded.frontages);
+    expect(q.streets).toEqual(prior.streets);
+    expect(q.plan.placed).toEqual(prior.plan.placed);
+    expect(q.plots).toHaveLength(10);
+    expect(new Set(q.plots.map((p) => p.item.form)).size).toBe(4);
+    expect(new Set(q.plots.map((p) => p.item.width * p.item.depth)).size).toBeGreaterThan(1);
+    expect(new Set(q.plots.map((p) => p.item.floors)).size).toBeGreaterThan(2);
+    for (const g of bounded.frontages ?? [])
+      expect(q.plots.filter((p) => p.zone === g.id)).toHaveLength(g.count[0]);
+    const before = gapRead(prior, axis),
+      after = gapRead(q, axis);
+    const [old] = before.rows,
+      [row] = after.rows,
+      [street] = q.streets;
+    if (!old || !row || !street) throw Error("Missing declared street");
+    const whole = row.whole + 2 * q.plan.cellSize;
+    expect(whole).toBeCloseTo(259.311, 3);
+    expect(old.length).toBeCloseTo(row.length, 8);
+    expect(old.worst).toBeGreaterThan(51);
+    expect(row.worst).toBeLessThanOrEqual(42);
+    expect(row.worst).toBeLessThan(old.worst - 9);
+    for (const side of [old.minus, old.plus, row.minus, row.plus]) {
+      expect(side.all.occupied).toBeGreaterThanOrEqual(share * whole);
+      expect(side.all.available).toBeCloseTo(row.length, 8);
+    }
+    // A command with the observed mean would pass an aggregate-only check.
+    // One side failing by a single centimetre must still veto the publication.
+    for (const limit of [(row.minus.all.longest + row.plus.all.longest) / 2, row.worst - 0.01]) {
+      const raised = {
+        ...q.request,
+        frontages:
+          q.request.frontages?.map((z) => (z.maxWallGap ? { ...z, maxWallGap: limit } : z)) ?? [],
+      };
+      expect(checkDistricts(raised, q.plan, q.kit)).toBe(false);
+    }
+    expect(checkDistricts(q.request, prior.plan, q.kit)).toBe(false);
+    expect(checkDistricts(q.request, q.plan, prior.kit)).toBe(false);
+    const packet = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request: q.request,
+      plan: q.plan,
+      cell: [0, 0],
+      catalog: q.kit.metadata.lock,
+    };
+    expect(payload(packet, q.kit).op).toBe("frontier");
+    expect(() => payload({ ...packet, catalog: prior.kit.metadata.lock }, prior.kit)).toThrow();
+    expect(() => readSiteSketch(canonicalJson(bounded), sketchVocabulary(prior.kit))).toThrow();
+    const profile = await inspectPromenade(q.field, street, axis);
+    let cuts = 0;
+    for (const p of q.plots) {
+      if (occupiedPages(p.item).length === 2) {
+        await inspectSplit(q.field, p, slabAreas, 1);
+        cuts++;
+      } else await inspectMetricFront(q.field, p);
+    }
+    expect(cuts).toBeGreaterThan(0);
+    expect(street.walkWidth).toBe(1.15);
+    const access = await inspectOppositeAccess(q.field, axis);
+    expect(access.distance).toBeGreaterThan(25);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("WALLGAP", seed, JSON.stringify({ before, after, whole, profile, cuts, access }));
+  },
+  90000,
+);
+
+it("rejects an unattainable maximum street-wall gap without dropping it", async () => {
+  const bounded = restrictGap(requiredWalls(false, 0.35), 0.001);
+  // No occupancy waiver: a valid but impossible limit reaches the actual
+  // planner and cannot replace the original journal with a partial plan.
+  await expect(world(bounded, 729, urbanGapCatalog)).rejects.toThrow(/Unresolved/);
+  const kit = await siteForLock(urbanGapCatalog);
+  const checked = (s: SiteSketch) => readSiteSketch(canonicalJson(s), sketchVocabulary(kit));
+  for (const gap of [-1, 0]) expect(() => checked(restrictGap(bounded, gap))).toThrow();
+  const edited = (change: object) => ({
+    ...bounded,
+    frontages:
+      bounded.frontages?.map((z) => (z.id === "residents" ? { ...z, ...change } : z)) ?? [],
+  });
+  expect(() => checked(edited({ maxWallGap: 0.2 }))).toThrow();
+  expect(() => checked(edited({ count: [3, 4] }))).toThrow();
+  expect(() => checked(edited({ walkWidth: null }))).toThrow();
+}, 45000);
+
+it("keeps an unrestricted draw and accepts a standalone maximum street-wall gap", async () => {
+  const source = requiredWalls(false, 0.35);
+  const before = await world(source, 729, urbanBearingCatalog);
+  const unbounded = await world(source, 729, urbanGapCatalog);
+  expect(unbounded.plots).toEqual(before.plots);
+  expect(unbounded.streets).toEqual(before.streets);
+  // The existing 51.25 m unbroken opening is acceptable under a
+  // 55 m limit; it is not a reason to reject an otherwise legal plan.
+  const broad = {
+    ...unbounded.request,
+    frontages:
+      unbounded.request.frontages?.map((z) => (z.promenade ? { ...z, maxWallGap: 55 } : z)) ?? [],
+  };
+  expect(checkDistricts(broad, unbounded.plan, unbounded.kit)).toBe(true);
+  // A measured maximum is not a soft continuity preference. Do not
+  // require the fraction or the preference to enable the independent test.
+  const alone = {
+    ...source,
+    frontages:
+      source.frontages?.map((z) => {
+        const copy = { ...z };
+        delete copy.wallShare;
+        delete copy.continuity;
+        return copy;
+      }) ?? [],
+  };
+  const q = await world(restrictGap(alone, 42), 729, urbanGapCatalog);
+  const {
+    rows: [row],
+  } = gapRead(q, 1);
+  if (!row) throw Error("Missing recovered gap");
+  expect(row.worst).toBeLessThanOrEqual(42);
+}, 60000);

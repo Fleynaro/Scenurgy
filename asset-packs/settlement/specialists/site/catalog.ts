@@ -403,6 +403,7 @@ export {
   urbanSpacingSitePack,
   urbanWallShareSitePack,
   urbanBearingSitePack,
+  urbanGapSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

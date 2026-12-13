@@ -423,6 +423,7 @@ export function sketchCandidate(
             )
           : [];
       const share = extra("urbanrims:wallShare");
+      const gap = extra("urbanrims:maxWallGap");
       const sidewalk = extra("urbanrims:sidewalk");
       const axis = extra("urbanrims:promenade");
       const alignment = axis && shape(axis[1]);
@@ -448,6 +449,7 @@ export function sketchCandidate(
         count: [scalar(args[3]), scalar(args[4])],
         ...(extra("urbanrims:continuity") && { continuity: true as const }),
         ...(share && { wallShare: scalar(share[1]) }),
+        ...(gap && { maxWallGap: scalar(gap[1]) }),
         ...(sidewalk && { walkWidth: scalar(sidewalk[1]) }),
         ...(a && b && { publicLead: [a, b] as const }),
         ...(start && end && { promenade: [start, end] as const }),

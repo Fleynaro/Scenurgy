@@ -1933,3 +1933,54 @@ proof, not dense metropolitan coverage.
 ![CPU plan of the recovered paired survey](images/urban-bearing.png)
 
 [Image source and reproduction](images/README.md#paired-surveyed-bearings).
+
+## A maximum interruption is not a minimum share (opt-in `urbanrims@1.10.0`)
+
+Use `urbanrims:maxWallGap(groupId, metres)` or the **Maximum blank street wall
+per side** field on the [matching edition](../../../../apps/client/composition/site/urban-seam.edition.ts).
+For example, `maxWallGap: 42` requires both sides to have occupied fronts
+with no blank interval over 42 metres. It is optional, independent of the
+soft `continuity` ordering and the hard `wallShare` fraction. Declare it
+once per common volume with a surveyed promenade, a measured sidewalk and
+exact service counts. A different service in those bounds may set a share.
+
+The [judge](wall-share.ts) merges actual projected ground-floor wall
+intervals separately on each side, trimming one millimetre per wall end for
+floating-point error. It measures every intervening gap on the full
+straight tangent, **including the two end gaps**. Signed setbacks, parks,
+water and deliberately empty sites do not shrink that interval. The two
+turning returns are outside the straight tangent; they still count in the
+longer denominator of `wallShare`. A pad, roof, entrance flare, repeated
+page clip or the other side cannot supply wall credit.
+
+The ordinary guided draw gets first refusal. When it fails, a
+[bounded second ordering](continuity.ts) tries to distribute the exact
+roster over both sides, preferring unfilled bands. These are ordering hints
+only. The solver neither moves a pinned owner nor grants a new station. The
+branch shares the original search, measurement and page budgets. A hard
+limit still applies during ordinary backtracking and independent recovery.
+
+[Same-input comparisons](../../../../tests/integration/settlement/city-directions.test.ts)
+use two single-street requests of ten buildings each, **not** the 18-owner
+two-street block above. Each row preserves the road, local pin, area,
+6.25 m pitch, 1.15 m sidewalks, style and counts. The only new constraint
+is the 42 m limit. Each tangent is 221.77 m long; fractions still divide
+by 259.31 m per side including both returns. The independent cold reader
+checks clipped masonry, door openings, foundations and both pavement LODs;
+a Havok crossing checks the opposing approaches.
+
+| Seed, required share   | Gap limit | Largest gaps − / + (m) | Walls − / + (m) | Ground plates (m²) | Cold audit work |
+| ---------------------- | --------- | ---------------------: | --------------: | -----------------: | --------------: |
+| 729, 35%               | none      |          46.85 / 51.25 |  101.28 / 91.31 |           3,155.39 |         122,282 |
+| 729, 35%               | 42 m      |          40.73 / 39.05 |   92.82 / 98.13 |           3,137.89 |         128,128 |
+| 34921, 33%, transposed | none      |          38.76 / 51.55 |   93.36 / 85.68 |           2,822.43 |         120,490 |
+| 34921, 33%, transposed | 42 m      |          41.29 / 28.83 |   87.87 / 87.69 |           2,762.68 |         124,272 |
+
+The worst gap falls by over ten metres in both surveys. This redistributes
+frontage rather than increasing total coverage: the transposed negative
+side has a longer blank, and ground area decreases in both. The controls
+reject an old reader, a bound just below the measured result and a valid
+but unattainable 1 mm limit without publishing a partial district.
+These are short mixed streets, not continuous downtown blocks.
+
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'maximum street-wall gap' --maxWorkers=1 --minWorkers=1`.

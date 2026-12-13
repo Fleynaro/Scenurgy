@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-gap"
   | "urban-bearing"
   | "urban-wall-share"
   | "urban-spacing"
@@ -251,7 +252,13 @@ export function installedUrbanWallShare(kit: RegionKit | undefined, catalog: unk
  * @returns Whether the real survey, rather than a legacy chord denominator,
  * may determine the discrete normal written onto an installed plot. */
 export function installedUrbanBearing(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-bearing");
+  return installed(kit, catalog, "urban-bearing") || installedUrbanGap(kit, catalog);
+}
+
+/** @param kit - Linked local policy. @param catalog - Sender's exact lock.
+ * @returns Whether a command can limit the largest unbuilt frontage. */
+export function installedUrbanGap(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-gap");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

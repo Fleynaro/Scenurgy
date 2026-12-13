@@ -35,6 +35,7 @@ import {
   urbanSpacingSitePack,
   urbanWallShareSitePack,
   urbanBearingSitePack,
+  urbanGapSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -167,6 +168,7 @@ export interface SiteInstallation {
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
   /** Require a minimum surveyed wall share on each complete street side. */ readonly urbanWallShare?: true;
   /** Measure every dry signed axis at its exact bounded station ratio. */ readonly urbanBearing?: true;
+  /** Allow a hard metre bound on blank street wall. */ readonly urbanGap?: true;
   /** Prefer smaller gaps on both sides of a measured walking street. */ readonly urbanContinuity?: true;
   /** Verified finite axial alignment of a public road. */ readonly publicLeads?: true;
   /** Inset sidewalk and native flare reader. */ readonly urbanWalks?: true;
@@ -440,7 +442,8 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanBearing = paths.includes(urbanBearingSitePack);
+  const urbanGap = paths.includes(urbanGapSitePack);
+  const urbanBearing = urbanGap || paths.includes(urbanBearingSitePack);
   const urbanWallShare = urbanBearing || paths.includes(urbanWallShareSitePack);
   const urbanSpacing = urbanWallShare || paths.includes(urbanSpacingSitePack);
   const urbanCapacity = urbanSpacing || paths.includes(urbanCapacitySitePack);
@@ -466,7 +469,8 @@ export async function installSiteProviders(
         p !== urbanCapacitySitePack &&
         p !== urbanSpacingSitePack &&
         p !== urbanWallShareSitePack &&
-        p !== urbanBearingSitePack,
+        p !== urbanBearingSitePack &&
+        p !== urbanGapSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -1000,6 +1004,7 @@ export async function installSiteProviders(
     ...(publicLeads && { publicLeads: true as const }),
     ...(urbanWallShare && { urbanWallShare: true as const }),
     ...(urbanBearing && { urbanBearing: true as const }),
+    ...(urbanGap && { urbanGap: true as const }),
     ...(urbanContinuity && { urbanContinuity: true as const }),
     ...(urbanWalks && { urbanWalks: true as const }),
     ...(urbanAxes && { urbanAxes: true as const }),
@@ -1035,7 +1040,9 @@ export async function installSiteProviders(
           ? urbanSpacing
             ? urbanWallShare
               ? urbanBearing
-                ? "urban-bearing"
+                ? urbanGap
+                  ? "urban-gap"
+                  : "urban-bearing"
                 : "urban-wall-share"
               : "urban-spacing"
             : "urban-capacity"

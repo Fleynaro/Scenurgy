@@ -18,6 +18,8 @@ interface Street {
   readonly axis: PromenadeFrame;
   /** Negative and positive sides of the central tangent, stored consecutively. */
   readonly eligible: Uint8Array;
+  /** Exact roster only when the caller restricts blank wall, not just share. */
+  readonly count?: number;
 }
 
 /** @param context - Original authorized field, not an inferred envelope.
@@ -100,6 +102,53 @@ function costs(mask: Uint8Array) {
   return cost;
 }
 
+/** @param available - Original compatible tangent samples on both sides.
+ * @param remaining - Same strip without already assigned entrance samples.
+ * @param count - Exact number of owners authorized on this street.
+ * @returns A hint, not a coverage observation. With a finite roster,
+ * repeatedly splitting the longest gap biases the first placements towards
+ * powers of two. Prefer an entrance in each unfilled band instead. Score
+ * the entire street, never delete an unbuildable interval. Every offer
+ * survives, and only independently measured physical walls can pass. */
+function distribute(available: Uint8Array, remaining: Uint8Array, count: number) {
+  const n = remaining.length / 2;
+  // Fractional distance is at most 0.5. Each higher key dominates
+  // every lower tie: an empty band, then the under-served side, then
+  // its centre. A finite sentinel keeps score(a)-score(b) defined
+  // even for a pair of candidates outside the conservative mask.
+  const costs = new Float64Array(2 * n).fill(8);
+  const current = [0, 0] as [number, number],
+    band = new Uint8Array(count);
+  for (const side of [0, 1] as const) {
+    const offset = side * Math.floor(count / 2),
+      slots = side ? count - offset : Math.floor(count / 2);
+    if (!slots) continue;
+    for (let i = 0; i < n; i++) {
+      const k = side * n + i;
+      if (available[k] && !remaining[k]) {
+        current[side]++;
+        band[offset + Math.floor(((i + 0.5) * slots) / n)] = 1;
+      }
+    }
+  }
+  for (const side of [0, 1] as const) {
+    const offset = side * Math.floor(count / 2),
+      slots = side ? count - offset : Math.floor(count / 2);
+    if (!slots) continue;
+    for (let i = 0; i < n; i++) {
+      const k = side * n + i;
+      if (!remaining[k]) continue;
+      const fraction = ((i + 0.5) * slots) / n;
+      const j = Math.floor(fraction);
+      costs[k] =
+        Number(band[offset + j]) * 4 +
+        (current[side] > current[side === 0 ? 1 : 0] ? 2 : 0) +
+        Math.abs(fraction - j - 0.5);
+    }
+  }
+  return costs;
+}
+
 /** @param context - Physical survey and exclusions. @param proposals - Effective,
  * disjoint or identical districts after validation.
  * @param full - Exact volumes where the optimistic physical slot limit
@@ -119,12 +168,17 @@ export function continuityOrder<T extends Candidate>(
   full: ReadonlySet<string>,
   debit: (work: number) => boolean,
 ) {
-  if (!proposals.some((q) => q.zone.continuity)) return;
+  if (!proposals.some((q) => q.zone.continuity || q.zone.maxWallGap !== undefined)) return;
   const streets = new Map<string, Street>();
   // Proposals already follow canonical scarcity and ID order. Reversing
   // authored declarations cannot change who spends the finite hints.
   for (const { zone } of proposals) {
-    if (!zone.continuity || full.has([...zone.min, ...zone.end].join(":"))) continue;
+    if (
+      streets.has(zone.id) ||
+      (!zone.continuity && zone.maxWallGap === undefined) ||
+      full.has([...zone.min, ...zone.end].join(":"))
+    )
+      continue;
     const f = promenadeFrame(zone.promenade, true);
     const group = proposals.filter(
       ({ zone: g }) =>
@@ -141,7 +195,12 @@ export function continuityOrder<T extends Candidate>(
     for (const { offers } of group)
       for (const offer of offers) depth = Math.min(depth, offer.plot.item.depth + 1);
     if (!Number.isFinite(depth) || !debit(2 * depth * (f.last - f.first))) continue;
-    const street = { axis: f, eligible: eligibleSides(context, zone, f, depth) };
+    const restricted = group.some(({ zone: q }) => q.maxWallGap !== undefined);
+    const street = {
+      axis: f,
+      eligible: eligibleSides(context, zone, f, depth),
+      ...(restricted && { count: group.reduce((sum, q) => sum + q.zone.count[0], 0) }),
+    };
     for (const q of group) streets.set(q.zone.id, street);
   }
   if (!streets.size) return;
@@ -168,7 +227,13 @@ export function continuityOrder<T extends Candidate>(
           );
         }
       : undefined;
-  const rank = (id: string, offers: readonly T[], start: number, placed: readonly StreetPlot[]) => {
+  const rank = (
+    id: string,
+    offers: readonly T[],
+    start: number,
+    placed: readonly StreetPlot[],
+    spread = false,
+  ) => {
     const street = streets.get(id),
       n = offers.length - start;
     if (
@@ -179,7 +244,10 @@ export function continuityOrder<T extends Candidate>(
       return;
     const mask = street.eligible.slice();
     for (const p of placed) if (streets.get(p.zone) === street) mask[slot(street, p)] = 0;
-    const order = costs(mask);
+    const order =
+      spread && street.count && debit(street.eligible.length * 4 + street.count)
+        ? distribute(street.eligible, mask, street.count)
+        : costs(mask);
     const score = (offer: T) => order[slot(street, offer.plot)] ?? Number.MAX_SAFE_INTEGER;
     return offers
       .slice(start)
@@ -190,7 +258,7 @@ export function continuityOrder<T extends Candidate>(
           (a.plot.item.id < b.plot.item.id ? -1 : a.plot.item.id > b.plot.item.id ? 1 : 0),
       );
   };
-  return { rank, shift };
+  return { rank, shift, spread: proposals.some((q) => q.zone.maxWallGap !== undefined) };
 }
 
 // Each current placement gets one bounded turn. Its two adjacent blank

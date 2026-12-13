@@ -120,7 +120,8 @@ export function validPromenadeWalks(
       z.walkWidth === undefined &&
       !z.subdivide &&
       z.continuity === undefined &&
-      z.wallShare === undefined
+      z.wallShare === undefined &&
+      z.maxWallGap === undefined
     )
       continue;
     const group = zones.filter(
@@ -132,7 +133,12 @@ export function validPromenadeWalks(
     );
     const axis = group.find((q) => q.promenade)?.promenade;
     if (!axis) {
-      if (z.walkWidth !== undefined || z.continuity !== undefined || z.wallShare !== undefined)
+      if (
+        z.walkWidth !== undefined ||
+        z.continuity !== undefined ||
+        z.wallShare !== undefined ||
+        z.maxWallGap !== undefined
+      )
         return false;
       continue;
     }
@@ -153,6 +159,18 @@ export function validPromenadeWalks(
         group.some(
           (q) =>
             (q !== z && q.wallShare !== undefined) ||
+            !Array.isArray(q.count) ||
+            q.count[0] !== q.count[1],
+        ))
+    )
+      return false;
+    if (
+      z.maxWallGap !== undefined &&
+      (typeof z.maxWallGap !== "number" ||
+        !(z.maxWallGap > 0 && z.maxWallGap <= Number.MAX_SAFE_INTEGER) ||
+        group.some(
+          (q) =>
+            (q !== z && q.maxWallGap !== undefined) ||
             !Array.isArray(q.count) ||
             q.count[0] !== q.count[1],
         ))

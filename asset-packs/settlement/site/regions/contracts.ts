@@ -28,6 +28,7 @@ import {
   installedUrbanContinuity,
   installedUrbanWallShare,
   installedUrbanBearing,
+  installedUrbanGap,
   installedPublicLead,
   installedUrbanBlocks,
   installedMixedFrontages,
@@ -112,6 +113,9 @@ export interface FrontageZone extends StationBox {
   /** Hard fraction of the entire signed street occupied by measured ground
    * walls per side. This is not a share of the buildable station subset. */
   readonly wallShare?: number;
+  /** Maximum unoccupied metres on each straight frontage. Includes all
+   * central openings and both ends; the turning returns are not tangent. */
+  readonly maxWallGap?: number;
   /** Exact minimum clear width in metres on either side, normal to the axis. */
   readonly walkWidth?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
@@ -338,6 +342,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       (zone.continuity !== undefined &&
         (!Object.is(zone.continuity, true) || !installedUrbanContinuity(kit, grant.catalog))) ||
       (zone.wallShare !== undefined && !installedUrbanWallShare(kit, grant.catalog)) ||
+      (zone.maxWallGap !== undefined && !installedUrbanGap(kit, grant.catalog)) ||
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||

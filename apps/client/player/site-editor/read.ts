@@ -348,6 +348,7 @@ export function readSiteSketch(
           ...(vocabulary.publicLeads ? ["publicLead"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
           ...(vocabulary.urbanWallShare ? ["wallShare"] : []),
+          ...(vocabulary.urbanGap ? ["maxWallGap"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
@@ -545,6 +546,9 @@ export function readSiteSketch(
       frontages.push({
         ...(publicLead && { publicLead }),
         ...(row.continuity && { continuity: true as const }),
+        ...(row.maxWallGap !== undefined && {
+          maxWallGap: number(row.maxWallGap, 0, Number.MAX_SAFE_INTEGER, path + "/maxWallGap"),
+        }),
         ...(row.wallShare !== undefined && {
           wallShare: number(row.wallShare, 0, 1, path + "/wallShare"),
         }),
@@ -572,11 +576,13 @@ export function readSiteSketch(
   if (!validPromenadeWalks(frontages, cellSize, vocabulary.urbanBearing))
     return invalid(
       "/frontages",
-      frontages.some((z) => z.wallShare !== undefined)
-        ? "Use one wall share above 0 through 1 in a district with exact counts, a measured sidewalk and an oblique promenade."
-        : frontages.some((z) => z.continuity)
-          ? "Use the gap preference once per aligned district, with a feasible promenade and a measured sidewalk."
-          : "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
+      frontages.some((z) => z.maxWallGap !== undefined)
+        ? "Require one positive maximum gap per measured promenade with exact counts. Give each wall-share minimum once and specify a feasible sidewalk."
+        : frontages.some((z) => z.wallShare !== undefined)
+          ? "Use one wall share above 0 through 1 in a district with exact counts, a measured sidewalk and an oblique promenade."
+          : frontages.some((z) => z.continuity)
+            ? "Use the gap preference once per aligned district, with a feasible promenade and a measured sidewalk."
+            : "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
     );
   for (const z of frontages)
     if (

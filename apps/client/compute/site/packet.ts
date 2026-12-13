@@ -32,6 +32,7 @@ import {
   installedUrbanContinuity,
   installedUrbanWallShare,
   installedUrbanBearing,
+  installedUrbanGap,
   installedPublicLead,
   validPublicLead,
   fitsCollectorLane,
@@ -219,6 +220,10 @@ function request(v: unknown): v is SiteRequest {
             vec(f.count, 2) &&
             (f.publicLead === undefined || validPublicLead(f.publicLead)) &&
             (f.continuity === undefined || f.continuity === true) &&
+            (f.maxWallGap === undefined ||
+              (finite(f.maxWallGap) &&
+                f.maxWallGap > 0 &&
+                f.maxWallGap <= Number.MAX_SAFE_INTEGER)) &&
             (f.wallShare === undefined ||
               (finite(f.wallShare) && f.wallShare > 0 && f.wallShare <= 1)) &&
             (f.walkWidth === undefined ||
@@ -633,6 +638,11 @@ export function payload(
     !installedUrbanWallShare(installation, v.catalog)
   )
     throw Error("Unlinked measured wall share");
+  if (
+    v.request.frontages?.some((z) => z.maxWallGap !== undefined) &&
+    !installedUrbanGap(installation, v.catalog)
+  )
+    throw Error("Unlinked street wall gap");
   if (
     v.request.frontages?.some((z) => z.sharedGrade) &&
     !installedSharedGrade(installation, v.catalog)

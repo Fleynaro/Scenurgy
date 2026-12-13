@@ -61,6 +61,7 @@ export {
   installedUrbanContinuity,
   installedUrbanWallShare,
   installedUrbanBearing,
+  installedUrbanGap,
   installedPublicLead,
   installedUrbanBlocks,
   installedBlockStreets,

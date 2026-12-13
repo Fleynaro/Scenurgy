@@ -48,6 +48,7 @@ export interface SketchVocabulary {
   /** Prefer a balanced distribution of entrances across the measured walk. */ readonly urbanContinuity?: true;
   /** Allow a hard occupied fraction for each full promenade side. */ readonly urbanWallShare?: true;
   /** Admit exact signed endpoint bearings. */ readonly urbanBearing?: true;
+  /** Hard metre limit on uncovered tangent intervals. */ readonly urbanGap?: true;
   /** Allow measurable widths on both sides of a signed walk. */ readonly urbanWalks?: true;
   /** Require a line of native, tangent-aligned doors. */ readonly urbanAxes?: true;
   /** The installed implementation, not a namesake namespace, can route a missing dry street. */
@@ -265,6 +266,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.urbanContinuity && { urbanContinuity: true as const }),
     ...(kit.urbanWallShare && { urbanWallShare: true as const }),
     ...(kit.urbanBearing && { urbanBearing: true as const }),
+    ...(kit.urbanGap && { urbanGap: true as const }),
     ...(kit.urbanWalks && { urbanWalks: true as const }),
     ...(kit.urbanAxes && { urbanAxes: true as const }),
     ...(kit.urbanRims && { urbanRims: true as const }),

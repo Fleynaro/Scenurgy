@@ -444,6 +444,10 @@ export function regionalDraft(
       ensure(Object.is(zone.continuity, true));
       constraints.push(author.require(key + "Continuity", "urbanrims:continuity", zone.id));
     }
+    if (zone.maxWallGap !== undefined)
+      constraints.push(
+        author.require(key + "MaxWallGap", "urbanrims:maxWallGap", zone.id, zone.maxWallGap),
+      );
     if (zone.wallShare !== undefined)
       constraints.push(
         author.require(key + "WallShare", "urbanrims:wallShare", zone.id, zone.wallShare),
@@ -567,6 +571,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const lateral = new Set<string>();
   const subdivisions = new Set<string>();
   const shares = new Map<string, number>();
+  const gaps = new Map<string, number>();
   const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
     transverses = new Map<string, number>();
@@ -637,6 +642,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       continue;
     }
     if (
+      t.op === "urbanrims:maxWallGap" ||
       t.op === "urbanrims:wallShare" ||
       t.op === "urbanrims:sidewalk" ||
       t.op === "streetlanes:collector" ||
@@ -644,13 +650,15 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ) {
       const key = label(t.args[0]);
       const target =
-        t.op === "urbanrims:wallShare"
-          ? shares
-          : t.op === "urbanrims:sidewalk"
-            ? sidewalks
-            : t.op === "streetlanes:collector"
-              ? collectors
-              : transverses;
+        t.op === "urbanrims:maxWallGap"
+          ? gaps
+          : t.op === "urbanrims:wallShare"
+            ? shares
+            : t.op === "urbanrims:sidewalk"
+              ? sidewalks
+              : t.op === "streetlanes:collector"
+                ? collectors
+                : transverses;
       ensure(!target.has(key));
       target.set(key, number(t.args[1]));
       continue;
@@ -697,6 +705,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(!grades.has(z.id) || subdivisions.has(z.id));
     ensure(!lateral.has(z.id) || seams.has(z.id));
     ensure(!seams.has(z.id) || subdivisions.has(z.id));
+    const maxWallGap = gaps.get(z.id);
+    gaps.delete(z.id);
     const wallShare = shares.get(z.id);
     shares.delete(z.id);
     const walkWidth = sidewalks.get(z.id);
@@ -718,6 +728,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     return {
       ...z,
       ...(wallShare !== undefined && { wallShare }),
+      ...(maxWallGap !== undefined && { maxWallGap }),
       ...(walkWidth !== undefined && { walkWidth }),
       ...(publicLead && { publicLead }),
       ...(promenade && { promenade }),
@@ -734,7 +745,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     };
   });
   ensure(
-    shares.size === 0 &&
+    gaps.size === 0 &&
+      shares.size === 0 &&
       sidewalks.size === 0 &&
       leads.size === 0 &&
       axes.size === 0 &&
@@ -842,5 +854,26 @@ export const urbanBearingSitePack: SiteProviderPack = freezeData({
     ...urbanWallShareSitePack.usage,
     "urbanrims:promenade":
       "Signed frontage group and two integer station centres. Both ends must connect to the same parallel public road. All premises in these bounds face the surveyed walking street. Use 6–10 m pitch, period above 0.39. Offset at least six cells and at most one quarter of the long run minus four return cells. Maximum run 128 cells. The exact interior bearing is mandatory, without snapping. No motor lanes. Paired lots require measured sidewalks.",
+  },
+});
+
+/** Distinct from area coverage: two streets with the same occupied
+ * fraction can have radically different uninterrupted blank distances. */
+export const urbanGapSitePack: SiteProviderPack = freezeData({
+  ...urbanBearingSitePack,
+  version: "1.10.0",
+  symbols: [
+    ...urbanBearingSitePack.symbols,
+    {
+      id: "urbanrims:maxWallGap",
+      kind: "operation",
+      label: "Maximum street-wall gap per side (m)",
+      signature: { args: [text, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanBearingSitePack.usage,
+    "urbanrims:maxWallGap":
+      "Signed frontage group key and positive metres. Bound each blank interval of the full straight promenade tangent on EACH side, including both ends of that tangent. Count parks and protected gaps, never fill them without authorization. Excludes turning hubs and tapers. Require at least one measured ground-floor front on each side. Specify once per district with a measured sidewalk and exact counts for every service. Can combine with wallShare, which still uses the longer full street including both returns.",
   },
 });

@@ -37,18 +37,22 @@ export function projected(
 type Range = { readonly low: number; readonly high: number };
 
 /** @param runs - Detached intervals on one particular side, in metres.
- * @returns Length of their union. Even two legal owners may project onto
+ * @param tangent - Complete unbroken straight length including the
+ * unoccupied strip from each turn to the nearest masonry pier.
+ * @returns Both union length and largest complementary interval. Even two legal owners may project onto
  * the same stretch of wall. Never count overlap, a second LOD, an entrance
  * flare or a clipped page copy as additional street occupation. */
-function union(runs: Range[]) {
+function union(runs: Range[], tangent: number) {
   let end = 0,
+    gap = 0,
     length = 0;
   runs.sort((a, b) => a.low - b.low || a.high - b.high);
   for (const { low, high } of runs) {
+    gap = Math.max(gap, low - end);
     length += Math.max(0, high - Math.max(low, end));
     end = Math.max(end, high);
   }
-  return length;
+  return { length, gap: Math.max(gap, tangent - end) };
 }
 
 /** @param effective - Common street demands after disjoint-or-identical
@@ -57,12 +61,19 @@ function union(runs: Range[]) {
  * per attempt, or no extra work on the historical path. A fresh reader
  * reconstructs both the judge and its measurements from authoritative input. */
 export function wallDemand(effective: readonly FrontageZone[], pitch: number) {
-  const required = effective.filter((z) => z.wallShare !== undefined);
+  // A share and a gap may be declared by different members of one
+  // common district. Collapse the physical scope once; neither role
+  // may silently turn a different street into an extra witness.
+  const required = effective.filter((z) => z.wallShare !== undefined || z.maxWallGap !== undefined);
   if (!required.length) return;
-  const scopes = required.map((zone) => {
+  const bounds = (zone: FrontageZone) => [...zone.min, ...zone.end].join(":");
+  const ordered = new Map(required.map((z) => [bounds(z), z]));
+  const scopes = [...ordered].map(([key, zone]) => {
+    const group = required.filter((z) => bounds(z) === key);
+    const maxGap = group.find((z) => z.maxWallGap !== undefined)?.maxWallGap;
+    const share = group.find((z) => z.wallShare !== undefined)?.wallShare ?? 0;
     const f = promenadeFrame(zone.promenade, true);
-    if (!f || zone.wallShare === undefined || zone.walkWidth === undefined)
-      throw Error("Incomplete measured street");
+    if (!f || zone.walkWidth === undefined) throw Error("Incomplete measured street");
     const roles = new Set(
       effective
         .filter(
@@ -80,13 +91,13 @@ export function wallDemand(effective: readonly FrontageZone[], pitch: number) {
     // return and one half-slope taper. No author-painted park, wet cell,
     // blocked frontage, breathing room or unfilled end reduces the bill.
     const whole = tangent + 2 * pitch * (2 + Math.hypot(1, slope / 2));
-    return { f, roles, tangent, minimum: zone.wallShare * whole };
+    return { f, roles, tangent, minimum: share * whole, maxGap };
   });
   return {
     // Native wall credit is restricted to the constant-heading span.
     impossible: scopes.some((s) => s.minimum > s.tangent),
     fits(plots: readonly StreetPlot[], readings: WeakMap<SitePlacement, FrontSpan>) {
-      for (const { f, roles, tangent, minimum } of scopes) {
+      for (const { f, roles, tangent, minimum, maxGap } of scopes) {
         const minus: Range[] = [],
           plus: Range[] = [];
         for (const p of plots) {
@@ -102,7 +113,12 @@ export function wallDemand(effective: readonly FrontageZone[], pitch: number) {
           if (!(low < high)) return false;
           (p.item.at[f.cross] > p.front[f.cross] ? plus : minus).push({ low, high });
         }
-        if (union(minus) < minimum || union(plus) < minimum) return false;
+        for (const side of [minus, plus]) {
+          if (!side.length) return false;
+          const observed = union(side, tangent);
+          if (observed.length < minimum || (maxGap !== undefined && observed.gap > maxGap))
+            return false;
+        }
       }
       return true;
     },
