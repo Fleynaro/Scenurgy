@@ -8,6 +8,7 @@ import {
   streetSectionSitePack,
   streetRibbonSitePack,
   streetFrontSitePack,
+  streetLaneSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -106,6 +107,8 @@ export interface SiteInstallation {
   readonly mixedFrontages?: true;
   /** Bounded aggregate street directory; local roles and per-page budgets do not change. */
   readonly blockPremises?: number;
+  /** True only if the signed collector contract is installed. */
+  readonly streetLanes?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
@@ -278,6 +281,10 @@ export async function installSiteProviders(
   if (paths.some((p) => p.namespace === streetFrontSitePack.namespace && p !== streetFrontSitePack))
     fault("Signed metric fronts require the exact local reader");
   if (fronts && !ribbons) fault("Signed metric fronts require a registered ribbon deployment");
+  const lanes = paths.includes(streetLaneSitePack);
+  if (paths.some((p) => p.namespace === streetLaneSitePack.namespace && p !== streetLaneSitePack))
+    fault("Street lanes require the exact urban collector reader");
+  if (lanes && !fronts) fault("Street lanes require installed signed street fronts");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -576,6 +583,7 @@ export async function installSiteProviders(
     ...((originalRegional || mixed) && { regional: true as const }),
     ...((mixed || streets) && { mixedFrontages: true as const }),
     ...(urban && { blockPremises: blockPremisesLimit }),
+    ...(lanes && { streetLanes: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
@@ -599,17 +607,19 @@ export async function installSiteProviders(
   if (streets)
     noteBlockStreets(
       installation,
-      fronts
-        ? "street-fronts"
-        : ribbons
-          ? "street-ribbons"
-          : footways
-            ? "street-sections"
-            : infill
-              ? "parcel-infill"
-              : urban
-                ? "urban-blocks"
-                : "block-streets",
+      lanes
+        ? "street-lanes"
+        : fronts
+          ? "street-fronts"
+          : ribbons
+            ? "street-ribbons"
+            : footways
+              ? "street-sections"
+              : infill
+                ? "parcel-infill"
+                : urban
+                  ? "urban-blocks"
+                  : "block-streets",
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

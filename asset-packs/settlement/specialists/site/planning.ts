@@ -228,6 +228,7 @@ function prepare(
       regionPalette?.consumed.has(c) ||
       zones?.has(c) ||
       consumed.has(c) ||
+      c.op === "streetlanes:collector" ||
       c.op.startsWith("regional:")
     )
       continue;

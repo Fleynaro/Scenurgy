@@ -82,7 +82,8 @@ export function planDistricts(
     // Large deliveries require a bounded exterior schedule on a real grid.
     // The historical middle-tier residential meshes have no such reservation.
     const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
-    if (large && !field.plan.blockStreets) return { kind: "Unresolved", reason: "NoFrontage" };
+    if ((large || zones.some((z) => z.collectorLane !== undefined)) && !field.plan.blockStreets)
+      return { kind: "Unresolved", reason: "NoFrontage" };
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
     const proposals = zones.map((zone) => {

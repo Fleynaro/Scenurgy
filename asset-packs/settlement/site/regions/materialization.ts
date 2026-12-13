@@ -1,9 +1,11 @@
+import { collectorSection, type CollectorSection } from "./collector";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import {
   installedUrbanBlocks,
   installedStreetSections,
   installedStreetRibbons,
   installedStreetFronts,
+  installedStreetLanes,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -100,6 +102,18 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
 // Mark the projection only *after* independent proof. This capability
 // cannot cross a transfer: a receiving realm must measure its own field.
 const signedSources = new WeakMap<SiteFrontier, RegionKit>();
+// One shared section per grid. Resolve sparse positions in O(1) without
+// walking the route, consulting page residency, or trusting a packet flag.
+const collectors = new WeakMap<SiteFrontier, ReadonlyMap<string, CollectorSection>>();
+/** @param field - Verified resident, not a shallow copy. @param x - Signed X. @param z - Signed Z.
+ * @returns The checked cross-section on an actual authorized longitudinal collector. */
+export function issuedCollector(
+  field: SiteFrontier,
+  x: number,
+  z: number,
+): CollectorSection | undefined {
+  return collectors.get(field)?.get(String(x) + ":" + String(z));
+}
 // Copy no survey or author-provided flags to the mesh DTO. A discarded field
 // releases its at most sixteen verified scopes. Even spreading the original
 // field cannot move this right to an anonymous sampler.
@@ -283,6 +297,28 @@ export function planSiteFrontier(
       return { port, zone: box };
     });
     sections.set(owned, domains);
+    if (plan.blockStreets.some((g) => g.collectorLane !== undefined)) {
+      const table = new Map<string, CollectorSection>();
+      for (const route of plan.blockStreets) {
+        if (route.collectorLane === undefined) continue;
+        const p = owned.ports.find((v) => v.id === route.port);
+        const axis = p?.out[0] === 0 ? 1 : 0;
+        const section = p && collectorSection(plan.cellSize, route.collectorLane, axis, route.rows);
+        if (!section || !installedStreetLanes(kit, kit.metadata.lock))
+          return {
+            kind: "Unresolved",
+            reason: "InvalidSource",
+            detail: "Unverified signed road profile",
+          };
+        for (const c of route.columns)
+          for (let i = section.first; i <= section.last; i++) {
+            const x = axis === 0 ? i : c,
+              z = axis === 0 ? c : i;
+            table.set(String(x) + ":" + String(z), section);
+          }
+      }
+      collectors.set(owned, table);
+    }
   }
   signedSources.set(owned, kit);
   return owned;

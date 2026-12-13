@@ -41,6 +41,7 @@ export {
   streetSectionSitePack,
   streetRibbonSitePack,
   streetFrontSitePack,
+  streetLaneSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

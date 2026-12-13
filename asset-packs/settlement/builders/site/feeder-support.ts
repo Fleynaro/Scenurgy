@@ -1,5 +1,10 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
-import { issuedBlockStreets, issuedConnection } from "../../site/regions/materialization";
+import { collectorPanels } from "./collector";
+import {
+  issuedCollector,
+  issuedBlockStreets,
+  issuedConnection,
+} from "../../site/regions/materialization";
 import { ribbonCorner, ribbonPanels } from "./street-ribbon";
 import { hasFootways, footways } from "./street-section";
 import { avenueLandings, dryConnection } from "./avenue-support";
@@ -18,6 +23,8 @@ interface Panel {
   readonly corners: Float32Array;
   /** The only matching visual part. Absence denotes an ordinary path. */
   readonly part?: string;
+  /** The registered Routes finish on a lane, edge marker or sidewalk. */
+  readonly tint?: number;
   mask: number;
 }
 
@@ -154,6 +161,24 @@ function demands(field: SiteFrontier, block?: Cell) {
           arms.set(turn, roadSurface(t.y, false));
         }
         const y = roadSurface(t.y, false);
+        const profile = issuedCollector(field, gx, gz);
+        if (profile) {
+          const panels: Panel[] = [];
+          const a = (x + 0.5 - n / 2) * pitch,
+            b = (z + 0.5 - n / 2) * pitch;
+          let bits = 0;
+          for (const d of arms.keys()) bits |= 1 << d;
+          collectorPanels(profile, pitch, gx, gz, y, bits, ({ part, points, tint }) => {
+            panels.push({
+              part,
+              tint,
+              corners: new Float32Array(points.flatMap(([u, h, v]) => [a + u, h, b + v])),
+              mask: 0,
+            });
+          });
+          stations.set(z * n + x, panels);
+          continue;
+        }
         // Never trust a transmitted curve flag: infer it from dry station
         // evidence, authenticated bounds and independent doorway obligations.
         const corner = paved && !fronts?.has(z * n + x) && ribbonCorner(field, gx, gz, roads);
@@ -205,6 +230,19 @@ function demands(field: SiteFrontier, block?: Cell) {
       }
   }
   return stations;
+}
+
+function matchesFinish(colors: Float32Array, vertex: number, tint: number | undefined) {
+  if (tint === undefined) return false;
+  for (let k = 0; k < 3; k++) {
+    const s = ((tint >>> (16 - 8 * k)) & 255) / 255;
+    if (
+      colors[vertex * 4 + k] !==
+      Math.fround(s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4)
+    )
+      return false;
+  }
+  return colors[vertex * 4 + 3] === 1;
 }
 
 function corner(p: Float32Array, k: number, q: Float32Array): number {
@@ -271,6 +309,7 @@ export function supportsDryApproaches(
     end: number,
     shift: number,
     part?: string,
+    colors?: Float32Array,
   ) {
     for (let j = start; j < end; j += 3) {
       const a = 3 * Number(indices[j]),
@@ -288,7 +327,12 @@ export function supportsDryApproaches(
       if (!panels) continue;
       // A swept corner owns its entire paved station. An older duplicated
       // path hub cannot be drawn underneath its registered strips.
-      if (part === "path" && panels[0]?.part?.startsWith("street.bend.")) return false;
+      if (
+        part === "path" &&
+        (panels[0]?.part?.startsWith("street.bend.") ||
+          panels[0]?.part?.startsWith("street.collector."))
+      )
+        return false;
       for (const panel of panels) {
         if (part !== undefined && (panel.part ?? "path") !== part) continue;
         const i = corner(p, a, panel.corners);
@@ -297,6 +341,12 @@ export function supportsDryApproaches(
           l = corner(p, c, panel.corners);
         if (k < 0 || l < 0 || i === k || i === l || k === l || (k - i + 4) % 4 > (l - i + 4) % 4)
           continue;
+        if (part && panel.tint !== undefined) {
+          // A renamed path or a transferred all-grey strip cannot stand in
+          // for either the directional marking or the physical verge.
+          if (!colors || ![a, b, c].every((i) => matchesFinish(colors, i / 3, panel.tint)))
+            return false;
+        }
         // The other three ordinals sum to six minus the omitted corner.
         // Only opposite omissions cover a rectangle; duplicates add no area.
         panel.mask |= 1 << (shift + 6 - i - k - l);
@@ -333,7 +383,7 @@ export function supportsDryApproaches(
         r.faceCount < 1 ||
         faces > 18 * n * n + 16 * n ||
         end * 3 > b.indices.length ||
-        !scan(b.positions, b.indices, r.firstFace * 3, end * 3, 0, r.part)
+        !scan(b.positions, b.indices, r.firstFace * 3, end * 3, 0, r.part, b.colors)
       )
         return false;
     }

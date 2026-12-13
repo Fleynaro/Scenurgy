@@ -130,7 +130,7 @@ export {
   roadsideGapLimit,
   type SketchRoadside,
 } from "./site/roadside";
-export { frontageScopesConflict } from "./site/regions/contracts";
+export { frontageScopesConflict, fitsCollectorLane } from "./site/regions/contracts";
 export {
   siteStock,
   siteApproach,

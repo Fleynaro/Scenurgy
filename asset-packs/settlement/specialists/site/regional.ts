@@ -150,6 +150,26 @@ export const streetFrontSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** A district may require real opposing lanes. The road remains independent
+ * of demand for simulation, particular vehicles or even a local vehicle pack. */
+export const streetLaneSitePack: SiteProviderPack = freezeData({
+  namespace: "streetlanes",
+  version: "1.0.0",
+  symbols: [
+    {
+      id: "streetlanes:collector",
+      kind: "operation",
+      label: "Two-way signed collector: lane width in metres",
+      signature: { args: [text, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  recipes: [],
+  usage: {
+    "streetlanes:collector":
+      "Signed frontage group key and width per lane (2.8–3.75 m). Build two opposing lanes on each longitudinal block collector. Leave at least 1.12 m per side within the survey pitch for a flush kerb and clear sidewalk. No vehicle or traffic request.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -231,6 +251,10 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.collectorLane !== undefined)
+      constraints.push(
+        author.require(key + "Collector", "streetlanes:collector", zone.id, zone.collectorLane),
+      );
     if (zone.floors)
       constraints.push(author.require(key + "Levels", "regional:levels", zone.id, ...zone.floors));
     if (zone.style)
@@ -275,11 +299,19 @@ export function localSide(ir: GenerationIR, step: number) {
 export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
+  const collectors = new Map<string, number>();
   const styles = new Map<string, SiteStyle>(),
     floors = new Map<string, Cell>();
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
-    if (t.kind !== "call" || !t.op.startsWith("regional:")) continue;
+    if (t.kind !== "call") continue;
+    if (t.op === "streetlanes:collector") {
+      const key = label(t.args[0]);
+      ensure(!collectors.has(key));
+      collectors.set(key, number(t.args[1]));
+      continue;
+    }
+    if (!t.op.startsWith("regional:")) continue;
     if (t.op === "regional:survey") {
       surveys++;
       continue;
@@ -323,12 +355,19 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   }
   const frontages = zones.map((z) => {
+    const collectorLane = collectors.get(z.id);
+    collectors.delete(z.id);
     const style = styles.get(z.id),
       levels = floors.get(z.id);
     styles.delete(z.id);
     floors.delete(z.id);
-    return { ...z, ...(style && { style }), ...(levels && { floors: levels }) };
+    return {
+      ...z,
+      ...(collectorLane !== undefined && { collectorLane }),
+      ...(style && { style }),
+      ...(levels && { floors: levels }),
+    };
   });
-  ensure(styles.size === 0 && floors.size === 0);
+  ensure(styles.size === 0 && floors.size === 0 && collectors.size === 0);
   return { size, frontages };
 }

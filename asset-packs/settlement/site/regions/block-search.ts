@@ -47,7 +47,13 @@ function grid(
     (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
   );
   if (rows.length < 2 || columns.length < 2) return;
-  return { zone: zone.id, port: port.id, rows, columns };
+  return {
+    zone: zone.id,
+    port: port.id,
+    rows,
+    columns,
+    ...(zone.collectorLane !== undefined && { collectorLane: zone.collectorLane }),
+  };
 }
 
 /** @param context - Already linked signed site implementation.
@@ -70,7 +76,7 @@ export function tryBlockStreets(
     const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
     area += cells;
     budget.spend(cells);
-    if (!needsAvenue(field, zone)) continue;
+    if (zone.collectorLane === undefined && !needsAvenue(field, zone)) continue;
     // An existing road must actually enter this volume. A distant parallel
     // street on another side of the survey grants no construction right.
     const ports = field.ports.filter((p) => {

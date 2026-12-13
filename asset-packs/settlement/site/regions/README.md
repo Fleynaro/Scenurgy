@@ -720,3 +720,37 @@ separate contact input. At 5.6 m pitch, turning another shop onto the real
 `[5, 16]` chord would exceed its pad by 23 cm; that pose is rejected.
 This is bounded metric orientation of rigid exteriors on surveyed approaches,
 not arbitrary parcel polygons, new lanes or continuous vehicle routing.
+
+### Opposed collector lanes
+
+A district can require **two-way collectors** in the streets editor. The
+same hard requirement is `frontages[].collectorLane` in a sketch and
+`streetlanes:collector(groupId, metresPerLane)` in the director's request.
+It applies to every longitudinal collector of that exact signed volume.
+Different services sharing a volume may request the same width or leave
+it open. Conflicts, missing public access, an impossible grade or a narrow
+survey pitch refuse the district instead of silently drawing a footpath.
+Omission preserves the pedestrian layout. The sealed `streetlanes` 1.0.0
+installation requires `streetfronts`; a retained reader has no such right.
+
+[Section admission](collector.ts) uses the Routes two-lane concrete
+profile, its mineral and marking swatches and opposed road and sidewalk
+ports. The site owns the terminal returns and cuts in that profile at
+doors and transverse pedestrian openings. Each lane is 2.8–3.75 m wide,
+including its half of the solid 12 cm centre inlay. Reserve at least
+another 1.12 m per side: a flush 12 cm kerb and at least 1 m of clear
+sidewalk. At 9 m pitch with `collectorLane: 3.25`, this gives a 6.50 m
+carriageway with two 1.13 m sidewalks. The shared Site stone batch carries
+the linear vertex finishes. There is no duplicate path under the road.
+
+[Station panels](../../builders/site/collector.ts) retain indexed
+`street.collector.<x>.<z>.*` identities for left and right lanes,
+inlays, kerbs, walks and pedestrian landings. The cold reader recovers
+these obligations from the authorized graph, not from neighbouring page
+residency or mesh names. [Physical tests](../../../../tests/integration/settlement/street-lanes.ts)
+measure actual cuts on both sides of page boundaries along both axes,
+compare near and far surfaces, read the independent contact input and
+reject shortened, recoloured or relabelled lanes. No station, triangle
+or transfer budget is raised. The transverse streets and the original
+approach stay pedestrian; this is not a vehicle interchange, a routing
+graph for traffic or an installation of the vehicle pack.

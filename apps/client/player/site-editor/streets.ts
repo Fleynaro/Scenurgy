@@ -237,6 +237,20 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     labeled("Override map palette", ownStyle),
     colors,
   );
+  const twoWay = element("input"),
+    lane = numberInput(2.8, 3.75, 0.05, 3.1);
+  twoWay.type = "checkbox";
+  const road = row(labeled("Width per lane (m)", lane));
+  if (vocabulary.streetLanes)
+    optional.append(
+      labeled("Require two-way collectors", twoWay),
+      road,
+      element(
+        "p",
+        "Allow 1.12 m beyond each lane for a kerb and sidewalk. Other links stay pedestrian.",
+        "site-intro",
+      ),
+    );
   let current: Zone | undefined,
     selected: (typeof sides)[number] | undefined = "West";
   const sideBar = element("div", undefined, "site-actions");
@@ -269,6 +283,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         : "Choose a positive area.";
     storeys.hidden = !ownLevels.checked;
     colors.hidden = !ownStyle.checked;
+    road.hidden = !twoWay.checked;
   };
   for (const side of sides)
     sideBar.append(
@@ -286,6 +301,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   panel.addEventListener("toggle", paint);
   ownLevels.addEventListener("change", paint);
   ownStyle.addEventListener("change", paint);
+  twoWay.addEventListener("change", paint);
   const cancel = button("New district", () => {
     reset();
   });
@@ -297,6 +313,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       type: type.value,
       ...endpoints(),
       count: [count[0].valueAsNumber, count[1].valueAsNumber],
+      ...(vocabulary.streetLanes && twoWay.checked && { collectorLane: lane.valueAsNumber }),
       ...(ownLevels.checked && {
         floors: [levels[0].valueAsNumber, levels[1].valueAsNumber] as Cell,
       }),
@@ -349,13 +366,15 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     count[1].value = String(zone?.count[1] ?? 2);
     ownLevels.checked = !!zone?.floors;
     ownStyle.checked = !!zone?.style;
+    twoWay.checked = zone?.collectorLane !== undefined;
+    lane.value = String(zone?.collectorLane ?? 3.1);
     levels[0].value = String(zone?.floors?.[0] ?? 1);
     levels[1].value = String(zone?.floors?.[1] ?? 3);
     const style = zone?.style ?? s.style;
     period.value = String(style.period);
     richness.value = String(style.richness);
     hue.value = String(style.hue);
-    optional.open = !!zone?.style || !!zone?.floors;
+    optional.open = !!zone?.style || !!zone?.floors || twoWay.checked;
     feedback.textContent = "";
     apply.textContent = zone ? "Save district" : "Add district";
     cancel.hidden = !zone;
@@ -437,7 +456,10 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               " · " +
               zone.min.join(", ") +
               " → " +
-              zone.end.join(", "),
+              zone.end.join(", ") +
+              (zone.collectorLane !== undefined
+                ? " · 2 × " + String(zone.collectorLane) + " m"
+                : ""),
           ),
           buttons,
         );

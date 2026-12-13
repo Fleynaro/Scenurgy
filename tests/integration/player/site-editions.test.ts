@@ -163,6 +163,16 @@ it("retains pre-graph rooms for the original cascade catalog", async () => {
   expect(prior.metadata.packPin("habitat")).toEqual(active.metadata.packPin("habitat"));
 }, 20000);
 
+it("cannot grant vehicle lanes by reopening a pedestrian catalog", async () => {
+  const priorLock = "0e6c5817775ab90397b6f3d761a2874884d72b213709e2fe5f6f8c629326bd3a";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("streetlanes")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("streetlanes")).toBeUndefined();
+  expect(prior.metadata.packPin("streetfronts")).toEqual(active.metadata.packPin("streetfronts"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

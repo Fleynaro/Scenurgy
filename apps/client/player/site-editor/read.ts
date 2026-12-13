@@ -7,6 +7,7 @@ import {
 } from "@scenurgy/contracts";
 import {
   frontageScopesConflict,
+  fitsCollectorLane,
   isSiteFacing,
   projectRoadside,
   roadsideGapLimit,
@@ -317,7 +318,26 @@ export function readSiteSketch(
     const rows = list(root.frontages, 16, "/frontages");
     for (const [index, input] of rows.entries()) {
       const path = "/frontages/" + String(index);
-      const row = object(input, ["id", "type", "min", "end", "count", "floors", "style"], path);
+      const row = object(
+        input,
+        [
+          "id",
+          "type",
+          "min",
+          "end",
+          "count",
+          "floors",
+          "style",
+          ...(vocabulary.streetLanes ? ["collectorLane"] : []),
+        ],
+        path,
+      );
+      const lane = row.collectorLane;
+      if (lane !== undefined && !fitsCollectorLane(cellSize, lane))
+        return invalid(
+          path + "/collectorLane",
+          "Use 2.8–3.75 m per lane, plus at least 1.12 m per side for a kerb and sidewalk. Increase cell size or narrow the lanes.",
+        );
       const signed = (key: string): Cell => {
         const point = path + "/" + key,
           pair = list(row[key], 2, point);
@@ -359,7 +379,19 @@ export function readSiteSketch(
           path,
           "All signed districts share 16,384 stations and " + String(total) + " new premises",
         );
+      if (
+        lane !== undefined &&
+        frontages.some(
+          (z) =>
+            z.collectorLane !== undefined &&
+            z.collectorLane !== lane &&
+            z.min[0] === min[0] &&
+            z.min[1] === min[1],
+        )
+      )
+        return invalid(path + "/collectorLane", "Shared districts must agree on the lane width.");
       frontages.push({
+        ...(lane !== undefined && { collectorLane: lane }),
         id,
         min,
         end,

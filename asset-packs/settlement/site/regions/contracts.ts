@@ -2,7 +2,11 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
-import { installedUrbanBlocks, installedMixedFrontages } from "./connection-identity";
+import {
+  installedStreetLanes,
+  installedUrbanBlocks,
+  installedMixedFrontages,
+} from "./connection-identity";
 
 /** Increment the additive regional edition when placement, budgets or readback
  * semantics change. Historical closed surveys do not acquire a new default. */
@@ -52,6 +56,8 @@ export interface FrontageZone extends StationBox {
   readonly type: string;
   /** Inclusive minimum and maximum **new** premises. */
   readonly count: Cell;
+  /** Hard, metric width per opposed lane on all longitudinal collectors in this box. */
+  readonly collectorLane?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -105,6 +111,8 @@ export interface DryFeeder {
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
   /** Canonical first obligation in an exact shared volume. */ readonly zone: string;
+  /** Exact commissioned lane width. Omission preserves the original pedestrian route. */
+  readonly collectorLane?: number;
   /** Original independently measured public road. */ readonly port: string;
   /** Stations along the arterial axis at which to run cross streets. */ readonly rows: readonly number[];
   /** Stations on the transverse axis at which to run parallel collectors. */ readonly columns: readonly number[];
@@ -179,6 +187,19 @@ export function frontageScopesConflict(a: StationBox, b: StationBox, shareExact 
   );
 }
 
+/** @param pitch - Survey station width. @param lane - Width of one of two full travel lanes.
+ * @returns Whether the requested cross-section has room for a 12 cm edge
+ * stone and a full metre of walking space on **each** side. No clipping. */
+export function fitsCollectorLane(pitch: number, lane: unknown): lane is number {
+  return (
+    typeof lane === "number" &&
+    Number.isFinite(lane) &&
+    lane >= 2.8 &&
+    lane <= 3.75 &&
+    pitch >= 2 * (lane + 1.12)
+  );
+}
+
 /** Cheap shape and budget admission before enumerating any address interval.
  * @param context - The host's independent scope and compiler edition.
  * @param zones - Caller demands. The area budget counts only requested sites,
@@ -213,6 +234,15 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.collectorLane !== undefined &&
+        (!installedStreetLanes(kit, grant.catalog) ||
+          !fitsCollectorLane(field.plan.cellSize, zone.collectorLane) ||
+          seen.some(
+            (old) =>
+              old.collectorLane !== undefined &&
+              old.collectorLane !== zone.collectorLane &&
+              containsStation(old, ...zone.min),
+          ))) ||
       zone.count[0] < 1 ||
       zone.count[0] > zone.count[1] ||
       (zone.floors !== undefined &&

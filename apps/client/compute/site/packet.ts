@@ -14,12 +14,15 @@ import {
   issuedDensePages,
   verifyFrontierStock,
   installedStreetFronts,
+  installedStreetLanes,
+  fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
   installedBlockStreets,
   blockPremisesLimit,
   frontageGroupLimit,
   blockStreetShape,
+  collectorAgreement,
   installedConnector,
   siteFrontierVersion,
   tributaryShape,
@@ -161,6 +164,8 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.collectorLane === undefined ||
+              (typeof v.cellSize === "number" && fitsCollectorLane(v.cellSize, f.collectorLane))) &&
             (f.floors === undefined || vec(f.floors, 2)) &&
             (f.style === undefined || style(f.style)),
         ))) &&
@@ -287,6 +292,11 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     !installedStreetFronts(kit, catalog)
   )
     return false;
+  if (
+    candidate.blockStreets?.some((g) => g.collectorLane !== undefined) &&
+    !installedStreetLanes(kit, catalog)
+  )
+    return false;
   const run = candidate.tributary;
   return run
     ? run.catalog === catalog && installedTributary(kit, catalog)
@@ -383,6 +393,11 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (
+    v.request.frontages?.some((f) => f.collectorLane !== undefined) &&
+    !installedStreetLanes(installation, v.catalog)
+  )
+    throw Error("Unlinked signed road profile");
   if (v.op === "plan") {
     const observed = v.observation;
     if (observed === undefined) return { op: "plan", request: v.request };
@@ -408,6 +423,7 @@ export function payload(
     v.op === "frontier" &&
     plan(v.plan, linked) &&
     permittedSpring(v.plan, installation, v.catalog) &&
+    collectorAgreement(v.request.frontages, v.plan.blockStreets) &&
     pairedReaches(v.request, v.plan) &&
     v.version === siteFrontierVersion &&
     signedCell(v.cell)
@@ -422,6 +438,7 @@ export function payload(
   if (
     v.op === "geometry" &&
     plan(v.plan, linked) &&
+    collectorAgreement(v.request.frontages, v.plan.blockStreets) &&
     permittedSpring(v.plan, installation, v.catalog) &&
     pairedReaches(v.request, v.plan) &&
     (v.detail === "near" || v.detail === "far") &&
@@ -466,6 +483,7 @@ export function siteReply(
     v.kind === "Witness" &&
     plan(v.plan, installedConnector(connector, catalog)) &&
     permittedSpring(v.plan, connector, catalog) &&
+    collectorAgreement(expected?.frontages, v.plan.blockStreets) &&
     pairedReaches(expected, v.plan) &&
     (!(v.plan.avenue || v.plan.blockStreets) || !!expected?.frontages?.length) &&
     integer(v.work, 0, 20000000)

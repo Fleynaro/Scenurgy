@@ -1,3 +1,4 @@
+import { issuedCollector } from "../../site/regions/materialization";
 import { directions } from "../../site/lattice";
 import { frontierSide as side, type FrontierPort, type SiteFrontier } from "../../site/frontier";
 import type { Cell } from "../../site/model";
@@ -27,16 +28,19 @@ function arm(
   y: number,
   pitch: number,
   half: number,
+  metricStart?: number,
 ): Arm {
   const angle = dx ? (dx * Math.PI) / 2 : dz < 0 ? Math.PI : 0;
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle);
+  // Newly authored collectors use exact signed-axis permutations, not
+  // legacy trigonometry. The verge starts at the measured travel edge.
+  const cos = metricStart === undefined ? Math.cos(angle) : dz,
+    sin = metricStart === undefined ? Math.sin(angle) : dx;
   const xs = new Float32Array(6),
     zs = new Float32Array(6);
   for (let i = 0; i < 6; i++) {
     // Columns: left rim, centre, right rim. Rows: hub edge, survey cut.
     const u = ((i % 3) - 1) * half,
-      v = i < 3 ? half : pitch / 2;
+      v = i < 3 ? (metricStart ?? half) : pitch / 2;
     xs[i] = x + u * cos + v * sin;
     zs[i] = z - u * sin + v * cos;
   }
@@ -114,6 +118,7 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
   // Demand its complete road half from the *actual* signed hub. The opposite
   // half, where present, belongs to the stock and is checked independently.
   const seams = arms.length;
+  let widened = false;
   if (field.growth)
     for (const {
       front: [x, z],
@@ -123,7 +128,10 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
       const [dx, dz] = directions[item.turn];
       const a = (x + 0.5 - (cell[0] + 0.5) * side) * pitch,
         b = (z + 0.5 - (cell[1] + 0.5) * side) * pitch;
-      arms.push(arm(a, b, -dx, -dz, Math.fround(roadSurface(item.y, false)), pitch, half));
+      const street = issuedCollector(field, x, z);
+      const start = street ? ((street.axis === 0 ? dx : dz) === 0 ? street.lane : half) : undefined;
+      if (street) widened = true;
+      arms.push(arm(a, b, -dx, -dz, Math.fround(roadSurface(item.y, false)), pitch, half, start));
     }
   if (!arms.length) return true;
   // At most two adjacent survey sides can own openings in one block.
@@ -138,7 +146,17 @@ export function supportsFrontierArms(field: SiteFrontier, cell: Cell, mesh: Site
     )
       continue;
     for (const range of batch.parts) {
-      if (range.owner !== null || range.part !== "path") continue;
+      if (
+        range.owner !== null ||
+        (range.part !== "path" &&
+          !(
+            widened &&
+            batch.material === "stone" &&
+            range.part.startsWith("street.collector.") &&
+            range.part.includes(".landing.")
+          ))
+      )
+        continue;
       remaining -= range.faceCount;
       if (remaining < 0) return false;
       const end = 3 * (range.firstFace + range.faceCount);

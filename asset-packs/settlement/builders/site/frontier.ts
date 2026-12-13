@@ -1,3 +1,5 @@
+import { issuedCollector } from "../../site/regions/materialization";
+import { collectorPanels } from "./collector";
 import { ribbonCorner, ribbonPanels } from "./street-ribbon";
 import { roadSurface } from "../../site/road-profile";
 import { hasFootways } from "./street-section";
@@ -166,14 +168,30 @@ function writeFrontierBlock(
       cover(s, local, x, z, t, [gx, gz], frontier.finish);
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);
-      if (paved) {
+      const collector = issuedCollector(frontier, gx, gz);
+      if (paved || collector) {
         // The local halo, never another block's geometry, identifies the
         // incoming directions. A real landing keeps its original straight arm.
         let roads = 0,
-          landing = false;
+          landing = 0;
         for (const [i, [dx, dz]] of directions.entries()) {
           if (local.tiles[(z + dz) * size + x + dx]?.road) roads |= 1 << i;
-          if (fronts.has([x, z, dx, dz].join(","))) landing = true;
+          if (fronts.has([x, z, dx, dz].join(","))) landing |= 1 << i;
+        }
+        if (collector) {
+          const frame = s.child([metres(x, local), 0, metres(z, local)]);
+          collectorPanels(
+            collector,
+            local.cellSize,
+            gx,
+            gz,
+            roadSurface(t.y, false),
+            roads | landing,
+            ({ part, tint, points }) => {
+              frame.face(part, "stone", tint, ...points);
+            },
+          );
+          continue;
         }
         const corner = !landing && ribbonCorner(frontier, gx, gz, roads);
         if (corner) {

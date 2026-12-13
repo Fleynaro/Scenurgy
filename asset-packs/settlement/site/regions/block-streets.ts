@@ -1,9 +1,11 @@
+import { collectorSection } from "./collector";
 import { frontierLane, type FrontierPort, type SiteFrontier } from "../frontier";
 import type { Cell } from "../model";
 import { needsAvenue, permitted } from "./avenue-reading";
 import { installedBlockStreets } from "./connection-identity";
 import {
   containsStation,
+  fitsCollectorLane,
   regionIssue,
   type BlockStreets,
   type FrontageZone,
@@ -27,10 +29,37 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
     const old = domains.get(key);
     domains.set(
       key,
-      old ? { ...old, count: [old.count[0] + z.count[0], old.count[1] + z.count[1]] } : z,
+      old
+        ? {
+            ...old,
+            ...(z.collectorLane !== undefined && { collectorLane: z.collectorLane }),
+            count: [old.count[0] + z.count[0], old.count[1] + z.count[1]],
+          }
+        : z,
     );
   }
   return [...domains.values()];
+}
+
+/** @param zones - Original, independently correlated regional demands.
+ * @param routes - Bounded response after structural validation.
+ * @returns Whether every requested collector was returned at the commissioned
+ * width. A second use in the same exact volume can own the original demand,
+ * even though the compact graph uses the first group key. No implied lanes. */
+export function collectorAgreement(
+  zones: readonly FrontageZone[] | undefined,
+  routes: readonly BlockStreets[] | undefined,
+): boolean {
+  const active = routes?.filter((g) => g.collectorLane !== undefined) ?? [];
+  if (!zones?.some((z) => z.collectorLane !== undefined)) return !active.length;
+  const groups = blockDomains(zones);
+  const required = groups.filter((g) => g.collectorLane !== undefined);
+  return (
+    required.length === active.length &&
+    required.every((g) =>
+      active.some((r) => r.zone === g.id && r.collectorLane === g.collectorLane),
+    )
+  );
 }
 
 /** Validate the bounded wire form before iterating even a single span.
@@ -52,9 +81,11 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
     value.length > 0 &&
     value.length <= 16 &&
     value.every((v: unknown) => {
-      if (!v || typeof v !== "object" || Object.keys(v).length !== 4) return false;
+      if (!v || typeof v !== "object") return false;
       const r = v as Partial<BlockStreets>;
       return (
+        Object.keys(v).length === (r.collectorLane === undefined ? 4 : 5) &&
+        (r.collectorLane === undefined || fitsCollectorLane(10, r.collectorLane)) &&
         typeof r.zone === "string" &&
         r.zone.length <= 32 &&
         typeof r.port === "string" &&
@@ -88,6 +119,11 @@ function trace(
   if (!p) return false;
   const axis = p.out[0] === 0 ? 1 : 0,
     cross = axis === 0 ? 1 : 0;
+  if (
+    route.collectorLane !== undefined &&
+    !collectorSection(field.plan.cellSize, route.collectorLane, axis, rows)
+  )
+    return false;
   const first = rows[0],
     last = rows[rows.length - 1];
   const left = columns[0],
@@ -187,9 +223,18 @@ export function readBlockStreets(
   const map: RoadMap = { streets: new Map(), clearance: new Set() };
   for (const route of routes) {
     const zone = domains.get(route.zone);
-    if (!zone || !needsAvenue(field, zone) || !trace(context, zone, route, map, plots)) return;
+    if (
+      !zone ||
+      zone.collectorLane !== route.collectorLane ||
+      (zone.collectorLane === undefined && !needsAvenue(field, zone)) ||
+      !trace(context, zone, route, map, plots)
+    )
+      return;
     domains.delete(route.zone);
   }
+  // Single-domain trial probes need not cover neighbouring requests yet.
+  // Once owners are present the collector obligation is indivisible.
+  if (plots && [...domains.values()].some((z) => z.collectorLane !== undefined)) return;
   return {
     ...field,
     plan: { ...field.plan, blockStreets: routes },

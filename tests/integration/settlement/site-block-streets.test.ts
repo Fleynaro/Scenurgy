@@ -40,10 +40,13 @@ import {
   streetSectionSitePack,
   streetRibbonSitePack,
   streetFrontSitePack,
+  streetLaneSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
+import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
+import { inspectLanes } from "./street-lanes";
 import { inspectBend } from "./street-bends";
 import { inspectMetricFront, forcedOverrun } from "./street-fronts";
 import { inspectStreetSection } from "./street-section";
@@ -806,4 +809,123 @@ it("refuses a real metric chord when turning native shop vertices would cross th
   };
   expect(checkDistricts(request, forged, kit)).toBe(false);
   expect(planSiteFrontier(request, forged, kit.stock, kit).kind).toBe("Unresolved");
+}, 45000);
+
+function collectors(axis: 0 | 1, lane: number): SiteSketch {
+  return {
+    ...sample,
+    cellSize: 9,
+    courses: [
+      {
+        id: "public",
+        layer: "road",
+        vertices:
+          axis === 0
+            ? [
+                [0, 11],
+                [22, 11],
+              ]
+            : [
+                [11, 0],
+                [11, 22],
+              ],
+      },
+    ],
+    frontages: (sample.frontages ?? []).map((z, i) => ({
+      ...z,
+      // The second service asks for collectors, not the first alphabetic group.
+      ...(i === 1 && { collectorLane: lane }),
+      min: axis === 0 ? z.min : [z.min[1], z.min[0]],
+      end: axis === 0 ? z.end : [z.end[1], z.end[0]],
+    })),
+  };
+}
+
+it.each([
+  [0, 3.25, 11902],
+  [1, 3.05, 9582],
+] as const)(
+  "proves opposed collector lanes across signed axis %i and cold cook boundaries",
+  async (axis, lane, seed) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(collectors(axis, lane)), vocabulary);
+    const data = await generate(input, seed);
+    const { field, plan, request, kit, grid } = await read(data);
+    expect(grid.collectorLane).toBe(lane);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(await inspectLanes(field, grid, axis, lane)).toBeGreaterThan(10);
+    const { zone, port, rows, columns } = grid;
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      cell: [-1, -2],
+      request,
+      plan,
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(payload({ op: "plan", request, catalog: kit.metadata.lock }, kit).op).toBe("plan");
+    const witness = { kind: "Witness", work: 1, plan };
+    expect(siteReply(witness, request, kit, kit.metadata.lock).kind).toBe("Witness");
+    for (const corrupt of [
+      { zone, port, rows, columns },
+      { ...grid, collectorLane: lane - 0.1 },
+    ]) {
+      const candidate = { ...plan, blockStreets: [corrupt] };
+      expect(() => payload({ ...bind, plan: candidate }, kit)).toThrow();
+      expect(checkDistricts(request, candidate, kit)).toBe(false);
+      expect(planSiteFrontier(request, candidate, kit.stock, kit).kind).toBe("Unresolved");
+      expect(() =>
+        siteReply({ ...witness, plan: candidate }, request, kit, kit.metadata.lock),
+      ).toThrow();
+    }
+    const ordinary = {
+      ...request,
+      frontages: (request.frontages ?? []).map((z) => {
+        const original = { ...z };
+        delete original.collectorLane;
+        return original;
+      }),
+    };
+    expect(checkDistricts(ordinary, plan, kit)).toBe(false);
+    const base = [
+      regionalSitePack,
+      blockStreetSitePack,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      streetSectionSitePack,
+      streetRibbonSitePack,
+    ];
+    await expect(installSiteProviders([...base, streetLaneSitePack])).rejects.toThrow();
+    await expect(
+      installSiteProviders([...base, streetFrontSitePack, { ...streetLaneSitePack }]),
+    ).rejects.toThrow();
+    const old = await installSiteProviders([...base, streetFrontSitePack, siteBuildings]);
+    expect(() => readSiteSketch(canonicalJson(input), sketchVocabulary(old))).toThrow();
+    expect(() => payload({ ...bind, catalog: old.metadata.lock }, old)).toThrow();
+    expect(() => siteReply(witness, request, old, old.metadata.lock)).toThrow();
+    expect(checkDistricts(request, plan, old)).toBe(false);
+  },
+  45000,
+);
+
+it("refuses collector lane encroachment and conflicting mixed-use widths without publishing a district", async () => {
+  const requested = collectors(0, 3.25);
+  const vocabulary = sketchVocabulary(await bundledSite());
+  for (const input of [
+    { ...requested, cellSize: 8.7 },
+    {
+      ...requested,
+      frontages: (requested.frontages ?? []).map((z, i) =>
+        i === 0 ? { ...z, collectorLane: 3.05 } : z,
+      ),
+    },
+  ]) {
+    expect(() => readSiteSketch(canonicalJson(input), vocabulary)).toThrow();
+    const { result, journal, before } = await generate(input);
+    expect(result.kind).not.toBe("Committed");
+    expect(journal.snapshot()).toEqual(before);
+  }
 }, 45000);

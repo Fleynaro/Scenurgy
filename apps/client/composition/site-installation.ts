@@ -446,6 +446,33 @@ const historical: readonly {
       "streetfronts",
     ],
   },
+  {
+    // Exact room-graph catalog before commissioned two-lane collectors.
+    lock: "0e6c5817775ab90397b6f3d761a2874884d72b213709e2fe5f6f8c629326bd3a",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.6.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.3.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

@@ -297,6 +297,8 @@ export function verifyDistricts(
 ): boolean {
   try {
     const list = (x: unknown): boolean => Array.isArray(x);
+    if (!context.field.plan.blockStreets && zones.some((z) => z.collectorLane !== undefined))
+      return false;
     const limit =
       context.field.plan.blockStreets && installedUrbanBlocks(context.kit, context.grant.catalog)
         ? blockPremisesLimit
