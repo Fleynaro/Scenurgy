@@ -6,23 +6,31 @@ Run `npm run verify:stage1` in the checkout with the pinned Node version. It emi
 
 ## A focused local execution
 
-After `npm ci` on the exact Node version in `.nvmrc`, run
-`npm run verify:stage1:local` from a clean candidate checkout. This separate
-[command](local.mjs) executes only the three [pinned furnishing cases](local-profile.ts)
-for the local `goal-driven/GD02/independent-provider-substitution` slice:
-an independently installed seating provider and cold recipe, actual geometric
-refusal with bounded substitution, and an exact pin that must not be replaced.
-The [shared fixture runner](../provider-fixtures/builder.ts) accepts only exact
-executed file/title pairs and fails on skipped, absent or additional results.
-It runs one local worker, with no shell commands or selectors read from evidence.
+After `npm ci` on the exact Node version in `.nvmrc`, choose one checked-in
+[profile](local-profile.ts) from a clean checkout. The
+[local command](local.mjs) does not run the rest of Stage 1.
 
-The JSON result identifies the source revision, lock file digest, Node profile,
-exact case outcomes and the digest of the child process report. Exit 0 means
-only this scoped source run passed; exit 1 is a failed run and exit 2 blocks
-dispatch on a dirty/unavailable checkout, wrong Node version or unexpected
-arguments. No manifest, snapshot updates, build pin or release approval is
-produced. Release preflight is still pending; outside review, device and full
-profile blockers are deliberately untouched.
+| Source-only profile | Reproduce | Checks |
+| --- | --- | --- |
+| GD02 provider substitution (default) | `npm run verify:stage1:local` | Three furnishing cases: an independent seating provider and cold recipe, measured refusal with bounded substitution, and a fixed pin. |
+| GD04 signed frontage feedback | `npm run verify:stage1:local -- --profile node-single-worker-signed-frontage-feedback-v1` | Four real [signed district cases](../../tests/integration/player/p20-district-floor-retry.test.ts): measured refusal then a legal storey on the same lot, byte-exact old cold replay, fixed-storey refusal without publication, and closed frontage distinct from native stock refusal. |
+
+The [shared fixture runner](../provider-fixtures/builder.ts) joins exact file
+and title and rejects skipped, absent, duplicate or additional executed
+cases. Each invocation uses one local worker. The only accepted nonempty
+arguments are one exact checked-in `--profile` key; manifest, paths, test
+pattern, maintenance and arbitrary worker flags cannot reach the runner.
+
+The JSON result records source revision, lock file digest, Node profile, each
+actually selected case and the child report digest. Exit 0 means only the
+scoped source run passed; exit 1 means execution failed the checks and exit 2
+means execution was blocked. Preflight advertises these recipes in
+`localSourceProfiles` when the local npm entry exists. Its `expectedCases`
+counts are planned, never observations, and every row is
+`local-stage1-source` with `releaseAuthority: false`. There is no manifest,
+release build approval or authenticated evidence. This GD04 slice does not
+cover every refuted provider, missing capabilities, generic budget exhaustion
+or the remaining release profiles.
 
 ## Inputs and names
 

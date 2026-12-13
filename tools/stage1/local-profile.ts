@@ -30,3 +30,69 @@ export const localStage1Profile = {
     },
   ] as const satisfies readonly (ExactVitestCase & { readonly id: string })[],
 } as const;
+
+const signedSite = "tests/integration/player/p20-district-floor-retry.test.ts";
+
+/** One GD04 source slice through independently measured signed stock and the
+ * normal World writer. Positive physical fallback, exact pin and unavailable
+ * frontage are separate cases, not substitutes for all GD04 failure modes. */
+export const localSignedFeedback = {
+  assertion: "goal-driven/GD04/failed-first-alternative",
+  profile: "node-single-worker-signed-frontage-feedback-v1",
+  reproduce:
+    "npm run verify:stage1:local -- --profile node-single-worker-signed-frontage-feedback-v1",
+  fixtures: [
+    {
+      id: "measured-failed-first-then-legal-same-lot",
+      file: signedSite,
+      title:
+        "reopens a measured storey refusal inside the combined World without changing the signed lot",
+    },
+    {
+      id: "old-recovered-archive-byte-exact",
+      file: signedSite,
+      title: "keeps the previous successful draw byte-exact after cold replay",
+    },
+    {
+      id: "exact-storey-pin-no-publication",
+      file: signedSite,
+      title: "never relaxes an exact tall building pin or publishes a prefix",
+    },
+    {
+      id: "closed-road-is-not-native-stock-refusal",
+      file: signedSite,
+      title: "distinguishes an enclosed public street from a rejected native parcel",
+    },
+  ] as const satisfies readonly (ExactVitestCase & { readonly id: string })[],
+} as const;
+
+/** Source smoke runs neither evaluate a release build nor authenticate its artifacts. */
+export const localSourceScope = {
+  scope: "local-stage1-source",
+  releaseAuthority: false,
+} as const;
+
+const localProfiles = [localStage1Profile, localSignedFeedback] as const;
+
+/** @param argv - Empty for the preserved default, otherwise one known profile key.
+ * @returns A checked-in exact fixture list. No flag, selector, shell command or
+ * path from an argument or candidate manifest reaches the test process. */
+export function selectLocalProfile(argv: readonly string[]) {
+  if (argv.length === 0) return localStage1Profile;
+  if (argv.length === 2 && argv[0] === "--profile")
+    return localProfiles.find((row) => row.profile === argv[1]);
+  return undefined;
+}
+
+/** @returns Informational recipes. Case counts are expected, never observed;
+ * listing a profile does not validate the checkout, dispatch a run or satisfy
+ * a single release assertion. */
+export function describeLocalProfiles() {
+  return localProfiles.map(({ assertion, profile, reproduce, fixtures }) => ({
+    ...localSourceScope,
+    assertion,
+    profile,
+    reproduce,
+    expectedCases: fixtures.length,
+  }));
+}

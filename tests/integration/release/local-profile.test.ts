@@ -3,13 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { localStage1Profile } from "../../../tools/stage1/local-profile";
+import { localSignedFeedback, localStage1Profile } from "../../../tools/stage1/local-profile";
 
 const entry = resolve("tools/stage1/local.mjs");
 const scope = {
   releaseAuthority: false,
   scope: "local-stage1-source",
-  assertion: "goal-driven/GD02/independent-provider-substitution",
 };
 
 /** A negative-only runner can exit successfully without running a single test.
@@ -73,6 +72,7 @@ it("cannot represent zero executed fixture cases as a local pass even with a zer
       exit: 1,
       report: {
         ...scope,
+        assertion: localStage1Profile.assertion,
         status: "failed",
         passedCases: 0,
         source: { dirty: false, revision: candidate.git("rev-parse", "HEAD") },
@@ -101,10 +101,18 @@ it("will not dispatch arbitrary fixture flags, accept a dirty checkout or ignore
       ["--manifest", "self-approved.json"],
       ["--update-snapshots"],
       ["--case", "different"],
+      ["--profile", ".*"],
+      ["--profile", "../signed-fixtures"],
+      ["--profile", localSignedFeedback.profile, "--update-snapshots"],
+      ["--profile"],
     ]) {
       expect(candidate.run(...args)).toMatchObject({
         exit: 2,
-        report: { ...scope, status: "blocked", issues: ["No arguments accepted."] },
+        report: {
+          ...scope,
+          status: "blocked",
+          issues: ["Use no arguments or one exact checked-in --profile key."],
+        },
       });
     }
     expect(existsSync(candidate.called)).toBe(false);
@@ -127,6 +135,28 @@ it("will not dispatch arbitrary fixture flags, accept a dirty checkout or ignore
       },
     });
     expect(existsSync(candidate.called)).toBe(false);
+  } finally {
+    rmSync(candidate.cwd, { recursive: true, force: true });
+  }
+});
+
+it("selects only the four original production cases for the named source feedback profile", () => {
+  const candidate = checkout();
+  try {
+    const result = candidate.run("--profile", localSignedFeedback.profile);
+    expect(existsSync(candidate.called)).toBe(true);
+    expect(result).toMatchObject({
+      exit: 1,
+      report: {
+        ...scope,
+        assertion: localSignedFeedback.assertion,
+        profile: localSignedFeedback.profile,
+        status: "failed",
+        passedCases: 0,
+        cases: localSignedFeedback.fixtures.map((c) => ({ ...c, status: "not-run" })),
+      },
+    });
+    expect(candidate.git("status", "--porcelain")).toBe("");
   } finally {
     rmSync(candidate.cwd, { recursive: true, force: true });
   }

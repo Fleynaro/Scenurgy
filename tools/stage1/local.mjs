@@ -1,19 +1,20 @@
 import { runExactVitestCases } from "../provider-fixtures/builder.ts";
-import { localStage1Profile } from "./local-profile.ts";
+import { localSourceScope, selectLocalProfile } from "./local-profile.ts";
 
-const { assertion, profile, reproduce, fixtures } = localStage1Profile;
-const scope = {
-  schemaVersion: 1,
-  scope: "local-stage1-source",
-  releaseAuthority: false,
-  assertion,
-  profile,
-  reproduce,
-};
-if (process.argv.length !== 2) {
-  console.log(JSON.stringify({ ...scope, status: "blocked", issues: ["No arguments accepted."] }));
+const wire = { schemaVersion: 1, ...localSourceScope };
+const selected = selectLocalProfile(process.argv.slice(2));
+if (selected === undefined) {
+  console.log(
+    JSON.stringify({
+      ...wire,
+      status: "blocked",
+      issues: ["Use no arguments or one exact checked-in --profile key."],
+    }),
+  );
   process.exitCode = 2;
 } else {
+  const { assertion, profile, reproduce, fixtures } = selected;
+  const scope = { ...wire, assertion, profile, reproduce };
   try {
     const run = runExactVitestCases(process.cwd(), fixtures, true);
     const cases = run.cases.map(({ fixture, status, diagnostic }) => ({

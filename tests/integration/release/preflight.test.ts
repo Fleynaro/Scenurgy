@@ -285,7 +285,9 @@ it("runs the actual CLI against a clean candidate without modifying Git, snapsho
   const markerScript = "node -e \"require('fs').writeFileSync('baseline.png', 'oops')\"";
   writeFileSync(
     join(dir, "package.json"),
-    JSON.stringify({ scripts: { "test:visual:accept": markerScript } }),
+    JSON.stringify({
+      scripts: { "test:visual:accept": markerScript, "verify:stage1:local": markerScript },
+    }),
   );
   writeFileSync(join(dir, "baseline.png"), "original reviewed bytes");
   git(["add", "."]);
@@ -313,6 +315,31 @@ it("runs the actual CLI against a clean candidate without modifying Git, snapsho
     expect.arrayContaining([{ code: "MissingManifest", key: "manifest" }]),
   );
   expect(absent.stdout).not.toContain("DirtyCheckout");
+  expect(report).toHaveProperty("localSourceProfiles", [
+    {
+      scope: "local-stage1-source",
+      releaseAuthority: false,
+      assertion: "goal-driven/GD02/independent-provider-substitution",
+      profile: "node-single-worker-furnishing-v1",
+      reproduce: "npm run verify:stage1:local",
+      expectedCases: 3,
+    },
+    {
+      scope: "local-stage1-source",
+      releaseAuthority: false,
+      assertion: "goal-driven/GD04/failed-first-alternative",
+      profile: "node-single-worker-signed-frontage-feedback-v1",
+      reproduce:
+        "npm run verify:stage1:local -- --profile node-single-worker-signed-frontage-feedback-v1",
+      expectedCases: 4,
+    },
+  ]);
+  for (const code of [
+    "AssertionCatalogIncomplete",
+    "ReleaseProfilesNotWired",
+    "AuthorityUnavailable",
+  ])
+    expect(absent.stdout).toContain(code);
   expect(run(["--update-snapshots"]).stdout).toContain("InvalidArguments");
   expect(readdirSync(dir)).toEqual(prior.listing);
   expect(readFileSync(join(dir, ".git/index"))).toEqual(prior.index);
