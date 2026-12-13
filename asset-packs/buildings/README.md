@@ -67,6 +67,26 @@ interior is generated. This edition fits a single ground floor with two
 opposed partition seats, not apartment shafts, arbitrary room networks or
 dense-page replication. See the [door-to-room tests](../../tests/integration/settlement/native-infill.test.ts).
 
+**Fitted dwelling** in the existing World Composer Tools selector links the
+[one-storey edition](../../apps/client/composition/site/fitted-home.edition.ts)
+with independent Furniture, Indoor Props and Streetscape. Use the existing
+sketch and Director requirements to ask for `built:Housing` with
+`built:use.Habitable`, connect an outdoor role, and add
+`site:servedBy` for furniture or storage. The checked authority lives
+only in this selected tool; neither Standard nor an old save acquires an
+open door.
+
+The [ordinary Player integration](../../tests/integration/player/p20-fitted-home.test.ts)
+authorises one local home, a desk, a travel chest and real outdoor seats
+on the same dry street. Continue gets the same exact recipe and independent
+owners; readback proves both indexed tiers. The near camera capsule travels
+from the seating-side pavement through the native house entrance and two
+fitted openings and then back, without moving or blending any of the
+furnishing owners. A requested closed exterior cannot take the fitted role
+or publish only the outdoor stock. This does not furnish an existing
+native signed apartment block, combine two separately leased pages, or
+grant a wet crossing.
+
 ### Fitted storeys
 
 For an installation that also offers [stacked dwellings](stack-fit-out.ts),

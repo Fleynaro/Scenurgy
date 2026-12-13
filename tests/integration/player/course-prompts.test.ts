@@ -143,6 +143,7 @@ it("keeps playback-only grants and unregistered clones out of the selector and p
     "Dense signed districts",
     "Reviewed regional expansion",
     "Mixed-use signed blocks",
+    "Fitted dwelling",
     "Walkable interiors",
   ]);
   const old = await retainedSites();

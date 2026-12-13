@@ -1,3 +1,4 @@
+import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { publishFlightRegionControl } from "../flight-region-control";
 import type { FlightRegionalAuthor } from "../../composition/site/flight-region-author";
@@ -1383,6 +1384,18 @@ export const registration = {
             "Draw a dry street to the map edge. Give different stock groups the same outside bounds to mix their premises in one block. The plan checks distinct lots and their road frontage.",
           promptHint:
             "Use regional:frontage for independent counts on an existing dry street. Share exactly the same outside volume for mixed uses; do not partly overlap or invent new streets.",
+        },
+      },
+      {
+        label: "Fitted dwelling",
+        catalog: fittedHomeCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(() => siteForLock(fittedHomeCatalog)),
+          requirementsHint:
+            "Choose a one-storey home with a walkable interior, attach independent furniture or storage, and connect its entrance to a dry street.",
+          promptHint:
+            "Use built:Housing with the hard built:use.Habitable requirement and site:floors 1. Request furniture or storage with site:servedBy(home, item) and connect the home's entrance to outdoor stock by a dry route.",
         },
       },
       {
