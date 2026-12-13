@@ -177,13 +177,19 @@ Direct values, including the original `site:finish`, outrank named scopes;
 named scopes outrank regional defaults, which outrank the survey palette.
 Contradictory direct pins are rejected, not resolved by declaration order.
 
-This edition selects a style before invoking native geometry. A pin or a
-uniform eligible centre domain establishes the applicable values. If a role
-could land in differently styled areas for an unresolved axis, narrow its
-region or set the axis explicitly. The current projector returns
-`IncompleteContext` rather than applying a style after the physical check.
-The prepared values are retained for exact cold reconstruction. This is not
-a new persistent regional rules layer for future commands or a replacement for
+Palette 1.0 requires the role's eligible centre domain to agree on its unresolved
+axes. In a mixed domain it reports `IncompleteContext`, rather than restyling a
+verified mesh. With the opt-in palette 1.1 solver, the same authored polygons
+partition a free centre domain into at most sixteen exact tuples per role, in
+one bounded pass before visiting that role's providers. Those variants join the
+ordinary provider search; failure at one position/finish keeps the others open.
+An exact position cannot move; conflicting applicable axes still fail unless
+an authorized more specific axis resolves them. A selected compressed centre
+mask constrains only the object's anchor. Its complete footprint and approach
+still must satisfy their separate requirements, both during planning and on cold
+readback. The shared row, trial and receipt bounds do not change. The prepared
+values are retained for exact cold reconstruction. This is not a persistent
+regional rules layer for future commands or a replacement for
 the [existing signed-frontage palette](../../site/regions/README.md).
 Run [the gateway and geometry tests](../../../../tests/integration/generation/site-scoped-palette.test.ts)
 for native buildings, nested scopes, and deliberately incompatible requests.
@@ -193,6 +199,10 @@ near/far geometry, substrates, paint and both connected physical seams after
 cold recovery. Builders translate the resolved scalars with ordinary local
 functions; the coordinator does not select a style preset. Richness here is a
 finish-quality/expense proxy, not a monetary price, budget or resource ledger.
+The [mixed-position test](../../../../tests/integration/player/p20-position-palette.test.ts)
+retries the same native supplier across two style domains, distinguishing a
+one-cell style stripe from a valid wider physical pad and rejecting a changed
+exact anchor without publishing anything.
 
 Run `npm exec vitest run tests/integration/assets/site-stock-kit.test.ts`. Two instruments satisfy one abstract type, a local period override reverses their order and a small parcel eliminates the preferred supplier. Changing both the request and plan cannot shrink a metric reservation. These are site-level checks, not claims about another pack’s geometry or mobile readiness.
 

@@ -6,6 +6,7 @@ import {
   type Interval,
 } from "@scenurgy/spatial-solver";
 import { requiredAccessTurn } from "./contact";
+import { admitsCentre, centreBounds } from "./centres";
 import { address, directions } from "./lattice";
 import type { Cell, SiteRequest } from "./model";
 import { requiresCover, type Paint } from "./terrain";
@@ -49,12 +50,21 @@ export function stationDomains(
     // A joint is oriented later. Propagate continuous centre coordinates
     // with the full offset in either direction, never a guessed facing.
     const slack = (item.joint?.inset ?? 0) / request.cellSize;
-    const interval = (lo: number, hi: number, half: number, pin?: number): Interval => ({
-      lo: Math.max(lo + half, pin ?? lo) - slack,
-      hi: Math.min(hi - half, pin ?? hi) + slack,
+    const [cx, cz, cu, cv] = item.centreMask
+      ? centreBounds(item.centreMask, request.size)
+      : [x, z, u, v];
+    const interval = (
+      lo: number,
+      hi: number,
+      first: number,
+      last: number,
+      pin?: number,
+    ): Interval => ({
+      lo: Math.max(lo, first, pin ?? lo) - slack,
+      hi: Math.min(hi, last, pin ?? hi) + slack,
     });
-    const col = interval(x, u, hx, item.pin?.[0]),
-      row = interval(z, v, hz, item.pin?.[1]);
+    const col = interval(x + hx, u - hx, cx, cu, item.pin?.[0]),
+      row = interval(z + hz, v - hz, cz, cv, item.pin?.[1]);
     // |dx| + |dz| = max(|dx + dz|, |dx - dz|). Propagating both diagonals
     // detects disjoint diamonds even when X and Z separately overlap. Continuous
     // bounds include inset uncertainty and remain conservative for rotations.
@@ -155,7 +165,7 @@ function canConnect(
     for (let b = z; b <= v; b++)
       for (let a = x; a <= u; a++) {
         const i = b * size + a;
-        if (permitted && !permitted.has(i)) continue;
+        if ((permitted && !permitted.has(i)) || !admitsCentre(item.centreMask, i)) continue;
         if (!needsPorts && turn === undefined) {
           // With only shared obstacles the whole footprint touches its port
           // inside one component. One centre lookup then covers every facing.

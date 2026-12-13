@@ -2,13 +2,14 @@ import { projectZonePaint } from "./zone-paint";
 import { measuredBay } from "../../site/lattice";
 import { projectRegions } from "./regional";
 import { parcelCells, parcelCost } from "../../site/parcel";
+import { admitsCentre, centreMaskWordLimit } from "../../site/centres";
 import type { SiteIdentities } from "./additions";
 import { projectFeatures } from "./features";
 import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type { Catalog, LocalId, Term } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
-import { projectProviderAlternatives } from "@scenurgy/solver";
+import { projectProviderAlternatives, providerAssignmentRowLimit } from "@scenurgy/solver";
 import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
 import { facingTurn, siteFacingOperation, supportsSiteOrientation } from "./orientation";
@@ -28,6 +29,8 @@ import {
   projectSitePalette,
   rolePaletteAxis,
   roleStyle,
+  supportsSpatialPalette,
+  type PaletteBranch,
   type StyleDemand,
 } from "./palette";
 
@@ -39,6 +42,8 @@ export interface Offer extends ProviderAlternative {
   readonly role: LocalId;
   readonly item?: SiteItem;
   readonly cost: number;
+  readonly variant?: string;
+  readonly palette?: PaletteBranch;
 }
 interface Demand extends StyleDemand {
   floors?: number;
@@ -133,6 +138,7 @@ function prepare(
     return value;
   };
   const regionPalette = projectSitePalette(calls, shape, survey, budget);
+  const spatialPalette = supportsSpatialPalette(catalog) ? regionPalette : undefined;
   const {
     consumed,
     features,
@@ -300,14 +306,23 @@ function prepare(
   const ranks = new Map(stock.rows.map((row, index) => [row.form, index]));
   const supportedRoles = new Set(services.flatMap(({ from, to }) => [from, to]));
   let offerGap: "Unsupported" | "IncompleteContext" | undefined;
+  let offerCount = 0;
   const domains = ir.entities.map((e) => {
     ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
     const prior = identities?.fixed.get(e.id);
     const demand = demands.get(e.id);
+    const fallback = prior?.style ?? base.style;
+    const palettes =
+      e === ground
+        ? undefined
+        : spatialPalette?.alternatives(fallback, demand, prior?.at).map((palette) => ({
+            palette,
+            style: roleStyle(fallback, demand, regionPalette, false, palette),
+          }));
     const preferred =
       e === ground
         ? base.style
-        : roleStyle(prior?.style ?? base.style, demand, regionPalette, false);
+        : (palettes?.[0]?.style ?? roleStyle(fallback, demand, regionPalette, false));
     const provider =
         e === ground
           ? (stock.landscape?.provider ?? "site:build.surface")
@@ -382,7 +397,24 @@ function prepare(
     );
     if (projected.kind === "Unresolved") throw new ProjectionFault(projected.reason);
     if (projected.gap === "IncompleteContext" || offerGap === undefined) offerGap = projected.gap;
-    return projected.offers;
+    offerCount += projected.offers.length * (palettes?.length ?? 1);
+    ensure(offerCount <= providerAssignmentRowLimit, "BudgetExceeded");
+    if (!palettes) return projected.offers;
+    return projected.offers.flatMap((row): Offer[] => {
+      if (!row.item) return [row];
+      const recipe = stock.form(row.item.form);
+      ensure(recipe);
+      const rank = ranks.get(recipe.form) ?? 0;
+      return palettes.map(({ palette, style }, index) => {
+        if (budget) ensure(--budget.remaining >= 0, "BudgetExceeded");
+        return {
+          ...row,
+          variant: "palette." + String(index).padStart(2, "0"),
+          palette,
+          cost: parcelCost(recipe, style, rank),
+        };
+      });
+    });
   });
   return {
     kind: "Ready" as const,
@@ -405,6 +437,7 @@ function prepare(
         matched,
       ))
         apply(effect, map, routes);
+      let maskWords = 0;
       const items = rows.flatMap((row) => {
         if (!row.item) return [];
         const d = map.get(row.role);
@@ -413,8 +446,16 @@ function prepare(
           d,
           regionPalette,
           true,
+          row.palette,
         );
-        const item = refine({ ...row.item, style }, d),
+        // A conditional effect can pin or narrow the selected field domain; it
+        // cannot authorize a centre that belonged to a different palette branch.
+        const mask = row.palette?.centres;
+        maskWords += mask?.length ?? 0;
+        ensure(maskWords <= centreMaskWordLimit, "BudgetExceeded");
+        if (d?.pin && mask)
+          ensure(admitsCentre(mask, d.pin[1] * survey.size + d.pin[0]), "RejectedAssignment");
+        const item = refine({ ...row.item, style, ...(mask && { centreMask: mask }) }, d),
           recipe = stock.form(item.form);
         ensure(
           recipe &&

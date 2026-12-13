@@ -14,7 +14,7 @@ import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
 import { karstSitePack } from "./specialists/site/karst";
 import { cleftSitePack, foldedSitePack } from "./specialists/site/descent";
-import { scopedPaletteSitePack } from "./specialists/site/palette";
+import { spatialPaletteSitePack } from "./specialists/site/palette";
 import { siteOrientationPack } from "./specialists/site/orientation";
 
 // These independently versioned additions share a distribution package, not a
@@ -36,6 +36,6 @@ export default [
   karstSitePack,
   foldedSitePack,
   cleftSitePack,
-  scopedPaletteSitePack,
+  spatialPaletteSitePack,
   siteOrientationPack,
 ] as const;

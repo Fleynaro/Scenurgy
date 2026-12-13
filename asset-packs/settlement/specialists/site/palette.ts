@@ -1,4 +1,5 @@
-import type { RequestShape, SymbolDefinition, Term } from "@scenurgy/contracts";
+import type { Catalog, RequestShape, SymbolDefinition, Term } from "@scenurgy/contracts";
+import { addCentre, type CentreMask } from "../../site/centres";
 import type { Cell, SiteStyle } from "../../site/model";
 import { resolveScopedFields, type ScopedField } from "../../site/zone-fields";
 import type { SiteProviderPack } from "./installation";
@@ -47,6 +48,31 @@ export const scopedPaletteSitePack: SiteProviderPack = {
   ),
 };
 
+/** Keep the original edition as an exact reader. The successor changes search,
+ * not the author vocabulary: the same independent scalars can bind positions. */
+export const spatialPaletteSitePack: SiteProviderPack = {
+  ...scopedPaletteSitePack,
+  version: "1.1.0",
+};
+
+/** @param catalog - Exact authenticated linked edition.
+ * @returns Whether it may publish a selected palette/centre branch. */
+export function supportsSpatialPalette(catalog: Catalog): boolean {
+  return (
+    catalog
+      .packPin(spatialPaletteSitePack.namespace)
+      ?.version.startsWith(spatialPaletteSitePack.version + "-") ?? false
+  );
+}
+
+export interface PaletteBranch {
+  /** One field value per axis; +Infinity marks a conflicting station before explicit overrides. */
+  readonly field: SiteStyle;
+  /** Exclusive centre-domain constraint. Never substitutes for the physical polygon. */
+  readonly centres?: CentreMask;
+}
+const branchLimit = 16;
+
 /** @param op - Canonical admitted operation.
  * @returns The independent palette axis, only for direct or inherited role parameters. */
 export const rolePaletteAxis = (op: string) => local.get(op)?.layer;
@@ -60,6 +86,15 @@ export interface StyleDemand {
   pin?: Cell;
   region?: readonly [number, number, number, number];
   allowed?: readonly number[];
+}
+
+/** @param axis - Scalar typed by the catalog. @param d - Hard role constraints.
+ * @returns The most specific admitted explicit override, including zero. */
+function override(axis: PaletteAxis, d?: StyleDemand): number | undefined {
+  const exact = d?.style?.[axis],
+    single = d?.axes?.[axis];
+  ensure(exact === undefined || single === undefined || exact === single, "RejectedAssignment");
+  return exact ?? single ?? d?.inheritedAxes?.[axis];
 }
 
 /** @param axis - Linked role parameter. @param term - Validated scalar wire operand.
@@ -152,10 +187,8 @@ export function projectSitePalette(
     if (raster) raster[z * size + x] = Infinity;
   }
 
-  /** A role with one uniform palette over its admitted centre domain can be
-   * frozen before geometry. A varying colour can be supported later with
-   * position-dependent provider domains; never settle it by re-tinting an
-   * already verified shape because its proportions may depend on the era. */
+  /** Legacy 1.0 requires a uniform field before geometry. Never settle a
+   * mixed field by re-tinting already verified geometry: proportions can change. */
   function inherited(
     axis: PaletteAxis,
     fallback: number,
@@ -195,32 +228,86 @@ export function projectSitePalette(
     }
     return uniform ?? fallback;
   }
-  return { consumed, inherited };
+  /** @param base - Exact role fallback, including a retained finish.
+   * @param d - The admitted absolute role constraints before provider-specific local rules.
+   * @param observed - An existing owner's immutable lattice anchor, if any.
+   * @returns A partition of allowed centres. Scan once per role, never per offer.
+   * Conflicted scalars stay in their own bucket until candidate rules have
+   * supplied any explicit overrides. No role is moved to repair a hard pin. */
+  function alternatives(
+    base: SiteStyle,
+    d?: StyleDemand,
+    observed?: Cell,
+  ): readonly PaletteBranch[] {
+    const period = override("period", d),
+      richness = override("richness", d),
+      hue = override("hue", d);
+    if (period !== undefined && richness !== undefined && hue !== undefined)
+      return [{ field: { period, richness, hue } }];
+    const [x0, z0, x1, z1] = d?.region ?? [0, 0, size - 1, size - 1];
+    const read = (axis: PaletteAxis, index: number, explicit?: number) => {
+      if (explicit !== undefined) return explicit;
+      const value = values.get(axis)?.[index] ?? NaN;
+      return Number.isNaN(value) ? base[axis] : value;
+    };
+    const groups = new Map<string, { field: SiteStyle; centres: number[] }>();
+    const visit = (x: number, z: number) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      const index = z * size + x;
+      debit(channels.length);
+      const p = read("period", index, period),
+        r = read("richness", index, richness),
+        h = read("hue", index, hue);
+      const key = [p, r, h].join("/");
+      let group = groups.get(key);
+      if (!group) {
+        ensure(groups.size < branchLimit, "BudgetExceeded");
+        group = { field: { period: p, richness: r, hue: h }, centres: [] };
+        groups.set(key, group);
+      }
+      addCentre(group.centres, index);
+    };
+    const fixed = d?.pin ?? observed;
+    if (fixed) {
+      const idx = fixed[1] * size + fixed[0];
+      if (!d?.allowed || d.allowed.includes(idx)) visit(...fixed);
+    } else if (d?.allowed) {
+      // Survey region samples are already sorted and unique; intersections keep that order.
+      for (const i of d.allowed) visit(i % size, Math.floor(i / size));
+    } else {
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) visit(x, z);
+    }
+    ensure(groups.size, "RejectedAssignment");
+    // A uniform footprint domain already says which centres are admissible. The
+    // optional mask is needed only when choosing one of several field buckets.
+    return [...groups.values()].map(({ field, centres }) => ({
+      field,
+      ...(groups.size > 1 && { centres }),
+    }));
+  }
+  return { consumed, inherited, alternatives };
 }
 
 /** @param base - Effective survey or retained style. @param d - Optional role values and exact area.
  * @param regions - Projected palette field in the same coordinate frame.
  * @param strict - Resolve all axes before geometry. Initial ranking may estimate a mixed domain.
+ * @param branch - A prepartitioned scalar field at every supported candidate centre.
  * @returns The immutable three ordinary controls used by installed providers. */
 export function roleStyle(
   base: SiteStyle,
   d: StyleDemand | undefined,
   regions: ReturnType<typeof projectSitePalette>,
   strict: boolean,
+  branch?: PaletteBranch,
 ): SiteStyle {
-  if (!regions && !d?.axes && !d?.inheritedAxes) return d?.style ?? base;
+  if (!regions && !branch && !d?.axes && !d?.inheritedAxes) return d?.style ?? base;
   const pick = (axis: PaletteAxis) => {
-    const exact = d?.style?.[axis],
-      single = d?.axes?.[axis];
-    ensure(exact === undefined || single === undefined || exact === single, "RejectedAssignment");
-    const explicit = exact ?? single ?? d?.inheritedAxes?.[axis];
+    const explicit = override(axis, d);
     if (explicit !== undefined) return explicit;
-    const inherited = regions?.inherited(axis, base[axis], d) ?? base[axis];
-    if (typeof inherited === "number") return inherited;
+    const inherited = branch?.field[axis] ?? regions?.inherited(axis, base[axis], d) ?? base[axis];
+    if (typeof inherited === "number" && Number.isFinite(inherited)) return inherited;
     if (strict)
-      throw new ProjectionFault(
-        inherited === "Conflict" ? "RejectedAssignment" : "IncompleteContext",
-      );
+      throw new ProjectionFault(inherited === "Mixed" ? "IncompleteContext" : "RejectedAssignment");
     return base[axis];
   };
   return { period: pick("period"), richness: pick("richness"), hue: pick("hue") };

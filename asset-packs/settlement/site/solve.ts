@@ -19,6 +19,7 @@ import {
 import { prepareFeatures } from "./features";
 import { centreRoundoff, requiredAccessTurn, siteCentre, sitePlacement } from "./contact";
 import { stockSpill } from "./footprint";
+import { admitsCentre } from "./centres";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
 import { stationDomains } from "./domains";
@@ -207,7 +208,14 @@ function assign(
       hx = ((turn % 2 ? item.depth : item.width) - 1) / 2,
       hz = ((turn % 2 ? item.width : item.depth) - 1) / 2,
       [x0, z0, x1, z1] = item.region ?? [0, 0, size - 1, size - 1];
-    if (x - hx < x0 || z - hz < z0 || x + hx > x1 || z + hz > z1) return;
+    if (
+      x - hx < x0 ||
+      z - hz < z0 ||
+      x + hx > x1 ||
+      z + hz > z1 ||
+      !admitsCentre(item.centreMask, z * size + x)
+    )
+      return;
     const [dx, dz] = directions[turn];
     // A contact consumes the next cell on the inward side, leaving the
     // outward approach free. Filter against a fixed peer before descending.
@@ -396,6 +404,7 @@ function assign(
         const at: Cell = [x, z],
           idx = z * size + x;
         if (
+          !admitsCentre(item.centreMask, idx) ||
           (allowed.has(item.id) && !allowed.get(item.id)?.has(idx)) ||
           !looksClear(idx) ||
           occupied[idx] ||
@@ -574,6 +583,7 @@ function assign(
             x > right ||
             z < back ||
             z > front ||
+            !admitsCentre(next.centreMask, x + size * z) ||
             (next.allowedCells && !allowed.get(next.id)?.has(x + size * z))
           )
             continue;

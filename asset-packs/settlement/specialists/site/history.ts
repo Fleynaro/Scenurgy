@@ -2,6 +2,7 @@ import { checkDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import { checkSiteSource, needsSiteSource, type TypedSiteSource } from "./typed-source";
 import { siteFacingOperation, supportsSiteOrientation } from "./orientation";
+import { supportsSpatialPalette } from "./palette";
 import { matchesParcel } from "../../site/parcel";
 import {
   canonicalHash,
@@ -653,6 +654,11 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     if (!supportsSiteOrientation(metadata)) throw Error("Unavailable orientation authority");
     metadata.resolve(siteFacingOperation, "operation", siteContext, "/site/facing");
   }
+  if (
+    data.request.items.some((p) => p.centreMask !== undefined) &&
+    !supportsSpatialPalette(metadata)
+  )
+    throw Error("Unavailable spatial palette authority");
   const reaches = new Set(data.request.crossings?.map((c) => c.id));
   if (reaches.size) {
     if (!kit.reaches) throw Error("Unavailable deck authority");

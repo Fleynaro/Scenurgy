@@ -1,6 +1,7 @@
 export {
   discoverProviderAlternatives,
   projectProviderAlternatives,
+  providerAssignmentRowLimit,
   openProviderAssignments,
   searchProviderAlternatives,
   strongerTrialFailure,

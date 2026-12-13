@@ -296,3 +296,24 @@ it("rejects duplicated output keys even when a cheaper competitor sorts between 
     ),
   ).rejects.toThrow("Ambiguous");
 });
+
+it("shares one provider identity across distinct projected domains but still refuses an exact duplicate", async () => {
+  const role = offer("plot", "stock"),
+    narrow = { ...role, variant: "centre.a" },
+    broad = { ...role, variant: "centre.b" },
+    visited: string[] = [];
+  const found = await searchProviderAlternatives([[broad, narrow]], 2, signal, ([row]) => {
+    if (!row) throw Error("Missing projected offer");
+    visited.push(row.variant);
+    return Promise.resolve(
+      row.variant === broad.variant ? { kind: "Witness", value: row.provider } : rejected,
+    );
+  });
+  expect(found).toEqual({ kind: "Witness", value: role.provider });
+  expect(visited).toEqual([narrow.variant, broad.variant]);
+  await expect(
+    searchProviderAlternatives([[narrow, { ...narrow }]], 2, signal, () =>
+      Promise.resolve(rejected),
+    ),
+  ).rejects.toThrow(/Ambiguous provider alternative/u);
+});

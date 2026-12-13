@@ -121,12 +121,24 @@ export async function siteGeneration(
         options.recordConstraints && {
           constraintWrites: [{ owner: owner(ids.site.ground), type: siteObligations }],
         }),
-      assetBindings: fresh.map((o) => ({
-        owner: ids?.bindings[o.role] ?? owner(o.role),
-        frame: siteFrame,
-        provider: o.provider,
-        packageDigest: o.packageDigest,
-      })),
+      // A supply offer may own several disjoint placement/parameter branches.
+      // Their grants are identical; bind that asset operation once, not once per variant.
+      assetBindings: [
+        ...new Map(
+          fresh.map((o) => {
+            const id = ids?.bindings[o.role] ?? owner(o.role);
+            return [
+              id + "/" + o.provider,
+              {
+                owner: id,
+                frame: siteFrame,
+                provider: o.provider,
+                packageDigest: o.packageDigest,
+              },
+            ];
+          }),
+        ).values(),
+      ],
     };
   };
   const inspections = new WeakMap<object, number>();

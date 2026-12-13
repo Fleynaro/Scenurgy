@@ -142,6 +142,8 @@ interface RoleOffer {
   readonly role: string;
   readonly provider: string;
   readonly type: string;
+  /** Independent parameter/spatial projection of the same supply offer. Never part of its authorization. */
+  readonly variant?: string;
 }
 
 /** @param a - First canonical key. @param b - Second key. @returns Locale-independent order. */
@@ -175,6 +177,9 @@ export interface ProviderAssignments<Row> {
   next(): readonly Row[] | undefined;
 }
 
+/** Shared row cap including different placements of the same offer. */
+export const providerAssignmentRowLimit = 4096;
+
 /** @param domains - One bounded offer domain per independently bound role.
  * @param traversal - Spread rotates earlier roles before a wide suffix is exhausted.
  * @returns A resumable canonical assignment stream, or a structural domain refusal. */
@@ -184,7 +189,10 @@ export function openProviderAssignments<Row extends RoleOffer>(
 ):
   | { readonly kind: "Ready"; readonly value: ProviderAssignments<Row> }
   | Extract<ProviderTrial<never>, { kind: "Unresolved" }> {
-  if (domains.length > 128 || domains.reduce((n, rows) => n + rows.length, 0) > 4096)
+  if (
+    domains.length > 128 ||
+    domains.reduce((n, rows) => n + rows.length, 0) > providerAssignmentRowLimit
+  )
     return { kind: "Unresolved", reason: "BudgetExceeded" };
   if (domains.some((rows) => rows.length === 0))
     return { kind: "Unresolved", reason: "Unsupported" };
@@ -195,14 +203,21 @@ export function openProviderAssignments<Row extends RoleOffer>(
       if (!first || seen.has(first.role)) throw new RangeError("Ambiguous provider role");
       seen.add(first.role);
       const values = [...rows].sort(
-        (a, b) => compare(a.provider, b.provider) || compare(a.type, b.type),
+        (a, b) =>
+          compare(a.provider, b.provider) ||
+          compare(a.type, b.type) ||
+          compare(a.variant ?? "", b.variant ?? ""),
       );
       for (const [index, row] of values.entries()) {
         const previous = values[index - 1];
         if (
           (row.cost !== undefined && !Number.isFinite(row.cost)) ||
           row.role !== first.role ||
-          (row.provider === previous?.provider && row.type === previous.type)
+          (row.variant !== undefined &&
+            (typeof row.variant !== "string" || !row.variant || row.variant.length > 128)) ||
+          (row.provider === previous?.provider &&
+            row.type === previous.type &&
+            row.variant === previous.variant)
         )
           throw new RangeError("Ambiguous provider alternative");
       }

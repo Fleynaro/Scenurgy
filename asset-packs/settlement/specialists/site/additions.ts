@@ -14,6 +14,7 @@ import type {
   SiteStockRegistry,
 } from "@scenurgy/settlement-pack";
 import { stockSpill } from "../../site/footprint";
+import { admitsCentre, centreMaskWordLimit } from "../../site/centres";
 import { siteCentre, siteFrontTurn } from "../../site/contact";
 import { siteHistory, siteHistoryPageSize, type SiteRecord } from "./history";
 import type { SiteInstallation } from "./installation";
@@ -264,6 +265,7 @@ function covers(p: SitePlacement, wanted: SiteItem, request: SiteRequest, kit: S
     return false;
   const centre = siteCentre(p, request.cellSize);
   if (wanted.pin && (centre[0] !== wanted.pin[0] || centre[1] !== wanted.pin[1])) return false;
+  if (!admitsCentre(wanted.centreMask, p.at[1] * request.size + p.at[0])) return false;
   if (!wanted.region && !wanted.allowedCells) return true;
   const mask = wanted.allowedCells && new Set(wanted.allowedCells);
   const [x, z] = p.at,
@@ -367,6 +369,11 @@ export function joinSite(
     links,
   );
   if (typeof fitted === "string") throw new ProjectionFault(fitted);
+  ensure(
+    fitted.reduce((words, item) => words + (item.centreMask?.length ?? 0), 0) <=
+      centreMaskWordLimit,
+    "BudgetExceeded",
+  );
   const oldItems = new Map(base.items.map((p) => [p.id, p]));
   ensure(
     fitted.every(

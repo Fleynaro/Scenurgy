@@ -6,6 +6,7 @@ import type {
   SignedAvenue,
 } from "./regions/contracts";
 import type { TributaryRun } from "./regions/tributary-grant";
+import type { CentreMask } from "./centres";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
@@ -70,6 +71,8 @@ export interface SiteItem {
   readonly region?: readonly [number, number, number, number];
   /** Optional surveyed footprint mask, row-major indices. Every occupied cell must belong. */
   readonly allowedCells?: readonly number[];
+  /** Readback of one admitted style/centre branch, separate from the footprint mask. */
+  readonly centreMask?: CentreMask;
   readonly support: "land" | "water";
   readonly entrance: boolean;
   /** A routed, interior-serving shell in an edition supporting joined sills.

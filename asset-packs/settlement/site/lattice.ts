@@ -1,5 +1,6 @@
 import type { SiteStockRegistry } from "../builders/site/stock";
 import { validMask, validReaches } from "./reaches";
+import { centreMaskWordLimit, validCentreMask } from "./centres";
 import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
 import type { Cell, SiteItem, SiteRequest, SiteStyle } from "./model";
@@ -85,6 +86,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
   )
     return "Survey bounds or work domain exceeded";
   const ids = new Set<string>();
+  let maskWords = 0;
   for (const item of r.items) {
     // Only an independently registered metric reservation may exceed nine cells.
     // Reject compromised dimensions before allocating or iterating a projected area.
@@ -111,6 +113,11 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     )
       return "Invalid or duplicate stock role";
     if (item.pin && !point(item.pin)) return "Anchor outside the survey";
+    if (item.centreMask !== undefined) {
+      if (!validCentreMask(item.centreMask, r.size * r.size)) return "Invalid centre mask";
+      maskWords += item.centreMask.length;
+      if (maskWords > centreMaskWordLimit) return "Centre mask work domain exceeded";
+    }
     if (item.facing !== undefined && !int(item.facing, 0, 3)) return "Invalid authored facing";
     if (item.region) {
       const [x, z, xx, zz] = item.region;

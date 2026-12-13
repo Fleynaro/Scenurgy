@@ -7,6 +7,7 @@ import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
 import { needsLanding } from "./relief";
 import { stockSpill } from "./footprint";
+import { admitsCentre } from "./centres";
 import {
   stockExtents,
   defaultSiteStock,
@@ -43,7 +44,8 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
     sameStyle(a.style, b.style) &&
     vector(a.pin, b.pin) &&
     vector(a.region, b.region) &&
-    vector(a.allowedCells, b.allowedCells)
+    vector(a.allowedCells, b.allowedCells) &&
+    vector(a.centreMask, b.centreMask)
   );
 }
 /** @param a - Admitted finish. @param b - Proposed finish. @returns Exact normalized values. */
@@ -420,6 +422,7 @@ function measure(
     const [x, z] = p.at;
     if (item.pin && (item.pin[0] !== x || item.pin[1] !== z)) return false;
     if (item.facing !== undefined && siteFrontTurn(p) !== item.facing) return false;
+    if (!admitsCentre(item.centreMask, z * n + x)) return false;
     seen.set(p.id, siteCentre(p, r.cellSize));
     // Intersect a rotated local rectangle against the mask using transformed local *cells*.
     // This deliberately uses a different construction to the solver's axis-aligned ranges.

@@ -78,6 +78,7 @@ const firstOutdoorStock = [
 ] as const;
 const firstOutdoorVersions = {
   habitat: "1.4.0",
+  palette: "1.0.0",
   fold: "1.0.0-4500.205.either",
   "street-fixtures": "1.0.0",
 };
@@ -288,6 +289,31 @@ const historical: readonly {
       "rift",
       "orientation",
       "streetsections",
+    ],
+  },
+  {
+    // Exact diagonal ribbons before alternatives for scoped spatial palettes.
+    lock: "fd45ef759c64e28c6a200e19e94b32ec8d607a639ad73176332517329f4e135f",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
     ],
   },
 ];

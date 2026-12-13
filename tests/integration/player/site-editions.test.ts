@@ -110,6 +110,16 @@ it("keeps corner ribbons out of previously authored pedestrian streets", async (
   );
 }, 20000);
 
+it("keeps the original palette reader for pre-alternative worlds", async () => {
+  const priorLock = "fd45ef759c64e28c6a200e19e94b32ec8d607a639ad73176332517329f4e135f";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("palette")?.version).toMatch(/^1\.1\.0-/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("palette")?.version).toMatch(/^1\.0\.0-/u);
+  expect(prior.metadata.packPin("streetribbons")).toEqual(active.metadata.packPin("streetribbons"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {
