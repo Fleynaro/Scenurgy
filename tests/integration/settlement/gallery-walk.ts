@@ -19,11 +19,11 @@ import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-
 /** @param plan - Restored foreground survey. @param mesh - The exact worker packet.
  * @param exercise - Compare actual support, chamber occlusion and controller motion
  * under a single native stamp sequence. @returns Its path-length observations. */
-export async function withGalleryGround(
+export async function withGalleryGround<T>(
   plan: SitePlan,
   mesh: SiteGeometry,
-  exercise: (ground: SiteGround, surfaces: SiteSurfaces, scene: Scene) => number,
-): Promise<number> {
+  exercise: (ground: SiteGround, surfaces: SiteSurfaces, scene: Scene) => T,
+): Promise<T> {
   const stop = new AbortController().signal;
   const surfaces = await readSiteSurfaces(mesh, plan, stop);
   if (!surfaces) throw Error("Missing survey surface readback");

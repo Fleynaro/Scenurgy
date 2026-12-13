@@ -7,7 +7,10 @@ import {
   type SiteGeometry,
   type SiteBatch,
 } from "@scenurgy/settlement-pack";
-import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import {
+  stepBodies,
+  type SiteSurfaces,
+} from "../../../apps/client/rendering/site/physical-surfaces";
 import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
 
@@ -21,11 +24,17 @@ function middle(a: Vec3, b: Vec3): Vec3 {
 
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
  * packet. @param host - Signed room graph and measured exterior pose.
+ * @param allEnds - Also probe each simple terminal for a sealed far wall.
  * @returns The departure and a reusable excursion from a live foot pose.
  * Read targets from delivered fans and ring chords, then submit ordinary
  * finite movement commands to the near controller only.
  * A closed end is exercised from inside, with no reset before retreat. */
-export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
+export function roomCircuit(
+  plan: SitePlan,
+  mesh: SiteGeometry,
+  host: SitePlacement,
+  allEnds = false,
+) {
   const topology = host.topology;
   if (!topology) throw Error("Missing graph");
   const { nodes, edges } = topology.graph;
@@ -70,6 +79,16 @@ export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacem
   expect(plan.tiles[street]?.road).toBe(true);
   const run = (ground: SiteGround, surfaces: SiteSurfaces) => {
     const c = ground.controller;
+    // Havok partitions measured upper landings and the actual risers
+    // into lease-local flight IDs. Only include the groups whose receipt
+    // belongs to this host, not every stair elsewhere in the same packet.
+    const supports = new Set(["site:" + host.id]);
+    if (allEnds)
+      (stepBodies(surfaces, plan) ?? [])
+        .filter((row) => !row.lower)
+        .forEach(({ proof }, i) => {
+          if (proof.owner === host.id) supports.add("flight:f" + String(i));
+        });
     const live = c.snapshot();
     if (
       !live ||
@@ -122,6 +141,11 @@ export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacem
         }
         const s = hit(m.pose.centre);
         if (!s) throw Error("No physical support");
+        if (allEnds && slot !== "street" && (s.owner !== host.id || !supports.has(m.pose.support)))
+          throw Error(
+            "Interior borrowed another owner's support " +
+              JSON.stringify({ s, pose: m.pose, slot, ticks }),
+          );
         if (s.owner === host.id) {
           group.add(s.part);
         }
@@ -154,7 +178,11 @@ export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacem
         const end = floor(edge.to);
         path.push(end);
         for (const target of path.slice(1)) move(target, edge.id, onward);
-        if (topology?.selection?.edges.includes(edge.id)) {
+        const bent = topology?.selection?.edges.includes(edge.id);
+        if (
+          bent ||
+          (allEnds && !edges.some((e) => e !== edge && (e.from === edge.to || e.to === edge.to)))
+        ) {
           const prior = path.at(-2);
           if (!prior) throw Error("No approach");
           const beyond: Vec3 = [
@@ -164,7 +192,7 @@ export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacem
           ];
           move(beyond, edge.id, onward, true);
           move(end, edge.id, onward);
-          checked.add(edge.id);
+          if (bent) checked.add(edge.id);
         }
         visit(edge.to);
         for (const target of path.slice(0, -1).reverse()) move(target, edge.id, retreat);
@@ -189,7 +217,7 @@ export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacem
     expect(hit(last.centre)).toMatchObject({ owner: null, part: "path" });
     expect(visited.size).toBe(edges.length);
     expect(c.snapshot()?.support).toBe("survey:land");
-    expect([...checked].sort()).toEqual(topology.selection?.edges);
+    expect([...checked].sort()).toEqual(topology.selection?.edges ?? []);
     return { moves, idle, blocked };
   };
   return { run, start, floor };

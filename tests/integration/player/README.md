@@ -20,6 +20,23 @@ two hard street stations under that same tool. The optional three-storey
 provider is installed separately for the second walk, not added to the menu.
 Both walks start after checkpoint recovery and use the real stationary furniture.
 
+[Neighbouring venues](neighbouring-rooms.test.ts) joins a cyclic hub to a
+branching annex. They reuse local node and edge names; their entrances,
+desk-and-chair pair and hamper remain owner-scoped. One cold actor walks
+every edge both ways, checks the sealed ends, crosses the 16 generated
+road stations and returns without a second spawn. Near and far receipts
+are checked separately. An attempted exchange of identically named
+floor parts between the two owners fails readback.
+
+The ordinary Standard case uses two single-floor graphs (six sealed
+ends). Walkable interiors 1.9 adds a second storey, two explicit terminal
+bends and one measured 31-riser flight (five sealed ends). **The older
+Standard 1.6 stock does not issue stair contact groups.** It can emit
+a stepped two-floor mesh but its first riser may block the resident;
+successful geometric admission does not imply climbability. A separate
+test asks for a rise where the compulsory entrance would leave no valid
+place for the loop's shared neighbour. That request publishes nothing.
+
 [Imported rooms](sampled-rooms.test.ts) covers the independent 1.11
 reader with two portable documents. A full sketch is recovered directly;
 a three-floor graph keeps additional rows linked across a typed edit.
