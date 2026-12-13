@@ -136,16 +136,48 @@ does not establish that all retained river profiles propagate correctly.
 The [read-only application recipient](../../../../apps/client/composition/site-discovery.ts)
 reopens the exact original carrier and independently rechecks the proposal.
 It does not install a Worker operation, add a menu, or enable autonomous
-publication via flight. Existing frontage verification rejects these plots
-even if supplied a finite zone: the prospective road does not supply an
-authenticated signed outlet. A future typed admission must reserve the
-canonical new road edge, its access and the lots together against exact
-live occupancy and the admitted regional policy; sampling dry land does
-not confer that authority. No earlier revisions or World events change.
+publication via flight. Existing frontage construction still rejects
+these plots even if supplied a finite zone: the prospective road does not
+supply an authenticated signed outlet.
 
-The following **proposed** admission and publication contract is still needed
-for an installed feature. The detached trial does not expand signed read
-authority or add a wire format.
+### Explicit edge and footprint hold (opt-in, not built)
+
+An embedding host can opt into the [reviewed hold](../../../../apps/client/composition/settlement-hold.ts)
+on an exact, matching installation. The policy and previously checked
+alternative are reverified against the unchanged retained carrier, and
+the explicit host review hash fences the ordinary `World.Generate` CAS. The new
+logical edge ID is independent of incoming direction, attempts and
+work budgets. World, seed, frame and partition identify the logical edge;
+catalog, reviewed bounds, caps, native stock and source are pinned in its
+immutable witness. Policy, preview or camera motion alone cannot write.
+
+The [shared receiver](../../../../apps/client/composition/regional-reservations.ts)
+reserves the actual measured union of road shoulders and entire lot/apron
+cells with one all-or-nothing event batch. It coalesces adjacent
+millimetre-aligned cells without claiming intervening gaps. The World
+must expose one verified terrain carrier and its complete frame-wide
+inventory under the existing 100-entry read cap. A missing history or
+over-cap inventory is `IncompleteContext`, never evidence of vacancy.
+Independent overlapping exact rectangles refuse the entire assignment;
+a refused one-shot review terminates with a command receipt and no World
+delta, leaving checkpoints available.
+
+The [cold regression](../../../../tests/integration/settlement/site-regional-hold.test.ts)
+holds the two checked lots and their 72-station road/lot footprint in
+either neighbour order. Both orders finalize the same batch once and
+reopen exactly the same hold from the actual World log. An independently
+held 0.125 × 0.125 m dry rectangle blocks the whole claim; 100 unrelated
+live holds plus the terrain carrier exceed the current frame inventory
+and leave the proposed edge unclaimed. The existing carrier and signed
+terrain stay unchanged. No road or building entity, mesh, physical port,
+route or chunk is published; the resulting status is `ReservedNotBuilt`.
+There is no public hold release or conversion to physical infrastructure
+yet. Standard generation and player exploration do not activate this
+vocabulary or give the camera any writer rights.
+
+The following **proposed** admission and physical publication contract
+is still needed for an installed feature. The trial and optional hold
+do not expand signed read authority.
 
 - Normalize director intent through the existing typed constraint admission.
   Select a capability and an explicit framed scope, not a road mode or concrete

@@ -392,21 +392,16 @@ function measureAlternative(
   signal: AbortSignal,
 ): SettlementAlternative | undefined {
   const { zone, context } = setup;
-  const touched = new Set<string>(),
-    pages = new Map<string, Cell>();
-  const add = (p: Cell) => {
-    touched.add(key(p));
-    const owner = page(p);
-    pages.set(key(owner), owner);
-    return pages.size <= scope.maxPages;
-  };
-  for (const [x, z] of spine.stations)
-    for (let lateral = -footShoulder; lateral <= footShoulder; lateral++)
-      if (!add(scope.edge.axis === 0 ? [x, z + lateral] : [x + lateral, z])) return;
-  for (const { item } of plots) {
-    signal.throwIfAborted();
-    if (!visitPad(item, (x, z) => add([x, z]))) return;
-  }
+  signal.throwIfAborted();
+  const touched = regionalSettlementFootprint(scope.edge.axis, { spine: spine.stations, plots });
+  if (!touched) return;
+  const pages = new Map(
+    touched.map((p) => {
+      const owner = page(p);
+      return [key(owner), owner] as const;
+    }),
+  );
+  if (pages.size > scope.maxPages) return;
   let measuredStockBytes = 0;
   if (
     !verifyDistricts(context, [zone], plots, (bytes) => {
@@ -423,10 +418,46 @@ function measureAlternative(
     bearingM: spine.bearingM,
     earthworkM: spine.earthworkM,
     plots,
-    footprintStations: touched.size,
+    footprintStations: touched.length,
     pages: [...pages.values()].sort(compare),
     measuredStockBytes,
   };
+}
+
+/** Return the same bounded occupancy union used by candidate measurement:
+ * road/shoulder cells and complete prospective foundation aprons. This is
+ * an exact readback shape, not ownership or native world geometry. */
+export function regionalSettlementFootprint(
+  axis: 0 | 1,
+  alternative: Pick<SettlementAlternative, "spine" | "plots">,
+): readonly Cell[] | undefined {
+  if (
+    alternative.spine.length < minBearing * 2 ||
+    alternative.spine.length > maxBearing * 2 ||
+    !alternative.plots.length ||
+    alternative.plots.length > maxPremises
+  )
+    return;
+  const touched = new Map<string, Cell>();
+  const add = (p: Cell) => {
+    if (!p.every(Number.isSafeInteger)) return false;
+    touched.set(key(p), p);
+    return touched.size <= exactTileLimit;
+  };
+  for (const [x, z] of alternative.spine)
+    for (let lateral = -footShoulder; lateral <= footShoulder; lateral++)
+      if (!add(axis === 0 ? [x, z + lateral] : [x + lateral, z])) return;
+  for (const { item } of alternative.plots) {
+    if (
+      ![item.depth, item.width].every(
+        (n) => Number.isSafeInteger(n) && n > 0 && n <= frontierSide - 2 && n % 2 === 1,
+      ) ||
+      ![0, 1, 2, 3].includes(item.turn) ||
+      !visitPad(item, (x, z) => add([x, z]))
+    )
+      return;
+  }
+  return [...touched.values()].sort(compare);
 }
 
 /** @param scope - Canonical policy and adjacent regions, not a view window.

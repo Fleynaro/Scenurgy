@@ -74,6 +74,7 @@ export type {
 } from "./spatial/surface-demand";
 export { prepareSurfaceFace, tileFaceSamples } from "./spatial/surface-boundary";
 export type { FaceSample, SurfaceCrossing, SurfaceFaceSnapshot } from "./spatial/surface-boundary";
+export { latticeBounds, latticeFootprint } from "./spatial/lattice-footprint";
 export { InstalledLayoutRegistry } from "./execution/installed-layouts";
 export type {
   InstalledLayoutCapability,
