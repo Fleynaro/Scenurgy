@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkedGalleryValues } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import cards from "@scenurgy/star-wars-pack/gallery";
 import { discover, measure } from "../../../apps/client/gallery/catalog";
 import { stageFor } from "../../../apps/client/gallery/rendering/quality";
@@ -37,7 +37,7 @@ describe("All Star Wars interiors through one Models catalog", () => {
   );
 
   it("keeps the previous Venator settings migratable without enabling interiors by default", async () => {
-    const row = cards.find((card) => card.id === "venator");
+    const row: GalleryBuilder | undefined = cards.find((card) => card.id === "venator");
     const preset = row?.presets[0];
     const previous = row?.previousSettings?.[0];
     if (!row || !preset || !previous) throw Error("Missing Venator settings migration");
