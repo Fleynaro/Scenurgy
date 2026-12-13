@@ -8,11 +8,71 @@ import {
 } from "@scenurgy/settlement-pack/regional-discovery";
 import type { CapturedRegionalWindows } from "./regional-window-plan";
 import { record } from "./wire";
+import {
+  connectRegionalTerrain,
+  regionalConnectionLimits,
+  sampledPermille,
+} from "./regional-reconnaissance-graph";
 
 export const regionalReconnaissanceEdition = "site:terrain-reconnaissance/v1";
 const centres = discoverySide - 2;
 const steps = [1, 3, 5, 9, 11, 13] as const;
 const offsets = [-2, -1, 0, 1] as const;
+
+export interface RegionalConnectionDemand {
+  readonly ends: readonly [Cell, Cell];
+  readonly alternatives: 1 | 2;
+  readonly maxVisits: number;
+}
+
+export interface TerrainReconSample {
+  readonly at: Cell;
+  readonly yMm: number | null;
+  readonly wet: boolean;
+  readonly retained: boolean;
+}
+export interface TerrainScoutEdge {
+  readonly edge: CapturedRegionalWindows["incident"]["edges"][number];
+  readonly runs: readonly {
+    readonly profile: readonly TerrainReconSample[];
+    readonly gradePermille: number | null;
+    readonly status: string;
+  }[];
+}
+
+function readConnection(raw: unknown): RegionalConnectionDemand | undefined {
+  if (
+    !record(raw) ||
+    Object.keys(raw).length !== 3 ||
+    !Array.isArray(raw.ends) ||
+    raw.ends.length !== 2
+  )
+    return;
+  const cell = (point: unknown): point is Cell =>
+    Array.isArray(point) &&
+    point.length === 2 &&
+    point.every((x) => typeof x === "number" && Number.isSafeInteger(x) && Math.abs(x) < 2 ** 27);
+  const [a, b] = raw.ends as readonly unknown[];
+  const { alternatives, maxVisits } = raw;
+  if (
+    !cell(a) ||
+    !cell(b) ||
+    (a[0] === b[0] && a[1] === b[1]) ||
+    (alternatives !== 1 && alternatives !== 2) ||
+    typeof maxVisits !== "number" ||
+    !Number.isSafeInteger(maxVisits) ||
+    maxVisits < 1 ||
+    maxVisits > regionalConnectionLimits.visits
+  )
+    return;
+  // These sample constraints are symmetric. Canonical endpoint direction
+  // keeps the same station path when the caller asks from the other end.
+  return {
+    ends: a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? [[...a], [...b]] : [[...b], [...a]],
+    alternatives,
+    maxVisits,
+  };
+}
 
 /** Explicit finite terrain screening only. This is not a continuation
  * clause, settlement demand, availability proof or publication policy. */
@@ -20,12 +80,18 @@ export interface RegionalReconnaissance {
   readonly kind: typeof regionalReconnaissanceEdition;
   readonly transverseProbes: number;
   readonly gradePermille: number;
+  readonly connection?: RegionalConnectionDemand;
 }
 
 /** @param raw - Data before async work or allocation. @returns A bounded,
  * explicit observation mode, not a fallback when authored policy is missing. */
 export function readRegionalReconnaissance(raw: unknown): RegionalReconnaissance | undefined {
-  if (!record(raw) || Object.keys(raw).length !== 3 || raw.kind !== regionalReconnaissanceEdition)
+  if (!record(raw) || raw.kind !== regionalReconnaissanceEdition) return;
+  const connection = raw.connection === undefined ? undefined : readConnection(raw.connection);
+  if (
+    Object.keys(raw).length !== (connection ? 4 : 3) ||
+    (raw.connection !== undefined && !connection)
+  )
     return;
   const { transverseProbes, gradePermille } = raw;
   if (
@@ -39,7 +105,12 @@ export function readRegionalReconnaissance(raw: unknown): RegionalReconnaissance
     gradePermille > 1000
   )
     return;
-  return freezeData({ kind: regionalReconnaissanceEdition, transverseProbes, gradePermille });
+  return freezeData({
+    kind: regionalReconnaissanceEdition,
+    transverseProbes,
+    gradePermille,
+    ...(connection && { connection }),
+  });
 }
 
 export const reconnaissanceEdgeCharge = (policy: RegionalReconnaissance) => ({
@@ -76,7 +147,7 @@ export async function examineRegionalTerrain(
   };
   const source = { ...basis, recipe };
   let n = 0;
-  const sample = (at: Cell) => {
+  const sample = (at: Cell): TerrainReconSample => {
     n++;
     const s = field.sample(...at);
     const y = Math.round(s.y * 1000);
@@ -119,7 +190,7 @@ export async function examineRegionalTerrain(
       }
       // Two height roundings together can hide up to 1 mm of rising ground.
       // This is a conservative sampled station difference, not mesh grade.
-      const grade = complete ? Math.ceil((1000 * (rise + 1)) / chart.pitchMm) : null;
+      const grade = complete ? sampledPermille(rise, chart.pitchMm) : null;
       const status = profile.some(({ retained }) => retained)
         ? "Preserve"
         : grade === null
@@ -156,7 +227,19 @@ export async function examineRegionalTerrain(
     edges.push(await screen(edge));
     signal.throwIfAborted();
   }
-  const body = { source, policy, edges };
+  const connection =
+    policy.connection &&
+    (await connectRegionalTerrain(
+      wanted.incident.addresses,
+      edges,
+      policy.connection,
+      policy.gradePermille,
+      chart.pitchMm,
+      sample,
+      signal,
+    ));
+  if (connection?.kind === "Refused") return connection;
+  const body = { source, policy, edges, ...(connection && { connection }) };
   const bytes = new TextEncoder().encode(canonicalJson(body)).byteLength;
   if (n > reservedSamples || bytes > reservedBytes) return refused("BudgetExceeded");
   const digest = await canonicalHash(body);

@@ -357,3 +357,43 @@ Mismatched transport mode, altered source/reply, cancellation or superseding
 the read clock produce no authority. The admitted typed source cannot be
 stripped and rehashed to fit the bare survey contract. No UI, default mode,
 signed bank rule or saved World is changed.
+
+### Connected sampled alternatives
+
+Add an explicit `connection` with two different coarse `ends`, one or two
+`alternatives`, and `maxVisits` (at most 16,384), and use
+`regionalConnectedWindowLimits`. Both ends must be inside the requested
+union of at most eight coarse cells. The scout does not fill gaps between
+windows. Each logical endpoint is represented by the dry station nearest
+its coarse centre, with deterministic tie-breaking. Within a captured cell,
+adjacent stations must be dry, unprotected, known and within the sampled
+grade limit. Crossing a coarse edge additionally requires one of its exact
+four-station Scout strips; independent dry edges alone do not imply a route.
+
+One candidate follows the shortest station path in this bounded graph.
+An optional other candidate omits at least one of its coarse crossings and
+uses the exact same endpoint stations. The ordered station list and the
+crossing tuples refer back to the independently verified seam rows, not an
+unchecked connection between endpoints. Endpoint direction and window
+order do not change the result. No connected sample path is not an
+impossibility proof; a work or output cap refuses without silently dropping
+the requested area. Neither result confirms a continuous road surface,
+real support width or clearance, a planned destination or a write grant.
+
+[The connected integration](../../../../tests/integration/settlement/site-regional-connected-scout.test.ts)
+uses a genuinely unpainted 3 × 2 window about 3,680 km west and 4,979 km along
+positive Z from the small origin survey. It finds routes of 48 and 54 station
+steps (228 m and 256.5 m sampled length), using three checked seam strips
+each and genuinely different coarse itineraries. The sampled grade peaks
+are 32‰ and 64‰. The request inspects 1,536 local station nodes and 1,740
+station samples including the seam profiles, with no detail pages. Replies
+measured 24,972 bytes and matched in reverse delivery on two Workers and
+on a separately recovered root on one Worker. Admission still charges
+3 MiB per job under the shared 8 MiB limit.
+
+The separate real retained meltwater control about 4,250 km from its survey
+has 38 wet and 986 dry nodes across four cells. The graph refuses a connection
+between opposite banks but verifies a same-bank path on that unchanged
+terrain. There is also a stricter grade refusal and a pair of disconnected
+windows with no implicit intervening cell search. Aborted reports cannot
+commit anything. No UI, native road, bridge or resident object is produced.

@@ -27,6 +27,7 @@ import {
 } from "../../compute/site/regional-window-plan";
 
 export {
+  regionalConnectedWindowLimits,
   regionalWindowLimits,
   type RegionalWindow,
   type RegionalWindowBudget,

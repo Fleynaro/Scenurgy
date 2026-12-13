@@ -12,6 +12,7 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import { record, regionalWindowProfile as edition } from "./wire";
 import { readRegionalReconnaissance, reconnaissanceEdgeCharge } from "./regional-reconnaissance";
+import { connectionCharge, regionalConnectionLimits } from "./regional-reconnaissance-graph";
 
 const addressLimit = 2 ** 27;
 // Include both SHA strings, authored symbol IDs and dimensions, and two
@@ -24,6 +25,17 @@ export const regionalWindowLimits = freezeData({
   edges: 64,
   samples: 128,
   bytes: 128 * 1024,
+});
+
+/** Distinct optional observation allowance. Neither the old windows nor
+ * the 3 MiB portable transport reservation are enlarged. */
+export const regionalConnectedWindowLimits = freezeData({
+  ...regionalWindowLimits,
+  cells: regionalConnectionLimits.cells,
+  edges: regionalConnectionLimits.edges,
+  samples:
+    connectionCharge(regionalConnectionLimits.cells, 2).samples +
+    regionalConnectionLimits.edges * 16,
 });
 
 /** Half-open window of coarse region indices, not whole-map coverage or a view radius. */
@@ -66,16 +78,16 @@ const key = ({ axis, lower }: Edge) => [axis, ...lower].join(":");
 /** Capture before awaiting authenticated source recovery. Charge even duplicate
  * input area so a repeatedly supplied rectangle is not free work. List membership
  * only controls which canonical edges are requested, never what their result is. */
-function boundWindows(windows: readonly unknown[], budget: unknown) {
+function boundWindows(windows: readonly unknown[], budget: unknown, connected: boolean) {
+  const caps = connected ? regionalConnectedWindowLimits : regionalWindowLimits;
   if (!record(budget)) return windowRefusal("Scope");
-  if (!windows.length || windows.length > regionalWindowLimits.windows)
-    return windowRefusal("BudgetExceeded");
+  if (!windows.length || windows.length > caps.windows) return windowRefusal("BudgetExceeded");
   const { cells, edges, samples, bytes } = budget;
   if (
-    !bounded(cells, regionalWindowLimits.cells) ||
-    !bounded(edges, regionalWindowLimits.edges) ||
-    !bounded(samples, regionalWindowLimits.samples) ||
-    !bounded(bytes, regionalWindowLimits.bytes)
+    !bounded(cells, caps.cells) ||
+    !bounded(edges, caps.edges) ||
+    !bounded(samples, caps.samples) ||
+    !bounded(bytes, caps.bytes)
   )
     return windowRefusal("BudgetExceeded");
   const captured: RegionalWindow[] = [];
@@ -96,14 +108,14 @@ function boundWindows(windows: readonly unknown[], budget: unknown) {
  * once even if only one side is in this window, so adjacent consumers publish
  * identical *planning* boundary hints rather than a truncated interior edge. */
 function incidentEdges(windows: readonly RegionalWindow[], cap: number) {
-  const cells = new Set<string>(),
+  const cells = new Map<string, Cell>(),
     edges = new Map<string, Edge>();
   for (const { min, end } of windows)
     for (let z = min[1]; z < end[1]; z++)
       for (let x = min[0]; x < end[0]; x++) {
         const cell = [x, z].join(":");
         if (cells.has(cell)) continue;
-        cells.add(cell);
+        cells.set(cell, [x, z]);
         for (const [dx, dz] of neighbours) {
           const edge = canonicalDiscoveryEdge([
             [x, z],
@@ -116,7 +128,12 @@ function incidentEdges(windows: readonly RegionalWindow[], cap: number) {
           edges.set(id, edge);
         }
       }
-  return { kind: "Incident" as const, edges: [...edges.values()].sort(order), cells: cells.size };
+  return {
+    kind: "Incident" as const,
+    edges: [...edges.values()].sort(order),
+    cells: cells.size,
+    addresses: [...cells.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+  };
 }
 
 /** Validate both host and Worker local resource admission before touching terrain. */
@@ -127,7 +144,8 @@ export function captureRegionalWindows(
 ) {
   const reconnaissance = probe === undefined ? undefined : readRegionalReconnaissance(probe);
   if (probe !== undefined && !reconnaissance) return windowRefusal("Scope");
-  const wanted = boundWindows(windows, budget);
+  const connection = reconnaissance?.connection;
+  const wanted = boundWindows(windows, budget, !!connection);
   if (wanted.kind !== "Window") return wanted;
   const incident = incidentEdges(wanted.captured, wanted.budget.edges);
   if (incident.kind !== "Incident") return incident;
@@ -136,8 +154,17 @@ export function captureRegionalWindows(
   const perEdge = reconnaissance
     ? reconnaissanceEdgeCharge(reconnaissance)
     : { samples: 2, bytes: wireEdgeBytes };
-  const reservedSamples = perEdge.samples * incident.edges.length;
-  const reservedBytes = wireHeaderBytes + perEdge.bytes * incident.edges.length;
+  if (
+    connection &&
+    connection.ends.some(
+      (point) => !incident.addresses.some((p) => p[0] === point[0] && p[1] === point[1]),
+    )
+  )
+    return windowRefusal("Scope");
+  const route = connection ? connectionCharge(incident.cells, connection.alternatives) : undefined;
+  const reservedSamples = perEdge.samples * incident.edges.length + (route?.samples ?? 0);
+  const reservedBytes =
+    wireHeaderBytes + perEdge.bytes * incident.edges.length + (route?.bytes ?? 0);
   if (reservedSamples > wanted.budget.samples || reservedBytes > wanted.budget.bytes)
     return windowRefusal("BudgetExceeded");
   return freezeData({
