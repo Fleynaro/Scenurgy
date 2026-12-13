@@ -18,7 +18,7 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { WorldHead, WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../../installed";
-import { sidewalkFixtureCatalog } from "../../site/sidewalk-fixtures.edition";
+import { sidewalkFixtureCatalog, sidewalkVergeCatalog } from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
 import {
@@ -33,7 +33,12 @@ import { admittedBirth } from "./custody";
 import { buildSidewalkFixtures, eligibleFixtures } from "./stock";
 
 type Review = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]>;
-const site = () => siteForLock(sidewalkFixtureCatalog);
+const supported = (catalog: string) =>
+  catalog === sidewalkFixtureCatalog || catalog === sidewalkVergeCatalog;
+const commandVersion = (catalog: string, demand: FixtureCommand) =>
+  demand.placements.every(
+    ({ verge }) => (verge !== undefined) === (catalog === sidewalkVergeCatalog),
+  );
 
 /** @param kit - Exact stock. @param head - Immutable origin. @param id - Command identity.
  * @param input - Normalized draft operands. @param hash - Expected hash.
@@ -45,6 +50,7 @@ async function exactAdmission(
   input: FixtureCommand,
   hash: string,
 ) {
+  if (!supported(head.catalog) || !commandVersion(head.catalog, input)) return false;
   const answer = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     placeSidewalkFixtureDraft(head, id, input),
   );
@@ -81,7 +87,13 @@ function composed(
       if (!wantsSidewalkFixtures(ticket.ir)) return base.authorize(ticket, snap, delivery);
       const { head, view } = snap;
       const demand = readFixtureCommand(ticket.ir);
-      if (!demand || head.parent || head.revision !== 1 || head.catalog !== sidewalkFixtureCatalog)
+      if (
+        !demand ||
+        head.parent ||
+        head.revision !== 1 ||
+        head.catalog !== kit.metadata.lock ||
+        !commandVersion(head.catalog, demand)
+      )
         return;
       const genesisTypes = new Set<string>();
       const permissions = [];
@@ -131,7 +143,7 @@ function composed(
       if (!wantsSidewalkFixtures(ctx.ticket.ir)) return base.verify(candidate, ctx);
       if (
         candidate.before !== ctx.snapshot.view ||
-        candidate.resultingCatalog !== sidewalkFixtureCatalog
+        candidate.resultingCatalog !== kit.metadata.lock
       )
         return false;
       const proof = await prepare(
@@ -162,7 +174,7 @@ function composed(
 function layout(kit: SiteInstallation): InstalledLayoutCapability {
   const reviewed = ({ ir }: { readonly ir: GenerationIR }) => wantsSidewalkFixtures(ir);
   return {
-    catalog: sidewalkFixtureCatalog,
+    catalog: kit.metadata.lock,
     open: (journal, trace) =>
       siteGeneration(journal, undefined, {
         ...trace,
@@ -183,7 +195,11 @@ export const sidewalkFixtureGeneration = deploymentHost([
       id: "reviewed-sidewalk-fixtures",
       requires: ["settlement"],
       async layouts() {
-        return [layout(await site())];
+        return Promise.all(
+          [sidewalkFixtureCatalog, sidewalkVergeCatalog].map(async (lock) =>
+            layout(await siteForLock(lock)),
+          ),
+        );
       },
     }),
 ]);
@@ -198,8 +214,8 @@ export async function reviewSidewalkFixtures(
 ): Promise<Review | undefined> {
   const snap = journal.snapshot(),
     { head } = snap;
-  if (head.catalog !== sidewalkFixtureCatalog || head.revision !== 1 || head.parent) return;
-  const kit = await site();
+  if (!supported(head.catalog) || head.revision !== 1 || head.parent) return;
+  const kit = await siteForLock(head.catalog);
   const admitted = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     command,
   );
@@ -215,7 +231,7 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
   const snap = journal.snapshot(),
     { head, view } = snap;
   if (
-    head.catalog !== sidewalkFixtureCatalog ||
+    !supported(head.catalog) ||
     head.revision !== 2 ||
     (head.parent && head.parent.revision !== head.revision)
   )
@@ -240,7 +256,7 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
     !raw ||
     typeof raw !== "object" ||
     !("version" in raw) ||
-    raw.version !== 1 ||
+    raw.version !== (head.catalog === sidewalkVergeCatalog ? 2 : 1) ||
     !("demand" in raw)
   )
     return;
@@ -258,7 +274,7 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
     })
   )
     return;
-  const kit = await site();
+  const kit = await siteForLock(head.catalog);
   const prior = { ...head, timeline: batch.timeline, revision: 1 };
   if (!(await exactAdmission(kit, prior, batch.outcome.commandId, demand, batch.outcome.hash)))
     return;

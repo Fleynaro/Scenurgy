@@ -28,7 +28,7 @@ in that frame cannot pass the census. Ordinary cold Site behavior is unchanged.
 
 The v1 opt-in pins the v1.1 promenade as an edition with observed surplus
 pavement. It does not place anything inside a newer expressly clear full-width
-sidewalk. A measured extra verge or shoulder would be required. No default
+sidewalk. The separate v2 below requires its own measured verge. No default
 catalog activation, gallery substitution, vehicle movement, webpage flow, or
 automatic player rendering is supplied. The cold reader returns actual prepared
 native stock for an explicitly installed host, not an authority to materialize
@@ -37,3 +37,32 @@ unreviewed geometry.
 [Integration proof](../../../../../tests/integration/spatial/signed-sidewalk-fixtures.test.ts)
 uses independent Streetscape and Public Space stock, and recooks both physical
 tiers beside the retained route in Havok.
+
+### Separate dry clearance outside measured walks (v2)
+
+The retained v2 links the 1.2 city edition and only the
+`sidewalkfixtures:occupyVerge` operation. Specify an additional horizontal
+width and gap beyond the outermost measured pavement, then a fixture inset
+inside that pad. Neither this width nor the inset is subtracted from either
+public walk. A request for even one millimetre beyond the existing commissioned
+walk is not a verge placement.
+
+The verifier reads both complete original paved strips across the signed,
+same-page transverse tile seams. The new stock, extra band and its complete
+bearing remain inside the **one** nominated station and unchanged empty
+page budget. Near and far actual attributed `ground` faces and the cooked
+contact must agree on one flat dry bearing covering **all** of the band. It
+rejects banks, split/tilted ground, door flares, plot grading collars and
+occluded bodies; it does not cut, level or create ground for the fixture.
+Both pavement volumes remain physically clear and neither original substrate
+nor the surveyed buildings change on save or replay.
+
+[Native v2 integration](../../../../../tests/integration/spatial/signed-sidewalk-verge.test.ts)
+uses one compact eight-building survey with two real 1.18 m clear walks.
+Independent native fence and clock suppliers fit 400 mm and 650 mm dry
+bands as mutually exclusive alternatives on the same scope. Each separately
+passes the ordinary reviewed writer, exact archive/Continue read and two-way
+Havok walking on **both** original sidewalks at both asset levels. They are
+not overlaid as two owners on one page. Full-width paving without usable
+soil or with insufficient breadth still refuses; there is no default
+streetscape population or generalized yard/ground-preparation solver.

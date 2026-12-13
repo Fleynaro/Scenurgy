@@ -17,9 +17,11 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { WorldHead } from "@scenurgy/world";
 import type { SidewalkAddress } from "../sidewalk-receiver";
+import type { ExtraDryVerge } from "../sidewalk-receiver/verge";
 
 const namespace = "sidewalkfixtures";
 export const placeSidewalkFixture = parseSymbol(namespace + ":occupy", "");
+export const placeVergeFixture = parseSymbol(namespace + ":occupyVerge", "");
 const scalar = { kind: "number" } as const;
 const text = { kind: "text" } as const;
 
@@ -44,6 +46,41 @@ export const sidewalkFixturePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Distinct semantics: extra dry width beyond both unchanged commissioned
+ * public walks. This version does not grant the historical on-pavement operation. */
+export const sidewalkVergePack: SiteProviderPack = freezeData({
+  namespace,
+  version: "2.0.0",
+  recipes: [],
+  symbols: [
+    {
+      id: placeVergeFixture,
+      kind: "operation",
+      label: "Place static stock on a separate dry verge",
+      signature: {
+        args: [
+          { kind: "entity" },
+          text,
+          scalar,
+          scalar,
+          text,
+          scalar,
+          scalar,
+          scalar,
+          scalar,
+          scalar,
+          scalar,
+        ],
+        result: { kind: "boolean" },
+      },
+    },
+  ],
+  usage: {
+    [placeVergeFixture]:
+      "Reviewed after exact 1.2 measured walks. New role, signed zone + integer X,Z, paved side, clear width and headroom (mm), inset within the extra pad (mm), seed, extra verge width and gap outside the measured paving (mm). The ordinary signed road and both complete walkways remain unchanged. Explicitly scope the new band and both readback prisms.",
+  },
+});
+
 export interface FixturePlacement {
   readonly role: LocalId;
   readonly capability: string;
@@ -52,6 +89,7 @@ export interface FixturePlacement {
   readonly headroomMm: number;
   readonly edgeInsetMm: number;
   readonly seed: number;
+  readonly verge?: ExtraDryVerge;
 }
 export interface FixtureCommand {
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
@@ -125,6 +163,12 @@ export function decodeFixtureCommand(value: unknown): FixtureCommand | undefined
       !integer(seed, 0, 2 ** 31 - 1)
     )
       return;
+    const verge = p.verge;
+    if (
+      verge !== undefined &&
+      (!record(verge) || !integer(verge.widthMm, 100, 2000) || !integer(verge.gapMm, 20, 600))
+    )
+      return;
     try {
       const role = parseLocalId(p.role, ""),
         capability = parseSymbol(p.capability, "");
@@ -137,11 +181,21 @@ export function decodeFixtureCommand(value: unknown): FixtureCommand | undefined
         headroomMm,
         edgeInsetMm,
         seed,
+        ...(verge &&
+          typeof verge.widthMm === "number" &&
+          typeof verge.gapMm === "number" && {
+            verge: { widthMm: verge.widthMm, gapMm: verge.gapMm },
+          }),
       });
     } catch {
       return;
     }
   }
+  if (
+    placements.some((p) => p.verge !== undefined) &&
+    placements.some((p) => p.verge === undefined)
+  )
+    return;
   return { bounds: { min, max }, placements };
 }
 
@@ -171,10 +225,10 @@ export function placeSidewalkFixtureDraft(
       reuse: "new",
     })),
     constraints: input.placements.map(
-      ({ role, address: { zone, at, side }, clearWidthMm, headroomMm, edgeInsetMm, seed }) =>
+      ({ role, address: { zone, at, side }, clearWidthMm, headroomMm, edgeInsetMm, seed, verge }) =>
         author.require(
           role,
-          placeSidewalkFixture,
+          verge ? placeVergeFixture : placeSidewalkFixture,
           author.ref(role),
           zone,
           ...at,
@@ -183,6 +237,7 @@ export function placeSidewalkFixtureDraft(
           headroomMm,
           edgeInsetMm,
           seed,
+          ...(verge ? [verge.widthMm, verge.gapMm] : []),
         ),
     ),
   };
@@ -190,7 +245,9 @@ export function placeSidewalkFixtureDraft(
 
 export const wantsSidewalkFixtures = (ir: GenerationIR) =>
   ir.constraints.some(
-    ({ expression }) => expression.kind === "call" && expression.op === placeSidewalkFixture,
+    ({ expression }) =>
+      expression.kind === "call" &&
+      [placeSidewalkFixture, placeVergeFixture].some((op) => op === expression.op),
   );
 
 /** @param ir - Canonical request IR. @returns The bounded new-role selection;
@@ -204,7 +261,12 @@ export function readFixtureCommand(ir: GenerationIR) {
     return;
   const placements: unknown[] = [];
   for (const { id, expression } of ir.constraints) {
-    if (expression.kind !== "call" || expression.op !== placeSidewalkFixture) return;
+    if (
+      expression.kind !== "call" ||
+      (expression.op !== placeSidewalkFixture && expression.op !== placeVergeFixture)
+    )
+      return;
+    const extra = expression.op === placeVergeFixture;
     const [target, ...fields] = expression.args;
     const role = ir.entities.find((r) => r.id === id && r.reuse === "new");
     if (
@@ -212,12 +274,11 @@ export function readFixtureCommand(ir: GenerationIR) {
       target?.kind !== "role" ||
       target.ref !== id ||
       target.path.length ||
-      fields.length !== 8
+      fields.length !== (extra ? 10 : 8)
     )
       return;
-    const [zone, x, z, side, clearWidthMm, headroomMm, edgeInsetMm, seed] = fields.map((a) =>
-      a.kind === "literal" ? a.value : undefined,
-    );
+    const [zone, x, z, side, clearWidthMm, headroomMm, edgeInsetMm, seed, widthMm, gapMm] =
+      fields.map((a) => (a.kind === "literal" ? a.value : undefined));
     placements.push({
       role: id,
       capability: role.type,
@@ -226,6 +287,7 @@ export function readFixtureCommand(ir: GenerationIR) {
       headroomMm,
       edgeInsetMm,
       seed,
+      ...(extra && { verge: { widthMm, gapMm } }),
     });
   }
   return decodeFixtureCommand({ bounds: ir.scope, placements });

@@ -74,12 +74,13 @@ function faceKey(tri: Triangle) {
 /** @param geometry - Full physical page observation. @param run - Actual signed walk band prefix.
  * @returns Only its explicitly attributed, solid walk triangles, not lane, flare or landing faces.
  * A missing or unexpectedly duplicated face never attests to bearing. */
-export function walkBand(geometry: SiteGeometry, run: string) {
+export function walkBand(geometry: SiteGeometry, run: string | readonly string[]) {
+  const wanted = typeof run === "string" ? [run] : run;
   const rows: Triangle[] = [],
     names = new Set<string>();
   for (const batch of geometry.batches)
     for (const part of batch.parts) {
-      if (part.part !== run && !part.part.startsWith(run + ".")) continue;
+      if (!wanted.some((tag) => part.part === tag || part.part.startsWith(tag + "."))) continue;
       if (
         part.owner !== null ||
         !siteRangeBehavior(batch, part).solid ||
@@ -290,4 +291,57 @@ export function emptySpace(
     }
   }
   return true;
+}
+
+/** @param geometry - One actual attributed exterior page. @param chart - Approved street frame.
+ * @param box - Extra sign-disciplined verge, already disjoint from the walks.
+ * @param signal - Shared read lifetime. @returns Exactly flat dry earth over the
+ * entire rectangle; dry "ground" only, never bank, water, rocks, or paved decals.
+ * A sloped or partial verge requests another actual preparation, not a guessed foot datum. */
+export function earthBearing(
+  geometry: SiteGeometry,
+  chart: WalkChart,
+  box: Rectangle,
+  signal: AbortSignal,
+) {
+  const atPlane = new Map<number, { faces: Face[]; keys: Set<string> }>();
+  let inspected = 0,
+    cropped = 0;
+  for (const batch of geometry.batches)
+    for (const run of batch.parts) {
+      if (run.part !== "ground" || run.owner !== null || !siteRangeBehavior(batch, run).solid)
+        continue;
+      for (let i = run.firstFace * 3; i < (run.firstFace + run.faceCount) * 3; i += 3) {
+        if (++inspected > 200_000) return;
+        if (inspected % 2048 === 0) signal.throwIfAborted();
+        const tri = triangle(batch, i);
+        // Natural terrain can be sloped. Only exact common facets can
+        // carry this first version's immutable horizontal native feet.
+        if (!tri || tri[0][1] !== tri[1][1] || tri[0][1] !== tri[2][1]) continue;
+        const face = project(chart, tri);
+        if (
+          !face ||
+          face.normal[1] !== 1 ||
+          face.max[0] <= box.x0 ||
+          face.min[0] >= box.x1 ||
+          face.max[2] <= box.z0 ||
+          face.min[2] >= box.z1
+        )
+          continue;
+        if (++cropped > cap) return;
+        const plane = face.min[1],
+          key = faceKey(tri);
+        if (!key) return;
+        let group = atPlane.get(plane);
+        if (!group) atPlane.set(plane, (group = { faces: [], keys: new Set() }));
+        if (group.keys.has(key)) return;
+        group.keys.add(key);
+        group.faces.push(face);
+      }
+    }
+  const matches = [...atPlane].flatMap(([plane, { faces, keys }]) =>
+    covered({ faces, plane, ...box }, box) ? [{ plane, keys }] : [],
+  );
+  if (matches.length !== 1) return;
+  return matches[0];
 }

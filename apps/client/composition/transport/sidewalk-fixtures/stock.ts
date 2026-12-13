@@ -38,6 +38,8 @@ interface Body {
   readonly measured: SidewalkMeasurement;
   readonly occupied: Envelope;
   readonly clear: Envelope;
+  readonly otherClear?: Envelope;
+  readonly verge?: Envelope;
   readonly chargedBytes: number;
 }
 
@@ -120,13 +122,23 @@ export async function buildSidewalkFixtures(
     const pin = kit.metadata.packPin(provider.split(":")[0] ?? "");
     const occupied = move(measured.occupied, source.pageOrigin);
     const clear = move(measured.clearance, source.pageOrigin);
+    const otherClear =
+      measured.oppositeClearance && move(measured.oppositeClearance, source.pageOrigin);
+    const verge = measured.vergeBounds && move(measured.vergeBounds, source.pageOrigin);
     if (
       !pin ||
       !contains(demand.bounds, occupied) ||
       !contains(demand.bounds, clear) ||
+      (otherClear && !contains(demand.bounds, otherClear)) ||
+      (verge && !contains(demand.bounds, verge)) ||
+      (p.verge !== undefined) !== !!(verge && otherClear && measured.vergeEvidence) ||
       bodies.some(
         (b) =>
           !disjoint(b.clear, occupied) ||
+          (b.otherClear && !disjoint(b.otherClear, occupied)) ||
+          (otherClear && !disjoint(b.occupied, otherClear)) ||
+          (b.verge && !disjoint(b.verge, occupied)) ||
+          (verge && !disjoint(b.occupied, verge)) ||
           !disjoint(b.occupied, clear) ||
           !disjoint(b.occupied, occupied),
       ) ||
@@ -134,7 +146,7 @@ export async function buildSidewalkFixtures(
     )
       return;
     const proof = await canonicalHash({
-      policy: "signed-sidewalk-fixture-bind/1",
+      policy: p.verge ? "signed-sidewalk-verge-bind/2" : "signed-sidewalk-fixture-bind/1",
       source,
       owner,
       provider,
@@ -144,6 +156,12 @@ export async function buildSidewalkFixtures(
       feet: measured.feet,
       passage: measured.passage,
       finishes: [native.near.palette, native.far.palette],
+      ...(p.verge && {
+        otherClear,
+        verge,
+        evidence: measured.vergeEvidence,
+        oppositePassage: measured.oppositePassage,
+      }),
       geometry: await Promise.all(
         [native.near.geometry, native.far.geometry].map(async (rows) =>
           Promise.all(rows.map(seal)),
@@ -159,7 +177,7 @@ export async function buildSidewalkFixtures(
       provider,
       outputType,
       construction: native.near.construction,
-      sidewalkFixture: { version: 1, demand, proof },
+      sidewalkFixture: { version: p.verge ? 2 : 1, demand, proof },
     });
     const asset: AssetBinding = {
       schemaVersion: 1,
@@ -193,7 +211,15 @@ export async function buildSidewalkFixtures(
       { kind: "Entity.Genesis", entity: { id: owner, types: [outputType] } },
       { kind: "Asset.Bind", binding: asset },
     );
-    bodies.push({ asset, measured, occupied, clear, chargedBytes: bytes });
+    bodies.push({
+      asset,
+      measured,
+      occupied,
+      clear,
+      ...(verge && { verge }),
+      ...(otherClear && { otherClear }),
+      chargedBytes: bytes,
+    });
   }
   return {
     proposal: { bindings, events } satisfies Proposal,

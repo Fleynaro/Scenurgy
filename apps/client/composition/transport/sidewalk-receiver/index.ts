@@ -17,6 +17,7 @@ import {
   planSiteFrontier,
   supportsDryApproaches,
   verifyFrontierStock,
+  visitPad,
 } from "@scenurgy/settlement-pack/frontier";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { literalScale } from "@scenurgy/settlement-pack/transport/literal-exact";
@@ -25,6 +26,7 @@ import { frontierPacketBytes } from "../../../compute/site/packet";
 import { readSiteSurfaces } from "../../../rendering/site/physical-surfaces";
 import { siteForLock } from "../../site-installation";
 import { fixtureProfile } from "./fixture";
+import { commonWalk, measureExtraDryVerge, type ExtraDryVerge } from "./verge";
 import {
   bandFrame,
   covered,
@@ -50,6 +52,8 @@ export interface SidewalkFixtureDemand {
   /** Empty space between the proposed fixture's actual low envelope and the
    * measured outer walkway edge, not the distance from a cell centre. */
   readonly edgeInsetMm: number;
+  /** A separate verified off-path strip; omission retains the original paved pad rule. */
+  readonly verge?: ExtraDryVerge;
 }
 
 /** A read-only station selection on one already issued street. */
@@ -203,6 +207,25 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             0,
           )
         : densePageBytes;
+    const world = (u: number, v: number): Cell => [
+      (a * u - b * v) / corner / literalScale,
+      (b * u + a * v) / corner / literalScale,
+    ];
+    const prism = (r: Rectangle, bottom: number, top: number) => {
+      const points = [world(r.x0, r.z0), world(r.x0, r.z1), world(r.x1, r.z0), world(r.x1, r.z1)];
+      return {
+        min: [
+          Math.min(...points.map(([x]) => x)),
+          bottom,
+          Math.min(...points.map(([, z]) => z)),
+        ] as Vec3,
+        max: [
+          Math.max(...points.map(([x]) => x)),
+          top,
+          Math.max(...points.map(([, z]) => z)),
+        ] as Vec3,
+      };
+    };
     const receiver = Object.freeze({
       source: freezeData({ ...identities, receipt }),
       /** This known page has at most one additional owner; no free slot is
@@ -242,6 +265,131 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
           const farFixture = read(input.style ?? plan.style, input.seed, 2);
           const profile = fixtureProfile(nearFixture, farFixture, input.headroomMm / 1000);
           if (!profile) continue;
+          if (input.verge) {
+            // The extra strip is not a way to procure a wider paved walk.
+            // Its required width is the exact existing signed value.
+            const commissioned = route.walkWidth;
+            if (
+              commissioned === undefined ||
+              input.clearWidthMm / 1000 > commissioned ||
+              !kit.urbanWalks ||
+              plan.districts?.some(
+                ({ item, front }) =>
+                  (front[0] === at[0] && front[1] === at[1]) ||
+                  !visitPad(item, (x, z) => x !== at[0] || z !== at[1]),
+              )
+            )
+              return;
+            const tag = ["street", "promenade", ...at].join(".");
+            // A constant-width oblique band can cross a lateral cell boundary.
+            // The read may use adjacent transverse facets, but never an adjacent
+            // page, another port or a new owner slot.
+            const activeTags: string[] = [],
+              oppositeTags: string[] = [];
+            for (const d of [-1, 0, 1]) {
+              const x = at[0] + (basis.axis === 1 ? d : 0),
+                z = at[1] + (basis.axis === 0 ? d : 0);
+              const cell = field.sample(x, z);
+              if (
+                Math.floor(x / frontierSide) !== page[0] ||
+                Math.floor(z / frontierSide) !== page[1] ||
+                !cell.road ||
+                cell.port !== route.port ||
+                cell.excluded ||
+                cell.bridge ||
+                cell.water
+              )
+                continue;
+              const prefix = ["street", "promenade", x, z, "walk"].join(".");
+              activeTags.push(prefix + (side === "negative" ? ".0" : ".5"));
+              oppositeTags.push(prefix + (side === "negative" ? ".5" : ".0"));
+            }
+            const here = commonWalk(near, far, ground, activeTags, chart);
+            const opposite = commonWalk(near, far, ground, oppositeTags, chart);
+            if (!here || !opposite) return;
+            const widthM = commissioned;
+            const centre: Cell = [
+              (at[0] - page[0] * frontierSide + 0.5 - frontierSide / 2) * plan.cellSize,
+              (at[1] - page[1] * frontierSide + 0.5 - frontierSide / 2) * plan.cellSize,
+            ];
+            const physical = measureExtraDryVerge({
+              near,
+              far,
+              ground,
+              volumes: view,
+              chart,
+              here,
+              opposite,
+              cellCentre: centre,
+              cellSize: plan.cellSize,
+              tag,
+              profile,
+              requested: input.verge,
+              outward,
+              headroomMm: input.headroomMm,
+              edgeInsetMm: input.edgeInsetMm,
+              clearWidthM: widthM,
+              signal,
+            });
+            if (!physical) continue;
+            const {
+              u,
+              v,
+              posePlane,
+              housing,
+              occupiedHeight,
+              opposite: oppositePassage,
+              passage,
+              evidence,
+            } = physical;
+            // One station can touch the edge of its page. The supporting
+            // author and every visible component must stay in the same owner census.
+            const band = prism(
+              evidence.band,
+              posePlane / literalScale,
+              occupiedHeight / literalScale,
+            );
+            if (
+              [band.min, band.max].some(
+                ([x, , z]) => Math.max(Math.abs(x), Math.abs(z)) >= pageRadius - plan.cellSize / 2,
+              )
+            )
+              continue;
+            const [x, z] = world(u, v),
+              y = posePlane / literalScale;
+            const boxFor = ({ box, plane }: typeof evidence.primary) =>
+              prism(box, plane / literalScale, plane / literalScale + input.headroomMm / 1000);
+            const pose: LocalPose = {
+              position: [x, y, z],
+              rotation: [0, Math.sin(turn / 2), 0, Math.cos(turn / 2)],
+            };
+            const feet = profile.feet.map(({ id, local }) => {
+              const [a, b] = world(u + chart.scale * local[0], v + chart.scale * local[2]);
+              return { id, point: [a, y, b] as Vec3 };
+            });
+            return {
+              frame: terrain.frame,
+              provider: offer.provider,
+              output: offer.type,
+              pose,
+              feet,
+              widthM,
+              passage,
+              headroomM: input.headroomMm / 1000,
+              native: { near: nearFixture, far: farFixture },
+              source: receiver.source,
+              occupied: prism(
+                housing,
+                y + profile.full.min[1] - 0.002,
+                occupiedHeight / literalScale,
+              ),
+              clearance: boxFor(evidence.primary),
+              oppositeClearance: boxFor(evidence.opposite),
+              oppositePassage,
+              vergeEvidence: evidence,
+              vergeBounds: band,
+            };
+          }
           // Centre the longitudinal rectangle within the known indexed band.
           // Its lateral datum is the witnessed outside of the paved surface.
           // Coordinates here are integer-chart ticks, never distant Float32 world values.
@@ -278,11 +426,6 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             z0: Math.floor(v + step * (full.min[2] - 0.002)),
             z1: Math.ceil(v + step * (full.max[2] + 0.002)),
           };
-          const world = (u: number, v: number) =>
-            [
-              (a * u - b * v) / corner / literalScale,
-              (b * u + a * v) / corner / literalScale,
-            ] as const;
           // This proof observes one page only. Refuse a canopied fixture
           // crossing into a neighboring owner inventory or a page seam.
           if (
@@ -326,26 +469,6 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             [p[0], y, p[1]],
             [q[0], y, q[1]],
           ];
-          const prism = (r: Rectangle, bottom: number, top: number) => {
-            const points = [
-              world(r.x0, r.z0),
-              world(r.x0, r.z1),
-              world(r.x1, r.z0),
-              world(r.x1, r.z1),
-            ];
-            return {
-              min: [
-                Math.min(...points.map(([x]) => x)),
-                bottom,
-                Math.min(...points.map(([, z]) => z)),
-              ] as Vec3,
-              max: [
-                Math.max(...points.map(([x]) => x)),
-                top,
-                Math.max(...points.map(([, z]) => z)),
-              ] as Vec3,
-            };
-          };
           return {
             frame: terrain.frame,
             provider: offer.provider,

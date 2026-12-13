@@ -5,11 +5,17 @@ import type { SiteEditionLink } from "./editions";
 export const sidewalkFixtureCatalog =
   "cdd5f81390c8f9f038426b07a82cf670ea4dd45ddf53ab81b04bb47ba72c80ee";
 
-export async function installSidewalkFixtureEdition() {
-  const [{ installPinnedSiteProviders }, { sidewalkFixturePack }] = await Promise.all([
-    import("../site-installation"),
-    import("../transport/sidewalk-fixtures/contract"),
-  ]);
+/** Version 1.2 retains the full original width; only a separately measured dry extra band is writable. */
+export const sidewalkVergeCatalog =
+  "e8e7b5b6e9e1166969ec11e1b146497c733bc97da028455cd587c6468a91033f";
+
+/** @param verge - Select true measured-width walks, never a mutable default. @returns Exact linked stock. */
+export async function installSidewalkFixtureEdition(verge = false) {
+  const [{ installPinnedSiteProviders }, { sidewalkFixturePack, sidewalkVergePack }] =
+    await Promise.all([
+      import("../site-installation"),
+      import("../transport/sidewalk-fixtures/contract"),
+    ]);
   return installPinnedSiteProviders(
     [
       ["blockstreet", "1.0.0"],
@@ -30,12 +36,13 @@ export async function installSidewalkFixtureEdition() {
       ["streetsections", "1.0.0"],
       ["urbanblocks", "1.0.0"],
       ["urbanpairs", "1.0.0"],
-      ["urbanrims", "1.1.0"],
+      ["urbanrims", verge ? "1.2.0" : "1.1.0"],
     ],
-    [sidewalkFixturePack],
+    [verge ? sidewalkVergePack : sidewalkFixturePack],
   );
 }
 
 export default [
   { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition },
+  { catalog: sidewalkVergeCatalog, load: () => installSidewalkFixtureEdition(true) },
 ] satisfies readonly SiteEditionLink[];
