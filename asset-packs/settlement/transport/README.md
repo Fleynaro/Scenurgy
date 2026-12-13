@@ -225,8 +225,12 @@ than rounding to fit the existing reference verifier.
 The original signed road stock and World versions remain unchanged. This adapter
 does not issue retained terminal authority, claim foundation/load feasibility,
 publish to the ordinary Standard World, instantiate colliders, or write any events.
-A new authority layer must separately prove ground/bridge support, snapshot currency,
-outside clearance, and durable recipe recovery before enabling it in Composer.
+The [ordinary Site's read-side admission](../../../apps/client/composition/transport/README.md#observe-two-retained-ends-from-standard)
+can now certify both separately addressed ends under their true shared terrain
+binding. That is **not** two independent retained lane owners for this builder.
+A new authority layer must still allocate those identities and independently prove
+full ground/bridge support, clearance, snapshot currency and durable recovery
+before Standard can commission a native connection.
 
 Reproduce with `npm exec vitest run tests/integration/spatial/native-road-span.test.ts`.
 The held-out controls use two separately built reference lane pairs, two axes and

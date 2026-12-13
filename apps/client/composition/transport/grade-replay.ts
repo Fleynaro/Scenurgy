@@ -70,7 +70,10 @@ export async function readIndexedGradeView(
 
 /** @param journal - Original verified Site World. @param kit - Exact linked stock.
  * @param current - The enclosing operation's head, view and lifetime fence.
- * @param signal - Shared read cancellation. @returns One complete index-based
+ * @param signal - Shared read cancellation. @param includeSiteOwners - Used
+ * only by a host that independently checks the complete known Site inventory;
+ * old terminal/grade operations retain their terrain-only policy.
+ * @returns One complete index-based
  * Site read for both terminal and grade proof, never a permission or an
  * inferred empty inventory. Caller authenticates original owner and occupancy. */
 export async function readIndexedRoadSite(
@@ -78,10 +81,18 @@ export async function readIndexedRoadSite(
   kit: SiteInstallation,
   current: () => boolean,
   signal: AbortSignal,
+  includeSiteOwners = false,
 ) {
   if (!current()) return;
-  const { plan } = await restoreSite(journal, undefined, kit);
-  if (!current() || plan.placed.length) return;
+  const read = await restoreSite(
+    journal,
+    undefined,
+    kit,
+    undefined,
+    includeSiteOwners ? { detail: "near", maxBytes: siteOutputBytes, signal } : undefined,
+  );
+  const { plan, request, readback } = read;
+  if (!current() || (!includeSiteOwners && plan.placed.length)) return;
   const near = buildSiteGeometry(
     plan,
     "near",
@@ -90,10 +101,19 @@ export async function readIndexedRoadSite(
     { firstSurface: 0, maxBytes: siteOutputBytes },
     kit.stock,
   );
-  if (near.nextSurface !== undefined || near.owners.length) return;
+  if (near.nextSurface !== undefined || (!includeSiteOwners && near.owners.length)) return;
+  if (includeSiteOwners) {
+    if (!readback) return;
+    // Preserve true native collision and optical classifications on ordinary
+    // Site fixtures before the support reader surveys the unobstructed collar.
+    const verified = readback.open(request, plan, kit.metadata.lock, "near", signal);
+    verified.accept(0, near);
+    verified.finish(near);
+  }
   const surfaces = await readSiteSurfaces(near, plan, signal, undefined, siteOutputBytes);
-  const [body, other] = surfaces?.contacts ?? [];
-  if (!surfaces || !body || other || body.owner !== null || !current()) return;
+  const roots = surfaces?.contacts.filter(({ owner }) => owner === null) ?? [];
+  const body = roots[0];
+  if (!surfaces || !body || roots.length !== 1 || !current()) return;
   const obstructions = observeRoadObstructions(near, surfaces.contacts, signal);
   const sheets = splitRoadSheets(near, body);
   if (!sheets || !obstructions || typeof obstructions === "string") return;

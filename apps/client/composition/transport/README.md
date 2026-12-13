@@ -153,3 +153,37 @@ shorter host budget or missing lower coverage leaves the goal unresolved,
 not proven impossible. An explicit upper length has one exact attempt;
 the rise, grade and ramp are never substituted by this search. Only the
 selected command and fixed physical plan reach approval, F11 and cold read.
+
+
+## Observe two retained ends from Standard
+
+[The paired pavement reader](pavement-ends.ts) reopens one already admitted
+ordinary Standard Site and measures two explicitly requested interior road
+ends. Each record has its own content address, signed station, original
+Float32 rim, width and heading. Both reference the **same actual terrain
+owner**, birth batch, frame, linked catalog and recipe. A terminal address
+is not a DurableId, claim, independent lane owner, or a substitute for a
+World writer's explicit owner/clearance permission.
+
+Each [pavement end proof](../../../../asset-packs/settlement/transport/pavement-end.ts)
+keeps independent visible and native contact excerpts. It tests a full 125 mm
+inward paved collar, an outward cut with no continuing pavement, and an indexed
+flat dry ground collar underneath both sides. Closed footprint bounds are used
+to decline overlap with nearby stock or scenery. The whole Site still uses the
+ordinary verified source/occupancy reader, including any registered local
+fixture. A smaller independent clearance or a missing collider cannot be
+replaced by the rendered road. Neither approach is published alone.
+
+The caller can borrow detached copies for a trusted later verifier only while
+the issued pair still belongs to that precise journal snapshot and lifetime.
+A copy of the receipt or a cold World must re-observe; same-value data never
+renews custody. The reader is deliberately a local exact-profile prerequisite:
+it does not choose/plan a connecting span, grant signed remote geometry, infer
+load or flooding safety, or publish a stand-alone Roads owner. The original
+opt-in grade writers and readers retain their old exact catalogs and geometric
+recipes.
+
+[Ordinary Standard tests](../../../../tests/integration/spatial/standard-pavement-ends.test.ts)
+cover differently oriented, differently sized roads and native stock in the
+same real Worlds, exact detached and cold reads, absent native pavement,
+duplicate/through ends, and an actual unsupported ground slope with no write.
