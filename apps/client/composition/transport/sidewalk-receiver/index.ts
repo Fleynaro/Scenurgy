@@ -65,6 +65,13 @@ export interface SidewalkAddress {
   readonly at: Cell;
   readonly side: "negative" | "positive";
 }
+/** One exact retained promenade with a measured-width contract. Discovery
+ * identifies an existing street but does not establish a usable fixture seat. */
+export interface ScopedSidewalk {
+  readonly zone: string;
+  readonly clearWidthMm: number;
+}
+
 const leases = new WeakMap<object, () => boolean>();
 
 /** @param receiver - Opaque exact read issued in this realm. @returns Whether its
@@ -136,11 +143,11 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
    * promenade. A station is a search address, not evidence of spare space.
    * The loose window test cannot crop support; the receiver still measures
    * the whole near/far fixture, soil, setback and both protected pavements. */
-  function vergeAddresses(
+  function vergeStations(
     zone: string,
     bounds: { readonly min: Vec3; readonly max: Vec3 },
-    sides: readonly SidewalkAddress["side"][],
     clearWidthMm: number,
+    mode: "fixture" | "street" = "fixture",
   ) {
     if (!current()) return;
     const selected = plan.blockStreets?.filter((r) => r.zone === zone);
@@ -156,8 +163,10 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
       return;
     if (clearWidthMm / 1000 > route.walkWidth) return [];
     const occupied = new Map<string, boolean>();
-    const addresses: SidewalkAddress[] = [];
-    const pad = 2 * plan.cellSize; // Whole incident lateral cells are considered by the indexed receiver.
+    const stations: Cell[] = [];
+    // Scope discovery observes the actual signed station cells. A fixture
+    // search uses a superset so exact indexed side bearings remain decisive.
+    const pad = (mode === "fixture" ? 2 : 0.5) * plan.cellSize;
     for (let along = basis.first + 3; along <= basis.last - 3; along++) {
       // Midpoint of the rational cuts. The admitted |rise/run| <= 1/4
       // guarantees that its two adjacent cells cover the entire signed band.
@@ -175,6 +184,7 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
         const tile = field.sample(...at);
         if (!tile.road || tile.port !== route.port || tile.excluded || tile.bridge || tile.water)
           continue;
+        if (mode === "street") return [at];
         const page: Cell = [Math.floor(at[0] / frontierSide), Math.floor(at[1] / frontierSide)];
         const key = page.join(":");
         let busy = occupied.get(key);
@@ -185,11 +195,40 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             page.every((i) => (i + 1) * frontierSide > 0 && i * frontierSide < plan.size);
           occupied.set(key, busy);
         }
-        if (!busy) for (const side of sides) addresses.push({ zone, at, side });
+        if (!busy) stations.push(at);
       }
     }
-    return addresses;
+    return stations;
   }
+
+  function vergeAddresses(
+    zone: string,
+    bounds: { readonly min: Vec3; readonly max: Vec3 },
+    sides: readonly SidewalkAddress["side"][],
+    clearWidthMm: number,
+  ) {
+    return vergeStations(zone, bounds, clearWidthMm)?.flatMap((at) =>
+      sides.map((side) => ({ zone, at, side })),
+    );
+  }
+  /** Do not conflate unavailable stock, an occupied page or side preference
+   * with street identity. A scope reaching two signed corridors needs intent
+   * narrowing, even if only one of them currently has a fixture seat. */
+  function vergeStreets(bounds: {
+    readonly min: Vec3;
+    readonly max: Vec3;
+  }): readonly ScopedSidewalk[] {
+    if (!current()) return [];
+    return (plan.blockStreets ?? [])
+      .flatMap(({ zone, walkWidth }) => {
+        if (walkWidth === undefined || !vergeStations(zone, bounds, 0, "street")?.length) return [];
+        // This is the greatest hard integral lower bound; actual placement
+        // preserves the entire compiled walk, including sub-mm remainder.
+        return [{ zone, clearWidthMm: Math.floor(walkWidth * 1000) }];
+      })
+      .sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : 0));
+  }
+
   /** @param address - Exact signed station selection, no surface coordinates or pose.
    * @returns One bounded active receiver or unavailable physical evidence. */
   async function read(address: SidewalkAddress) {
@@ -574,7 +613,7 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
     leases.set(receiver, current);
     return receiver;
   }
-  return Object.assign(read, { vergeAddresses });
+  return Object.assign(read, { vergeAddresses, vergeStreets });
 }
 
 type SignedReader = NonNullable<Awaited<ReturnType<typeof openSidewalkRead>>>;

@@ -195,3 +195,42 @@ clock after the solver has proposed the set still changes no event batch.
 An independent normal Continue shows distinct provider identities, native
 display and contacts at near and far. Mere camera movement and a detached
 read never publish; no default menu or catalog is activated.
+
+### Export distinct authoring and publication drafts
+
+The [detached export](index.ts) accepts one ordinary, fully scoped Director
+JSON document on the exact current **V3** survey, with role/count requirements
+but no selected stations or street name in its wire grammar. The host supplies
+the existing hard verge profile; it is not invented from available space.
+The authenticated signed station census determines which retained promenade
+the planar scope intersects. If two promenade runs intersect it, narrow the
+scope or ask which street. A packed page or unsuitable supplier does not make
+the other street the intended one. After the scope identifies one street,
+the same disjoint native verifier checks that actual explicit placement fits.
+It does not create a road, issue a review token or change the World.
+
+The data-only export deliberately keeps both **Director command + admitted
+hash** and **explicit V3 command + admitted hash**, separately and replayably.
+Only the latter can go to the existing opt-in explicit review and writer
+after the operator approves it. Neither the exported JSON nor its Director
+digest is an authority or a saved World event. The
+[common aggregate entry](../../installed.ts) has no V3 writer by default.
+
+This distinction is needed because the existing
+[portable amendment](../../../player/portable-amendment.ts) requires the
+reviewed wire bytes to equal the one submitted row's command. It cannot
+silently exchange an abstract multi-role request for lowered bytes. The
+[typed Site source](../../../../../asset-packs/settlement/specialists/site/typed-source.ts)
+matches its input hash to the durable receipt and is genesis-bound for this
+family; it cannot carry two different intents for an existing-world V3
+append without a new versioned record. The normal Composer's new-world
+admission must not be reused to confer existing-world access. There is no
+new menu, aggregate editor lifecycle or automatic submit.
+
+The [scope export integration](../../../../../tests/integration/spatial/signed-verge-export.test.ts)
+uses two genuine, independently commissioned 1.20 m signed promenades in one
+World. A scope covering both asks for input on warm and cold reads. Narrowing
+the same abstract draft to one produces two exact admitted documents with
+distinct hashes. The existing separate explicit approval is required to
+publish; only its hash is in the receipt, and the native parts reopen on both
+tiers. This does not demonstrate the abstract request as a durable command.

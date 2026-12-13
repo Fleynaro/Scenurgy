@@ -1,6 +1,7 @@
 import {
   canonicalJson,
   ContractFault,
+  freezeData,
   GenerationGateway,
   parseSymbol,
   type GenerationIR,
@@ -30,6 +31,7 @@ import {
 } from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
+import { openSidewalkRead, type ScopedSidewalk } from "../sidewalk-receiver";
 import {
   decodeFixtureCommand,
   fixtureRoleLimit,
@@ -40,9 +42,9 @@ import {
   type FixtureCommand,
   type FixtureEdition,
 } from "./contract";
-import { admittedBirth } from "./custody";
+import { admittedBirth, fixtureSitePrefix } from "./custody";
 import { qualifySidewalkVerge, type VergeSelection } from "./selection";
-import type { VergeSelectionWindow } from "./selection-demand";
+import { vergeInventory, type VergeSelectionWindow } from "./selection-demand";
 import { buildSidewalkFixtures, eligibleFixtures, type FixtureNomination } from "./stock";
 
 type Review = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]>;
@@ -309,6 +311,153 @@ export async function reviewSidewalkFixtures(
   return proof && isCurrent(journal, snap, signal) ? { ...snap, hash: admitted.hash } : undefined;
 }
 
+type AdmittedDraft = Extract<Awaited<ReturnType<GenerationGateway["admit"]>>, { kind: "Admitted" }>;
+type QualifiedVerge = Extract<
+  Awaited<ReturnType<typeof qualifySidewalkVerge>>,
+  { kind: "Witness" }
+>["value"];
+
+/** The existing concrete grammar is the sole writer input. Bind a lowering
+ * to all original scope bounds and independently measure that same operation,
+ * not a custom detached path that can choose another compatible provider. */
+async function lowerSelection(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  snap: GenerationSnapshot,
+  gateway: GenerationGateway,
+  original: AdmittedDraft,
+  selected: QualifiedVerge,
+  signal: AbortSignal,
+) {
+  const rows = new Map<LocalId, SelectedStock>(
+    selected.physical.map(({ role, provider, type, physical }) => [
+      role,
+      { provider, type, physical },
+    ]),
+  );
+  const placements = selected.advisory.placements.flatMap((p) => {
+    const pin = rows.get(p.role);
+    return pin ? [{ ...p, capability: pin.type }] : [];
+  });
+  if (placements.length !== selected.advisory.placements.length || rows.size !== placements.length)
+    return refuse("RejectedAssignment");
+  const command = canonicalJson(
+    placeSidewalkFixtureDraft(snap.head, original.ir.commandId, {
+      bounds: { min: original.ir.scope.min, max: original.ir.scope.max },
+      placements,
+    }),
+  );
+  const admitted = await gateway.admit(command);
+  if (!isCurrent(journal, snap, signal)) return refuse("Stale");
+  if (admitted.kind !== "Admitted") return refuse("Unsupported");
+  const restriction = { hash: admitted.hash, stock: rows };
+  const proof = await prepare(journal, kit, snap, admitted.ir, admitted.hash, signal, restriction);
+  if (!isCurrent(journal, snap, signal)) return refuse("Stale");
+  // For example, a second renderer for an identical type may not be
+  // representable in the unchanged manual command. No silent substitution.
+  if (!proof) return refuse("RejectedAssignment");
+  return { kind: "Lowered" as const, command, hash: admitted.hash, restriction };
+}
+
+/** Explicitly two separately admitted documents, never an issued approval or
+ * evidence of a committed command. The preserved original is for review
+ * provenance only; only the explicit command can acquire an ordinary V3 receipt. */
+export interface DetachedVergeProposal {
+  readonly kind: "Proposal";
+  readonly schema: "site:detached-verge-proposal/1";
+  readonly catalog: string;
+  readonly director: { readonly command: string; readonly hash: string };
+  readonly explicit: { readonly command: string; readonly hash: string };
+  readonly selected: VergeSelection;
+}
+
+/** Scope selects the retained street only if unambiguous. The host still
+ * supplies the existing typed meter/mm profile; V3 did not register this
+ * as a scope-level Director predicate. No new menu, live writer or token.
+ * @param journal - Original, verified revision-one World.
+ * @param command - Exact structured Director JSON, including the local scope.
+ * @param profile - Existing V3 physical bounds, with no street identity or positions.
+ * @param signal - Current detached read lifetime. */
+export async function exportSidewalkVergeProposal(
+  journal: WorldJournal,
+  command: string,
+  profile: Omit<VergeSelectionWindow, "zone" | "clearWidthMm">,
+  signal: AbortSignal,
+): Promise<
+  | DetachedVergeProposal
+  | GenerationUnresolved
+  | {
+      readonly kind: "NeedsInput";
+      readonly reason: "AmbiguousStreet";
+      readonly streets: readonly ScopedSidewalk[];
+    }
+> {
+  const snap = journal.snapshot();
+  const { head } = snap;
+  const current = () => isCurrent(journal, snap, signal);
+  if (!current()) return refuse("Stale");
+  if (head.catalog !== sidewalkVergeGroupCatalog || head.revision !== 1 || head.parent)
+    return refuse("Unsupported");
+  // Snapshot caller-owned options before any asynchronous source read.
+  // Hard clear width is supplied only by the selected retained street.
+  const limits = {
+    headroomMm: profile.headroomMm,
+    edgeInsetMm: profile.edgeInsetMm,
+    verge: { ...profile.verge },
+    ...(profile.sides && { sides: [...profile.sides] }),
+  };
+  try {
+    const kit = await siteForLock(head.catalog);
+    const gateway = new GenerationGateway(kit.metadata, siteAuthority(head, kit));
+    const original = await gateway.admit(command);
+    if (!current()) return refuse("Stale");
+    if (original.kind !== "Admitted") return refuse("Unsupported");
+    const inventory = vergeInventory(original.ir, kit);
+    if (!inventory) return refuse("Unsupported");
+    const prefix = fixtureSitePrefix(journal, snap);
+    const read = prefix && (await openSidewalkRead(prefix.source, signal));
+    if (!current()) return refuse("Stale");
+    if (!read) return refuse("IncompleteContext");
+    const streets = read.vergeStreets(inventory.bounds);
+    const street = streets[0];
+    if (!street) return refuse("IncompleteContext");
+    if (streets.length > 1)
+      return freezeData({ kind: "NeedsInput", reason: "AmbiguousStreet", streets });
+    const qualified = await qualifySidewalkVerge(
+      journal,
+      command,
+      { ...limits, ...street },
+      signal,
+    );
+    if (!current()) return refuse("Stale");
+    if (qualified.kind !== "Witness") return qualified;
+    const explicit = await lowerSelection(
+      journal,
+      kit,
+      snap,
+      gateway,
+      original,
+      qualified.value,
+      signal,
+    );
+    if (!current()) return refuse("Stale");
+    if (explicit.kind !== "Lowered") return explicit;
+    return freezeData({
+      kind: "Proposal",
+      schema: "site:detached-verge-proposal/1",
+      catalog: head.catalog,
+      director: { command, hash: original.hash },
+      explicit: { command: explicit.command, hash: explicit.hash },
+      selected: qualified.value.advisory,
+    });
+  } catch (error) {
+    if (!current()) return refuse("Stale");
+    if (error instanceof ContractFault)
+      return refuse(error.code === "BudgetExceeded" ? "BudgetExceeded" : "RejectedAssignment");
+    throw error;
+  }
+}
+
 /** Re-admit the original abstract roles and independently reproduce every
  * selected stock seal before lowering to the unchanged explicit V3 grammar.
  * Only resulting roles/places are durable in that grammar; the abstract
@@ -346,55 +495,28 @@ export async function reviewSelectedSidewalkVerge(
     if (!current()) return refuse("Stale");
     if (selected.kind !== "Witness") return selected;
     if (canonicalJson(selected.value.advisory) !== seen) return refuse("RejectedAssignment");
-    const rows = new Map<LocalId, SelectedStock>(
-      selected.value.physical.map(({ role, provider, type, physical }) => [
-        role,
-        { provider, type, physical },
-      ]),
-    );
-    const placements = selected.value.advisory.placements.flatMap((p) => {
-      const pin = rows.get(p.role);
-      return pin ? [{ ...p, capability: pin.type }] : [];
-    });
-    if (
-      placements.length !== selected.value.advisory.placements.length ||
-      rows.size !== placements.length
-    )
-      return refuse("RejectedAssignment");
-    const command = canonicalJson(
-      placeSidewalkFixtureDraft(head, original.ir.commandId, {
-        bounds: { min: original.ir.scope.min, max: original.ir.scope.max },
-        placements,
-      }),
-    );
-    const admitted = await gateway.admit(command);
-    if (!current()) return refuse("Stale");
-    if (admitted.kind !== "Admitted") return refuse("Unsupported");
-    const restriction = { hash: admitted.hash, stock: rows };
-    const proof = await prepare(
+    const lowered = await lowerSelection(
       journal,
       kit,
       snap,
-      admitted.ir,
-      admitted.hash,
+      gateway,
+      original,
+      selected.value,
       signal,
-      restriction,
     );
     if (!current()) return refuse("Stale");
-    // Refuse a nomination that the historical concrete operation could not
-    // express (for example, a different renderer for an equal type).
-    if (!proof) return refuse("RejectedAssignment");
+    if (lowered.kind !== "Lowered") return lowered;
     const review = Object.freeze({
       kind: "Reviewed" as const,
       intent: original.hash,
-      hash: admitted.hash,
-      command,
+      hash: lowered.hash,
+      command: lowered.command,
     });
     issuedSelections.set(review, {
       journal,
       kit,
-      review: { ...snap, hash: admitted.hash },
-      selected: restriction,
+      review: { ...snap, hash: lowered.hash },
+      selected: lowered.restriction,
       lifetime: signal,
     });
     return review;
