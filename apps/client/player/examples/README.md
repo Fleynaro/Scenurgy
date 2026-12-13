@@ -83,6 +83,12 @@ reopens the [original resident edition](../../composition/site/resident-rooms.ed
 and walks both branches each way without a second spawn. It does not give
 ordinary Standard stairs new movement permissions.
 
+![West-facing gallery, measured floors and street after Continue](../../../../tests/integration/player/west-gallery.svg)
+
+This is a CPU projection of actual floor and street triangles after Continue,
+not a camera screenshot. Rebuild it from the repository root with
+`SCENURGY_WRITE_GALLERY_PLAN=1 npx vitest run tests/integration/player/west-gallery.test.ts --maxWorkers=1 --minWorkers=1`.
+
 ## Import two off-centre homes
 
 Download [Shifted homes](shifted-homes.json). At `/world.html`, choose
