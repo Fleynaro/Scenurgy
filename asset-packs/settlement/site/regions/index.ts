@@ -93,6 +93,27 @@ export function planDistricts(
     const { field, kit } = context,
       { plan } = field;
     const effective = commonRims(zones);
+    // A supported local service need not have a legal exterior producer.
+    // For example, a subtractive provider cannot replace an unowned terrain
+    // pad just because its envelope fits a street. Reopening local placements
+    // cannot change that catalog decision. Keep unknown types, missing
+    // evidence, geometric refusals and unavailable budgets on their existing
+    // paths. Validate the caller's authority above before probing stock.
+    const choices = effective.map((zone) => ({
+      zone,
+      available: kit.stock.rows.filter((row) => serves(context, zone, row)),
+    }));
+    if (
+      choices.some(
+        ({ zone, available }) =>
+          !available.length &&
+          kit.metadata.hasActiveType(zone.type, { setting: "site:setting" }) &&
+          kit.stock.rows.some((row) => kit.metadata.isSubtype(row.type, zone.type)),
+      )
+    ) {
+      decisions?.record("missing_signed_provider");
+      return { kind: "Unresolved", reason: "Unsupported" };
+    }
     const paired = pairedDistricts(context, zones);
     const legacy = installedDenseAuthor(kit, kit.metadata.lock);
     const admitted = pageFit && (legacy || paired.size) ? pageFit : undefined;
@@ -112,11 +133,10 @@ export function planDistricts(
     const grants = gradeScopes(effective, paired);
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
-    const proposals = effective.map((zone) => {
+    const proposals = choices.map(({ zone, available }) => {
       const shared = admitted && paired.has(zone.id);
       const capacity = admitted && (legacy || shared) ? densePageOwnerLimit : 1;
       const tight = !shared && pressure?.has(zone.id);
-      const available = kit.stock.rows.filter((r) => serves(context, zone, r));
       const style = zone.style ?? plan.style;
       const offers: Offer[] = [];
       const possible = shortfall && new Map<string, Set<string>>();

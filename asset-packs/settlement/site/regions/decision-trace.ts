@@ -7,6 +7,7 @@ const reasons = [
   "road_graph_missing",
   "parcel_fit_declined",
   "stock_proof_declined",
+  "missing_signed_provider",
   "exact_storey_fixed",
   "alternate_storey_tried",
   "alternate_storey_fit",

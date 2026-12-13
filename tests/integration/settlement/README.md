@@ -2,6 +2,21 @@
 
 [Integration suite map](../README.md)
 
+[Signed basin](signed-basin.test.ts) checks the distinction between a
+local underground placement and [authority to replace a signed pad](../../../asset-packs/settlement/site/regions/README.md#local-stock-and-signed-substrate-authority).
+The [two-order window](signed-basin.ts) uses independent in-process
+worker transports and actual Havok contact admission. Run
+`SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/signed-basin.test.ts --maxWorkers=1 --minWorkers=1`.
+The optional 1.13 survey has one local lake, one channel and a traversable
+cavern. The river and towpath continue into a signed 5 × 5 window 741.477 km
+west; no intervening geometry is requested. The centred window contains
+1,096 stems across four families and 148 near mineral shells. Peak measured
+mesh plus solid input is 853,230 bytes per page, not process memory or a
+mobile benchmark. All 40 interfaces are checked per tier (18 wet intervals).
+The local gallery walk takes 332 native ticks. A **separately spawned**
+walker crosses the signed road seam and returns in 158 uninterrupted ticks.
+The same retained checkpoint remains unchanged.
+
 [Fitted rock checks](mineral-bed.test.ts) hold 1.12 and 1.13 against
 [independent rays and shear recovery](mineral-read.ts), paired native
 contacts and distant neighbouring supports. Run

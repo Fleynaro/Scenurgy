@@ -37,6 +37,37 @@ port. In the original regional edition the local survey must already supply it.
 before the first commitment. Neither profile may break a closed boundary, use a
 flooded road outlet or create an independent city with a new road graph.
 
+### Local stock and signed substrate authority
+
+The [eligibility contract](plots.ts) requires a dry, additive provider
+with an entrance or use approach. An active local type whose installed
+providers **all** lack that contract cannot be repaired by trying a
+different order of parcels. After validating the grant, zone format
+and work limits, the [planner](index.ts) returns `Unsupported` once
+and records `missing_signed_provider`. It does not infer a hard
+incompatibility from an unknown name, absence of local stock or a failed
+geometric fit. Valid stock still goes through the same measured search.
+
+This distinction matters for a subtractive ground joint. The
+[retained landscape](../../builders/site/landscape.ts) can retire the
+whole original support pad. The [signed reader](../../builders/site/frontier.ts)
+does not have that authority. Emitting a cavern on top of those unchanged
+quads would leave its descending mouth sealed. A future grant needs to
+identify the full dry cut, its halo and ownership across affected pages,
+verify its collar, replaced faces, open approach and preserved protected
+support against actual indexed geometry, and replay on the exact lock.
+There is no signed cave placement in this edition.
+
+The [cold basin test](../../../../tests/integration/settlement/signed-basin.test.ts)
+pins the successful dry frontage packets and the separate negative
+request on the same scope. In another request it checks a retained
+underground gallery and a distant river from one unmodified World.
+The [25-page reader](../../../../tests/integration/settlement/signed-basin.ts)
+measures the shore on both tiers, the road on both sides of the
+neighbour seam and collision-free liquid at the same seam. These are
+two physical walks, **not** one continuous navigation between the survey
+and a distant cave.
+
 ### Unpainted exterior: present boundary and proposed policy
 
 The Standard reader can restore dry land on either side of an unpainted far

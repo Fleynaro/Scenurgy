@@ -69,11 +69,11 @@ function edges(page: Page, axis: 0 | 1, high: boolean, pitch: number) {
   return rim.sort((a, b) => a[0] - b[0]);
 }
 
-/** @param pages - 5×5 row-major signed field. @param axis - Flow axis.
- * @param pitch - Physical station scale.
- * @returns Width and lateral drift from rendered water cuts; the source
- * guide is deliberately unavailable to this independent observer. */
-export function joins(pages: Page[], axis: 0 | 1, pitch: number) {
+/** @param pages - Row-major 5x5 field of actual neighbour packets.
+ * @param pitch - Station scale. @returns Checked adjoining wet intervals,
+ * including straight channels with intentionally fixed bearings. */
+export function wetJoins(pages: Page[], pitch: number) {
+  if (pages.length !== 25) throw Error("Partial signed window");
   let wet = 0;
   for (const [k, page] of pages.entries())
     for (const n of [0, 1] as const) {
@@ -108,6 +108,15 @@ export function joins(pages: Page[], axis: 0 | 1, pitch: number) {
         if (l.water) wet++;
       }
     }
+  return wet;
+}
+
+/** @param pages - 5×5 row-major signed field. @param axis - Flow axis.
+ * @param pitch - Physical station scale.
+ * @returns Width and lateral drift from rendered water cuts; the source
+ * guide is deliberately unavailable to this independent observer. */
+export function joins(pages: Page[], axis: 0 | 1, pitch: number) {
+  const wet = wetJoins(pages, pitch);
   const top = projection(pages, pitch),
     widths = new Set<number>(),
     centres = new Set<number>();
