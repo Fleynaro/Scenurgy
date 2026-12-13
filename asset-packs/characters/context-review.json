@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "characters",
+      "model": "human",
+      "file": "human.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "characters",
+      "model": "species",
+      "file": "species.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "characters",
+      "model": "wear-characters-base-top",
+      "file": "wear-characters-base-top.jpg",
+      "quality": "hd",
+      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+    },
+    {
+      "pack": "characters",
+      "model": "wear-characters-base-bottom",
+      "file": "wear-characters-base-bottom.jpg",
+      "quality": "hd",
+      "camera": [0.53, 0.75, 1.62, 0, 0.59, 0, 0.74]
+    },
+    {
+      "pack": "characters",
+      "model": "wear-characters-headwear",
+      "file": "wear-characters-headwear.jpg",
+      "quality": "hd",
+      "camera": [0.36, 1.74, 0.93, 0, 1.65, 0, 0.48]
+    }
+  ]
+}

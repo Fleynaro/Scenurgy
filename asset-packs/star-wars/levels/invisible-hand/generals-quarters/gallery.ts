@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import {
   checkedGalleryValues,
   type GalleryBuilder,
@@ -69,8 +70,28 @@ export class GeneralsQuartersBuilder implements GalleryBuilder {
   readonly build = async (values: GalleryValues) => {
     const c = checkedGalleryValues(this, values) as QuartersControls;
     const { meshes, facts } = await buildGeneralsQuarters(c.lod as Detail, c);
-    if (!c.stars) return { meshes, facts };
+    const forward = c.shoulder + c.bowRadius;
+    const stage = interiorStage({
+      width: c.halfWidth * 2,
+      depth: forward - c.aft,
+      height: c.height,
+      center: [0, 0, (forward + c.aft) / 2],
+      tint: c.lampColor,
+      glow: c.glow,
+      cutaway: c.cutaway,
+      camera: [
+        c.portalX,
+        c.upperHeight + 1.82,
+        c.aft + 1.8,
+        0,
+        c.height * 0.32,
+        c.shoulder + c.bowRadius * 0.6,
+        0.898,
+      ],
+    });
+    if (!c.stars) return { meshes, facts, stage };
     return {
+      stage,
       presentation: "space" as const,
       meshes: c.starCount ? [...meshes, backdrop(c.seed, c.starCount)] : meshes,
       facts,
@@ -113,7 +134,7 @@ function component(
         c.lod as Detail,
         c as Partial<QuartersControls>,
       );
-      return { meshes, facts };
+      return { meshes, facts, stage: { profile: "deck" as const } };
     },
   };
 }

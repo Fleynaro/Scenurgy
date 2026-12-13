@@ -1,3 +1,6 @@
+import { stagedGallery } from "@scenurgy/asset-sdk";
 import { fixtures, publicSpaceManifest } from "./index";
 /** Trusted Models discovery only; selecting a card never grants World placement. */
-export default fixtures.map((f) => f.card(publicSpaceManifest));
+const cards = fixtures.map((f) => f.card(publicSpaceManifest));
+
+export default stagedGallery(cards, { profile: "landscape" });

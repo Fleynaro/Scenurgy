@@ -1,0 +1,605 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "indoor-props",
+      "model": "kettle",
+      "file": "kettle.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "saucepan",
+      "file": "saucepan.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "frying-pan",
+      "file": "frying-pan.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "stockpot",
+      "file": "stockpot.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "colander",
+      "file": "colander.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "cutting-board",
+      "file": "cutting-board.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "rolling-pin",
+      "file": "rolling-pin.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "whisk",
+      "file": "whisk.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "ladle",
+      "file": "ladle.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "grater",
+      "file": "grater.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "dinner-plate",
+      "file": "dinner-plate.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "bowl",
+      "file": "bowl.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "teacup",
+      "file": "teacup.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "saucer",
+      "file": "saucer.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "tankard",
+      "file": "tankard.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "wineglass",
+      "file": "wineglass.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "pitcher",
+      "file": "pitcher.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "teapot",
+      "file": "teapot.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "fork",
+      "file": "fork.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "spoon",
+      "file": "spoon.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "butter-spreader",
+      "file": "butter-spreader.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "salt-shaker",
+      "file": "salt-shaker.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "broom",
+      "file": "broom.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "dustpan",
+      "file": "dustpan.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "bucket",
+      "file": "bucket.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "mop",
+      "file": "mop.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "laundry-basket",
+      "file": "laundry-basket.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "scrub-brush",
+      "file": "scrub-brush.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "washboard",
+      "file": "washboard.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "clothes-hanger",
+      "file": "clothes-hanger.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "soap-dish",
+      "file": "soap-dish.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "soap-dispenser",
+      "file": "soap-dispenser.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "toothbrush",
+      "file": "toothbrush.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "toothpaste-tube",
+      "file": "toothpaste-tube.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "towel-rail",
+      "file": "towel-rail.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "bath-sponge",
+      "file": "bath-sponge.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "potted-plant",
+      "file": "potted-plant.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "vase",
+      "file": "vase.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "candlestick",
+      "file": "candlestick.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "picture-frame",
+      "file": "picture-frame.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "wall-mirror",
+      "file": "wall-mirror.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "hourglass",
+      "file": "hourglass.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "tabletop-chest",
+      "file": "tabletop-chest.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "incense-holder",
+      "file": "incense-holder.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "throw-pillow",
+      "file": "throw-pillow.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "rolled-towel",
+      "file": "rolled-towel.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "rug",
+      "file": "rug.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "curtain",
+      "file": "curtain.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "folded-blanket",
+      "file": "folded-blanket.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "placemat",
+      "file": "placemat.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "camera",
+      "file": "camera.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "computer",
+      "file": "computer.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "headphones",
+      "file": "headphones.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "integrated-circuit",
+      "file": "integrated-circuit.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "keyboard",
+      "file": "keyboard.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "laptop",
+      "file": "laptop.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "loudspeaker",
+      "file": "loudspeaker.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "monitor",
+      "file": "monitor.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "mouse",
+      "file": "mouse.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "radio",
+      "file": "radio.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "smartphone",
+      "file": "smartphone.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "wire",
+      "file": "wire.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "bench-vise",
+      "file": "bench-vise.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "hammer",
+      "file": "hammer.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "hand-drill",
+      "file": "hand-drill.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "paintbrush",
+      "file": "paintbrush.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "pliers",
+      "file": "pliers.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "screwdriver",
+      "file": "screwdriver.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "spirit-level",
+      "file": "spirit-level.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "tape-measure",
+      "file": "tape-measure.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "tool-case",
+      "file": "tool-case.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "wrench",
+      "file": "wrench.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "desk-lamp",
+      "file": "desk-lamp.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "lantern",
+      "file": "lantern.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "light-bulb",
+      "file": "light-bulb.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "oil-lamp",
+      "file": "oil-lamp.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "pendant-light",
+      "file": "pendant-light.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "wall-sconce",
+      "file": "wall-sconce.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "abacus",
+      "file": "abacus.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "calculator",
+      "file": "calculator.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "inkwell",
+      "file": "inkwell.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "notebook",
+      "file": "notebook.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "pen",
+      "file": "pen.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "pencil",
+      "file": "pencil.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "ruler",
+      "file": "ruler.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "scissors",
+      "file": "scissors.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "stapler",
+      "file": "stapler.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "typewriter",
+      "file": "typewriter.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "blender",
+      "file": "blender.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "coffee-maker",
+      "file": "coffee-maker.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "cooker",
+      "file": "cooker.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "hair-dryer",
+      "file": "hair-dryer.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "iron",
+      "file": "iron.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "microwave",
+      "file": "microwave.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "refrigerator",
+      "file": "refrigerator.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "rotary-phone",
+      "file": "rotary-phone.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "sewing-machine",
+      "file": "sewing-machine.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "table-fan",
+      "file": "table-fan.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "toaster",
+      "file": "toaster.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "indoor-props",
+      "model": "washing-machine",
+      "file": "washing-machine.jpg",
+      "quality": "hd"
+    }
+  ]
+}

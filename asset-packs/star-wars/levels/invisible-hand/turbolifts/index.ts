@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import {
   checkedGalleryValues,
   type AssetConstruction,
@@ -170,8 +171,22 @@ function card(
     presets,
     async build(input) {
       const patch = checkedGalleryValues({ fields }, input) as Partial<TurboliftControls>;
-      const { meshes, facts } = await render(kind, patch.lod as LiftLod, patch);
-      return { meshes, facts };
+      const { meshes, facts, c, half, height } = await render(kind, patch.lod as LiftLod, patch);
+      const depth = kind === "cabin" ? c.carDepth : c.lobbyDepth;
+      return {
+        meshes,
+        facts,
+        stage: interiorStage({
+          width: half * 2,
+          height,
+          depth,
+          center: [0, 0, -depth / 2],
+          heading: Math.PI,
+          tint: c.lampTint,
+          glow: c.glow,
+          cutaway: c.cutaway,
+        }),
+      };
     },
   };
 }

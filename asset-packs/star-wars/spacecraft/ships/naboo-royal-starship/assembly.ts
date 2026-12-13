@@ -1,5 +1,6 @@
 import type { GalleryMesh, GalleryModel, LocalPose } from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
+import { platedAlloy } from "../../shared/plated-alloy";
 import { gear, legs, royalBoardingPoint } from "./gear";
 import { hull } from "./hull";
 import { nacelles } from "./nacelles";
@@ -60,19 +61,14 @@ export function royalAnchors(overrides: Partial<RoyalControls> = {}): {
   };
 }
 /** @param controls - PBR controls. @returns Bounded palette by semantic role.
- * The workbench has no cube map. A moderate dielectric contribution keeps
- * silver readable when the reflected studio light falls outside the frame. */
+ * Chrome and trim share a conductive base. Collars are brushed separately,
+ * with a broader specular lobe than the polished outer skin. */
 export function palette(controls: RoyalControls): Record<Finish, GalleryFinish> {
   const gloss = controls.polish / 100,
     age = controls.wear / 100;
-  const silver = {
-    metallic: 0.34 + gloss * 0.22,
-    roughness: 0.53 - 0.36 * gloss,
-    clearFinish: gloss,
-    weathering: age,
-  };
+  const silver = platedAlloy(controls.hullColor, gloss, age);
   return {
-    silver: { ...silver, rgb: controls.hullColor },
+    silver,
     trim: { ...silver, rgb: controls.trimColor, roughness: 0.59 - 0.3 * gloss },
     titanium: { rgb: 0x414854, roughness: 0.43, metallic: 0.44, weathering: age },
     seal: { rgb: 0x13171c, roughness: 0.5, metallic: 0.12 },

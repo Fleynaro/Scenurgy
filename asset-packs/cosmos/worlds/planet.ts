@@ -169,10 +169,11 @@ function circulation(p: Planet): (d: V) => Sample {
   };
 }
 
-/** @param p - Optical envelopes and wind controls. @returns Optional overlapping optical layers.
+/** @param p - Optical envelopes and wind controls. @param close - Match the primary chart sampling tier.
+ * @returns Optional overlapping optical layers.
  * The outer optical profile follows the live view and directional source. Clouds
  * have ordinary diffuse lighting, with no reflected far-side layer at grazing incidence. */
-function air(p: Planet): GalleryMesh[] {
+function air(p: Planet, close: boolean): GalleryMesh[] {
   const meshes: GalleryMesh[] = [];
   const top =
     p.kind === "solid"
@@ -201,9 +202,9 @@ function air(p: Planet): GalleryMesh[] {
         // follow the same shear, rather than independent per-pixel white noise.
         // Soften only when the renderer has no optical map to minify for us.
         const front = p.clouds + 0.78 * body + 0.29 * fine;
-        const close = p.lod === "near";
-        const core = close ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
-        const filament = close
+        const mapped = p.lod === "near";
+        const core = mapped ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
+        const filament = mapped
           ? ramp(0.17, 0.48, p.clouds) *
             ramp(0.105, 0.011, Math.abs(front - 0.385)) *
             ramp(-0.15, 0.24, fine + 0.21 * body)
@@ -216,7 +217,7 @@ function air(p: Planet): GalleryMesh[] {
           region: opacity > 0.48 ? "fronts" : "wisps",
         };
       },
-      true,
+      { weather: true, close },
     );
     // The shell covers one sky. Drawing its far hemisphere with reversed normals
     // would incorrectly light a white stroke through the dark limb.
@@ -356,8 +357,9 @@ class PlanetBuilder implements GalleryBuilder {
   readonly fields = planetControls.fields;
   readonly presets = planetPresets;
 
-  /** @param values - Complete admitted recipe. @returns Display-space geometry and independent SI facts. */
-  build(values: GalleryValues): GalleryModel {
+  /** @param values - Complete admitted recipe. @param close - Standalone near-map opt-in.
+   * @returns Display-space geometry and independent SI facts. */
+  build(values: GalleryValues, close = false): GalleryModel {
     const p = planetControls.read(values);
     const globe = mappedShell(
       p,
@@ -368,6 +370,7 @@ class PlanetBuilder implements GalleryBuilder {
         roughness: p.roughness,
       },
       p.kind === "solid" ? crust(p) : circulation(p),
+      { close },
     );
     return {
       presentation: "space",
@@ -376,7 +379,7 @@ class PlanetBuilder implements GalleryBuilder {
         satellites: p.moonCount,
         ringOuterRadius: p.ringOpacity ? p.ringInner + p.ringWidth : 0,
       },
-      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p)],
+      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p, close)],
     };
   }
 }

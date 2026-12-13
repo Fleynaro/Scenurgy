@@ -1,3 +1,4 @@
+import { metricChart } from "../../shared/metric-uv";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { HangarLod, MainHangarControls } from "./controls";
 import type { Coating } from "./identity";
@@ -63,36 +64,30 @@ export function patina(c: MainHangarControls, lod: HangarLod) {
     }
   return (b: GeometryBatch) => {
     const points = b.positions,
-      uv = new Float32Array((points.length * 2) / 3),
+      uv = metricChart(points, b.normals, 3.2),
       colors = new Float32Array((points.length * 4) / 3);
     for (const s of b.surfaces) {
       const start = s.firstIndex,
         end = start + s.indexCount;
-      const lo = [Infinity, Infinity, Infinity],
-        hi = [-Infinity, -Infinity, -Infinity];
+      // The per-panel pigment is intrinsic to this plate, while the
+      // independently projected milling marks continue through its seam.
+      let x = Infinity,
+        z = Infinity;
       for (let i = start; i < end; i++) {
         const k = 3 * (b.indices[i] ?? NaN);
-        for (let a = 0; a < 3; a++) {
-          lo[a] = Math.min(lo[a] ?? NaN, points[k + a] ?? NaN);
-          hi[a] = Math.max(hi[a] ?? NaN, points[k + a] ?? NaN);
-        }
+        x = Math.min(x, points[k] ?? NaN);
+        z = Math.min(z, points[k + 2] ?? NaN);
       }
-      const span = (j: number) => (hi[j] ?? NaN) - (lo[j] ?? NaN),
-        U = span(0) > span(2) ? 0 : 2,
-        V = span(1) < 0.12 ? 2 - U : 1;
-      const t = (k: number, j: number) =>
-        ((points[3 * k + j] ?? NaN) - (lo[j] ?? NaN)) / Math.max(1e-6, span(j));
-      const tint = 0.82 + 0.12 * speck(c.seed, Math.round(17 * (lo[0] ?? 0) + 131 * (lo[2] ?? 0)));
+      const tint = 0.82 + 0.12 * speck(c.seed, Math.round(17 * x + 131 * z));
       for (let i = start; i < end; i++) {
-        const k = b.indices[i] ?? NaN,
-          u = t(k, U),
-          v = t(k, V);
-        uv[2 * k] = 0.004 + 0.992 * u;
-        uv[2 * k + 1] = 0.004 + 0.992 * v;
+        const k = b.indices[i] ?? NaN;
         for (let j = 0; j < 3; j++) colors[4 * k + j] = tint;
         colors[4 * k + 3] = 1;
       }
     }
-    return { colors, surfaceMap: { rgba, width: n, height: n, uv } };
+    return {
+      colors,
+      surfaceMap: { grain: 0.45, repeatV: true as const, rgba, width: n, height: n, uv },
+    };
   };
 }

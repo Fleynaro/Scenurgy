@@ -1,3 +1,4 @@
+import { interiorStage } from "../../../shared/interior-stage";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { bridgeShellDefaults, bridgeShellFields } from "../controls";
 import { buildCommandBridgeScene } from "./index";
@@ -176,7 +177,7 @@ const current: GalleryBuilder = {
       values: { ...values, sealed: true, emission: 0.02, overhead: false, rows: 1, wingTurn: 0 },
     },
   ],
-  build(data) {
+  async build(data) {
     const number = (key: string) => {
       const value = data[key];
       if (typeof value !== "number" || !Number.isFinite(value))
@@ -192,7 +193,7 @@ const current: GalleryBuilder = {
     if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Invalid bridge level of detail");
     const finish = { emission: number("emission"), signal: number("signal") };
     const sealed = toggle("sealed");
-    return buildCommandBridgeScene(lod, {
+    const result = await buildCommandBridgeScene(lod, {
       shell: {
         sealed,
         cutaway: toggle("cutaway"),
@@ -221,6 +222,22 @@ const current: GalleryBuilder = {
       wingWidth: number("wingWidth"),
       ...(!sealed && toggle("approach") ? { approach: {} } : {}),
     });
+    // Looking aft from the open centreline keeps the raised bridge, ramp
+    // and wing returns in frame without starting inside the rear consoles.
+    const { width, height, depth, light, glow } = bridgeShellDefaults;
+    return {
+      ...result,
+      stage: interiorStage({
+        width,
+        height,
+        depth,
+        tint: light,
+        glow,
+        cutaway: toggle("cutaway"),
+        heading: Math.PI,
+        camera: [0, 1.43, 0.4 * depth, 0, 1.58, -0.23 * depth, 0.99],
+      }),
+    };
   },
 };
 

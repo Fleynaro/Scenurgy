@@ -73,9 +73,18 @@ export default {
     const finishes = Object.fromEntries(
       Object.entries(palette(p)).map(([k, f]) => [symbol("coat." + k), f]),
     );
-    return buildGalleryProvider(starWarsManifest, linkWalkway, p, level, 0, finishes, {
-      min: [-82, -2, -82],
-      max: [82, 1, 82],
-    });
+    const result = await buildGalleryProvider(
+      starWarsManifest,
+      linkWalkway,
+      p,
+      level,
+      0,
+      finishes,
+      {
+        min: [-82, -2, -82],
+        max: [82, 1, 82],
+      },
+    );
+    return { ...result, stage: { profile: "deck" as const, elevation: 0.74 } };
   },
 } satisfies GalleryBuilder;

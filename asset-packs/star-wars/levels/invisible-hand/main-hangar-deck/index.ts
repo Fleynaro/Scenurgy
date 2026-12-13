@@ -99,7 +99,12 @@ function card(kind: HangarPiece | "deck", name: string, variants: Variant[]): Ga
             );
       // These are zero-thickness spacecraft skins. The ungrounded studio
       // avoids a second depth surface beneath the active contact plane.
-      return { meshes, facts, presentation: "space" };
+      return {
+        meshes,
+        facts,
+        presentation: "space",
+        stage: { profile: "interior", elevation: 0.75 },
+      };
     },
   };
 }

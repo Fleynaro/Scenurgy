@@ -1,3 +1,4 @@
+import { passageStudy } from "../transfer-corridors/study";
 import {
   GallerySurfaceMapBudget,
   checkedGalleryValues,
@@ -224,7 +225,17 @@ export const escapeGalleryCards: readonly GalleryBuilder[] = [
     async build(values) {
       const c = checkedGalleryValues({ fields: escapeGalleryFields }, values) as EscapeEdits;
       const r = await buildEscapeGallery(c.lod as EscapeDetail, c);
-      return { meshes: r.meshes, facts: r.facts };
+      return {
+        meshes: r.meshes,
+        facts: r.facts,
+        stage: passageStudy(r.run, {
+          width: r.c.width,
+          height: r.c.height,
+          tint: r.c.lamp,
+          glow: r.c.gain,
+          cutaway: r.c.cutaway,
+        }),
+      };
     },
   },
 ];

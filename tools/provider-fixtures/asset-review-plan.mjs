@@ -83,3 +83,14 @@ function plain(value) {
     [Object.prototype, null].includes(Object.getPrototypeOf(value))
   );
 }
+
+/** Bound the native comparison viewport (16:9), leaving the selected quality
+ * tier free to apply its own physical pixel budget below that ceiling. */
+export function reviewViewport(width = "1536") {
+  if (typeof width !== "string" || !/^\d{3,4}$/u.test(width))
+    throw new Error("Review viewport width must be a multiple of 16 between 640 and 2048");
+  const w = Number(width);
+  if (w < 640 || w > 2048 || w % 16)
+    throw new Error("Review viewport width must be a multiple of 16 between 640 and 2048");
+  return { width: w, height: (w / 16) * 9 };
+}

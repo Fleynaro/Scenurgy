@@ -9,7 +9,7 @@ import type { GalleryMesh, GalleryStage, GallerySurfaceMap } from "@scenurgy/ass
 import { describe, expect, it } from "vitest";
 import { measureModel, orbitRadius } from "../../apps/client/gallery/rendering/bounds";
 import { contextHost } from "../../apps/client/gallery/rendering/context";
-import { StockGrain } from "../../apps/client/gallery/rendering/microstructure";
+import { StockGrain, Microstructure } from "../../apps/client/gallery/rendering/microstructure";
 import {
   admittedStage,
   mipBytes,
@@ -51,9 +51,11 @@ describe("bounded Gallery sampling", () => {
             expect(q.scale).toBeLessThanOrEqual(Math.min(ratio, dpr));
             expect(w * h * q.scale ** 2).toBeLessThanOrEqual(budget + 1e-6);
             expect(Math.max(w, h) * q.scale).toBeLessThanOrEqual(8192 + 1e-6);
-            expect(
-              Math.floor(w * q.scale) - (Math.floor(h * q.scale) * w) / h,
-            ).toBeGreaterThanOrEqual(-1);
+            // Independent integer truncation of a shared pixel scale can
+            // change the cross-product by at most one long-edge dimension.
+            const width = Math.floor(w * q.scale),
+              height = Math.floor(h * q.scale);
+            expect(Math.abs(width * h - height * w)).toBeLessThanOrEqual(Math.max(w, h));
           }
     }
     expect(
@@ -209,7 +211,7 @@ describe("shared presentation admission", () => {
       expect(scene.lights.at(-1)?.intensity).toBe(15);
       host.apply({ profile: "orbit", sky: "none" }, false);
       expect(scene.meshes).toHaveLength(0);
-      host.apply(undefined, false);
+      host.apply(admittedStage(), false);
       expect(host.stats()).toMatchObject({
         profile: "neutral",
         context: false,
@@ -234,7 +236,8 @@ describe("seamless physical-size pigment stocks", () => {
     uv: Float32Array.of(-0.5, -2, 0.5, -2, -0.5, 2, 0.5, 2, 0, 0),
   };
   it("preserves old clamp rules and rejects ambiguous sharing or unsupported coverage", () => {
-    const { repeatV: _, grain: __, ...plain } = map;
+    const { width, height, rgba, uv } = map;
+    const plain = { width, height, rgba, uv };
     const budget = new GallerySurfaceMapBudget();
     expect(budget.bytes(map, 5)).toBe(56);
     expect(budget.bytes({ ...map, grain: 1 }, 5)).toBe(0);
@@ -261,11 +264,18 @@ describe("seamless physical-size pigment stocks", () => {
     try {
       const scene = new Scene(engine);
       const stock = new StockGrain(new PBRMaterial("stock", scene), 0.3, false);
+      const fabric = new Microstructure(new PBRMaterial("fabric", scene), {
+        kind: "weave",
+        strength: 0.4,
+      });
       const defines = new MaterialDefines();
       for (const full of [false, true, false, true]) {
         stock.setQuality(full);
         stock.prepareDefines(defines);
         expect(defines.SCENURGY_STOCK_HD).toBe(full);
+        fabric.setQuality(full);
+        fabric.prepareDefines(defines);
+        expect(defines.SCENURGY_BUNDLE_HD).toBe(full);
       }
     } finally {
       engine.dispose();

@@ -14,14 +14,33 @@ export class Microstructure extends MaterialPluginBase {
    * assigning the derived instance fields. All patterns use the same hooks. */
   private readonly detail?: GalleryDetail;
   /** @param material - Viewer-owned PBR instance.
-   * @param detail - Bounded presentation controls, independent of collision and opacity. */
-  constructor(material: PBRMaterial, detail: GalleryDetail) {
+   * @param detail - Bounded presentation controls, independent of collision and opacity.
+   * @param hd - Enable the extra yarn band only for woven fabrics. */
+  constructor(
+    material: PBRMaterial,
+    detail: GalleryDetail,
+    private hd = false,
+  ) {
     // Babylon rebuilds the material's define list when a second finish
     // registers. Only the last plugin keeps its automatic class define.
     // Explicit flags are collected from every plugin on each rebuild.
-    const defines = { ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true };
+    const defines = {
+      ["SCENURGY_DETAIL_" + detail.kind.toUpperCase()]: true,
+      ...(detail.kind === "weave" && { SCENURGY_BUNDLE_HD: false }),
+    };
     super(material, "Microstructure_" + detail.kind, 192, defines, true, true);
     this.detail = detail;
+  }
+
+  /** @param hd - Recompile only the weave program on a tier transition. */
+  public setQuality(hd: boolean) {
+    if (this.hd === hd || this.detail?.kind !== "weave") return;
+    this.hd = hd;
+    this.markAllDefinesAsDirty();
+  }
+  /** @param defines - Share a single extra program across all woven swatches. */
+  public override prepareDefines(defines: MaterialDefines) {
+    if (this.detail?.kind === "weave") defines.SCENURGY_BUNDLE_HD = this.hd;
   }
 
   /** @returns A distinct Babylon effect define per GLSL program. The base
@@ -141,6 +160,22 @@ const pattern: Record<GalleryDetail["kind"], string> = {
     vec3 tuft=detailBand(detailNoise(textileMM*.26))*(1.-smoothstep(1.5,6.,footprint));
     vec2 detailGradient=.07*thread.yz+.12*tuft.yz;
     surfaceAlbedo*=1.+detailAmount*(.18*thread.x+.37*tuft.x);
+    #ifdef SCENURGY_BUNDLE_HD
+      // A broad interlaced yarn remains individually resolvable after the
+      // finer thread vanishes. Alternate the high strand at each crossing.
+      // Filter both axes against their own screen-space frequency: on a
+      // sloped seat the weft can remain in focus after the warp has faded.
+      vec2 weavePhase=vec2(dot(textileMM,vec3(1.74,.22,1.14)),dot(textileMM,vec3(-.31,1.83,.68)));
+      vec2 weaveWidth=max(abs(dFdx(weavePhase)),abs(dFdy(weavePhase)));
+      vec2 visibleYarn=1.-smoothstep(vec2(1.3),vec2(3.1),weaveWidth);
+      vec2 yarn=cos(weavePhase);
+      vec3 warp=detailBand(yarn.x)*visibleYarn.x;
+      vec3 weft=detailBand(yarn.y)*visibleYarn.y;
+      vec3 knot=detailBand(yarn.x*yarn.y)*(1.-smoothstep(1.4,3.1,weaveWidth.x+weaveWidth.y));
+      vec3 cloth=.47*warp+.42*weft+.31*knot;
+      detailGradient+=.145*cloth.yz;
+      surfaceAlbedo*=1.+detailAmount*.25*cloth.x;
+    #endif
   `,
 };
 

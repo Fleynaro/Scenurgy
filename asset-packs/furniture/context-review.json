@@ -1,0 +1,305 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "furniture",
+      "model": "spindle-chair",
+      "file": "spindle-chair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "armchair",
+      "file": "armchair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "rocking-chair",
+      "file": "rocking-chair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "task-chair",
+      "file": "task-chair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "high-chair",
+      "file": "high-chair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "bar-stool",
+      "file": "bar-stool.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "milking-stool",
+      "file": "milking-stool.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "footstool",
+      "file": "footstool.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "hall-bench",
+      "file": "hall-bench.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "pew",
+      "file": "pew.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "sofa",
+      "file": "sofa.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "sectional",
+      "file": "sectional.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "chaise",
+      "file": "chaise.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "daybed",
+      "file": "daybed.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "bed",
+      "file": "bed.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "canopy-bed",
+      "file": "canopy-bed.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "bunk-bed",
+      "file": "bunk-bed.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "crib",
+      "file": "crib.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "rocking-cradle",
+      "file": "rocking-cradle.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "hammock",
+      "file": "hammock.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "leaf-table",
+      "file": "leaf-table.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "pedestal-table",
+      "file": "pedestal-table.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "coffee-table",
+      "file": "coffee-table.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "console",
+      "file": "console.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "writing-desk",
+      "file": "writing-desk.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "rolltop",
+      "file": "rolltop.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "drafting-table",
+      "file": "drafting-table.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "dressing-table",
+      "file": "dressing-table.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "workbench",
+      "file": "workbench.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "lectern",
+      "file": "lectern.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "bookcase",
+      "file": "bookcase.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "wardrobe",
+      "file": "wardrobe.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "dresser",
+      "file": "dresser.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "nightstand",
+      "file": "nightstand.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "linen-chest",
+      "file": "linen-chest.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "sideboard",
+      "file": "sideboard.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "china-cabinet",
+      "file": "china-cabinet.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "filing-cabinet",
+      "file": "filing-cabinet.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "shoe-rack",
+      "file": "shoe-rack.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "wine-rack",
+      "file": "wine-rack.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "coat-tree",
+      "file": "coat-tree.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "coat-rail",
+      "file": "coat-rail.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "room-divider",
+      "file": "room-divider.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "cheval-mirror",
+      "file": "cheval-mirror.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "wall-shelf",
+      "file": "wall-shelf.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "towel-stand",
+      "file": "towel-stand.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "clothes-valet",
+      "file": "clothes-valet.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "kitchen-island",
+      "file": "kitchen-island.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "serving-trolley",
+      "file": "serving-trolley.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "furniture",
+      "model": "plant-stand",
+      "file": "plant-stand.jpg",
+      "quality": "hd"
+    }
+  ]
+}

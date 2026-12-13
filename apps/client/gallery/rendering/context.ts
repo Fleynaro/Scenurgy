@@ -182,7 +182,8 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
       const lights = next?.lights ?? [];
       while (lamps.length > lights.length) lamps.pop()?.dispose();
       for (const [i, light] of lights.entries()) {
-        const bulb = lamps[i] ?? new PointLight("Practical " + (i + 1), Vector3.Zero(), scene);
+        const bulb =
+          lamps[i] ?? new PointLight("Practical " + String(i + 1), Vector3.Zero(), scene);
         lamps[i] = bulb;
         bulb.position.set(...light.at);
         bulb.diffuse = Color3.FromInts(

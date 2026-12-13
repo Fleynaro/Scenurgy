@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { readReviewPlan } from "./asset-review-plan.mjs";
+import { readReviewPlan, reviewViewport } from "./asset-review-plan.mjs";
 
 const first = { pack: "star-wars", model: "venator", file: "bow.jpg" };
 
@@ -44,4 +44,12 @@ test("refuses path escapes, collisions, invented scene keys and nonphysical came
     () => readReviewPlan({ version: 1, frames: Array.from({ length: 257 }, () => first) }),
     /256/u,
   );
+});
+
+test("admits a native reproducible 16:9 viewport only inside the fixed bounds", () => {
+  assert.deepEqual(reviewViewport(), { width: 1536, height: 864 });
+  assert.deepEqual(reviewViewport("1280"), { width: 1280, height: 720 });
+  assert.deepEqual(reviewViewport("800"), { width: 800, height: 450 });
+  for (const invalid of ["123", "1281", "3e3", "4096", "", null, 1280])
+    assert.throws(() => reviewViewport(invalid), /viewport width/u);
 });

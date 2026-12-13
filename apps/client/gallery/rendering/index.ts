@@ -178,7 +178,7 @@ export function createViewer(
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
-  const grainLeases: StockGrain[] = [];
+  const finishLeases: (StockGrain | Microstructure)[] = [];
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
@@ -281,13 +281,16 @@ export function createViewer(
       result.unlit = !!source.unlit;
       result.disableDepthWrite = !!source.background;
       result.metallic = source.metallic ?? 0;
-      if (source.detail?.strength) new Microstructure(result, source.detail);
+      if (source.detail?.strength) {
+        const detail = new Microstructure(result, source.detail, quality.tier === "hd");
+        if (source.detail.kind === "weave") finishLeases.push(detail);
+      }
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
       if (source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
       if (grain > 0 && engine.getCaps().standardDerivatives)
-        grainLeases.push(new StockGrain(result, grain, quality.tier === "hd"));
+        finishLeases.push(new StockGrain(result, grain, quality.tier === "hd"));
       result.enableSpecularAntiAliasing =
         quality.tier === "hd" && engine.getCaps().standardDerivatives;
       result.roughness = source.roughness ?? 0.7;
@@ -454,7 +457,11 @@ export function createViewer(
     const orbital = sceneHint?.profile === "orbit";
     const deck = sceneHint?.profile === "deck";
     const landscape = sceneHint?.profile === "landscape";
-    const lowEye = deck || (landscape && focus.size[1] / focus.span > 0.15);
+    // Flat desk objects need a plan view as much as a whole landscape.
+    // Keep an intentional hangar deck sightline unless the pack asks otherwise.
+    const lowEye =
+      (deck && sceneHint.floor !== "matte") ||
+      ((deck || landscape) && focus.size[1] / focus.span > 0.15);
     const alpha = orbital
       ? 0.96
       : deck
@@ -578,7 +585,7 @@ export function createViewer(
     player = undefined;
     for (const finish of finishes.values()) finish.dispose();
     finishes.clear();
-    grainLeases.length = 0;
+    finishLeases.length = 0;
     for (const { texture } of maps.values()) texture.dispose();
     maps.clear();
   }
@@ -819,7 +826,7 @@ export function createViewer(
         quality = samples(next.quality);
         if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
           engine.setHardwareScalingLevel(1 / quality.scale);
-        for (const grain of grainLeases) grain.setQuality(quality.tier === "hd");
+        for (const finish of finishLeases) finish.setQuality(quality.tier === "hd");
         for (const { texture } of maps.values())
           texture.anisotropicFilteringLevel = quality.anisotropy;
         for (const finish of finishes.values())

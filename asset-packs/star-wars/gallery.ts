@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -46,16 +46,26 @@ import munificent from "./spacecraft/ships/munificent/gallery";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import venator from "./spacecraft/ships/venator/gallery";
 
+/** The editor projects a single subject with the same physical recipe in
+ * every context. Only a genuine landing-feet control changes the presentation
+ * of retractable craft. A parked fixture always rests in a deck inspection;
+ * neither preset names nor catalogue IDs select the shot.
+ * @param cards - Provider-owned stationary objects. @returns Decorated cards. */
+const onDeck = (cards: readonly GalleryBuilder[]) => stagedGallery(cards, { profile: "deck" });
+
+/** @param cards - Airframes that accept independent gear controls.
+ * @returns A deck with support under extended feet, orbit otherwise. */
+const retractable = (cards: readonly GalleryBuilder[]) =>
+  stagedGallery(cards, ({ gear, landingGear }) => ({
+    profile: gear === true || landingGear === true ? "deck" : "orbit",
+  }));
+
 /** Trusted preview discovery entry, loaded by the Model library worker. */
 export default [
-  arclight,
-  venator,
-  invisibleHand,
-  millenniumFalcon,
-  deathStar,
-  laat,
-  munificent,
-  imperial,
+  ...stagedGallery(
+    [arclight, venator, invisibleHand, millenniumFalcon, deathStar, laat, munificent, imperial],
+    { profile: "orbit" },
+  ),
   powerHallGallery,
   theedPalaceGallery,
   generalsQuartersGallery,
@@ -63,35 +73,34 @@ export default [
   commandBridgeSceneGallery,
   escapePodSceneGallery,
   ...escapeGalleryCards,
-  ...escapePodCards(starWarsManifest),
+  ...onDeck(escapePodCards(starWarsManifest)),
   expressTurboliftGallery,
   shipLayoutGallery,
   ...broadsideCards(starWarsManifest),
-  ...broadsidePropCards(starWarsManifest),
+  ...onDeck(broadsidePropCards(starWarsManifest)),
   ...bridgeShellCards,
-  ...bridgeFittingCards(starWarsManifest),
+  ...onDeck(bridgeFittingCards(starWarsManifest)),
   mainHangarSceneGallery,
   ...mainHangarCards,
   hangarDeck,
   ...hangarDeckCards,
-  ...hangarEquipmentCards(starWarsManifest),
-  ...droidGallery(starWarsManifest),
-  eta2Gallery,
-  vultureDroidGallery,
-  mttGallery,
+  ...onDeck(hangarEquipmentCards(starWarsManifest)),
+  ...onDeck(droidGallery(starWarsManifest)),
+  ...retractable([eta2Gallery]),
+  ...onDeck([vultureDroidGallery, mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,
   observationDeck,
   ...deckComponentCards,
-  ...handGallery(starWarsManifest),
-  walkInConsoleGallery(starWarsManifest),
+  ...onDeck(handGallery(starWarsManifest)),
+  ...onDeck([walkInConsoleGallery(starWarsManifest)]),
   palaceInteriors,
   ...palaceComponentCards,
-  ...palaceGallery(starWarsManifest),
+  ...onDeck(palaceGallery(starWarsManifest)),
   ...nabooHangarCards,
-  nabooRoyalStarship,
-  nabooN1Gallery,
+  ...retractable([nabooRoyalStarship]),
+  ...stagedGallery([nabooN1Gallery], { profile: "orbit" }),
   walkway,
-  consoleGallery(starWarsManifest),
+  ...onDeck([consoleGallery(starWarsManifest)]),
 ] satisfies readonly GalleryBuilder[];

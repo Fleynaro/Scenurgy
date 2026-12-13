@@ -4,7 +4,7 @@ import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { build } from "vite";
-import { readReviewPlan } from "./asset-review-plan.mjs";
+import { readReviewPlan, reviewViewport } from "./asset-review-plan.mjs";
 
 const [destination, source, filter, offset = "0", limit = "128", ...rest] = process.argv.slice(2);
 const validPack = (p) => typeof p === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/u.test(p);
@@ -24,6 +24,7 @@ if (
   throw Error(
     "Usage: node tools/provider-fixtures/asset-review.mjs NEW_DIR plan.json | --list | --pack PACK [OFFSET] [LIMIT]",
   );
+const viewport = reviewViewport(process.env.SCENURGY_REVIEW_WIDTH);
 const dir = resolve(destination);
 await mkdir(dir);
 let explicit;
@@ -88,7 +89,7 @@ let page, errors;
 async function open() {
   if (page && !page.isClosed()) await page.close();
   page = await browser.newPage({
-    viewport: { width: 1536, height: 864 },
+    viewport,
     deviceScaleFactor: 1,
     serviceWorkers: "block",
   });
@@ -106,7 +107,7 @@ async function open() {
       case base:
         return route.fulfill({
           contentType: "text/html; charset=utf-8",
-          body: '<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas width="1536" height="864"></canvas><script src="/review.js"></script>',
+          body: `<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas width="${viewport.width}" height="${viewport.height}"></canvas><script src="/review.js"></script>`,
         });
       case base + "review.js":
         return route.fulfill({
@@ -166,7 +167,7 @@ try {
       revision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
       clean: !execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim(),
       renderer: "Babylon / Chromium " + browser.version(),
-      viewport: [1536, 864],
+      viewport: [viewport.width, viewport.height],
       scope: scope ?? null,
       frames: framesRead,
     };

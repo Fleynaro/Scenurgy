@@ -6,10 +6,10 @@ import volume from "./volumetric/gallery";
 import lake from "./hydrology/gallery-lake";
 import river from "./hydrology/gallery-river";
 import vegetation from "./vegetation/gallery";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
 
 /** Viewer discovery entry point. Runtime manifests do not import these examples. */
-export default [
+const cards = [
   new BranchingTreeBuilder(),
   evergreen,
   terrain,
@@ -22,3 +22,5 @@ export default [
   shrub.gallery,
   rock.gallery,
 ] satisfies readonly GalleryBuilder[];
+
+export default stagedGallery(cards, { profile: "landscape" });

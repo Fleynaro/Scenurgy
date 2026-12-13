@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "levels",
+      "model": "corridor",
+      "file": "corridor.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "adapter",
+      "file": "adapter.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "gate",
+      "file": "gate.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "stairs",
+      "file": "stairs.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "chamber",
+      "file": "chamber.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "layout",
+      "file": "layout.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "levels",
+      "model": "corridor",
+      "preset": 5,
+      "file": "karst.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "corridor",
+      "preset": 11,
+      "file": "ward.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "chamber",
+      "preset": 9,
+      "file": "chapter-hall.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    },
+    {
+      "pack": "levels",
+      "model": "chamber",
+      "preset": 4,
+      "file": "panorama.jpg",
+      "quality": "hd",
+      "values": {
+        "cut": 1
+      }
+    }
+  ]
+}

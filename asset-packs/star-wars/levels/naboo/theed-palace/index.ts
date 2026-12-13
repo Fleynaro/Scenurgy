@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@scenurgy/asset-sdk";
 import { buildModule } from "@scenurgy/levels-pack";
 import { buildNabooHangar } from "./hangar";
@@ -120,7 +121,23 @@ export const theedPalaceGallery: GalleryBuilder = {
   presets: palacePresets,
   async build(values: GalleryValues) {
     const c = checkedGalleryValues(this, values) as PalaceControls;
-    const { meshes, facts } = await buildTheedPalace(c.lod as PalaceLod, c);
-    return { meshes, facts };
+    const { meshes, facts, plan } = await buildTheedPalace(c.lod as PalaceLod, c);
+    // Anchor the walk-in camera and illumination to the foyer, not to the
+    // centroid of the graph. Its centre may be outside all six buildings.
+    const { width, height, depth } = plan.source.interiors.foyer.c;
+    return {
+      meshes,
+      facts,
+      stage: interiorStage({
+        width,
+        height,
+        depth,
+        heading: (-c.heading * Math.PI) / 180,
+        sky: "day",
+        tint: c.lamp,
+        glow: c.lights ? 1 : 0,
+        cutaway: c.cutaway,
+      }),
+    };
   },
 };

@@ -77,8 +77,10 @@ export function mipBytes(w: number, h: number): number {
  * @returns Whether every entry is finite. Sparse arrays are not points. */
 function coordinates(value: unknown, length: number): boolean {
   if (!Array.isArray(value) || value.length !== length) return false;
-  for (let i = 0; i < length; i++)
-    if (!Number.isFinite(value[i]) || Math.abs(value[i]) > 1e9) return false;
+  for (let i = 0; i < length; i++) {
+    const entry: unknown = value[i];
+    if (typeof entry !== "number" || !Number.isFinite(entry) || Math.abs(entry) > 1e9) return false;
+  }
   return true;
 }
 
@@ -112,7 +114,8 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
   }
   if (lights !== undefined) {
     if (!array(lights) || lights.length > 2) return;
-    for (const l of lights) {
+    for (let i = 0; i < lights.length; i++) {
+      const l = lights[i];
       if (
         !l ||
         !coordinates(l.at, 3) ||

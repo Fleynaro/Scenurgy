@@ -134,6 +134,8 @@ the asset's collision or source recipe. Set `SCENURGY_REVIEW_SCOPED=1` for
 pack or plan runs on a memory-constrained host: only the requested gallery
 packs and the wardrobe body dependency are bundled. Scoped results are not
 an all-catalog inventory; use unrestricted `--list` for the denominator.
+Use `SCENURGY_REVIEW_WIDTH=1280` for a native 1280×720 reproduction. The
+default is 1536×864; widths are bounded to 640–2048 and divisible by 16.
 
 The report distinguishes actual captured frames needing human review from
 failures. It records revision, dirty state, measured asset buffers,

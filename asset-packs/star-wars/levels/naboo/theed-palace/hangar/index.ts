@@ -1,3 +1,4 @@
+import { interiorStage } from "../../../shared/interior-stage";
 import {
   GallerySurfaceMapBudget,
   checkedGalleryValues,
@@ -77,7 +78,7 @@ export async function buildTheedModule(
 export async function buildNabooHangar(lod: Detail = 0, changes: Partial<HangarControls> = {}) {
   const plan = planNabooHangar({ ...changes, lod }),
     { c } = plan,
-    w = new Masonry(c, lod, true);
+    w = new Masonry(c, lod);
   for (const [i, z] of plan.centres.entries()) {
     vaultBay(w, "bay." + String(i), z, i === c.bays - 1);
     serviceDeck(w, "bay." + String(i) + ".deck", z);
@@ -333,7 +334,35 @@ function card(kind: ModuleKind, suffix: string, name: string, description: strin
       const lod = c.lod as Detail;
       const { meshes, facts } =
         kind === "hall" ? await buildNabooHangar(lod, c) : await buildTheedModule(kind, lod, c);
-      return { meshes, facts };
+      return {
+        meshes,
+        facts,
+        stage:
+          kind === "hall"
+            ? interiorStage({
+                width: c.span,
+                height: c.spring,
+                depth: c.pitch * c.bays,
+                heading: Math.PI,
+                cutaway: c.cutaway,
+                tint: c.light,
+                glow: c.lights ? c.glow : 0,
+                sky: "day",
+                camera: [
+                  0.39 * c.span,
+                  0.74 * c.spring,
+                  0.48 * c.pitch * c.bays,
+                  -0.08 * c.span,
+                  0.26 * c.spring,
+                  0.15 * c.pitch * c.bays,
+                  0.8,
+                ],
+              })
+            : {
+                profile: "deck" as const,
+                elevation: kind === "deck" ? 0.88 : kind === "stair" ? 0.44 : 0.21,
+              },
+      };
     },
   };
 }

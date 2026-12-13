@@ -2,6 +2,7 @@ import type { GalleryBuilder, GalleryMesh, InstalledProvider } from "@scenurgy/a
 import type { PackPin } from "@scenurgy/contracts";
 import { buildProp, placeProp, type PropPlacement } from "../../shared/mount";
 import { linkProp } from "../../shared/provider";
+import { mountedInspection } from "../../shared/mounted-inspection";
 import type { Controls } from "../../shared/contract";
 import type { Detail } from "../../shared/stock";
 import { compound, orientBounds } from "../hangar-equipment/stock";
@@ -134,7 +135,7 @@ export function bridgeFittingCards(manifest: {
         if (level < 0) throw RangeError("Unknown bridge fitting representation");
         const p = m.settings(edits);
         const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+        const subject = await buildGalleryProvider(
           manifest,
           (pin) => linkBridgeFitting(pin, kind),
           p,
@@ -142,6 +143,7 @@ export function bridgeFittingCards(manifest: {
           1,
           m.finishes(p),
         );
+        return mountedInspection(subject, bridgeFittingMount(kind));
       },
     };
   });

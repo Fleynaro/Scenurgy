@@ -1,3 +1,4 @@
+import { interiorStage } from "../../../shared/interior-stage";
 import {
   checkedGalleryValues,
   type GalleryBuilder,
@@ -172,7 +173,18 @@ const gallery: GalleryBuilder = {
   async build(v: GalleryValues) {
     const c = checkedGalleryValues(this, v) as InteriorControls;
     const { meshes, facts } = await buildPalaceInterior(c.lod as InteriorLod, c);
-    return { meshes: c.cutaway ? presentation(meshes) : meshes, facts };
+    return {
+      meshes: c.cutaway ? presentation(meshes) : meshes,
+      facts,
+      stage: interiorStage({
+        width: c.width,
+        height: c.height,
+        depth: c.depth,
+        cutaway: c.cutaway,
+        glow: c.lamps ? 1 : 0,
+        sky: "day",
+      }),
+    };
   },
 };
 export default gallery;
@@ -231,7 +243,11 @@ function component(
         c,
         fill as BayInfill | undefined,
       );
-      return { meshes: kind === "stairs" ? presentation(meshes) : meshes, facts };
+      return {
+        meshes: kind === "stairs" ? presentation(meshes) : meshes,
+        facts,
+        stage: { profile: "deck" as const },
+      };
     },
   };
 }

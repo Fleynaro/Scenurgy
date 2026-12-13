@@ -35,7 +35,7 @@ function steelGrain(c: HangarDeckControls, lod: HangarDeckLod) {
   // Layer low-frequency mottling and fine grain. The two square lattices
   // sample neighbouring control points with continuous linear interpolation.
   const lattice = (pitch: number) => {
-    const side = n / pitch + 1,
+    const side = n / pitch,
       grid = Float32Array.from({ length: side * side }, sample);
     return (x: number, z: number) => {
       const u = x / pitch,
@@ -43,13 +43,15 @@ function steelGrain(c: HangarDeckControls, lod: HangarDeckLod) {
         i = Math.floor(u),
         j = Math.floor(v),
         a = u - i,
-        b = v - j,
-        k = i + j * side;
-      const row = (off: number) => (grid[off] ?? 0) * (1 - a) + (grid[off + 1] ?? 0) * a;
-      return row(k) * (1 - b) + row(k + side) * b;
+        b = v - j;
+      // Close the lattice in both directions before interpolation. Wrapping
+      // an independently seeded last row would produce a visible square seam.
+      const row = (r: number) =>
+        (grid[r * side + i] ?? 0) * (1 - a) + (grid[r * side + ((i + 1) % side)] ?? 0) * a;
+      return row(j) * (1 - b) + row((j + 1) % side) * b;
     };
   };
-  // 32 broad clouds across the deck plus four times as many fine stains.
+  // 32 broad clouds across each repeat plus four times as many fine stains.
   // The three weights 24,41,19 allocate 84/255 maximum attenuation, so
   // even full scuff leaves the colour bands clearly distinguishable.
   const coarse = lattice(n / 32),
@@ -64,7 +66,7 @@ function steelGrain(c: HangarDeckControls, lod: HangarDeckLod) {
       pixels[i + 2] = value;
       pixels[i + 3] = 255;
     }
-  return { width: n, height: n, rgba: pixels };
+  return { width: n, height: n, rgba: pixels, grain: 0.45, repeatV: true as const };
 }
 /** Shared plane author. One bounded draw per finish, while each physical
  * occurrence retains its own part-local semantic ID and material range. */
@@ -117,7 +119,7 @@ export class ApronStock extends Facets<HangarDeckControls, Paint> {
     if (!(x1 > x0 && z1 > z0)) throw RangeError("Degenerate deck panel " + id);
     this.plane(id, role, color, [x0, z0], [x0, z1], [x1, z1], [x1, z0]);
   }
-  /** A shared XY-normalized chart aligns the grain across seams. The map
+  /** A shared XZ chart in metres aligns the grain across seams. The map
    * modifies reflectance only; the eight physical finish slots remain distinct. */
   bake(rect: Rect, draw: () => void): GalleryMesh[] {
     const c = this.c;
@@ -158,14 +160,10 @@ export class ApronStock extends Facets<HangarDeckControls, Paint> {
         if (pixels)
           for (let j = 0; j < uv.length; j += 2) {
             const i = (j / 2) * 3;
-            uv[j] = Math.max(
-              0,
-              Math.min(1, ((b.positions[i] ?? 0) - rect.x0) / (rect.x1 - rect.x0)),
-            );
-            uv[j + 1] = Math.max(
-              0,
-              Math.min(1, ((b.positions[i + 2] ?? 0) - rect.z0) / (rect.z1 - rect.z0)),
-            );
+            // A fixed 6.4 m chart instead of stretching the 512 px stock
+            // over the full flight deck. No extra draw or atlas allocation.
+            uv[j] = ((b.positions[i] ?? 0) - rect.x0) / 6.4;
+            uv[j + 1] = ((b.positions[i + 2] ?? 0) - rect.z0) / 6.4;
           }
         return {
           part: "apron",

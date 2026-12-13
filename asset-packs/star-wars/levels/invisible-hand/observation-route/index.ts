@@ -1,3 +1,4 @@
+import { passageStudy } from "../transfer-corridors/study";
 import type { GalleryBuilder, GalleryMesh } from "@scenurgy/asset-sdk";
 import { fixed, LevelAssembly } from "../../shared/assembly";
 import { buildGeneralsQuarters } from "../generals-quarters";
@@ -117,6 +118,7 @@ export async function buildObservationRoute(lod: Detail = 0, edits: ObservationR
   const built = assembly.finish(lod, edits.cutaway ?? false);
   return {
     ...built,
+    transferRun: corridor.run,
     joins,
     facts: {
       "Connected modules": 4,
@@ -257,6 +259,11 @@ export const observationRouteGallery: GalleryBuilder = {
       vestibule: { length: approach },
       lobby: { landingCount: landings },
     });
-    return { meshes: built.meshes, facts: built.facts };
+    const { width, height } = built.transferRun.a;
+    return {
+      meshes: built.meshes,
+      facts: built.facts,
+      stage: passageStudy(built.transferRun, { width, height, cutaway }),
+    };
   },
 };

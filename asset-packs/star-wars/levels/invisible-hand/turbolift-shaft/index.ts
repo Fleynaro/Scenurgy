@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import {
   checkedGalleryValues,
   type AssetConstruction,
@@ -178,6 +179,20 @@ export const expressTurboliftGallery: GalleryBuilder = {
       input,
     ) as ExpressTurboliftControls;
     const model = await buildExpressTurbolift(patch.lod as LiftLod, patch);
-    return { meshes: model.meshes, facts: model.facts };
+    const { c, half, height } = model;
+    return {
+      meshes: model.meshes,
+      facts: model.facts,
+      stage: interiorStage({
+        width: half * 2,
+        height,
+        depth: c.lobbyDepth,
+        center: [0, c.deckRise, -c.lobbyDepth / 2],
+        heading: Math.PI,
+        tint: c.lampTint,
+        glow: c.glow,
+        cutaway: c.cutaway,
+      }),
+    };
   },
 };

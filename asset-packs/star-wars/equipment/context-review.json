@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-undersuit",
+      "file": "wear-star-wars-patrol-undersuit.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-helmet",
+      "file": "wear-star-wars-patrol-helmet.jpg",
+      "quality": "hd",
+      "camera": [0.36, 1.74, 0.93, 0, 1.65, 0, 0.48]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-cuirass",
+      "file": "wear-star-wars-patrol-cuirass.jpg",
+      "quality": "hd",
+      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-pauldrons",
+      "file": "wear-star-wars-patrol-pauldrons.jpg",
+      "quality": "hd",
+      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-gauntlets",
+      "file": "wear-star-wars-patrol-gauntlets.jpg",
+      "quality": "hd",
+      "camera": [0.74, 1.06, 0.57, 0.28, 1.086, 0, 0.64]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-greaves",
+      "file": "wear-star-wars-patrol-greaves.jpg",
+      "quality": "hd",
+      "camera": [0.36, 0.4, 0.98, 0, 0.155, 0.02, 0.405]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-belt",
+      "file": "wear-star-wars-patrol-belt.jpg",
+      "quality": "hd",
+      "camera": [0.52, 1.12, 1.15, 0, 1.03, 0, 0.403]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-gloves",
+      "file": "wear-star-wars-patrol-gloves.jpg",
+      "quality": "hd",
+      "camera": [0.82, 0.92, 0.45, 0.28, 0.82, 0, 0.64]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-boots",
+      "file": "wear-star-wars-patrol-boots.jpg",
+      "quality": "hd",
+      "camera": [0.39, 0.3, 0.95, 0, 0.1, 0.04, 0.335]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-undersuit",
+      "file": "wear-star-wars-classic-undersuit.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-helmet",
+      "file": "wear-star-wars-classic-helmet.jpg",
+      "quality": "hd",
+      "camera": [0.36, 1.74, 0.93, 0, 1.65, 0, 0.48]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-cuirass",
+      "file": "wear-star-wars-classic-cuirass.jpg",
+      "quality": "hd",
+      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-pauldrons",
+      "file": "wear-star-wars-classic-pauldrons.jpg",
+      "quality": "hd",
+      "camera": [0.5, 1.4, 1.38, 0, 1.285, 0, 0.585]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-gauntlets",
+      "file": "wear-star-wars-classic-gauntlets.jpg",
+      "quality": "hd",
+      "camera": [0.74, 1.06, 0.57, 0.28, 1.086, 0, 0.64]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-greaves",
+      "file": "wear-star-wars-classic-greaves.jpg",
+      "quality": "hd",
+      "camera": [0.36, 0.4, 0.98, 0, 0.155, 0.02, 0.405]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-belt",
+      "file": "wear-star-wars-classic-belt.jpg",
+      "quality": "hd",
+      "camera": [0.52, 1.12, 1.15, 0, 1.03, 0, 0.403]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-gloves",
+      "file": "wear-star-wars-classic-gloves.jpg",
+      "quality": "hd",
+      "camera": [0.82, 0.92, 0.45, 0.28, 0.82, 0, 0.64]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-classic-boots",
+      "file": "wear-star-wars-classic-boots.jpg",
+      "quality": "hd",
+      "camera": [0.39, 0.3, 0.95, 0, 0.1, 0.04, 0.335]
+    },
+    {
+      "pack": "star-wars",
+      "model": "wear-star-wars-patrol-crest",
+      "file": "wear-star-wars-patrol-crest.jpg",
+      "quality": "hd",
+      "camera": [0.36, 1.74, 0.93, 0, 1.65, 0, 0.48]
+    }
+  ]
+}

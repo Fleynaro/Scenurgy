@@ -407,7 +407,9 @@ export default function ModelViewer({
                     ? "Show the neutral inspection stage"
                     : "Show this model in context"
                 }
-                onClick={() => configure({ ...options, context: options.context === false })}
+                onClick={() => {
+                  configure({ ...options, context: options.context === false });
+                }}
               >
                 Scene
               </button>
