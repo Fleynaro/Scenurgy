@@ -52,6 +52,7 @@ import invisibleHand from "./spacecraft/ships/invisible-hand/gallery";
 import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
+import { lucrehulkGallery } from "./spacecraft/ships/lucrehulk";
 import { acclamatorGallery } from "./spacecraft/ships/acclamator";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import { jediLiftCards } from "./levels/jedi-temple/lift";
@@ -101,6 +102,9 @@ export default [
     ],
     { profile: "orbit" },
   ),
+  ...stagedGallery([lucrehulkGallery], ({ gear, ring }) => ({
+    profile: gear === 1 && ring === false ? "deck" : "orbit",
+  })),
   powerHallGallery,
   theedPalaceGallery,
   generalsQuartersGallery,

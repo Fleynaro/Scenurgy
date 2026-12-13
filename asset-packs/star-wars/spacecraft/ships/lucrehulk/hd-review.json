@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "hd.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 1,
+      "file": "fleet.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 3,
+      "file": "landed.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-250, 66, 725, 0, 11, 0, 0.645]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 1,
+      "file": "hangar.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-156, 32, 528, 141, -1, 411, 0.52]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "front.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [12, 300, 1680, 0, 38, 121, 0.474]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 1,
+      "file": "stern.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [762, 1037, -1432, 0, 29, -58, 0.483]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 2,
+      "file": "release.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-1018, -660, 1709, 0, -202, 0, 0.528]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "belly.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-484, -1706, 825, 0, -8, 0, 0.69]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 3,
+      "file": "gear.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [24, -106, 413, 15, -107, 101, 0.543]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 4,
+      "file": "well.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-250, 66, 725, 0, 11, 0, 0.645]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 4,
+      "file": "transit.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-250, 66, 725, 0, 11, 0, 0.645],
+      "values": {
+        "gear": 0.68
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "far.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438],
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "standard.jpg",
+      "quality": "standard",
+      "context": true,
+      "camera": [-830, 771, 1470, 0, 19, 31, 0.438]
+    },
+    {
+      "pack": "star-wars",
+      "model": "lucrehulk",
+      "preset": 0,
+      "file": "inspector.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

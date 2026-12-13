@@ -18,3 +18,5 @@ The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an o
 The [ARC-170 Starfighter](arc-170/README.md) has two separate tandem cockpits, adjustable radiator foils and a removable astromech behind the second seat.
 
 The [Delta-7 Jedi Starfighter](delta-7/README.md) has a single cockpit, a configurable astromech mount and a retractable landing stance.
+
+The [Lucrehulk-class battleship](lucrehulk/README.md) has two recessed hangars and a detachable Core Ship with independent landing supports.
