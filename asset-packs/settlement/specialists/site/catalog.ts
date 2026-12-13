@@ -344,6 +344,7 @@ export {
   subalpineSitePack,
   cascadeSitePack,
   plumeSitePack,
+  contourSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

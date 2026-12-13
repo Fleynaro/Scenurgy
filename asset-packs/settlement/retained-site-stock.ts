@@ -1,6 +1,7 @@
 import {
   cascadeSitePack,
   highlandSitePack,
+  plumeSitePack,
   riparianSitePack,
   subalpineSitePack,
 } from "./specialists/site/habitat";
@@ -12,5 +13,6 @@ export default [
   highlandSitePack,
   subalpineSitePack,
   cascadeSitePack,
+  plumeSitePack,
   scopedPaletteSitePack,
 ] as const;

@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Dry contour checks](contour.test.ts) compare two [cold worker surveys](forest-work.ts)
+and a nine-block signed window. The [independent readback](contour-measure.ts)
+checks exposed edges, contact faces, rooted offsets and both LODs. A cave
+return walk and a crossing guard unrelated surfaces. See the
+[paired Babylon views](../../../asset-packs/settlement/builders/site/README.md#dry-saddle-contours).
+
 [Near foliage](plumes.test.ts) compares two cold terrain installations,
 including old mesh bytes, transfers, dereferenced native triangles and
 paired optical gaps and occupied rays for four growth habits. See the

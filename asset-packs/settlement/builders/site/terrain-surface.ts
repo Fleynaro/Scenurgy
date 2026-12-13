@@ -1,3 +1,4 @@
+import { contourFan, exposedTint } from "./contour";
 import { spillSheet, type SpillReach } from "./cascade";
 import type { SitePlan } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
@@ -35,6 +36,7 @@ const unit = (x: number, y: number, z: number): SitePoint => {
  * @param finish - Optional installed watershed shading and shoreline edition.
  * @param baseX - Signed column of local zero. @param baseZ - Signed row of local zero.
  * @param drainage - Installed bank silhouette, distinct from the material schedule.
+ * @param contour - Optional dry slope treatment pinned in the same installation.
  * @returns Sample with finite-difference shading normals and a slope-dependent material tint. */
 export function sample(
   x: number,
@@ -44,6 +46,7 @@ export function sample(
   baseX = 0,
   baseZ = 0,
   drainage?: SiteGroundProvider["drainage"],
+  contour?: number,
 ): GroundSample {
   const limit = (n: number) => Math.min(plan.size - 1, Math.max(0, Math.round(n))),
     i = limit(x),
@@ -95,7 +98,7 @@ export function sample(
       pos: [metres(x, plan), t.y, metres(z, plan)],
       normal,
       field,
-      tint,
+      tint: contour ? exposedTint(plan, i, j, contour, normal[1], tint, f.patch) : tint,
       water: mix(0x274854, 0x396256, f.moisture * 0.62 + f.patch * 0.32),
       ...(t.water && t.y > 0 && { head: t.y, mass: 1 }),
       ...(drainage && { erosion }),
@@ -290,7 +293,8 @@ function triangle(s: Stock, nodes: readonly GroundSample[], spill?: SpillReach):
  * field rounds shores while preserving the classification at each declared station.
  * @param s - Global frame. @param a - Upper-left corner. @param b - Lower-left.
  * @param c - Lower-right. @param d - Upper-right. @param bed - Optional cut beneath walking surfaces.
- * @param spill - Optional paired interior reach, never a road or rim. */
+ * @param spill - Optional paired interior reach, never a road or rim.
+ * @param lift - Signed centre correction for one complete dry quad. */
 export function terrainQuad(
   s: Stock,
   a: GroundSample,
@@ -299,12 +303,18 @@ export function terrainQuad(
   d: GroundSample,
   bed?: (point: SitePoint) => SitePoint,
   spill?: SpillReach,
+  lift?: number,
 ): void {
   // A change in width within open water must not subdivide an entire lake.
   const uniform = [b, c, d].every((p) => p.field * a.field > 0);
   const flow = [a, b, c, d].some((p) => p.head !== undefined);
   const sx = flow && (fall(a, d) || fall(b, c)),
     sz = flow && (fall(a, b) || fall(d, c));
+  if (lift) {
+    if (!uniform || a.field < 0 || bed || flow || spill) throw Error("Unsupported dry contour");
+    contourFan(s, a, b, c, d, lift);
+    return;
+  }
   if (uniform && !bed && !sx && !sz) {
     triangle(s, [a, b, c]);
     triangle(s, [a, c, d]);

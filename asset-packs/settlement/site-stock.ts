@@ -11,7 +11,7 @@ import {
   streetLaneSitePack,
   streetJunctionSitePack,
 } from "./specialists/site/regional";
-import { plumeSitePack } from "./specialists/site/habitat";
+import { contourSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
@@ -27,7 +27,7 @@ export default [
   districtSitePack,
   cavernSitePack,
   traverseSitePack,
-  plumeSitePack,
+  contourSitePack,
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,

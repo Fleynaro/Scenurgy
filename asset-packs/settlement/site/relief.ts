@@ -20,6 +20,9 @@ export interface SiteGroundProvider {
   /** Versioned interior water sheet. The hydrograph still owns every
    * surveyed head and the original clipping contract owns both banks. */
   readonly cascade?: "spill/v1";
+  /** Strength of the bounded dry saddle correction, in [0,1]. Absent
+   * or zero keeps the historical diagonal at every station. */
+  readonly contour?: number;
   /** Optional height transition on free dry ground. The second edition
    * also grades the full approach at a subtractive ground joint. */
   readonly shoulder?: "upland/v1" | "upland/v2";

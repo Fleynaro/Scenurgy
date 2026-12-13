@@ -558,6 +558,35 @@ const historical: readonly {
       "streetjunctions",
     ],
   },
+  {
+    // Exact single-cycle rooms and woodland before shared dry contours.
+    lock: "4240c4284cfaeb9b1dd30cdd3ec145586ab0a10775ca6d231f6a09731a711ccd",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.7.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.4.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

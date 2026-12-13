@@ -151,3 +151,20 @@ export const plumeSitePack: SiteProviderPack = {
     cascade: "spill/v1",
   },
 };
+
+/** Let the diagonal ridge relax towards its two measured cross slopes.
+ * The same triangles carry plant roots, walking and vision at every LOD. */
+export const contourSitePack: SiteProviderPack = {
+  ...plumeSitePack,
+  version: "1.8.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.8.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+  },
+};

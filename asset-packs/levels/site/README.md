@@ -97,4 +97,21 @@ The [installed example](../../../tests/integration/player/p20-circulation.test.t
 - **Geometry:** the existing [Levels solver](../plan/search.ts) must mate both ends of the final passage with matching planes and empty collision volumes. A loop with no terminal uses a two-socket round room. A diameter of 5.1–5.2 m leaves the two 1.76 m half-chords of adjacent cuts disjoint, including their jambs. No passage is removed to achieve closure.
 - **Evidence:** the [reader](survey-network.ts) reconstructs lattice stations from floor fans, checks unique room contacts, names and incident directions, and measures continuous support and headroom through **every** edge. An alternate path cannot hide a broken seam. The [Composer and cold transfer witness](../../../tests/integration/player/p20-circulation.test.ts) requests eight rooms with a diamond join, branches, two floors, furniture and an exterior link. Moving one return by 5 cm or lowering the other ceiling by 1.45 m invalidates both detail tiers. The separate `legacyRoomsV13` recipe still rejects these graphs when reading older roots.
 
-Run `npx vitest run tests/integration/player/p20-circulation.test.ts -t "fits two ways"` to repeat the one-cycle witness. This is a bounded interior capability, not a general arbitrary-angle or multi-cycle graph solver.
+Run `npx vitest run tests/integration/player/p20-circulation.test.ts -t "fits two ways"` to repeat the one-cycle witness. The 1.4 reader accepts only one loop. It does not authorize arbitrary angles.
+
+## Connect several paths without prescribing a layout
+
+In **rooms 1.5.0**, keep using the same named graph. The [socket fitter](circuit.ts) intersects the available stations of **all** placed neighbours. It does not detect and draw specific shapes, cut a loop into a tree, or choose a "last" edge that may be discarded. A street vestibule may now have a single inward connection before the first junction. Each passage still gets its own addressed cross section; the two seats on that passage must mate.
+
+The packet is still limited to 8 rooms and 8 links, and search still allows 1,024 placements. Consequently the number of physically possible cycles depends on the incidence graph. Loops must be even, no two connections can reuse the same opening, and one entry must reach every chamber in the supplied directions. For two floors the entry flight must be **outside all loops**. The underlying cell solver still checks the actual cuts, sweep clearance and collision volumes. The [receiver](survey-network.ts) reuses the edition's topology predicate but recovers its own positions and measured connections. The archived `legacyRoomsV14` policy is deliberately narrower.
+
+**What if two loops meet?** They can share just one four-way chamber or a complete stretch of floor. Try a two-level example by entering the following edges in the structured editor, without placing any rooms:
+
+```text
+stairs → west     west → mid       mid → east      west → side
+mid → centre      side → centre    east → end      centre → end
+```
+
+Both routes use the mid-to-centre passage. The names have no effect on connector type: removing the entry branch leaves no legal single flight. Conversely, even a connected, even-loop graph can fail to fit: two distinct cardinal stations cannot have three different common neighbours. Neither missing passages nor partial publication are acceptable.
+
+The [cold checks](../../../tests/integration/player/p20-circulation.test.ts) compare both end planes of every named span in both transferred meshes, including the separate stair in the shared-passage case. They open a seam on one route and lower a ceiling on the other. Run `npx vitest run tests/integration/player/p20-circulation.test.ts -t "two cycles|common neighbours"` for both non-isomorphic layouts and the geometric refusal.

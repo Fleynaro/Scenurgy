@@ -7,6 +7,7 @@ import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { contourField } from "./contour";
 import { cover, road } from "./landscape";
 import { roadBed } from "./roadbed";
 import { SiteMesh, Stock, type SiteGeometry } from "./stream";
@@ -130,6 +131,7 @@ function writeFrontierBlock(
       fronts.add([front[0] - baseX, front[1] - baseZ, -dx, -dz].join(","));
     }
   const n = retained.size;
+  const contours = contourField(local, frontier.contour, { baseX, baseZ, retained: n });
   const inside = (v: number) => v >= -0.5 && v <= n - 0.5;
   // The committed mesh stops half a pitch beyond its first and last station. Do not
   // stretch a full cell onto that rim: split the straddling quad on the exact cut.
@@ -139,10 +141,19 @@ function writeFrontierBlock(
     const gx = x + baseX,
       gz = z + baseZ;
     if (!inside(gx) || !inside(gz))
-      return sample(x, z, local, frontier.finish, baseX, baseZ, frontier.drainage);
+      return sample(
+        x,
+        z,
+        local,
+        frontier.finish,
+        baseX,
+        baseZ,
+        frontier.drainage,
+        frontier.contour,
+      );
     // Preserve normals and tint from the retained one-sided stencil too. Calling
     // metres in the small local frame avoids subtracting large Float32 positions.
-    const p = sample(gx, gz, retained, frontier.finish, 0, 0, frontier.drainage);
+    const p = sample(gx, gz, retained, frontier.finish, 0, 0, frontier.drainage, frontier.contour);
     return { ...p, pos: [metres(x, local), p.pos[1], metres(z, local)] };
   }
   for (let z = halo; z < halo + side; z++)
@@ -160,12 +171,12 @@ function writeFrontierBlock(
             c = zs[j - 1] ?? z,
             d = zs[j] ?? z + 1;
           if (inside(baseX + (a + b) / 2) && inside(baseZ + (c + d) / 2)) continue;
-          terrainQuad(s, at(a, c), at(a, d), at(b, d), at(b, c), bed);
+          terrainQuad(s, at(a, c), at(a, d), at(b, d), at(b, c), bed, undefined, contours?.(x, z));
         }
       if (address(gx, gz, n) >= 0) continue;
       const t = local.tiles[z * size + x];
       if (!t) throw Error("Missing signed station");
-      cover(s, local, x, z, t, [gx, gz], frontier.finish);
+      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours);
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);
       const collector = issuedCollector(frontier, gx, gz);

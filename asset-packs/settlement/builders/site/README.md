@@ -443,6 +443,50 @@ The crowns remain stylised aggregates: no atlas, wind, instanced canopy,
 woody fracture or mobile frame-time guarantee is implied. The [measured
 descent](descent/README.md) is a separate offer, not forced by the biome.
 
+### Dry saddle contours
+
+For a **new** survey install [contourSitePack](../../specialists/site/habitat.ts)
+(habitat 1.8) in place of `plumeSitePack` (1.7). Leave each archived
+World on its original installation. The station survey remains identical.
+The physical dry surface *between* stations changes in both near and far
+draws; the near mesh alone still authorizes contact. The far boundary
+does not move. This is not a cosmetic renderer option.
+
+On twisted slopes the [contour field](contour.ts) moves the centre of
+the old diagonal towards the average of the four recorded heights. The
+installed strength `contour` spans 0 (original diagonal) to 1, with a
+smooth slope and twist response and an absolute ceiling of 19% of station
+spacing. Four triangles share five vertices; each original edge is intact.
+Each jittered plant or rock reads the same piecewise planar grade, not
+a second bilinear estimate. An untreated collar protects water, roads,
+clearings, foundations, cave cuts and survey rims. The existing signed
+halo suffices. Exposed steep slopes show more of the underlying mineral
+colour. This does not round every rock or remove the low-poly silhouette.
+
+![Habitat 1.7, old dry diagonals](plumes-after.jpg)
+![Habitat 1.8, dry contour fans and exposed shoulders](contour-after.jpg)
+
+Both are cold Chromium WebGL2/Babylon views. Use seed 737341, the
+[brief and camera below](#open-woodland-sprays) and the same unpaged
+near draw for each installation. In the [cold worker checks](../../../../tests/integration/settlement/contour.test.ts)
+each tier still sent two nonempty packets and nine material batches.
+The bytes below count transferred typed arrays, not a GPU or phone budget.
+
+| Seed | Near triangles 1.7 → 1.8 | Near bytes 1.7 → 1.8 | Far triangles 1.7 → 1.8 | Far bytes 1.7 → 1.8 |
+| --- | --- | --- | --- | --- |
+| 737341 | 96,007 → 96,717 | 6,436,562 → 6,426,622 | 37,051 → 37,761 | 4,592,426 → 4,582,486 |
+| 812439 | 128,664 → 129,288 | 7,273,584 → 7,264,848 | 42,590 → 43,214 | 5,278,500 → 5,269,764 |
+
+The largest measured 1.7 → 1.8 vertical changes were 0.86831 and 0.72771 m
+(rounded up). Native input sizes stayed at 828,594 and 728,154 bytes,
+respectively, **not** the same triangle digests. Each new ground triangle
+matches its native input exactly. Across 64 cooked Havok ray samples the
+largest measured discrepancy was 1.846 mm. Root collar error stayed below
+0.011 mm across both LODs for 277 and 439 trees. On nine distant signed
+blocks, the largest charged packet plus contact input was 729,704 bytes
+under a 1.5 MiB allowance. All 12 internal seams agreed on positions,
+normals and colours. These are measured fixtures, not worst-case guarantees.
+
 ### Open woodland sprays
 
 Install [plumeSitePack](../../specialists/site/habitat.ts) (habitat 1.7,

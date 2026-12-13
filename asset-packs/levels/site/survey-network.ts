@@ -1,7 +1,7 @@
 import type { SiteGeometry, SiteItem } from "@scenurgy/settlement-pack";
 import { sitePedestrian, siteRangeBehavior } from "@scenurgy/settlement-pack";
 import { curved, fans, reachable } from "./branches";
-import { circuit } from "./circuit";
+import type { circuit } from "./circuit";
 import { edgeId, nodeId, rooted } from "./circulation";
 import { datum, storey } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
@@ -52,6 +52,7 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
 /** @param graph - Mandatory endpoint pairs as independently admitted.
  * @param measured - Resolved floor centres and their actual outlines.
  * @param floors - One level or a single rise.
+ * @param admit - This recipe’s structural contract, never a seeded solver.
  * @returns A legal street junction measured from the transferred arrangement.
  * No seeded search, intended orientation, or chosen riser is known here.
  * Distinct lattice stations plus one-step cardinal connections rule out a
@@ -61,8 +62,9 @@ function closureRoot(
   graph: NonNullable<SiteItem["topology"]>["graph"],
   measured: NonNullable<ReturnType<typeof fans>>,
   floors: number,
+  admit: typeof circuit,
 ) {
-  const allowed = circuit(graph);
+  const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
   const front = Math.max(...[...measured.values()].map((fan) => fan.at[2]));
   const rows = floors === 2 ? [0, 14.7, 22.7] : [0, 8, 16];
@@ -103,17 +105,18 @@ function closureRoot(
 
 /** @param item - Durable named obligations, not a solved placement.
  * @param mesh - Single owner's independently indexed detail.
- * @param closure - Accept the new one-cycle contract in addition to trees.
+ * @param closure - Installed predicate for non-tree graphs, if this edition has one.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
-export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure = false) {
+export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure?: typeof circuit) {
   const topology = item.topology;
   if (topology?.operation !== circulationOperation) return false;
   const tree = rooted(topology.graph);
   if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
   if (!measured) return false;
-  const closed = tree ? undefined : closureRoot(topology.graph, measured, item.floors);
+  const closed =
+    !tree && closure ? closureRoot(topology.graph, measured, item.floors, closure) : undefined;
   const root = tree?.root ?? closed?.root;
   if (!root) return false;
   const first = measured.get(nodeId(root));

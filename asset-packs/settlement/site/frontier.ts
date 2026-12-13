@@ -48,6 +48,8 @@ export interface SiteFrontier {
   readonly finish?: SiteGroundProvider["finish"];
   /** Use the same channel and shore interpolation on both sides of the retained rim. */
   readonly drainage?: SiteGroundProvider["drainage"];
+  /** Shared dry-grade policy; every block uses the same installation. */
+  readonly contour?: SiteGroundProvider["contour"];
   /** Previously admitted caps must include new exterior offers. */
   readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
@@ -204,6 +206,7 @@ export function planSiteFrontier(
     ports,
     ...(stock?.landscape?.finish && { finish: stock.landscape.finish }),
     ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
+    ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
     ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (

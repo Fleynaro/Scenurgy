@@ -7,7 +7,7 @@ import {
   type GenerationDraft,
 } from "@scenurgy/contracts";
 import { openRequirementEditor, type GraphEdit } from "@scenurgy/world-host/requirement-editor";
-import { legacyRoomsV13 } from "@scenurgy/levels-pack/site-stock";
+import { legacyRoomsV13, legacyRoomsV14 } from "@scenurgy/levels-pack/site-stock";
 import { allocatePlayerDraft } from "@scenurgy/player-sdk";
 import {
   buildSiteGeometry,
@@ -29,9 +29,10 @@ import { bundledSite, siteForLock } from "../../../apps/client/composition/site-
 const uuid = "c876c193-164a-4f3a-b555-8e50c4a9335e";
 /** @param cycle - Close an otherwise legal tree via an additional back-edge.
  * @param edit - Optional named connections through the same ordinary Composer controls.
+ * @param floors - Requested count of distinct levels, never explicit elevations.
  * @returns The public writer's response to connectivity, service and height
  * constraints. No chamber position, port, radius or stair location is given. */
-async function generate(cycle = false, edit?: GraphEdit) {
+async function generate(cycle = false, edit?: GraphEdit, floors = 2) {
   const run = allocatePlayerDraft(parseWorldSeed(527713), uuid);
   const kit = await bundledSite();
   const { capability, genesis } = await resolvePlayerCatalog(kit.metadata.lock, run);
@@ -45,7 +46,7 @@ async function generate(cycle = false, edit?: GraphEdit) {
     samples: [],
     style: { period: 0.41, richness: 0.79, hue: 329 },
     items: [
-      { id: "venue", form: "rooms:Interior", pin: [15, 13], floors: 2, facing: "south" },
+      { id: "venue", form: "rooms:Interior", pin: [15, 13], floors, facing: "south" },
       { id: "work", form: "furnish:WritingDesk" },
       { id: "chair", form: "furnish:SpindleChair" },
       { id: "store", form: "props:Hamper" },
@@ -312,8 +313,86 @@ function offsetSpan(mesh: SiteGeometry, part: string, delta: readonly number[]) 
   return broken;
 }
 
-it("fits two ways into one landing through Composer and rejects an open seam or a blocked return after cold transfer", async () => {
-  const { result, journal, genesis } = await generate(false, circuit);
+type Point = readonly [number, number, number];
+
+/** @param mesh - The entire published world in observation coordinates.
+ * @param owner - Exact role, not a role guessed from part prefixes.
+ * @param graph - Every ordered requirement, including redundant closures.
+ * @param floors - Number of distinct elevations requested.
+ * Read independent physical seam planes at both ends of every flat link,
+ * without using nominal station pitch or consulting the fitted solver.
+ * Mesh fans start with their pivot. A socket is a planar cut in a convex
+ * outline, so the extreme projection along the axis is its exact seat. */
+function checkThresholds(
+  mesh: SiteGeometry,
+  owner: string,
+  graph: GraphEdit["graph"],
+  floors: number,
+) {
+  const rooms = new Map<string, Point[]>(),
+    spans = new Map<string, Point[]>();
+  const stairs: string[] = [];
+  for (const batch of mesh.batches)
+    for (const part of batch.parts) {
+      if (part.owner !== owner) continue;
+      const room = /^cell\.n_([^.]+)\.floor\.deck$/u.exec(part.part)?.[1];
+      const walk = /^link\.e_([^.]+)\.bay\.\d+\.(tread|floor)\.deck$/u.exec(part.part);
+      const name = room ?? walk?.[1];
+      if (!name) continue;
+      expect(siteRangeBehavior(batch, part)).toMatchObject({ solid: true, opaque: true });
+      if (walk?.[2] === "tread") stairs.push(name);
+      const surface = room ? rooms : spans;
+      const points = surface.get(name) ?? [];
+      for (const v of batch.indices.subarray(
+        3 * part.firstFace,
+        3 * (part.firstFace + part.faceCount),
+      )) {
+        const x = batch.positions[3 * v],
+          y = batch.positions[3 * v + 1],
+          z = batch.positions[3 * v + 2];
+        if (x === undefined || y === undefined || z === undefined)
+          throw Error("Missing floor corner");
+        points.push([x, y, z]);
+      }
+      surface.set(name, points);
+    }
+  expect(rooms.size).toBe(graph.nodes.length);
+  expect(spans.size).toBe(graph.edges.length);
+  expect(stairs.length).toBe(floors === 2 ? 31 : 0);
+  expect(new Set([...rooms.values()].map((points) => points[0]?.[1])).size).toBe(floors);
+  for (const e of graph.edges) {
+    const source = rooms.get(e.from),
+      target = rooms.get(e.to),
+      span = spans.get(e.id);
+    const a = source?.[0],
+      b = target?.[0];
+    if (!source || !target || !a || !b || !span)
+      throw Error("Missing requested physical connection");
+    const axis = Math.abs(a[0] - b[0]) > 0.001 ? 0 : 2;
+    const direction = Math.sign(b[axis] - a[axis]);
+    const project = (p: Point) => direction * p[axis];
+    expect(direction).not.toBe(0);
+    expect(Math.max(...source.map(project))).toBeCloseTo(Math.min(...span.map(project)), 4);
+    expect(Math.min(...target.map(project))).toBeCloseTo(Math.max(...span.map(project)), 4);
+    if (a[1] !== b[1]) {
+      expect(stairs).toHaveLength(31);
+      expect(stairs.every((id) => id === e.id)).toBe(true);
+    } else expect(span.every((p) => p[1] === a[1])).toBe(true);
+  }
+}
+
+/** @param edit - A previously unseen graph, with no room positions.
+ * @param floors - Number of levels. @param archived - Prior exact supplier.
+ * @param seams - Edges in distinct routes that will independently be damaged.
+ * Require each requested span on both cold tiers, even when removing one
+ * would leave every chamber reachable by another route. */
+async function confirmConnections(
+  edit: GraphEdit,
+  floors: number,
+  archived: typeof legacyRoomsV13,
+  seams: readonly [string, string],
+) {
+  const { result, journal, genesis } = await generate(false, edit, floors);
   expect(result, canonicalJson(result).slice(0, 700)).toMatchObject({ kind: "Committed" });
   const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint()));
   const kit = await siteForLock(cold.head().catalog);
@@ -331,36 +410,13 @@ it("fits two ways into one landing through Composer and rejects an open seam or 
     expect(check.finish(mesh)).toBeGreaterThan(0);
     const owner = plan.placed.find((p) => p.id === "venue");
     if (!owner?.topology) throw Error("Unbound component graph");
-    expect(owner.topology.graph.edges).toEqual(circuit.graph.edges);
+    expect(owner.topology.graph.edges).toEqual(edit.graph.edges);
     expect(plan.placed.find((p) => p.id === "work")?.bay?.owner).toBe(owner.id);
-    const levels = new Map<string, number>();
-    const spans = new Set<string>();
-    let treads = 0;
-    for (const batch of mesh.batches)
-      for (const range of batch.parts) {
-        if (range.owner !== owner.id) continue;
-        if (range.part.endsWith(".tread.deck")) treads++;
-        const id = /^cell\.n_([^.]+)\.floor\.deck$/u.exec(range.part)?.[1];
-        const edge = /^link\.e_([^.]+)\.bay\.0\.floor\.deck$/u.exec(range.part)?.[1];
-        if (!id && !edge) continue;
-        expect(siteRangeBehavior(batch, range)).toMatchObject({ solid: true, opaque: true });
-        const k = batch.indices[3 * range.firstFace];
-        const y = k === undefined ? undefined : batch.positions[3 * k + 1];
-        if (y === undefined) throw Error("Absent support");
-        if (id) levels.set(id, y);
-        if (edge) spans.add(edge);
-      }
-    expect(new Set(levels.values()).size).toBe(2);
-    expect(levels.size).toBe(8);
-    expect(treads).toBe(31);
-    expect(spans.size).toBe(7);
-    for (const side of ["c", "d", "e", "f"]) expect(spans.has(side)).toBe(true);
-    for (const room of ["west", "east", "landing"])
-      expect(levels.get(room)).toBe(levels.get("court"));
+    checkThresholds(mesh, owner.id, edit.graph, floors);
     if (detail !== "near") continue;
     const recipe = kit.stock.form(owner.form);
     const verify = recipe?.verify;
-    const previous = legacyRoomsV13.recipes.find((r) => r.form === owner.form);
+    const previous = archived.recipes.find((r) => r.form === owner.form);
     if (!recipe || !verify || !previous) throw Error("Expected both provider editions");
     expect(previous.graphIssue?.(owner.topology.graph)).toBeDefined();
     expect(
@@ -380,12 +436,82 @@ it("fits two ways into one landing through Composer and rejects an open seam or 
     expect(samples.map((m) => m.detail)).toEqual(["near", "far"]);
     for (const local of samples) {
       expect(previous.verify(owner, local)).toBe(false);
-      expect(verify(owner, offsetSpan(local, "link.e_f.bay.0.floor.deck", [0.05, 0, 0.05]))).toBe(
-        false,
-      );
-      expect(verify(owner, offsetSpan(local, "link.e_e.bay.0.ceiling.wall", [0, -1.45, 0]))).toBe(
-        false,
-      );
+      expect(
+        verify(
+          owner,
+          offsetSpan(local, "link.e_" + seams[0] + ".bay.0.floor.deck", [0.05, 0, 0.05]),
+        ),
+      ).toBe(false);
+      expect(
+        verify(
+          owner,
+          offsetSpan(local, "link.e_" + seams[1] + ".bay.0.ceiling.wall", [0, -1.45, 0]),
+        ),
+      ).toBe(false);
     }
   }
+}
+it("fits two ways into one landing through Composer and rejects an open seam or a blocked return after cold transfer", async () => {
+  await confirmConnections(circuit, 2, legacyRoomsV13, ["f", "e"]);
 }, 45000);
+
+/** @param pairs - Named room connections in presentation order.
+ * @returns A direct graph operand, not a portal assignment or room preset. */
+function connections(pairs: readonly (readonly [string, string])[]): GraphEdit {
+  return {
+    name: "atrium",
+    graph: {
+      kind: "graph",
+      directed: true,
+      nodes: [...new Set(pairs.flat())],
+      edges: pairs.map(([from, to], i) => ({ id: "link" + String(i + 1), from, to })),
+    },
+  };
+}
+
+it("closes two cycles sharing a four-port room, preserving all sixteen end planes on both cold tiers", async () => {
+  const twin = connections([
+    ["arc", "drawing"],
+    ["arc", "spoke"],
+    ["drawing", "hub"],
+    ["spoke", "hub"],
+    ["hub", "upper"],
+    ["hub", "ramp"],
+    ["upper", "study"],
+    ["ramp", "study"],
+  ]);
+  await confirmConnections(twin, 1, legacyRoomsV14, ["link3", "link7"]);
+}, 45000);
+
+it("closes two cycles sharing a passage beyond a separately fitted stair", async () => {
+  const linked = connections([
+    ["stairs", "west"],
+    ["west", "mid"],
+    ["mid", "east"],
+    ["west", "side"],
+    ["mid", "centre"],
+    ["side", "centre"],
+    ["east", "end"],
+    ["centre", "end"],
+  ]);
+  await confirmConnections(linked, 2, legacyRoomsV14, ["link6", "link7"]);
+}, 45000);
+
+it("refuses three common neighbours on a cardinal lattice, with no partial publication", async () => {
+  // Structurally admissible: two independent even loops and no room needs
+  // more than three exits. Geometrically impossible: two distinct lattice
+  // vertices have at most two common neighbours. No entry direction helps.
+  const demand = connections([
+    ["north", "left"],
+    ["north", "middle"],
+    ["north", "right"],
+    ["left", "south"],
+    ["middle", "south"],
+    ["right", "south"],
+  ]);
+  const { journal, result, before } = await generate(false, demand, 1);
+  expect(result.kind).toBe("Unresolved");
+  expect(journal.snapshot().view).toBe(before.view);
+  expect(journal.head().revision).toBe(0);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+}, 30000);

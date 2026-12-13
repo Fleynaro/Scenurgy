@@ -2,20 +2,39 @@ import type { BoundedGraph } from "@scenurgy/contracts";
 import { fraction } from "../plan/search";
 import type { Arrangement } from "./circulation";
 
+/** @param graph - Normalized connectivity.
+ * @returns The 1.4 reader admits exactly one independent cycle and a
+ * branching entrance. Keep this narrow policy even when loading an
+ * archive in a host with newer physical capabilities. */
+export function circuit(graph: BoundedGraph) {
+  return graph.edges.length === graph.nodes.length ? inspect(graph, 2) : undefined;
+}
+
+/** @param graph - Normalized connectivity with no cycle count hint.
+ * @returns The same socket model for arbitrary connected non-tree inputs
+ * inside the existing packet. The junction may follow an entrance vestibule
+ * rather than requiring every approach to branch at its very first room. */
+export function network(graph: BoundedGraph) {
+  return inspect(graph, 1);
+}
+
 /** @param graph - Already normalized names and oriented endpoints.
+ * @param minEntry - Number of sockets besides the incoming service aisle.
  * @returns Undirected incidence, admissible street roots and possible
  * single flights. No positions, named scenarios or solver results. The
  * editor and the independent reader can use this structural check too. */
-export function circuit(graph: BoundedGraph) {
+function inspect(graph: BoundedGraph, minEntry: number) {
   const { nodes, edges } = graph;
-  // Within the same 8-node / 8-edge packet, connected + |E|=|V| implies
-  // exactly one independent cycle. Parallel links cannot share a door.
+  // Trees use their original placement contract. Everything else needs
+  // closure of all incidental links, not an enumerated list of cycles.
+  // The packet, not a named layout or cycle rank, bounds the work.
   const valid = (id: string) => /^[A-Za-z][A-Za-z0-9_-]{0,19}$/u.test(id);
   if (
     !graph.directed ||
     nodes.length < 4 ||
     nodes.length > 8 ||
-    edges.length !== nodes.length ||
+    edges.length < nodes.length ||
+    edges.length > 8 ||
     nodes.some((id) => !valid(id)) ||
     new Set(nodes).size !== nodes.length ||
     new Set(edges.map((e) => e.id)).size !== edges.length
@@ -49,7 +68,7 @@ export function circuit(graph: BoundedGraph) {
   // One of the four wall sockets is already booked by the approach aisle.
   const roots = nodes.filter((id) => {
     const degree = neighbours.get(id)?.length;
-    if (!degree || degree < 2 || degree > 3) return false;
+    if (!degree || degree < minEntry || degree > 3) return false;
     const seen = new Set<string>([id]);
     for (const from of seen) for (const edge of edges) if (edge.from === from) seen.add(edge.to);
     return seen.size === nodes.length;
@@ -80,13 +99,19 @@ const adjacent = stations.map(([x, z]) =>
   stations.flatMap(([u, v], j) => (Math.abs(x - u) + Math.abs(z - v) === 1 ? [j] : [])),
 );
 
-/** @param graph - A single, simple, connected circuit plus any branches.
+/** @param graph - A simple connected graph admitted by this edition.
  * @param seed - Addressed candidate order. @param floors - One or two.
+ * @param admit - Installed structural policy, defaulting to the retained single circuit.
  * @returns A complete incidence-preserving assignment or a bounded refusal.
  * This only chooses stations; the existing Levels solver still has to fit
- * every portal, sweep, rise, chamber and the last two-ended connection. */
-export function embedCircuit(graph: BoundedGraph, seed: number, floors: number): Arrangement {
-  const geometry = circuit(graph);
+ * every portal, sweep, rise, chamber and each two-ended connection. */
+export function embedCircuit(
+  graph: BoundedGraph,
+  seed: number,
+  floors: number,
+  admit = circuit,
+): Arrangement {
+  const geometry = admit(graph);
   if (!geometry) throw RangeError("Invalid circulation loop");
   const { neighbours, roots, flights } = geometry;
   const byAddress = (kind: string) => (a: string, b: string) =>
@@ -108,8 +133,10 @@ export function embedCircuit(graph: BoundedGraph, seed: number, floors: number):
       });
       const first = linked[0];
       if (first === undefined) continue;
-      // A closing node must satisfy *every* established chamber on the same
-      // trial. No late snap, duplicated endpoint or disconnected spare port.
+      // Intersect the domains of *every* established neighbour. Each
+      // newly closed route is mandatory, including closures through a
+      // previously shared passage or an already four-way junction. No
+      // special choice of a spanning tree or last edge enters the search.
       const options = adjacent[first]?.filter(
         (p) =>
           !used.has(p) &&

@@ -5,6 +5,7 @@ import {
   riparianSitePack,
   siteDraft,
   cascadeSitePack,
+  contourSitePack,
   plumeSitePack,
   subalpineSitePack,
 } from "@scenurgy/settlement-pack/specialists";
@@ -126,7 +127,7 @@ it("keeps pre-branch room and palette reader versions exact", async () => {
   const priorLock = "2391c2b10793328c8b0d1662c4b7b4be56dfa1a224cabd276c93e385a2e61d6f";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.4\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.1\.0-/u);
   expect(prior.metadata.packPin("palette")).toEqual(active.metadata.packPin("palette"));
@@ -146,7 +147,7 @@ it("keeps the previous wet surface and exact metric front readers", async () => 
   const priorLock = "b5e095c7483fa6b4d0bbb34a576fa4c608fad47475e2264a1c9ffba002b6cdd3";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.7\.0-/u);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.8\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("habitat")).toEqual(
     (await installUpland(subalpineSitePack)).metadata.packPin("habitat"),
@@ -158,7 +159,7 @@ it("retains pre-graph rooms for the original cascade catalog", async () => {
   const priorLock = "8978644b6815b9b2e33560d8f9fd663bb25f155d65dd8e3bd139cb106b47f677";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.4\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.2\.0-/u);
   expect(prior.metadata.packPin("habitat")).toEqual(
@@ -180,7 +181,7 @@ it("keeps the previous canopy reader and collector rights byte-exact", async () 
   const priorLock = "99e5d785600ada195087baf11712c7b4e3ee32c79a9bc971a6ff2e535b6c2dcc";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.7\.0-/u);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.8\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("habitat")?.version).toMatch(/^1\.6\.0-/u);
   expect(prior.metadata.packPin("streetlanes")).toEqual(active.metadata.packPin("streetlanes"));
@@ -200,11 +201,24 @@ it("keeps tree-only room stock for the prior motor-junction world", async () => 
   const priorLock = "9517d9349f4293c48bb2809a86b715072c259efdc460c2f6c33b0ab5ed59bc64";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.4\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.3\.0-/u);
   expect(prior.metadata.packPin("streetjunctions")).toEqual(
     active.metadata.packPin("streetjunctions"),
+  );
+}, 20000);
+
+it("keeps the previous canopy and single-cycle rooms exact after both providers advance", async () => {
+  const priorLock = "4240c4284cfaeb9b1dd30cdd3ec145586ab0a10775ca6d231f6a09731a711ccd";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.8\.0-/u);
+  expect(active.metadata.packPin("rooms")?.version).toMatch(/^1\.5\.0-/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("rooms")?.version).toMatch(/^1\.4\.0-/u);
+  expect(prior.metadata.packPin("habitat")).toEqual(
+    (await installUpland(plumeSitePack)).metadata.packPin("habitat"),
   );
 }, 20000);
 
@@ -367,12 +381,12 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   for (const packageName of ["built", "move", "district", "hollow", "regional", "traverse"])
     expect(active.metadata.packPin(packageName)).toEqual(former.metadata.packPin(packageName));
   // The terrain upgrade is intentional. Both editions must still select their
-  // own exact provider manifests; reopening the old World must not gain 1.7.0.
+  // own exact provider manifests; reopening the old World must not gain 1.8.0.
   const oldTerrain = former.metadata.packPin("habitat"),
     newTerrain = active.metadata.packPin("habitat");
   expect(oldTerrain?.version).toMatch(/^1\.2\.1-[0-9a-f]{64}$/u);
-  expect(newTerrain?.version).toMatch(/^1\.7\.0-[0-9a-f]{64}$/u);
-  expect(newTerrain).toEqual((await installUpland(plumeSitePack)).metadata.packPin("habitat"));
+  expect(newTerrain?.version).toMatch(/^1\.8\.0-[0-9a-f]{64}$/u);
+  expect(newTerrain).toEqual((await installUpland(contourSitePack)).metadata.packPin("habitat"));
   expect(newTerrain?.digest).not.toBe(oldTerrain?.digest);
   for (const edition of [historical, native, regional]) {
     const grant = await siteForLock(edition);

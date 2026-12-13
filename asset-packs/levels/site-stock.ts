@@ -6,7 +6,7 @@ import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
 import { circulationOperation, verifyCirculation } from "./site/survey-network";
-import { circuit, embedCircuit } from "./site/circuit";
+import { circuit, embedCircuit, network } from "./site/circuit";
 import { rooted } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
@@ -190,7 +190,7 @@ export const legacyRoomsV13: SiteProviderPack = {
   },
   recipes: [...legacyRoomsV12.recipes, traced],
 };
-/** Only this provider edition admits an additional connection. Older
+/** This edition admits one additional connection. Older
  * catalogs still receive the original planner, advisory and reader. */
 const connected: SiteProviderLink = {
   ...traced,
@@ -200,9 +200,9 @@ const connected: SiteProviderLink = {
       ? undefined
       : "Use a directed tree of 3–8 rooms or one even loop with branches. Start every name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
   build: buildWing(true, true, 0, circulationOperation, embedCircuit),
-  verify: (item, mesh) => verifyCirculation(item, mesh, true),
+  verify: (item, mesh) => verifyCirculation(item, mesh, circuit),
 };
-const current: SiteProviderPack = {
+export const legacyRoomsV14: SiteProviderPack = {
   ...legacyRoomsV13,
   version: "1.4.0",
   usage: {
@@ -211,5 +211,30 @@ const current: SiteProviderPack = {
       "Connect 3–8 named rooms in a directed tree or one even loop with optional branches. One entry must reach all rooms. A second floor needs a branch off the entry outside the loop. The engine fits chambers, sockets and stairs.",
   },
   recipes: [...legacyRoomsV12.recipes, connected],
+};
+/** The same inventory and measured receiver, with an incidence contract
+ * instead of a cardinality test for a single extra edge. The planner and
+ * reader share admissible topology, never chosen socket assignments. */
+const linked: SiteProviderLink = {
+  ...connected,
+  version: "1.5.0",
+  graphIssue: (graph) =>
+    rooted(graph) || network(graph)
+      ? undefined
+      : "Use a directed tree or a connected network of even loops. Use 3–8 rooms, at most 8 links and one entry reaching all rooms. Start names with a letter and use up to 20 ASCII letters, digits, underscores or hyphens.",
+  build: buildWing(true, true, 0, circulationOperation, (graph, seed, floors) =>
+    embedCircuit(graph, seed, floors, network),
+  ),
+  verify: (item, mesh) => verifyCirculation(item, mesh, network),
+};
+const current: SiteProviderPack = {
+  ...legacyRoomsV14,
+  version: "1.5.0",
+  usage: {
+    ...legacyRoomsV14.usage,
+    [circulationOperation]:
+      "Connect 3–8 named rooms with up to 8 directed links. One entry must reach all rooms. Loops must be even and may share rooms or passages. For two floors include an entry branch outside all loops. The engine fits portals and stairs.",
+  },
+  recipes: [...legacyRoomsV12.recipes, linked],
 };
 export default current;

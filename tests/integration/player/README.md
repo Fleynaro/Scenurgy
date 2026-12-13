@@ -25,6 +25,8 @@ the native contact and browser rendering tests.
 
 The same [circulation tests](p20-circulation.test.ts) use the live structured editor to close a second route into a common landing. Both recovered tiers need continuous support and clearance on both returns, a separate stair and the requested furnished service floor. An archived 1.3 supplier must still refuse this circuit. A triangular loop cannot close and must leave the World untouched.
 
+[Independent paths](p20-circulation.test.ts) cover two loops joined at a chamber, two joined along a shared span beyond a single stair, and an impossible three-way common neighbour demand. The checks derive both endpoint planes directly from every cold mesh, reject a missing sill or blocked return even when a detour survives, and prove the archived 1.4 reader does not accept the new connections. See [the network contract](../../../asset-packs/levels/site/README.md#connect-several-paths-without-prescribing-a-layout).
+
 [Branching interior](p20-branching.test.ts) requests a four-way circulation pattern through structural constraints, furnishes the lower floor, cold-loads both geometry tiers and checks that a shifted crossing or lowered beam invalidates the proof.
 
 [Capability registry and passage authoring](capability-registry.test.ts) exercise alternate axes, raw/form receipt equivalence, exact-lock discovery, unchanged historical terrain roots and refusal of ambiguous or unauthorized input. The menu never dispatches a scenario by preset name.

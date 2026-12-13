@@ -1,3 +1,4 @@
+import { type ContourField, contourLift } from "./contour";
 import { natureOutcrop } from "./nature";
 import { habitatFinish } from "@scenurgy/nature-pack/landscape";
 import type { Cell, SitePlan, SiteTile } from "../../site/model";
@@ -34,6 +35,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param key - Signed station address used for randomness and visible component names.
  * @param elevation - Height on the exact piecewise-affine land triangles, not bilinear noise.
  * @param finish - Immutable plant edition shared by retained and signed draws.
+ * @param contours - Absolute dry support law in this same local frame.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -46,6 +48,7 @@ export function woodland(
   key: Cell,
   elevation: (p: SitePlan, x: number, z: number) => number,
   finish: NonNullable<SiteGroundProvider["finish"]>,
+  contours?: ContourField,
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -69,7 +72,11 @@ export function woodland(
     const a = anchored ? x : x + (2 * draw(lane) - 1) * jitter;
     const b = anchored ? z : z + (2 * draw(lane + 1) - 1) * jitter;
     return s.child(
-      [metres(a, p), anchored ? t.y : elevation(p, a, b), metres(b, p)],
+      [
+        metres(a, p),
+        anchored ? t.y : elevation(p, a, b) + (contours ? contourLift(contours, a, b) : 0),
+        metres(b, p),
+      ],
       draw(lane + 2) * Math.PI * 2,
     );
   };
