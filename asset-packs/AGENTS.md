@@ -1,6 +1,6 @@
 # Asset pack builder requirements
 
-Inherits [repository AGENTS.md](../AGENTS.md). Applies to all existing and future asset packs. Every new pack MUST include its own AGENTS.md carrying these mandatory gates.
+Inherits [repository AGENTS.md](../AGENTS.md). Applies to all existing and future asset packs. Every new pack MUST include its own AGENTS.md carrying these mandatory gates and explicitly linking the [no-baked-lighting gate](#6-visual-realism-and-efficient-pbr). The local `test:docs` check enforces that link for existing and newly added packs.
 
 Follow the [pack organization guide](ORGANIZATION.md) for directory layout, public entry points and domain boundaries. Apply it to new work without changing old public identities or recipe pins just to rearrange folders.
 

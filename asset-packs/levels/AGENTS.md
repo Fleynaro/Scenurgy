@@ -2,6 +2,8 @@
 
 Inherits [repository AGENTS.md](../../AGENTS.md) and [asset pack AGENTS.md](../AGENTS.md). These rules apply to this entire pack.
 
+**Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+
 ## Composable parameter and builder documentation gate
 
 Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Preserve independent low-level controls; whole-scene styles are data presets. Document the parameters and actual generated renders locally.
