@@ -1,5 +1,5 @@
 import { assert, expect, it } from "vitest";
-import { author, canonicalJson, parseWorldSeed } from "@scenurgy/contracts";
+import { author, canonicalJson, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis } from "@scenurgy/player-sdk";
 import { WorldJournal } from "@scenurgy/world";
 import {
@@ -374,6 +374,8 @@ it("joins a real Nature boundary in a cold World and walks from the street to th
     // five supported cells exactly cover the measured lip on both tiers.
     expect(contact.get("rock.walk.lip")).toEqual(new Set([6.75, 7.25, 7.75, 8.25, 8.75, 9.25]));
     expect(contact.get("link.transfer.bay.0.floor.deck")).toEqual(new Set([6.75, 9.25]));
+    const trace: Vec3[] | undefined =
+      detail === "near" && process.env.SCENURGY_WRITE_ROCK_SECTION === "1" ? [] : undefined;
     const moves =
       detail === "near"
         ? await walkRooms(plan, mesh, tower, [50 / 512, 46 / 512], {
@@ -381,11 +383,14 @@ it("joins a real Nature boundary in a cold World and walks from the street to th
             part: "rock.walk.end",
             passage: "rock.walk.lip",
             tileCentre: true,
+            ...(trace && { trace }),
           })
         : 0;
     if (detail === "near") expect(moves).toBeGreaterThan(1200);
     if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
       console.info({ detail, bytes, moves, lock: kit.metadata.lock });
+    if (trace)
+      await (await import("./rock-section")).writeRockSection(mesh, trace, tower.id, annex.id);
   }
 }, 35000);
 

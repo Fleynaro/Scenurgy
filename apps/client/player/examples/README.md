@@ -51,6 +51,8 @@ home screen. With an existing checkpoint the button instead reads
   `rooms:upperExit` a single directed edge of `rooms:circulation` with
   identical ID and endpoints. Moving only the rock or changing its
   grade can separate the two halves and prevent generation.
+  The [measured section](../../../../tests/integration/player/rock-section.svg) shows
+  the climb and the covered walk, not a camera view.
 
 The first two files retain the [sampled edition](../../composition/site/sampled-rooms.edition.ts).
 The third uses the [resident edition](../../composition/site/resident-rooms.edition.ts).

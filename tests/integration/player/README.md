@@ -132,6 +132,19 @@ and returns from inside the cavity. This is a headless check of an
 editable file, not a viewport capture. For the separate far-tier and
 obstruction checks see [the paired receiver](raised-receiver.test.ts).
 
+![Unfolded near-mesh section and measured Havok positions](rock-section.svg)
+
+The [section exporter](rock-section.ts) uses only the restored near mesh
+and the resident's outbound capsule centres. It cuts the two owners'
+triangles along the walk from the hall into the stone. Corners are unfolded
+at equal scale. The dots are individual measured positions, not an artificial
+ramp or a line drawn from node heights. The side room and return to the
+street are walked but not plotted. This is a CPU section, not a screenshot.
+
+From the repository root, run
+`SCENURGY_WRITE_ROCK_SECTION=1 npx vitest run tests/integration/player/raised-receiver.test.ts -t "joins a real Nature" --maxWorkers=1 --minWorkers=1`
+to regenerate the SVG. Ordinary test runs never write the figure.
+
 [Pressure cases](sampled-pressure.test.ts) re-author both portable inputs.
 Each accepted row checks near/far solids and optical corners, the aisle and
 the exported survey, then compares live and cold renderer bytes. The

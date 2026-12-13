@@ -29,6 +29,8 @@ interface Handoff {
   readonly passage: string;
   /** Quads name a walk target by their diagonal midpoint; native room fans already start at their centre. */
   readonly tileCentre?: boolean;
+  /** Optional diagnostic only. No contacts or target positions are inferred from it. */
+  readonly trace?: Vec3[];
 }
 
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
@@ -159,6 +161,8 @@ export function roomCircuit(
         }
         const s = hit(m.pose.centre);
         if (!s) throw Error("No physical support");
+        if (handoff?.trace && !checked.size && group === onward)
+          handoff.trace.push([...m.pose.centre]);
         if (allEnds && slot !== "street" && (s.owner !== host.id || !supports.has(m.pose.support)))
           throw Error(
             "Interior borrowed another owner's support " +
