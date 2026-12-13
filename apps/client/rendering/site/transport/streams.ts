@@ -50,12 +50,11 @@ class Excerpt {
 /** @returns Distinct remappers even where both streams currently happen to match. */
 const pair = () => ({ geometry: new Excerpt(), collision: new Excerpt() });
 /** @param page - Complete near realization. @param physical - Its measured
- * ownerless solid, in the exact same frame. @returns Both classes or no proof.
- * The contact reader preserves face order within each owner, not vertex IDs.
- * Match every admitted corner, never assume the visual indices can be used as
- * native triangles. Skip other solid runs only after charging their ordinal. */
-export function splitRoadSheets(page: SiteGeometry, physical: SiteContactSource) {
-  if (physical.owner !== null) return;
+ * ownerless solid, in the exact same frame. @returns The requested classes,
+ * which may be empty. Advance the complete native ordinal over every solid,
+ * even when this query does not need that part. */
+function splitSheets(page: SiteGeometry, physical: SiteContactSource, pavement: boolean) {
+  if (physical.owner !== null || page.nextSurface !== undefined) return;
   const out = { ground: pair(), path: pair() };
   let cursor = 0;
   for (const batch of page.batches) {
@@ -65,7 +64,7 @@ export function splitRoadSheets(page: SiteGeometry, physical: SiteContactSource)
       if (part.owner !== null || !siteSurfaceBehavior(batch.material, part.part).solid) continue;
       const n = part.faceCount * 3;
       if (cursor + n > physical.indices.length) return;
-      if (part.part === "ground" || part.part === "path") {
+      if (part.part === "ground" || (pavement && part.part === "path")) {
         const excerpt = out[part.part];
         for (let k = 0; k < n; k++) {
           const v = batch.indices[3 * part.firstFace + k],
@@ -90,8 +89,24 @@ export function splitRoadSheets(page: SiteGeometry, physical: SiteContactSource)
   });
   const ground = finish(out.ground),
     path = finish(out.path);
-  if (!ground.geometry.indices.length || !path.geometry.indices.length) return;
   return { ground, path };
+}
+
+/** Match actual render and native corners without assuming their indices or
+ * allocations match. This existing road read requires both actual classes. */
+export function splitRoadSheets(page: SiteGeometry, physical: SiteContactSource) {
+  const sheets = splitSheets(page, physical, true);
+  return sheets?.ground.geometry.indices.length && sheets.path.geometry.indices.length
+    ? sheets
+    : undefined;
+}
+
+/** Before a new road exists, retained ground can still be independently
+ * measured in its signed page. This does not prove dryness, completeness in
+ * a given footprint, occupancy permission, or the existence of a pavement. */
+export function splitGroundSheet(page: SiteGeometry, physical: SiteContactSource) {
+  const ground = splitSheets(page, physical, false)?.ground;
+  return ground?.geometry.indices.length ? ground : undefined;
 }
 
 /** @param sheet - One real surface pair. @returns Content identity in explicit

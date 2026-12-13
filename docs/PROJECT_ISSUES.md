@@ -1057,6 +1057,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Metropolitan transport follow-up.** The [Stage 1 road contract](STAGE_1_WORLD_GENERATOR_PLAN.md#roads-cities-and-parcels) now explicitly requires composed districts, bridges and complex interchanges, including grade-separated roads and actual ramp connections. The existing site road graph has a single road flag per cell. Its measured ground junctions and bridges are useful, but this representation cannot yet distinguish two separately owned roads above one XZ cell. The new acceptance case remains open.
 
+**Unpainted sparse settlements, 2026-12-13.** The [reviewed regional preflight](../apps/client/composition/site/README.md#reviewed-unpainted-bearing-preflight) compares actual original signed soil and native route stock across only the incident pages. A held sloped region still has no atomic method to replace the affected terrain contacts and expose an authenticated new frontage. A reservation/route candidate is not a placed settlement or a reason to mark P20 complete.
+
 ### P20-deps
 
 **Locked dependency audit findings**

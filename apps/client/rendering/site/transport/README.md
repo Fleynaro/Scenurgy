@@ -701,3 +701,12 @@ stock. Its [clearance policy](clearance-policy.ts) certifies closed inclined
 shells in both streams and passes the same protected volumes to the
 independent support solver. Its declared window-side override is for a
 complete original Site, not a wider grant to inspect a detached page.
+
+
+For an explicitly reviewed region where no pavement exists yet, the
+[ground-only excerpt](streams.ts) keeps the same independently attributed
+optical and native corner alignment without requiring an already paved
+face. It still advances the complete ownerless solid ordinal and copies
+only actual indexed ground. This is used by the bounded
+[regional bearing preflight](../../../composition/site/README.md#reviewed-unpainted-bearing-preflight),
+not the existing road-source permission model.

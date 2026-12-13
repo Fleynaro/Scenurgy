@@ -4,6 +4,7 @@ import {
   canonicalJson,
   freezeData,
   type DurableId,
+  type PlanarBounds,
 } from "@scenurgy/contracts";
 import {
   latticeBounds,
@@ -17,6 +18,7 @@ import {
   captureSettlementDemand,
   planRegionalDiscoveryScope,
   regionalSettlementCapability,
+  siteDiscoveryPartition,
   regionalSettlementFootprint,
   trialRegionalSettlement,
   verifyRegionalSettlement,
@@ -34,6 +36,7 @@ import {
 import { WorldFault, type WorldJournal } from "@scenurgy/world";
 import {
   measuredRegionalClaim,
+  readRegionalReservation,
   regionalReservationVocabulary,
   withMeasuredRegionalClaim,
   type MeasuredRegionalClaim,
@@ -115,7 +118,15 @@ async function currentSource(
   if (source.kind !== "Planned") return incomplete;
   // Reservations were not used to guess the shape of the source. Their
   // exact overlap is checked in the same atomic admission as this proposal.
-  return { kind: "Source", carrier, source } as const;
+  return { kind: "Source", carrier, source, request: restored.request } as const;
+}
+
+function centeredHoldEdition(kit: SiteInstallation): boolean {
+  const version = kit.metadata.packPin(settlementHoldSitePack.namespace)?.version;
+  const prefix = settlementHoldSitePack.version + "-";
+  return (
+    version?.startsWith(prefix) === true && /^[a-f0-9]{64}$/u.test(version.slice(prefix.length))
+  );
 }
 
 /** Prepare one explicitly opted-in potential hold, never publish by a camera
@@ -136,10 +147,7 @@ export async function reviewSettlementHold(
   // but its zero-origin chart is not authority for any new physical hold.
   // The Site linker suffixes the declared version with its resolved
   // descriptor digest. The exact resulting lock is still checked below.
-  const version = kit.metadata.packPin(settlementHoldSitePack.namespace)?.version;
-  const prefix = settlementHoldSitePack.version + "-";
-  if (!version?.startsWith(prefix) || !/^[a-f0-9]{64}$/u.test(version.slice(prefix.length)))
-    return unsupported;
+  if (!centeredHoldEdition(kit)) return unsupported;
   const input = captureSettlementDemand(demand);
   if (!input) return unsupported;
   const snapshot = journal.snapshot(),
@@ -282,4 +290,107 @@ export async function reserveReviewedSettlement(
       return stale;
     throw error;
   }
+}
+
+/** The saved authoring proof is data, not a trusted placement input. Rebuild
+ * the two-region decision from the independently recovered carrier and use
+ * the live exact claim records only after matching their complete geometry. */
+export async function reopenHeldSettlement(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  hold: DurableId,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (!centeredHoldEdition(kit)) return unsupported;
+  const snapshot = journal.snapshot();
+  const { head, view } = snapshot;
+  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  const saved = await readRegionalReservation(journal, hold, kit.metadata);
+  signal.throwIfAborted();
+  if (!current()) return stale;
+  if (!saved) return incomplete;
+  const proof = saved.proof;
+  const object = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === "object" && !Array.isArray(v);
+  if (
+    !object(proof) ||
+    !object(proof.scope) ||
+    !object(proof.scope.edge) ||
+    !object(proof.demand) ||
+    (proof.demand.style !== undefined && !object(proof.demand.style))
+  )
+    return unsupported;
+  const { scope: prior, demand } = proof;
+  const edge = prior.edge as Record<string, unknown>;
+  // Scope and demand each pass the same normalizer as the original review.
+  // No location parameter is supplied by the new reader or the camera.
+  const input = captureSettlementDemand(demand as unknown as RegionalSettlementDemand);
+  if (!input) return unsupported;
+  const anchor = { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed };
+  const policy: RegionalDiscoveryPolicy = {
+    ...anchor,
+    partition: siteDiscoveryPartition,
+    capability: regionalSettlementCapability,
+    mode: "discover",
+    regions: prior.regions as RegionalDiscoveryPolicy["regions"],
+    blocked: prior.blocked as RegionalDiscoveryPolicy["blocked"],
+    maxSamples: prior.maxSamples as number,
+    maxPages: prior.maxPages as number,
+    maxBytes: prior.maxBytes as number,
+  };
+  const scope = planRegionalDiscoveryScope(policy, anchor, regionalSettlementCapability, [
+    edge.lower,
+    edge.upper,
+  ] as unknown as DiscoveryEdgeInput);
+  if (scope.kind !== "Scoped" || canonicalJson(scope) !== canonicalJson(prior)) return incomplete;
+  const binding = await currentSource(journal, kit, snapshot, signal);
+  if (binding.kind !== "Source") return binding;
+  const { source, carrier } = binding;
+  const chart = centeredSiteClaimChart(source.plan);
+  if (
+    !chart ||
+    canonicalJson(chart) !== canonicalJson(proof.chart ?? null) ||
+    carrier.pose.position.some((n) => n !== 0) ||
+    carrier.pose.rotation.some((n, i) => n !== Number(i === 3))
+  )
+    return incomplete;
+  const trial = await trialRegionalSettlement(
+    scope,
+    source,
+    kit,
+    carrier.recipe.digest,
+    input,
+    signal,
+  );
+  if (!current()) return stale;
+  if (trial.kind !== "Proposed" || trial.digest !== proof.candidate) return incomplete;
+  const [choice] = trial.alternatives;
+  if (!choice || canonicalJson(choice) !== canonicalJson(proof.choice ?? null)) return incomplete;
+  const cells = regionalSettlementFootprint(scope.edge.axis, choice);
+  if (!cells || cells.length !== choice.footprintStations) return incomplete;
+  let expected: readonly PlanarBounds[];
+  try {
+    expected = latticeFootprint(cells, source.plan.cellSize, chart.originMm);
+  } catch (error) {
+    if (error instanceof ContractFault || error instanceof RangeError) return incomplete;
+    throw error;
+  }
+  if (
+    canonicalJson(expected) !== canonicalJson(saved.claims.map((c) => c.bounds)) ||
+    saved.claims.some((c) => c.owner !== carrier.owner || c.frame !== carrier.frame)
+  )
+    return incomplete;
+  // A revived record has the same bytes, not the same in-memory lifetime.
+  // Its new read lease still fences this exact live revision.
+  return {
+    ...binding,
+    chart,
+    choice,
+    scope,
+    terrain: trial.terrain,
+    hold: saved.edge,
+    digest: saved.digest,
+    current,
+  } as const;
 }
