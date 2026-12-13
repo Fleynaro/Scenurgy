@@ -2,6 +2,7 @@ import { freezeData } from "@scenurgy/contracts";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { frontierSide, type FrontierPort } from "../frontier";
 import { itemKey, noise } from "../lattice";
+import { infillBands, infillDemand } from "./infill";
 import { needsAvenue } from "./avenue-reading";
 import type { DistrictNetwork } from "./avenues";
 import { blockDomains, blockSeparation, readBlockStreets } from "./block-streets";
@@ -28,13 +29,21 @@ function grid(
   zone: FrontageZone,
   port: FrontierPort,
   trial: number,
+  tight: boolean,
 ): BlockStreets | undefined {
   const { cellSize, seed } = context.field.plan;
   const axis = port.out[0] === 0 ? 1 : 0,
     cross = axis === 0 ? 1 : 0;
   const skew = itemKey(port.id, seed ^ Math.imul(trial, 0x9e3779b9));
-  const rows = bands(zone.min[axis], zone.end[axis], cellSize, skew);
-  const columns = bands(zone.min[cross], zone.end[cross], cellSize, skew ^ 0x62e2b6a5).filter(
+  // Spend at most the same three trials. If neither side of an owner page
+  // works (wet station or conflicting grant), the ordinary chart still gets
+  // a chance. Every line must pass the unchanged physical street reader.
+  const lines = (direction: 0 | 1, salt: number) =>
+    tight && trial < 2
+      ? infillBands(zone.min[direction], zone.end[direction], trial === 0 ? 0 : -1)
+      : bands(zone.min[direction], zone.end[direction], cellSize, salt);
+  const rows = lines(axis, skew);
+  const columns = lines(cross, skew ^ 0x62e2b6a5).filter(
     (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
   );
   if (rows.length < 2 || columns.length < 2) return;
@@ -55,6 +64,7 @@ export function tryBlockStreets(
   const { field } = context;
   const selected: BlockStreets[] = [];
   const sectors = blockDomains(zones);
+  const pressure = infillDemand(context, zones);
   let area = 0;
   for (const zone of sectors) {
     const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
@@ -76,7 +86,7 @@ export function tryBlockStreets(
     let route: BlockStreets | undefined;
     for (let attempt = 0; attempt < 3 && !route; attempt++) {
       for (const p of ports) {
-        const candidate = grid(context, zone, p, attempt);
+        const candidate = grid(context, zone, p, attempt, pressure.has(zone.id));
         if (!candidate) continue;
         budget.spend(cells * 3);
         if (readBlockStreets(context, zones, [candidate])) {

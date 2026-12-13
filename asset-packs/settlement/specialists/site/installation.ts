@@ -4,6 +4,7 @@ import { walkNetworkSitePack } from "./walk-network";
 import {
   avenueSitePack,
   urbanBlocksSitePack,
+  parcelInfillSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -249,6 +250,12 @@ export async function installSiteProviders(
   if (paths.some((p) => p.namespace === urbanBlocksSitePack.namespace && p !== urbanBlocksSitePack))
     fault("Urban blocks require the exact installed reader");
   if (urban && !streets) fault("Urban blocks require a block street grant");
+  const infill = paths.includes(parcelInfillSitePack);
+  if (
+    paths.some((p) => p.namespace === parcelInfillSitePack.namespace && p !== parcelInfillSitePack)
+  )
+    fault("Parcel infill requires the exact installed planner");
+  if (infill && !urban) fault("Parcel infill requires an urban block directory");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -563,7 +570,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
-  if (streets) noteBlockStreets(installation, urban);
+  if (streets) noteBlockStreets(installation, urban, infill);
   if (branches) noteFeederBranches(installation);
   if (densePages)
     noteDensePages(

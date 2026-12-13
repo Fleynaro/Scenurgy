@@ -6,7 +6,7 @@ import type { RegionKit } from "./contracts";
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
-type Capability = "paired" | "block-streets" | "urban-blocks" | DenseEdition;
+type Capability = "paired" | "block-streets" | "urban-blocks" | "parcel-infill" | DenseEdition;
 export const denseReadNamespace = "densepages",
   denseAuthorNamespace = "denseauthor";
 interface Identity {
@@ -69,9 +69,10 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
 
 /** @param kit - Locally linked reader and writer. An exterior street can
  * cross several signed pages, but never increases their owner allowance.
- * @param urban - Separately installed instanced multi-neighbourhood reader. */
-export function noteBlockStreets(kit: RegionKit, urban = false): void {
-  note(kit, urban ? "urban-blocks" : "block-streets");
+ * @param urban - Separately installed instanced multi-neighbourhood reader.
+ * @param infill - Optional pressure-sensitive street search policy. */
+export function noteBlockStreets(kit: RegionKit, urban = false, infill = false): void {
+  note(kit, infill ? "parcel-infill" : urban ? "urban-blocks" : "block-streets");
 }
 
 /** @param kit - Receiver, not a serialized kit. @param catalog - Correlated lock.
@@ -83,7 +84,13 @@ export function installedBlockStreets(kit: RegionKit | undefined, catalog: unkno
 /** @param kit - Actual installation. @param catalog - Correlated sender lock.
  * @returns Authorization for an extended directory and verified rigid variants. */
 export function installedUrbanBlocks(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-blocks");
+  return installed(kit, catalog, "urban-blocks") || installedParcelInfill(kit, catalog);
+}
+
+/** @param kit - Exact installation. @param catalog - Original lock.
+ * @returns Whether the writer may use page-aware constrained land ordering. */
+export function installedParcelInfill(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "parcel-infill");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

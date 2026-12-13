@@ -22,6 +22,22 @@ sign-off; no full suite, GitHub Actions or physical handset run was used.
 | [Cold distant city](../tests/browser/p20-far-city.spec.ts) | Ordinary Continue rebuilds a signed 25-page window about 6,250 km from the initial survey, using its unchanged World receipt, with measured solid dwellings and pavement. | The test relocates only the camera bookmark; it does not simulate continuous travel or infer unsurveyed city plots. |
 | [Local Stage 1 profile](../tools/stage1/README.md) | The three declared GD02 provider-substitution cases run together on demand with exact source and dependency identity. | The release preflight still requires a manifest, complete assertion mapping, release profiles and signed external evidence. |
 
+The [parcel-pressure holdout](../tests/integration/settlement/site-block-streets.test.ts)
+checks the independently emitted slabs on every page of four mixed districts.
+The 5.6 m-pitch case fits over a hundred buildings without increasing the
+existing page limits. Gross ground-floor slab coverage exceeds 12%; the larger
+graded parcel/approach percentages are not building coverage. A denser city
+still needs multi-owner streetfront parcels, richer public space and full
+native streets/interchanges, not just more repeated plot templates.
+
+A [compound Standard request](../tests/integration/player/p20-composed-world.test.ts)
+combines a furnished two-storey Level, traversable rock-provider geometry,
+native fence and lighting, and a signed residential band in one World.
+It cold-rebuilds every local owner's geometry. A second seed whose exact
+rock supply has no certified shape refuses the whole request; it does not
+publish the easy subset or invent a cave. The regular Chromium menu also
+[launches the larger preserved example](../tests/browser/p20-four-district-menu.spec.ts).
+
 ## Current production checkpoint · 2026-12-12
 
 **Stage 1 and P20 remain open.** These are focused local results; the older full regression below applies only to its named snapshot.

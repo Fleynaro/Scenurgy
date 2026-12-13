@@ -489,3 +489,25 @@ walks **every** occupied page and checks its packet, solid contact input and
 display keys together against the existing 3 MiB limit. It is a bounded
 directory and reconstruction test, not a claim that all of those pages fit
 on screen at once or that every site admits 110 premises.
+
+### Pressure-aware street planning
+
+The `parcelinfill` planning extension is separate from both earlier
+editions. It neither grants additional land nor enlarges a page. The
+[pressure calculation](infill.ts) reads each service's smallest eligible
+metric reservation at the actual pitch, including the exclusive grading
+apron. If the hard counts together would reserve a third of the same box
+or more, the existing three street trials can try both edges of the signed
+page lattice before the usual metre-based chart. Among valid offers it
+penalizes aprons spilling into a neighbour, without prohibiting them.
+Lower-pressure and prior installations keep the previous search.
+
+The `pressures` Standard integration witness uses four 48 × 48 declarations
+at 5.6 m pitch. It requests apartments and offices, not provider slot
+coordinates. On seed 11902 the resulting 112 addresses reserve 30.38% of
+all stations for their graded foundations and 59.55% including exclusive
+aprons. Those figures are **not** building coverage. Projecting one winding
+of the actual indexed non-roof floor plates gives 38,566 m² at grade
+(13.34% gross coverage) and 151,271 m² across storeys (0.523 gross floor
+plate ratio). The denominator includes roads and every unbuilt station.
+These are mid-rise blocks, not a dense downtown performance claim.

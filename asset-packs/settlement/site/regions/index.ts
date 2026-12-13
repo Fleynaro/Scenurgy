@@ -1,3 +1,4 @@
+import { spillsApron, infillDemand } from "./infill";
 import { freezeData } from "@scenurgy/contracts";
 import { stockSeed } from "../../builders/site/stream";
 import { directions, noise } from "../lattice";
@@ -82,7 +83,9 @@ export function planDistricts(
     const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
     if (large && !field.plan.blockStreets) return { kind: "Unresolved", reason: "NoFrontage" };
     const fitState = { resourceRefused: false };
+    const pressure = plan.blockStreets && infillDemand(context, zones);
     const proposals = zones.map((zone) => {
+      const tight = pressure?.has(zone.id);
       const available = kit.stock.rows.filter((r) => serves(context, zone, r));
       const style = zone.style ?? plan.style;
       const offers: Offer[] = [];
@@ -139,6 +142,10 @@ export function planDistricts(
                 }
               }
               const apron: string[] = [];
+              // A cross-page shoulder is still legal. Where the lower bound
+              // on occupied land is high, try fully independent aprons first
+              // so a discretionary metre cannot strand an adjoining owner.
+              const spills = tight && spillsApron(item);
               visitPad(item, (a, b) => {
                 apron.push([a, b].join(":"));
                 return true;
@@ -148,11 +155,13 @@ export function planDistricts(
                 ? (style.period - affinity.period) ** 2 + (style.richness - affinity.richness) ** 2
                 : 0.8;
               // A stable sub-seed breaks ties without depending on worker order.
+              // Charge cross-page conflicts one full normalized squared finish
+              // distance (two axes). Hard style, floor and type pins never move.
               offers.push({
                 plot,
                 block,
                 apron,
-                score: styleCost + noise(draw ^ 0x17f6) * 0.75,
+                score: styleCost + noise(draw ^ 0x17f6) * 0.75 + (spills ? 2 : 0),
               });
               if (offers.length > 4096) throw budget;
             }

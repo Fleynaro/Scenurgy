@@ -200,6 +200,27 @@ const historical: readonly {
       "rift",
     ],
   },
+  {
+    // Do not replan older urban claims with parcel-pressure alignment.
+    lock: "1562529b71a92a2ba630ef3450d367e91e534689bb8db25c5de08ba2a0394b69",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

@@ -4,6 +4,7 @@ import {
   feederSitePack,
   regionalSitePack,
   urbanBlocksSitePack,
+  parcelInfillSitePack,
 } from "./specialists/site/regional";
 import { subalpineSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -26,6 +27,7 @@ export default [
   feederBranchesSitePack,
   blockStreetSitePack,
   urbanBlocksSitePack,
+  parcelInfillSitePack,
   karstSitePack,
   foldedSitePack,
   cleftSitePack,

@@ -1,5 +1,10 @@
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import { buildSiteGeometry, type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
+import {
+  buildSiteGeometry,
+  type Cell,
+  type SiteGeometry,
+  type SiteSketch,
+} from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
   checkDistricts,
@@ -30,6 +35,7 @@ import {
   installSiteProviders,
   blockStreetSitePack,
   urbanBlocksSitePack,
+  parcelInfillSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -377,5 +383,135 @@ it("requires the authentic block reader and its urban extension together", async
   await expect(installSiteProviders([regionalSitePack, urbanBlocksSitePack])).rejects.toThrow();
   await expect(
     installSiteProviders([regionalSitePack, blockStreetSitePack, { ...urbanBlocksSitePack }]),
+  ).rejects.toThrow();
+});
+
+/** Count a single winding of each horizontal indexed floor plate. In the
+ * installed apartment and office fixtures each floor is a single solid slab:
+ * its two skins have opposite winding, vertical risers have zero plan area.
+ * The roof, apron and balcony are neither usable floor area nor a second
+ * footprint. This measures plate projections, not net leasable room area. */
+function slabAreas(mesh: SiteGeometry, id: string) {
+  let ground = 0,
+    all = 0;
+  for (const batch of mesh.batches)
+    for (const part of batch.parts) {
+      if (part.owner !== id || !/\.f\d+\.slab\./.test(part.part)) continue;
+      const v = batch.positions;
+      const at = (i: number) => Number(batch.indices[i]) * 3;
+      for (let i = part.firstFace * 3; i < (part.firstFace + part.faceCount) * 3; i += 3) {
+        const a = at(i),
+          b = at(i + 1),
+          c = at(i + 2);
+        const twice =
+          (Number(v[b]) - Number(v[a])) * (Number(v[c + 2]) - Number(v[a + 2])) -
+          (Number(v[b + 2]) - Number(v[a + 2])) * (Number(v[c]) - Number(v[a]));
+        if (twice <= 0) continue;
+        if (part.part.includes(".f0.")) ground += twice / 2;
+        all += twice / 2;
+      }
+    }
+  return { ground, all };
+}
+
+// A hard minimum of 22 plots with 7 x 7 graded pads in a 48 x 48
+// district consumes at least 46.8% of its stations. Metre-spaced lanes
+// at this pitch previously cut across enough pages to fail before solving.
+const pressures: SiteSketch = {
+  ...sample,
+  cellSize: 5.6,
+  relief: 1.3,
+  frontages: [
+    {
+      id: "north",
+      type: "built:MultiFamily",
+      min: [-49, -9],
+      end: [-1, 39],
+      count: [22, 30],
+      floors: [4, 5],
+    },
+    {
+      id: "south",
+      type: "built:Office",
+      min: [31, -9],
+      end: [79, 39],
+      count: [22, 30],
+      floors: [3, 4],
+    },
+    {
+      id: "new",
+      type: "built:Office",
+      min: [-97, -9],
+      end: [-49, 39],
+      count: [22, 30],
+      floors: [3, 4],
+    },
+    {
+      id: "old",
+      type: "built:MultiFamily",
+      min: [79, -9],
+      end: [127, 39],
+      count: [22, 30],
+      floors: [4, 5],
+    },
+  ],
+};
+
+it("fits pressured mixed districts and measures actual slab occupation on every signed page", async () => {
+  const { field, plots, plan } = await read(await generate(pressures, 11902));
+  expect(plots.length).toBeGreaterThan(100);
+  expect(plan.blockStreets).toHaveLength(4);
+  const zones = pressures.frontages ?? [];
+  const sites = zones.reduce((n, z) => n + (z.end[0] - z.min[0]) * (z.end[1] - z.min[1]), 0);
+  for (const z of zones) {
+    const count = plots.filter((p) => p.zone === z.id).length;
+    expect(count).toBeGreaterThanOrEqual(z.count[0]);
+    expect(count).toBeLessThanOrEqual(z.count[1]);
+  }
+  const aprons = new Set<string>();
+  let graded = 0,
+    slab = 0,
+    floors = 0;
+  for (const { item } of plots) {
+    const page = pageOf(item.at);
+    const mesh = buildFrontierBlock(field, page).geometry;
+    if (!mesh) throw Error("Missing infill page");
+    expect(verifyFrontierStock(field, page, mesh)).toBe(true);
+    const contact = frontierContactBytes(mesh, new Map([[item.id, item.y]]));
+    if (contact === undefined) throw Error("Missing measured contact");
+    expect(frontierPacketBytes(mesh) + contact + frontierDisplayKeyBytes(mesh)).toBeLessThan(
+      densePageBytes,
+    );
+    const { ground, all } = slabAreas(mesh, item.id);
+    expect(ground).toBeGreaterThan(200);
+    expect(ground).toBeLessThan(item.width * item.depth * pressures.cellSize ** 2);
+    expect(all).toBeGreaterThanOrEqual(ground * item.floors * 0.85);
+    expect(all).toBeLessThanOrEqual(ground * item.floors * 1.2);
+    slab += ground;
+    floors += all;
+    graded += item.width * item.depth;
+    const hx = ((item.turn % 2 ? item.depth : item.width) + 1) / 2;
+    const hz = ((item.turn % 2 ? item.width : item.depth) + 1) / 2;
+    for (let x = item.at[0] - hx; x <= item.at[0] + hx; ++x)
+      for (let z = item.at[1] - hz; z <= item.at[1] + hz; ++z) {
+        const key = [x, z].join(":");
+        if (aprons.has(key)) throw Error("Overlapping grading aprons");
+        aprons.add(key);
+      }
+  }
+  const gross = sites * pressures.cellSize ** 2;
+  // Include every unbuilt station and road in the denominator, not just
+  // the subset of owner pages a camera happened to request.
+  expect(graded / sites).toBeGreaterThan(0.28);
+  expect(aprons.size / sites).toBeGreaterThan(0.55);
+  expect(slab / gross).toBeGreaterThan(0.12);
+  expect(floors / gross).toBeGreaterThan(0.48);
+}, 60000);
+
+it("does not infer infill policy from a matching spelling or an absent base edition", async () => {
+  const base = [regionalSitePack, blockStreetSitePack];
+  await expect(installSiteProviders([...base, parcelInfillSitePack])).rejects.toThrow();
+  await expect(
+    installSiteProviders([...base, urbanBlocksSitePack, { ...parcelInfillSitePack }]),
   ).rejects.toThrow();
 });
