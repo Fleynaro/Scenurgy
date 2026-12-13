@@ -1,6 +1,6 @@
 import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, GenerationIR, LocalId, Term, Vec3 } from "@scenurgy/contracts";
-import { discoverProviderAlternatives } from "@scenurgy/solver";
+import { projectProviderAlternatives } from "@scenurgy/solver";
 import type { ProviderAlternative } from "@scenurgy/solver";
 import type { GenerationUnresolved } from "@scenurgy/generation";
 import { circulationUses, q } from "../../semantics/rules/circulation.rules";
@@ -39,6 +39,7 @@ export interface Plan {
   readonly demands: readonly Demand[];
   readonly edges: readonly Edge[];
   readonly domains: readonly (readonly Offer[])[];
+  readonly offerGap?: "Unsupported" | "IncompleteContext";
 }
 export const owner = (id: string) => parseDurableId("construction:" + id, "");
 export const refusals = (reason: GenerationUnresolved["reason"]): GenerationUnresolved => ({
@@ -130,52 +131,59 @@ export function projectConstruction(
   const all = [...demands.values()];
   if ([...goals].some((goal) => !all.some((d) => d.uses.includes(goal))))
     return refusals("Unsupported");
-  const domains: Offer[][] = [];
+  const domains: (readonly Offer[])[] = [],
+    links = new Map(installed.links.map((link) => [link.id, link])),
+    joins = [...edges.values()];
+  let offerGap: Plan["offerGap"];
   for (const role of ir.entities) {
     const d = demands.get(role.id);
     if (!d || d.bounds.min.some((v, i) => v > (d.bounds.max[i] ?? -Infinity)))
       return refusals("RejectedAssignment");
-    const offers = discoverProviderAlternatives(installed.metadata, ir.context, role.type, 64);
-    if (typeof offers === "string") return refusals(offers);
-    const rows: Offer[] = [];
-    for (const offer of offers) {
-      const link = installed.links.find((p) => p.id === offer.provider);
-      if (
-        !link ||
-        (d.uses.includes(q("crossesWater")) && !link.crossesWater) ||
-        (role.design && role.design !== link.id + ".design")
-      )
-        continue;
-      if (
-        d.uses.some(
-          (op) =>
-            !circulationUses.some(
-              (u) => q(u.use) === op && installed.metadata.isSubtype(link.type, q(u.type)),
-            ),
+    const output =
+      role.design &&
+      installed.metadata.resolve(role.design, "design", ir.context, "/design").design?.type;
+    const projected = projectProviderAlternatives<Pick<Offer, "role" | "link" | "size" | "cost">>(
+      installed.metadata,
+      ir.context,
+      role.type,
+      { maxOffers: 64, maxInspected: 128, ...(output && { output }) },
+      (offer) => {
+        const link = links.get(offer.provider);
+        if (!link || link.type !== offer.type) return "Unsupported";
+        if (
+          (d.uses.includes(q("crossesWater")) && !link.crossesWater) ||
+          (role.design && role.design !== link.id + ".design") ||
+          d.uses.some(
+            (op) =>
+              !circulationUses.some(
+                (u) => q(u.use) === op && installed.metadata.isSubtype(link.type, q(u.type)),
+              ),
+          ) ||
+          (["width", "length"] as const).some(
+            (k) =>
+              d.size[k] !== undefined &&
+              d.size[k] !== link.size[k] &&
+              !link.parameters?.includes(k),
+          )
         )
-      )
-        continue;
-      if (
-        (["width", "length"] as const).some(
-          (k) =>
-            d.size[k] !== undefined && d.size[k] !== link.size[k] && !link.parameters?.includes(k),
+          return "RejectedAssignment";
+        const size = { ...link.size, ...d.size },
+          ports = link.ports(size);
+        if (
+          joins.some(
+            (e) =>
+              (e.from === role.id &&
+                measuredPortOffset(ports[joinPorts[e.kind][0]]) === undefined) ||
+              (e.to === role.id && measuredPortOffset(ports[joinPorts[e.kind][1]]) === undefined),
+          )
         )
-      )
-        continue;
-      const size = { ...link.size, ...d.size },
-        ports = link.ports(size);
-      if (
-        [...edges.values()].some(
-          (e) =>
-            (e.from === role.id && measuredPortOffset(ports[joinPorts[e.kind][0]]) === undefined) ||
-            (e.to === role.id && measuredPortOffset(ports[joinPorts[e.kind][1]]) === undefined),
-        )
-      )
-        continue;
-      rows.push({ ...offer, role: role.id, link, size, cost: link.cost });
-    }
-    if (!rows.length) return refusals("RejectedAssignment");
-    domains.push(rows);
+          return "RejectedAssignment";
+        return { role: role.id, link, size, cost: link.cost };
+      },
+    );
+    if (projected.kind === "Unresolved") return refusals(projected.reason);
+    if (projected.gap === "IncompleteContext" || offerGap === undefined) offerGap = projected.gap;
+    domains.push(projected.offers);
   }
-  return { demands: all, edges: [...edges.values()], domains };
+  return { demands: all, edges: joins, domains, ...(offerGap && { offerGap }) };
 }

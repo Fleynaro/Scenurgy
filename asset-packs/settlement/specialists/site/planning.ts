@@ -8,7 +8,7 @@ import type { SitePopulation, SiteStockRegistry } from "@scenurgy/settlement-pac
 import { canonicalJson, freezeData, parseDurableId } from "@scenurgy/contracts";
 import type { Catalog, LocalId, Term } from "@scenurgy/contracts";
 import type { GenerationUnresolved } from "@scenurgy/generation";
-import { discoverProviderAlternatives } from "@scenurgy/solver";
+import { projectProviderAlternatives } from "@scenurgy/solver";
 import { call, localEffects } from "./local-rules";
 import { explainSite } from "./decisions";
 import type { ExpandedConstructiveGoals, ProviderAlternative, RuleSupport } from "@scenurgy/solver";
@@ -275,71 +275,84 @@ function prepare(
     style: d?.style ?? item.style,
     floors: d?.floors ?? item.floors,
   });
+  const ranks = new Map(stock.rows.map((row, index) => [row.form, index]));
+  let offerGap: "Unsupported" | "IncompleteContext" | undefined;
   const domains = ir.entities.map((e) => {
     ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
     const prior = identities?.fixed.get(e.id);
-    const offers = discoverProviderAlternatives(catalog, ir.context, e.type, 64);
-    if (typeof offers === "string") throw new ProjectionFault(offers);
-    const rows: Offer[] = [];
-    for (const offer of offers) {
-      if (limits.some((l) => l.max === 0 && catalog.isSubtype(offer.type, l.type))) continue;
-      if (![...(demanded.get(e.id) ?? [])].every((t) => catalog.isSubtype(offer.type, t))) continue;
-      if (e === ground) {
-        if (
-          e.design ||
-          offer.provider !== (stock.landscape?.provider ?? "site:build.surface") ||
-          offer.type !== siteRoot
-        )
-          continue;
-        rows.push({ ...offer, role: e.id, cost: 0 });
-        continue;
-      }
-      const recipe = stock.offer(offer.provider, offer.type);
-      if (
-        !recipe ||
-        (prior && prior.form !== recipe.form) ||
-        (e.design && e.design !== recipe.design)
-      )
-        continue;
-      const item = refine(
-        {
-          form: recipe.form,
-          id: e.id,
-          ...parcelCells(recipe, step),
-          style: prior?.style ?? base.style,
-          floors: prior?.floors ?? recipe.floors,
-          support: recipe.water ? "water" : "land",
-          entrance: prior?.entrance || siteApproach(recipe, e.type, demanded.get(e.id) ?? []),
+    const provider =
+        e === ground
+          ? (stock.landscape?.provider ?? "site:build.surface")
+          : prior && stock.form(prior.form)?.provider,
+      output =
+        e === ground
+          ? siteRoot
+          : e.design && catalog.resolve(e.design, "design", ir.context, "/design").design?.type;
+    const capabilities = [...(demanded.get(e.id) ?? [])];
+    const projected = projectProviderAlternatives<Pick<Offer, "role" | "cost" | "item">>(
+      catalog,
+      ir.context,
+      e.type,
+      {
+        maxOffers: 64,
+        maxInspected: 512,
+        ...(provider && { provider }),
+        ...(output && { output }),
+        debit() {
+          if (budget) ensure(--budget.remaining >= 0, "BudgetExceeded");
         },
-        demands.get(e.id),
-      );
-      if (
-        !Number.isInteger(item.floors) ||
-        item.floors < (recipe.parcel?.minFloors ?? 1) ||
-        item.floors > recipe.maxFloors
-      )
-        continue;
-      if (item.allowedCells && item.width * item.depth > item.allowedCells.length) continue;
-      // Exclude only geometrically impossible providers. A rectangular implementation
-      // may fit after turning even when its default orientation crosses the boundary.
-      const [x, z, u, v] = item.region ?? [0, 0, survey.size - 1, survey.size - 1];
-      const w = item.pin ? 2 * Math.min(item.pin[0] - x, u - item.pin[0]) + 1 : u - x + 1;
-      const d = item.pin ? 2 * Math.min(item.pin[1] - z, v - item.pin[1]) + 1 : v - z + 1;
-      if (
-        Math.min(w, d) < Math.min(item.width, item.depth) ||
-        Math.max(w, d) < Math.max(item.width, item.depth)
-      )
-        continue;
-      // Prefer the pack's installed defaults only after intersecting all hard requirements.
-      rows.push({
-        ...offer,
-        role: e.id,
-        item,
-        cost: parcelCost(recipe, item.style, stock.rows.indexOf(recipe)),
-      });
-    }
-    ensure(rows.length, "RejectedAssignment");
-    return rows;
+      },
+      (offer) => {
+        if (
+          limits.some((l) => l.max === 0 && catalog.isSubtype(offer.type, l.type)) ||
+          !capabilities.every((type) => catalog.isSubtype(offer.type, type))
+        )
+          return "RejectedAssignment";
+        if (e === ground) return e.design ? "RejectedAssignment" : { role: e.id, cost: 0 };
+        const recipe = stock.offer(offer.provider, offer.type);
+        if (!recipe) return "Unsupported";
+        if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
+          return "RejectedAssignment";
+        const item = refine(
+          {
+            form: recipe.form,
+            id: e.id,
+            ...parcelCells(recipe, step),
+            style: prior?.style ?? base.style,
+            floors: prior?.floors ?? recipe.floors,
+            support: recipe.water ? "water" : "land",
+            entrance: prior?.entrance || siteApproach(recipe, e.type, capabilities),
+          },
+          demands.get(e.id),
+        );
+        if (
+          !Number.isInteger(item.floors) ||
+          item.floors < (recipe.parcel?.minFloors ?? 1) ||
+          item.floors > recipe.maxFloors ||
+          (item.allowedCells && item.width * item.depth > item.allowedCells.length)
+        )
+          return "RejectedAssignment";
+        // Exclude only geometrically impossible providers. A rectangular implementation
+        // may fit after turning even when its default orientation crosses the boundary.
+        const [x, z, u, v] = item.region ?? [0, 0, survey.size - 1, survey.size - 1];
+        const w = item.pin ? 2 * Math.min(item.pin[0] - x, u - item.pin[0]) + 1 : u - x + 1;
+        const d = item.pin ? 2 * Math.min(item.pin[1] - z, v - item.pin[1]) + 1 : v - z + 1;
+        if (
+          Math.min(w, d) < Math.min(item.width, item.depth) ||
+          Math.max(w, d) < Math.max(item.width, item.depth)
+        )
+          return "RejectedAssignment";
+        // Prefer the pack's installed defaults only after intersecting all hard requirements.
+        return {
+          role: e.id,
+          item,
+          cost: parcelCost(recipe, item.style, ranks.get(recipe.form) ?? 0),
+        };
+      },
+    );
+    if (projected.kind === "Unresolved") throw new ProjectionFault(projected.reason);
+    if (projected.gap === "IncompleteContext" || offerGap === undefined) offerGap = projected.gap;
+    return projected.offers;
   });
   return {
     kind: "Ready" as const,
@@ -349,6 +362,7 @@ function prepare(
     ground: ground.id,
     identities,
     decisions: explainSite(expanded, demanded),
+    offerGap,
     request(rows: readonly Offer[], seed: number, matched?: RuleSupport[]): SiteRequest {
       const map = new Map([...demands.entries()].map(([id, v]) => [id, { ...v }]));
       const routes = [...links];

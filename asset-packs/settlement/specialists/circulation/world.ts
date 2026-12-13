@@ -196,6 +196,8 @@ export async function circulationGeneration(
         if ("kind" in plan)
           reason = strongerTrialFailure(reason ?? "RejectedAssignment", plan.reason);
         else {
+          if (plan.offerGap)
+            reason = strongerTrialFailure(reason ?? "RejectedAssignment", plan.offerGap);
           const before = branches.length;
           for (const candidate of identityPlans(plan, e.ir, snapshot.view, frame.value, work)) {
             if (branches.length === 32) {

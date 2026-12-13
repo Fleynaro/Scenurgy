@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { Catalog } from "@scenurgy/contracts";
 import type { CatalogPack } from "@scenurgy/contracts";
-import { discoverProviderAlternatives, searchProviderAlternatives } from "@scenurgy/solver";
+import {
+  discoverProviderAlternatives,
+  projectProviderAlternatives,
+  searchProviderAlternatives,
+} from "@scenurgy/solver";
 import type { ProviderTrial } from "@scenurgy/solver";
 
 const scope = { setting: "base:coast" };
@@ -81,6 +85,74 @@ it("enumerates only eligible concrete outputs, preserves implementation pins and
   expect(discoverProviderAlternatives(catalog, scope, "base:Passage", 0, "nonexistent:pin")).toBe(
     "Unsupported",
   );
+});
+
+it("charges rejected rows without spending candidate slots and preserves an unsupported alternative", async () => {
+  const catalog = await Catalog.open([base, extension], [base, extension]);
+  let inspections = 0;
+  const budget = { maxOffers: 1, maxInspected: 3, debit: () => inspections++ };
+  const projected = projectProviderAlternatives(catalog, scope, "base:Passage", budget, (offer) =>
+    offer.type === "extra:Ramp"
+      ? { cost: 1, type: "base:Vehicle", packageDigest: "0".repeat(64) }
+      : offer.provider === "base:bridge"
+        ? "RejectedAssignment"
+        : "Unsupported",
+  );
+  expect(projected).toEqual({
+    kind: "Ready",
+    gap: "Unsupported",
+    offers: [
+      { type: "extra:Ramp", provider: "extra:factory", packageDigest: extension.digest, cost: 1 },
+    ],
+  });
+  expect(inspections).toBe(3);
+  inspections = 0;
+  expect(
+    projectProviderAlternatives(
+      catalog,
+      scope,
+      "base:Passage",
+      { ...budget, maxInspected: 2 },
+      () => "RejectedAssignment",
+    ),
+  ).toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
+  expect(inspections).toBe(2);
+  // The exact output, its use and both pins remain intersected. Inactive rows stay hidden
+  // even when a caller can address that output by a canonical key.
+  expect(
+    projectProviderAlternatives(
+      catalog,
+      scope,
+      "base:Passage",
+      { ...budget, output: "extra:Ramp", maxInspected: 1 },
+      () => ({}),
+    ),
+  ).toEqual({
+    kind: "Ready",
+    offers: [{ type: "extra:Ramp", provider: "extra:factory", packageDigest: extension.digest }],
+  });
+  for (const output of ["extra:Lift", "base:Vehicle", "extra:unregistered"])
+    expect(
+      projectProviderAlternatives(
+        catalog,
+        scope,
+        "base:Passage",
+        { ...budget, output },
+        () => ({}),
+      ),
+    ).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+  expect(
+    projectProviderAlternatives(
+      catalog,
+      scope,
+      "base:Passage",
+      { ...budget, maxInspected: 3 },
+      () => "RejectedAssignment",
+    ),
+  ).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+  expect(
+    projectProviderAlternatives(catalog, scope, "base:Passage", budget, () => "IncompleteContext"),
+  ).toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
 });
 
 it("compares all 16 feasible subsets of a two-role product with a closed oracle after reversing role and offer order", async () => {

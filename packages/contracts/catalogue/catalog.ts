@@ -161,6 +161,8 @@ export class Catalog {
   private readonly rules: readonly SymbolDefinition[];
   /** Provider declarations indexed separately from material and semantic symbols. */
   private readonly providers:readonly SymbolDefinition[];
+  /** One entry per declared output edge, not a materialized transitive type closure. */
+  private readonly outputProviders: ReadonlyMap<string, readonly SymbolDefinition[]>;
 
   /** @param lock - Canonical metadata+pin digest. @param symbols - Fully validated frozen definitions. @param pins - Exact pack lock. */
   private constructor(public readonly lock: string, symbols: readonly SymbolDefinition[],pins:readonly PackPin[]) {
@@ -168,6 +170,14 @@ export class Catalog {
     this.pins=new Map(pins.map(pin=>[pin.namespace,Object.freeze({...pin})]));
     this.rules = Object.freeze(symbols.filter(symbol => symbol.kind === "rule" && (symbol.effects?.length ?? 0) > 0));
     this.providers=Object.freeze(symbols.filter(symbol=>symbol.kind==="provider"));
+    const outputs = new Map<string, SymbolDefinition[]>();
+    for (const provider of this.providers)
+      for (const output of provider.outputs ?? []) {
+        const rows = outputs.get(output);
+        if (rows) rows.push(provider);
+        else outputs.set(output, [provider]);
+      }
+    this.outputProviders = outputs;
   }
 
   /**
@@ -342,17 +352,39 @@ export class Catalog {
    * simply because another output of that provider matches.
    * @param type - Admitted requirement or eligible type alias.
    * @param scope - Host-selected active setting of the pinned catalog.
+   * @param exact - Optional canonical keys. An authored design can fix an output without
+   * also fixing which registered implementation builds it. Neither narrows by label.
    * @yields Compatible provider/output pairs in canonical provider then output order. A caller
    * can stop at its row budget without allocating a Cartesian product or loading any code.
    */
-  public *providerOutputsForType(type: string, scope: CatalogScope) {
+  public *providerOutputsForType(
+    type: string,
+    scope: CatalogScope,
+    exact?: { readonly provider?: string; readonly output?: string },
+  ) {
     const required = this.resolve(type, "type", scope, "/type").id;
-    for (const provider of this.providers) {
+    const pinned = exact?.provider === undefined ? undefined : this.symbols.get(exact.provider);
+    const output = exact?.output;
+    const providers =
+      exact?.provider !== undefined
+        ? pinned?.kind === "provider"
+          ? [pinned]
+          : []
+        : output !== undefined
+          ? this.outputProviders.get(output) ?? []
+          : this.providers;
+    const eligibleTypes = new Map<string, boolean>();
+    for (const provider of providers) {
       if (!this.eligible(provider, scope)) continue;
-      for (const output of provider.outputs ?? []) {
-        const definition = this.symbols.get(output);
-        if (definition && this.eligible(definition, scope) && this.isSubtype(output, required))
-          yield { provider, type: output } as const;
+      for (const type of provider.outputs ?? []) {
+        if (output !== undefined && output !== type) continue;
+        let eligible = eligibleTypes.get(type);
+        if (eligible === undefined) {
+          const definition = this.symbols.get(type);
+          eligible = !!definition && this.eligible(definition, scope) && this.isSubtype(type, required);
+          eligibleTypes.set(type, eligible);
+        }
+        if (eligible) yield { provider, type } as const;
       }
     }
   }

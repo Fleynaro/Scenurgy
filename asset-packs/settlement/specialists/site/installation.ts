@@ -152,6 +152,10 @@ async function foundation() {
   });
 }
 let base: ReturnType<typeof foundation> | undefined;
+// Install more independent offers than any ordinary role may search. The
+// projection caps inspection and eligible domains separately, while the
+// coordinator still budgets actual measurements and publication trials.
+const maxInstalledSiteRecipes = 256;
 
 /** @param paths - Independently delivered trusted link modules. Caller order is immaterial.
  * @param semantics - Site-targeted SDK declarations from the common trusted module registry.
@@ -167,7 +171,8 @@ export async function installSiteProviders(
   };
   if (
     paths.length + semantics.length > 32 ||
-    paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) > 64 ||
+    paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) >
+      maxInstalledSiteRecipes ||
     paths.reduce((n, p) => n + (p.externalStock?.length ?? 0), 0) > 16
   )
     throw new ContractFault(

@@ -218,8 +218,10 @@ export async function siteGeneration(
                 cost.survey,
                 ids,
               );
-              if (plan.kind === "Ready") choices.push(plan);
-              else reason = stronger(reason, plan.reason);
+              if (plan.kind === "Ready") {
+                choices.push(plan);
+                if (plan.offerGap) reason = stronger(reason, plan.offerGap);
+              } else reason = stronger(reason, plan.reason);
             }
             if (before === choices.length) reason = stronger(reason, "RejectedAssignment");
           }

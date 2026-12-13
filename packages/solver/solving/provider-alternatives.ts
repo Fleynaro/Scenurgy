@@ -27,6 +27,84 @@ export type ProviderTrial<Value> =
   | { readonly kind: "Witness"; readonly value: Value }
   | { readonly kind: "Unresolved"; readonly reason: FailureReason };
 
+type ProjectionGap = "Unsupported" | "IncompleteContext";
+type ProjectionRefusal = ProjectionGap | "RejectedAssignment";
+interface ProviderProjectionBudget {
+  /** Cap compatible catalog rows inspected, including rows rejected by the projector. */
+  readonly maxInspected: number;
+  /** Cap actual candidate rows, after filtering known hard restrictions. */
+  readonly maxOffers: number;
+  /** Optional canonical exact bindings, used before visiting candidate rows. */
+  readonly provider?: string;
+  readonly output?: string;
+  /** Charge one inspected row to a shared caller budget, which may stop the projection. */
+  readonly debit?: () => void;
+}
+
+/** @param catalog - Authenticated source of pins. @param provider - Registered operation.
+ * @param type - Exact advertised output. @returns An immutable metadata alternative. */
+function metadataOffer(catalog: Catalog, provider: string, type: string): ProviderAlternative {
+  const pin = catalog.packPin(provider.slice(0, provider.indexOf(":")));
+  if (!pin) throw new Error("Registered provider has no package pin");
+  return Object.freeze({
+    type: parseSymbol(type, "/provider/output"),
+    provider: parseSymbol(provider, "/provider"),
+    packageDigest: pin.digest,
+  });
+}
+
+/**
+ * Project catalog metadata through one domain's exact hard constraints before the
+ * joint-tuple limit. A broad type may have many declarations that cannot realize
+ * this footprint or use; they cost inspection work but not candidate slots.
+ * A missing physical interface is an evidence gap, never a false predicate.
+ * @param catalog - Verified catalog for the attempted World revision.
+ * @param scope - Its independently authorized setting.
+ * @param type - Required role type before optional canonical narrowing.
+ * @param budget - Separate limits on metadata inspection and admitted output rows.
+ * @param project - Pure metadata projection, not geometry, execution or authority.
+ * @returns Complete bounded rows, with any missing evidence explicitly indicated.
+ * Overflow discards the prefix just as discovery does; it cannot supply a partial grant.
+ */
+export function projectProviderAlternatives<Row extends object>(
+  catalog: Catalog,
+  scope: CatalogScope,
+  type: string,
+  budget: ProviderProjectionBudget,
+  project: (offer: ProviderAlternative) => Row | ProjectionRefusal,
+):
+  | {
+      readonly kind: "Ready";
+      readonly offers: readonly (Row & ProviderAlternative)[];
+      readonly gap?: ProjectionGap;
+    }
+  | { readonly kind: "Unresolved"; readonly reason: ProjectionRefusal | "BudgetExceeded" } {
+  const { maxOffers, maxInspected } = budget;
+  if ([maxOffers, maxInspected].some((n) => !Number.isSafeInteger(n) || n < 0))
+    throw new RangeError("Invalid provider projection budget");
+  const offers: (Row & ProviderAlternative)[] = [];
+  let inspected = 0;
+  let gap: ProjectionGap | undefined;
+  for (const row of catalog.providerOutputsForType(type, scope, budget)) {
+    if (inspected === maxInspected) return { kind: "Unresolved", reason: "BudgetExceeded" };
+    inspected++;
+    budget.debit?.();
+    const offer = metadataOffer(catalog, row.provider.id, row.type);
+    const candidate = project(offer);
+    if (candidate === "RejectedAssignment") continue;
+    if (candidate === "Unsupported" || candidate === "IncompleteContext") {
+      gap = candidate === "IncompleteContext" ? candidate : (gap ?? candidate);
+      continue;
+    }
+    if (offers.length === maxOffers) return { kind: "Unresolved", reason: "BudgetExceeded" };
+    // The domain can add coordinates or a cost, but cannot change the catalog identity.
+    offers.push(Object.freeze({ ...candidate, ...offer }));
+  }
+  return offers.length
+    ? { kind: "Ready", offers: Object.freeze(offers), ...(gap && { gap }) }
+    : { kind: "Unresolved", reason: gap ?? (inspected ? "RejectedAssignment" : "Unsupported") };
+}
+
 /**
  * @param catalog - Exact authenticated catalog whose provider pins the writer will grant.
  * @param scope - Host-authorized setting, independently of the director's choice of type.
@@ -46,19 +124,13 @@ export function discoverProviderAlternatives(
   if (!Number.isSafeInteger(maxOffers) || maxOffers < 0)
     throw new RangeError("Invalid offer budget");
   const offers: ProviderAlternative[] = [];
-  for (const row of catalog.providerOutputsForType(type, scope)) {
-    if (provider !== undefined && row.provider.id !== provider) continue;
+  for (const row of catalog.providerOutputsForType(
+    type,
+    scope,
+    provider === undefined ? undefined : { provider },
+  )) {
     if (offers.length === maxOffers) return "BudgetExceeded";
-    const id = row.provider.id;
-    const pin = catalog.packPin(id.slice(0, id.indexOf(":")));
-    if (!pin) throw new Error("Registered provider has no package pin");
-    offers.push(
-      Object.freeze({
-        type: parseSymbol(row.type, "/provider/output"),
-        provider: parseSymbol(id, "/provider"),
-        packageDigest: pin.digest,
-      }),
-    );
+    offers.push(metadataOffer(catalog, row.provider.id, row.type));
   }
   return offers.length ? Object.freeze(offers) : "Unsupported";
 }
