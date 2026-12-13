@@ -1002,6 +1002,18 @@ The [finite floor fixture](STAGE_1_IMPLEMENTATION_STATUS.md#t05-measured-static-
 
 **Local Level to ridge · 2026-12-13 · T09/T11 IN_PROGRESS.** [One cold modular World](../tests/integration/settlement/level-to-ridge.test.ts) supports a continuous road, Level stair, return to street and separate two-mouth rock traverse without a new pose or lease. The Level's upper end is sealed. An elevated cross-owner exit would require a typed external Level socket with its own datum and full approach, headroom and terrain-joint checks at both tiers. A second street gate is not an alias for that requirement. The [fixed Hall terrace journey](../tests/integration/generation/circulation-rock-native.test.ts) does not grant that capability to modular Levels. The [detached raised socket](../tests/integration/settlement/README.md#raised-levels-port-vs-installed-terminal) passes both Levels tiers and a full owner-aware transfer to Nature on an exact datum. The cold Site terminal is off the half-mm grid, in addition to being sealed; no aperture, transfer or cut authorization was added.
 
+**Dry rift throat on coarse mountain surveys · 2026-12-13 · P20 IN_PROGRESS.**
+A field bulge outside the nominal shoulder widened in proportion to the
+entire dry parcel; independently, a raised crest midpoint could invert a
+thin arch facet. An [optional metric 1.3 grant](../asset-packs/settlement/builders/site/descent/README.md#metric-interior-shoulders)
+bounds the excess in metres and shares an incident-area lift cap. No
+reader test or old installation changes. [West and north controls](../tests/integration/settlement/metric-rift.test.ts)
+retain the earlier refusals, measure both new throats and check actual
+two-way native support from the adjacent signed ground over an ordinary
+retained cut. The detached far trial is not an authority to walk on a
+coarse draw or excavate a signed page. An ungraded or submerged exterior,
+arbitrary multi-page cuts and mobile qualification remain open.
+
 **Detached signed excavation review · 2026-12-13 · P20 IN_PROGRESS.** The [opt-in read host](../apps/client/composition/site/excavation-review.ts) now binds a separately approved exact page and role to a reverified sole carrier, original mesh, retired face ordinals and complementary draws and solids in both detail tiers. [Cold recovery and native walks](../tests/integration/settlement/excavation-review.test.ts) reproduce the observation only. Ordinary F11 claims and asset bindings cannot revoke existing terrain support. A durable replacement still needs atomic substrate ownership, changed Worker/player admission and replay; this is neither a new writer nor a remote cavern grant.
 
 **Cold graded approaches · 2026-12-13 · P20 IN_PROGRESS.** [Two independent riverside commissions](../tests/integration/settlement/oblique-bank.test.ts) on the exact urbanrims 1.9 edition connect a rotated native building apron through a measured oblique street and rounded turn to a transverse lane. Across both cold windows, 5,692 Havok steps return to the original owner, 77 exterior slope probes still contact the ungraded surface, and water material streams match the original survey. Both over-limit transplants fail. This is bounded cut/fill on natural slopes, not a variable longitudinal street grade, a new Standard grant or a mobile budget result.

@@ -1,6 +1,7 @@
 import { Stock, noise, mix, type SitePoint, type SiteMesh } from "../stream";
 import { sowTalus } from "./talus";
 import type { Triangle } from "../cavern-check";
+import type { DescentDemand } from "./route";
 import { lintel } from "./sheet";
 
 /** A receiving seam has a single physical position and a distinct
@@ -21,6 +22,7 @@ const blend = (x: number) => {
 /** @param half - Half-span in physical metres across the pad.
  * @param run - Distance to either untouched end of the dry parcel.
  * @param throat - Maximum transverse aperture at the inner survey.
+ * @param metric - Limit interior shoulder growth independently of the pad.
  * @param phase - Per-owner bedding. @returns A local rock displacement
  * which is the identity on the terrain boundary and at the field cut.
  *
@@ -29,7 +31,7 @@ const blend = (x: number) => {
  * very short neck. Instead transport the metric bearing through the
  * opening. The wall can still vary asymmetrically outside the measured
  * clearance. Never stretch the support profile or clip a void by alpha. */
-function shoulder(half: number, run: number, throat: number, phase: number) {
+function shoulder(half: number, run: number, throat: number, phase: number, metric: boolean) {
   return ([x, y, z]: SitePoint): SitePoint => {
     if (z <= -3 || Math.abs(z) >= run || Math.abs(x) >= half) return [x, y, z];
     const ax = Math.abs(x) / half;
@@ -45,9 +47,23 @@ function shoulder(half: number, run: number, throat: number, phase: number) {
     const r = Math.max(0, (ax - aperture) / (1 - aperture));
     const mapped =
       ax <= aperture ? (ax * width) / aperture : width + (half - width) * r * (0.32 + 0.68 * r);
+    // The Nature field widens between its end rings. On a large parcel
+    // the excess can spill into the OUTER bank term (half - width), so
+    // the same dry aperture passes on one survey and fails on another.
+    // Keep the exterior, both exact rings and the sole grade fixed.
+    // Roll off only this excess, before subdivision.
+    // e / (1 + e / spare) is monotone with a unit slope at the join.
+    // Keep 10% of the diameter in reserve for lean and residual tide;
+    // the independent section reader still checks the final actual span.
+    let span = mapped;
+    if (metric && z > -1.5 && z < 0 && mapped > width) {
+      const spare = 0.45 * throat - width;
+      const excess = mapped - width;
+      span = width + excess / (1 + excess / spare);
+    }
     const sweep = tide * (1 - ax * ax);
     const lean = 0.31 * Math.sin(0.72 * y + 0.41 * z + phase) + 0.17 * Math.cos(1.1 * z - phase);
-    const u = x + (Math.sign(x) * mapped - x) * tide + lean * sweep;
+    const u = x + (Math.sign(x) * span - x) * tide + lean * sweep;
     const ridge = y > 0 ? y * (0.77 + 0.077 * Math.sin(0.38 * x + 0.28 * z + phase)) : y;
     return [u, ridge, z];
   };
@@ -75,12 +91,49 @@ function weather(p: SitePoint, half: number, run: number, phase: number): SitePo
   return [u, y, z + lip];
 }
 
+/** @param a - One corner on the shared exposed crest. @param b - Its neighbour.
+ * @returns A direction-independent, exact physical edge address. */
+function crease(a: SitePoint, b: SitePoint) {
+  const p = a.join("/"),
+    q = b.join("/");
+  return p < q ? p + ":" + q : q + ":" + p;
+}
+
+/** @param arch - Bounded positive triangles selected by the lintel solver.
+ * @returns Maximum shared midpoint heights, including internal rake edges.
+ * In the XY section each child from P to the midpoint M and the fan hub G
+ * starts with one sixth of the parent's doubled area A. Raising M by h
+ * subtracts h(Gx-Px) from that child and h(Qx-Gx) from its sibling.
+ * Keep at least half of each area. Both the roof and the arch consume
+ * the same cap, so a skinny rake cannot invert or split their seam. */
+function crestLimits(arch: readonly Triangle[]) {
+  const limits = new Map<string, number>();
+  for (const [a, b, c] of arch) {
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const x = (a[0] + b[0] + c[0]) / 3;
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as const) {
+      if (p[2] !== 0 || q[2] !== 0 || p[1] < 0 || q[1] < 0) continue;
+      const lever = Math.max(x - p[0], q[0] - x);
+      if (lever <= 0) continue;
+      const key = crease(p, q),
+        y = (p[1] + q[1]) / 2 + area / (12 * lever);
+      limits.set(key, Math.min(y, limits.get(key) ?? Infinity));
+    }
+  }
+  return limits;
+}
+
 /** @param s - Destination worker frame.
  * @param half - Half-width of the exact terrain seam in metres.
  * @param run - Approach length in metres.
  * @param throat - Maximum clear width in metres.
  * @param seed - Owner stream independent of triangulation and LOD.
  * @param talus - Optional bounded weathered bed, independent of mesh tier.
+ * @param throatFit - Optional metric collar; never alter a prior grant.
  * @returns A bounded corner weld for the receiving mantle, arch and
  * zipper only. Scalar interior triangles go straight to the writer.
  * The stock sink is local and synchronous; no uncharged SiteMesh is
@@ -92,9 +145,10 @@ export function rockApron(
   throat: number,
   seed: number,
   talus?: number,
+  throatFit?: DescentDemand["throatFit"],
 ) {
   const phase = 6.28 * noise(seed, 51, 79);
-  const transport = shoulder(half, run, throat, phase);
+  const transport = shoulder(half, run, throat, phase, throatFit === "metric/v1");
   // Preserve the throat and join exactly. Disturb only the lifted mantle
   // of the new profile; it remains a single-valued height over the same
   // footprint. The old fold reader must see precisely the original crest.
@@ -161,6 +215,10 @@ export function rockApron(
   const fixed = (a: SitePoint, b: SitePoint) =>
     (a[0] === b[0] && Math.abs(a[0]) === half) ||
     (a[2] === b[2] && (Math.abs(a[2]) === run || a[2] === -1.5 || a[2] === -3));
+  // The measured edition postpones at most 8×8×2 exterior triangles.
+  // Compute the common cap from the whole wall before writing either side.
+  const roof: Triangle[] | undefined = throatFit === "metric/v1" && talus ? [] : undefined;
+  let limits: ReadonlyMap<string, number> | undefined;
   /** @param part - Authoritative range. @param earth - Actual finish.
    * @param t - Oriented, transported source triangle. Subdivide the
    * mapped surface, not a mixture of coarse and freshly remapped rows. */
@@ -199,6 +257,7 @@ export function rockApron(
           talus && p[2] === 0 && q[2] === 0 && p[1] >= 0 && q[1] >= 0
             ? Math.min(
                 4.87,
+                limits?.get(crease(p, q)) ?? Infinity,
                 y + 0.85 + 0.76 * Math.sin(1.4 * x + phase) + 0.08 * Math.cos(2.41 * x - phase),
               )
             : y;
@@ -215,14 +274,22 @@ export function rockApron(
       throw Error("Expected triangular portal");
     const t: Triangle = [displace(a), displace(b), displace(c)];
     if (part === "arch") section.push(t);
-    else split(part, slot === "earth", t);
+    else if (roof && part === "mantle") {
+      if (roof.length >= 128 || slot !== "earth") throw Error("Invalid outer rake");
+      roof.push(t);
+    } else split(part, slot === "earth", t);
   };
   return {
     stock: new Stock({ face: capture, detail: s.mesh.detail }, s.owner, [0, 0, 0]),
     /** Flush actual physical facets. Two different materials at the
      * same point keep a crease. A seam never averages opposing normals. */
     finish() {
-      for (const t of lintel(section)) split("arch", false, t);
+      const arch = lintel(section);
+      if (roof) {
+        limits = crestLimits(arch);
+        for (const t of roof) split("mantle", true, t);
+      }
+      for (const t of arch) split("arch", false, t);
       for (const { part, earth, n, c } of faces) {
         const shade = c.map(({ sum }): SitePoint => {
           const length = Math.hypot(...sum);

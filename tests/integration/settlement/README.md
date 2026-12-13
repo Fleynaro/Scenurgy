@@ -92,6 +92,15 @@ this is not a blanket rejection of high relief or proof that no other layout
 fits. Run
 `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/oblique-bank.test.ts --minWorkers=1 --maxWorkers=1`.
 
+[Metric rifts](metric-rift.test.ts) exercises a failing wide-survey throat
+and a folded crest, freezes an old lock and compares both directed cold
+Worlds with independently admitted wider controls. The [native route](rift-walk.ts)
+crosses the actual neighbouring page, survey pad and both underground
+shelves without a reset, then returns. One missing exterior owner must
+stop window admission. The separate coarse control is **not** a live
+lease. See [profiles and measured spans](../../../asset-packs/settlement/builders/site/descent/README.md#metric-interior-shoulders).
+Run `npm exec -- vitest run tests/integration/settlement/metric-rift.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Signed river bends](signed-bends.test.ts) reproduces the formerly low
 dry corner on opposite owner axes at 4.5 m and 7.25 m pitch. The
 [native receiver](bend-window.ts) reads two independent 5×5 windows per

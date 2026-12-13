@@ -36,7 +36,15 @@ export function buildDescent(
   const apron =
     q.throatMm === undefined
       ? undefined
-      : rockApron(s, (width - step) / 2, (depth - step) / 2, q.throatMm / 1000, seed, q.talus);
+      : rockApron(
+          s,
+          (width - step) / 2,
+          (depth - step) / 2,
+          q.throatMm / 1000,
+          seed,
+          q.talus,
+          q.throatFit,
+        );
   buildCavern(apron?.stock ?? s, item, width, depth, seed, detail, {
     neck: 1.5,
     vertical: -plan.high / 4.94,

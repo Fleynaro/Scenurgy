@@ -316,3 +316,59 @@ and only the narrow descent requested. Camera positions → targets in site metr
 The local camera views complement the separate actual two-way native walk;
 they are not ray or clearance evidence. Reproduce the focused checks with
 `npm exec -- vitest run tests/integration/settlement/highland.test.ts tests/integration/settlement/descent-geometry.test.ts`.
+
+## Metric interior shoulders
+
+The optional `rift` 1.3 profile fixes **two distinct physical refusals**
+on wide mountain surveys without changing the 1.2 reader. To offer
+`rift:NarrowDescent` with the new inciser, supply this installation
+on the writer, Worker and restorer instead of the older `rift` stock:
+
+```ts
+descentSitePack({
+  fallMm: 4500, gradePermille: 205, bank: "either",
+  throatMm: 4850, talus: 38, throatFit: "metric/v1",
+});
+```
+
+This is a provider parameter, **not** a new director predicate. The hard
+aperture is still a maximum in millimetres at the same eye section. It
+does not promise an exact diameter. A talus budget (including zero) and
+a maximum span are required. Omitting `throatFit` reproduces the earlier
+profile, including cases where no suitable dry mouth can be issued.
+
+- A bulge in the Nature field could cross into the lateral bank term
+  between the two ring sections. That term grew with the whole reserved
+  parcel. In [the collar](apron.ts) only the positive excess above the
+  shoulder now rolls off in physical metres, with a unit initial slope.
+  The exterior footprint, the two boundary rings and walking grade are
+  not rescaled. The real [section and clearance reader](check.ts) still
+  rejects any unsupported, oversized or occluded result.
+- Raising a weathered midpoint on a skinny lintel could fold one arch
+  child across its sibling. The two arch sides and outer mantle now
+  consume one maximum lift per shared edge, derived in projected XY from
+  both adjacent faces where present. The 32-corner lintel bound gives at
+  most 90 candidate sides. At most 128 mantle triangles wait for these
+  caps. There is no additional subdivision, contact owner or support slab.
+
+[Two ordinary cold Worlds](../../../../../tests/integration/settlement/metric-rift.test.ts)
+request different incision bearings and opposite interior turns on a
+31.2 m relief survey, together with a real river, vegetation and a house.
+The old narrow contracts correctly refused both. The separately granted
+6.5 m old control proves the surface, native neighbours and both non-cave
+draws did not have to change to admit the new narrow passage.
+
+| World seed | Entry | Pitch | Maximum | Old near | New near | New far | Round trip |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 763696 | west | 9.95 m | 4.85 m | 5.245 m | 3.446 m | 3.294 m | 1,732 ticks |
+| 764740 | north | 7.82 m | 4.60 m | 4.885 m | 3.304 m | 3.213 m | 1,534 ticks |
+
+Widths are measured on the indexed local draws. The [Havok check](../../../../../tests/integration/settlement/rift-walk.ts)
+starts on a signed neighbouring page and crosses retained ground into the
+actual incision and back without relocating the capsule. The live window
+uses near geometry only. A second detached numerical control substitutes
+only the far rock triangles; it cannot authorise a far resident collider.
+The **entrance** surface belongs to the original graded survey; no claim
+is made to excavate a previously unowned frontier page, wet cave, sloped
+pad or arbitrary cliff. These are physical checks, not a new browser
+capture or mobile performance qualification.

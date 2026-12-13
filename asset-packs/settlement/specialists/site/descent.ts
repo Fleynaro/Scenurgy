@@ -10,7 +10,7 @@ import { routeDescent, type DescentDemand } from "../../builders/site/descent/ro
  * two different grades would happen to require the same minimum parcel.
  * An older karst/hollow service cannot silently become multi-level. */
 export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
-  const { fallMm, gradePermille, bank, throatMm, talus } = parameters;
+  const { fallMm, gradePermille, bank, throatMm, talus, throatFit } = parameters;
   // The earlier broad and narrow grants are still exact replay readers.
   // A new namespace lets a director request either entrance in one world.
   const namespace = talus === undefined ? "fold" : "rift";
@@ -22,13 +22,15 @@ export function descentSitePack(parameters: DescentDemand): SiteProviderPack {
     gradePermille,
     bank,
     ...(talus === undefined ? {} : { talus }),
+    ...(throatFit === undefined ? {} : { throatFit }),
     ...(throatMm === undefined ? {} : { throatMm }),
   });
   // Tied sides have the same footprint and neither has placement priority.
   const shape = routeDescent(contract, 0);
   const version =
     talus !== undefined
-      ? "1.2.0-" + [fallMm, gradePermille, bank, throatMm, talus].join(".")
+      ? (throatFit === "metric/v1" ? "1.3.0-" : "1.2.0-") +
+        [fallMm, gradePermille, bank, throatMm, talus].join(".")
       : throatMm === undefined
         ? "1.0.0-" + [fallMm, gradePermille, bank].join(".")
         : "1.1.0-" + [fallMm, gradePermille, bank, throatMm].join(".");

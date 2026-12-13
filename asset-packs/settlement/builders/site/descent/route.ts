@@ -15,6 +15,9 @@ export interface DescentDemand {
   /** Optional maximum number of seated mineral fragments, not a minimum
    * density. The free central aisle and bare rim always take precedence. */
   readonly talus?: number;
+  /** Keep the interior neck in metres rather than stretching its bulge
+   * into the width of a coarse survey. Omit for the original dry rift. */
+  readonly throatFit?: "metric/v1";
 }
 
 /** A dry single-turn helix tessellated along the actual slope breaks.
@@ -53,6 +56,8 @@ export function routeDescent(request: DescentDemand, seed: number): DescentRoute
         !Number.isInteger(request.talus) ||
         request.talus < 0 ||
         request.talus > 48)) ||
+    (request.throatFit !== undefined &&
+      (!Object.is(request.throatFit, "metric/v1") || request.talus === undefined)) ||
     !["west", "east", "either"].includes(bank) ||
     !Number.isSafeInteger(seed)
   )

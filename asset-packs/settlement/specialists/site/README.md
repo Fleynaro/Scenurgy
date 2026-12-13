@@ -664,6 +664,12 @@ Changing the mechanical profile changes the pin. This authorises a
 separate [dry, stacked walk](../../builders/site/descent/README.md), not
 a multi-room dungeon or a new capability of a saved single-level owner.
 
+For a dry weathered entrance on coarse relief, the optional
+[`rift` 1.3 metric shoulder](../../builders/site/descent/README.md#metric-interior-shoulders)
+is selected by `descentSitePack({ fallMm: 4500, gradePermille: 205, bank: "either", throatMm: 4850, talus: 38, throatFit: "metric/v1" })`.
+It still serves `rift:NarrowDescent`. It is not interchangeable with the
+original 1.2 pin or permission to replace signed neighbour terrain.
+
 ## Optional connected field
 
 [habitatSitePack](habitat.ts) registers a `habitat:basin` provider of the
