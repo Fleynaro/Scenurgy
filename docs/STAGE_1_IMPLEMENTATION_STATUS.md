@@ -38,6 +38,29 @@ rock supply has no certified shape refuses the whole request; it does not
 publish the easy subset or invent a cave. The regular Chromium menu also
 [launches the larger preserved example](../tests/browser/p20-four-district-menu.spec.ts).
 
+## Regional planning and parallel reads
+
+The planner searches the finite, authorized working region, not all world
+coordinates. It can reuse unchanged frontage when testing another placement.
+For example, the [unchanged-prefix holdout](../tests/integration/settlement/city-directions.test.ts)
+keeps the existing twelve owners and adds one infill owner. Its largest
+unbuilt frontage at seed 70112 drops from about 190 m to 164 m. This is measured
+in an optional edition; it is not evidence of a dense city or a new default.
+
+The [portable regional read test](../tests/integration/settlement/site-regional-portable-page.test.ts)
+starts two independent reads from the same authorized retained scope in cold
+workers and releases the second result first. Both results match their serial
+counterparts without generating intervening terrain. The same operation works
+with one worker. Reading an already authorized page is not permission to
+extend the signed territory or publish a city placement.
+
+Open for unbounded play: derive new regional intent from a world seed and
+Director constraints without a whole-map scan, and make neighboring regions
+share the same commitments for features that cross their border. Verify that
+loading regions in different orders preserves those features and that explicit
+Director constraints still win. The current parallel read does not prove this
+planning or publication behavior.
+
 ## P20 continuation checkpoint · 2026-12-13
 
 **Stage 1 and P20 remain open.** Use the exact retained edition when replaying
