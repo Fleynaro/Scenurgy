@@ -19,7 +19,7 @@ import {
   type StreetPlot,
 } from "./contracts";
 import { discoverySide, includesDiscoveryCell, type DiscoveryScope } from "./discovery-scope";
-import { frontageEarthworkLimit, verifyDistricts, visitPad } from "./plots";
+import { frontageEarthworkLimit, suppliesDryFrontage, verifyDistricts, visitPad } from "./plots";
 
 export const regionalSettlementCapability = "site:RegionalSettlement";
 
@@ -69,7 +69,13 @@ export interface SettlementAlternative {
 export type SettlementRefusal =
   | {
       readonly kind: "Refused";
-      readonly reason: "Scope" | "Preserved" | "Forbidden" | "InvalidSource" | "Stale";
+      readonly reason:
+        | "Scope"
+        | "Preserved"
+        | "Forbidden"
+        | "InvalidSource"
+        | "Stale"
+        | "UnsupportedRole";
     }
   | {
       readonly kind: "Unresolved";
@@ -120,6 +126,18 @@ const unknown = (
   reason: Extract<SettlementRefusal, { kind: "Unresolved" }>["reason"],
   terrain?: SettlementTerrain,
 ): SettlementRefusal => ({ kind: "Unresolved", reason, ...(terrain && { terrain }) });
+
+/** Resolve the requested endpoint, not the eligibility of every inheritance
+ * link behind it. An inactive endpoint is a proven refusal; an active type
+ * may still lack compatible stock or complete physical evidence.
+ * @param kit - The independently matched installation for this survey.
+ * @param type - One already captured exact role name.
+ * @returns A hard refusal only when the type is outside this setting. */
+export function inactiveRegionalSettlementRole(kit: RegionKit, type: string) {
+  return kit.metadata.hasActiveType(type, { setting: "site:setting" })
+    ? undefined
+    : ({ kind: "Refused", reason: "UnsupportedRole" } as const);
+}
 
 /** Capture just the supported fields before reading a World snapshot or awaiting I/O. */
 export function captureSettlementDemand(
@@ -481,15 +499,11 @@ function prepare(
     source.plan.tributary
   )
     return refusal("InvalidSource");
+  const inactive = inactiveRegionalSettlementRole(kit, demand.type);
+  if (inactive) return inactive;
   if (scope.maxPages < 2) return unknown("BudgetExceeded");
-  const available = kit.stock.rows.some(
-    (r) =>
-      !r.water &&
-      !r.groundJoint &&
-      (r.entrance || r.useApproach) &&
-      kit.metadata.isSubtype(r.type, demand.type),
-  );
-  if (!available) return unknown("UnsupportedRole");
+  if (!kit.stock.rows.some((row) => suppliesDryFrontage(kit.metadata, demand.type, row)))
+    return unknown("UnsupportedRole");
   return scout(scope, source, demand, signal);
 }
 

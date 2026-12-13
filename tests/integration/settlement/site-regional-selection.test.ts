@@ -4,7 +4,9 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { assert, expect, it } from "vitest";
+import { siteBuildings } from "@scenurgy/buildings-pack/site";
 import {
+  canonicalHash,
   GenerationGateway,
   parseDurableId,
   parseWorldSeed,
@@ -19,6 +21,7 @@ import {
   regionalSettlementFootprint,
   siteDiscoveryPartition,
   trialRegionalSettlement,
+  verifyRegionalSettlement,
 } from "@scenurgy/settlement-pack/regional-discovery";
 import {
   restoreSite,
@@ -27,12 +30,14 @@ import {
   siteFrame,
   siteGeneration,
   type SiteInstallation,
+  type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
 import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
 import {
+  pairedRegionalScope,
   selectRegionalSettlement,
   type RegionalSelectionPolicy,
 } from "../../../apps/client/composition/site/regional-selection";
@@ -131,6 +136,207 @@ async function original(
   };
   return { root, world, policy, saved: world.captureRootCheckpoint() };
 }
+
+// This test installation links real unchanged Dwelling construction into a
+// separately owned semantic hierarchy. Ordinary placement under its active
+// grandparent stays legal when the intermediate category is inactive.
+const roles: SiteProviderPack = {
+  namespace: "scopeproof",
+  version: "1.0.0",
+  symbols: [
+    { id: "scopeproof:Habitable", kind: "type", label: "Communal lodging" },
+    { id: "scopeproof:Winter", kind: "setting", label: "Winter charter" },
+    {
+      id: "scopeproof:Seasonal",
+      kind: "type",
+      label: "Seasonal lodging",
+      parents: ["scopeproof:Habitable"],
+      settings: ["scopeproof:Winter"],
+    },
+    { id: "scopeproof:Unbuilt", kind: "type", label: "Unimplemented service" },
+  ],
+  recipes: [],
+};
+const nativeLinkedThroughSeason: SiteProviderPack = {
+  ...siteBuildings,
+  version: "1.0.0-scoped-link-test",
+  symbols: siteBuildings.symbols.map((symbol) =>
+    symbol.id === "built:Dwelling"
+      ? { ...symbol, parents: [...(symbol.parents ?? []), "scopeproof:Seasonal"] }
+      : symbol,
+  ),
+};
+
+it("refuses inactive regional endpoints before observing any terrain, but ranks native stock through their active ancestor", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(
+    nativeStandardPins.filter(([namespace]) => namespace !== "built"),
+    [
+      settlementHoldSitePack,
+      nativeConnectSitePack,
+      regionalFrontageSitePack,
+      regionalLotSitePack,
+      roles,
+      nativeLinkedThroughSeason,
+    ],
+  );
+  const { root, world, policy, saved } = await original(kit, 0, signal);
+  const cold = WorldJournal.recover(root, structuredClone(saved));
+  const { request, plan } = await restoreSite(cold, undefined, kit);
+  const source = planSiteFrontier(request, plan, kit.stock, kit);
+  assert(source.kind === "Planned");
+  const [carrier] = cold.read().occupancy(siteFrame, 2).assets;
+  assert(carrier);
+  const at: Cell = [-91_001, 54_000];
+  const scope = await pairedRegionalScope(policy.discovery, policy.discovery, at, signal);
+  assert(scope.kind === "Scoped");
+  let samples = 0;
+  const watched = {
+    ...source,
+    sample(x: number, z: number) {
+      samples++;
+      return source.sample(x, z);
+    },
+  };
+  const active = { ...policy.demand, type: "scopeproof:Habitable" };
+  const inactive = { ...active, type: "scopeproof:Seasonal" };
+  expect(kit.metadata.isSubtype("built:Dwelling", inactive.type)).toBe(true);
+  expect(kit.metadata.isSubtype("built:Dwelling", active.type)).toBe(true);
+  const tryRole = (demand: typeof active) =>
+    trialRegionalSettlement(scope, watched, kit, carrier.recipe.digest, demand, signal);
+  const allowed = await tryRole(active);
+  assert(allowed.kind === "Proposed", JSON.stringify(allowed));
+  expect(samples).toBe(512);
+  expect(allowed.alternatives).toHaveLength(2);
+  for (const ranked of allowed.alternatives)
+    expect(ranked.plots.map(({ item }) => item.form)).toEqual(["built:Dwelling", "built:Dwelling"]);
+
+  const telemetry = new Telemetry("test.regional-scope", false);
+  const span = telemetry.start("scope.retained");
+  const liveLane = transport(telemetry, kit);
+  const coldLane = transport(telemetry, kit);
+  const read = (lane: typeof liveLane) => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  try {
+    const prior = await selectRegionalSettlement(
+      world,
+      kit,
+      { ...policy, demand: active },
+      at,
+      read(liveLane),
+      signal,
+    );
+    assert(prior.kind === "Qualified", JSON.stringify(prior));
+    const opposite =
+      scope.edge.lower[0] === at[0] && scope.edge.lower[1] === at[1]
+        ? scope.edge.upper
+        : scope.edge.lower;
+    await expect(
+      selectRegionalSettlement(
+        cold,
+        kit,
+        { ...policy, demand: active },
+        opposite,
+        read(coldLane),
+        signal,
+      ),
+    ).resolves.toEqual(prior);
+    expect(prior.venue.provider).toBe("built:build.Dwelling");
+    expect(prior.venue.tiers).toHaveLength(2);
+    expect(prior.budget.stationReads).toBe(1024);
+    expect(allowed.alternatives[prior.rank]?.id).toBe(prior.choice);
+    expect(coldLane.packets.filter((n) => n > 0)).toHaveLength(2);
+    samples = 0;
+    const hidden = await tryRole(inactive);
+    const hiddenSamples = samples;
+    samples = 0;
+    const checker = await verifyRegionalSettlement(
+      scope,
+      watched,
+      kit,
+      carrier.recipe.digest,
+      inactive,
+      allowed,
+      signal,
+    );
+    const hiddenVerifySamples = samples;
+    const sent = coldLane.sent.length;
+    const selected = await selectRegionalSettlement(
+      cold,
+      kit,
+      { ...policy, demand: inactive },
+      opposite,
+      read(coldLane),
+      signal,
+    );
+    const selectedWithoutCredits = await selectRegionalSettlement(
+      cold,
+      kit,
+      {
+        ...policy,
+        demand: inactive,
+        discovery: { ...policy.discovery, maxSamples: 1, maxPages: 1 },
+      },
+      opposite,
+      read(coldLane),
+      signal,
+    );
+    // The authorized producer, retained source and independent receiver
+    // had these exact digests before the admission-only fix (3ee9782).
+    expect(await canonicalHash(allowed)).toBe(
+      "84faa4eb275bbdf6eaa7bbb408e83b6e173eaa14eb57e01ecdd708d789c4ca8c",
+    );
+    expect(await canonicalHash(prior)).toBe(
+      "6079e800b4417fc529f774764e00c89d8341b2d8ce186d3e7a0659d73523f1f5",
+    );
+    expect(await canonicalHash({ root, saved })).toBe(
+      "58dc83faca0b253c6c18b970b524ae6c93a0e8aea9ec451abde0ddcf0712a15f",
+    );
+    expect(hidden).toEqual({ kind: "Refused", reason: "UnsupportedRole" });
+    expect(hiddenSamples).toBe(0);
+    expect(checker).toBe(false);
+    expect(hiddenVerifySamples).toBe(0);
+    expect(selected).toEqual(hidden);
+    expect(selectedWithoutCredits).toEqual(hidden);
+    expect(coldLane.sent).toHaveLength(sent);
+    await expect(tryRole({ ...active, type: "scopeproof:Winter" })).resolves.toEqual(hidden);
+    await expect(tryRole({ ...active, type: "scopeproof:Undefined" })).resolves.toEqual(hidden);
+    await expect(tryRole({ ...active, type: "scopeproof:Unbuilt" })).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "UnsupportedRole",
+    });
+    expect(samples).toBe(0);
+    // Missing physical evidence with an authorized class is Unknown, not
+    // a hard refusal and never grounds to waive this retained source.
+    await expect(
+      trialRegionalSettlement(
+        scope,
+        {
+          ...source,
+          sample() {
+            samples++;
+            throw Error("Terrain observation unavailable");
+          },
+        },
+        kit,
+        carrier.recipe.digest,
+        active,
+        signal,
+      ),
+    ).resolves.toEqual({ kind: "Unresolved", reason: "IncompleteContext", at: scope.bounds.min });
+    expect(samples).toBe(1);
+    expect(cold.captureRootCheckpoint()).toEqual(saved);
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+  } finally {
+    liveLane.pool.dispose();
+    coldLane.pool.dispose();
+    telemetry.finish(span, "ok");
+    await telemetry.shutdown();
+  }
+}, 22_000);
 
 it("selects actual route, threshold and stock independently of request order and cold source", async () => {
   const signal = new AbortController().signal;

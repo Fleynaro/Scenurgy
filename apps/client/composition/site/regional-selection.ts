@@ -12,6 +12,7 @@ import { centeredSiteClaimChart } from "@scenurgy/settlement-pack/frontier";
 import {
   captureSettlementDemand,
   discoverySide,
+  inactiveRegionalSettlementRole,
   planRegionalDiscoveryScope,
   regionalSettlementCapability,
   regionalSettlementFootprint,
@@ -328,6 +329,12 @@ async function select(
   const scope = await pairedRegionalScope(discovery, anchor, region, signal);
   if (!current()) return stale;
   if (scope.kind !== "Scoped") return scope;
+  // Only the matched catalogue proves a hard semantic refusal. Do this
+  // before borrowing the original survey or charging the physical budget.
+  if (head.catalog === kit.metadata.lock) {
+    const inactive = inactiveRegionalSettlementRole(kit, demand.type);
+    if (inactive) return inactive;
+  }
   if (scope.maxSamples < maxScoutWork)
     return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
   if (!kit.metadata.packPin(routeConnect.namespace)) return unsupported;
