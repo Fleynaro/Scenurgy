@@ -3,6 +3,7 @@ import {
   siteSurfaceBehavior,
   type SiteGeometry,
   type SiteMaterial,
+  type SitePartRange,
 } from "@scenurgy/settlement-pack";
 import { packetHash } from "../../../compute/site/packet";
 import type { SiteContactSource } from "../physical-surfaces";
@@ -53,7 +54,11 @@ const pair = () => ({ geometry: new Excerpt(), collision: new Excerpt() });
  * ownerless solid, in the exact same frame. @returns The requested classes,
  * which may be empty. Advance the complete native ordinal over every solid,
  * even when this query does not need that part. */
-function splitSheets(page: SiteGeometry, physical: SiteContactSource, pavement: boolean) {
+function splitSheets(
+  page: SiteGeometry,
+  physical: SiteContactSource,
+  pavement: boolean | ReadonlySet<SitePartRange>,
+) {
   if (physical.owner !== null || page.nextSurface !== undefined) return;
   const out = { ground: pair(), path: pair() };
   let cursor = 0;
@@ -64,8 +69,10 @@ function splitSheets(page: SiteGeometry, physical: SiteContactSource, pavement: 
       if (part.owner !== null || !siteSurfaceBehavior(batch.material, part.part).solid) continue;
       const n = part.faceCount * 3;
       if (cursor + n > physical.indices.length) return;
-      if (part.part === "ground" || (pavement && part.part === "path")) {
-        const excerpt = out[part.part];
+      const selected =
+        typeof pavement === "boolean" ? pavement && part.part === "path" : pavement.has(part);
+      if (part.part === "ground" || selected) {
+        const excerpt = part.part === "ground" ? out.ground : out.path;
         for (let k = 0; k < n; k++) {
           const v = batch.indices[3 * part.firstFace + k],
             p = physical.indices[cursor + k];
@@ -98,6 +105,29 @@ export function splitRoadSheets(page: SiteGeometry, physical: SiteContactSource)
   const sheets = splitSheets(page, physical, true);
   return sheets?.ground.geometry.indices.length && sheets.path.geometry.indices.length
     ? sheets
+    : undefined;
+}
+
+/** Select one verified motor station in its original unmodified buffers.
+ * The same range identities must later be excluded from the blocker read.
+ * No matching based just on material, colour, Y or a repeated owner ID.
+ * @param page - Signed result after actual arms and indexed panels were checked.
+ * @param physical - Retained original contact. @param key - Exact station X,Z. */
+export function splitCollectorSheets(
+  page: SiteGeometry,
+  physical: SiteContactSource,
+  key: readonly [number, number],
+) {
+  const prefix = ["street", "collector", ...key, ""].join(".");
+  const selected = new Set(
+    page.batches.flatMap((batch) =>
+      batch.parts.filter((p) => p.owner === null && p.part.startsWith(prefix)),
+    ),
+  );
+  if (!selected.size) return;
+  const sheets = splitSheets(page, physical, selected);
+  return sheets?.ground.geometry.indices.length && sheets.path.geometry.indices.length
+    ? { selected, sheets }
     : undefined;
 }
 

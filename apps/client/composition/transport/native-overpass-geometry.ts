@@ -25,7 +25,12 @@ import { sheetHashes } from "../../rendering/site/transport/streams";
 import type { IndexedRoadTraffic } from "./grade-replay";
 import type { NativeOverpassDemand } from "./native-overpass-contract";
 
-type Source = IndexedRoadTraffic;
+// Both retained and signed crossings are measured in one proved local
+// station window. Never manufacture a SitePlan or transplant its receipt
+// to measure a signed page in place of the original town.
+type Source = Pick<IndexedRoadTraffic, "sheets" | "obstructions"> & {
+  readonly plan: Pick<IndexedRoadTraffic["plan"], "size" | "cellSize" | "tiles">;
+};
 type Axis = 0 | 2;
 const peers = (axis: Axis): Axis => (axis === 0 ? 2 : 0);
 const streams = ["geometry", "collision"] as const;

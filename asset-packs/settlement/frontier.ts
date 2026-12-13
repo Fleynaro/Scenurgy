@@ -4,6 +4,7 @@ export * from "./site/frontier";
 export {
   indexSignedPlots,
   issuedDensePages,
+  issuedCollector,
   planSiteFrontier,
 } from "./site/regions/materialization";
 export { needsTributary, installedTributary } from "./site/regions/tributary-grant";

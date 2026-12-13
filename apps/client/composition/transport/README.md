@@ -367,6 +367,30 @@ pavement, soffit and deck and sweeps both passages separately. The upper deck
 has no commissioned ramps. This does **not** put a bridge on a remote
 collector or establish through travel between the two roads.
 
+### Inspect a crossing on an existing signed collector (no append)
+
+[Single-page collector evidence](collector-crossing.ts) is a separate,
+read-only operation on an authenticated first survey. It nominates a signed
+station by existing zone and address, not a mesh, arbitrary coordinate or
+builder. The motor section must already be issued to an occupied district.
+Only a through section in one fully exterior, unoccupied page is eligible.
+Junctions, terminal returns, pedestrian paths, occupied plots and overlapping
+aprons cannot substitute for this grant. The two road directions, divider,
+kerbs and both footways share one protected square; the requested minimum
+width never narrows this obligation. Other paved surfaces remain blockers.
+
+The [signed regression](../../../../tests/integration/spatial/urban-overpass-world.test.ts)
+reopens two different first surveys. At stations `[-42,-7]` and `[17,-42]`
+the full road sections are 9 m and 8.75 m, with 3.25 m and 2.80 m per lane.
+Both visual tiers must match the original native cook and the same measured
+two-seat solution. Cold fingerprints, actual Havok sweeps of **each** lane
+and walk, and a separate upper passage are checked. Resident source packet,
+key and contact plus raw candidate arrays total 138,080 and 146,188 bytes
+in these cases (not a runtime or mobile allocation estimate). Requests for
+3.50 m lanes, 4 m lower clearance, an unknown zone or a cross-page opening
+are rejected. No new asset is bound. Coordinates remain in the signed page
+frame, with its exact origin, never transplanted to the original town centre.
+
 ## Add one measured grade to a new upper crossing
 
 An [explicit separate edition](../site/native-approach.edition.ts) can

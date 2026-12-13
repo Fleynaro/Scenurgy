@@ -42,6 +42,10 @@ import { readIndexedRoadSite } from "../../../apps/client/composition/transport/
 import { siteRoot } from "@scenurgy/settlement-pack";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { splitRoadSheets } from "../../../apps/client/rendering/site/transport/streams";
+import {
+  inspectCollectorCrossing,
+  type CollectorCrossing,
+} from "../../../apps/client/composition/transport/collector-crossing";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 
 const id = (s: string) => parseDurableId("flyover-world:" + s, "");
@@ -51,7 +55,7 @@ const cases = [
   { seed: 11902, pitch: 9, size: 23, rotate: false, width: 3000, apartments: 7, shops: 3 },
   { seed: 447, pitch: 8.75, size: 23, rotate: true, width: 2500, apartments: 4, shops: 2 },
 ] as const;
-type Profile = (typeof cases)[number];
+type Profile = Omit<(typeof cases)[number], "seed"> & { readonly seed: number };
 
 async function survey(profile: Profile, extra = false, populated = true) {
   const { pitch, size, rotate, width, apartments, shops } = profile;
@@ -355,3 +359,91 @@ it("never falls back to the old district-free crossing policy", async () => {
   expect(await reviewUrbanOverpass(journal, raw, stop)).toBeUndefined();
   expect(journal.captureRootCheckpoint()).toEqual(initial);
 }, 45000);
+
+it.each([
+  { profile: cases[0], at: [-42, -7], page: [-6, -1], lane: 3.25, minimum: 3250 },
+  { profile: { ...cases[1], seed: 9582 }, at: [17, -42], page: [2, -6], lane: 2.8, minimum: 2750 },
+] as const)(
+  "reads a full signed collector through both physical tiers: $at",
+  async ({ profile, at, page, lane, minimum }) => {
+    const { journal, genesis, demand } = await survey(profile);
+    const before = journal.captureRootCheckpoint();
+    const proposal: CollectorCrossing = {
+      zone: "residents",
+      station: at,
+      minimumLaneMm: minimum,
+      lowerHeadroomMm: demand.lowerHeadroomMm,
+      upperWidthMm: demand.upperWidthMm,
+      upperHeadroomMm: demand.upperHeadroomMm,
+      riseMm: demand.riseMm,
+      spanMm: demand.spanMm,
+      slabMm: demand.slabMm,
+    };
+    const direct = await inspectCollectorCrossing(journal, proposal, stop);
+    const cold = WorldJournal.recover(genesis, structuredClone(before));
+    const observed = await inspectCollectorCrossing(cold, proposal, stop);
+    if (!direct || !observed) throw Error("Expected checked straight collector");
+    expect(observed.current()).toBe(true);
+    expect(observed.fingerprint).toBe(direct.fingerprint);
+    expect(observed.page).toEqual(page);
+    expect(observed.profile.lane).toBe(lane);
+    expect(observed.prism.lowerWidthMm).toBe(profile.pitch * 1000);
+    expect(observed.bytes).toBeLessThan(3 * 1024 * 1024);
+    // Only the original lower road is bound to World. The upper label is
+    // deliberately test-local and identifies the unpublished physical parts.
+    const candidate = id("unpublished");
+    expect(cold.read().asset(observed.owner)).toBeDefined();
+    expect(cold.read().asset(candidate)).toBeUndefined();
+    const [x, z] = observed.prism.station.map((v) => (v + 0.5 - 8 / 2) * profile.pitch);
+    if (x === undefined || z === undefined) throw Error("Bad local address");
+    expect([x + observed.pageOrigin[0], z + observed.pageOrigin[1]]).toEqual(
+      at.map((n) => (n + 0.5 - profile.size / 2) * profile.pitch),
+    );
+    const point = (along: number, y: number, across: number): Vec3 =>
+      profile.rotate ? [x + across, y, z + along] : [x + along, y, z + across];
+    const rim = profile.pitch / 2,
+      walk = (lane + 0.12 + rim) / 2;
+    for (const stream of ["geometry", "collision"] as const) {
+      await withNativeContacts(
+        {
+          frame: observed.parts.deck.frame,
+          covered: { min: [-42, -4, -42], max: [42, 12, 42] },
+          bodies: [
+            { owner: observed.owner, contact: observed.road[stream] },
+            { owner: observed.owner, contact: observed.ground[stream] },
+            ...Object.values(observed.parts).map((part) => ({
+              owner: candidate,
+              contact: part[stream],
+            })),
+          ],
+          profile: { radius: 0.23, height: 3, maxDistance: 20, endpointError: 1e-5 },
+        },
+        ({ ray, sweep }) => {
+          for (const c of [-walk, -lane / 2, lane / 2, walk]) {
+            const hit = ray(point(0, 1, c), point(0, -0.1, c));
+            expect(hit).toMatchObject({ kind: "Hit", owner: observed.owner });
+            if (hit.kind === "Hit") expect(hit.position[1]).toBeCloseTo(sitePathLiftM, 3);
+            expect(ray(point(0, 6, c), point(0, 4.2, c))).toMatchObject({
+              kind: "Hit",
+              owner: candidate,
+            });
+            expect(sweep(point(-rim + 0.3, 1.6, c), point(rim - 0.3, 1.6, c))).toMatchObject({
+              kind: "Clear",
+            });
+          }
+          expect(sweep(point(0, 6.1, -7.5), point(0, 6.1, 7.5))).toMatchObject({ kind: "Clear" });
+        },
+      );
+    }
+    for (const patch of [
+      { station: profile.rotate ? ([-1, -42] as const) : ([-42, 0] as const) },
+      { minimumLaneMm: 3500 },
+      { lowerHeadroomMm: 4000 },
+      { zone: "unknown" },
+    ])
+      expect(await inspectCollectorCrossing(cold, { ...proposal, ...patch }, stop)).toBeUndefined();
+    expect(journal.captureRootCheckpoint()).toEqual(before);
+    expect(cold.captureRootCheckpoint()).toEqual(before);
+  },
+  45000,
+);

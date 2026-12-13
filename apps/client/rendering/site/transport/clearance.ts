@@ -1,6 +1,11 @@
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
-import { siteRangeBehavior, type Cell, type SiteGeometry } from "@scenurgy/settlement-pack";
+import {
+  siteRangeBehavior,
+  type Cell,
+  type SiteGeometry,
+  type SitePartRange,
+} from "@scenurgy/settlement-pack";
 import { frontierSide } from "@scenurgy/settlement-pack/frontier";
 import type { BearingClearance } from "@scenurgy/settlement-pack/transport/bearing";
 import type { SiteContactSource } from "../physical-surfaces";
@@ -87,13 +92,16 @@ function corners(span: Span, mesh: RouteMesh, from: number, end: number): boolea
  * faces use distinct downstream semantics and retain their own native indices.
  * @param wetCourse - Include existing water/bank stock in a separate receiver.
  * @param preservePavementAndWater - Embedded profiles cannot bury an originally
- * signed pavement, bank or water surface even if it is below their structural sole. */
+ * signed pavement, bank or water surface even if it is below their structural sole.
+ * @param collector - Only ranges already read as the exact station's opposing
+ * lanes, divider, kerbs and footways. All other paving remains a blocker. */
 export function observeRoadObstructions(
   geometry: SiteGeometry,
   contacts: readonly SiteContactSource[],
   signal: AbortSignal,
   wetCourse = false,
   preservePavementAndWater = false,
+  collector?: ReadonlySet<SitePartRange>,
 ): ObstructionRead {
   const nativeRoot = contacts.find(({ owner }) => owner === null);
   if (!nativeRoot) return undefined;
@@ -116,7 +124,13 @@ export function observeRoadObstructions(
       const substrate =
         part.owner === null &&
         !preserveProjection &&
-        (part.part === "ground" || part.part === "path" || (wetCourse && wet));
+        (part.part === "ground" ||
+          part.part === "path" ||
+          (wetCourse && wet) ||
+          (preservePavementAndWater &&
+            ownerlessSolid &&
+            part.part.startsWith("street.collector.") &&
+            collector?.has(part)));
       if (!substrate && (preserveProjection || behavior.opaque || behavior.solid)) {
         const span = (part.owner !== null && owners.get(part.owner)) || empty();
         if (
