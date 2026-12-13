@@ -11,6 +11,19 @@ The [Imperial Shuttle entry in the Star Wars Databank](https://www.starwars.com/
 | ![Open wings over a planet](flight.jpg)   | ![Landing supports with wings up](parked.jpg) |
 | ![Rear outlets and stabilizers](rear.jpg) | ![Intermediate deployment](transition.jpg)    |
 
+## Forward hull · matched views
+
+Both columns use **Receiving party**, the same lighting, lens, deck and camera coordinates. On the right, the outer shell slopes down from the back of the cockpit, not just at the glass. The roof and the glazing share the same rounded section. The two wing fairings now have open rims and inset pods.
+
+| Before · `f87f3342`                                | Refit                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| ![Old side profile](before-profile.jpg)            | ![Sloping cheek, roof and prow in profile](profile.jpg)       |
+| ![Old angular cabin](before-oblique.jpg)           | ![Curved glass meeting the new shoulders](oblique.jpg)        |
+| ![Old forward window and hubs](before-fore.jpg)    | ![Wraparound windscreen and recessed wing fairings](fore.jpg) |
+| ![Old flight deck from below](before-approach.jpg) | ![New lip above the boarding route](approach.jpg)             |
+
+The default upper contour drops **3.645 m** over 7.32 m (Y = 6.100 → 2.455), previously **2.490 m** (5.280 → 2.790). The side crease falls from 3.555 through 2.753 to 1.979 m. The **inside** deck, landing and seat anchors stay level. Glazing is still adjustable: raise `opacity` for a darker cabin or lower it to inspect the interior. To reproduce the left column, run the same fixed camera recipes below on the earlier checkout, retaining the refit's JSON and prefixing these four outputs with `before-`.
+
 ## One model, two routes
 
 | Approach                                                       | Entering the shuttle                                                  |
@@ -63,12 +76,12 @@ Measured during the 1536 × 864 Babylon/Chromium HD capture (2048² shadow map).
 
 | Pose / LOD             | Vertices | Triangles | Geometry bytes | Material draws |
 | ---------------------- | -------: | --------: | -------------: | -------------: |
-| Flight / near          |   30,880 |    13,746 |        823,596 |             14 |
-| Flight / mid           |    9,442 |     4,374 |        252,852 |             13 |
-| Flight / far           |    1,724 |       778 |         46,044 |              7 |
-| Receiving party / near |   33,588 |    14,924 |        895,656 |             14 |
+| Flight / near          |   29,788 |    14,098 |        799,500 |             14 |
+| Flight / mid           |   10,752 |     5,070 |        288,468 |             13 |
+| Flight / far           |    2,484 |     1,154 |         66,540 |              7 |
+| Receiving party / near |   32,496 |    15,276 |        871,560 |             14 |
 
-The [focused suite](../../../../../tests/integration/assets/lambda.test.ts) checks 75 Gallery builds (six presets and two extreme recipes at all three LODs, plus 51 other combinations), rigid hinge radii, transparent forward rays, contact and optical clearance, deterministic materials-only edits, cancellation and malformed input. On fully lowered 13/15/18-step configurations it probes three lines across each tread, three stations per line and both sides of the nose lip for >1.86 m headroom. It samples a 1.78 × 0.56 m capsule against oriented box proxies along the approach, aisle and both cockpit routes, and checks actual render triangles in the passages. Stowing the stair blocks the approach again. This is geometry validation, not a live physics or mobile performance test.
+The [focused suite](../../../../../tests/integration/assets/lambda.test.ts) checks 75 Gallery builds (six presets and two extreme recipes at all three LODs, plus 51 other combinations), rigid hinge radii, transparent forward rays, contact and optical clearance, deterministic materials-only edits, cancellation and malformed input. On fully lowered 13/15/18-step configurations it probes three lines across each tread, three stations per line and both sides of the nose lip for >1.86 m headroom. It samples a 1.78 × 0.56 m capsule against oriented box proxies along the approach, aisle and both cockpit routes, and checks actual render triangles in the passages. Stowing the stair blocks the approach again. Nine additional mesh probes (three nose dimensions at three LODs) check the raked profile, each forward eye ray, pod recesses and a clear 1.90 m high approach under the nose. This is geometry validation, not a live physics or mobile performance test.
 
 From the repository root with dependencies and Playwright Chromium installed, use a **new** output directory:
 

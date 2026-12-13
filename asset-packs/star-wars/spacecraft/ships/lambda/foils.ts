@@ -134,23 +134,88 @@ function wing(d: Drawing, side: number) {
     id = h + ".hub",
     pivot = f.pivot(side);
   const ring = (z: number) => add(pivot, [0, 0, z]);
-  d.rod(id, "hub", "body", ring(-5.38), ring(5.38), 1.24, "ivory");
+  d.rod(id, "hub", "body", ring(-5.38), ring(4.17), 1.24, "ivory");
   d.solid(id, pivot, [2.22, 2.22, 11.1]);
   for (const k of sides) {
     const collar = id + "." + hand(k);
-    d.rod(collar, "rim", id, ring(k * 4.14), ring(k * 5.56), 1.298, "grey");
+    // Do not put a cylinder cap across the front drum. The lip faces
+    // the viewer but its lining and the rounded inner hub are set back.
+    if (k > 0)
+      d.put(collar, "rim", id, ring(5.22), "ivory", (s) => {
+        const n = s.n(32, 18, 10);
+        s.tube(ring(4.14), ring(5.82), 1.298, 1.346, n, false);
+        s.tube(ring(5.82), ring(5.9), 1.346, 1.314, n, false);
+        s.ring(ring(5.9), across, up, 1.314, 1.209, n);
+      });
+    else d.rod(collar, "rim", id, ring(k * 4.14), ring(k * 5.56), 1.298, "grey");
     for (let j = 0; j < p.ribs; j++) {
       const z = k * (4.18 + (1.29 * j) / p.ribs);
-      d.rod(
+      d.put(
         collar + ".ring" + String(j),
         "rib",
         collar,
         ring(z),
-        ring(z + (k * 0.35) / p.ribs),
-        1.323,
         "metal",
+        (s) => {
+          const r = k > 0 ? 1.308 + (z - 4.14) * 0.029 : 1.323;
+          s.tube(ring(z), ring(z + (k * 0.35) / p.ribs), r, r, 32, false);
+        },
         0,
       );
+    }
+    if (k > 0) {
+      // A recessed lining and a round decorative pod. Nothing projects
+      // through the aperture, so the hinge still fits its original envelope.
+      d.put(collar + ".socket", "rim", collar, ring(5.11), "shadow", (s) => {
+        const n = s.n(32, 18, 10);
+        for (let i = 0; i < n; i++) {
+          const pt = (j: number, t: number): Vec3 => {
+            const a = (2 * Math.PI * j) / n,
+              r = lerp(1.125, 1.209, t);
+            return add(ring(lerp(4.175, 5.9, t)), [r * Math.cos(a), r * Math.sin(a), 0]);
+          };
+          s.sheet(
+            mul([Math.cos((2 * Math.PI * i) / n), Math.sin((2 * Math.PI * i) / n), 0], -1),
+            pt(i, 0),
+            pt(i + 1, 0),
+            pt(i + 1, 1),
+            pt(i, 1),
+          );
+        }
+        s.ring(ring(4.176), across, up, 1.23, 0, n);
+      });
+      d.put(collar + ".end", "hub", collar, ring(5.19), "grey", (s) => {
+        const n = s.n(32, 18, 10),
+          sections = s.n(7, 4, 2);
+        s.tube(ring(4.17), ring(5.11), 0.79, 0.943, n, false);
+        // The outline follows a quarter ellipse. Analytic normals avoid a
+        // banded appearance without a full tessellated sphere on each side.
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < sections; j++) {
+            const point = (a: number, b: number): Vec3 => {
+              const v = (a * 2 * Math.PI) / n,
+                phi = (1.041 * b) / sections;
+              const r = 0.943 * Math.cos(phi);
+              return add(ring(5.11 + 0.986 * Math.sin(phi)), [r * Math.cos(v), r * Math.sin(v), 0]);
+            };
+            const v = point(i, j),
+              w = point(i + 1, j),
+              x = point(i + 1, j + 1),
+              y = point(i, j + 1);
+            const normal = (u: Vec3): Vec3 => [
+              u[0] - pivot[0],
+              u[1] - pivot[1],
+              (u[2] - pivot[2] - 5.11) * 0.915,
+            ];
+            s.sheet(normal(v), v, w, x, y, normal);
+          }
+      });
+      d.put(collar + ".cap", "panel", collar, ring(5.935), "dark", (s) => {
+        const n = s.n(32, 18, 10);
+        s.ring(ring(5.962), across, up, 0.478, 0.403, n);
+        s.tube(ring(5.892), ring(5.96), 0.447, 0.403, n);
+      });
+      continue;
     }
     d.rod(
       collar + ".socket",

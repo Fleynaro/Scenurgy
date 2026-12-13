@@ -13,6 +13,8 @@ import {
   throat,
   ceiling,
   sill,
+  add,
+  lerp,
 } from "./surfaces";
 
 /** @param s - Surface stream. @param n - Outside. @param a - First corner.
@@ -22,137 +24,97 @@ function leaf(s: Metal, n: Vec3, a: Vec3, b: Vec3, c: Vec3, e: Vec3) {
   s.sheet(n, a, b, c, e);
   s.sheet(mul(n, -1), a, b, c, e);
 }
-/** @param d - Hull drawing. The cockpit sits on top of a narrow chamfered
- * lower pan. The glass and cheeks share endpoints; there is no hidden solid
- * obscuring the pilot sightline. All survey stations are in metres. */
+/** @param z - Fore station. @param height - Top of the centre strip.
+ * @param flat - Half-width to the start of the shoulder fillet.
+ * @param side - Maximum half-width. @param radius - Drop at the tangent.
+ * @param retreat - Longitudinal return of a corner towards the side window.
+ * @returns Common transverse section for both metal and windscreen. Each
+ * shared rim is evaluated once per resolution, so LOD never introduces cracks. */
+function section(
+  z: number,
+  height: number,
+  flat: number,
+  side: number,
+  radius: number,
+  retreat = 0,
+) {
+  const crown = (k: number): Vec3 => [flat * k, height, z];
+  const flank = (k: number): Vec3 => [side * k, height - radius, z - retreat];
+  const point = (k: number, u: number): Vec3 => {
+    if (u === 0) return crown(k);
+    if (u === 1) return flank(k);
+    const phi = (u * Math.PI) / 2,
+      q = 1 - Math.cos(phi);
+    return [k * (flat + (side - flat) * Math.sin(phi)), height - radius * q, z - retreat * q];
+  };
+  return { point, crown, flank, z, height, flat };
+}
+type Section = ReturnType<typeof section>;
+/** @param s - Writer. @param a - Rear ring. @param b - Forward ring.
+ * @param glazed - Avoid redundant transparent faces. The shell rolls across
+ * the same corner as the glass: no thick diagonal white wedge between panes. */
+function band(s: Metal, a: Section, b: Section, glazed = false) {
+  const join = (n: Vec3, v: Vec3, w: Vec3, x: Vec3, y: Vec3) => {
+    if (glazed) s.sheet(n, v, w, x, y);
+    else leaf(s, n, v, w, x, y);
+  };
+  join(up, a.crown(-1), a.crown(1), b.crown(1), b.crown(-1));
+  const count = s.n(8, 5, 3);
+  for (const k of sides)
+    for (let i = 0; i < count; i++) {
+      const u = i / count,
+        v = (i + 1) / count;
+      join([k, 1, 0], a.point(k, u), a.point(k, v), b.point(k, v), b.point(k, u));
+    }
+}
+/** @param d - The 4.65 m hatch and 2.60 m flight deck are kept level. Tilt
+ * the EXTERIOR from the rear of the cockpit, not just the small grille.
+ * The side crease is deliberately higher than the cabin floor: the latter
+ * remains inset behind the bevel, preserving standing clearance underneath. */
 function prow(d: Drawing) {
-  const { p } = d;
-  const chin = 9.62,
+  const { p } = d,
+    chin = 9.62,
     end = chin + p.nose,
-    visor = 7.37,
     half = p.beak / 2;
-  const left: Vec3 = [-2.15, 3.52, chin],
-    right: Vec3 = [2.15, 3.52, chin],
-    top: Vec3 = [-2.26, 5.19, visor],
-    other: Vec3 = [2.26, 5.19, visor];
-  d.put("nose", "prow", "body", [0, 3, chin], "ivory", (s) => {
-    s.sheet(up, left, right, [half - 0.1, 2.79, end], [-half + 0.1, 2.79, end]);
-    s.sheet(
-      mul(up, -1),
-      [-1.86, 2.42, chin],
-      [1.86, 2.42, chin],
-      [half - 0.18, 2.29, end],
-      [-half + 0.18, 2.29, end],
+  const rear = section(throat, 6.1, 2.145, 3.04, 0.69);
+  const crown = section(6.11, 5.9, 2.158, 3.014, 0.662);
+  const brow = section(7.49, 5.56, 2.108, 2.968, 0.555, 0.292);
+  const sillLine = section(chin, 3.73, 2.07, 2.824, 0.373, 0.267);
+  const tip = section(end, 2.455, half - 0.197, half + 0.396, 0.346, 0.045);
+  const down = mul(up, -1),
+    aft = mul(front, -1);
+  const top = (k: number): Vec3 => [k * 2.81, 3.555, throat];
+  const start = (k: number): Vec3 => [k * 3.015, 4.079, 5.64];
+  const base = (k: number): Vec3 => [k * 2.745, 2.753, chin];
+  const deck = (k: number, z: number): Vec3 => [k * 1.86, 2.42, z];
+  const lip = (k: number): Vec3 => [k * (half + 0.36), 1.979, end - 0.041];
+  // Centre splash shield and the two quarter-round shoulders span the
+  // entire cabin. Preserve local IDs for placements and authored inspection.
+  d.put("bow", "roof", "body", [0, 5.8, 6.2], "ivory", (s) => {
+    band(s, rear, crown);
+    band(s, crown, brow);
+    const count = s.n(8, 5, 3);
+    leaf(
+      s,
+      aft,
+      rear.crown(-1),
+      rear.crown(1),
+      [2.145, ceiling, throat],
+      [-2.145, ceiling, throat],
     );
     for (const k of sides) {
-      const side = mul(across, k);
-      s.sheet(
-        side,
-        [2.15 * k, 3.52, chin],
-        [2.36 * k, 3.21, chin],
-        [half * k, 2.58, end],
-        [(half - 0.1) * k, 2.79, end],
-      );
-      s.sheet(
-        side,
-        [2.36 * k, 3.21, chin],
-        [2.36 * k, 2.84, chin],
-        [half * k, 2.37, end],
-        [half * k, 2.58, end],
-      );
-      s.sheet(
-        side,
-        [2.36 * k, 2.84, chin],
-        [1.86 * k, 2.42, chin],
-        [(half - 0.18) * k, 2.29, end],
-        [half * k, 2.37, end],
-      );
-      s.sheet(
-        front,
-        [(half - 0.14) * k, 2.79, end],
-        [half * k, 2.58, end],
-        [half * k, 2.37, end],
-        [(half - 0.18) * k, 2.29, end],
-      );
+      const shoulder: Vec3 = [k * 2.145, ceiling, throat];
+      for (let j = 0; j < count; j++) {
+        const a = rear.point(k, j / count),
+          b = rear.point(k, (j + 1) / count);
+        s.sheet(aft, shoulder, a, b);
+        s.sheet(front, shoulder, a, b);
+      }
+      leaf(s, aft, shoulder, rear.flank(k), top(k), [1.79 * k, ceiling, throat]);
+      leaf(s, aft, [1.79 * k, ceiling, throat], top(k), deck(k, throat), [1.79 * k, 2.42, throat]);
     }
   });
-  for (const k of sides) {
-    d.put(hand(k) + ".chin", "trim", "nose", [k * 2.15, 2.82, chin], "grey", (s) => {
-      s.sheet(
-        mul(front, -1),
-        [1.86 * k, 2.42, chin],
-        [2.15 * k, 3.52, chin],
-        [1.86 * k, 3.52, chin],
-      );
-      s.sheet(
-        mul(front, -1),
-        [2.15 * k, 3.52, chin],
-        [2.36 * k, 2.84, chin],
-        [2.36 * k, 3.21, chin],
-      );
-      s.sheet(
-        mul(front, -1),
-        [1.86 * k, 2.42, chin],
-        [2.36 * k, 2.84, chin],
-        [2.15 * k, 3.52, chin],
-      );
-    });
-  }
-  d.solid("nose", [0, 2.82, chin + p.nose / 2], [p.beak, 0.82, p.nose], 0.15);
-  d.box("snout", "grille", "nose", [0, 2.54, end - 0.04], [p.beak - 0.25, 0.46, 0.081], "shadow");
-  for (let i = 0; i < 3; i++)
-    d.box(
-      "slat" + String(i),
-      "vent",
-      "snout",
-      [0, 2.41 + i * 0.133, end + 0.019],
-      [p.beak - 0.26, 0.038, 0.055],
-      "metal",
-      1,
-    );
-  for (let i = -2; i <= 2; i++)
-    d.box(
-      "rib" + String(i + 2),
-      "rib",
-      "snout",
-      [i * half * 0.31, 2.36, end - 0.31],
-      [0.063, 0.26, 0.79],
-      "grey",
-      1,
-      0.08,
-    );
-  d.box(
-    "visor.base",
-    "console",
-    "nose",
-    [0, 2.97, chin - 0.06],
-    [3.72, 1.1, 0.12],
-    "shadow",
-    2,
-    0,
-    true,
-  );
-  d.put("visor", "pane", "nose", mid(left, other), "glass", (s) => {
-    s.sheet(front, left, right, other, top);
-  });
-  d.solid(
-    "visor",
-    mid(left, other),
-    [4.38, 0.056, Math.hypot(5.19 - 3.52, chin - visor)],
-    Math.atan2(5.19 - 3.52, chin - visor),
-  );
-  d.box(
-    "bow",
-    "roof",
-    "body",
-    [0, 5.19, (throat + visor) / 2],
-    [4.53, 0.18, visor - throat],
-    "ivory",
-    2,
-    0,
-    true,
-  );
-  d.box("lip", "trim", "bow", [0, 5.182, visor], [4.54, 0.1, 0.12], "metal", 1);
+  d.solid("bow", [0, 5.79, 6.195], [4.28, 0.215, 2.65], 0.2);
   d.box(
     "bridge",
     "floor",
@@ -164,72 +126,180 @@ function prow(d: Drawing) {
     0,
     true,
   );
+  d.put("nose", "prow", "body", [0, 3, chin], "ivory", (s) => {
+    band(s, sillLine, tip);
+    // This belly actually falls from the deck to the front rim. It never
+    // descends below the 1.86 m standing corridor on the centreline.
+    s.sheet(
+      down,
+      deck(-1, chin),
+      deck(1, chin),
+      [half, 2.11, end - 0.12],
+      [-half, 2.11, end - 0.12],
+    );
+    for (const k of sides) {
+      const n = mul(across, k),
+        under: Vec3 = [k * half, 2.11, end - 0.12];
+      s.sheet(n, sillLine.flank(k), base(k), lip(k), tip.flank(k));
+      s.sheet(down, base(k), deck(k, chin), under, lip(k));
+      s.sheet(aft, deck(k, chin), base(k), sillLine.flank(k), sillLine.crown(k));
+      s.sheet(aft, deck(k, chin), sillLine.crown(k), [k * 1.86, 3.73, chin]);
+    }
+  });
+  // One broad, dark, wraparound ribbon. The two narrow joints remain
+  // away from both eye rays. The top/bottom rims are not painted shadows.
+  d.put("visor", "pane", "nose", mid(brow.crown(-1), sillLine.crown(1)), "glass", (s) => {
+    band(s, brow, sillLine, true);
+  });
+  const drop = brow.height - sillLine.height,
+    run = chin - brow.z;
+  d.solid(
+    "visor",
+    mid(brow.crown(-1), sillLine.crown(1)),
+    [4.24, 0.056, Math.hypot(drop, run)],
+    Math.atan2(drop, run),
+  );
+  d.rod("lip", "trim", "bow", brow.crown(-1), brow.crown(1), 0.034, "grey", 1);
+  d.box(
+    "visor.base",
+    "console",
+    "nose",
+    [0, 3.075, chin - 0.06],
+    [3.72, 1.31, 0.12],
+    "shadow",
+    2,
+    0,
+    true,
+  );
+  const pitch = Math.atan2(0.34, p.nose);
+  d.solid("nose", [0, 2.504, chin + p.nose / 2], [p.beak, 0.28, Math.hypot(p.nose, 0.34)], pitch);
+  // Recess the grille behind the turned-down lip. Facet the *underside*
+  // into shallow scallops rather than stacking high-contrast solid bars.
+  const mouth = end - 0.125;
+  d.box("snout", "grille", "nose", [0, 2.268, mouth], [2 * half - 0.111, 0.297, 0.074], "shadow");
+  for (let i = 0; i < 3; i++)
+    d.box(
+      "slat" + String(i),
+      "vent",
+      "snout",
+      [0, 2.163 + i * 0.111, mouth + 0.062],
+      [2 * half - 0.147, 0.033, 0.055],
+      "metal",
+      1,
+    );
+  for (let i = -2; i <= 2; i++)
+    d.box(
+      "rib" + String(i + 2),
+      "rib",
+      "snout",
+      [i * half * 0.34, 2.278, mouth + 0.098],
+      [0.038, 0.345, 0.047],
+      "grey",
+      1,
+    );
+  for (let i = 0; i < 6; i++) {
+    const a = half * (i / 3 - 1),
+      b = half * ((i + 1) / 3 - 1);
+    d.put(
+      "flute" + String(i),
+      "trim",
+      "snout",
+      [(a + b) / 2, 2.097, mouth],
+      "grey",
+      (s) => {
+        const y = (j: number): Vec3 => [
+          lerp(a, b, j),
+          2.108 - 0.134 * Math.sin(Math.PI * j),
+          mouth + 0.022,
+        ];
+        const count = s.n(6, 4, 2);
+        for (let j = 0; j < count; j++) {
+          const l = y(j / count),
+            r = y((j + 1) / count);
+          s.sheet(down, l, r, add(r, [0, 0.132, -0.524]), add(l, [0, 0.132, -0.524]));
+          s.sheet(front, l, r, [r[0], 2.131, r[2]], [l[0], 2.131, l[2]]);
+        }
+      },
+      1,
+    );
+  }
   for (const k of sides) {
     const id = hand(k) + ".hood",
-      n = mul(across, k);
-    const a: Vec3 = [2.26 * k, 5.19, visor],
-      b: Vec3 = [2.15 * k, 3.52, chin],
-      c: Vec3 = [2.39 * k, 3.52, 6.04],
-      e: Vec3 = [2.39 * k, 4.68, 6.35];
-    // Split the wraparound window where its slope changes. Keep the side console
-    // above the bevel under the sill, or a dark triangle shows under the nose.
-    d.put(id, "hood", "bow", [k * 2.28, 3.64, 7.24], "ivory", (s) => {
-      leaf(s, n, [k * 2.26, 5.19, throat], a, e, [k * 2.39, 4.68, throat]);
-      leaf(s, n, [k * 2.39, 4.68, throat], e, c, [k * 2.39, 3.52, throat]);
-      leaf(s, n, [k * 2.39, 3.52, throat], c, [2.39 * k, 2.87, 6.04], [k * 2.39, 2.87, throat]);
-      leaf(s, n, c, b, [2.36 * k, 3.21, chin], [2.39 * k, 3.21, 6.04]);
-      leaf(
-        s,
-        n,
-        [2.39 * k, 3.21, 6.04],
-        [2.36 * k, 3.21, chin],
-        [2.36 * k, 2.84, chin],
-        [k * 2.39, 2.87, 6.04],
-      );
-      leaf(
-        s,
-        n,
-        [k * 2.39, 2.87, throat],
-        [2.36 * k, 2.84, chin],
-        [1.86 * k, 2.42, chin],
-        [1.86 * k, 2.42, throat],
-      );
-      leaf(
-        s,
-        mul(front, -1),
-        [k * 1.8, 5.19, throat],
-        [k * 2.26, 5.19, throat],
-        [k * 2.39, 4.68, throat],
-        [k * 1.8, 4.68, throat],
-      );
-      leaf(
-        s,
-        mul(front, -1),
-        [k * 1.8, 4.68, throat],
-        [k * 2.39, 4.68, throat],
-        [k * 2.39, 2.87, throat],
-        [k * 1.8, 2.42, throat],
-      );
-      s.sheet(
-        mul(front, -1),
-        [k * 1.8, 2.42, throat],
-        [k * 2.39, 2.87, throat],
-        [k * 1.86, 2.42, throat],
-      );
+      n = mul(across, k),
+      lower = base(k),
+      higher = top(k);
+    // Horizontal crease and curved shoulder are independent of the deck inside.
+    // The low edge runs downhill all the way from the neck into the nose lip.
+    d.put(id, "hood", "bow", [k * 2.79, 3.74, 7.24], "ivory", (s) => {
+      leaf(s, n, rear.flank(k), crown.flank(k), start(k), higher);
+      leaf(s, n, higher, start(k), sillLine.flank(k), lower);
+      leaf(s, n, higher, lower, deck(k, chin), deck(k, throat));
     });
-    d.put(id + ".glass", "pane", id, mid(b, e), "glass", (s) => {
-      s.sheet(n, a, b, c, e);
+    d.put(id + ".glass", "pane", id, mid(start(k), brow.flank(k)), "glass", (s) => {
+      s.sheet(n, crown.flank(k), brow.flank(k), sillLine.flank(k), start(k));
     });
-    d.solid(id, [k * 2.235, 3.68, 7.26], [0.13, 2.5, 4.72]);
-    for (const [i, j, l] of [
-      [a, b, "strut"],
-      [b, c, "sill"],
-      [c, e, "seal"],
-      [e, a, "crest"],
-    ] as const)
-      d.rod(id + "." + l, "trim", id, i, j, 0.061, "metal", 1);
-    d.box(id + ".lip", "trim", id, [k * 2.391, 3.07, 6.99], [0.04, 0.09, 1.69], "primer", 1);
+    d.solid(id, [k * 2.852, 3.925, 7.26], [0.185, 2.73, 4.72]);
+    d.rod(id + ".strut", "trim", id, brow.crown(k), sillLine.crown(k), 0.037, "grey", 1);
+    d.rod(id + ".crest", "trim", id, crown.flank(k), brow.flank(k), 0.032, "metal", 1);
+    d.rod(id + ".seal", "trim", id, crown.flank(k), start(k), 0.041, "metal", 1);
+    d.rod(id + ".sill", "trim", id, start(k), sillLine.flank(k), 0.032, "grey", 1);
+    d.put(hand(k) + ".chin", "trim", "nose", lip(k), "grey", (s) => {
+      const inner: Vec3 = [k * (half - 0.072), 2.112, end - 0.029];
+      s.sheet(front, tip.flank(k), lip(k), inner, [k * (half - 0.072), 2.38, end - 0.026]);
+      s.sheet(down, lip(k), inner, [k * half, 2.11, end - 0.12]);
+    });
+    d.put(
+      id + ".lip",
+      "seam",
+      "nose",
+      mid(sillLine.crown(k), tip.crown(k)),
+      "primer",
+      (s) => {
+        for (const fraction of [0.49, 0.548]) {
+          const joint = (a: Section, t: number): Vec3 => [a.flat * t * k, a.height + 0.004, a.z];
+          s.sheet(
+            up,
+            joint(sillLine, fraction),
+            joint(sillLine, fraction + 0.008),
+            joint(tip, fraction + 0.008),
+            joint(tip, fraction),
+          );
+        }
+      },
+      1,
+    );
+    // The short bonnet and side fillets blend an older, narrower neck into
+    // the broad cabin shell without raising the inside ceiling or moving doors.
+    d.put(id + ".shoulder", "skin", "neck", [k * 2.18, 4.28, 4.08], "grey", (s) => {
+      const a: Vec3 = [k * 1.902, 5.33, 2.14],
+        b: Vec3 = [k * 1.926, 3.179, 2.14];
+      s.sheet(up, a, rear.crown(k), rear.flank(k), [k * 2.328, 4.875, 3.64]);
+      s.sheet(n, a, [k * 2.328, 4.875, 3.64], top(k), b);
+      s.sheet(n, [k * 2.328, 4.875, 3.64], rear.flank(k), top(k));
+      s.sheet(down, b, top(k), deck(k, throat));
+    });
+    d.rod(
+      id + ".joint",
+      "seam",
+      id,
+      [k * 2.628, 3.32, 5.724],
+      [k * 2.604, 2.803, 8.962],
+      0.028,
+      "metal",
+      0,
+    );
   }
+  d.put(
+    "bonnet",
+    "roof",
+    "neck",
+    [0, 5.638, 3.36],
+    "ivory",
+    (s) => {
+      s.sheet(up, [-1.902, 5.33, 2.14], [1.902, 5.33, 2.14], rear.crown(1), rear.crown(-1));
+    },
+    2,
+  );
 }
 /** @param d - The keel ends exactly at the stair sill. Wrap the shoulder
  * transitions around the open central neck instead of extending the main

@@ -422,3 +422,44 @@ it("does not turn edits into a preset lookup; rejects malformed replay, unsuppor
   ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded" });
   await expect(operation.build(input, { signal: AbortSignal.abort() })).rejects.toThrow();
 });
+it("slopes the entire bow while keeping the front approach, eye rays and twin recessed fairings clear", async () => {
+  const { prepare, build } = await setup();
+  for (const p of [
+    { ramp: 100, fold: 100, gear: true },
+    { nose: 1.85, beak: 3.15 },
+    { nose: 3.85, beak: 4.4 },
+  ]) {
+    const q = decodeLambdaParameters(p),
+      a = lambdaAnchors(p);
+    const end = 9.62 + q.nose;
+    const plan = await prepare(p);
+    for (const lod of [0, 1, 2]) {
+      const g = draws(plan, await build(plan, lod));
+      const top = (z: number) => axisHit(g, 0.071, z, 1, 1, 8)?.height ?? NaN;
+      const shoulder = top(4.92),
+        crown = top(7.41),
+        edge = top(end - 0.019);
+      expect(shoulder).toBeGreaterThan(6);
+      expect(shoulder - crown).toBeGreaterThan(0.455);
+      expect(crown - edge).toBeGreaterThan(2.88);
+      expect(edge).toBeLessThan(2.5);
+      // The aft and forward ends of the lateral ridge must descend together;
+      // a steeper windscreen alone cannot satisfy the two side section probes.
+      const cheek = (z: number) => axisHit(g, 2.474, z, 1, -1, 0)?.height ?? NaN;
+      expect(cheek(5.15) - cheek(9.334)).toBeGreaterThan(0.4);
+      clearBox(g, [-0.35, 0.01, 5.86], [0.35, 1.9, end + 0.15]);
+      for (const seat of [a.seat, a.copilot]) {
+        if (!seat) throw Error("missing seat");
+        const [x, y, z] = seat;
+        expect(axisHit(g, x, y + 0.87, 2, -1, z)?.part).toBe("visor");
+      }
+      for (const k of [-1, 1]) {
+        const x = 5.58 * k;
+        const inside = axisHit(g, x + k * 1.046, 3.682, 2, 1, 4);
+        const lip = axisHit(g, x + k * 1.248, 3.682, 2, 1, 4);
+        expect((lip?.height ?? NaN) - (inside?.height ?? NaN)).toBeGreaterThan(1.15);
+        expect(inside?.part).toContain("socket");
+      }
+    }
+  }
+}, 25000);
