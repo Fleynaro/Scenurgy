@@ -2,11 +2,11 @@ import type { SiteGeometry, SiteItem } from "@scenurgy/settlement-pack";
 import { sitePedestrian, siteRangeBehavior } from "@scenurgy/settlement-pack";
 import { curved, fans, reachable } from "./branches";
 import type { circuit } from "./circuit";
-import { edgeId, nodeId, rooted } from "./circulation";
+import { edgeId, nodeId, rooted, type TierPitches } from "./circulation";
 import { turned } from "./read-turn";
 import { swing, turnLimit } from "./turn";
 import { conflict } from "../plan/spatial";
-import { datum, storey } from "./plan";
+import { datum, storey, stairCount } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
 import { acceptStepFace } from "./read-steps";
 
@@ -27,10 +27,14 @@ function flight(
   start: number,
   end: number,
   measuredPitch?: number,
-  route?: { x: number; y: number; peer: string },
+  route?: { x: number; y: number; peer: string; count?: number },
 ) {
   const pitch = measuredPitch ?? storey;
-  const steps = Math.ceil(pitch / (sitePedestrian.stepMetres - 0.001));
+  const minimum = Math.ceil(pitch / (sitePedestrian.stepMetres - 0.001));
+  // A shorter rise does not shorten the run or release any stock slots.
+  // Requiring the exact original count also preserves both landings.
+  const steps = route?.count ?? minimum;
+  if (steps < minimum) return false;
   const covered = new Set<string>();
   for (const batch of mesh.batches)
     for (const range of batch.parts) {
@@ -115,6 +119,7 @@ function closureRoot(
   sweep: boolean,
   selected?: readonly string[],
   pitch = storey,
+  second = pitch,
 ) {
   const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
@@ -148,7 +153,7 @@ function closureRoot(
       Math.min(
         Math.abs(y - datum),
         Math.abs(y - datum - pitch),
-        floors === 3 ? Math.abs(y - datum - 2 * pitch) : Infinity,
+        floors === 3 ? Math.abs(y - datum - (pitch + second)) : Infinity,
       ) > tolerance
     )
       return;
@@ -203,10 +208,13 @@ export function verifyCirculation(
   closure?: typeof circuit,
   sweep = false,
   selector?: string,
-  measuredPitch?: number,
+  measuredPitch?: number | TierPitches,
   relay = false,
 ) {
-  const pitch = measuredPitch ?? storey;
+  const tiers = typeof measuredPitch === "object" ? measuredPitch : undefined;
+  const lower = typeof measuredPitch === "number" ? measuredPitch : tiers?.[0];
+  const pitch = lower ?? storey;
+  const second = tiers?.[1] ?? pitch;
   const paired = item.floors === 3;
   if (item.floors > 2 && (!paired || !relay || !measuredPitch || !closure)) return false;
   const topology = item.topology;
@@ -222,6 +230,13 @@ export function verifyCirculation(
   if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
   if (!measured) return false;
+  if (tiers) {
+    // `fans` validates every rim and pivot at native Float32 precision.
+    // Do not silently pass a nearby local altitude under seam tolerance:
+    // these actual platform elevations also back hard survey predicates.
+    const decks = [datum, datum + pitch, datum + (pitch + second)].map(Math.fround);
+    if (!paired || [...measured.values()].some((fan) => !decks.includes(fan.at[1]))) return false;
+  }
   const closed =
     !tree && closure
       ? closureRoot(
@@ -232,6 +247,7 @@ export function verifyCirculation(
           sweep,
           topology.selection?.edges,
           pitch,
+          second,
         )
       : undefined;
   const root = tree?.root ?? closed?.root;
@@ -332,7 +348,7 @@ export function verifyCirculation(
           ? edge.from !== root || (closed && !closed.allowed.flights.some((f) => f.id === edge.id))
           : Math.abs(a.at[0]) < 8 - tolerance ||
             Math.abs(first.at[2] - a.at[2] - 14.7) > tolerance) ||
-        Math.abs(dy - pitch) > tolerance ||
+        Math.abs(dy - (level === 0 ? pitch : second)) > tolerance ||
         axis !== -2
       )
         return false;
@@ -358,8 +374,10 @@ export function verifyCirculation(
         span.id,
         span.start,
         span.end,
-        measuredPitch,
-        peer ? { x: span.x, y: span.y, peer: peer.id } : undefined,
+        level === 1 ? second : lower,
+        peer
+          ? { x: span.x, y: span.y, peer: peer.id, ...(tiers && { count: stairCount }) }
+          : undefined,
       )
     )
       return false;
@@ -371,6 +389,6 @@ export function verifyCirculation(
     mesh,
     rises.get(0)?.to ?? nodeId(root),
     pitch,
-    upper ? { x: upper.x, from: upper.upperZ, to: upper.lowerZ } : undefined,
+    upper ? { x: upper.x, from: upper.upperZ, to: upper.lowerZ, rise: second } : undefined,
   );
 }

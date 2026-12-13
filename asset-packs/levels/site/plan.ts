@@ -1,7 +1,7 @@
 import { sitePalette, sitePedestrian, type SiteStyle } from "@scenurgy/settlement-pack";
 import { steppedPitch } from "@scenurgy/settlement-pack/fit-out";
 import type { BoundedGraph } from "@scenurgy/contracts";
-import { circulation, type CircuitFit, type TrialProbe } from "./circulation";
+import { circulation, type CircuitFit, type TrialProbe, type TierPitches } from "./circulation";
 import { matchPassageEndpoint } from "../plan/connection";
 import { fraction, planLevel } from "../plan/search";
 import { baseFinish, type Finish, type Passage, type Profile, type Room } from "../plan/spec";
@@ -16,6 +16,7 @@ export const nativeStorey = steppedPitch(storey, storey - 0.02, storey + 0.02, s
 export const landing = 0.86;
 export const serviceFloor = "cell.core.floor.deck";
 export const clearWidth = 1.14;
+export const clearHeight = 2.72;
 
 /** @param style - Director's inherited or explicitly overridden axes.
  * @param seed - Stable instance address, never a district traversal counter.
@@ -91,7 +92,7 @@ export function planWing(
   graphDemand?: BoundedGraph,
   close?: CircuitFit,
   probe?: TrialProbe,
-  pitch = storey,
+  pitch: number | TierPitches = storey,
   relay = false,
 ) {
   if (
@@ -99,10 +100,12 @@ export function planWing(
     !(extended && (floors === 2 || (relay && floors === 3 && graphDemand && close)))
   )
     throw RangeError("Unserved deck count");
+  if (typeof pitch !== "number" && !(floors === 3 && relay && graphDemand && close))
+    throw RangeError("Two independent pitches require a three-level graph");
   const finish = lining(style, seed);
   const aperture: Profile = fraction(seed, "vault") > style.period ? "arch" : "chamfer";
   const width = 2.64 + fraction(seed, "span") * 0.48;
-  const height = 2.72;
+  const height = clearHeight;
   const rooms: Room[] = [
     {
       id: "core",
@@ -140,7 +143,7 @@ export function planWing(
       bearing,
       run: climb ? steps * 0.3 : 2.8 + 2.5 * fraction(seed, name + ".run"),
       ...(climb && { finish: { overhead: 0 } }),
-      rise: climb ? pitch : 0,
+      rise: climb ? (typeof pitch === "number" ? pitch : pitch[0]) : 0,
       stairs: climb,
       profile: aperture,
       endProfile:

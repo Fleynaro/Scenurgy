@@ -50,6 +50,11 @@ The same three-floor request without a free terminal previously had no
 eligible provider. Two new cold walks cover all 9 or 14 named connections
 in both directions and check the actual levels of each circuit. An extra
 ceiling on just the far intermediate landing invalidates the offer.
+A third walk uses the [calibrated reader](../../../asset-packs/levels/site/README.md#independently-measured-deck-heights):
+the second staircase has a shorter rise, but the controller must still
+visit all 62 physical steps in both directions. The same recovered plan
+rejects a changed target, a transposed pair of rises and a one-ULP shift
+of the upper landing on the far stream.
 Run `npx vitest run tests/integration/player/relay-circuit.test.ts --maxWorkers=1 --minWorkers=1`.
 
 [Neighbouring venues](neighbouring-rooms.test.ts) joins a cyclic hub to a

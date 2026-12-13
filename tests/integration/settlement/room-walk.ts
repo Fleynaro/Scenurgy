@@ -26,6 +26,7 @@ function middle(a: Vec3, b: Vec3): Vec3 {
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
  * packet. @param host - Signed room graph and measured exterior pose.
  * @param allEnds - Also probe each simple terminal for a sealed far wall.
+ * @param risers - Independently expected per-step rises, in order from the street.
  * @returns The departure and a reusable excursion from a live foot pose.
  * Read targets from delivered fans and ring chords, then submit ordinary
  * finite movement commands to the near controller only.
@@ -35,6 +36,7 @@ export function roomCircuit(
   mesh: SiteGeometry,
   host: SitePlacement,
   allEnds = false,
+  risers?: readonly [number, number],
 ) {
   const topology = host.topology;
   if (!topology) throw Error("Missing graph");
@@ -151,8 +153,9 @@ export function roomCircuit(
           group.add(s.part);
         }
         const dy = m.pose.centre[1] - before.centre[1];
-        if (Math.abs(dy) > 0.1) {
-          expect(Math.abs(dy)).toBeCloseTo(53 / 512, 5);
+        if (Math.abs(dy) > (risers ? Math.min(...risers) * 0.9 : 0.1)) {
+          const index = dy > 0 ? Math.floor(rise / 31) : 1 - Math.floor(down / 31);
+          expect(Math.abs(dy)).toBeCloseTo(risers?.[index] ?? 53 / 512, 5);
           expect(s.owner).toBe(host.id);
           if (dy > 0) rise++;
           else down++;
@@ -225,9 +228,15 @@ export function roomCircuit(
 }
 
 /** @param plan - Checked survey. @param mesh - Its transferred stock.
- * @param host - Named modular Level. @returns Its standalone walk length. */
-export function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
-  const { run, start } = roomCircuit(plan, mesh, host);
+ * @param host - Named modular Level. @param risers - Expected dyadic service steps.
+ * @returns Its standalone walk length. */
+export function walkRooms(
+  plan: SitePlan,
+  mesh: SiteGeometry,
+  host: SitePlacement,
+  risers?: readonly [number, number],
+) {
+  const { run, start } = roomCircuit(plan, mesh, host, false, risers);
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const spawn = ground.controller.reset(ground.current(), start);
     expect(spawn, JSON.stringify(spawn)).toMatchObject({

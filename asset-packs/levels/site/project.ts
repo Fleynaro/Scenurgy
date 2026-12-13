@@ -12,7 +12,7 @@ import { corridor } from "../shell/corridor";
 import { finish, Skin, substance } from "../shell/surface";
 import { divisions } from "../plan/spatial";
 import { ring } from "../shell/section";
-import type { CircuitFit } from "./circulation";
+import type { CircuitFit, TierPitches } from "./circulation";
 import { datum, nativeStorey, planWing, serviceFloor, type Junction } from "./plan";
 
 const noFlight = [] as const;
@@ -303,8 +303,10 @@ export function buildWing(
   close?: CircuitFit,
   native = false,
   steps = false,
-  relay = false,
+  relay: boolean | TierPitches = false,
 ): SiteStockRecipe["build"] {
+  const pitch = typeof relay === "boolean" ? nativeStorey : relay;
+  const lower = typeof pitch === "number" ? pitch : pitch[0];
   return (frame, item, _width, depth, seed, access, probe) => {
     if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
     const { cells, runs, entry } = planWing(
@@ -317,8 +319,8 @@ export function buildWing(
       item.topology?.graph,
       close,
       probe,
-      steps ? nativeStorey : undefined,
-      relay,
+      steps ? pitch : undefined,
+      Boolean(relay),
     );
     // A graph can change which ending, orientation and floor carries
     // the vertical link. Resolve only after the bounded station solver;
@@ -336,7 +338,7 @@ export function buildWing(
         if (
           roles.has(origin) ||
           roles.has(end) ||
-          Math.abs(climb.a.at[1] - datum - floor * nativeStorey) > 0.00003
+          Math.abs(climb.a.at[1] - datum - floor * lower) > 0.00003
         )
           throw RangeError("Unbound graph landing");
         roles.set(origin, prefix + "origin");
@@ -348,8 +350,8 @@ export function buildWing(
         }
       }
     }
-    for (const cell of cells) mount(frame, cell, seed, fitPanels, native, roles, relay);
-    for (const run of runs) mount(frame, run, seed, fitPanels, native, roles, relay);
+    for (const cell of cells) mount(frame, cell, seed, fitPanels, native, roles, Boolean(relay));
+    for (const run of runs) mount(frame, run, seed, fitPanels, native, roles, Boolean(relay));
     const [x, , z] = entry.b.at;
     const inner = entry.b.width / 2;
     support(

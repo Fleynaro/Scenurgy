@@ -3,6 +3,10 @@ import { swingTo } from "./turn";
 import { fraction } from "../plan/search";
 import type { Passage, Profile, Room } from "../plan/spec";
 
+/** The lower and upper cuts are identified by the proved graph split,
+ * not by input edge order. Heights are structural rises in metres. */
+export type TierPitches = readonly [lowerM: number, upperM: number];
+
 /** Graph IDs live in a namespace disjoint from the automatic service core,
  * street entrance, and arrival throat. Preserve user identities in the mesh,
  * not the ordinal of a chosen search branch. */
@@ -161,7 +165,7 @@ export function circulation(
   width: number,
   height: number,
   aperture: Profile,
-  rise: number,
+  rise: number | TierPitches,
   close: CircuitFit = treeFirst(),
   probe?: TrialProbe,
 ) {
@@ -224,7 +228,11 @@ export function circulation(
       ...(shift !== undefined
         ? swingTo(gap - radius(e.from), radius(e.to), shift)
         : { run: gap - radius(e.from) - radius(e.to) }),
-      ...(climb && { stairs: true, rise, finish: { overhead: 0 } }),
+      ...(climb && {
+        stairs: true,
+        rise: typeof rise === "number" ? rise : rise[e === pattern.secondary ? 1 : 0],
+        finish: { overhead: 0 },
+      }),
       profile,
       endProfile: profile,
     });

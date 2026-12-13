@@ -380,6 +380,34 @@ include a second route with loops on two different floors and a reversed
 street entrance. These are headless checks of both existing Site tiers;
 no new visual builder, Player menu or mobile result is implied.
 
+### Independently measured deck heights
+
+[Calibrated circuits](calibration.ts) opt into the same closed floor graph
+with two different structural pitches, using a separate
+`calibratedRooms(lowerM, upperM)` **1.14.0** installation. The parameters
+are authenticated **floor-to-floor rises in metres**, not absolute heights,
+a global grade offset, or settings read from an untrusted draft. Each
+must fit 31 identical whole 1/512 m risers and the existing aperture and
+step limits. The installer rejects off-grid requests rather than rounding
+them. Exchanging the two pitches changes the pin, not the measured top.
+
+The director can constrain either or both absolute walk surfaces with
+`rooms:middleDatum(role, length)` and `rooms:upperDatum(role, length)`.
+They use the survey's vertical coordinate system. The reader first checks
+all local floor fans, both riser chains and the two distinct landings in
+each LOD. The survey checks the selected role's grade plus that local
+height twice: in structural metres and at the actual transferred vertex
+precision. A neighbouring value is not a match, even inside seam tolerance.
+
+For example, at a hard 0.0975 m ground mark and 0.09 m entry lift, the
+[walk test](../../../tests/integration/player/relay-circuit.test.ts)
+uses 31 × 50/512 m and 31 × 46/512 m. Its deck surfaces are **0.1875,
+3.21484375 and 6 m**. The top altitude lies on the external half-millimetre
+lattice, but this confers no exterior socket, route, rock cut or second
+entry. The street is still the sole exit. Existing 1.13 worlds keep their
+uniform rises and pins. This is an optional installed survey contract,
+not a change to the default or to an imported draft.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

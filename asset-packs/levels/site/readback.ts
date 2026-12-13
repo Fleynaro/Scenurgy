@@ -64,7 +64,7 @@ export function verifyWing(
   mesh: SiteGeometry,
   arrival = "rear",
   pitch = storey,
-  relay?: { x: number; from: number; to: number },
+  relay?: { x: number; from: number; to: number; rise?: number },
 ): boolean {
   const { min, max } = mesh.bounds;
   const width = mesh.coverage.cellSize * item.width,
@@ -76,7 +76,7 @@ export function verifyWing(
     min[2] < -end - tolerance ||
     Math.abs(max[2] - end) > tolerance ||
     Math.abs(min[1]) > tolerance ||
-    max[1] > 9 + (relay ? pitch : 0) ||
+    max[1] > 9 + (relay ? (relay.rise ?? pitch) : 0) ||
     (relay !== undefined &&
       (item.floors !== 3 || relay.from >= relay.to || Math.abs(relay.x) < 2 * radius))
   )
@@ -154,7 +154,7 @@ export function verifyWing(
     const second = upper ? relay : undefined;
     const stop = second?.to ?? end;
     let z = second?.from ?? start,
-      y = datum + pitch * (second ? 2 : firstArrival);
+      y = datum + (second ? pitch + (second.rise ?? pitch) : pitch * firstArrival);
     for (const f of floor) {
       if (f.to <= z + tolerance) continue;
       if (second && z >= stop - tolerance) break;

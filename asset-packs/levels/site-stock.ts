@@ -2,6 +2,7 @@ import type {
   SiteProviderLink,
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
+import { calibrateRelay } from "./site/calibration";
 import { clearWidth, nativeStorey, serviceFloor, stairCount } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
@@ -553,3 +554,12 @@ export const stackedRooms: SiteProviderPack = {
   },
   recipes: [...residentRooms.recipes, stackedInterior],
 };
+
+/** @param lowerM - Floor-to-floor distance of the entrance flight, metres.
+ * @param upperM - Floor-to-floor distance of the independent second flight.
+ * @returns A pinned optional relay contract. Only trusted installation
+ * code chooses the pair. A director can still demand exact surveyed deck
+ * elevations; neither a shape nor a retained command changes the pitch. */
+export function calibratedRooms(lowerM: number, upperM: number): SiteProviderPack {
+  return calibrateRelay(stackedRooms, stackedInterior, lowerM, upperM);
+}
