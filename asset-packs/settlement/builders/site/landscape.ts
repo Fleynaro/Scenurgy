@@ -181,7 +181,8 @@ export function land(
  * installation may need the same half-cells as its clipped ground.
  * @param crownFit - Optional metric slope response of the installed tree cohort.
  * @param crownFan - Direction-aware growth where the incident facets are known.
- * @param rockBurial - Optional embedment on the same complete dry facets. */
+ * @param rockBurial - Optional embedment on the same complete dry facets.
+ * @param bladeSeat - Optional position-aware grass strip contact. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -195,9 +196,24 @@ export function cover(
   crownFit?: number,
   crownFan?: SiteGroundProvider["crownFan"],
   rockBurial?: number,
+  bladeSeat?: SiteGroundProvider["bladeSeat"],
 ): void {
   if (finish) {
-    woodland(s, p, x, z, tile, keyCell, seat, finish, contours, crownFit, crownFan, rockBurial);
+    woodland(
+      s,
+      p,
+      x,
+      z,
+      tile,
+      keyCell,
+      seat,
+      finish,
+      contours,
+      crownFit,
+      crownFan,
+      rockBurial,
+      bladeSeat,
+    );
     return;
   }
   const cs = p.cellSize,
@@ -531,6 +547,7 @@ export function surfaceFeatures(
         registry.landscape?.crownFit,
         registry.landscape?.crownFan,
         registry.landscape?.rockBurial,
+        registry.landscape?.bladeSeat,
       );
       if (tile.road)
         road(

@@ -576,6 +576,11 @@ install `beddedSitePack` in place of `runnelSitePack`. The 1.13 supplier
 seals its burial fraction along with the directional terrain assessment.
 The 1.12 supplier remains a distinct owner for restoring earlier worlds.
 
+For [facet-seated grass](../../builders/site/README.md#grass-roots-on-dry-slopes),
+install `rootedSitePack` instead of `beddedSitePack` for a new survey.
+The 1.14 seal includes `bladeSeat: "facet/v1"`; it requires the complete
+dry bearing policy and does not reinterpret an archived 1.13 World.
+
 ### Requiring a route across the declared river
 
 A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.

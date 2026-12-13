@@ -271,3 +271,26 @@ export const beddedSitePack: SiteProviderPack = {
     rockBurial: 0.28,
   },
 };
+
+/** Keep the aggregate station and its pressure exactly as surveyed.
+ * Only the offset grass strips receive independent dry soil bearings. */
+export const rootedSitePack: SiteProviderPack = {
+  ...beddedSitePack,
+  version: "1.14.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.14.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
+    crownFan: "sectors/v1",
+    runnel: 1,
+    rockBurial: 0.28,
+    bladeSeat: "facet/v1",
+  },
+};

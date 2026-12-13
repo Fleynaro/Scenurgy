@@ -39,6 +39,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param crownFit - Response strength applied to the actual upslope rise around the collar.
  * @param crownFan - Optional shape of the local directional ground stencil.
  * @param rockBurial - Optional fraction below grade per dry Nature shell.
+ * @param bladeSeat - Optional off-axis grass anchoring on known soil.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -55,6 +56,7 @@ export function woodland(
   crownFit?: number,
   crownFan?: SiteGroundProvider["crownFan"],
   rockBurial?: number,
+  bladeSeat?: SiteGroundProvider["bladeSeat"],
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -185,5 +187,25 @@ export function woodland(
   if (!t.vegetation || draw(26) > Math.min(1, 0.12 + t.vegetation * 1.35)) return;
   const height = Math.min(0.54, pitch * 0.28) * (0.63 + draw(27) * 0.37);
   const radius = Math.min(0.25 * pitch, height * 0.89);
-  plant(root(28, 0.2), { at: key, form: "tuft", height, radius, seed: f.key }, tier, finish);
+  // A blade's base is offset even after planting the clump. Take its
+  // bearing on the original fan. The dry fluting can only start beyond
+  // .372 pitch on one axis; never extrapolate that fan into a recess.
+  const mid = (p.size - 1) / 2;
+  const soil =
+    bladeSeat && crownFan && !anchored && !protectedBed
+      ? (u: number, v: number) => {
+          const a = u / pitch + mid,
+            b = v / pitch + mid;
+          return Math.max(Math.abs(a - x), Math.abs(b - z)) <= 0.37 ? grade(a, b) : undefined;
+        }
+      : undefined;
+  plant(
+    root(28, 0.2),
+    { at: key, form: "tuft", height, radius, seed: f.key },
+    tier,
+    finish,
+    0,
+    undefined,
+    soil,
+  );
 }

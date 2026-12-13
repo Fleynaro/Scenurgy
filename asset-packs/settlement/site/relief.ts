@@ -28,6 +28,9 @@ export interface SiteGroundProvider {
   /** Fraction of each complete dry stone chord to embed (0.10–0.45).
    * Absent retains the original horizontal cluster frame. */
   readonly rockBurial?: number;
+  /** Seat each optical grass strip at its own dry facet; absent keeps
+   * the historical clump-wide soil plane, including older off-axis roots. */
+  readonly bladeSeat?: "facet/v1";
   /** Resolve jittered stations on the actual half-quad diagonals of signed
    * pages. Absent means the original full-quad root height, even at a cut. */
   readonly rootSeat?: "halves/v1";

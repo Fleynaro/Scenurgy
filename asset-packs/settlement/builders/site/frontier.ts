@@ -242,6 +242,7 @@ function writeFrontierBlock(
         frontier.crownFit,
         fan,
         frontier.rockBurial,
+        frontier.bladeSeat,
       );
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);

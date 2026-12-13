@@ -473,7 +473,8 @@ function grass(s: Stock, p: SitePlant, tier: PlantTier): void {
  * @param p - Growth habit and dimensions. @param tier - Requested geometry only.
  * @param finish - Pinned woodland contract; never selected from camera distance.
  * @param rise - Effective incident rise across the unscaled crown, in metres.
- * @param sector - Optional local support and pressure under each limb. */
+ * @param sector - Optional local support and pressure under each limb.
+ * @param soil - Optional verified dry ground at a blade's base. */
 export function plant(
   s: Stock,
   p: SitePlant,
@@ -481,6 +482,7 @@ export function plant(
   finish: NonNullable<SiteGroundProvider["finish"]>,
   rise = 0,
   sector?: CrownSector,
+  soil?: (x: number, z: number) => number | undefined,
 ): void {
   const { form, seed, height: h, radius: r } = p;
   if (finish === "woodland/v3" || finish === "woodland/v4" || finish === "woodland/v5") {
@@ -492,6 +494,7 @@ export function plant(
       finish === "woodland/v5" ? "plumes" : finish === "woodland/v4",
       rise,
       sector,
+      soil,
     );
     return;
   }

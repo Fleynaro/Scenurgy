@@ -54,6 +54,13 @@ stream independently; missing contact also blocks Havok at tick 43 / 41.
 These are detached probes, not a multi-page excavation, a terrain write
 or a persistent remote portal. The same command above runs both cases.
 
+[Dry blade seats](alpine-slope.test.ts) check two cold uplands, a
+road and reservation control, and independently rebuilt river pages.
+The [actual indexed readback](blade-read.ts) measures the two endpoints
+and midpoint of each grass root edge without querying the builder.
+[CPU section, budgets and known residuals](../../../asset-packs/settlement/builders/site/README.md#grass-roots-on-dry-slopes).
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/alpine-slope.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Fitted rock checks](mineral-bed.test.ts) hold 1.12 and 1.13 against
 [independent rays and shear recovery](mineral-read.ts), paired native
 contacts and distant neighbouring supports. Run

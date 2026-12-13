@@ -720,6 +720,54 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Grass roots on dry slopes
+
+[Rooted habitat 1.14](../../specialists/site/habitat.ts) is opt-in. The
+old clump-wide soil plane could suspend the downhill grass and bury
+the uphill side. [The blade seat](blade-seat.ts) now moves each eligible
+[Nature ribbon](../../../nature/builders/understory/grass/README.md)
+vertically as a unit. Its actual basal edge, after scaling and yaw, must
+meet the terrain at the midpoint and at least one endpoint. The second
+witness matters when the rail straddles a ridge. Only Y changes; this
+does not give a blade a rigid body, opaque vision or a new station.
+
+![CPU projection: the near downhill blade loses a 179 mm gap and the far uphill blade emerges from the same slope](grass-facet.png)
+
+This is an orthographic **CPU section**, not a Babylon screenshot.
+The actual near and far grass triangles above one measured facet are
+projected along the contour. The shaded half-plane extends that facet
+to the frame. Each row marks one blade before and after: near ordinal 20,
+far ordinal 24. Heights are relative to the soil at the basal midpoint.
+The two detail levels keep their own strip selection and silhouettes.
+
+[Cold no-placement requests](../../../../tests/integration/settlement/alpine-slope.test.ts)
+use two 29 × 29 fields, 3.875 m pitch, 34.75 m relief, common 55-station
+forest and 39-station rock demands and three height pins. Both contain
+spruce, fir, oak, birch, shrubs, tufted grass and stone on both tiers.
+
+- River and lake (9241637): 229 trees, 25 shrubs, 299 tufts, 41 rocks.
+  Of 1,680 eligible near blades, 450 had every indexed vertex more than
+  5 mm above the ground before, zero after. Far: 177 → 0 of 840.
+  Near/far: 85,109 / 33,872 faces, 10 / 5 draws, 6,568,488 / 4,394,024 B.
+- Dry uplands (6129481): 307 trees, 18 shrubs, 227 tufts, 186 rocks.
+  Near: 439 → 0 of 1,496, far: 190 → 0 of 748.
+  Near/far: 103,810 / 39,736 faces, 8 / 8 draws, 7,244,684 / 4,978,794 B.
+
+Draws, wire bytes, triangle counts and digests of the ordered native
+contact faces equal the 1.13 controls. Twenty-four Havok soil rays
+had less than 4 mm perpendicular residual. At roughly 534 km along
+the outlet, all 40 shared boundaries in a 5 × 5 window agree at both
+tiers. The [independent receiver](../../../../tests/integration/settlement/blade-read.ts)
+also checked 238 X and 361 Z blade bearings over a neighbouring owner.
+Peak signed page plus contact input: 705,626 B, not RSS or a mobile budget result.
+
+Only a fully dry fan qualifies. Survey rims, divided seams, wet or road
+neighbours, clearings, excluded support and basal points beyond 0.37 pitch
+retain the old placement. Across both retained surveys, 176 near and
+82 far strips in protected areas still have all vertices more than 5 mm
+above the ground. A seated base does not guarantee a visible tip or an
+unobstructed silhouette on every slope. No mobile timing or live promotion.
+
 ### Measured mineral beds
 
 [Bedded habitat 1.13](../../specialists/site/habitat.ts) is an opt-in replacement

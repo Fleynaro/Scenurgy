@@ -1,3 +1,4 @@
+import { seatBlade } from "./blade-seat";
 import { bedMineral, type MineralBed } from "./mineral-bed";
 import { fittedWinding } from "./fitted-winding";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
@@ -36,6 +37,7 @@ function material(medium: string | undefined): SiteMaterial {
  * @param indexed - Retain bounded shoot or full resident tree indices on capable sinks.
  * @param sector - Optional dry ground fan for the whole tree, including wood.
  * @param bed - Independent bearings for closed, disjoint Nature rock shells.
+ * @param soil - Optional metric support for individual off-axis grass strips.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
@@ -51,6 +53,7 @@ export function transplant(
   indexed?: "sprays" | "tree",
   sector?: CrownSector,
   bed?: MineralBed,
+  soil?: (x: number, z: number) => number | undefined,
 ) {
   const { positions, normals, colors, indices: raw, surfaces } = source.batch;
   if (!colors) throw Error("Missing Nature pigment");
@@ -119,6 +122,8 @@ export function transplant(
       if (!s.fine && slot !== "boulder") continue;
       bedMineral(bed, surface, raw, points, shading);
     }
+    if (soil && thin && source.media.get(slot) === "foliage")
+      seatBlade(surface, raw, points, soil, s.origin[1]);
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
     if (
@@ -184,6 +189,7 @@ const growthSeed = (seed: number) => 1 + (seed % 999999);
  * @param clustered - Resolve compact shoots, solid lobes or perforated leaf fans.
  * @param rise - Effective local uplift in metres under this growth envelope.
  * @param sector - Directional pressure for the actual physical and optical branches.
+ * @param soil - Optional dry grass contact in the same local metric frame.
  * The habit merely weights continuous axes. Every specimen gets independent
  * pigment, depth, asymmetric crown and leader variation, without selecting
  * a gallery preset or redrawing the distribution at a different LOD. */
@@ -195,6 +201,7 @@ export function naturePlant(
   clustered: boolean | "plumes" = false,
   rise = 0,
   sector?: CrownSector,
+  soil?: (x: number, z: number) => number | undefined,
 ) {
   const { form, radius, height } = p;
   const seed = growthSeed(p.seed),
@@ -207,7 +214,7 @@ export function naturePlant(
       { seed, blades: 30, culms: 0, width: 21 + Math.floor(17 * draw(1)) },
       level,
     );
-    transplant(s, source, id, radius, height, true);
+    transplant(s, source, id, radius, height, true, undefined, undefined, undefined, soil);
     return;
   }
   if (form === "shrub") {

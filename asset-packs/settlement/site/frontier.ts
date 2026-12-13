@@ -56,6 +56,8 @@ export interface SiteFrontier {
   readonly runnel?: SiteGroundProvider["runnel"];
   /** Adopt the same measured bearing for locally owned mineral shells. */
   readonly rockBurial?: SiteGroundProvider["rockBurial"];
+  /** The same dry grass bearings on both sides of a signed seam. */
+  readonly bladeSeat?: SiteGroundProvider["bladeSeat"];
   /** Optional station receiver on the clipped signed ground; immutable across LODs. */
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
   /** Same continuous uphill response as the original field. */
@@ -241,6 +243,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
     ...(stock?.landscape?.runnel && { runnel: stock.landscape.runnel }),
     ...(stock?.landscape?.rockBurial && { rockBurial: stock.landscape.rockBurial }),
+    ...(stock?.landscape?.bladeSeat && { bladeSeat: stock.landscape.bladeSeat }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
     ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
     ...(stock?.landscape?.crownFan && { crownFan: stock.landscape.crownFan }),
