@@ -34,6 +34,7 @@ import {
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
 import { walkableRoomsCatalog } from "../../composition/site/walkable-rooms.edition";
+import { sampledRoomsCatalog } from "../../composition/site/sampled-rooms.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { nativeBridgeCatalog } from "../../composition/site/native-bridge.edition";
 import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
@@ -1362,6 +1363,11 @@ function companionRecipient(catalog: string, load: CompanionLink): PlayerCapabil
   return recipient;
 }
 
+/** An imported sketch can be edited, generated and reopened in its exact
+ * original edition. This is not a replacement for the 1.9 tool or a prompt
+ * alias. Keep the same recipient identity across rebind and Continue. */
+let importedRooms: PlayerCapability | undefined;
+
 /** Read-only Continue for the exact native scoped preview edition. Not a
  * new-World tool, and never a retained singleton author or a live redisplay. */
 const scopedRegionalPreview: PlayerCapability = {
@@ -1493,6 +1499,10 @@ export const registration = {
     ],
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
+    if (lock === sampledRoomsCatalog) {
+      importedRooms ??= { ...site, ...siteAuthoring(() => siteForLock(sampledRoomsCatalog)) };
+      return [importedRooms];
+    }
     if (lock === scopedContinuationPreviewCatalog) return [scopedRegionalPreview];
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];

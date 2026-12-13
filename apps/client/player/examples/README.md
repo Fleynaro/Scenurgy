@@ -15,6 +15,30 @@ To add an input, export a checked player draft, add the exact JSON and its displ
 
 The [reviewed two-station view](workshop.png) comes from the production browser test at seed 41031. It shows the two timber families, four assigned seats and one independently parked spare. The visible slot alone does not establish an assignment. Select the tables to query their published lists.
 
+## Import walkable interiors
+
+Save either linked JSON file, then open **Custom presets → Open preset
+file** on `/world.html`. Review the import and choose **Generate from JSON**.
+After the World opens, use **Save checkpoint** and **Continue** from the
+home screen. With an existing checkpoint the button instead reads
+**Replace checkpoint**. This replaces the current bookmark.
+
+- [Forest wing](forest-wing.json) keeps a 31 × 31 survey at 5.3 m pitch,
+  an east-facing shop at [6,14], two dwellings and an unpinned modular
+  interior with a loose chair. The road is not prescribed. **Edit spatial
+  sketch** reopens this entire request directly.
+- [Three decks](three-decks.json) links a street-facing interior to a
+  second fixed station. A nine-room graph and two directed terminal turns
+  constrain the layout; two stair flights lead to the upper decks. Use
+  **Edit spatial sketch** before changing form values so the map keeps
+  the linked graph and furnishing requirements, then **Generate world**.
+  Returning to the basic form instead starts a different draft.
+
+These are import files for a [pinned edition](../../composition/site/sampled-rooms.edition.ts),
+not new menu tools. The **Walkable interiors** tool and **The turning
+courts** keep their original catalogue. Use **Download custom preset**
+after editing; do not replace the digest in a file.
+
 ## Connected interiors
 
 The first five [Levels](../capabilities/levels/README.md) inputs are real World drafts, not links to Models. Try [Meridian observatory](level-1.json), [Keel to bridge](level-2.json), [Green tide](level-3.json), [Vault chain](level-4.json) or [White spindle](level-5.json). Their human-readable [intent documents](../../../../asset-packs/levels/examples.ts) carry no layout-specific execution code. Re-export a changed draft through the player rather than editing a retained hash.

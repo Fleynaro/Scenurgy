@@ -20,6 +20,14 @@ two hard street stations under that same tool. The optional three-storey
 provider is installed separately for the second walk, not added to the menu.
 Both walks start after checkpoint recovery and use the real stationary furniture.
 
+[Imported rooms](sampled-rooms.test.ts) covers the independent 1.11
+reader with two portable documents. A full sketch is recovered directly;
+a three-floor graph keeps additional rows linked across a typed edit.
+Each re-enters the public registry, loads the actual cold Continue fork
+through the host storage seam and transfers its own plan and geometry
+using the Site worker. Native solids, optics and the two stair flights
+are exercised headlessly. This is not a browser or disk-persistence test.
+
 [Forest wing to the west shop](forest-wing-route.test.ts) combines a measured
 interior, named woodland, two western dwellings and an east-facing shop.
 The ordinary Standard writer chooses the wing station and all road cells.

@@ -22,6 +22,15 @@ The choice is a separate authoring tool, not a reinterpretation of a saved
 Standard command. The [editable example](../../player/examples/turning-courts.json)
 contains just ordinary requirements and two named graph shapes.
 
+[Imported walkable interiors](sampled-rooms.edition.ts) identifies a
+separate, exact release of Standard with the rooms slot upgraded to
+[1.11](../../../../asset-packs/levels/site/README.md#sampling-independent-furnishings).
+The [two imports](../../player/examples/README.md#import-walkable-interiors)
+use the existing sketch author, aggregate layout registration, worker
+reader and Continue path. They do not replace the 1.9 menu tool or make
+a saved 1.9 world eligible for new placements. No graph, title, filename
+or client-supplied fallback can select a different recipient.
+
 ## Detached single-page excavation review
 
 [The read-only host](excavation-review.ts) answers a physical question:
