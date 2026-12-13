@@ -1,3 +1,4 @@
+import type { SiteCompanionReader } from "./companion-read";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 
 /** A checked-in composition root for a content-addressed Site reader. */
@@ -6,6 +7,8 @@ export interface SiteEditionLink {
   readonly catalog: string;
   /** @returns Trusted installation reconstructed in the calling renderer or worker realm. */
   readonly load: () => Promise<SiteInstallation>;
+  /** Optional cold SDK companions, resolved only by an explicit retained viewport. */
+  readonly companions?: () => Promise<SiteCompanionReader>;
 }
 
 /** @param links - Trusted local declarations discovered by the build.

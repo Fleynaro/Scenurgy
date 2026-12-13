@@ -4,6 +4,7 @@ import {
   mixedFrontageSite,
   retainedSites,
   siteForLock,
+  installedSiteCompanion,
   routeCatalog,
   routeSite,
   roadPageCatalog,
@@ -13,6 +14,10 @@ import {
   walkNetworkCatalog,
   walkNetworkSite,
 } from "../../composition/site-installation";
+import {
+  openVerifiedCompanion,
+  type SiteCompanionReader,
+} from "../../composition/site/companion-read";
 import { installation } from "../../composition/installed-packs";
 import {
   densePageAuthorCatalog,
@@ -26,6 +31,7 @@ import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/cont
 import type { BoundedGraph, DurableId, GenerationIR } from "@scenurgy/contracts";
 import { allocatePlayerDraft, playerGenesis, PlayerPlanningFault, requireField } from "./contract";
 import type { InstalledLayoutRegistry as SessionRegistry } from "@scenurgy/generation";
+import type { siteLayoutCapability } from "@scenurgy/settlement-pack/specialists";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
 import type {
   PlayerAmendment,
@@ -272,14 +278,44 @@ type LiveSiteAmendment = (
   viewportLifetime?: AbortSignal,
 ) => Promise<PlayerAmendment | undefined>;
 
+type CompanionLink = NonNullable<ReturnType<typeof installedSiteCompanion>>;
+const retainedCompanions = new WeakMap<
+  PlayerCapability,
+  { readonly catalog: string; readonly load: CompanionLink }
+>();
+
+/** @param capability - Exact retained Player recipient selected by the normal registry.
+ * @param journal - The cold World it will display. @param signal - Display lifetime.
+ * @param options - Ordinary near geometry and course observation requirements.
+ * @returns The same read used by Continue; no arbitrary root can acquire this view or a writer. */
+export async function readPlayerSiteCompanions(
+  capability: PlayerCapability,
+  journal: WorldJournal,
+  signal: AbortSignal,
+  options: Parameters<SiteCompanionReader>[3] = {},
+) {
+  const link = retainedCompanions.get(capability),
+    head = journal.head();
+  if (
+    !link ||
+    !head.parent ||
+    head.catalog !== link.catalog ||
+    link.load !== installedSiteCompanion(head.catalog)
+  )
+    return;
+  const [kit, reader] = await Promise.all([siteForLock(head.catalog), link.load()]);
+  return openVerifiedCompanion(journal, kit, reader, signal, options);
+}
+
 type SiteViewportOptions = {
-  readonly siteLayout?: typeof import("@scenurgy/settlement-pack/specialists").siteLayoutCapability;
+  readonly siteLayout?: typeof siteLayoutCapability;
   readonly committedRoad?: CommittedRoadDisplay;
   readonly liveAmendment?: LiveSiteAmendment;
   readonly retained?: (
     ...args: Parameters<typeof restoreRecordedGradeDisplay>
   ) => Promise<Awaited<ReturnType<typeof restoreRecordedGradeDisplay>> | NativeRouteAttachment>;
   readonly retainedFault?: string;
+  readonly companions?: true;
 };
 
 /** Common viewport for the projected near stock. Its private readback hook
@@ -295,7 +331,7 @@ const sitePresentation: {
     { canvas, step, status, inspect, trace: reportDecision },
     telemetry,
     signal,
-    { committedRoad, liveAmendment, retained, retainedFault, siteLayout } = {},
+    { committedRoad, liveAmendment, retained, retainedFault, siteLayout, companions } = {},
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -387,6 +423,7 @@ const sitePresentation: {
       let diagnostic = "";
       const ownsWriter =
         !retained &&
+        !companions &&
         (source.kind === "fresh" ||
           (source.continueLiveEdits === true && !source.journal.head().parent));
       if (ownsWriter) {
@@ -450,17 +487,30 @@ const sitePresentation: {
       }
       // New and restored Worlds read the same retained witness. Camera interaction never
       // regenerates the committed plan or admits authoring data from an archive as a writer.
-      const recovered = await host.restoreSite(
-        journal,
-        evidence ? undefined : collect,
-        kit,
-        course ? { read: course, signal } : undefined,
-        // Both a signed spring and a recorded road grade verify a detached projection
-        // themselves. Only the ordinary worker route needs this readback observer.
+      const readback =
         spring || retained
           ? undefined
-          : { detail: "near", maxBytes: worker.siteOutputBytes, signal },
-      );
+          : ({ detail: "near", maxBytes: worker.siteOutputBytes, signal } as const);
+      const courseOption = course ? { read: course, signal } : undefined;
+      const companion = companions
+        ? await readPlayerSiteCompanions(this, journal, signal, {
+            ...(courseOption && { course: courseOption }),
+            ...(readback && { readback }),
+          })
+        : undefined;
+      if (companions && !companion)
+        throw new PlayerPlanningFault(
+          "The saved Site and its placed stock could not be completely verified.",
+        );
+      const recovered =
+        companion?.site ??
+        (await host.restoreSite(
+          journal,
+          evidence ? undefined : collect,
+          kit,
+          courseOption,
+          readback,
+        ));
       signal.throwIfAborted();
       // A verified signed projection detaches its plan. Use this same
       // immutable pair for the near walker and later signed handoffs.
@@ -536,6 +586,7 @@ const sitePresentation: {
             catalog: kit.metadata.lock,
             seed: String(bound.seed),
             request,
+            ...(companion && { companions: companion }),
             ...(source.kind === "restored" && source.viewpoint && { saved: source.viewpoint }),
             current() {
               if (released || signal.aborted || (spring && !spring.current())) return false;
@@ -649,6 +700,8 @@ const sitePresentation: {
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
       if (attachment) status.dataset.roadAttachment = attachment.kind;
+      if (companion) status.dataset.companionOwners = String(companion.members.length);
+      else delete status.dataset.companionOwners;
       status.textContent = attachment
         ? attachment.kind === "grade"
           ? "Verified road grade · Visual inspection only."
@@ -671,6 +724,9 @@ const sitePresentation: {
                 : "") +
               " Open Free flight and press G to explore."
             : local;
+      if (companion?.members.length)
+        status.textContent +=
+          " · " + String(companion.members.length) + " verified placed objects in signed pages.";
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
@@ -975,8 +1031,7 @@ function nativeArchiveRecipient(
       const writing =
         authorWet &&
         (fresh ||
-          (source.kind === "restored" &&
-            source.continueLiveEdits &&
+          (source.continueLiveEdits &&
             !source.journal.head().parent &&
             nativeLiveSurveys.get(source.journal) === signal));
       if (
@@ -1049,6 +1104,31 @@ const nativeArchives = new Map([
   [nativeConnectCatalog, nativeArchiveRecipient(nativeConnectCatalog, "Saved native connection")],
   [nativeBridgeCatalog, nativeArchiveRecipient(nativeBridgeCatalog, "Reviewed river span", true)],
 ]);
+
+/** Cold sibling of ordinary Site presentation. It's not a new tool or an
+ * editor: resolving a saved catalog cannot grant command or archive edits. */
+function companionRecipient(catalog: string, load: CompanionLink): PlayerCapability {
+  const recipient: PlayerCapability = {
+    ...site,
+    ...siteAuthoring(() => siteForLock(catalog)),
+    async open(source, controls, telemetry, signal) {
+      if (
+        source.kind !== "restored" ||
+        source.continueLiveEdits ||
+        !source.journal.head().parent ||
+        source.journal.head().catalog !== catalog
+      )
+        throw new PlayerPlanningFault(
+          "This saved Site reader does not own the requested continuation.",
+        );
+      return sitePresentation.open.call(recipient, source, controls, telemetry, signal, {
+        companions: true,
+      });
+    },
+  };
+  retainedCompanions.set(recipient, { catalog, load });
+  return recipient;
+}
 
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
@@ -1132,6 +1212,8 @@ export const registration = {
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
+    const companion = lock && installedSiteCompanion(lock);
+    if (lock && companion) return [companionRecipient(lock, companion)];
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
     const previous = (await retainedSites()).map((kit) => ({

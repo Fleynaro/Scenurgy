@@ -43,6 +43,8 @@ import type { SiteGround } from "./native-ground";
 import { stableRoadLead, walkWindow, type ResidentWindow } from "./walk-window";
 import type { FlightEye, FlightRange } from "../flight";
 import { frontierContacts, prepareFrontierSolids, type FrontierSolids } from "./frontier-contact";
+import { planCompanionField, prepareCompanionPage } from "./companion-page";
+import type { SiteCompanionProjection } from "../../composition/site/companion-read";
 import { rasterBudget } from "./raster-budget";
 
 export interface SiteFrontierHost {
@@ -65,6 +67,7 @@ export interface SiteFrontierHost {
   readonly trace: TraceCarrier;
   readonly status: HTMLElement;
   readonly saved?: GroundViewpoint;
+  readonly companions?: SiteCompanionProjection;
   /** @returns Whether the exact committed source still owns the display. */
   current(): boolean;
 }
@@ -134,6 +137,8 @@ async function prepare(
   signal.throwIfAborted();
   const input = frontierPacketBytes(geometry);
   const remaining = blockBytes - input - frontierDisplayKeyBytes(geometry);
+  const companion =
+    host.companions && (await prepareCompanionPage(field, cell, geometry, remaining, signal));
   const solids = await prepareFrontierSolids(
     native,
     field,
@@ -141,7 +146,9 @@ async function prepare(
     signal,
     cell,
     cooperate ? pause : undefined,
-    remaining,
+    remaining - (companion?.drawBytes ?? 0),
+    undefined,
+    companion,
   );
   const meshes = new Map<Mesh, SiteBatch>();
   const dispose = () => {
@@ -153,7 +160,7 @@ async function prepare(
     solids.dispose();
   };
   try {
-    const payload = input + solids.bytes;
+    const payload = input + solids.bytes + (companion?.drawBytes ?? 0);
     const signature = await fingerprint(geometry);
     signal.throwIfAborted();
     const length = frontierSide * field.plan.cellSize;
@@ -171,6 +178,13 @@ async function prepare(
         host.upload(mesh, b, host.material(b.material));
         triangles += b.indices.length / 3;
       }
+    for (const b of companion?.display ?? []) {
+      const mesh = new Mesh("companion:" + (companion?.owner ?? ""), host.scene);
+      meshes.set(mesh, b);
+      mesh.setEnabled(false);
+      host.upload(mesh, b, host.material(b.material));
+      triangles += b.indices.length / 3;
+    }
     // Retain the original witness for attribution and replay. Only a local
     // parked-lease check sees the second digest of the optional upload.
     const display = cuts?.batches.length ? await fingerprint(cuts) : undefined;
@@ -193,7 +207,8 @@ async function prepare(
         if (
           (await fingerprint(geometry)) !== signature ||
           (display !== undefined && (await fingerprint(cuts)) !== display) ||
-          meshes.size !== (geometry?.batches.length ?? 0)
+          meshes.size !== (geometry?.batches.length ?? 0) + (companion?.display.length ?? 0) ||
+          (companion && !(await companion.verify()))
         )
           return false;
         for (const [mesh, batch] of meshes) {
@@ -278,7 +293,7 @@ export async function openFrontier(host: DisplayHost) {
   // Never rebuild an equal plan: its separate identity does not own the
   // existing native walker. The WeakMap lookup is O(1), not a new solve.
   const live = () => {
-    if (!host.current()) return false;
+    if (!host.current() || (host.companions && !host.companions.current())) return false;
     if (!spring) return true;
     if (host.stock !== stock || host.kit !== kit || host.plan !== plan) return false;
     try {
@@ -452,7 +467,16 @@ export async function openFrontier(host: DisplayHost) {
           if (!current()) return;
         }
         status.dataset.frontierStage = "survey";
-        const field = spring ?? planSiteFrontier(host.request, plan, host.stock, host.kit);
+        if (
+          host.companions &&
+          (spring ||
+            host.companions.site.plan !== plan ||
+            host.companions.site.request !== host.request)
+        )
+          throw Error("Foreign signed companion survey");
+        const field = host.companions
+          ? planCompanionField(host.companions, host.kit)
+          : (spring ?? planSiteFrontier(host.request, plan, host.stock, host.kit));
         if (field.kind === "Unresolved") {
           report(field.reason, field.detail);
           return;

@@ -863,6 +863,10 @@ const included = Object.values(
   }),
 ).flat();
 const readEdition = linkSiteEditions(included);
+/** @param lock - Exact archive lock. @returns Its optional compiled companion loader.
+ * No installed simulation, stock, authoring or default catalog is changed. */
+export const installedSiteCompanion = (lock: string) =>
+  included.find(({ catalog, companions }) => catalog === lock && companions)?.companions;
 
 /** @param catalog - Complete catalog digest from the retained World.
  * @returns A specifically linked reader only. Never loads unrelated defaults or

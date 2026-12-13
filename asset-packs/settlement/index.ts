@@ -204,6 +204,7 @@ export {
 } from "./builders/site/fabrication";
 export {
   projectNativeGround,
+  nativeGroundDraw,
   siteNativeGround,
   type NativeGroundSource,
   type NativeGroundBuild,

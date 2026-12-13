@@ -32,6 +32,7 @@ import { openSidewalkRead } from "../../../apps/client/composition/transport/sid
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 import { nativeBoxes } from "./signed-fixture-native";
+import { inspectOrdinaryCompanionContinue } from "./signed-companion-continue";
 
 const id = (s: string) => parseDurableId("signed-verge-test:" + s, "");
 const top = ([x, y, z]: Vec3, dy: number): Vec3 => [x, y + dy, z];
@@ -45,8 +46,8 @@ it("publishes alternative native verge providers with both commissioned walks in
   ]);
   const genesis = {
     catalog: sidewalkVergeCatalog,
-    world: id("compact"),
-    timeline: id("root"),
+    world: parseDurableId("player:world-12345678-0000-4000-8000-0123456789ab", ""),
+    timeline: parseDurableId("player:root-12345678-0000-4000-8000-0123456789ab", ""),
     seed: parseWorldSeed(1627),
     writerEpoch: 1,
     nextSequence: 1,
@@ -220,6 +221,7 @@ it("publishes alternative native verge providers with both commissioned walks in
     const result = await host.handle(live, command, signal, reviewed);
     if (result.kind !== "Committed") throw Error(canonicalJson(result));
     const saved = live.captureRootCheckpoint();
+    if (profile.output === "street-fixtures:Fence") await inspectOrdinaryCompanionContinue(saved);
     const cold = WorldJournal.recover(genesis, structuredClone(saved)).fork(
       id("continue." + profile.role),
     );
@@ -277,4 +279,4 @@ it("publishes alternative native verge providers with both commissioned walks in
     }
   }
   expect(survey.captureRootCheckpoint()).toStrictEqual(source);
-}, 50000);
+}, 65000);

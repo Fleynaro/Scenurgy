@@ -1,6 +1,12 @@
-import type { AssetConstruction, GalleryValues, GeometryBatch } from "@scenurgy/asset-sdk";
+import type {
+  AssetConstruction,
+  GalleryValues,
+  GeometryBatch,
+  LocalPose,
+} from "@scenurgy/asset-sdk";
 import type { SiteStyle } from "../../site/model";
-import type { SiteAssetOffer, SiteFabrication } from "./fabrication";
+import { projectSiteAsset, type SiteAssetOffer, type SiteFabrication } from "./fabrication";
+import { SiteMesh, Stock } from "./stream";
 
 /** The native SDK assembly and one materialized representation, before placement. */
 export interface NativeGroundBuild {
@@ -200,6 +206,49 @@ export function projectNativeGround(
  * This callback is never copied into catalog records, packets or director JSON. */
 type GroundSurvey = (style: SiteStyle, seed: number, level: 1 | 2) => NativeGroundBuild;
 const groundSurvey = new WeakMap<SiteAssetOffer["survey"], GroundSurvey>();
+const stockProjection = new WeakMap<
+  NativeGroundBuild,
+  { readonly level: 1 | 2; readonly projection: SiteFabrication; readonly namespace: string }
+>();
+
+/** @param native - The exact measured, locally enrolled dry SDK construction.
+ * @param owner - Already committed identity. @param pose - Right-handed page-local placement.
+ * @param budget - Existing resident page byte allowance.
+ * @returns Existing Site material/part batches for the same provider buffers.
+ * This helper neither looks up builders nor awards residency or native authority. */
+export function nativeGroundDraw(
+  native: NativeGroundBuild,
+  owner: string,
+  pose: LocalPose,
+  budget: number,
+) {
+  const known = stockProjection.get(native);
+  const [x, s, z, c] = pose.rotation;
+  if (
+    !known ||
+    Math.abs(x) > 1e-10 ||
+    Math.abs(z) > 1e-10 ||
+    !Number.isFinite(budget) ||
+    budget < 0
+  )
+    return;
+  const mesh = new SiteMesh(known.level === 1 ? "near" : "far", {
+    firstSurface: 0,
+    maxBytes: budget,
+    finitePositions: true,
+  });
+  projectSiteAsset(
+    new Stock(mesh, owner, pose.position, 2 * Math.atan2(s, c)),
+    known.projection,
+    known.namespace,
+  );
+  const result = mesh.finish({ size: 1, cellSize: 1, firstRow: 0, endRow: 1 });
+  return result.nextSurface === undefined &&
+    result.owners.length === 1 &&
+    result.owners[0]?.id === owner
+    ? result
+    : undefined;
+}
 
 /** @param survey - Function identity from the locally linked offer, not a descriptor.
  * @returns The same native ground constructor with its support proof, when enrolled. */
@@ -236,6 +285,10 @@ export function siteNativeGround(
       return min[1] >= -embedding && min[1] <= yWiggle && max[1] > yWiggle;
     },
   };
-  groundSurvey.set(offer.survey, (style, seed, level) => measure(style, seed, level).native);
+  groundSurvey.set(offer.survey, (style, seed, level) => {
+    const { native, projection } = measure(style, seed, level);
+    stockProjection.set(native, { level, projection, namespace: source.namespace });
+    return native;
+  });
   return offer;
 }

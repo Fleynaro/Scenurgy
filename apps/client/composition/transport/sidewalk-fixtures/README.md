@@ -29,10 +29,9 @@ in that frame cannot pass the census. Ordinary cold Site behavior is unchanged.
 The v1 opt-in pins the v1.1 promenade as an edition with observed surplus
 pavement. It does not place anything inside a newer expressly clear full-width
 sidewalk. The separate v2 below requires its own measured verge. No default
-catalog activation, gallery substitution, vehicle movement, webpage flow, or
-automatic player rendering is supplied. The cold reader returns actual prepared
-native stock for an explicitly installed host, not an authority to materialize
-unreviewed geometry.
+catalog activation, gallery substitution, or vehicle movement is supplied.
+The normal Continue recipient can read the exact opted-in archive; it
+receives no edit authority.
 
 [Integration proof](../../../../../tests/integration/spatial/signed-sidewalk-fixtures.test.ts)
 uses independent Streetscape and Public Space stock, and recooks both physical
@@ -66,3 +65,33 @@ Havok walking on **both** original sidewalks at both asset levels. They are
 not overlaid as two owners on one page. Full-width paving without usable
 soil or with insufficient breadth still refuses; there is no default
 streetscape population or generalized yard/ground-preparation solver.
+
+### Continue and signed page residency
+
+The exact compiled Site edition can declare a lazy companion reader. Continue
+still resolves the normal Player catalog, admits the retained recipe, and
+opens the same Site viewport. It does not replay the placement command or
+pass a list of ignored owners to the original signed Site reader. The cold
+reader independently checks the complete current census and both append
+receipts before returning the first survey and stable companion binding(s).
+An unadorned exact archive has an empty roster; an invalid append never
+falls back to that view.
+
+Each item remains an independent SDK binding. Its attributed PBR draws use
+the provider's prepared buffers and material slots, with placement translated
+from the saved pose into the signed block frame. Native contacts derive from
+the actual SDK static boxes rather than a display outline. One companion
+joins its authorized empty page through the ordinary flight residency
+transaction, after the real signed terrain agrees and the combined draw
+and native contacts fit the unchanged budget. Picking reports the durable
+owner, and parking or eviction affects both stock and terrain together.
+Missing or stale parts abort the whole page instead of publishing only
+background terrain.
+
+The [Continue test](../../../../../tests/integration/spatial/signed-companion-continue.ts)
+embeds storage headlessly, then uses the ordinary catalog resolver, cold
+journal, Babylon mesh upload and prepared Havok ray. It checks that changed
+page triangles and an archive with a missing SDK binding do not present.
+A nonresident owner is not an immediate draw at the original survey; use
+the normal signed flight view or a retained camera bookmark. No separate
+authoring panel or automatic furniture placement is added.

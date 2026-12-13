@@ -42,7 +42,10 @@ export async function installSidewalkFixtureEdition(verge = false) {
   );
 }
 
+const companions = () =>
+  import("../transport/sidewalk-fixtures/continue").then((m) => m.readSidewalkCompanions);
+
 export default [
-  { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition },
-  { catalog: sidewalkVergeCatalog, load: () => installSidewalkFixtureEdition(true) },
+  { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition, companions },
+  { catalog: sidewalkVergeCatalog, load: () => installSidewalkFixtureEdition(true), companions },
 ] satisfies readonly SiteEditionLink[];

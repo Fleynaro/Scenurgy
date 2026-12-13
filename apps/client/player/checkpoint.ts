@@ -49,7 +49,15 @@ export async function savePlayerWorld(
  * The current installation supplies the genesis catalog. A final catalog/writer epoch
  * supplied by an archive does not establish its own initial authority. */
 export async function restorePlayerWorld(observe?: Observe) {
-  const archive = new RootCheckpointStore(indexedDB, observe);
+  return restoreBookmarkedPlayer(new RootCheckpointStore(indexedDB, observe));
+}
+
+/** @param archive - Host storage that checks the bookmark and both immutable prefixes.
+ * @returns The ordinary Continue recipient and its new read-only fork. Storage
+ * may be embedded without IndexedDB, but genesis always comes from the same app registry. */
+export async function restoreBookmarkedPlayer(
+  archive: Pick<RootCheckpointStore, "readSlot" | "restore">,
+) {
   const saved = await archive.readSlot(slot);
   if (saved === null) return undefined;
   const rootName = /^player:world-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u.exec(
