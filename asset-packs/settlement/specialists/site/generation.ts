@@ -188,7 +188,11 @@ export async function siteGeneration(
         // These readers cover genesis. An appendix cannot rebind a past
         // entrance, occupancy interval or inherited station to a newer mask.
         if (
-          ((kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks) &&
+          ((kit.promenades ||
+            kit.packedFloors ||
+            kit.strata ||
+            kit.walkNetworks ||
+            stock.hasMeasurements) &&
             snapshot.head.revision !== 0) ||
           (passage && !options.course)
         )

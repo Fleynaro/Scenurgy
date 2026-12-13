@@ -1,6 +1,7 @@
 import { componentGraphs } from "./topology";
 import { projectZonePaint } from "./zone-paint";
 import { measuredBay } from "../../site/lattice";
+import { projectSiteMeasurements } from "./measurement-source";
 import { projectRegions } from "./regional";
 import { parcelCells, parcelCost } from "../../site/parcel";
 import { admitsCentre, centreMaskWordLimit } from "../../site/centres";
@@ -222,6 +223,14 @@ function prepare(
     } else throw new ProjectionFault("Unsupported");
     map.set(id, obj);
   };
+  const measured = projectSiteMeasurements(ir, stock);
+  const forRole = new Map<string, Set<string>>();
+  for (const { operation, role: id } of measured) {
+    ensure(!identities && roles.has(id));
+    const interfaces = forRole.get(id) ?? new Set<string>();
+    interfaces.add(operation);
+    forRole.set(id, interfaces);
+  }
   const zones = projectZonePaint(calls, shape, survey);
   for (const c of calls) {
     if (
@@ -265,6 +274,7 @@ function prepare(
       ensure([...demanded.values()].some((set) => set.has(goal.type)));
       continue;
     }
+    if (stock.measurement(op)) continue;
     if (op === "site:land")
       land = agree(land, {
         relief: number(args[0]),
@@ -343,6 +353,7 @@ function prepare(
           ? siteRoot
           : e.design && catalog.resolve(e.design, "design", ir.context, "/design").design?.type;
     const capabilities = [...(demanded.get(e.id) ?? [])];
+    const measurements = forRole.get(e.id);
     const projected = projectProviderAlternatives<Pick<Offer, "role" | "cost" | "item">>(
       catalog,
       ir.context,
@@ -362,6 +373,8 @@ function prepare(
           !capabilities.every((type) => catalog.isSubtype(offer.type, type))
         )
           return "RejectedAssignment";
+        for (const operation of measurements ?? [])
+          if (!stock.measurement(operation)?.accepts(offer.type)) return "RejectedAssignment";
         if (e === ground) return e.design ? "RejectedAssignment" : { role: e.id, cost: 0 };
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";
@@ -498,6 +511,7 @@ function prepare(
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
       return freezeData({
         ...base,
+        ...(measured.length && { measurements: measured }),
         seed,
         items: fitted,
         links: routes,

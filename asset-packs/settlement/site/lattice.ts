@@ -4,6 +4,7 @@ import { centreMaskWordLimit, validCentreMask } from "./centres";
 import { topologyBytes, topologySize } from "./topology";
 import { matchesParcel } from "./parcel";
 import { siteFeatureKinds } from "./model";
+import { validSiteMeasurements } from "./measured";
 import type { Cell, SiteItem, SiteRequest, SiteStyle } from "./model";
 
 /** Maximum number of registered stock bodies in one admitted Site. */
@@ -86,6 +87,16 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     r.links.length > 8192
   )
     return "Survey bounds or work domain exceeded";
+  if (r.measurements !== undefined) {
+    if (!validSiteMeasurements(r.measurements)) return "Invalid measured Site requirements";
+    const objects = new Map(r.items.map((item) => [item.id, item.form]));
+    for (const m of r.measurements) {
+      const form = objects.get(m.role);
+      const type = form && stock?.form(form)?.type;
+      if (!type || !stock.measurement(m.operation)?.accepts(type))
+        return "Unlinked measured Site predicate";
+    }
+  }
   const ids = new Set<string>();
   let graphBytes = 0;
   let maskWords = 0;

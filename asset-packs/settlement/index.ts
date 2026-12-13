@@ -157,6 +157,12 @@ export { contradictoryCrossing, observeRiverSpans, type SiteRiverSpan } from "./
 export { validMask as validSiteMask } from "./site/reaches";
 export { verifySite } from "./site/verify";
 export { siteIssue, siteOwnerLimit } from "./site/lattice";
+export { validSiteMeasurements } from "./site/measured";
+export type {
+  SiteMeasuredOperation,
+  SiteMeasuredDemand,
+  SiteMeasuredTarget,
+} from "./site/measured";
 export { siteOrdinals } from "./builders/site/attribution";
 export type { Delivered as OrdinalDelivery, OrdinalSource } from "./builders/site/attribution";
 export type { SiteReadback } from "./specialists/site/readback";

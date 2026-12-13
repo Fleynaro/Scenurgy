@@ -8,6 +8,7 @@ import type {
 import type { TributaryRun } from "./regions/tributary-grant";
 import type { BoundedGraph } from "@scenurgy/contracts";
 import type { CentreMask } from "./centres";
+import type { SiteMeasuredDemand } from "./measured";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
 export type Cell = readonly [number, number];
@@ -119,6 +120,8 @@ export interface SiteCrossingChoice {
 }
 /** Resolved, bounded spatial subproblem. A plan carries no renderer or World handles. */
 export interface SiteRequest {
+  /** Explicit metric calls admitted against the exact installed assessment vocabulary. */
+  readonly measurements?: readonly SiteMeasuredDemand[];
   /** Additional independent crossings, each allowed its own region and route users. */
   readonly crossings?: readonly SiteCrossing[];
   /** Additional street-front premises outside the closed local role domain. */

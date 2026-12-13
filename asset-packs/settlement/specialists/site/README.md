@@ -138,6 +138,34 @@ A positive local membership guard can require another use or an additional scope
 
 Trusted `site-stock.ts` contributions may export `assessments` alongside or independently of recipes. Each ID belongs to the contributing namespace. Bump its version whenever measurement code, semantics or resource units change. The installation pins IDs, English descriptions, versions and declared per-provider service capacities. [Survey feedback](../../site/README.md#physical-requirements-from-another-package) is checked in the placement worker, host and cold readback.
 
+### Direct physical measurements
+
+An independent survey package may own a named `(entity, length) → boolean`
+catalog operation, and explicitly link it with an owner type under
+`assessments[].measures`. A Director can require it on one freshly declared
+body, for example `author.require("clearance", op, author.ref("cabinet"), {
+value: 160, unit: "cm" })`. The typed gateway normalizes the length to metres.
+Only stock eligible for the stated type is offered. The result cannot be a
+measurement embedded in the command, provider hints, or another package's
+claimed success.
+
+The [local observer](../../site/measured.ts) reads the actual attributed points
+across both construction details and excludes optional approach strips. It
+reuses existing per-candidate verification and charges the shared probe
+account. The linked algorithm owns the final Boolean job, and may request
+independent intermediate readings from other packs through the existing
+negotiator. Missing evidence stays unresolved; negative evidence reopens an
+eligible alternative without moving an exact pin or publishing a failed
+candidate. The exact pin of the original typed ticket and normalized operands
+is [rechecked on cold recovery](typed-source.ts), even if a less restrictive
+measurement could still pass physically.
+
+This opt-in edition is restricted to initial site generation and direct hard
+predicates for fresh named roles. Rule-derived or population-wide constraints,
+occupied amendments, regional page geometry and measurements beyond the two
+local emitted envelopes are not part of this contract. See the
+[native two-pack test](../../../../tests/integration/generation/site-measured-operations.test.ts).
+
 ### Linking service policies
 
 A `site-stock.ts` module can declare additional `uses` (unary public operation,

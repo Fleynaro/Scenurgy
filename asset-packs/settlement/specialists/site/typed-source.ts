@@ -14,6 +14,7 @@ import { siteContext, siteFrame } from "./catalog";
 import { ensure, ProjectionFault } from "./survey";
 import { requestedPassage } from "../course/demand";
 import { checkReachSource } from "./reach-source";
+import { projectSiteMeasurements } from "./measurement-source";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
  * sketches, prompts, worker masks and untyped messages are not retained here. */
@@ -81,11 +82,13 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation) {
       ),
     );
   const graphs = componentGraphs(ir, kit.metadata, kit.stock);
+  projectSiteMeasurements(ir, kit.stock);
   if (
     !kit.promenades &&
     !kit.packedFloors &&
     !kit.strata &&
     !kit.walkNetworks &&
+    !kit.stock.hasMeasurements &&
     !decks &&
     !graphs.size
   )
@@ -122,6 +125,7 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.promenades === true ||
     kit.packedFloors === true ||
     kit.walkNetworks === true ||
+    kit.stock.hasMeasurements ||
     request.crossings !== undefined ||
     request.items.some((i) => kit.stock.form(i.form)?.graphOperation !== undefined)
   );
@@ -164,8 +168,18 @@ export async function checkSiteSource(
   );
   ensure((await canonicalHash(ir, limits)) === origin.hash);
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
-  if (kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks)
+  if (
+    kit.promenades ||
+    kit.packedFloors ||
+    kit.strata ||
+    kit.walkNetworks ||
+    kit.stock.hasMeasurements
+  )
     ensure(priorRevision === 0);
+  ensure(
+    canonicalJson(projectSiteMeasurements(ir, kit.stock)) ===
+      canonicalJson(request.measurements ?? []),
+  );
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);
   if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently

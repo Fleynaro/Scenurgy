@@ -42,6 +42,7 @@ import {
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
+import { siteMeasuredLimit } from "../../site/measured";
 import {
   canonicalHash,
   canonicalJson,
@@ -195,7 +196,11 @@ export async function installSiteProviders(
     paths.length + semantics.length > 32 ||
     paths.reduce((n, p) => n + p.recipes.length, defaultSiteStock.rows.length) >
       maxInstalledSiteRecipes ||
-    paths.reduce((n, p) => n + (p.externalStock?.length ?? 0), 0) > 16
+    paths.reduce((n, p) => n + (p.externalStock?.length ?? 0), 0) > 16 ||
+    paths.reduce(
+      (n, p) => n + (p.assessments ?? []).reduce((m, a) => m + (a.measures?.length ?? 0), 0),
+      0,
+    ) > siteMeasuredLimit
   )
     throw new ContractFault(
       "BudgetExceeded",
@@ -334,9 +339,16 @@ export async function installSiteProviders(
         ),
       }),
       landscape: p.landscape && Object.freeze({ ...p.landscape }),
-      assessments: [...(p.assessments ?? [])].sort((a, b) =>
-        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-      ),
+      assessments: [...(p.assessments ?? [])]
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map((s) =>
+          Object.freeze({
+            ...s,
+            ...(s.measures === undefined
+              ? {}
+              : { measures: freezeData(structuredClone(s.measures)) }),
+          }),
+        ),
       recipes: p.recipes.map((row) =>
         Object.freeze({
           ...row,
@@ -445,7 +457,7 @@ export async function installSiteProviders(
       detached.add(provider);
     }
     const seen = new Set<string>();
-    const assessments = p.assessments.map(({ id, version, description, project }) => {
+    const assessments = p.assessments.map(({ id, version, description, project, measures }) => {
       if (
         !id.startsWith(ns) ||
         !version.trim() ||
@@ -455,7 +467,7 @@ export async function installSiteProviders(
       )
         fault("Invalid physical assessment");
       seen.add(id);
-      return { id, version, description };
+      return { id, version, description, ...(measures?.length && { measures }) };
     });
     const version =
       p.version +
@@ -572,6 +584,30 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
+  for (const p of extensions)
+    for (const assessor of p.assessments)
+      for (const { operation, ownerType } of assessor.measures ?? []) {
+        const entry = p.symbols.find(
+          (symbol) => symbol.id === operation && symbol.kind === "operation",
+        );
+        const sig = entry?.signature;
+        if (
+          !sig ||
+          !operation.startsWith(p.namespace + ":") ||
+          operations.has(operation) ||
+          sig.args.length !== 2 ||
+          sig.args[0]?.kind !== "entity" ||
+          sig.args[1]?.kind !== "number" ||
+          sig.args[1].dimension !== "length" ||
+          sig.result.kind !== "boolean" ||
+          sig.binder ||
+          sig.connective ||
+          sig.relation
+        )
+          fault("Measured Site operation requires one owned (entity, length) Boolean signature");
+        metadata.resolve(ownerType, "type", context, "/site/measured/type");
+        operations.add(operation);
+      }
   const pairs = new Set<string>();
   for (const { parent, dependency, port, interior } of contacts) {
     const key = parent + "/" + dependency;
@@ -624,6 +660,7 @@ export async function installSiteProviders(
       freezeData({ rules, uses, contacts }),
       fields[0],
       sections[0]?.roadProfile,
+      metadata,
     ),
   });
   if (connectors) noteConnector(installation);

@@ -2,6 +2,7 @@ import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
+import { observeSiteMeasurements, validSiteMeasurements } from "./measured";
 import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
@@ -69,7 +70,7 @@ export function verifySite(
   plan: SitePlan,
   registry: SiteStockRegistry = defaultSiteStock,
   budget?: SpatialBudget,
-  observe?: (placement: SitePlacement) => StockObservation,
+  observe?: (placement: SitePlacement) => StockObservation | undefined,
 ): boolean {
   return verifyCandidate(r, plan, registry, budget, undefined, observe);
 }
@@ -99,13 +100,17 @@ function verifyCandidate(
   registry: SiteStockRegistry,
   budget?: SpatialBudget,
   spendFace?: () => void,
-  observe?: (placement: SitePlacement) => StockObservation,
+  observe?: (placement: SitePlacement) => StockObservation | undefined,
 ): boolean {
   try {
-    return (
-      measure(r, plan, registry, budget, spendFace, observe) &&
-      assessSurvey(registry.assessments, r, plan, budget)
-    );
+    if (r.measurements !== undefined && !validSiteMeasurements(r.measurements)) return false;
+    const measured = r.measurements && observeSiteMeasurements(r.measurements, observe, budget);
+    if (!measure(r, plan, registry, budget, spendFace, measured?.observe ?? observe)) return false;
+    if (measured?.exhausted()) {
+      if (budget) throw new AssessmentGap("BudgetExceeded");
+      return false;
+    }
+    return assessSurvey(registry, r, plan, budget, measured?.read);
   } catch (error) {
     if (budget && error === budget.exhausted) throw budget.exhausted;
     if (budget && error instanceof AssessmentGap) throw error;
@@ -125,7 +130,7 @@ function measure(
   registry: SiteStockRegistry,
   budget?: SpatialBudget,
   spendFace?: () => void,
-  observe?: (placement: SitePlacement) => StockObservation,
+  observe?: (placement: SitePlacement) => StockObservation | undefined,
 ): boolean {
   if (
     siteIssue(r, registry) ||

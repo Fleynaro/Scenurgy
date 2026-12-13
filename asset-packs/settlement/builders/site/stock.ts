@@ -1,4 +1,4 @@
-import { parseSymbol, type BoundedGraph } from "@scenurgy/contracts";
+import { parseSymbol, type BoundedGraph, type Catalog } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
@@ -143,6 +143,7 @@ export interface SiteStockRecipe {
  * @param policy - Pinned use, mating and constructive declarations shared by planning and readback.
  * @param landscape - Optional single installed replacement for the connected site field.
  * @param roadProfile - Installed running-surface contract for this exact stock revision.
+ * @param catalog - Authenticated subtype index required by opt-in measured predicate links.
  * @returns Read-only lookup by wire key and exact catalog offer. */
 export function siteStockRegistry(
   recipes: readonly SiteStockRecipe[],
@@ -150,9 +151,29 @@ export function siteStockRegistry(
   policy: ServicePolicy = standardServices,
   landscape?: SiteGroundProvider,
   roadProfile?: RoadSectionProfile,
+  catalog?: Catalog,
 ) {
   const forms = new Map<string, SiteStockRecipe>();
   const offers = new Map<string, SiteStockRecipe>();
+  const measurements = new Map<
+    string,
+    {
+      readonly specialist: string;
+      readonly accepts: (type: string) => boolean;
+    }
+  >();
+  for (const assessor of assessments)
+    for (const declaration of assessor.measures ?? []) {
+      if (!catalog || measurements.has(declaration.operation))
+        throw RangeError("Unbound measured predicate");
+      measurements.set(
+        declaration.operation,
+        Object.freeze({
+          specialist: assessor.id,
+          accepts: (type: string) => catalog.isSubtype(type, declaration.ownerType),
+        }),
+      );
+    }
   for (const recipe of recipes) {
     const key = recipe.provider + "/" + recipe.type;
     if (
@@ -179,6 +200,8 @@ export function siteStockRegistry(
     ),
     assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
     rows: Object.freeze([...forms.values()]),
+    hasMeasurements: measurements.size !== 0,
+    measurement: (operation: string) => measurements.get(operation),
     form: (key: string) => forms.get(key),
     offer: (provider: string, outputType: string) => offers.get(provider + "/" + outputType),
   });
@@ -281,7 +304,12 @@ export function stockExtents(
             measured.valid = false;
             return;
           }
-          inspect?.(part, points, detail, material, approachOnly, optical, solid);
+          try {
+            inspect?.(part, points, detail, material, approachOnly, optical, solid);
+          } catch (error) {
+            interrupted.cause = error;
+            throw error;
+          }
           for (const point of points) extent.add(point);
           mesh?.face(owner, part, material, tint, points, normals, colors);
         },

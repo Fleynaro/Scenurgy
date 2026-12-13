@@ -2,7 +2,7 @@ import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/inp
 import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import { decodeAssetRecipeRecord, type AssetRecipeRecord } from "@scenurgy/asset-sdk";
-import { siteBuilder, siteType } from "@scenurgy/settlement-pack";
+import { siteBuilder, siteType, validSiteMeasurements } from "@scenurgy/settlement-pack";
 import {
   densePageBytes,
   frontierHeaderBytes,
@@ -154,6 +154,7 @@ function request(v: unknown): v is SiteRequest {
     finite(v.rivers) &&
     finite(v.lakes) &&
     style(v.style) &&
+    (v.measurements === undefined || validSiteMeasurements(v.measurements)) &&
     (v.frontages === undefined ||
       (array(v.frontages, 16) &&
         v.frontages.length > 0 &&
