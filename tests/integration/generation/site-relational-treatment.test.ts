@@ -1,0 +1,365 @@
+import { assert, expect, it } from "vitest";
+import {
+  author,
+  canonicalHash,
+  canonicalJson,
+  parseDurableId,
+  parseWorldSeed,
+} from "@scenurgy/contracts";
+import { InstalledLayoutRegistry, type GenerationDecision } from "@scenurgy/generation";
+import { installGenerationPacks, type GenerationPack } from "@scenurgy/generation/installation";
+import {
+  defineRule,
+  ensureExists,
+  entity,
+  memberOf,
+  relation,
+  require as need,
+} from "@scenurgy/rule-sdk";
+import furniture from "@scenurgy/furniture-pack/site-stock";
+import props from "@scenurgy/indoor-props-pack/site-stock";
+import {
+  buildSiteGeometry,
+  solveSite,
+  supportRelation,
+  verifySite,
+  type SiteRequest,
+  type SiteSketch,
+} from "@scenurgy/settlement-pack";
+import {
+  installSiteProviders,
+  relationalSourceSitePack,
+  restoreSite,
+  siteDraft,
+  siteLayoutCapability,
+  type SiteInstallation,
+  type SiteProviderPack,
+  type SiteRecord,
+} from "@scenurgy/settlement-pack/specialists";
+import { WorldJournal } from "@scenurgy/world";
+import { altered } from "../settlement/site-source";
+
+const source = "tests/integration/generation/site-relational-treatment.test.ts";
+const support: SiteProviderPack = {
+  namespace: "accessstore",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+  contacts: [{ parent: "site:Work", dependency: "site:Storage" }],
+};
+const base = { period: 0.27, richness: 0.45, hue: 48 };
+const finish = { period: 0.73, richness: 0.43, hue: 210 };
+const signal = new AbortController().signal;
+const work = "worktop",
+  seat = "reading-seat",
+  distant = "a-reserve",
+  reachable = "z-accessible";
+
+async function kits() {
+  const providers = [furniture, props, support];
+  const plain = await installSiteProviders(providers);
+  const contact = plain.metadata.packPin(support.namespace);
+  assert(contact);
+  const top = entity("worktop", "site:Work");
+  const chair = memberOf(top, supportRelation, entity("seating", "site:Rest"));
+  const nearby = ensureExists("safehandling:store", "site:Storage", {
+    owner: top,
+    via: supportRelation,
+  });
+  const program: GenerationPack = {
+    id: "safehandling",
+    semantics: () =>
+      Promise.resolve([
+        {
+          namespace: "safehandling",
+          pack: "Working storage policy",
+          version: "1.0.0",
+          source,
+          dependencies: [plain.pin, contact],
+          rules: [
+            defineRule({
+              id: "safehandling:seated",
+              name: "Supply organized seated work",
+              description: "Seated work needs nearby storage finished for the same protected use.",
+              source,
+              match: relation(chair),
+              then: [
+                nearby,
+                need("assign", supportRelation, top, nearby),
+                need("reachable", "site:near", top, nearby, 3),
+                need("finish", "site:finish", nearby, finish.period, finish.richness, finish.hue),
+              ],
+            }),
+          ],
+          predicates: [],
+        },
+      ]),
+  };
+  const linked = await installGenerationPacks([program]).semantics("site:setting");
+  return {
+    plain,
+    installed: await installSiteProviders(providers, linked),
+    linked: await installSiteProviders([relationalSourceSitePack, ...providers], linked),
+    reopen: () =>
+      installSiteProviders([...providers].reverse().concat(relationalSourceSitePack), linked),
+  };
+}
+
+/** @param kit - Real separately installed supplier and policy definitions.
+ * @param explicit - Positive control: spell out the same complete obligations.
+ * @param conflict - Retain a contradictory authored finish and disallow extra storage.
+ * @returns Result and true local verifier observations, before independent F11. */
+async function run(kit: SiteInstallation, explicit: boolean, conflict = false) {
+  const root = {
+    world: parseDurableId("relational-treatment:world", ""),
+    timeline: parseDurableId("relational-treatment:live", ""),
+    seed: parseWorldSeed(46123),
+    catalog: kit.metadata.lock,
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+  };
+  const sketch: SiteSketch = {
+    size: 16,
+    cellSize: 1,
+    relief: 0,
+    vegetation: 0,
+    rivers: 0,
+    lakes: 0,
+    style: base,
+    samples: [],
+    links: [],
+    items: [
+      { id: work, form: "table", pin: [6, 5] },
+      { id: seat, form: "bench", pin: [6, 6] },
+      { id: distant, form: "furnish:LinenChest", pin: [12, 11] },
+      { id: reachable, form: "props:Hamper", pin: [4, 5] },
+    ],
+  };
+  const original = siteDraft(root, sketch);
+  const draft = {
+    ...original,
+    constraints: [
+      ...original.constraints,
+      author.require("activate-work", "site:use.work", author.ref(work)),
+      ...(conflict
+        ? [
+            author.require(
+              "authored-keep-finish",
+              "site:finish",
+              author.ref(reachable),
+              base.period,
+              base.richness,
+              base.hue,
+            ),
+            author.require("no-new-storage", "site:limit", "storage", 2),
+          ]
+        : []),
+      ...(explicit
+        ? [
+            author.require(
+              "attach-store",
+              supportRelation,
+              author.ref(work),
+              author.ref(reachable),
+            ),
+            author.require(
+              "put-within-reach",
+              "site:near",
+              author.ref(work),
+              author.ref(reachable),
+              3,
+            ),
+            author.require(
+              "exact-work-finish",
+              "site:finish",
+              author.ref(reachable),
+              finish.period,
+              finish.richness,
+              finish.hue,
+            ),
+          ]
+        : []),
+    ],
+  };
+  const world = new WorldJournal(root),
+    before = world.snapshot();
+  const trace: GenerationDecision[] = [];
+  const probes: {
+    readonly required: SiteRequest["items"];
+    readonly routes: SiteRequest["links"];
+    readonly outcome: string;
+    readonly valid: boolean;
+  }[] = [];
+  const host = new InstalledLayoutRegistry(
+    [
+      siteLayoutCapability(kit, (request, stop) => {
+        const result = solveSite(request, { stock: kit.stock, signal: stop });
+        probes.push({
+          required: request.items,
+          routes: request.links,
+          outcome: result.kind === "Witness" ? result.kind : result.reason,
+          valid: result.kind === "Witness" && verifySite(request, result.plan, kit.stock),
+        });
+        return Promise.resolve(result);
+      }),
+    ],
+    { trace: (event) => trace.push(event) },
+  );
+  const result = await host.handle(world, canonicalJson(draft), signal);
+  return { result, world, before, root, probes, trace };
+}
+
+it("retains the exact explicit archive and refuses an unauthenticated legacy premise", async () => {
+  const { plain, installed } = await kits();
+  const explicit = await run(plain, true);
+  assert(
+    explicit.result.kind === "Committed",
+    JSON.stringify({ result: explicit.result, probes: explicit.probes }),
+  );
+  const { plan } = await restoreSite(
+    WorldJournal.recover(explicit.root, explicit.world.captureRootCheckpoint()),
+    undefined,
+    plain,
+  );
+  expect(plan.placed.find((item) => item.id === reachable)).toMatchObject({
+    style: finish,
+    form: "props:Hamper",
+  });
+
+  const derived = await run(installed, false);
+  expect(await canonicalHash(explicit.world.captureRootCheckpoint())).toBe(
+    "c97511e0df5cc394deeb97b6b215bb82f0005f35379dcc0a608e38e3baa621c5",
+  );
+  const [first, second] = derived.probes;
+  expect(first).toMatchObject({ outcome: "RejectedAssignment", valid: false });
+  expect(first?.required.find((r) => r.id === distant)?.style).toEqual(finish);
+  expect(second).toMatchObject({ outcome: "Witness", valid: true });
+  expect(second?.required.find((r) => r.id === reachable)?.style).toEqual(finish);
+  expect(second?.routes).toContainEqual({ from: work, to: reachable, kind: "near", distance: 3 });
+  expect(
+    derived.trace.find((event) => event.phase === "specialist" && event.branch === 2)?.reason,
+  ).toBe("RejectedAssignment");
+  expect(derived.probes).toHaveLength(32);
+  expect(derived.result).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+  expect(derived.world.head()).toBe(derived.before.head);
+  expect(derived.world.read()).toBe(derived.before.view);
+  expect(derived.world.batches(undefined, 1)).toEqual([]);
+}, 18_000);
+
+it("replays the exact transitive treatment after a native symbolic alternative fails", async () => {
+  const { linked, reopen } = await kits();
+  const ok = await run(linked, false);
+  expect(ok.result, canonicalJson(ok.trace.slice(-6))).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1 },
+  });
+  expect(ok.probes.map((p) => p.outcome)).toEqual(["RejectedAssignment", "Witness"]);
+  expect(ok.probes[0]?.required.find((r) => r.id === distant)?.style).toEqual(finish);
+  expect(ok.probes[1]?.required.find((r) => r.id === reachable)?.style).toEqual(finish);
+
+  const saved = ok.world.captureRootCheckpoint();
+  const readKit = await reopen();
+  const cold = WorldJournal.recover(ok.root, structuredClone(saved));
+  const record = await restoreSite(cold, undefined, readKit);
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+  expect(record.plan.placed.find((r) => r.id === distant)).toMatchObject({
+    at: [12, 11],
+    style: base,
+    form: "furnish:LinenChest",
+  });
+  expect(record.plan.placed.find((r) => r.id === reachable)).toMatchObject({
+    at: [4, 5],
+    style: finish,
+    form: "props:Hamper",
+  });
+  expect(record.edges.map(({ from, to }) => from + "/" + to).sort()).toEqual([
+    "site:" + work + "/site:" + seat,
+    "site:" + work + "/site:" + reachable,
+  ]);
+  expect(record.request.links).toContainEqual({
+    from: work,
+    to: reachable,
+    kind: "near",
+    distance: 3,
+  });
+  const reasons = record.decisions.find((r) => r.id === reachable)?.supports;
+  expect(reasons).toHaveLength(1);
+  expect(reasons?.[0]).toMatchObject({
+    rule: "safehandling:seated",
+    grounding: { owner: work, member: seat },
+  });
+  expect(reasons?.[0]?.source).toMatch(/^require\./u);
+
+  // Read actual material lanes in both independent outputs. Compare the exact
+  // same native prop, pose, and seed against the untouched style. Neither a
+  // role category nor a changed unrelated body can prove the treatment.
+  const untreated = {
+    ...record.plan,
+    placed: record.plan.placed.map((piece) =>
+      piece.id === reachable ? { ...piece, style: base } : piece,
+    ),
+  };
+  for (const detail of ["near", "far"] as const) {
+    const rgba = (plan: typeof record.plan) =>
+      buildSiteGeometry(plan, detail, 0, plan.size, undefined, readKit.stock).batches.flatMap(
+        ({ indices, parts, colors }) =>
+          parts
+            .filter((part) => part.owner === reachable)
+            .flatMap((part) =>
+              Array.from(
+                indices.subarray(part.firstFace * 3, (part.firstFace + part.faceCount) * 3),
+              ).map((index) => Array.from(colors.subarray(index * 4, index * 4 + 4)).join(",")),
+            ),
+      );
+    const nativeFinish = rgba(record.plan);
+    expect(nativeFinish.length).toBeGreaterThan(12);
+    expect(nativeFinish).not.toEqual(rgba(untreated));
+  }
+
+  const surface = saved.batches[0]?.events.find(
+    (event) => event.kind === "Asset.Bind" && event.binding.recipe.outputType === "site:Surface",
+  );
+  assert(surface?.kind === "Asset.Bind");
+  const sourceRecord = (surface.binding.recipe.construction as SiteRecord).siteSource;
+  assert(sourceRecord?.choices?.length);
+  const target = sourceRecord.choices.findIndex(([key]) => key.includes("safehandling:store"));
+  expect(target).toBeGreaterThanOrEqual(0);
+  const [key, count, selected] = sourceRecord.choices[target] ?? [];
+  assert(key !== undefined && count !== undefined && selected !== undefined && selected > 0);
+  // These archives keep the same actual fit. Resealing the terrain recipe
+  // cannot select another peer, rename a parent or omit a consumed choice.
+  for (const digits of [
+    sourceRecord.choices.filter((_choice, i) => i !== target),
+    sourceRecord.choices.map((digit, i) => (i === target ? ([key, count, 0] as const) : digit)),
+    sourceRecord.choices.map((digit, i) =>
+      i === target ? ([key + "/bad-parent", count, selected] as const) : digit,
+    ),
+    [...sourceRecord.choices, [key, count, selected] as const],
+  ]) {
+    const tampered = await altered(saved, (r) => ({
+      ...r,
+      siteSource: { ...sourceRecord, choices: digits },
+    }));
+    await expect(
+      restoreSite(WorldJournal.recover(ok.root, tampered), undefined, readKit),
+    ).rejects.toThrow();
+  }
+}, 18_000);
+
+it("cannot erase a hard authored finish or publish a partially satisfied chain", async () => {
+  const { linked } = await kits();
+  const denied = await run(linked, false, true);
+  expect(denied.result).toMatchObject({ kind: "Unresolved" });
+  expect(denied.probes.length).toBeGreaterThan(0);
+  expect(denied.probes.length).toBeLessThan(32);
+  expect(
+    denied.probes.every(
+      ({ required }) => required.find((i) => i.id === reachable)?.style.hue === base.hue,
+    ),
+  ).toBe(true);
+  expect(denied.probes[0]).toMatchObject({ outcome: "RejectedAssignment", valid: false });
+  expect(denied.world.head()).toBe(denied.before.head);
+  expect(denied.world.read()).toBe(denied.before.view);
+  expect(denied.world.batches(undefined, 1)).toEqual([]);
+}, 18_000);

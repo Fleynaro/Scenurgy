@@ -26,6 +26,9 @@ import {
 } from "./measurement-source";
 import type { RelationRecord } from "@scenurgy/world";
 import type { SiteDecision } from "./decisions";
+import { supportsRelationalSiteSource } from "./relational-source-edition";
+import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
+import type { ConstructiveChoice } from "@scenurgy/solver";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
  * sketches, prompts, worker masks and untyped messages are not retained here. */
@@ -33,6 +36,7 @@ export interface TypedSiteSource {
   readonly ir: GenerationIR;
   readonly priorRevision: number;
   readonly ground: string;
+  readonly choices?: readonly ConstructiveChoice[];
 }
 interface Origin {
   readonly priorRevision: number;
@@ -111,8 +115,18 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
   const occupied = kit.stock.hasMeasurements && revision !== 0;
   if (occupied) ensure(ir.expectedRevision === revision, "RejectedAssignment");
   const measurements = projectSiteMeasurements(ir, kit.stock, undefined, occupied);
+  const relational = supportsRelationalSiteSource(kit.metadata);
+  // Recorded choices start from the original IR. Neither a legacy paired
+  // measurement replay nor a World amendment can supply those same roots.
+  if (relational)
+    ensure(
+      revision === 0 &&
+        !kit.stock.hasMeasuredRules &&
+        !measurements.some(({ peer }) => peer !== undefined),
+    );
   if (occupied) ensure(measurements.length > 0, "RejectedAssignment");
   if (
+    !relational &&
     !portals &&
     !kit.promenades &&
     !kit.packedFloors &&
@@ -151,6 +165,7 @@ export async function siteSeed(seed: WorldSeed, providerVersion: string) {
  * @returns Whether reprojecting the original typed source requires a genesis carrier. */
 export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
   return (
+    supportsRelationalSiteSource(kit.metadata) ||
     supportsRegionalContinuation(kit.metadata) ||
     kit.strata === true ||
     kit.promenades === true ||
@@ -196,8 +211,10 @@ export async function checkSiteSource(
     ensure(source === undefined);
     return;
   }
-  ensure(source && Object.keys(source).length === 3);
-  const { ir, priorRevision, ground } = source;
+  const relational = supportsRelationalSiteSource(kit.metadata);
+  ensure(source && Object.keys(source).length === (relational ? 4 : 3));
+  const { ir, priorRevision, ground, choices } = source;
+  ensure(relational ? Array.isArray(choices) : !Object.hasOwn(source, "choices"));
   // The initial ticket was typed, but a cold envelope is decoded from data.
   const header: { readonly schemaVersion: unknown; readonly op: unknown } = ir;
   ensure(
@@ -244,12 +261,28 @@ export async function checkSiteSource(
     ensure(priorRevision === 0);
   const measured = recoverSiteMeasurements(ir, request, proof.edges, ground, kit, account);
   ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
-  if (measured.closure) {
+  const closure = relational
+    ? siteConstructiveAuthority(kit.stock).replay(
+        ir,
+        kit.metadata,
+        account?.remaining ?? siteLogicalLimit,
+        account?.debit ?? (() => undefined),
+        choices,
+      )
+    : measured.closure;
+  if (closure) {
+    if (relational)
+      ensure(
+        priorRevision === 0 &&
+          !request.populations?.length &&
+          !kit.stock.hasMeasuredRules &&
+          !measured.closure,
+      );
     // A measured pair may be physically valid after moving a pinned body or
     // changing an axis. Recover only the exact saved offer tuple through the
     // ordinary semantic projection. No provider, pose or style search.
     const projected = projectSite(
-      measured.closure,
+      closure,
       kit.metadata,
       kit.stock,
       [],
@@ -276,7 +309,10 @@ export async function checkSiteSource(
     const projectedRequest = projected.request(rows, request.seed);
     ensure(
       canonicalJson(projectedRequest) === canonicalJson(request) &&
-        canonicalJson(projected.decisions) === canonicalJson(proof.decisions),
+        canonicalJson(projected.decisions) === canonicalJson(proof.decisions) &&
+        (!relational ||
+          (projected.ground === ground &&
+            canonicalJson(projected.edges) === canonicalJson(proof.edges))),
       "RejectedAssignment",
     );
   }

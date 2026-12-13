@@ -9,6 +9,7 @@ import { siteRoot, siteRules, supportRelation } from "@scenurgy/settlement-pack"
 import type { SiteRequest, SiteStockRegistry } from "@scenurgy/settlement-pack";
 import type { RelationRecord } from "@scenurgy/world";
 import { ensure } from "./survey";
+import { supportsRelationalSiteSource } from "./relational-source-edition";
 
 interface SiteActivation {
   /** The role operands of the referenced source constraint, not its own ID. */
@@ -38,7 +39,7 @@ export interface SiteDecision {
     readonly source: string;
     readonly via?: string;
     readonly also?: readonly string[];
-    /** Present only in the exact constructive measured-pair profile. */
+    /** Present only when the exact source reader replays this constructive proof. */
     readonly grounding?: SiteActivation;
   }[];
 }
@@ -159,8 +160,9 @@ export function checkSiteDecisions(
     )
       return false;
   const allowGrounding =
-    stock.hasMeasuredPairRules &&
-    request.measurements?.some(({ peer }) => peer !== undefined) === true;
+    supportsRelationalSiteSource(catalog) ||
+    (stock.hasMeasuredPairRules &&
+      request.measurements?.some(({ peer }) => peer !== undefined) === true);
   const owners = new Set<string>();
   const members = new Map<string, Set<string>>();
   for (const edge of edges) {

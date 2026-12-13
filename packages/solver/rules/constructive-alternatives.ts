@@ -1,11 +1,50 @@
-import type { Catalog, GenerationIR } from "@scenurgy/contracts";
+import { freezeData, type Catalog, type GenerationIR } from "@scenurgy/contracts";
 import { expandConstructiveBranch } from "./constructive-goals";
 import type {
+  ConstructiveExpansion,
   ConstructiveFailure,
   ConstructiveOptions,
   ExpandedConstructiveGoals,
 } from "./constructive-goals";
 import type { ConstructiveRule } from "./constructive-program";
+
+/** The admitted agenda's exact slot key, radix and digit in encounter order. */
+export type ConstructiveChoice = readonly [key: string, count: number, chosen: number];
+
+const selected = new WeakMap<ExpandedConstructiveGoals, readonly ConstructiveChoice[]>();
+const maxChoices = 128;
+
+/** @param branch - Trusted live agenda result.
+ * @returns The immutable symbolic selection only for opt-in hosts, not its expanded IR. */
+export const retainedConstructiveChoices = (branch: ExpandedConstructiveGoals) =>
+  selected.get(branch);
+
+/** @param ir - Authenticated original typed roots. @param catalog - Exact pinned type lattice.
+ * @param rules - Installed positive program. @param options - Same bounded authority as live.
+ * @param choices - Untrusted claimed decisions from a retained witness.
+ * @returns One independently derived branch, never a search or an externally supplied graph.
+ * A new key or radix, omitted choice, or unconsumed suffix is not an implicit fallback. */
+export function replayConstructiveChoices(
+  ir: GenerationIR,
+  catalog: Catalog,
+  rules: readonly ConstructiveRule[],
+  options: ConstructiveOptions,
+  choices: unknown,
+): ConstructiveExpansion {
+  if (!Array.isArray(choices) || choices.length > maxChoices)
+    return { kind: "Unresolved", reason: "UnsupportedExpression", work: 0 };
+  let next = 0;
+  const branch = expandConstructiveBranch(ir, catalog, rules, options, (key, count) => {
+    const digit: unknown = choices[next++];
+    if (!Array.isArray(digit) || digit.length !== 3 || digit[0] !== key || digit[1] !== count)
+      return -1;
+    const index: unknown = digit[2];
+    return typeof index === "number" ? index : -1;
+  });
+  if (branch.kind === "Expanded" && next !== choices.length)
+    return { kind: "Unresolved", reason: "UnsupportedExpression", work: branch.work };
+  return branch;
+}
 
 /** Enumerate symbolic alternatives for a host that can test them jointly with physical
  * providers. Rebuilds are intentionally isolated. One failed graph never supplies edges,
@@ -68,8 +107,18 @@ export function expandConstructiveAlternatives(
       choose,
     );
     work += result.work;
-    if (result.kind === "Expanded") alternatives.push(result);
-    else {
+    if (result.kind === "Expanded") {
+      if (options.retainChoices) {
+        if (positions.size > maxChoices || work + positions.size > maxWork)
+          return finish("BudgetExceeded");
+        work += positions.size;
+        const turns: ConstructiveChoice[] = [];
+        for (const [key, index] of positions)
+          turns.push([key, radices[index] ?? 0, path[index] ?? 0]);
+        selected.set(result, freezeData(turns));
+      }
+      alternatives.push(result);
+    } else {
       if (result.reason === "Cancelled" || (result.reason === "BudgetExceeded" && work >= maxWork))
         return finish(result.reason);
       if (reason === undefined || result.reason === "BudgetExceeded") reason = result.reason;

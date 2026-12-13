@@ -94,7 +94,12 @@ export type {
 export { spatialFieldAtLeast, fieldAtLeastOperation } from "./evaluation/spatial-field";
 export type { FieldAtLeastOptions } from "./evaluation/spatial-field";
 export { expandConstructiveGoals } from "./rules/constructive-goals";
-export { expandConstructiveAlternatives } from "./rules/constructive-alternatives";
+export {
+  expandConstructiveAlternatives,
+  replayConstructiveChoices,
+  retainedConstructiveChoices,
+  type ConstructiveChoice,
+} from "./rules/constructive-alternatives";
 export type {
   AuthoredSlotBinding,
   ConstructiveExpansion,

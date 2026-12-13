@@ -11,6 +11,7 @@ import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
 import { courseDomain } from "../course/domain";
 import { recoverCourseTerminals } from "../course/terminals";
+import { supportsRelationalSiteSource } from "./relational-source-edition";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
@@ -21,7 +22,7 @@ import type {
 } from "@scenurgy/generation";
 import { verifySite, preservesSite } from "@scenurgy/settlement-pack";
 import type { SiteObservation, SitePlan, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
-import { strongerTrialFailure } from "@scenurgy/solver";
+import { retainedConstructiveChoices, strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
 import { WorldProtocol } from "@scenurgy/world";
 import type { MutationGrant, WorldJournal } from "@scenurgy/world";
@@ -84,6 +85,7 @@ export async function siteGeneration(
   const realize: SiteOperation =
     operation ?? ((r, signal, observation) => executeSiteOperation(kit, r, signal, observation));
   const logic = siteConstructiveAuthority(stock);
+  const relational = supportsRelationalSiteSource(metadata);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),
     canGenerate: !head.parent,
@@ -96,13 +98,10 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalAlternativesPlanner(
-    metadata,
-    logic.rules,
-    logic.maxRoles,
-    siteLogicalLimit,
-    logic.interfaces,
-  );
+  const expand = goalAlternativesPlanner(metadata, logic.rules, logic.maxRoles, siteLogicalLimit, {
+    ...logic.interfaces,
+    ...(relational && { retainChoices: true as const }),
+  });
   type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
   type Trial = CheckedSite & {
     readonly branch?: SiteBranchEvidence;
@@ -228,6 +227,8 @@ export async function siteGeneration(
           // Reserve room for different counts when a population also has many
           // potential service assignments. Both axes share the same delivery budget.
           const varying = inventory.groups.some((g) => g.min !== g.max);
+          if (relational && (inventory.groups.length || inventory.ir !== ticket.ir))
+            throw new ProjectionFault("Unsupported");
           const batch = exactClosure
             ? (() => {
                 // Cold proof uses the exact receipt, not an inventory guess. Refuse an
@@ -242,7 +243,10 @@ export async function siteGeneration(
                 delivery,
                 logic.genesisTypes,
                 Math.min(32 - examined, varying ? 4 : 32),
+                undefined,
+                relational ? cost.grounding : undefined,
               );
+          if (relational && "work" in batch) debit(batch.work);
           examined += Math.max(1, batch.attempts);
           if (batch.reason) reason = stronger(reason, batch.reason);
           for (const expansion of batch.alternatives) {
@@ -367,8 +371,15 @@ export async function siteGeneration(
         // Source authority is copied from this writer ticket, never from a
         // placement reply. Confirm a future reader can reproject it before publication.
         const ground = ids?.site.ground ?? plan.ground;
+        const choices = relational ? retainedConstructiveChoices(plan.expanded) : undefined;
+        if (relational && !choices) throw new ProjectionFault("IncompleteContext");
         const siteSource = needsSiteSource(request, kit)
-          ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground }
+          ? {
+              ir: ticket.ir,
+              priorRevision: snapshot.head.revision,
+              ground,
+              ...(choices && { choices }),
+            }
           : undefined;
         if (siteSource) {
           const account = resources.get(key);

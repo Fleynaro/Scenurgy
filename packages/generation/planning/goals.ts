@@ -60,7 +60,7 @@ function unresolved(reason: ConstructiveFailure): GenerationUnresolved["reason"]
  * retry them after geometric feedback. A stale attempt retains its delivery debit.
  * @param catalog - Verified installation. @param rules - Trusted program.
  * @param maxRoles - Total role ceiling. @param maxWork - Cumulative delivery visits.
- * @param interfaces - Trusted marker semantics and declaration coverage policy.
+ * @param interfaces - Trusted marker semantics, proof retention and declaration coverage policy.
  * @returns A planner over immutable admitted or host-expanded roots, independent grants and a branch cap. */
 export function goalAlternativesPlanner(
   catalog: Catalog,
@@ -69,7 +69,7 @@ export function goalAlternativesPlanner(
   maxWork: number,
   interfaces: Pick<
     ConstructiveOptions,
-    "requiredInterfaces" | "coverDeclaredInterfaces" | "positiveMemberships"
+    "requiredInterfaces" | "coverDeclaredInterfaces" | "positiveMemberships" | "retainChoices"
   > = {},
 ) {
   const remaining = new WeakMap<object, number>();
@@ -79,8 +79,9 @@ export function goalAlternativesPlanner(
     genesisTypes: readonly string[],
     maxAlternatives: number,
     signal?: AbortSignal,
+    sharedWork = maxWork,
   ) => {
-    const available = remaining.get(delivery) ?? maxWork;
+    const available = Math.min(remaining.get(delivery) ?? maxWork, sharedWork);
     const result = expandConstructiveAlternatives(
       ir,
       catalog,
@@ -98,6 +99,7 @@ export function goalAlternativesPlanner(
     return {
       alternatives: result.alternatives,
       attempts: result.attempts,
+      work: result.work,
       ...(result.reason && { reason: unresolved(result.reason) }),
     };
   };

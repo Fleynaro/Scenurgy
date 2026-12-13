@@ -1,0 +1,18 @@
+import { freezeData, type Catalog } from "@scenurgy/contracts";
+import type { SiteProviderPack } from "./installation";
+
+/** Exact optional genesis proof reader. Other packs freely add ordinary typed rules;
+ * the writer never interprets downloaded code or turns an input flag into proof authority. */
+export const relationalSourceSitePack = freezeData({
+  namespace: "relational-source",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+} as const satisfies SiteProviderPack);
+
+/** @param catalog - A Site installation whose loader reserves this marker.
+ * @returns Whether this installation retains and re-verifies an exact agenda selection. */
+export const supportsRelationalSiteSource = (catalog: Catalog) =>
+  catalog
+    .packPin(relationalSourceSitePack.namespace)
+    ?.version.startsWith(relationalSourceSitePack.version + "-") === true;

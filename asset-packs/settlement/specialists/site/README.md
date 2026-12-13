@@ -69,6 +69,37 @@ The [historical reader](history.ts) starts at the actual surface owner's genesis
 
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
+## Exact constructive relation source
+
+An explicit host can install the [relational source edition](relational-source-edition.ts)
+for a genesis request with trusted constructive rules triggered by directed services.
+A relation trigger is the matched **call**, not a role named by that call's ID.
+Its owner and member come from the original hard operands, including a service
+inferred by an earlier rule. An independent policy may refine the selected
+supplier and its geometry without adding a case to the coordinator.
+
+Only the winning [ordinary agenda](../../../../packages/solver/rules/constructive-alternatives.ts)
+can contribute a bounded slot choice. The recipe retains the authenticated original
+IR and each consumed slot key, radix and digit, never the worker's own proof or a
+complete expanded graph. Before publishing or restoring, the
+[Site reader](typed-source.ts) independently derives that **one** branch and checks
+the exact owner roster, provider offers, pins, style, relationships and role
+decisions. Physical verification and normal World atomic publication still apply.
+An omitted choice, changed parent or domain, extra digit, or a different
+valid alternative does not certify the recorded World.
+
+The [integration regression](../../../../tests/integration/generation/site-relational-treatment.test.ts)
+rejects a real Furniture storage offer, applies the transitive constraint to
+an Indoor Props alternative within reach and checks the actual native finish
+at both LODs. It also preserves the previous exact archive and confirms
+that a contradictory director finish publishes no events.
+
+This is an opt-in genesis reader; no default catalog has changed. Counted
+or rewritten inputs, amendments and the separate constructive/paired
+measurement profile do not currently share this exact source carrier.
+The 32 world-trial ceiling stays in force, with live expansion and its source
+replay sharing the existing logical work account.
+
 ## Live regional fields
 
 An independent installation may include the [strata supplier](strata.ts). The ordinary and measured-walk player catalogs do not enable it. Use the same explicit `installSiteProviders([strataSitePack])` grant for genesis, the coordinator, the worker and replay. A namesake package cannot supply the projection.

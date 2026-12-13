@@ -81,6 +81,8 @@ export interface ConstructiveOptions {
   readonly maxWork?: number;
   readonly signal?: AbortSignal;
   readonly instrumentation?: LogicalInstrumentation;
+  /** Only physical hosts with an exact replay carrier retain symbolic choices. */
+  readonly retainChoices?: true;
 }
 
 /** No partial graph escapes an unresolved expansion. None of these reasons is a refutation. */
@@ -417,7 +419,10 @@ class GoalAgenda {
   ): SlotCandidate[] {
     if (!this.choose) throw new Incomplete("AmbiguousSlot");
     if (!this.selections.has(key)) {
-      const index = this.choose(key, candidates.length + Number(fallback));
+      const count = candidates.length + Number(fallback);
+      const index = this.choose(key, count);
+      if (!Number.isSafeInteger(index) || index < 0 || index >= count)
+        throw new Incomplete("AmbiguousSlot");
       this.selections.set(key, candidates[index] ?? null);
     }
     const selected = this.selections.get(key);
