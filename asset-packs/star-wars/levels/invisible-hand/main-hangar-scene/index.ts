@@ -334,6 +334,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
   name: "Invisible Hand · Main Hangar",
   category: "Levels",
   heavy: true,
+  previewImage: new URL("./flight-bay.jpg", import.meta.url).href,
   description:
     "The main fighter bay, independently fitted overhead equipment, service deck and editable docked craft.",
   tags: ["Star Wars", "Invisible Hand", "main hangar", "Eta-2", "Vulture Droid", "MTT", "Levels"],

@@ -11,7 +11,7 @@ async function painted(page: Page) {
   });
 }
 
-test("a renderer-free menu opens a lazy catalog with searchable packs and real azimuth scrubbing", async ({
+test("a lazy catalog keeps stills, enlargement, optional azimuth and generation independent", async ({
   page,
 }, info) => {
   const requests: string[] = [];
@@ -41,14 +41,33 @@ test("a renderer-free menu opens a lazy catalog with searchable packs and real a
     );
   await expect(page.locator(".model-cover img").nth(3)).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: info.outputPath("library.png") });
-  const slot = page.locator(cover),
-    strip = slot.locator(".cover-frames");
+  const slot = page.locator(cover);
   await slot.hover({ position: { x: 7, y: 58 } });
+  await expect(page.locator(".preview-frames")).toHaveCount(0);
+  const enlarge = page.getByRole("button", { name: "Enlarge preview for House", exact: true });
+  await enlarge.click();
+  const modal = page.getByRole("dialog", { name: "House preview" }),
+    strip = modal.locator(".preview-frames");
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole("img", { name: "Preview of House" })).toBeVisible();
+  await expect(strip).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/models\.html$/u);
+  await modal.getByRole("button", { name: "Enable turntable" }).click();
   await expect(strip).toHaveAttribute("data-frame", "0", { timeout: 15000 });
-  const first = await slot.screenshot();
-  await slot.hover();
+  const stage = modal.locator(".preview-stage");
+  await stage.hover({ position: { x: 7, y: 58 } });
+  const first = await stage.screenshot();
+  await stage.hover();
   await expect(strip).toHaveAttribute("data-frame", /^(11|12)$/u);
-  expect((await slot.screenshot()).equals(first)).toBe(false);
+  expect((await stage.screenshot()).equals(first)).toBe(false);
+  const angle = modal.getByRole("slider", { name: "View angle" });
+  await angle.focus();
+  await angle.press("End");
+  await expect(strip).toHaveAttribute("data-frame", "23");
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(enlarge).toBeFocused();
   await page.getByRole("button", { name: "Favorite House", exact: true }).click();
   await page.getByRole("button", { name: "Favorites", exact: true }).click();
   await expect(page.getByRole("article")).toHaveCount(1);
@@ -62,13 +81,23 @@ test("a renderer-free menu opens a lazy catalog with searchable packs and real a
   await page.getByRole("button", { name: "Reset filters" }).click();
   await page.getByLabel("Preview loading").selectOption("manual");
   const heavy = page.locator('[data-builder="settlement/site-surface"]');
+  const trees = page.locator('[data-builder="nature/vegetation-scatter"]');
+  await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
+  const treesPreview = trees.getByRole("button", { name: /^Enlarge preview for/u });
+  await treesPreview.click();
+  const treesDialog = page.getByRole("dialog");
+  await expect(treesDialog.getByRole("img")).toBeVisible();
+  await expect(treesDialog.getByRole("button", { name: "Enable turntable" })).toHaveCount(0);
+  await treesDialog.getByRole("button", { name: "Close preview" }).click();
+  await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
   await expect(heavy.locator("img")).toHaveCount(0);
-  await heavy.getByRole("button", { name: "Load preview" }).click();
-  // Removing the button can put the pointer over the turntable. Leave the card
-  // before checking its poster, which the active turntable intentionally hides.
-  await page.getByRole("heading", { name: "Asset Browser" }).hover();
-  await expect(heavy.locator("img")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('[data-builder="nature/vegetation-scatter"] img')).toHaveCount(0);
+  const generate = heavy.getByRole("button", { name: "Generate preview for Surveyed site" });
+  await generate.focus();
+  await expect(generate).toHaveCSS("opacity", "1");
+  await generate.press("Enter");
+  await expect(heavy.locator(".model-cover")).toHaveAttribute("data-preview-source", "generated", {
+    timeout: 30000,
+  });
   await page.getByRole("link", { name: "Main menu" }).click();
   await expect.poll(() => page.workers().length).toBe(0);
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);

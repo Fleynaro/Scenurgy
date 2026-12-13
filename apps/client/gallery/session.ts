@@ -62,9 +62,9 @@ export class GallerySession {
     return this.telemetry.observe("gallery.model-prompt");
   }
 
-  /** @param key - Gallery identity. @returns Whether the current visit still owns a generated cover. */
-  hasCover(key: string) {
-    return this.cache.read("cover/" + key) !== undefined;
+  /** @param job - Exact read-only image address. @returns A resident image without queuing a worker. */
+  readImage(job: { readonly kind: "cover" | "spin"; readonly key: string }) {
+    return this.cache.read(job.kind + "/" + job.key);
   }
 
   /** @param job - Only requests with a visible consumer are queued.

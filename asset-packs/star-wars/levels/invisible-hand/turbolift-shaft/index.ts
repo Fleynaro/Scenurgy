@@ -145,6 +145,7 @@ export const expressTurboliftGallery: GalleryBuilder = {
   description: "A tall plated well between two attachable decks with a stationary car.",
   tags: ["Star Wars", "Invisible Hand", "Turbolift", "Shaft", "Lift", "Interior"],
   heavy: true,
+  previewImage: new URL("./view.jpg", import.meta.url).href,
   fields: expressFields,
   presets: [
     preset("Observation tower", "Long blue-lit shaft; walk into the car on the main deck.", {}),

@@ -326,6 +326,7 @@ function card(kind: ModuleKind, suffix: string, name: string, description: strin
     category: "Levels",
     tags: ["Star Wars", "Naboo", "Theed", "architecture", "hangar"],
     heavy: kind === "hall",
+    ...(kind === "hall" && { previewImage: new URL("./previews/royal.jpg", import.meta.url).href }),
     presets: rows[kind],
     async build(values): Promise<GalleryModel> {
       const c = admit(checkedGalleryValues({ fields }, values));

@@ -225,6 +225,7 @@ export function readSection(v: GalleryValues): RoadEdits {
 export const roadway: GalleryBuilder = {
   id: "roadway",
   name: "Roadway & sidewalks",
+  previewImage: new URL("./examples.jpg", import.meta.url).href,
   category: "Routes",
   heavy: true,
   description:
@@ -302,6 +303,7 @@ const networkFields: GalleryField[] = [
 export const interchange: GalleryBuilder = {
   id: "interchange",
   name: "Junctions & interchanges",
+  previewImage: new URL("./interchange/layouts.jpg", import.meta.url).href,
   category: "Routes",
   heavy: true,
   featured: true,

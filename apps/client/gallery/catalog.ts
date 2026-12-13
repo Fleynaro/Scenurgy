@@ -164,6 +164,7 @@ export async function discover(packs: Readonly<Record<string, Loader>>) {
           featured: !!builder.featured,
           ...(builder.previousSettings ? { previousSettings: builder.previousSettings } : {}),
           ...(builder.presetSheet ? { presetSheet: builder.presetSheet } : {}),
+          ...(builder.previewImage ? { previewImage: builder.previewImage } : {}),
         });
         builders.set(key, builder);
       } catch (error) {

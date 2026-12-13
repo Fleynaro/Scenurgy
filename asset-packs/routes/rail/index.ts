@@ -29,6 +29,7 @@ export class RailBuilder implements GalleryBuilder {
   readonly description =
     "Sweep rail sections, branch or cross the running lines, vary the bed, fasteners and wear, or carry a span on piers.";
   readonly heavy = true;
+  readonly previewImage = new URL("./trackwork.jpg", import.meta.url).href;
   readonly featured = true;
   readonly fields = railFields;
   readonly presets = railPresets;

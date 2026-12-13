@@ -158,6 +158,7 @@ export const observationRouteGallery: GalleryBuilder = {
   id: "invisible-hand-observation-route",
   category: "Levels",
   heavy: true,
+  previewImage: new URL("./survey.jpg", import.meta.url).href,
   name: "Invisible Hand · Observation Route",
   description: "General’s Quarters to the turbolift lobby through real Levels connections.",
   tags: ["Star Wars", "Invisible Hand", "interior", "corridor", "turbolifts"],

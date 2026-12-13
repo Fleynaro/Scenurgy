@@ -120,6 +120,10 @@ function card(
     category: "Levels",
     tags: ["Star Wars", "Invisible Hand", "CIS", "corridor", "architecture"],
     heavy: kind === "corridor" || kind === "junction",
+    ...(kind === "corridor" && { previewImage: new URL("./transfer.jpg", import.meta.url).href }),
+    ...(kind === "junction" && {
+      previewImage: new URL("./junction/landing.jpg", import.meta.url).href,
+    }),
     async build(values) {
       const c = transferControls(checkedGalleryValues({ fields }, values)),
         lod = c.lod as Detail;

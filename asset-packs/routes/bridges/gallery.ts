@@ -107,6 +107,7 @@ export const bridges: GalleryBuilder = {
   category: "Routes",
   tags: ["bridge", "viaduct", "trestle", "truss", "cable", "deck"],
   heavy: true,
+  previewImage: new URL("./examples.jpg", import.meta.url).href,
   description:
     "Sweep a structural deck with editable piers, diagonal webs, stays and edge hardware.",
   fields,

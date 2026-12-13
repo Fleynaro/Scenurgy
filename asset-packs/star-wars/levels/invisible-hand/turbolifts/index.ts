@@ -164,6 +164,8 @@ function card(
     category: "Levels",
     tags: ["Star Wars", "Invisible Hand", "Turbolift", "Lift", "Interior", "Passage"],
     heavy: kind !== "cabin",
+    ...(kind === "lobby" && { previewImage: new URL("./lobby.jpg", import.meta.url).href }),
+    ...(kind === "shaft" && { previewImage: new URL("./shaft.jpg", import.meta.url).href }),
     fields,
     presets,
     async build(input) {

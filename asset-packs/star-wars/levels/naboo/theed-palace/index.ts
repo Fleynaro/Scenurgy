@@ -102,6 +102,7 @@ export const theedPalaceGallery: GalleryBuilder = {
   name: "Theed Royal Palace",
   category: "Levels",
   heavy: true,
+  previewImage: new URL("./survey.jpg", import.meta.url).href,
   description:
     "Connect six reusable Theed chambers with curved galleries, stair landings, sealed exits and berthed ships.",
   tags: [

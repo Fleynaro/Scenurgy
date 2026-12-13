@@ -103,6 +103,7 @@ export class PowerHallBuilder implements GalleryBuilder {
     "Modular shaft hall with luminous columns, independently built ring walks, control balconies and standard Levels mouths.";
   readonly tags = ["Star Wars", "Naboo", "Theed", "hall", "plasma", "bridge", "levels"];
   readonly heavy = true;
+  readonly previewImage = new URL("./hall.jpg", import.meta.url).href;
   readonly fields = hallFields;
   readonly presets = hallPresets;
   /** @param values - Complete checked Models data. @returns Standard turntable

@@ -63,6 +63,7 @@ export default {
     },
   ],
   heavy: true,
+  previewImage: new URL("./vegetation-scatter.jpg", import.meta.url).href,
   async build(v) {
     const seed = parseWorldSeed(Number(v.seed));
     const relief = await ReliefSampler.prepare({

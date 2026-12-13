@@ -106,6 +106,7 @@ export class LevelCrossingBuilder implements GalleryBuilder {
   readonly description =
     "Meet a real roadway or footpath at a cut insert, retaining the running heads and clear flange openings.";
   readonly heavy = true;
+  readonly previewImage = new URL("./landings.jpg", import.meta.url).href;
   readonly fields = fields;
   readonly presets = [
     sample("Town crossing", "Two lanes and two flush footways meet timber panels.", {}),

@@ -19,6 +19,7 @@ export const shipLayoutGallery: GalleryBuilder = {
   name: "Invisible Hand · Ship Layout",
   category: "Levels",
   heavy: true,
+  previewImage: new URL("./overview.jpg", import.meta.url).href,
   description:
     "Forward command bridge, capsule gallery and paired hangar loops to an express shaft and the General’s Quarters.",
   tags: [

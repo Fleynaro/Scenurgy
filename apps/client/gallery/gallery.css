@@ -80,8 +80,7 @@
 .category-bar,
 .model-search,
 .model-stats,
-.model-taxonomy,
-.turn-badge {
+.model-taxonomy {
   display: flex;
   align-items: center;
 }
@@ -228,13 +227,13 @@
   --sky: #dfe6da;
   position: relative;
   isolation: isolate;
+  display: grid;
+  place-items: center;
   aspect-ratio: 8/5;
   width: 100%;
   overflow: hidden;
-  touch-action: pan-y;
   user-select: none;
   background: radial-gradient(ellipse at 46% 35%, var(--sky), var(--base) 110%);
-  cursor: ew-resize;
 }
 .model-card:nth-child(5n + 2) .model-cover {
   --base: #bfae96;
@@ -252,8 +251,27 @@
   --base: #99b5a7;
   --sky: #dbe8d5;
 }
-.model-cover img,
-.cover-frames,
+.preview-single,
+.cover-empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.preview-single {
+  object-fit: contain;
+}
+.preview-tile {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.preview-tile img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-width: none;
+}
 .cover-empty {
   position: absolute;
   inset: 0;
@@ -309,31 +327,130 @@
 .gallery button[aria-pressed="true"]:is(.card-star, .favorites-filter, .viewer-head button) svg {
   fill: currentColor;
 }
-.gallery .load-cover {
+.preview-actions {
   position: absolute;
-  top: 0;
-  left: 50%;
-  margin-top: 46%;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
-  font-size: 0.83rem;
-  background: #182528;
-  border-color: #304646;
-  color: #fff;
-  min-height: 37px;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
-.turn-badge {
+.gallery .preview-actions button {
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 0.43rem;
+  border-color: #ffffff80;
+  border-radius: 7px;
+  background: #ffffffe0;
+  color: #253130;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+.gallery .preview-actions button:enabled:hover {
+  background: white;
+  border-color: #698481;
+}
+.gallery .preview-actions button:focus-visible,
+.gallery .preview-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Only mouse-first users may hide the optional command. Keyboard focus
+   reveals it before activation; coarse and hybrid input sees it at rest. */
+@media (hover: hover) and (pointer: fine) {
+  .model-card:not(:hover):not(:focus-within) .load-cover:enabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (any-pointer: coarse) {
+  .model-card:not(:hover):not(:focus-within) .load-cover:enabled {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .gallery .preview-actions button,
+  .gallery .preview-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.preview-dialog {
+  width: min(760px, calc(100vw - 28px), 128vh);
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  color: var(--ink);
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+.preview-dialog::backdrop {
+  background: rgba(9, 19, 23, 0.76);
+}
+.preview-dialog :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 15px;
+}
+.preview-dialog footer {
+  flex-wrap: wrap;
+}
+.preview-dialog h2,
+.preview-dialog p {
+  margin: 0;
+}
+.preview-dialog h2 {
+  font-size: 1.12rem;
+}
+.preview-dialog p {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.gallery .preview-close {
+  width: 38px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.preview-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 8/5;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 46% 38%, #dce7e1, #a0b4af 110%);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .preview-stage[data-orbit="true"] {
+    cursor: ew-resize;
+  }
+}
+.preview-stage .preview-no-image {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #253130;
+}
+.preview-frames {
   position: absolute;
-  bottom: 10px;
-  left: 11px;
-  gap: 4px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #263634;
-  background: #ffffffbd;
-  padding: 3px 7px;
-  border-radius: 6px;
+  inset: 0;
+  background-repeat: no-repeat;
   pointer-events: none;
+}
+.preview-angle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.gallery .preview-rotate {
+  padding: 0.35rem 0.6rem;
+  min-height: 34px;
+  font-size: 0.8rem;
 }
 .card-text {
   padding: 16px 17px 13px;
@@ -473,18 +590,12 @@
     top: 6px;
     right: 6px;
   }
-  .model-cover .turn-badge {
-    bottom: 6px;
+  .preview-actions {
+    top: 6px;
     left: 6px;
-    font-size: 0.65rem;
   }
   .cover-empty {
-    font-size: 0;
-  }
-  .gallery .load-cover {
-    min-height: 35px;
-    padding: 0.38rem 0.5rem;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
   }
 }
 @media (max-width: 500px) {

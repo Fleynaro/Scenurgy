@@ -67,12 +67,26 @@ export interface GalleryBuilder {
   readonly tags: readonly string[];
   /** Advertise a rig in the catalog before geometry loads. Playback still checks the built rig. */
   readonly rigged?: boolean;
-  /** Expensive constructions require an explicit request for their turntable. */
+  /** Expensive cards require an explicit request to build a still and do not offer a turntable. */
   readonly heavy?: boolean;
   /** Highlight a representative object on a pack's first row. Does not override heavy loading. */
   readonly featured?: boolean;
   readonly fields: readonly GalleryField[];
   readonly presets: readonly GalleryPreset[];
+  /** Optional packaged render for the card, from this builder (never a reference photograph).
+   * Use a bundler-resolved local asset URL. It does not enable a preview job. */
+  readonly previewImage?:
+    | string
+    | {
+        readonly url: string;
+        /** Optional exact tile in a packaged atlas of related renders, not a generated preview. */
+        readonly tile: {
+          readonly columns: number;
+          readonly rows: number;
+          readonly index: number;
+          readonly aspect: number;
+        };
+      };
   /** Optional same-size thumbnails in preset order, left-to-right, top-to-bottom.
    * Trusted module asset URLs are presentation metadata only. The final row
    * can be padded. The inspector never takes URLs from saved values or prompts. */

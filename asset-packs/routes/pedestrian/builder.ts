@@ -78,6 +78,7 @@ export class PedestrianBuilder implements GalleryBuilder {
   readonly description =
     "Shape continuous paths or winding flights, taper their sockets, fit verges, course masonry and illuminate the edges.";
   readonly heavy = true;
+  readonly previewImage = new URL("./paths.jpg", import.meta.url).href;
   readonly fields = pedestrianFields;
   // Earlier inspector saves did not have crossfall. Import those exact
   // drafts as flat while retaining the same strict checks for new choices.

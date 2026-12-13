@@ -139,6 +139,16 @@ const volume = {
 const controls = { cut: 0.65, lod: 0, seed: 34 };
 type Variant = readonly [name: string, description: string, values: GalleryValues];
 
+// This documented Models atlas has one actual module per cell, not one
+// picture of a complete level. Don't offer it for unsupported module IDs.
+const moduleAtlas = new URL("./interiors.jpg", import.meta.url).href;
+const photographedModule = new Map([
+  ["adapter", 0],
+  ["chamber", 1],
+  ["stairs", 2],
+  ["corridor", 3],
+]);
+
 /** One adapter, multiple workshop starting points. A flight can turn into a
  * curved pipe, inclined airlock or taper without changing the implementation.
  * Adjacent volumes constrain the ports but are not returned as phantom rooms. */
@@ -146,6 +156,7 @@ class Workshop implements GalleryBuilder {
   readonly category = "Levels";
   readonly tags = ["interior", "sci-fi", "architecture", "modules"];
   readonly heavy = true;
+  readonly previewImage?: NonNullable<GalleryBuilder["previewImage"]>;
   readonly fields: readonly GalleryField[];
   readonly previousSettings: NonNullable<GalleryBuilder["previousSettings"]>;
   readonly presets: readonly GalleryPreset[];
@@ -156,6 +167,12 @@ class Workshop implements GalleryBuilder {
     private readonly room: boolean,
     variants: readonly Variant[],
   ) {
+    const image = photographedModule.get(id);
+    if (image !== undefined)
+      this.previewImage = {
+        url: moduleAtlas,
+        tile: { columns: 2, rows: 2, index: image, aspect: 544 / 332 },
+      };
     this.fields = [...inspection, ...(room ? chamberFields : passageFields), ...finishFields];
     // Let the file reader migrate only a complete validated historical
     // schema. Workers still reject incomplete or extra untrusted keys.
@@ -267,6 +284,9 @@ class Layout implements GalleryBuilder {
     "Edit an entire sparse level graph. Omitted dimensions and connections are generated.";
   readonly tags = ["rooms", "stairs", "branching", "corridors", "director"];
   readonly heavy = true;
+  // The World renders document the same installed named graphs this card
+  // builds, not World-only furniture or terrain. Show the assembled views.
+  readonly previewImage = new URL("./world/world-interiors.jpg", import.meta.url).href;
   readonly featured = true;
   readonly fields: GalleryField[] = [
     { key: "layout", label: "Director intent", kind: "json", maxBytes: limits.maxBytes },

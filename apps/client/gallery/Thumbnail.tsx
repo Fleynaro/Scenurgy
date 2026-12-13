@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
 import { Icon } from "../ui/Icon";
 import { packName } from "./catalog";
 import type { Card } from "./catalog";
-import { columns, rows, frames } from "./jobs";
-import type { GallerySession } from "./session";
+import { PreviewDialog, PreviewImage } from "./PreviewDialog";
+import { packagedPicture } from "./preview-picture";
+import type { PreviewImages } from "./preview-picture";
+import { usePreviewImage } from "./use-preview-image";
 
 /** @param element - A card slot. @returns Whether the slot currently needs decoded pixels. */
 function useVisible(element: React.RefObject<HTMLElement | null>) {
@@ -23,41 +24,8 @@ function useVisible(element: React.RefObject<HTMLElement | null>) {
   return visible;
 }
 
-/** @param session - Route-local job queue. @param key - Pack-local default preset identity.
- * @param kind - One still image or the complete Y turntable. @param active - A live consumer.
- * @param retry - Increment to retry a failed builder.
- * @returns Object URLs owned solely by this visible surface. */
-function usePreview(
-  session: GallerySession,
-  key: string,
-  kind: "cover" | "spin",
-  active: boolean,
-  retry: number,
-) {
-  const [url, set] = useState("");
-  const [error, fail] = useState("");
-  useEffect(() => {
-    set("");
-    fail("");
-    if (!active) return;
-    let src: string | undefined;
-    const release = session.request({ kind, key }, (result) => {
-      if (result.kind === "error") fail(result.error);
-      else if ("image" in result) {
-        src = URL.createObjectURL(result.image);
-        set(src);
-      }
-    });
-    return () => {
-      release();
-      if (src) URL.revokeObjectURL(src);
-    };
-  }, [session, key, active, kind, retry]);
-  return { url, error };
-}
-
-/** @param props - An installed descriptor with its own heavy-preview opt-in.
- * @returns A keyboard link plus separate sibling actions, never nested interactive elements. */
+/** The editor link, favorite, image enlargement and generation are separate
+ * controls. The card never launches a turntable on pointer or focus. */
 export function ModelCard({
   item,
   session,
@@ -66,123 +34,58 @@ export function ModelCard({
   remember,
 }: {
   readonly item: Card;
-  readonly session: GallerySession;
+  readonly session: PreviewImages;
   readonly favorite: boolean;
   readonly toggle: () => void;
   readonly remember: () => void;
 }) {
-  const slot = useRef<HTMLDivElement>(null),
-    strip = useRef<HTMLSpanElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const visible = useVisible(slot);
-  const [retry, load] = useState(() => (item.heavy && session.hasCover(item.key) ? 1 : 0)),
-    [scrub, setScrub] = useState(false);
-  const enabled = visible && (!item.heavy || retry > 0);
-  const still = usePreview(session, item.key, "cover", enabled, retry);
-  const rotate = usePreview(session, item.key, "spin", enabled && scrub && !!still.url, retry);
-  const frame = useRef(0);
-  const touch = useRef<number | null>(null);
-  const dragged = useRef(false);
-  /** Move only the atlas origin. Scrubbing never enters React's render loop or a new builder job. */
-  function paint(index: number) {
-    frame.current = index;
-    if (!strip.current) return;
-    const node = strip.current;
-    node.style.backgroundPosition =
-      String(((index % columns) * 100) / (columns - 1)) +
-      "% " +
-      String((Math.floor(index / columns) * 100) / (rows - 1)) +
-      "%";
-    node.dataset.frame = String(index);
+  const [enlarged, setEnlarged] = useState(false);
+  const [unavailable, fail] = useState("");
+  const still = usePreviewImage(
+    session,
+    item.key,
+    "cover",
+    visible ? (item.heavy ? "passive" : "auto") : enlarged ? "passive" : "off",
+  );
+  const bundled = item.heavy ? packagedPicture(item) : undefined;
+  const picture = still.url
+    ? { url: still.url }
+    : bundled && bundled.url !== unavailable
+      ? bundled
+      : undefined;
+  function imageError() {
+    if (bundled && !still.url) fail(bundled.url);
   }
-  function seek(event: PointerEvent) {
-    if (event.pointerType === "touch" && touch.current === null) return;
-    if (touch.current !== null && Math.abs(event.clientX - touch.current) > 6)
-      dragged.current = true;
-    const rect = event.currentTarget.getBoundingClientRect();
-    paint(
-      Math.min(
-        frames - 1,
-        Math.max(0, Math.floor(((event.clientX - rect.left) / rect.width) * frames)),
-      ),
-    );
-  }
-  useEffect(() => {
-    if (rotate.url) paint(frame.current);
-  }, [rotate.url]);
   return (
     <article className="model-card" data-builder={item.key}>
       <a
         href={"/models.html?model=" + encodeURIComponent(item.key)}
         aria-label={item.name}
-        onClick={(e) => {
-          if (dragged.current && e.detail !== 0) {
-            e.preventDefault();
-            dragged.current = false;
-          } else if (!e.ctrlKey && !e.metaKey) remember();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            setScrub(true);
-            paint((frame.current + (e.key === "ArrowRight" ? 1 : -1) + frames) % frames);
-          }
-        }}
-        onBlur={() => {
-          setScrub(false);
+        onClick={(event) => {
+          if (!event.ctrlKey && !event.metaKey) remember();
         }}
       >
         <div
           className="model-cover"
           ref={slot}
-          data-loaded={!!still.url}
-          onPointerEnter={(e) => {
-            if (e.pointerType !== "touch") {
-              setScrub(true);
-              seek(e);
-            }
-          }}
-          onPointerDown={(e) => {
-            dragged.current = false;
-            if (e.pointerType === "touch") {
-              touch.current = e.clientX;
-              setScrub(true);
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }
-          }}
-          onPointerMove={seek}
-          onPointerUp={() => {
-            touch.current = null;
-          }}
-          onPointerCancel={() => {
-            touch.current = null;
-            setScrub(false);
-          }}
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") setScrub(false);
-          }}
+          data-loaded={!!picture}
+          data-preview-source={picture ? (still.url ? "generated" : "bundled") : "none"}
         >
-          {still.url ? (
-            <img src={still.url} alt="" draggable={false} />
+          {picture ? (
+            <PreviewImage image={picture} alt="" fail={imageError} />
           ) : (
-            <span className={"cover-empty" + (enabled && !still.error ? " loading" : "")}>
-              <Icon name="cube" size={40} />
-              {still.error ? "Preview unavailable" : item.heavy && !retry ? "On demand" : ""}
-            </span>
-          )}
-          {rotate.url && scrub && (
-            <span
-              className="cover-frames"
-              ref={strip}
-              style={{
-                backgroundImage: "url(" + rotate.url + ")",
-                backgroundSize: String(columns * 100) + "% " + String(rows * 100) + "%",
-              }}
-            />
-          )}
-          {still.url && (
-            <span className="turn-badge" title={rotate.error || "Move across to rotate"}>
-              <Icon name="spin" size={17} />
-              {rotate.error ? "Still" : scrub && !rotate.url ? "…" : "360°"}
+            <span className={"cover-empty" + (still.pending ? " loading" : "")}>
+              <Icon name="cube" size={34} />
+              {still.error
+                ? "Preview unavailable"
+                : still.pending
+                  ? "Preparing preview…"
+                  : item.heavy
+                    ? "On demand"
+                    : ""}
             </span>
           )}
         </div>
@@ -203,6 +106,34 @@ export function ModelCard({
           </div>
         </div>
       </a>
+      <div className="preview-actions">
+        <button
+          ref={opener}
+          type="button"
+          className="preview-enlarge"
+          aria-label={"Enlarge preview for " + item.name}
+          aria-haspopup="dialog"
+          title="Enlarge preview"
+          onClick={() => {
+            setEnlarged(true);
+          }}
+        >
+          <Icon name="expand" size={16} />
+        </button>
+        {((item.heavy && !still.url) || still.error) && (
+          <button
+            className="load-cover"
+            type="button"
+            aria-label={(still.error ? "Retry preview for " : "Generate preview for ") + item.name}
+            title={still.error || "Generate this preview"}
+            disabled={still.pending}
+            onClick={still.generate}
+          >
+            <Icon name="resume" size={15} />
+            {still.pending ? "Preparing…" : still.error ? "Retry" : "Generate"}
+          </button>
+        )}
+      </div>
       <button
         type="button"
         className="card-star compact-btn"
@@ -212,18 +143,18 @@ export function ModelCard({
       >
         <Icon name="star" size={17} />
       </button>
-      {((item.heavy && !retry) || still.error) && (
-        <button
-          className="load-cover"
-          type="button"
-          title={still.error || "Generate this preview"}
-          onClick={() => {
-            load((n) => n + 1);
+      {enlarged && (
+        <PreviewDialog
+          item={item}
+          image={picture}
+          generated={!!still.url}
+          source={session}
+          onImageError={imageError}
+          onClose={() => {
+            setEnlarged(false);
+            opener.current?.focus();
           }}
-        >
-          <Icon name="resume" size={16} />
-          {still.error ? "Retry preview" : "Load preview"}
-        </button>
+        />
       )}
     </article>
   );
