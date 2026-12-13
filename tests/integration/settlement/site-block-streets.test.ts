@@ -536,3 +536,134 @@ it("does not infer infill policy from a matching spelling or an absent base edit
     installSiteProviders([...base, urbanBlocksSitePack, { ...parcelInfillSitePack }]),
   ).rejects.toThrow();
 });
+
+// A different axis, an authored bent spine and two non-square districts.
+// Neither services nor aperture positions are inferred from a presentation.
+const meander: SiteSketch = {
+  ...sample,
+  cellSize: 6.4,
+  relief: 2.35,
+  vegetation: 0.71,
+  courses: [
+    {
+      id: "bend",
+      layer: "road",
+      vertices: [
+        [9, 0],
+        [9, 4],
+        [14, 9],
+        [14, 14],
+        [12, 16],
+        [12, 22],
+      ],
+    },
+  ],
+  frontages: [
+    {
+      id: "old",
+      type: "built:Dwelling",
+      min: [-21, -44],
+      end: [30, -4],
+      count: [16, 19],
+      floors: [1, 2],
+      style: { period: 0.17, richness: 0.76, hue: 39 },
+    },
+    {
+      id: "shops",
+      type: "built:Retail",
+      min: [-21, -44],
+      end: [30, -4],
+      count: [4, 6],
+      floors: [1, 2],
+      style: { period: 0.24, richness: 0.72, hue: 33 },
+    },
+    {
+      id: "residents",
+      type: "built:MultiFamily",
+      min: [-8, 27],
+      end: [36, 75],
+      count: [11, 15],
+      floors: [3, 6],
+      style: { period: 0.77, richness: 0.67, hue: 165 },
+    },
+    {
+      id: "trade",
+      type: "built:Business",
+      min: [-8, 27],
+      end: [36, 75],
+      count: [5, 7],
+      floors: [2, 4],
+      style: { period: 0.81, richness: 0.58, hue: 201 },
+    },
+  ],
+};
+
+it("joins unequal opposing neighbourhoods to two distinct, bent street mouths", async () => {
+  const { field, plan, plots, kit } = await read(await generate(meander, 133437));
+  const routes = plan.blockStreets ?? [];
+  expect(routes).toHaveLength(2);
+  const domains = meander.frontages ?? [];
+  const heights = new Map<string, number>(),
+    shapes = new Set<string>(),
+    actual = new Set<string>();
+  const facings = new Set<number>();
+  for (const group of domains) {
+    const matching = plots.filter((p) => p.zone === group.id);
+    expect(matching.length).toBeGreaterThanOrEqual(group.count[0]);
+    expect(matching.length).toBeLessThanOrEqual(group.count[1]);
+    for (const { item, front, port } of matching) {
+      const service = field.sample(...front);
+      expect(service).toMatchObject({ road: true, water: false, bridge: false, y: item.y, port });
+      expect(kit.metadata.isSubtype(item.form, group.type)).toBe(true);
+      expect(item.style).toEqual(group.style);
+      expect(item.floors).toBeGreaterThanOrEqual(group.floors?.[0] ?? 1);
+      expect(item.floors).toBeLessThanOrEqual(group.floors?.[1] ?? 12);
+      shapes.add([item.width, item.depth].join(":"));
+      facings.add(item.turn);
+      heights.set(port, item.y);
+      const page = pageOf(item.at),
+        mesh = buildFrontierBlock(field, page).geometry;
+      const box = mesh?.owners.find((o) => o.id === item.id)?.bounds;
+      if (!mesh || !box || !verifyFrontierStock(field, page, mesh))
+        throw Error("Missing measured native premises");
+      // Quantize at one metre: neither vertex jitter nor palette differences
+      // prove a different building. Sort the horizontal extents so quarter
+      // turns alone cannot produce another footprint.
+      const dims = [box.max[0] - box.min[0], box.max[2] - box.min[2]].sort((a, b) => a - b);
+      actual.add([...dims, box.max[1] - box.min[1]].map(Math.round).join(":"));
+    }
+  }
+  expect(shapes.size).toBeGreaterThanOrEqual(3);
+  expect(actual.size).toBeGreaterThanOrEqual(8);
+  expect(facings.size).toBe(4);
+  expect(new Set(heights.values()).size).toBe(2);
+  for (const route of routes) {
+    const port = field.ports.find((p) => p.id === route.port),
+      zone = domains.find((g) => g.id === route.zone);
+    if (!port || !zone || port.out[0] !== 0) throw Error("Lost vertical survey outlet");
+    const stations = new Set<number>();
+    let low = Infinity,
+      high = -Infinity;
+    for (let z = zone.min[1]; z < zone.end[1]; z++)
+      for (let x = zone.min[0]; x < zone.end[0]; x++) {
+        const t = field.sample(x, z);
+        low = Math.min(low, t.y);
+        high = Math.max(high, t.y);
+        // Exclude all commissioned rungs and collectors; measure only the
+        // inherited arterial, not the analytic guide behind its rasterization.
+        if (
+          t.road &&
+          t.port === route.port &&
+          !route.rows.includes(z) &&
+          Math.abs(x - port.at[0]) <= port.swing
+        )
+          stations.add(x);
+      }
+    expect(high - low).toBeGreaterThan(1.5);
+    expect(stations.size).toBeGreaterThanOrEqual(3);
+    const head = route.rows[0],
+      arm = route.columns[0];
+    if (head === undefined || arm === undefined) throw Error("Missing collector");
+    await inspectPage(field, [arm, head]);
+  }
+}, 45000);
