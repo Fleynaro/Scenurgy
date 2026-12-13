@@ -1,3 +1,4 @@
+import { continuityOrder } from "./continuity";
 import { gradeScopes, commonGrade } from "./side-grade";
 import { promenadeSetback } from "./promenade";
 import { commonRims } from "./urban-rim";
@@ -72,11 +73,13 @@ export function planDistricts(
   let scans = 0,
     probes = 0,
     faces = 0;
+  const probeLimit = 180_000,
+    faceLimit = 300_000;
   const probe = () => {
-    if (++probes > 180_000) throw budget;
+    if (++probes > probeLimit) throw budget;
   };
   const spend = () => {
-    if (++faces > 300_000) throw budget;
+    if (++faces > faceLimit) throw budget;
   };
   try {
     const issue = regionIssue(context, zones);
@@ -200,6 +203,10 @@ export function planDistricts(
       );
       return { zone, offers };
     });
+    // The envelope is still an optimistic upper bound. If even that
+    // bound equals the demand, *every* compatible owner slot is needed.
+    // Preserve the proven capacity-first order in those districts.
+    const full = new Set<string>();
     if (installedBlockStreets(kit, kit.metadata.lock)) {
       // A millimetre of facade freedom cannot create a new page. Check
       // collective capacity *before* exponential parcel backtracking. Only
@@ -224,12 +231,13 @@ export function planDistricts(
         for (const page of pages) group.pages.add(page);
         groups.set(key, group);
       }
-      for (const group of groups.values()) {
+      for (const [key, group] of groups) {
         const potential = group.offers.length
           ? pairPotential(group.offers.flat(), grants)
           : undefined;
-        if (group.pages.size + (potential?.pages.size ?? 0) < group.required)
-          return { kind: "Unresolved", reason: "NoFrontage" };
+        const ceiling = group.pages.size + (potential?.pages.size ?? 0);
+        if (ceiling < group.required) return { kind: "Unresolved", reason: "NoFrontage" };
+        if (ceiling === group.required) full.add(key);
         if (!potential?.pages.size) continue;
         // Keep complementary candidates adjacent without selecting a particular
         // page corner or story type. The previous affinity order breaks ties.
@@ -245,6 +253,13 @@ export function planDistricts(
       }
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
+    const prefer = continuityOrder(context, proposals, full, (work) => {
+      // Leave at least half of the original account to ordinary physical
+      // search. Exhausting just the preference drops it, never a proposal.
+      if (probes + work > probeLimit / 2) return false;
+      probes += work;
+      return true;
+    });
     const alignments = new Set(effective.filter((z) => z.promenade).map((z) => z.id));
     const inset = new Set(effective.filter((z) => z.walkWidth !== undefined).map((z) => z.id));
     const measure = districtProof(context);
@@ -343,7 +358,13 @@ export function planDistricts(
     const fit = () => admitted?.(selected) ?? "Fits";
     // Enumerate combinations, not permutations. No existing occupancy is
     // rewritten during a backtrack. At most 128 owners and 16 service groups bound the recursion.
-    const place = (i: number, start: number, achieved: number): boolean => {
+    const place = (
+      i: number,
+      start: number,
+      achieved: number,
+      guided: boolean,
+      branch?: readonly Offer[],
+    ): boolean => {
       const group = proposals[i];
       if (!group) {
         const result = fit();
@@ -351,23 +372,33 @@ export function planDistricts(
         if (result === "TooLarge") fitState.resourceRefused = true;
         return result === "Fits";
       }
-      if (achieved === group.zone.count[0]) return place(i + 1, 0, 0);
-      for (let j = start; j < group.offers.length; j++) {
-        const offer = group.offers[j];
+      if (achieved === group.zone.count[0]) return place(i + 1, 0, 0, guided);
+      if (guided && (probes >= probeLimit / 2 || faces >= faceLimit / 2)) return false;
+      const candidates = branch ?? group.offers;
+      const ranked = guided ? prefer?.(group.zone.id, candidates, start, selected) : undefined;
+      const ordered = ranked ?? candidates;
+      for (let j = ranked ? 0 : start; j < ordered.length; j++) {
+        const offer = ordered[j];
+        if (guided && (probes >= probeLimit / 2 || faces >= faceLimit / 2)) break;
         if (!offer || !add(offer)) continue;
-        if (place(i, j + 1, achieved + 1)) return true;
+        if (place(i, j + 1, achieved + 1, guided, ordered)) return true;
         undo(offer);
+        // A policy is not authority to spend the entire physical search
+        // chasing a nicer distribution. On the first dead branch restore
+        // every reservation, retain measured offers, and let the original
+        // capacity-first search use the remainder of the same accounts.
+        if (guided) return false;
       }
       return false;
     };
-    let placed = place(0, 0, 0);
+    let placed = (!!prefer && place(0, 0, 0, true)) || place(0, 0, 0, false);
     // Keep the exact original successful selection and optional infill. Only
     // an actual refusal opens other heights on the same already-drawn lots.
     // The restored stack reuses approval bytes and unsuccessful readings;
     // neither terrain, candidate order nor remaining work is resampled.
     if (!placed && floorRetry.eligible) {
       floorRetry.enabled = true;
-      placed = place(0, 0, 0);
+      placed = place(0, 0, 0, false);
     }
     if (!placed)
       return {
@@ -378,8 +409,20 @@ export function planDistricts(
     // infill cannot consume that witness when another probe is too expensive.
     optional: for (const group of proposals) {
       let n = group.zone.count[0];
-      for (const offer of group.offers) {
+      let pool: readonly Offer[] = group.offers,
+        refresh = true;
+      for (let j = 0; j < pool.length; j++) {
         if (n === group.zone.count[1]) break;
+        if (refresh && prefer) {
+          const ranked = prefer(group.zone.id, pool, j, selected);
+          if (ranked) {
+            pool = ranked;
+            j = 0;
+          }
+          refresh = false;
+        }
+        const offer = pool[j];
+        if (!offer) break;
         let added: boolean;
         try {
           added = add(offer);
@@ -392,8 +435,10 @@ export function planDistricts(
         }
         if (!added) continue;
         const result = fit();
-        if (result === "Fits") n++;
-        else {
+        if (result === "Fits") {
+          n++;
+          refresh = true;
+        } else {
           undo(offer);
           if (result === "Exhausted") break optional;
         }

@@ -817,6 +817,40 @@ const historical: readonly {
       "urbanrims",
     ],
   },
+  {
+    // Exact frontier vegetation seats before the frontage continuity preference.
+    lock: "13e4fde01ef0f28f54263d20b4be1a4a34b531a4ddfb02ff82d3fa8b2b135b18",
+    versions: {
+      ...firstOutdoorVersions,
+      karst: "1.2.0",
+      habitat: "1.9.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.6.0",
+      palette: "1.1.0",
+      urbanpairs: "1.1.0",
+      urbanrims: "1.2.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+      "urbanpairs",
+      "urbanrims",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

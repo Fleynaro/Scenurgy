@@ -54,6 +54,7 @@ export {
   urbanRimSitePack,
   urbanAxisSitePack,
   urbanWalkSitePack,
+  urbanContinuitySitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

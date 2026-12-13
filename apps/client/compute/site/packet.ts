@@ -26,6 +26,7 @@ import {
   installedUrbanRims,
   installedPromenade,
   installedPromenadeWalk,
+  installedUrbanContinuity,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -176,6 +177,7 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.continuity === undefined || f.continuity === true) &&
             (f.walkWidth === undefined ||
               (typeof f.walkWidth === "number" && f.walkWidth >= 0.9 && f.walkWidth < 2.5)) &&
             (f.promenade === undefined ||
@@ -442,6 +444,11 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (
+    v.request.frontages?.some((z) => z.continuity) &&
+    !installedUrbanContinuity(installation, v.catalog)
+  )
+    throw Error("Unlinked promenade continuity preference");
   if (
     v.request.frontages?.some((z) => z.sharedGrade) &&
     !installedSharedGrade(installation, v.catalog)

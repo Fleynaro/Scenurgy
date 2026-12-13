@@ -257,7 +257,7 @@ it("retains the incised cave edition before the oblique promenade extension", as
   const priorLock = "34acfa8591a03aa18621842bcdb2c89087e1179a68f26f6685030d34ea75dda9";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
+  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.3\.0(?:-|$)/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
   expect(prior.metadata.packPin("karst")).toEqual(active.metadata.packPin("karst"));
@@ -267,7 +267,7 @@ it("retains the exact oblique edition before measured sidewalk widths", async ()
   const priorLock = "a454a19a2efa7ed43a2589bc9ef71b269b3f6c743b4169c0e526ab19de6f1374";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
+  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.3\.0(?:-|$)/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
   expect(prior.metadata.packPin("karst")).toEqual(active.metadata.packPin("karst"));
@@ -280,7 +280,7 @@ it("retains the exact measured sidewalk edition before shared side grade", async
   expect(active.metadata.packPin("urbanpairs")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanpairs")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
-  expect(prior.metadata.packPin("urbanrims")).toEqual(active.metadata.packPin("urbanrims"));
+  expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
 }, 20000);
 
 it("retains the exact graded district edition before signed frontier vegetation seats", async () => {
@@ -291,6 +291,16 @@ it("retains the exact graded district edition before signed frontier vegetation 
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("habitat")?.version).toMatch(/^1\.8\.0(?:-|$)/u);
   expect(prior.metadata.packPin("urbanpairs")).toEqual(active.metadata.packPin("urbanpairs"));
+}, 20000);
+
+it("retains the exact frontier seats before the frontage continuity preference", async () => {
+  const priorLock = "13e4fde01ef0f28f54263d20b4be1a4a34b531a4ddfb02ff82d3fa8b2b135b18";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.3\.0(?:-|$)/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
+  expect(prior.metadata.packPin("habitat")).toEqual(active.metadata.packPin("habitat"));
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {

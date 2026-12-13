@@ -1267,3 +1267,62 @@ stations occupied 290 → 282 distinct stations including the collars.
 The −X longest **internal** gap fell to 39.22 m, but a long unbuilt end
 replaced it. Less exclusive earthwork is not a frontage continuity
 objective and these views do not establish dense downtown development.
+
+### Balancing measured promenades (`urbanrims` 1.3.0)
+
+Choose **Prefer shorter gaps between entrances** once in an exact shared
+district, or set `continuity: true` / `urbanrims:continuity(groupId)`.
+The same district needs a `promenade` and `walkWidth`, not necessarily on
+the same service. Install `urbanContinuitySitePack` instead of
+`urbanWalkSitePack`. No old pin acquires this operation. Omitting the
+preference uses the original order. No new geometry receipt is trusted.
+
+The public street, setbacks, floors, pins, count bounds and page limits
+are fixed first. On each side of the straight tangent, the planner removes
+protected intervals, water and obstructions along the depth needed by the
+shallowest eligible offer, including its rear margin. It ranks existing
+entrance candidates by the longest available gap they split, then the
+longer of the two remaining intervals, then existing affinity and stable
+identity. Both end gaps count. For a common tangent the pitch-to-metres
+factor is constant, so the ordering uses integer slots, not rounded yaw.
+Only the **ordering** uses entrance stations. Physical reservations, stock,
+native landings and checks are unchanged. The test separately measures
+the resulting facade spans from indexed ground-floor jambs and doors.
+
+One guided pass tries the required counts. A dead end restores reservations
+before the original capacity-first search; already measured candidates and
+the same 180,000 probes and 300,000 face credits are reused. No new budget
+is granted. If the optimistic owner bound already equals the minimum,
+capacity wins from the start. Seed 11902 therefore keeps the original ten
+owners on nine pages, **including** its 182.38 m gap. Optional infill can
+only use the remaining budget after a complete minimum passed.
+
+The paired tests replay the same requests with only this preference off
+and on, preserve the pinned beacon and both 1.18 m walks and leave the
+street graph unchanged. **Longest** is the worst eligible gap, including
+ends, between projected front masonry spans; **frontage** is their union.
+It is not a sum of paper parcel widths.
+
+| Seed / side | Eligible length | Owners | Longest gap       | Frontage        |
+| ----------- | --------------: | ------ | ----------------- | --------------- |
+| 447 / −X    |        357.36 m | 4 → 5  | 143.72 → 122.29 m | 54.51 → 64.98 m |
+| 447 / +X    |        357.36 m | 6 → 5  | 130.82 → 123.02 m | 75.08 → 65.82 m |
+| 215 / −Z    |        302.33 m | 2 → 3  | 174.31 → 152.99 m | 36.29 → 36.54 m |
+| 215 / +Z    |        355.24 m | 5 → 4  | 111.30 → 72.71 m  | 56.70 → 55.80 m |
+
+For 447 the eligible length is the full tangent (387.41 m including
+returns, with no marked exclusions). Across both sides total frontage is
+129.58 → 130.80 m and ground slabs 1,531 → 1,550 m². There are still 114
+foundation and 282 unique graded stations. The largest checked new packet
+is 1,760,700 bytes. Seed 215 rotates the axis and removes a 52.91 m
+polygon recess from the negative side of a 355.24 m tangent (385.27 m
+including returns). Whole-tangent −Z gap without deducting the recess:
+284.20 → 152.99 m. Actual total spans are **92.99 → 92.34 m**, slabs
+1,112 → 1,102 m². The new plan checks 18 pages and the largest packet is
+1,541,226 bytes. A better spread need not add built area. The objective
+is a bounded preference, not a global minimum or a dense-core guarantee.
+
+Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'frontage continuity'`
+with the 1.3 reader. Coverage includes cold indexed readback, eligibility
+of the protected recess, service reordering, immutable pins, malformed
+or duplicate claims and older reader refusal.

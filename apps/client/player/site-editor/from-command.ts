@@ -436,6 +436,7 @@ export function sketchCandidate(
         min: [grid(box.min[0] / step), grid(box.min[2] / step)],
         end: [grid(box.max[0] / step), grid(box.max[2] / step)],
         count: [scalar(args[3]), scalar(args[4])],
+        ...(extra("urbanrims:continuity") && { continuity: true as const }),
         ...(sidewalk && { walkWidth: scalar(sidewalk[1]) }),
         ...(start && end && { promenade: [start, end] as const }),
         ...(ring?.kind === "region" && {

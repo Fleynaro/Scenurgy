@@ -1,3 +1,4 @@
+import { inspectContinuity } from "./street-continuity";
 import { inspectGrade } from "./street-grade";
 import { inspectPromenade } from "./street-promenade";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
@@ -52,6 +53,7 @@ import {
   urbanRimSitePack,
   urbanAxisSitePack,
   urbanWalkSitePack,
+  urbanContinuitySitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -1909,4 +1911,175 @@ it("shared side grade requires both linked implementation and explicit role cons
   const { result, journal, before } = await generate(exclusive, 123);
   expect(result.kind).not.toBe("Committed");
   expect(journal.snapshot()).toEqual(before);
+}, 45000);
+
+// This recess leaves the public street and its protected halo intact,
+// but withholds a seven-station strip from the buildable negative side.
+const gapPark: readonly Cell[] = [
+  [-70, -31],
+  [-51, -31],
+  [-51, -18],
+  [-44, -18],
+  [-44, -31],
+  [-4, -31],
+  [-4, 45],
+  [-70, 45],
+];
+function recessedLine(): SiteSketch {
+  const base = measuredLine(false);
+  return {
+    ...base,
+    frontages: (base.frontages ?? []).map((z, i) =>
+      i === 0
+        ? { ...z, outline: gapPark, count: [4, 4] as const }
+        : { ...z, count: [3, 3] as const },
+    ),
+  };
+}
+function continuityVariant(input: SiteSketch, group: number): SiteSketch {
+  return {
+    ...input,
+    frontages: (input.frontages ?? []).map((z, i) =>
+      i === group ? { ...z, continuity: true as const } : z,
+    ),
+  };
+}
+it.each([
+  [447, gradeAxis(), 1, undefined],
+  [215, recessedLine(), 0, [-51, -44]],
+] as const)(
+  "frontage continuity measures both sides of the same cold street, seed %i",
+  async (seed, source, axis, notch) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(continuityVariant(source, 0)), vocabulary);
+    const cold = await read(await generate(source, seed));
+    const data = await generate(input, seed);
+    const { field, grid, plots, request, plan, kit } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(grid).toEqual(cold.grid);
+    expect(plan.placed).toEqual(cold.plan.placed);
+    expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+    expect(plots.length).toBe(cold.plots.length);
+    for (const z of source.frontages ?? [])
+      expect(plots.filter((p) => p.zone === z.id)).toHaveLength(z.count[0]);
+    const before = inspectContinuity(cold.field, axis, slabAreas, notch);
+    const after = inspectContinuity(field, axis, slabAreas, notch);
+    expect(after.worst).toBeLessThan(before.worst);
+    for (const side of ["minus", "plus"] as const) {
+      expect(after[side].eligible.longest).toBeLessThan(before[side].eligible.longest);
+      expect(after[side].eligible.available).toBe(before[side].eligible.available);
+      expect(after[side].owners).toBeGreaterThan(0);
+    }
+    expect(Math.abs(after.plus.owners - after.minus.owners)).toBeLessThan(
+      Math.abs(before.plus.owners - before.minus.owners),
+    );
+    expect(after.total).toBeGreaterThan(0);
+    expect(after.plates).toBeGreaterThan(0);
+    await inspectPromenade(field, grid, axis);
+    const evidence = inspectGrade(field);
+    const payloadProof = await inspectPairs(field, slabAreas, evidence.rights);
+    expect(payloadProof.plates).toBeCloseTo(after.plates);
+    expect(payloadProof.owners).toBe(plots.length);
+    if (notch) {
+      expect(after.minus.eligible.available).toBeLessThan(after.length);
+      const outside = (x: number, z: number) => x < notch[0] || x >= notch[1] || z >= -18;
+      for (const { item } of plots) expect(visitPad(item, outside)).toBe(true);
+      for (let x: number = notch[0]; x < notch[1]; x++)
+        for (let z = -31; z < -18; z++) expect(field.sample(x, z).road).toBe(false);
+    }
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: pageOf(plots[0]?.front ?? [0, 0]),
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(() => payload(bind, { ...kit })).toThrow();
+    const duplicate = {
+      ...request,
+      frontages: request.frontages?.map((z) => ({ ...z, continuity: true as const })) ?? [],
+    };
+    expect(() => payload({ ...bind, request: duplicate }, kit)).toThrow();
+    expect(planSiteFrontier(duplicate, plan, kit.stock, kit).kind).toBe("Unresolved");
+  },
+  60000,
+);
+
+it("frontage continuity is independent of which service declared it and request order", async () => {
+  const spec = gradeAxis();
+  const first = await read(await generate(continuityVariant(spec, 0), 447));
+  const alternate = continuityVariant(spec, 1);
+  const next = await read(
+    await generate({ ...alternate, frontages: [...(alternate.frontages ?? [])].reverse() }, 447),
+  );
+  expect(next.grid).toEqual(first.grid);
+  expect(next.plots).toEqual(first.plots);
+}, 45000);
+
+it("frontage continuity preserves the capacity-first witness when every available page slot is required", async () => {
+  const spec = measuredLine(false);
+  const cold = await read(await generate(spec, 11902));
+  const same = await read(await generate(continuityVariant(spec, 0), 11902));
+  expect(same.plots).toHaveLength(10);
+  expect(new Set(same.plots.map((q) => pageOf(q.item.at).join(":"))).size).toBe(9);
+  expect(same.plots).toEqual(cold.plots);
+}, 45000);
+
+it("frontage continuity is a once-per-volume preference on a measured promenade only", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+    urbanGradeSitePack,
+    siteBuildings,
+  ];
+  const prior = await installSiteProviders([...base, urbanWalkSitePack]);
+  await expect(
+    installSiteProviders([...base, urbanWalkSitePack, urbanContinuitySitePack]),
+  ).rejects.toThrow();
+  await expect(installSiteProviders([...base, { ...urbanContinuitySitePack }])).rejects.toThrow();
+  const spec = continuityVariant(gradeAxis(), 0);
+  expect(() => readSiteSketch(canonicalJson(spec), sketchVocabulary(prior))).toThrow();
+  const vocabulary = sketchVocabulary(await bundledSite());
+  for (const invalid of [
+    continuityVariant(spec, 1),
+    continuityVariant(promenadeSketch(false), 0),
+    continuityVariant(gradeDistrict(false), 0),
+  ]) {
+    expect(() => readSiteSketch(canonicalJson(invalid), vocabulary)).toThrow();
+    const { result, before, journal } = await generate(invalid, 11902);
+    expect(result.kind).not.toBe("Committed");
+    expect(journal.snapshot()).toEqual(before);
+  }
+}, 45000);
+
+it("frontage continuity keeps the hard prefix before optional infill, even without paired owner rights", async () => {
+  const open = promenadeSketch(false);
+  const input = continuityVariant(
+    {
+      ...open,
+      frontages: open.frontages?.map((z, i) => (i === 0 ? { ...z, walkWidth: 1.16 } : z)) ?? [],
+    },
+    1,
+  );
+  const { plots, grid, plan } = await read(await generate(input, 346));
+  expect(grid.subdivide).toBeUndefined();
+  expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+  expect(plots.length).toBeGreaterThan(3);
+  expect(new Set(plots.map((p) => pageOf(p.item.at).join(":"))).size).toBe(plots.length);
+  for (const z of input.frontages ?? []) {
+    const n = plots.filter((q) => q.zone === z.id).length;
+    expect(n).toBeGreaterThanOrEqual(z.count[0]);
+    expect(n).toBeLessThanOrEqual(z.count[1]);
+  }
 }, 45000);

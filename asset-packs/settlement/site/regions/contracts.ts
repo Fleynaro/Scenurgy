@@ -19,6 +19,7 @@ import {
   installedUrbanRims,
   installedPromenade,
   installedPromenadeWalk,
+  installedUrbanContinuity,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -87,6 +88,9 @@ export interface FrontageZone extends StationBox {
   /** Require real oblique frontage at the supplied street. Other services
    * with identical bounds share this obligation, never a second road. */
   readonly promenade?: Promenade;
+  /** One optional preference per exact shared volume, not permission to
+   * remove a park, reduce a setback or relocate a pinned building. */
+  readonly continuity?: true;
   /** Exact minimum clear width in metres on either side, normal to the axis. */
   readonly walkWidth?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
@@ -296,6 +300,8 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.continuity !== undefined &&
+        (!Object.is(zone.continuity, true) || !installedUrbanContinuity(kit, grant.catalog))) ||
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||

@@ -94,7 +94,7 @@ export function fitsPromenadeWalk(
  * specify the line, its walks and subdivision in any declaration order. */
 export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: number) {
   for (const z of zones) {
-    if (z.walkWidth === undefined && !z.subdivide) continue;
+    if (z.walkWidth === undefined && !z.subdivide && z.continuity === undefined) continue;
     const group = zones.filter(
       (q) =>
         q.min[0] === z.min[0] &&
@@ -104,9 +104,16 @@ export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: numbe
     );
     const axis = group.find((q) => q.promenade)?.promenade;
     if (!axis) {
-      if (z.walkWidth !== undefined) return false;
+      if (z.walkWidth !== undefined || z.continuity !== undefined) return false;
       continue;
     }
+    // This policy acts on all uses of the street, not on the issuing
+    // service alone. A second declaration would count it twice.
+    if (
+      z.continuity !== undefined &&
+      (!Object.is(z.continuity, true) || group.some((q) => q !== z && q.continuity !== undefined))
+    )
+      return false;
     const width = group.find((q) => q.walkWidth !== undefined)?.walkWidth;
     if (
       !fitsPromenadeWalk(axis, pitch, width) ||

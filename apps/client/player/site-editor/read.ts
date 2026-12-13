@@ -338,11 +338,17 @@ export function readSiteSketch(
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
           ...(vocabulary.sharedGrades ? ["sharedGrade"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
+          ...(vocabulary.urbanContinuity ? ["continuity"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
         path,
       );
+      if (row.continuity !== undefined && row.continuity !== true)
+        return invalid(
+          path + "/continuity",
+          "Omit the preference, or set it to true on one service of a measured promenade.",
+        );
       if (row.sharedGrade !== undefined && (row.sharedGrade !== true || row.subdivide !== true))
         return invalid(
           path + "/sharedGrade",
@@ -498,6 +504,7 @@ export function readSiteSketch(
           "An oblique walking street cannot also carry motor lanes.",
         );
       frontages.push({
+        ...(row.continuity && { continuity: true as const }),
         ...(row.walkWidth !== undefined && {
           walkWidth: number(row.walkWidth, 0.9, 2.5, path + "/walkWidth"),
         }),
@@ -520,7 +527,9 @@ export function readSiteSketch(
   if (!validPromenadeWalks(frontages, cellSize))
     return invalid(
       "/frontages",
-      "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
+      frontages.some((z) => z.continuity)
+        ? "Use the gap preference once per aligned district, with a feasible promenade and a measured sidewalk."
+        : "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
     );
   for (const z of frontages)
     if (

@@ -12,6 +12,7 @@ import {
   urbanAxisSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
+  urbanWalkSitePack,
 } from "./specialists/site/regional";
 
 /** Earlier authenticated provider editions remain readers, never fresh offers. */
@@ -26,6 +27,7 @@ export default [
   karstSitePack,
   erodedKarstSitePack,
   urbanRimSitePack,
+  urbanWalkSitePack,
   urbanAxisSitePack,
   urbanPairSitePack,
 ] as const;

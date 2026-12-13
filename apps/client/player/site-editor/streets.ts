@@ -338,6 +338,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       ),
     );
   }
+  const continuity = element("input");
+  continuity.type = "checkbox";
+  if (vocabulary.urbanContinuity)
+    optional.append(
+      labeled("Prefer shorter gaps between entrances", continuity),
+      element(
+        "p",
+        "Set once per district with a measured promenade. Balance both sides while keeping protected land, exact counts and individual frontage rules.",
+        "site-intro",
+      ),
+    );
   const subdivide = element("input");
   subdivide.type = "checkbox";
   if (vocabulary.urbanPairs)
@@ -476,6 +487,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       return;
     }
     const draft: Zone = {
+      ...(vocabulary.urbanContinuity && continuity.checked && { continuity: true as const }),
       ...(vocabulary.urbanWalks && sidewalk.value.trim() && { walkWidth: sidewalk.valueAsNumber }),
       ...(a && b && { promenade: [a, b] as const }),
       ...(outline.length > 0 && { outline }),
@@ -545,6 +557,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     sidewalk.value = zone?.walkWidth === undefined ? "" : String(zone.walkWidth);
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
+    continuity.checked = !!zone?.continuity;
     common.checked = !!zone?.sharedGrade;
     subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
@@ -556,6 +569,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     richness.value = String(style.richness);
     hue.value = String(style.hue);
     optional.open =
+      continuity.checked ||
       zone?.walkWidth !== undefined ||
       !!zone?.promenade ||
       !!zone?.outline ||
@@ -651,6 +665,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               (zone.promenade ? " · oblique promenade" : "") +
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
+              (zone.continuity ? " · balance entrances" : "") +
               (zone.sharedGrade ? " · common side grading" : "") +
               (zone.collectorLane !== undefined
                 ? " · 2 × " + String(zone.collectorLane) + " m"

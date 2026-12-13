@@ -296,6 +296,27 @@ export const urbanWalkSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Planning preference, never a new construction grant. One opted-in
+ * service in an exact shared volume applies the same order to every use. */
+export const urbanContinuitySitePack: SiteProviderPack = freezeData({
+  ...urbanWalkSitePack,
+  version: "1.3.0",
+  symbols: [
+    ...urbanWalkSitePack.symbols,
+    {
+      id: "urbanrims:continuity",
+      kind: "operation",
+      label: "Prefer smaller gaps on both sides of this measured promenade",
+      signature: { args: [text], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanWalkSitePack.usage,
+    "urbanrims:continuity":
+      "Signed frontage group key. Declare at most once per common district with a promenade and measured sidewalk. Prefer entrances splitting the largest open stretches on either side. This is search order, not a density guarantee. Exclusions and hard constraints are never weakened.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -377,6 +398,10 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.continuity !== undefined) {
+      ensure(Object.is(zone.continuity, true));
+      constraints.push(author.require(key + "Continuity", "urbanrims:continuity", zone.id));
+    }
     if (zone.walkWidth !== undefined)
       constraints.push(
         author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
@@ -473,6 +498,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(Number.isSafeInteger(n) && n * step === v);
     return n;
   };
+  const continuity = new Set<string>();
   const grades = new Set<string>();
   const subdivisions = new Set<string>();
   const sidewalks = new Map<string, number>();
@@ -511,6 +537,12 @@ export function projectRegions(ir: GenerationIR, step: number) {
         key,
         region.vertices.map(([x, z]) => [cell(x), cell(z)] as const),
       );
+      continue;
+    }
+    if (t.op === "urbanrims:continuity") {
+      const key = label(t.args[0]);
+      ensure(!continuity.has(key));
+      continuity.add(key);
       continue;
     }
     if (t.op === "urbanpairs:sidegrade") {
@@ -600,6 +632,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(walkWidth !== undefined && { walkWidth }),
       ...(promenade && { promenade }),
       ...(outline && { outline }),
+      ...(continuity.delete(z.id) && { continuity: true as const }),
       ...(grades.delete(z.id) && { sharedGrade: true as const }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
@@ -612,6 +645,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     sidewalks.size === 0 &&
       axes.size === 0 &&
       outlines.size === 0 &&
+      continuity.size === 0 &&
       grades.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&

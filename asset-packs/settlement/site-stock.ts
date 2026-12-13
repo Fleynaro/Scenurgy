@@ -11,7 +11,7 @@ import {
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanGradeSitePack,
-  urbanWalkSitePack,
+  urbanContinuitySitePack,
 } from "./specialists/site/regional";
 import { seatedSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -42,7 +42,7 @@ export default [
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanGradeSitePack,
-  urbanWalkSitePack,
+  urbanContinuitySitePack,
   incisedKarstSitePack,
   foldedSitePack,
   cleftSitePack,

@@ -48,6 +48,7 @@ export {
   installedUrbanRims,
   installedPromenade,
   installedPromenadeWalk,
+  installedUrbanContinuity,
   installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,
