@@ -33,6 +33,8 @@ export interface StaticAssetInput {
   /** Pinned semantic setting for registry eligibility. */ readonly setting: QualifiedSymbol;
   /** Original digest-pinned manifest bytes. */ readonly manifests: readonly LogicalManifest[];
   /** Previously committed recipe, present only on a cold measurement job. */ readonly retained?: AssetRecipeRecord;
+  /** Host grants this one versioned read of its exact whole-room plane; default absent. */
+  readonly readFloor?: true;
   /** Current immutable specialist input and job fence. */ readonly operation: ProviderInput<ProviderData>;
   /** External support observations and resolved pose. Scope comes from the same provider input. */
   readonly placement: Omit<StaticPlacement, "scope" | "frame">;
@@ -129,8 +131,10 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
   const row = logicalFields(
     decodeStrictJson(new TextDecoder("utf-8", { fatal: true }).decode(packet)),
     ["type", "provider", "setting", "manifests", "operation", "placement"],
-    ["retained"],
+    ["retained", "readFloor"],
   );
+  if (row.readFloor !== undefined && row.readFloor !== true)
+    throw new RangeError("Invalid static floor read grant");
   const op = logicalFields(row.operation, [
     "params",
     "frame",
@@ -199,6 +203,7 @@ export function decodeStaticAssetInput(packet: ArrayBuffer): StaticAssetInput {
     throw new RangeError("Retained construction pins do not match the trial");
   return {
     ...(retained && { retained }),
+    ...(row.readFloor === true && { readFloor: true }),
     type: parseSymbol(row.type, "/type"),
     provider: parseSymbol(row.provider, "/provider"),
     setting: parseSymbol(row.setting, "/setting"),

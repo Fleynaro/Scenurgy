@@ -1,3 +1,4 @@
+import { staticFloorSupportQuery } from "@scenurgy/asset-sdk";
 import {
   canonicalHash,
   canonicalJson,
@@ -172,6 +173,7 @@ async function install(
 function floorStock(metadata: Catalog, stockPin: PackPin, station: string, member: string) {
   const types = new Set<string>();
   const domains = new Map<string, Readonly<Record<string, readonly string[]>>>();
+  const supportReaders = new Set<string>();
   const byValue = new Map<string, Set<string>>();
   // Keys are unambiguous: symbol and parameter names cannot contain these separators.
   const offer = (provider: string, type: string) => provider + "/" + type;
@@ -180,6 +182,7 @@ function floorStock(metadata: Catalog, stockPin: PackPin, station: string, membe
     for (const { type, provider } of metadata.providerOutputsForType(parent, floorContext)) {
       types.add(type);
       const key = offer(provider.id, type);
+      if (provider.planReads?.includes(staticFloorSupportQuery.contract)) supportReaders.add(key);
       if (domains.has(key)) continue;
       // The exact unchanged stock editions predate the optional manifest field.
       // An independent implementation or changed edition cannot inherit this decoder contract.
@@ -218,6 +221,9 @@ function floorStock(metadata: Catalog, stockPin: PackPin, station: string, membe
     /** @param provider - Admitted exact operation. @param type - Its selected output.
      * @returns The finite input domain or no supported construction projection. */
     parameterDomain: (provider: string, type: string) => domains.get(offer(provider, type)),
+    /** @param provider - Selected pinned operation. @param type - Exact output.
+     * @returns Whether this room host and manifest agree on the floor planning read contract. */
+    canReadFloor: (provider: string, type: string) => supportReaders.has(offer(provider, type)),
     /** @param type - Scope member requirement. @param field - Known projection key.
      * @param value - Requested literal. @returns Whether any compatible installed output advertises it.
      * This checks the vocabulary of a vacuous rule without asserting any member exists. */

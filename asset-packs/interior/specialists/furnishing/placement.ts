@@ -7,7 +7,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import { canonicalHash, canonicalJson, deriveSeedDigest, parseLocalId } from "@scenurgy/contracts";
 import type { GenerationIR, LocalId, QualifiedSymbol } from "@scenurgy/contracts";
-import { executeSpecialists } from "@scenurgy/generation";
+import { executeSpecialists, floorSupportFingerprint } from "@scenurgy/generation";
 import type {
   GenerationAttemptContext,
   SpecialistTask,
@@ -31,6 +31,7 @@ import type {
 } from "@scenurgy/interior-pack";
 import type { AssetBinding, WorldHead } from "@scenurgy/world";
 import { roomScope, support } from "./catalog";
+import type { FloorCatalog } from "./catalog";
 import type { Furnishing } from "./demand";
 
 /** Portable static provider request, identical for fresh and cold readback. */
@@ -38,6 +39,8 @@ export interface StockJob {
   readonly type: QualifiedSymbol;
   readonly provider: QualifiedSymbol;
   readonly operation: ProviderInput<ProviderData>;
+  /** Exact host grant, derived only from the admitted provider and room evidence. */
+  readonly readFloor?: true;
   /** Exact committed preparation for cold reference measurement. Never re-solve its parameters. */
   readonly retained?: AssetRecipeRecord;
   readonly placement: {
@@ -189,6 +192,7 @@ function floorRect(scope: GenerationIR["scope"]): FloorLayout["floor"] {
  * @param head - Whole-World publication or recovery fence.
  * @param roles - Fully bound functional graph. No World lookup by proximity.
  * @param operations - Independently installed probe and planning services.
+ * @param canReadFloor - Host grant resolved from the exact locked provider output.
  * @param execution - Attempt lifetime, original World fence and optional observations.
  * @param scope - Admitted placement bounds, possibly offset from the survey origin.
  * @param retained - Exact poses and recipes to remeasure without generating new choices.
@@ -198,6 +202,7 @@ export async function measureFloor(
   head: WorldHead,
   roles: readonly Furnishing[],
   operations: FloorOperations,
+  canReadFloor: FloorCatalog["canReadFloor"],
   execution: Pick<GenerationAttemptContext, "signal" | "observe"> & {
     readonly current: () => boolean;
   },
@@ -230,32 +235,40 @@ export async function measureFloor(
   const run = async (role: Furnishing, pose: LocalPose, samples?: readonly SurfaceSample[]) => {
     signal.throwIfAborted();
     const saved = retained?.get(role.role);
-    const dependency = saved?.recipe.dependencyFingerprint ?? fingerprint;
+    const readFloor = canReadFloor(role.provider, role.type);
+    const operation: ProviderInput<ProviderData> = {
+      frame: support.frame,
+      scope: { min: roomScope.min, max: roomScope.max },
+      catalog: head.catalog,
+      seed: head.seed,
+      feature: role.owner,
+      params: saved ? {} : role.params,
+      reads: [],
+      dependencyFingerprint: saved?.recipe.dependencyFingerprint ?? fingerprint,
+      token: {
+        world: head.world,
+        timeline: head.timeline,
+        revision: head.revision,
+        writerEpoch: head.writerEpoch,
+        session: role.owner,
+        branch: role.role,
+        job: parseLocalId("reference", ""),
+      },
+      budget: { bytes: 1024 * 1024, triangles: 12000, work: 128 },
+    };
+    const dependency = readFloor
+      ? await floorSupportFingerprint(operation, role.provider, role.type, support)
+      : operation.dependencyFingerprint;
+    if (!dependency || (saved && saved.recipe.dependencyFingerprint !== dependency))
+      return refuse("IncompleteContext");
+    signal.throwIfAborted();
     const job: StockJob = {
       ...(saved && { retained: saved.recipe }),
+      ...(readFloor && { readFloor: true }),
       type: role.type,
       provider: role.provider,
       placement: { pose, floor: support, ...(samples && { samples }) },
-      operation: {
-        frame: support.frame,
-        scope: { min: roomScope.min, max: roomScope.max },
-        catalog: head.catalog,
-        seed: head.seed,
-        feature: role.owner,
-        params: saved ? {} : role.params,
-        reads: [],
-        dependencyFingerprint: dependency,
-        token: {
-          world: head.world,
-          timeline: head.timeline,
-          revision: head.revision,
-          writerEpoch: head.writerEpoch,
-          session: role.owner,
-          branch: role.role,
-          job: parseLocalId("reference", ""),
-        },
-        budget: { bytes: 1024 * 1024, triangles: 12000, work: 128 },
-      },
+      operation: { ...operation, dependencyFingerprint: dependency },
     };
     const result = await operations.measure(structuredClone(job), signal);
     signal.throwIfAborted();

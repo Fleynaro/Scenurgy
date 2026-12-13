@@ -32,17 +32,23 @@ layout. Keep the gates open until their actual combined witnesses are verified.
 
 ### Installed static stock prerequisite
 
-The ordinary furnishing Worker now checks the selected provider's
-existing optional SDK planning phase before preparing fresh stock.
-[An independent real settle and ordinary desk](../tests/integration/generation/furnishing-provider-plan.test.ts)
-previously published while the settle requested an unbound support read.
-That trial, an unbound structured hint, an exhausted budget and
-cancellation now publish nothing. Payload-free approval retains
-byte-identical worker evidence and checkpoint data, and recovery builds
-the saved recipe without asking the planner. This is a conservative
-static-host boundary, not an implementation of arbitrary joint planning:
-nonempty plan envelopes and requested new reads still need a scoped
-coordinator binding before any prepare call.
+The ordinary furnishing Worker checks the chosen provider's optional SDK
+planning phase before preparing fresh stock. An independently enrolled
+supplier may now request the already-measured room plane using the exact
+[versioned read contract](../packages/asset-sdk/README.md#a-bounded-static-support-read).
+The provider manifest and the room host must both authorize it. One bounded
+continuation reuses the current Worker lease; no slot waits on another task.
+The dependency fingerprint pins the room, support plane, world, catalog,
+provider/output and durable owner, without changing earlier recipe bytes.
+
+[Two ordinary World.Generate proofs](../tests/integration/generation/furnishing-provider-plan.test.ts)
+accept a real settle and desk only after reference geometry and solid contact
+checks. Wrong scope, fabricated input reads or exhausting the allowance writes
+no event or receipt. Cold recovery rederives the proof and builds only the saved
+recipes; even a valid recipe built for a different owner is refused. The old
+payload-free witness still produces byte-identical evidence and checkpoint
+data. Arbitrary dependency producers and nonempty plan envelopes are not
+handled on this static path, and this does not close the Stage 1 release gate.
 
 ## Integrated recovery audit
 

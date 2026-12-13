@@ -500,6 +500,13 @@ have one append and one owner; the held far access strip is not permission
 to mix catalogs, heights or World axes. The supported bearing and this
 read grant neither an additional mount nor a way around F11.
 
+## Read a measured shoulder on a signed sidewalk
+
+The [indexed fixture receiver](sidewalk-receiver/README.md) reopens a real
+non-cardinal walkway, and locates installed native ground fixtures against
+both visual tiers and original native pavement. It keeps a separate clear
+pedestrian prism without creating a signed plot or new World owner.
+
 ## Compose a checked road graph in one request
 
 The [native road role graph](road-graph/README.md) combines scoped elevated

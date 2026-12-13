@@ -7,28 +7,19 @@ import {
 import type {
   AssetBounds,
   BuiltAsset,
+  FloorEvidence,
   GeometryBatch,
   LocalPose,
   PreparedAsset,
   SupportPort,
 } from "@scenurgy/asset-sdk";
-import type { DurableId, LocalId, Vec2, Vec3 } from "@scenurgy/contracts";
+import type { DurableId, LocalId, Vec3 } from "@scenurgy/contracts";
 import type { OperationObservation } from "@scenurgy/telemetry";
 
 import { checkPrimitivePlacement } from "./primitive-placement";
 import type { SolidTopProbe } from "./primitive-placement";
 
-/** Checked, solid horizontal support available in one planning frame. */
-export interface FloorEvidence {
-  /** Frame shared with the placement and authorized envelope. */
-  readonly frame: DurableId;
-  /** Top in metres along positive Y. The rejected half-space is below this surface, inside the footprint. */
-  readonly height: number;
-  /** Inclusive lower XZ corner in metres. */
-  readonly min: Vec2;
-  /** Inclusive upper XZ corner in metres. */
-  readonly max: Vec2;
-}
+export type { FloorEvidence } from "@scenurgy/asset-sdk";
 
 /** One point where the reference mesh must be tested for an upward horizontal face of a named part. */
 export interface SurfaceSample {

@@ -154,6 +154,7 @@ export { preservesSite } from "./site/occupied";
 export { solveSite } from "./site/solve";
 export type { SiteStockRegistry, SiteStockRecipe } from "./builders/site/stock";
 export type { Stock as SiteStockFrame } from "./builders/site/stream";
+export { nativeGroundFixture } from "./builders/site/fabrication";
 export { stockExtents, siteStockRegistry, defaultSiteStock } from "./builders/site/stock";
 export { contradictoryCrossing, observeRiverSpans, type SiteRiverSpan } from "./site/crossings";
 export { validMask as validSiteMask } from "./site/reaches";

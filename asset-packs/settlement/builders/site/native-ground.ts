@@ -196,6 +196,15 @@ export function projectNativeGround(
   };
 }
 
+/** World-local access to a validated native blueprint at its measured ground datum.
+ * This callback is never copied into catalog records, packets or director JSON. */
+type GroundSurvey = (style: SiteStyle, seed: number, level: 1 | 2) => NativeGroundBuild;
+const groundSurvey = new WeakMap<SiteAssetOffer["survey"], GroundSurvey>();
+
+/** @param survey - Function identity from the locally linked offer, not a descriptor.
+ * @returns The same native ground constructor with its support proof, when enrolled. */
+export const enrolledGroundSurvey = (survey: SiteAssetOffer["survey"]) => groundSurvey.get(survey);
+
 /** @param source - Installed native fabricator, e.g. a street or a public-space supplier.
  * @param spec - Independently published semantic offers, metric parcel and style projection.
  * @returns Bounded verified dry stock. This does not reserve access by default;
@@ -204,18 +213,22 @@ export function siteNativeGround(
   source: NativeGroundSource,
   spec: NativeGroundSpec,
 ): SiteAssetOffer {
-  return {
+  const measure = (style: SiteStyle, seed: number, level: 1 | 2) => {
+    const native = source.buildNative(spec.settings?.(style, seed) ?? {}, level);
+    const projection = projectNativeGround(
+      native,
+      source.namespace,
+      level,
+      source.supportContract,
+      source.substancePrefix,
+    );
+    return { native, projection };
+  };
+  const offer: SiteAssetOffer = {
     ...spec,
     slotNamespace: source.namespace,
     survey(style, _floors, seed, level) {
-      const native = source.buildNative(spec.settings?.(style, seed) ?? {}, level);
-      return projectNativeGround(
-        native,
-        source.namespace,
-        level,
-        source.supportContract,
-        source.substancePrefix,
-      );
+      return measure(style, seed, level).projection;
     },
     inspect(_, { bounds: { min, max } }) {
       // Independent Site stream readback: the transformed triangles, not only
@@ -223,4 +236,6 @@ export function siteNativeGround(
       return min[1] >= -embedding && min[1] <= yWiggle && max[1] > yWiggle;
     },
   };
+  groundSurvey.set(offer.survey, (style, seed, level) => measure(style, seed, level).native);
+  return offer;
 }

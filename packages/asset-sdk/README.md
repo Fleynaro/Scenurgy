@@ -16,6 +16,25 @@ When a validated batch has several surface ranges with the same appearance ID, t
 2. Optional `plan` can propose a dependency or construction envelope. `prepare` specifies `AssetConstruction` and content-addressed recipe metadata. A provider result distinguishes a candidate witness, required dependencies, a scoped cut, one rejected assignment and unknown evidence. The coordinator remains responsible for checking proofs and choosing alternatives.
 3. `build` receives a validated prepared recipe, requested level and current job token. It returns CPU geometry only. The caller owns output buffers after return, and transfer releases ownership in the worker. Actual shape and typed resource counts are validated before installation. Runtime adapters own GPU, physics and readiness resources and must dispose them separately.
 
+### A bounded static support read
+
+A trusted provider can declare `planReads: [staticFloorSupportQuery.contract]` in its
+versioned manifest. To request a room's host-owned horizontal plane, return
+`{ kind: "NeedsDependencies", reads: [staticFloorSupportQuery] }` from `plan`.
+A compatible static host may call `plan` once more within the same lease, with a
+complete read whose value is `{ frame, height, min, max }`; coordinates are
+metres in the exact room frame, and `min` and `max` are the full XZ corners.
+There is no lookup by arbitrary coordinates or owner. A declaration alone does
+not grant access, and incompatible hosts or repeated requests remain unresolved.
+Only a payload-free plan witness can continue; preparation sees the same read.
+
+That read describes the observed plane, not support at any particular point.
+The host binds it to the exact durable owner, frame, provider and catalog in
+the recipe's dependency fingerprint. The ordinary placement probe still
+requires actual same-part geometry/solid contact and independent fit checks.
+Cold recovery reproduces the fingerprint from the installed host and rebuilds
+the saved recipe, without calling `plan` or `prepare`.
+
 ## Construction and coordinates
 
 [Construction records](construction.ts) use right-handed metre coordinates with +Y up. Part poses map into their parent, and port/collider poses map into their owning part. Geometry tuples are emitted in the asset frame. Units for loads and mass are newtons and kilograms. IDs are stable in their local namespace and remain independent of tessellation and residency. Each surface slot carries a substance, appearance recipe and optical classification. A range of actual indexed triangles maps to one slot and its owning part.
@@ -95,7 +114,6 @@ An `EnvironmentProjection` may also supply a non-physical optical carrier using 
 ## Timed presentation
 
 [Motion contracts](motion.ts) use the same [bind rig](rig.ts) as embedded clips. A provider compiles validated data into a stateless absolute-time sampler. Translations are offsets from local bind positions. A sample includes independent contact residuals, actor and prop data, and diagnostic markers. No result grants a World interaction or changes an event log. Trusted [installation](../generation/planning/installation.ts) discovers providers lazily by namespace and rejects ambiguous keys. For replay retain the provider ID and version, validated score, exact rig recipe, frame inputs and playhead. Registering a provider never installs semantic rules implicitly.
-
 
 ## Modular character equipment
 

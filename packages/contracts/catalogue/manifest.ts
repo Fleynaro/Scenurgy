@@ -1,6 +1,7 @@
 import { verifyArtifactBytes } from "./artifact";
 import { Catalog } from "./catalog";
 import { decodeProviderParameterChoices } from "./provider-parameters";
+import { decodeProviderPlanReads } from "./provider-reads";
 import type { CatalogPack, PackPin, SymbolDefinition, SymbolKind, RuleEffectSchema } from "./catalog";
 import { array, bool, choice, finite, record, reject, text } from "../admission/decode";
 import { ContractFault } from "../values/fault";
@@ -78,7 +79,7 @@ function effect(value: unknown, path: string): RuleEffectSchema {
 
 /** @param value - Raw symbol metadata. @param path - Source pointer. @returns Validated data-only symbol. */
 function symbol(value: unknown, path: string): SymbolDefinition {
-  const raw = record(value, path, ["id", "kind", "label"], ["aliases", "settings", "parents", "outputs", "parameterChoices", "signature", "property", "metric", "fieldChannel", "effects", "design", "subject"]);
+  const raw = record(value, path, ["id", "kind", "label"], ["aliases", "settings", "parents", "outputs", "parameterChoices", "planReads", "signature", "property", "metric", "fieldChannel", "effects", "design", "subject"]);
   const outputs = raw.outputs === undefined ? undefined : strings(raw.outputs, path + "/outputs");
   const metric = raw.metric === undefined ? undefined : record(raw.metric, path + "/metric", ["dimension"]);
   const channel = raw.fieldChannel === undefined ? undefined : record(raw.fieldChannel, path + "/fieldChannel", ["dimension"], ["min", "max"]);
@@ -91,6 +92,7 @@ function symbol(value: unknown, path: string): SymbolDefinition {
     ...(raw.parents === undefined ? {} : { parents: strings(raw.parents, path + "/parents") }),
     ...(outputs === undefined ? {} : { outputs }),
     ...(raw.parameterChoices === undefined ? {} : { parameterChoices: decodeProviderParameterChoices(raw.parameterChoices, outputs, path + "/parameterChoices") }),
+    ...(raw.planReads === undefined ? {} : { planReads: decodeProviderPlanReads(raw.planReads, path + "/planReads") }),
     ...(raw.signature === undefined ? {} : { signature: signature(raw.signature, path + "/signature") }),
     ...(raw.property === undefined ? {} : { property: property(raw.property, path + "/property") }),
     ...(metric === undefined ? {} : { metric: { dimension: dimension(metric.dimension, path + "/metric/dimension") } }),

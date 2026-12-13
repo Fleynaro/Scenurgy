@@ -7,6 +7,7 @@ import type { SiteProviderPack } from "../../specialists/site/installation";
 import type { SiteItem, SiteStyle } from "../../site/model";
 import type { SiteParcel } from "../../site/parcel";
 import { sitePalette } from "./palette";
+import { enrolledGroundSurvey } from "./native-ground";
 import type { SiteGeometry, SiteMaterial, SitePoint, Stock } from "./stream";
 
 /** One independent native survey. No asset is scaled to fill a painted region.
@@ -280,6 +281,22 @@ export function projectSiteAsset(
 // build and readback pair must survive linking in this JavaScript realm.
 const rigid = new WeakMap<SiteStockRecipe["build"], SiteStockRecipe["verify"]>();
 
+const fixture = new WeakMap<
+  SiteStockRecipe["build"],
+  {
+    readonly inspect: SiteStockRecipe["verify"];
+    readonly native: NonNullable<ReturnType<typeof enrolledGroundSurvey>>;
+  }
+>();
+
+/** @param recipe - Locally linked stock, looked up by the current trusted host.
+ * @returns The native ground probe only for the unchanged enrolled constructor pair.
+ * This is read-only and adds no terrain-placement or provider grants. */
+export function nativeGroundFixture(recipe: SiteStockRecipe) {
+  const reader = fixture.get(recipe.build);
+  return reader && reader.inspect === recipe.verify ? reader.native : undefined;
+}
+
 /** @param recipe - Locally linked implementation, never wire metadata.
  * @returns True for a native exterior built purely in local space from its
  * style, floor count, physical dimensions and variant seed. */
@@ -377,6 +394,11 @@ export function siteAssetPack(
       const offer = offers[i];
       if (offer && !offer.support && !offer.slotNamespace) rigid.set(recipe.build, recipe.verify);
     }
+  for (const [i, recipe] of recipes.entries()) {
+    const offer = offers[i];
+    const native = offer && !offer.frontage && !offer.support && enrolledGroundSurvey(offer.survey);
+    if (native) fixture.set(recipe.build, { inspect: recipe.verify, native });
+  }
   return { namespace, version, symbols, uses, recipes };
 }
 

@@ -1,8 +1,12 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { staticFloorSupportQuery, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { NoProvider } from "@scenurgy/asset-runtime";
 import { canonicalHash, canonicalJson, ContractFault } from "@scenurgy/contracts";
-import { measureStaticPlacement } from "@scenurgy/generation";
+import {
+  floorSupportFingerprint,
+  measureStaticPlacement,
+  readStaticFloorSupport,
+} from "@scenurgy/generation";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { loadWorkerAssetRegistry } from "./worker-asset-registry";
 import { decodeStaticAssetInput } from "./static-asset-protocol";
@@ -77,13 +81,42 @@ async function materialize(
     const operation = registry.open(input.type, input.provider, {
       setting: input.setting,
     });
-    // A fresh trial cannot skip a provider's declared prerequisite phase.
-    // These static jobs carry assigned inputs, not a way to bind new plan
-    // outputs, shared domains or dependency reads. Only a payload-free
-    // Witness may continue under this exact job; do not silently drop a
-    // proposed envelope or convert an incomplete plan into valid support.
+    const declaresFloor = operation.planReads.includes(staticFloorSupportQuery.contract);
+    const floor = input.readFloor ? placement.floor : undefined;
+    if (input.readFloor || declaresFloor) {
+      // Manifest data is not an execution grant. Only this private job's
+      // verified scope may supply evidence. Recheck the exact same basis
+      // when building a retained recipe, without reopening plan or prepare.
+      if (
+        !input.readFloor ||
+        !declaresFloor ||
+        operation.provider !== input.provider ||
+        operation.outputType !== input.type ||
+        job.reads.length ||
+        (await floorSupportFingerprint(job, operation.provider, operation.outputType, floor)) !==
+          job.dependencyFingerprint
+      )
+        return { kind: "Unknown", reason: "IncompleteContext" };
+      signal.throwIfAborted();
+    }
+
+    let preparation = job;
     if (!input.retained && operation.plan) {
-      const proposed = await operation.plan(job, control);
+      // Spend at most one additional planning call within the same admitted
+      // lease and allowance. A local immutable read never waits for another
+      // pool task; unsupported/derived dependencies still remain unresolved.
+      const planWork = floor ? Math.floor(job.budget.work / 2) : job.budget.work;
+      if (floor && planWork < 1) return { kind: "Unknown", reason: "BudgetExceeded" };
+      const planning = floor ? { ...job, budget: { ...job.budget, work: planWork } } : job;
+      let proposed = await operation.plan(planning, control);
+      signal.throwIfAborted();
+      if (floor && proposed.kind === "NeedsDependencies") {
+        const read = readStaticFloorSupport(proposed.reads, floor);
+        if (!read) return unresolved(proposed);
+        preparation = { ...job, reads: [read] };
+        proposed = await operation.plan({ ...planning, reads: preparation.reads }, control);
+        signal.throwIfAborted();
+      }
       if (proposed.kind !== "Witness") return unresolved(proposed);
       if (proposed.value !== null) return { kind: "Unknown", reason: "IncompleteContext" };
     }
@@ -91,7 +124,7 @@ async function materialize(
     // before building. No inverse mapping from a provider recipe to its input exists.
     const prepared = input.retained
       ? { kind: "Witness" as const, value: validatePreparedAsset(input.retained) }
-      : await operation.prepare(job, control);
+      : await operation.prepare(preparation, control);
     if (prepared.kind !== "Witness") return unresolved(prepared);
     const built = await operation.build(
       { prepared: prepared.value, level: 0, token: job.token, budget: job.budget },

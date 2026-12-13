@@ -293,6 +293,7 @@ export async function furnishingGeneration(
               snapshot.head,
               roles,
               operations,
+              edition.canReadFloor,
               {
                 signal,
                 ...(observe && { observe }),
@@ -476,6 +477,7 @@ async function readFloor(
     head,
     roles,
     operations,
+    edition.canReadFloor,
     { signal, current: () => currentFloor(journal, { head, view }) },
     bindings,
     undefined,

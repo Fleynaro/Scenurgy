@@ -109,7 +109,7 @@ export type ProviderResult<Value> =
       readonly reason: "BudgetExceeded" | "IncompleteContext" | "Unsupported" | "Cancelled";
     };
 
-/** Declarative read or producer request routed by the coordinator after the worker yields. */
+/** Declarative dependency: a host may bind owned data locally; new work requires yielding. */
 export interface ProviderReadRequest {
   /** Stable query identity in this operation. */ readonly key: string;
   /** Versioned contract selected by the registered provider operation. */ readonly contract: QualifiedSymbol;

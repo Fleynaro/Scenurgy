@@ -26,6 +26,15 @@ export interface ProviderOffer {
     | "Unlinked";
 }
 
+/** Operation bound to its exact active output and the pinned manifest, not self-reported code. */
+interface ResolvedAssetOperation extends AssetOperation {
+  readonly provider: QualifiedSymbol;
+  readonly outputType: QualifiedSymbol;
+  readonly planReads: readonly string[];
+}
+
+const noPlanReads: readonly string[] = Object.freeze([]);
+
 /** The installed catalog has no producer for the requested operation in the current setting. */
 export class NoProvider extends Error {
   /** @param type - Requested semantic type as supplied to discovery. */
@@ -95,7 +104,7 @@ export class AssetRegistry {
    * @param scope - Authorized setting for selection.
    * @returns Pinned validating operation ready to run on the compute side.
    */
-  public open(type: string, provider: string, scope: CatalogScope): AssetOperation {
+  public open(type: string, provider: string, scope: CatalogScope): ResolvedAssetOperation {
     const selected = this.catalog.resolve(provider, "provider", scope, "/provider");
     const required = this.catalog.resolve(type, "type", scope, "/type").id;
     const outputs: string[] = [];
@@ -128,6 +137,9 @@ export class AssetRegistry {
     const plan = operation.plan?.bind(operation);
     const catalog = this.catalog.lock;
     return Object.freeze({
+      provider: linked.id,
+      outputType: output,
+      planReads: selected.planReads ?? noPlanReads,
       ...(plan === undefined
         ? {}
         : {
