@@ -827,13 +827,15 @@ Save and Continue. The file supplies declarative roles, independent style contro
 and floor relationships; it cannot choose executable builders or claim a new
 authority.
 
-The bundled Standard census at the time of this link exposed SpindleChair, Stool
-and WaitingSeats for rest; LeafTable and WritingDesk for work; PanelBed for
+The bundled Standard's independent stock offered SpindleChair, Stool and
+WaitingSeats for rest; LeafTable and WritingDesk for work; PanelBed for
 sleep; Bookcase, LinenChest, Hamper, Pail and TravelChest for storage, plus a
-standalone Depot. Its eligible light output was StreetLight, not proof of interior
-illumination. An actual Standard Wing housed a Bookcase and Hamper and selected
-WaitingSeats for an abstract Rest role. No native sofa was selectable there.
-The optional edition leaves those same Standard providers and readers untouched.
+standalone Depot. The separate light offering was StreetLight. Built-in
+fallbacks also include bench, seat, table, bed, shelf and lamp. These are
+catalog capabilities, not proof of powered interior illumination. An actual
+Standard Wing housed a Bookcase and Hamper and selected WaitingSeats for
+an abstract Rest role. No native sofa was selectable there. The optional
+edition leaves those same Standard providers and readers untouched.
 
 [The focused Player test](../../../../tests/integration/player/native-lounge.test.ts)
 round-trips the ordinary edited import, publishes two independently fitted

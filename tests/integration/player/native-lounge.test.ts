@@ -1,5 +1,5 @@
 import { assert, expect, it } from "vitest";
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalJson, parseWorldSeed } from "@scenurgy/contracts";
 import type { PlayerCapability, PlayerDraftContext } from "@scenurgy/player-sdk";
 import {
   sitePathLiftM,
@@ -31,7 +31,6 @@ import { continueSaved } from "../spatial/signed-companion-continue";
 const signal = new AbortController().signal;
 const host = installedWorldGeneration();
 const form = "furnish-lounge:Sofa";
-const id = (value: string) => parseDurableId(value, "");
 // Captured from the shipping roster before this optional link; the file
 // cannot force the active/default deployment to absorb these providers.
 const unchangedStandard = "2a0a9be7a65192904d6b8eaeeb7a7ccf7be2ca7c10e219dba84d69182d9b1110";
@@ -73,10 +72,19 @@ it("imports the optional lounge, rebuilds both actual furnished homes through Sa
   expect(standard.metadata.lock).toBe(unchangedStandard);
   expect(standard.stock.form(form)).toBeUndefined();
   expect(await siteForLock(unchangedStandard)).toBe(standard);
-  const rest = [...standard.metadata.providerOutputsForType("site:Rest", siteContext)]
-    .map(({ type }) => type)
-    .filter((type) => standard.stock.form(type));
-  expect(rest).toEqual(["furnish:SpindleChair", "furnish:Stool", "street-fixtures:WaitingSeats"]);
+  const rest = [...standard.metadata.providerOutputsForType("site:Rest", siteContext)].flatMap(
+    ({ provider, type }) => {
+      const recipe = standard.stock.offer(provider.id, type);
+      return recipe ? [recipe.form] : [];
+    },
+  );
+  expect(rest).toEqual([
+    "furnish:SpindleChair",
+    "furnish:Stool",
+    "bench",
+    "seat",
+    "street-fixtures:WaitingSeats",
+  ]);
 
   const { capability, request } = await rebindPlayerPreset(input);
   expect(authoringTools(capability)).toBeUndefined();
