@@ -3,30 +3,42 @@ import type { Cell, SiteLayer, SiteSample } from "./model";
 
 /** Exact value where no finer requirement applies. A zone is the identity
  * of an existing mask, not a second independently rasterized geometry. */
-export interface ZoneField {
+export interface ScopedField<Channel extends string> {
   readonly zone: string;
-  readonly layer: SiteLayer;
+  readonly layer: Channel;
   readonly value: number;
 }
+export type ZoneField = ScopedField<SiteLayer>;
 
-interface Origin {
+interface Origin<Channel extends string> {
   readonly at: Cell;
-  readonly layer: SiteLayer;
+  readonly layer: Channel;
   /** All equally specific contributors, including incomparable scopes. */
   readonly zones: readonly string[];
+}
+interface Sample<Channel extends string> {
+  readonly at: Cell;
+  readonly layer: Channel;
+  readonly value: number;
+}
+interface ChannelRange<Channel extends string> {
+  readonly layer: Channel;
+  readonly max: number;
+  readonly integral?: boolean;
 }
 
 /** No caller may commit a projection with missing or ambiguous coverage.
  * Direct samples remain separate: their authored source must survive edits. */
-export type ZoneProjection =
+type ScalarProjection<Channel extends string> =
   | { readonly kind: "Unsupported" }
   | { readonly kind: "BudgetExceeded" }
   | {
       readonly kind: "Resolved" | "Conflict";
-      readonly inherited: readonly (Origin & SiteSample)[];
-      readonly conflicts: readonly Origin[];
+      readonly inherited: readonly (Origin<Channel> & Sample<Channel>)[];
+      readonly conflicts: readonly Origin<Channel>[];
       readonly empty: readonly string[];
     };
+export type ZoneProjection = ScalarProjection<SiteLayer>;
 
 // One unsigned word per station covers the complete manual region budget.
 // Bound this before allocating from externally supplied counts. The bitset
@@ -34,6 +46,21 @@ export type ZoneProjection =
 const masksPerField = 16;
 const sampleBudget = 4096;
 const inRange = (n: number, size: number) => Number.isInteger(n) && n >= 0 && n < size;
+const terrainChannels = siteLayers.map((layer) => ({
+  layer,
+  max: 1,
+  integral: layer === "water" || layer === "road" || layer === "exclude" || layer === "clear",
+}));
+
+/** Resolve the original terrain fields using their original channel rules and caps. */
+export function resolveZoneFields(
+  size: number,
+  fields: readonly ZoneField[],
+  masks: ReadonlyMap<string, ReadonlySet<number>>,
+  direct: readonly SiteSample[],
+): ZoneProjection {
+  return resolveScopedFields(size, fields, masks, direct, terrainChannels, sampleBudget);
+}
 
 /** @param size - The admitted local survey width in cells.
  * @param fields - At most one declaration per zone and channel.
@@ -41,19 +68,35 @@ const inRange = (n: number, size: number) => Number.isInteger(n) && n >= 0 && n 
  * area, polygon winding, bounding box and draw order are not precedence.
  * @param direct - Explicit field samples. A point wins only its own channel,
  * including explicit zero. Do NOT pass hard course coverage as point paint.
+ * @param channels - Declared scalar intervals and integral defaults.
+ * @param outputBudget - Cap retained samples and measured conflicts together.
  * @returns Unshadowed inherited requirements, or separate conflict evidence.
  * This is a pure preview/projection step; no terrain feasibility is inferred. */
-export function resolveZoneFields(
+export function resolveScopedFields<Channel extends string>(
   size: number,
-  fields: readonly ZoneField[],
+  fields: readonly ScopedField<Channel>[],
   masks: ReadonlyMap<string, ReadonlySet<number>>,
-  direct: readonly SiteSample[],
-): ZoneProjection {
+  direct: readonly Sample<Channel>[],
+  channels: readonly ChannelRange<Channel>[],
+  outputBudget: number,
+): ScalarProjection<Channel> {
   const unsupported = { kind: "Unsupported" } as const;
   const exhausted = { kind: "BudgetExceeded" } as const;
   if (!Number.isInteger(size) || size < 5 || size > 48) return unsupported;
-  if (fields.length > masksPerField * siteLayers.length || direct.length > sampleBudget)
+  if (
+    !Number.isSafeInteger(outputBudget) ||
+    outputBudget < 0 ||
+    channels.length > 32 ||
+    fields.length > masksPerField * channels.length ||
+    direct.length > outputBudget
+  )
     return exhausted;
+  const ranges = new Map(channels.map((rule, index) => [rule.layer, { ...rule, index }]));
+  if (
+    ranges.size !== channels.length ||
+    channels.some(({ max }) => !Number.isFinite(max) || max < 0)
+  )
+    return unsupported;
   const names = [...new Set(fields.map((rule) => rule.zone))].sort();
   if (names.length > masksPerField) return exhausted;
   const total = size * size;
@@ -70,14 +113,15 @@ export function resolveZoneFields(
       present[at] = (present[at] ?? 0) | (1 << i);
     }
   }
-  const perLayer = new Map<SiteLayer, Map<number, number>>();
+  const perLayer = new Map<Channel, Map<number, number>>();
   for (const { zone, layer, value } of fields) {
+    const range = ranges.get(layer);
     if (
-      !siteLayers.includes(layer) ||
+      !range ||
       !Number.isFinite(value) ||
       value < 0 ||
-      value > 1 ||
-      (["water", "road", "exclude", "clear"].includes(layer) && !Number.isInteger(value))
+      value > range.max ||
+      (range.integral && !Number.isInteger(value))
     )
       return unsupported;
     const declarations = perLayer.get(layer) ?? new Map<number, number>();
@@ -95,17 +139,17 @@ export function resolveZoneFields(
     layer,
     value,
   } of direct) {
-    const channel = siteLayers.indexOf(layer);
+    const range = ranges.get(layer);
     if (
       !inRange(x, size) ||
       !inRange(z, size) ||
-      channel < 0 ||
+      !range ||
       !Number.isFinite(value) ||
       value < 0 ||
-      value > 1
+      value > range.max
     )
       return unsupported;
-    const key = channel * total + z * size + x;
+    const key = range.index * total + z * size + x;
     if (points.has(key) && points.get(key) !== value) disputed.add(key);
     points.set(key, value);
   }
@@ -118,10 +162,10 @@ export function resolveZoneFields(
       if (!cells.size || cells.size >= other.size) bits &= ~(1 << i);
     return bits;
   });
-  const inherited: (Origin & SiteSample)[] = [];
-  const conflicts: Origin[] = [];
+  const inherited: (Origin<Channel> & Sample<Channel>)[] = [];
+  const conflicts: Origin<Channel>[] = [];
   let touched = points.size;
-  for (const [channel, layer] of siteLayers.entries()) {
+  for (const [channel, { layer }] of channels.entries()) {
     const rules = perLayer.get(layer);
     if (!rules && !disputed.size) continue;
     let enabled = 0;
@@ -138,7 +182,7 @@ export function resolveZoneFields(
       }
       const active = enabled & mask;
       if (!active || !rules) continue;
-      if (++touched > sampleBudget) return exhausted;
+      if (++touched > outputBudget) return exhausted;
       let visible = active;
       // Remove a parent only where a strict child declares THIS channel.
       // A third scope can resolve the whole overlap of two incomparable
@@ -161,7 +205,11 @@ export function resolveZoneFields(
         decision = { zones: Object.freeze(sources), value: clash ? undefined : value };
         decisions.set(visible, decision);
       }
-      const origin: Origin = { at: [i % size, Math.floor(i / size)], layer, zones: decision.zones };
+      const origin: Origin<Channel> = {
+        at: [i % size, Math.floor(i / size)],
+        layer,
+        zones: decision.zones,
+      };
       if (decision.value === undefined) conflicts.push(origin);
       else inherited.push({ ...origin, value: decision.value });
     }

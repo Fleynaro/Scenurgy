@@ -156,6 +156,36 @@ A retained-only appendix uses a namespaced body under `site:Obligations`. Its su
 
 An optional [parcel](../../site/parcel.ts) specifies minimum graded width and depth in **metres**, not a scaling command. An 11 m baseline needs eleven stations at 1 m resolution, seven at 2 m or three at 4 m. A cell-centred role requires odd spans. Only a linked metric declaration may reserve more than nine cells, bounded by the actual survey. Geometry still undergoes both LOD checks and spill exclusion. The worker and cold reader recompute the reservation; the lock includes clearances, minimum storeys and optional soft affinity. A preferred period/richness ranks eligible suppliers by squared distance to that role’s style. Unscored alternatives remain in registration order after scored ones. Pins, permitted footprints and hard uses outrank this ordering.
 
+### Scoped era and finish
+
+The installed [palette policy](palette.ts) accepts the same independent period
+(`0..1`), richness (`0..1`) and hue (`0..360`) controls for every Site provider.
+For example, a Composer polygon named `old-town` can supply a default with
+`palette:periodIn` and arguments `[{ "shape": "zone.old-town" }, 0.2]`.
+The polygon constrains an object only when a separate requirement places it there.
+It can cover named objects as well as independently chosen population members.
+Do not switch to a different scenario or pass a tag such as “old-town” to a builder.
+
+The narrowest covering mask wins per axis using the [same nested region
+algorithm](../../site/zone-fields.ts) as terrain layers. Equal or incomparable
+masks must agree at a station used by that role. Use `palette:period`,
+`palette:richness` or `palette:hue` as direct scalar predicates or in the
+[ordinary named contexts](../../../../packages/contracts/admission/README.md#nested-parameter-contexts).
+Direct values, including the original `site:finish`, outrank named scopes;
+named scopes outrank regional defaults, which outrank the survey palette.
+Contradictory direct pins are rejected, not resolved by declaration order.
+
+This edition selects a style before invoking native geometry. A pin or a
+uniform eligible centre domain establishes the applicable values. If a role
+could land in differently styled areas for an unresolved axis, narrow its
+region or set the axis explicitly. The current projector returns
+`IncompleteContext` rather than applying a style after the physical check.
+The prepared values are retained for exact cold reconstruction. This is not
+a new persistent regional rules layer for future commands or a replacement for
+the [existing signed-frontage palette](../../site/regions/README.md).
+Run [the gateway and geometry tests](../../../../tests/integration/generation/site-scoped-palette.test.ts)
+for native buildings, nested scopes, and deliberately incompatible requests.
+
 Run `npm exec vitest run tests/integration/assets/site-stock-kit.test.ts`. Two instruments satisfy one abstract type, a local period override reverses their order and a small parcel eliminates the preferred supplier. Changing both the request and plan cannot shrink a metric reservation. These are site-level checks, not claims about another pack’s geometry or mobile readiness.
 
 ### Optional district predicates

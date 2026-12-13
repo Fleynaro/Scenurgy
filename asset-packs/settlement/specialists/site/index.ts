@@ -42,5 +42,6 @@ export {
 } from "./regional";
 export { tributarySitePack, type TributaryGrant } from "./tributary";
 export { siteLayoutCapability } from "./recipient";
+export { scopedPaletteSitePack } from "./palette";
 
 export { layeredRoadSitePack } from "./roads";

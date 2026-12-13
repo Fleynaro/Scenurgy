@@ -5,6 +5,7 @@ import type { SiteLink } from "@scenurgy/settlement-pack";
 import { directRelation, expandLocalRules, ExpressionEvaluator, unknown } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
 import { ensure } from "./survey";
+import { rolePaletteAxis } from "./palette";
 
 /** @param c - Admitted root or grounded rule effect. @returns Mandatory predicate for site realization. */
 export function call(c: Constraint) {
@@ -112,13 +113,14 @@ export function localEffects(
       return [];
     }
     ensure(
-      [
-        "site:finish",
-        "site:floors",
-        "site:at",
-        "site:inside",
-        ...siteRelations.map((k) => "site:" + k),
-      ].includes(c.op),
+      rolePaletteAxis(c.op) ||
+        [
+          "site:finish",
+          "site:floors",
+          "site:at",
+          "site:inside",
+          ...siteRelations.map((k) => "site:" + k),
+        ].includes(c.op),
     );
     return [
       {

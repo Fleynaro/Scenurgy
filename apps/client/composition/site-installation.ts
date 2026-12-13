@@ -147,6 +147,12 @@ const historical: readonly {
     versions: firstOutdoorVersions,
     namespaces: [...firstOutdoorStock, "blockstreet"],
   },
+  {
+    // Compact street stock before the scoped-palette authoring extension.
+    lock: "62b148be588248882ee2ccd921ff6ff409b7a4343feb5ad458d69886a50727a1",
+    versions: { ...firstOutdoorVersions, "street-fixtures": "1.1.0" },
+    namespaces: [...firstOutdoorStock, "blockstreet"],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

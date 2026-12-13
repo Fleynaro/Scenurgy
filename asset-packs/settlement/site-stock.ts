@@ -10,6 +10,7 @@ import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
 import { karstSitePack } from "./specialists/site/karst";
 import { foldedSitePack } from "./specialists/site/descent";
+import { scopedPaletteSitePack } from "./specialists/site/palette";
 
 // These independently versioned additions share a distribution package, not a
 // semantic identity. Install them through the same checked build boundary as any
@@ -25,4 +26,5 @@ export default [
   blockStreetSitePack,
   karstSitePack,
   foldedSitePack,
+  scopedPaletteSitePack,
 ] as const;

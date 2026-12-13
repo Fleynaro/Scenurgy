@@ -20,8 +20,15 @@ import {
   siteType,
   supportRelation,
 } from "@scenurgy/settlement-pack";
-import type { Cell, SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
+import type { SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
 import { ensure, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
+import {
+  paletteScalar,
+  projectSitePalette,
+  rolePaletteAxis,
+  roleStyle,
+  type StyleDemand,
+} from "./palette";
 
 /** @param role - Opaque command role, unique on the empty root. @returns Durable owner. */
 export function owner(role: string) {
@@ -32,12 +39,8 @@ export interface Offer extends ProviderAlternative {
   readonly item?: SiteItem;
   readonly cost: number;
 }
-interface Demand {
-  pin?: Cell;
+interface Demand extends StyleDemand {
   floors?: number;
-  style?: SiteStyle;
-  allowed?: number[];
-  region?: readonly [number, number, number, number];
 }
 /** @param term - A hard, ground operand. @returns Numeric value in the declared domain. */
 function number(term: Term | undefined) {
@@ -81,6 +84,7 @@ function prepare(
   ensure(ground && roots.length === 1);
   const roles = new Set(ir.entities.filter((e) => e !== ground).map((e) => e.id));
   const calls = ir.constraints.map(call);
+  const inherited = new Set(ir.constraints.filter((c) => c.inherited).map(call));
   const services: SiteLink[] = [];
   const demanded = new Map<string, Set<string>>();
   const limits: { type: string; max: number }[] = [];
@@ -126,6 +130,7 @@ function prepare(
     ensure(value);
     return value;
   };
+  const regionPalette = projectSitePalette(calls, shape, survey, budget);
   const {
     consumed,
     features,
@@ -136,10 +141,11 @@ function prepare(
   // incremental reinterpretation of an existing deck or its approaches.
   ensure(!identities || (!old?.crossings && !crossings.length));
   const apply = (
-    { op, args }: ReturnType<typeof call>,
+    source: ReturnType<typeof call>,
     map: Map<string, Demand>,
     relations: SiteLink[],
   ) => {
+    const { op, args } = source;
     if (op === "traverse:via" || op === "reach:via") {
       const from = role(args[0]),
         to = role(args[1]),
@@ -175,7 +181,12 @@ function prepare(
     const id = role(args[0]);
     ensure(roles.has(id));
     const obj = map.get(id) ?? {};
-    if (op === "site:finish") obj.style = agree(obj.style, style(args.slice(1)));
+    const axis = rolePaletteAxis(op);
+    if (axis) {
+      const key = inherited.has(source) ? "inheritedAxes" : "axes";
+      const value = agree(obj[key]?.[axis], paletteScalar(axis, args[1]));
+      obj[key] = { ...obj[key], [axis]: value };
+    } else if (op === "site:finish") obj.style = agree(obj.style, style(args.slice(1)));
     else if (op === "site:floors") obj.floors = agree(obj.floors, number(args[1]));
     else if (op === "site:at") obj.pin = agree(obj.pin, survey.pin(shape(args[1])));
     else if (op === "site:inside") {
@@ -194,7 +205,13 @@ function prepare(
   };
   const zones = projectZonePaint(calls, shape, survey);
   for (const c of calls) {
-    if (zones?.has(c) || consumed.has(c) || c.op.startsWith("regional:")) continue;
+    if (
+      regionPalette?.consumed.has(c) ||
+      zones?.has(c) ||
+      consumed.has(c) ||
+      c.op.startsWith("regional:")
+    )
+      continue;
     const { op, args } = c;
     if (op === "site:limit") {
       const key = args[0],
@@ -272,7 +289,6 @@ function prepare(
     ...(d?.pin && { pin: d.pin }),
     ...(d?.allowed && { allowedCells: d.allowed }),
     ...(d?.region && { region: d.region }),
-    style: d?.style ?? item.style,
     floors: d?.floors ?? item.floors,
   });
   const ranks = new Map(stock.rows.map((row, index) => [row.form, index]));
@@ -280,6 +296,11 @@ function prepare(
   const domains = ir.entities.map((e) => {
     ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
     const prior = identities?.fixed.get(e.id);
+    const demand = demands.get(e.id);
+    const preferred =
+      e === ground
+        ? base.style
+        : roleStyle(prior?.style ?? base.style, demand, regionPalette, false);
     const provider =
         e === ground
           ? (stock.landscape?.provider ?? "site:build.surface")
@@ -318,12 +339,12 @@ function prepare(
             form: recipe.form,
             id: e.id,
             ...parcelCells(recipe, step),
-            style: prior?.style ?? base.style,
+            style: preferred,
             floors: prior?.floors ?? recipe.floors,
             support: recipe.water ? "water" : "land",
             entrance: prior?.entrance || siteApproach(recipe, e.type, capabilities),
           },
-          demands.get(e.id),
+          demand,
         );
         if (
           !Number.isInteger(item.floors) ||
@@ -377,7 +398,14 @@ function prepare(
         apply(effect, map, routes);
       const items = rows.flatMap((row) => {
         if (!row.item) return [];
-        const item = refine(row.item, map.get(row.role)),
+        const d = map.get(row.role);
+        const style = roleStyle(
+          identities?.fixed.get(row.role)?.style ?? base.style,
+          d,
+          regionPalette,
+          true,
+        );
+        const item = refine({ ...row.item, style }, d),
           recipe = stock.form(item.form);
         ensure(
           recipe &&
