@@ -44,6 +44,14 @@ two hard street stations under that same tool. The optional three-storey
 provider is installed separately for the second walk, not added to the menu.
 Both walks start after checkpoint recovery and use the real stationary furniture.
 
+[Vertical circuits](relay-circuit.test.ts) compare the unmodified 1.12
+import catalogue with the optional [straight relay](../../../asset-packs/levels/site/README.md#three-levels-without-a-free-terminal).
+The same three-floor request without a free terminal previously had no
+eligible provider. Two new cold walks cover all 9 or 14 named connections
+in both directions and check the actual levels of each circuit. An extra
+ceiling on just the far intermediate landing invalidates the offer.
+Run `npx vitest run tests/integration/player/relay-circuit.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Neighbouring venues](neighbouring-rooms.test.ts) joins a cyclic hub to a
 branching annex. They reuse local node and edge names; their entrances,
 desk-and-chair pair and hamper remain owner-scoped. One cold actor walks

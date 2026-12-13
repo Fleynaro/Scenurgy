@@ -15,7 +15,7 @@ import {
   supportedNetwork,
 } from "./site/circuit";
 import { curveAt, planTurns, selectedTurns, turnLimit, turningNetwork } from "./site/turn";
-import { relayTurns } from "./site/relay";
+import { relayStations, relayTurns } from "./site/relay";
 import { rooted, seatLandings, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
@@ -504,4 +504,52 @@ export const residentRooms: SiteProviderPack = {
   ...sampledRooms,
   version: "1.12.0",
   recipes: sampledRooms.recipes.map((row) => (row === supported ? measuredInterior : row)),
+};
+
+/** A two-cut graph does not imply a horizontal bend. Use an additional
+ * three-storey-only footprint, not an enlarged reservation for compact
+ * 1.12 worlds. The type, graph, stair addresses, materials and contact
+ * policies are all inherited. This offer has no directed turn authority.
+ * The extra 12 m of parcel depth pays for the second 14.7 m station band
+ * behind the central furnishing floor, exactly as in the swept variant. */
+const stackedInterior: SiteProviderLink = {
+  ...measuredInterior,
+  form: "rooms:Relay",
+  provider: "rooms:build.Relay",
+  version: "1.13.0",
+  parcel: { widthM: 39, depthM: 84, minFloors: 3 },
+  floors: 3,
+  maxFloors: 3,
+  build: buildWing(
+    true,
+    true,
+    0,
+    circulationOperation,
+    seatLandings(relayStations),
+    true,
+    true,
+    true,
+  ),
+  verify: (item, mesh) =>
+    item.floors === 3 &&
+    verifyCirculation(item, mesh, supportedNetwork, false, undefined, nativeStorey, true),
+};
+export const stackedRooms: SiteProviderPack = {
+  ...residentRooms,
+  version: "1.13.0",
+  symbols: [
+    ...residentRooms.symbols,
+    {
+      id: stackedInterior.provider,
+      kind: "provider",
+      label: "Fit a vertical passage network",
+      outputs: [stackedInterior.type],
+    },
+  ],
+  usage: {
+    ...residentRooms.usage,
+    [circulationOperation]:
+      "Fit 3–15 named rooms and up to 22 links. Use one entrance reaching every room, even loops and four openings maximum per room. For three levels, provide two nested cuts outside loops with four different landing rooms. Only curved routes need a free terminal.",
+  },
+  recipes: [...residentRooms.recipes, stackedInterior],
 };

@@ -234,7 +234,7 @@ export function circulation(
 
 /** @param solve - Existing orthogonal layout search, with its caller-owned
  * trial meter. This adapter never guesses a second placement after a fit.
- * @returns The same stations, branch names and axial span. Both stair
+ * @returns The same stations, branch names and axial spans. All stair
  * landings have to be rectangular: the native stair reader consumes four
  * fan triangles per bearing, whereas the round room is a clipped drum.
  * If that drum would cover the arrival, reassign the *unprescribed profile*
@@ -242,7 +242,15 @@ export function circulation(
 export function seatLandings(solve: CircuitFit): CircuitFit {
   return (graph, seed, floors, probe) => {
     const pattern = solve(graph, seed, floors, probe);
-    if (floors === 1 || pattern.primary?.to !== pattern.drum) return pattern;
+    // Each landing owns an independent four-sector contact. In particular,
+    // a two-port cell on an intermediate floor may itself be a stair base;
+    // port count alone cannot authorize the clipped circular profile there.
+    const landing = (id: string) =>
+      id === pattern.root ||
+      id === pattern.primary?.to ||
+      id === pattern.secondary?.from ||
+      id === pattern.secondary?.to;
+    if (floors === 1 || !landing(pattern.drum)) return pattern;
     const degree = new Map<string, number>();
     for (const { from, to } of pattern.edges) {
       degree.set(from, (degree.get(from) ?? 0) + 1);
@@ -253,9 +261,7 @@ export function seatLandings(solve: CircuitFit): CircuitFit {
     // always have a spare leaf because at least two arms leave the root.
     // The linear scan uses the same stable order as the admitted graph.
     const spare = (ports: number) =>
-      pattern.order.find(
-        (id) => id !== pattern.root && id !== pattern.drum && degree.get(id) === ports,
-      );
+      pattern.order.find((id) => !landing(id) && degree.get(id) === ports);
     const drum = spare(1) ?? spare(2);
     if (!drum) throw RangeError("No free circular chamber away from the landing");
     return { ...pattern, drum, through: degree.get(drum) === 2 };

@@ -208,14 +208,17 @@ export function verifyCirculation(
 ) {
   const pitch = measuredPitch ?? storey;
   const paired = item.floors === 3;
-  if (item.floors > 2 && (!paired || !relay || !measuredPitch || !sweep)) return false;
+  if (item.floors > 2 && (!paired || !relay || !measuredPitch || !closure)) return false;
   const topology = item.topology;
   if (
     topology?.operation !== circulationOperation ||
     (topology.selection && (!sweep || topology.selection.operation !== selector))
   )
     return false;
-  const tree = sweep ? undefined : rooted(topology.graph);
+  // Both three-floor fits use the bounded closure search, even for
+  // trees. Recover actual stations and both stretched intervals instead
+  // of letting an old one-flight tree checker accept a shorter span.
+  const tree = sweep || paired ? undefined : rooted(topology.graph);
   if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
   if (!measured) return false;
@@ -323,6 +326,7 @@ export function verifyCirculation(
       const level = paired && Math.abs(a.at[1] - datum - pitch) <= tolerance ? 1 : 0;
       if (
         rises.has(level) ||
+        (paired && !sweep && (curved(a) !== false || curved(b) !== false)) ||
         bend ||
         (level === 0
           ? edge.from !== root || (closed && !closed.allowed.flights.some((f) => f.id === edge.id))

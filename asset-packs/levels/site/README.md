@@ -347,6 +347,39 @@ crosses a generated street between a swept flight and the elevated
 circuit, using 62 of 64 shared risers. This is native headless traversal
 and transfer evidence, not a new browser render or device benchmark.
 
+### Three levels without a free terminal
+
+`stackedRooms` **1.13.0** is an opt-in installation, not a change to the
+existing [imported drafts](../../../apps/client/player/examples/README.md#import-walkable-interiors).
+Use the same `rooms:Interior` requirement with three floors and
+`rooms:circulation`. For example, supply these connections:
+
+```text
+a → b    b → c    c → d    d → j    j → e
+e → f    e → g    f → h    g → h
+```
+
+The street occupies the only unpaired end. The graph has nowhere for a
+terminal bend, but a resident can reach the top loop via two independent
+flights. The new stock uses the [same low-link search](relay.ts) as swept
+routes. Only a sweep reserves a horizontal leaf. Four distinct landing
+rooms need rectangular fans, so the [profile pass](circulation.ts) keeps
+the round room off all four, choosing a free one- or two-port chamber.
+A clipped fan cannot be used in place of a landing.
+The [reader](survey-network.ts) remeasures all stations, inclinations,
+landing boundaries and horizontal paths. It does not consult the solver's
+chosen embedding. A low lintel above the second stair base fails even
+with every panel and step label present.
+
+Only the three-storey offer reserves 39 × 84 m for these straight runs.
+Compact graphs keep the earlier 72 m depth and their exact recipes.
+The limit remains 1,024 station trials across all competing flights and
+62 of the shared 64 risers. This does not permit three independent flights,
+unrestricted floor heights or ladders. The [cold checks](../../../tests/integration/player/relay-circuit.test.ts)
+include a second route with loops on two different floors and a reversed
+street entrance. These are headless checks of both existing Site tiers;
+no new visual builder, Player menu or mobile result is implied.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

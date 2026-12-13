@@ -1,22 +1,24 @@
 import type { BoundedGraph } from "@scenurgy/contracts";
 import { fraction } from "../plan/search";
-import { embedCircuit } from "./circuit";
-import type { CircuitFit } from "./circulation";
+import { embedCircuit, supportedNetwork } from "./circuit";
+import type { CircuitFit, TrialProbe } from "./circulation";
 import { bend, planTurns, selectedTurns, turningNetwork, turnLimit } from "./turn";
 
 type Edge = BoundedGraph["edges"][number];
-type Fit = NonNullable<ReturnType<typeof turningNetwork>>;
+type Fit = NonNullable<ReturnType<typeof supportedNetwork>>;
+type Eligible = (first: Edge, second: Edge) => boolean;
 
 /** @param fit - Already checked connectivity and physical adjacency.
  * @param graph - Unchanged direction and ID of each link.
  * @param primary - A demonstrated apron cut. No other path from below
- * reaches this component. @param avoid - Directed horizontal sockets.
+ * reaches this component. @param accepts - Optional horizontal socket
+ * obligations. A straight solver must not invent a need for a spare leaf.
  * @returns Directed cuts strictly beyond the first arrival. Rejecting
  * vertices shared by both flights keeps each physical contact alias
  * one-to-one: there is no ambiguous landing in the middle of two stairs.
  * A low-link walk, rather than a repeated flood per candidate, visits
  * each incident link at most twice within the same bounded graph. */
-function nested(fit: Fit, graph: BoundedGraph, primary: Edge, avoid: readonly Edge[]) {
+function nested(fit: Fit, graph: BoundedGraph, primary: Edge, accepts?: Eligible) {
   const seen = new Map<string, number>();
   const next = new Map<string, string>();
   const root = primary.to;
@@ -40,13 +42,40 @@ function nested(fit: Fit, graph: BoundedGraph, primary: Edge, avoid: readonly Ed
   visit(root, primary.from);
   // A physical cut above the entrance always points away from it:
   // every room is reachable by a directed path from that one source.
-  return graph.edges.filter(
-    (e) =>
-      next.get(e.to) === e.from &&
-      !avoid.includes(e) &&
-      (avoid.length > 0 || fit.leaves.some((branch) => branch !== primary && branch !== e)),
-  );
+  return graph.edges.filter((e) => next.get(e.to) === e.from && (!accepts || accepts(primary, e)));
 }
+
+/** @param graph - The submitted passage graph; no nodes may be inserted.
+ * @param fit - Admissible incidence and first cuts, not a solved placement.
+ * @param seed - Only breaks ties between second flights.
+ * @param probe - Existing shared domain and trial meter.
+ * @param accepts - Optional independent socket obligations from the sweep.
+ * @returns One joint assignment on the existing three-row envelope. Both
+ * longitudinal bands are elongated, so the upper landing and all returns
+ * agree even when the ascent feeds a network with no single-socket end.
+ * The domain search owns a single 1,024-trial allowance across all cuts. */
+function paired(
+  graph: BoundedGraph,
+  fit: Fit,
+  seed: number,
+  probe?: TrialProbe,
+  accepts?: Eligible,
+) {
+  const byAddress = (a: Edge, b: Edge) =>
+    fraction(seed, "rise/upper/" + a.id) - fraction(seed, "rise/upper/" + b.id);
+  return embedCircuit(graph, seed, 3, () => fit, {
+    probe,
+    nextFlights: (first) => nested(fit, graph, first, accepts).sort(byAddress),
+  });
+}
+
+/** A larger parcel is offered only when three levels are requested.
+ * No turn is implicit: no free horizontal terminal need exist. */
+export const relayStations: CircuitFit = (graph, seed, floors, probe) => {
+  const fit = supportedNetwork(graph);
+  if (floors !== 3 || !fit) throw RangeError("Expected three connected levels");
+  return paired(graph, fit, seed, probe);
+};
 
 /** @param ids - Optional exact named turns. Preserve earlier selection
  * and trial order for one and two floors. A three-storey request can
@@ -65,12 +94,15 @@ export function relayTurns(ids?: readonly string[]): CircuitFit {
     )
       throw RangeError("Unsupported storeys or turn selection");
     const flights = fit.flights.filter((e) => !pinned.includes(e));
-    const byAddress = (a: Edge, b: Edge) =>
-      fraction(seed, "rise/upper/" + a.id) - fraction(seed, "rise/upper/" + b.id);
-    const plan = embedCircuit(graph, seed, floors, () => ({ ...fit, flights }), {
+    const plan = paired(
+      graph,
+      { ...fit, flights },
+      seed,
       probe,
-      nextFlights: (first) => nested(fit, graph, first, pinned).sort(byAddress),
-    });
+      (first, second) =>
+        !pinned.includes(second) &&
+        (pinned.length > 0 || fit.leaves.some((branch) => branch !== first && branch !== second)),
+    );
     const branches = ids
       ? pinned
       : fit.leaves
