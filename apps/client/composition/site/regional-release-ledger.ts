@@ -30,6 +30,7 @@ import {
 import { exactNativeWindowPolicy, matchScopedWindowHold } from "./regional-window-hold";
 import {
   hasScopedWindowWrite,
+  hasScopedRepeatWrite,
   readScopedWindowHoldWitness,
   windowWriteHead,
 } from "./regional-window-write-contract";
@@ -165,9 +166,10 @@ export async function readScopedRegionalLedger(
   const { head, view } = journal.snapshot();
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
   const oneShot = hasScopedWindowWrite(kit.metadata);
+  const repeat = hasScopedRepeatWrite(kit.metadata);
   if (
     head.catalog !== kit.metadata.lock ||
-    (!oneShot && head.catalog !== scopedContinuationBudgetCatalog)
+    (!oneShot && !repeat && head.catalog !== scopedContinuationBudgetCatalog)
   )
     return { kind: "Unresolved", reason: "Unsupported" } as const;
   if (head.commandCursor > prefixLimit) return incomplete;
@@ -214,6 +216,7 @@ export async function readScopedRegionalLedger(
         if (
           !kept ||
           !witness ||
+          repeat !== (witness.repeat !== undefined) ||
           !batch ||
           kept.claims.length !== count ||
           observed.has(witness.edge) ||

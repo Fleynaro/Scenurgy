@@ -203,6 +203,7 @@ function vacancy(
   view: WorldView,
   plan: ClaimDocument,
   prior: readonly PreviousHeldResident[],
+  verifiedScopedPrior: boolean,
 ): true | GenerationUnresolved {
   let inventory: ReturnType<WorldView["occupancy"]>;
   try {
@@ -218,7 +219,8 @@ function vacancy(
   const carrier = inventory.assets.find(({ owner }) => owner === plan.owner);
   if (
     inventory.assets.length !== 1 + prior.length ||
-    (prior.length !== 0 && (prior.length !== 2 || !plan.evidence.sequentialPrior)) ||
+    (prior.length !== 0 &&
+      (prior.length !== 2 || (!plan.evidence.sequentialPrior && !verifiedScopedPrior))) ||
     carrier?.recipe.digest !== plan.carrierRecipe ||
     prior.some(
       ({ asset, hold }) =>
@@ -248,6 +250,7 @@ export function withMeasuredRegionalClaim(
   approvalHash: string,
   verifyMaterial: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>,
   prior: readonly PreviousHeldResident[] = [],
+  verifiedScopedPrior = false,
 ): GenerationExecution {
   const { plan, digest, expected } = reviewed;
   const next = expected.head.revision + 1;
@@ -302,7 +305,7 @@ export function withMeasuredRegionalClaim(
     async solve(context) {
       if (!routed(context.ticket)) return base.solve(context);
       if (!pinned(context.snapshot)) return { kind: "Unresolved", reason: "Stale" };
-      const clear = vacancy(context.snapshot.view, plan, prior);
+      const clear = vacancy(context.snapshot.view, plan, prior, verifiedScopedPrior);
       return clear === true ? { kind: "Candidate", proposal } : clear;
     },
     async verify(checked, context) {
@@ -312,7 +315,7 @@ export function withMeasuredRegionalClaim(
         checked.before !== expected.view ||
         checked.resultingCatalog !== plan.catalog ||
         canonicalJson(checked.proposal) !== canonicalJson(proposal) ||
-        vacancy(checked.before, plan, prior) !== true ||
+        vacancy(checked.before, plan, prior, verifiedScopedPrior) !== true ||
         checked.before.asset(plan.owner) !== checked.after.asset(plan.owner)
       )
         return false;

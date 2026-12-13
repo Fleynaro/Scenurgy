@@ -1,4 +1,4 @@
-import { hasScopedWindowWrite } from "./regional-window-write-contract";
+import { hasScopedReleaseWriter } from "./regional-window-write-contract";
 import {
   author,
   canonicalHash,
@@ -241,7 +241,7 @@ export async function reviewRegionalLot(
   signal: AbortSignal,
   raised?: RaisedLotLimits,
 ) {
-  if (hasScopedWindowWrite(kit.metadata)) return fail("Unsupported");
+  if (hasScopedReleaseWriter(kit.metadata)) return fail("Unsupported");
   const retaining = readRaisedLotLimits(raised);
   if (raised !== undefined && (!retaining || !hasEmbeddedBearing(kit))) return fail("Unsupported");
   const before = journal.snapshot(),

@@ -1,7 +1,7 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import type { GenerationSnapshot } from "@scenurgy/generation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
-import { WorldFault, WorldJournal } from "@scenurgy/world";
+import { WorldFault, WorldJournal, type WorldHistoryReader } from "@scenurgy/world";
 import type { RegionalScopedResident } from "../settlement-hold";
 import type { RegionalBearingServices } from "./regional-bearing";
 import { readSingleRegionalPair } from "./regional-pair-occupancy";
@@ -32,7 +32,7 @@ export function priorLinkFromPair(roster: CheckedPair["roster"]): RegionalPrior 
 /** Select a genuine historical verified prefix by the exact existing terminal
  * receipt's two cursors. This private journal is a read receiver, never an
  * alternate writer or a checkpoint with unrelated current residents omitted. */
-function reopenBirth(root: WorldJournal, prior: RegionalPrior) {
+function reopenBirth(root: WorldHistoryReader, prior: RegionalPrior) {
   const head = root.head();
   if (
     head.parent ||
@@ -102,7 +102,7 @@ export interface ReverifiedRegionalPrior {
 const issued = new WeakMap<
   ReverifiedRegionalPrior,
   {
-    readonly root: WorldJournal;
+    readonly root: WorldHistoryReader;
     readonly kit: SiteInstallation;
     readonly before: GenerationSnapshot;
     current(): boolean;
@@ -113,7 +113,7 @@ const issued = new WeakMap<
  * bindings, all owned claims and consumed ranges against this live snapshot.
  * Only the returned sealed witness can enroll them in a wider census. */
 export async function verifyRegionalPrior(
-  root: WorldJournal,
+  root: WorldHistoryReader,
   kit: SiteInstallation,
   before: GenerationSnapshot,
   prior: RegionalPrior,
@@ -171,7 +171,7 @@ export async function verifyRegionalPrior(
 }
 
 export function priorResidents(
-  root: WorldJournal,
+  root: WorldHistoryReader,
   kit: SiteInstallation,
   before: GenerationSnapshot,
   proof: ReverifiedRegionalPrior,
@@ -202,7 +202,7 @@ export function carryRegionalPrior(
 /** One-time consumption. It cannot reauthorize another view, receiver,
  * hold or epoch, even if both the coordinates and snapshot bytes match. */
 export function takeRegionalPrior(
-  root: WorldJournal,
+  root: WorldHistoryReader,
   kit: SiteInstallation,
   before: GenerationSnapshot,
   prior: RegionalPrior,

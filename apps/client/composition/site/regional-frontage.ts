@@ -1,4 +1,4 @@
-import { hasScopedWindowWrite } from "./regional-window-write-contract";
+import { hasScopedReleaseWriter } from "./regional-window-write-contract";
 import type { AttachmentPort } from "@scenurgy/asset-sdk";
 import {
   author,
@@ -40,6 +40,7 @@ import {
   type Proposal,
   type WorldHead,
   type WorldJournal,
+  type WorldHistoryReader,
 } from "@scenurgy/world";
 import { settlementHoldSitePack } from "../settlement-hold";
 import { routeConnect } from "../transport/native-connect-contract";
@@ -93,14 +94,14 @@ const available = (kit: SiteInstallation) =>
   kit.metadata
     .packPin(settlementHoldSitePack.namespace)
     ?.version.startsWith(settlementHoldSitePack.version + "-") === true;
-const current = (world: WorldJournal, read: GenerationSnapshot, signal: AbortSignal) =>
+const current = (world: WorldHistoryReader, read: GenerationSnapshot, signal: AbortSignal) =>
   !signal.aborted && world.head() === read.head && world.read() === read.view;
 const wants = (ir: GenerationIR) =>
   ir.constraints.some(({ expression }) => expression.kind === "call" && expression.op === op);
 
 type Checked = NonNullable<Awaited<ReturnType<typeof measure>>>;
 async function measure(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   kit: SiteInstallation,
   before: GenerationSnapshot,
   hold: DurableId,
@@ -425,7 +426,7 @@ export function reviewRegionalFrontage(
 ) {
   // This edition permits only the co-born road and dwelling from its
   // explicit live effect lease, never a road-only use of that hold.
-  if (hasScopedWindowWrite(kit.metadata)) return Promise.resolve(unsupported);
+  if (hasScopedReleaseWriter(kit.metadata)) return Promise.resolve(unsupported);
   const embedded = readEmbeddedBearingLimits(retaining);
   if (retaining !== undefined && (!embedded || !hasEmbeddedBearing(kit)))
     return Promise.resolve(unsupported);

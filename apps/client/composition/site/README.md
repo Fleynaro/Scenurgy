@@ -574,12 +574,42 @@ uses the ordinary pavement/lot solver and is equal from opposite demand
 ends on an independently recovered root. The test observes no journal
 change or extra Worker job for overlap/unexplained occupancy.
 
-A cold debit receipt and measured next crossing do not confer F11. The
-existing live edition has spent its one slot, and the typed-budget
-reader intentionally supplies no writing stock. A further opt-in
-writer needs an exact persistent prior-member proof through live
-reservation vacancy and held/pair replay. Neither the old single
-writer nor the legacy revision-indexed sequence is silently widened.
+A cold debit receipt and measured next crossing alone do not confer F11.
+The existing one-shot live edition still stops at one slot, and the
+typed-budget reader by itself supplies no writing stock.
+
+### Explicit repeated regional writing
+
+The separate [native writing installation](regional-window-write.edition.ts)
+supports a hard authored budget of one or two distinct regional edges.
+This edition does not add a Player tool or change an older save. The
+existing writer factory still requires a separate live explicit action
+per edge with the exact current World, immutable source prefix, complete
+authored scope, provider and transverse station. It runs the same ordinary
+World.Generate/F11 Reserve then native co-birth; the two native owners
+publish together, or not at all. Canceled construction does not reclaim
+a hold. This profile cannot resume a canceled hold or dynamically enlarge
+the original Director quota.
+
+The [repeat proof](regional-repeat-write-proof.ts) records exact previous
+hold, two bindings and co-birth witness inside the next held declaration.
+Reservation verification independently prepares current prior bearings
+again and checks the whole new envelope is disjoint from the still-owned
+claim ranges. Pair verification checks both binding hashes before any
+native preparation. It then reopens the verified prefix immediately
+before that hold as a query-only World, physically rebuilds the earlier
+road and house under their historical custody, then compares both bindings,
+uses, original terrain, and all retained rectangles to the latest view.
+It does not use a privileged snapshot or a fixed revision number.
+
+The [two-release check](../../../../tests/integration/settlement/site-regional-repeat-writer.test.ts)
+exercises separate authorized requests 576 m apart on one root using the
+same bounded Worker. The second Reserve and pair preserve the exact older
+journal prefix. Cold replay can remeasure the older pair at its historical
+publication boundary and the newer pair from the current verified root.
+Duplicate held edges and a genuinely distinct third request cannot consume
+any extra allocation. Neither a normal Player recipient for both pairs
+nor arbitrary repeated growth is supplied by this installation.
 
 ## One explicit bounded regional release
 

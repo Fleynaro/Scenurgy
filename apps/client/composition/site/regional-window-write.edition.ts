@@ -3,13 +3,22 @@ import { nativeStandardPins } from "./native-connect.edition";
 import {
   scopedWindowWriteCatalog,
   scopedWindowWriteSitePack,
+  scopedRepeatWriteCatalog,
+  scopedRepeatWriteSitePack,
 } from "./regional-window-write-contract";
 
 /** The retained signed v2 policy plus the ordinary verified dry pair writer.
  * Nothing in Standard or v2 read-only recipients points at this edition. */
-export async function loadScopedWindowWriteSite() {
+export const loadScopedWindowWriteSite = () => loadScopedReleaseWriter(false);
+
+/** One repeated authoring recipe using the same physical receiver as the
+ * historical one-shot. Do not parallelize imports across the cycle. */
+export const loadScopedRepeatWriteSite = () => loadScopedReleaseWriter(true);
+
+/** @param repeated - Compiled host selection, never a request dispatch route. */
+async function loadScopedReleaseWriter(repeated: boolean) {
   const { installPinnedSiteProviders } = await import("../site-installation");
-  const { scopedRegionalContinuationSitePack } = await import(
+  const { scopedRegionalContinuationSitePack, budgetedRegionalContinuationSitePack } = await import(
     "@scenurgy/settlement-pack/specialists"
   );
   const { nativeConnectSitePack } = await import("../transport/native-connect-contract");
@@ -22,19 +31,20 @@ export async function loadScopedWindowWriteSite() {
       ([name]) => !["civic-fixtures", "station-fixtures", "rural-fittings"].includes(name),
     ),
     [
-      scopedRegionalContinuationSitePack,
+      repeated ? budgetedRegionalContinuationSitePack : scopedRegionalContinuationSitePack,
       nativeConnectSitePack,
       settlementHoldSitePack,
       measuredChoiceHoldSitePack,
       regionalFrontageSitePack,
       regionalLotSitePack,
       regionalEmbeddedBearingSitePack,
-      scopedWindowWriteSitePack,
+      repeated ? scopedRepeatWriteSitePack : scopedWindowWriteSitePack,
     ],
   );
 }
 
 export default [
+  { catalog: scopedRepeatWriteCatalog, load: loadScopedRepeatWriteSite },
   {
     catalog: scopedWindowWriteCatalog,
     load: loadScopedWindowWriteSite,

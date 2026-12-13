@@ -36,7 +36,12 @@ import {
   siteGeneration,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import { WorldFault, type AssetBinding, type WorldJournal } from "@scenurgy/world";
+import {
+  WorldFault,
+  type AssetBinding,
+  type WorldHistoryReader,
+  type WorldJournal,
+} from "@scenurgy/world";
 import type {
   QualifiedRegionalSettlement,
   RegionalSelectionServices,
@@ -64,11 +69,13 @@ import {
 } from "./site/regional-pair-profile";
 
 import {
-  hasScopedWindowWrite,
+  hasScopedReleaseWriter,
+  hasScopedRepeatWrite,
   readScopedWindowHoldWitness,
   type ScopedWindowHoldWitness,
 } from "./site/regional-window-write-contract";
 import { matchScopedWindowHold } from "./site/regional-window-hold";
+import type { ReviewedRepeat, VerifiedScopedRepeatPrior } from "./site/regional-repeat-write-proof";
 import type { ScopedWindowReleaseApproval } from "./site/regional-window-write";
 
 const scopedWindowAdmission = Symbol("scoped-window-admission");
@@ -174,6 +181,7 @@ const reviews = new WeakMap<
     readonly reviewed: MeasuredRegionalClaim;
     readonly check: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>;
     readonly residents: readonly RegionalScopedResident[];
+    readonly verifiedScopedPrior: boolean;
   }
 >();
 
@@ -192,7 +200,7 @@ export interface RegionalScopedResident {
  * same-hold bodies or explicitly scoped sibling grant consumers.
  * @returns Authenticated source and complete bounded reservations or an unresolved result. */
 export async function readRegionalSettlementSource(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
   signal: AbortSignal,
@@ -206,6 +214,10 @@ export async function readRegionalSettlementSource(
     | {
         readonly chain: ReverifiedRegionalPrior;
         /** Authentic current born pair, present only during actual replay. */
+        readonly latest: readonly RegionalScopedResident[];
+      }
+    | {
+        readonly repeated: VerifiedScopedRepeatPrior;
         readonly latest: readonly RegionalScopedResident[];
       },
 ) {
@@ -230,6 +242,18 @@ export async function readRegionalSettlementSource(
       !first ||
       (replay.latest.length !== 0 && replay.latest.length !== 2) ||
       replay.latest.some(({ hold }) => hold === replay.chain.link.hold)
+    )
+      return incomplete;
+    if (!current()) return stale;
+    prior = [...first, ...replay.latest];
+    cap = 4;
+  } else if (replay && "repeated" in replay) {
+    const { scopedRepeatResidents } = await import("./site/regional-repeat-write-proof");
+    const first = scopedRepeatResidents(journal, kit, snapshot, replay.repeated);
+    if (
+      !first ||
+      (replay.latest.length !== 0 && replay.latest.length !== 2) ||
+      replay.latest.some(({ hold }) => first.some((r) => r.hold === hold))
     )
       return incomplete;
     if (!current()) return stale;
@@ -406,7 +430,7 @@ export async function reviewScopedWindowHold(
   signal.throwIfAborted();
   const check = readScopedWindowApproval(journal, kit, approval);
   if (!check || commandId !== check.witness.command + ":reserve") return stale;
-  const { native, witness, policy, edge } = check;
+  const { native, witness, policy, edge, repeat, services } = check;
   const retaining =
     native.retaining &&
     readRetainedRegionalPairProfile({
@@ -433,6 +457,7 @@ export async function reviewScopedWindowHold(
     referenceMeasuredHoldChoice(native.candidate, native.choice, native.digest, retaining),
     undefined,
     witness,
+    repeat && { review: repeat, services },
   );
 }
 
@@ -524,6 +549,7 @@ async function prepareHoldReview(
   selected?: MeasuredHoldChoice,
   sequence?: SequentialHoldSource,
   window?: ScopedWindowHoldWitness,
+  repeated?: { readonly review: ReviewedRepeat; readonly services: RegionalBearingServices },
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   signal.throwIfAborted();
   // The historical vocabulary deliberately remains available for replay,
@@ -531,7 +557,14 @@ async function prepareHoldReview(
   // The Site linker suffixes the declared version with its resolved
   // descriptor digest. The exact resulting lock is still checked below.
   if (!centeredHoldEdition(kit)) return unsupported;
-  if (hasScopedWindowWrite(kit.metadata) !== (window !== undefined)) return unsupported;
+  if (
+    hasScopedReleaseWriter(kit.metadata) !== (window !== undefined) ||
+    hasScopedRepeatWrite(kit.metadata) !== (repeated !== undefined) ||
+    (repeated &&
+      (!repeated.review.current() ||
+        canonicalJson(repeated.review.witness) !== canonicalJson(window?.repeat ?? null)))
+  )
+    return unsupported;
   const input = captureSettlementDemand(demand);
   if (!input) return unsupported;
   const retaining = selected && "retaining" in selected ? selected.retaining : undefined;
@@ -554,7 +587,7 @@ async function prepareHoldReview(
     kit,
     snapshot,
     signal,
-    first && { chain: first, latest: [] },
+    first ? { chain: first, latest: [] } : repeated && { scoped: repeated.review.residents },
   );
   if (binding.kind !== "Source") return binding;
   const { carrier, source } = binding;
@@ -662,12 +695,43 @@ async function prepareHoldReview(
       const proof =
         sequence && (await confirm?.(journal, kit, before, sequence.link, sequence.services, stop));
       if (sequence && !proof) return false;
+      // Recheck actual prior Road/Buildings against the current immutable
+      // prefix before issuing a new hold; a review's earlier read is not F11.
+      const rechecked =
+        repeated &&
+        (await (
+          await import("./site/regional-repeat-write-proof")
+        ).reviewScopedRepeatBudget(
+          journal,
+          kit,
+          neighbours,
+          {
+            discovery: policy,
+            demand,
+            pavementWidthMm: retaining?.widthMm ?? 0,
+            ...(retaining && { retaining: { road: retaining.road, lot: retaining.lot } }),
+          },
+          repeated.services,
+          stop,
+        ));
+      if (
+        repeated &&
+        (!rechecked ||
+          rechecked.kind !== "ReviewedRepeat" ||
+          !rechecked.current() ||
+          canonicalJson(rechecked.witness) !== canonicalJson(repeated.review.witness))
+      )
+        return false;
       const current = await readRegionalSettlementSource(
         journal,
         kit,
         before,
         stop,
-        proof && { chain: proof, latest: [] },
+        proof
+          ? { chain: proof, latest: [] }
+          : rechecked?.kind === "ReviewedRepeat"
+            ? { scoped: rechecked.residents }
+            : undefined,
       );
       return (
         current.kind === "Source" &&
@@ -702,6 +766,7 @@ async function prepareHoldReview(
     signal,
     first,
     window && scopedWindowAdmission,
+    repeated?.review.residents,
   );
 }
 
@@ -720,8 +785,9 @@ export async function reviewRegionalClaimMaterial(
   signal: AbortSignal,
   prior?: ReverifiedRegionalPrior,
   scopedAdmission?: typeof scopedWindowAdmission,
+  scopedPrior?: readonly RegionalScopedResident[],
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
-  if (hasScopedWindowWrite(kit.metadata) && scopedAdmission !== scopedWindowAdmission)
+  if (hasScopedReleaseWriter(kit.metadata) && scopedAdmission !== scopedWindowAdmission)
     return unsupported;
   const { head, view } = reviewed.expected;
   let residents: readonly RegionalScopedResident[] = [];
@@ -741,6 +807,27 @@ export async function reviewRegionalClaimMaterial(
     if (!scoped) return incomplete;
     residents = scoped;
   }
+  if (scopedPrior) {
+    const witness = readScopedWindowHoldWitness(reviewed.plan.evidence.scopedWindowRelease);
+    const previous = witness?.repeat?.prior;
+    if (
+      !hasScopedRepeatWrite(kit.metadata) ||
+      scopedAdmission !== scopedWindowAdmission ||
+      prior ||
+      !witness?.repeat ||
+      (previous
+        ? scopedPrior.length !== 2 ||
+          new Set(scopedPrior.map(({ asset }) => asset.owner)).size !== 2 ||
+          scopedPrior.some(
+            ({ asset, hold }) =>
+              hold !== previous.hold ||
+              (asset.owner !== previous.road && asset.owner !== previous.dwelling),
+          )
+        : scopedPrior.length !== 0)
+    )
+      return unsupported;
+    residents = scopedPrior;
+  }
   const authority = siteAuthority(head, kit);
   const admitted = await new GenerationGateway(kit.metadata, authority).admit(reviewed.draft);
   signal.throwIfAborted();
@@ -759,6 +846,7 @@ export async function reviewRegionalClaimMaterial(
     reviewed,
     check,
     residents,
+    verifiedScopedPrior: scopedPrior !== undefined,
   });
   return approval;
 }
@@ -779,7 +867,7 @@ export async function reserveReviewedSettlement(
   signal.throwIfAborted();
   const proof = reviews.get(review);
   if (proof?.journal !== journal || !permitted()) return stale;
-  const { kit, reviewed, check, residents } = proof;
+  const { kit, reviewed, check, residents, verifiedScopedPrior } = proof;
   if (journal.head().catalog !== kit.metadata.lock) return stale;
   const coordinator = await siteGeneration(journal, undefined, {
     installation: kit,
@@ -794,6 +882,7 @@ export async function reserveReviewedSettlement(
         async (snapshot, lifetime) =>
           permitted() && (await check(snapshot, lifetime)) && permitted(),
         residents,
+        verifiedScopedPrior,
       ),
   });
   try {
@@ -817,7 +906,7 @@ export async function reserveReviewedSettlement(
  * the two-region decision from the independently recovered carrier and use
  * the live exact claim records only after matching their complete geometry. */
 export async function reopenHeldSettlement(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   kit: SiteInstallation,
   hold: DurableId,
   signal: AbortSignal,
@@ -847,12 +936,16 @@ export async function reopenHeldSettlement(
   )
     return unsupported;
   const window = readScopedWindowHoldWitness(proof.scopedWindowRelease);
-  if (hasScopedWindowWrite(kit.metadata) ? !window : proof.scopedWindowRelease !== undefined)
+  if (
+    (hasScopedReleaseWriter(kit.metadata) ? !window : proof.scopedWindowRelease !== undefined) ||
+    hasScopedRepeatWrite(kit.metadata) !== (window?.repeat !== undefined)
+  )
     return unsupported;
+  const committedRevision = saved.claims[0]?.verifiedRevision;
+  const heldBatch =
+    committedRevision === undefined ? undefined : journal.batchAtRevision(committedRevision);
   if (window) {
-    const committedRevision = saved.claims[0]?.verifiedRevision;
-    const batch =
-      committedRevision === undefined ? undefined : journal.batchAtRevision(committedRevision);
+    const batch = heldBatch;
     const receipt = batch && journal.receipt(batch.outcome.commandId);
     const stamp = window.source;
     if (
@@ -916,6 +1009,22 @@ export async function reopenHeldSettlement(
         )
       : undefined;
   if (previous && !earlier) return incomplete;
+  const repeatProof =
+    window?.repeat?.prior && heldBatch && services
+      ? await (
+          await import("./site/regional-repeat-write-proof")
+        ).verifyScopedRepeatPrior(
+          journal,
+          kit,
+          snapshot,
+          heldBatch,
+          window,
+          scope,
+          services,
+          signal,
+        )
+      : undefined;
+  if (window?.repeat?.prior && !repeatProof) return incomplete;
   const latest = restored
     ? [{ asset: restored, hold }, ...(companion ? [{ asset: companion, hold }] : [])]
     : [];
@@ -926,7 +1035,9 @@ export async function reopenHeldSettlement(
     signal,
     earlier
       ? { chain: earlier, latest }
-      : restored && { asset: restored, hold, ...(companion && { companion }) },
+      : repeatProof
+        ? { repeated: repeatProof, latest }
+        : restored && { asset: restored, hold, ...(companion && { companion }) },
   );
   if (binding.kind !== "Source") return binding;
   const { source, carrier } = binding;

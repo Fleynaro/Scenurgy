@@ -36,7 +36,7 @@ import {
 import { measurePavementEnd } from "@scenurgy/settlement-pack/transport/pavement-end";
 import { materializeNativeRoadStrip } from "@scenurgy/settlement-pack/transport/native-road-span";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { AssetBinding, WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldHistoryReader, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
 import type { ReceiveVerifiedRegionalPrior } from "./regional-sequence-contract";
@@ -370,7 +370,7 @@ function* deckPatches(rect: HorizontalPatch, axis: Axis) {
  * @param services - Existing bounded signed-page worker and diagnostics.
  * @param signal - Preparation lifetime, rechecked at every async handoff. */
 export async function inspectHeldSettlementBearing(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   kit: SiteInstallation,
   hold: DurableId,
   widthMm: number,

@@ -10,7 +10,7 @@ import {
   selectSiteRegionalContinuation,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import type { WorldJournal } from "@scenurgy/world";
+import type { WorldHistoryReader, WorldJournal } from "@scenurgy/world";
 import { reserveReviewedSettlement, reviewScopedWindowHold } from "../settlement-hold";
 import { reviewRegionalRaisedPair, submitRegionalRaisedPair } from "./regional-pair";
 import type {
@@ -22,12 +22,15 @@ import { measureRegionalWindowCandidate } from "./regional-window-candidate";
 import { exactNativeWindowPolicy } from "./regional-window-hold";
 import { readRegionalWindowSource, type SignedRegionalWindowPlan } from "./regional-window";
 import {
-  hasScopedWindowWrite,
+  hasScopedReleaseWriter,
+  hasScopedRepeatWrite,
   readScopedWindowHoldWitness,
   windowWriteHead,
   type ScopedWindowHoldWitness,
   type ScopedWindowReleaseIntent,
 } from "./regional-window-write-contract";
+
+import type { ReviewedRepeat } from "./regional-repeat-write-proof";
 
 const stale = { kind: "Unresolved", reason: "Stale" } as const;
 const unsupported = { kind: "Unresolved", reason: "Unsupported" } as const;
@@ -50,6 +53,8 @@ interface Prepared {
   readonly edge: DiscoveryEdgeInput;
   readonly native: QualifiedRegionalSettlement;
   readonly current: () => boolean;
+  readonly repeat?: ReviewedRepeat;
+  readonly services: RegionalSelectionServices;
 }
 const live = new WeakMap<ScopedWindowReleaseApproval, Prepared>();
 type PairFence = () => boolean;
@@ -76,7 +81,7 @@ export function readScopedWindowApproval(
 /** Both native F11 preparations require the same still-owned post-hold
  * lease. Saved bytes can prove an old birth, not resurface a live permission. */
 export function activeWindowPairRelease(
-  world: WorldJournal,
+  world: WorldHistoryReader,
   kit: SiteInstallation,
   held: DurableId,
   command: DurableId,
@@ -121,7 +126,8 @@ export function createScopedWindowReleaseHost(
     ) {
       signal.throwIfAborted();
       if (
-        !hasScopedWindowWrite(kit.metadata) ||
+        !hasScopedReleaseWriter(kit.metadata) ||
+        Object.hasOwn(intent, "repeat") ||
         world.head().catalog !== kit.metadata.lock ||
         world.head().parent
       )
@@ -144,10 +150,23 @@ export function createScopedWindowReleaseHost(
         return stale;
       const row = plan.plan.find(({ id }) => id === intent.edge);
       if (row?.kind !== "Opportunity") return unsupported;
+      const edge = [row.edge.lower, row.edge.upper] as const;
+      const exact = selectSiteRegionalContinuation(source.typed, edge);
+      if (exact.kind !== "Selected" || exact.id !== row.clause || !exact.policy.retaining)
+        return unsupported;
+      const policy = exactNativeWindowPolicy(exact, source.style);
+      const repeat = hasScopedRepeatWrite(kit.metadata)
+        ? await (
+            await import("./regional-repeat-write-proof")
+          ).reviewScopedRepeatBudget(world, kit, edge, policy, services, signal)
+        : undefined;
+      if (!current()) return stale;
+      if (repeat && repeat.kind !== "ReviewedRepeat") return repeat;
       const witness = readScopedWindowHoldWitness({
         ...intent,
         clause: row.clause,
         observation: row.digest,
+        ...(repeat && { repeat: repeat.witness }),
       });
       if (!witness) return unsupported;
       let reserveId: DurableId, pair: DurableId;
@@ -159,10 +178,6 @@ export function createScopedWindowReleaseHost(
         return unsupported;
       }
       if (world.receipt(reserveId) || world.receipt(pair)) return stale;
-      const edge = [row.edge.lower, row.edge.upper] as const;
-      const exact = selectSiteRegionalContinuation(source.typed, edge);
-      if (exact.kind !== "Selected" || exact.id !== witness.clause || !exact.policy.retaining)
-        return unsupported;
       const measured = await measureRegionalWindowCandidate(
         world,
         kit,
@@ -171,6 +186,7 @@ export function createScopedWindowReleaseHost(
         services,
         signal,
         witness.transverseStation,
+        repeat?.census,
       );
       if (!current()) return stale;
       if (measured.kind !== "NativeWindowCandidate") return measured;
@@ -189,10 +205,12 @@ export function createScopedWindowReleaseHost(
         owner: world,
         kit,
         witness,
-        policy: exactNativeWindowPolicy(exact, source.style),
+        policy,
         edge,
         native: measured.native,
         current,
+        services,
+        ...(repeat && { repeat }),
       };
       live.set(receipt, initial);
       // The ingress capability exists only inside this host's review. The

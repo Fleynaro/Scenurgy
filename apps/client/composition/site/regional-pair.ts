@@ -1,5 +1,5 @@
 import {
-  hasScopedWindowWrite,
+  hasScopedReleaseWriter,
   readScopedWindowHoldWitness,
 } from "./regional-window-write-contract";
 import {
@@ -13,7 +13,13 @@ import {
 } from "@scenurgy/contracts";
 import type { GenerationSnapshot } from "@scenurgy/generation";
 import { siteAuthority, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
-import type { AssetBinding, Proposal, WorldHead, WorldJournal } from "@scenurgy/world";
+import type {
+  AssetBinding,
+  Proposal,
+  WorldHead,
+  WorldHistoryReader,
+  WorldJournal,
+} from "@scenurgy/world";
 import { readRegionalReservation } from "../regional-reservations";
 import { routeConnect } from "../transport/native-connect-contract";
 import type { RegionalBearingServices } from "./regional-bearing";
@@ -66,7 +72,7 @@ interface BornPair {
  * @param permitted - Additional effect-time fence that can only narrow live approval.
  * @returns Native two-provider binder/draft or an unsupported/incomplete read. */
 async function preparePair(
-  world: WorldJournal,
+  world: WorldHistoryReader,
   kit: SiteInstallation,
   before: GenerationSnapshot,
   hold: DurableId,
@@ -91,7 +97,7 @@ async function preparePair(
     sourceProof.selected.qualification !== qualification
   )
     return;
-  if (hasScopedWindowWrite(kit.metadata)) {
+  if (hasScopedReleaseWriter(kit.metadata)) {
     const witness = readScopedWindowHoldWitness(sourceProof.scopedWindowRelease);
     if (!witness || commandId !== witness.command + ":pair") return;
     if (
@@ -360,7 +366,7 @@ export function submitRegionalRaisedPair(
  * @param receiveVerifiedPrior - Optional one-call recipient of the already verified predecessor, never write authority.
  * @returns Checked meshes and bindings for both members, or no usable pair. */
 export async function restoreRegionalRaisedPair(
-  world: WorldJournal,
+  world: WorldHistoryReader,
   kit: SiteInstallation,
   owner: DurableId,
   services: RegionalBearingServices,

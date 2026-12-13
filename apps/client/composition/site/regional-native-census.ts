@@ -46,6 +46,7 @@ export interface ScopedRegionalNativeCensus {
     readonly pageKeys: readonly string[];
     readonly pavement: string;
     readonly building: string;
+    readonly witness: string;
   }[];
 }
 
@@ -55,6 +56,7 @@ const issued = new WeakMap<
     readonly journal: WorldJournal;
     readonly kit: SiteInstallation;
     readonly source: SignedSource;
+    readonly residents: readonly RegionalScopedResident[];
     readonly occupied: readonly ReturnType<typeof planarTicks>[];
     readonly current: () => boolean;
   }
@@ -126,6 +128,7 @@ export async function inspectScopedRegionalNativeCensus(
       pageKeys: pair.display.pages.map(({ cell }) => cell.join(":")),
       pavement: road.recipe.digest,
       building: dwelling.recipe.digest,
+      witness: pair.witness.digest,
     });
   }
   // The common Site lender checks that the complete current resident set
@@ -140,6 +143,7 @@ export async function inspectScopedRegionalNativeCensus(
     journal,
     kit,
     source,
+    residents,
     current,
     // The original unused held land also remains protected. Membership in
     // the census is not authority to reuse a body or overlap its old hold.
@@ -192,5 +196,10 @@ export function readScopedCensusSource(
     if (error instanceof ContractFault || error instanceof RangeError) return incomplete;
     throw error;
   }
-  return { kind: "Ground" as const, source: found.source, current: found.current };
+  return {
+    kind: "Ground" as const,
+    source: found.source,
+    residents: found.residents,
+    current: found.current,
+  };
 }

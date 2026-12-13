@@ -59,6 +59,13 @@ export async function matchScopedWindowHold(
   signal: AbortSignal,
 ) {
   if (!policies) return false;
+  if (
+    witness.repeat &&
+    (!policies.releaseBudget ||
+      policies.releaseBudget.id !== witness.repeat.allowance ||
+      policies.releaseBudget.maxEdges !== witness.repeat.maxEdges)
+  )
+    return false;
   const edge = [scope.edge.lower, scope.edge.upper] as const;
   const exact = selectSiteRegionalContinuation(policies, edge);
   if (exact.kind !== "Selected" || exact.id !== witness.clause || !exact.policy.retaining)
