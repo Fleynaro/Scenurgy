@@ -2066,3 +2066,50 @@ unchanged ceilings. A transposed 14-building survey (729) also passes
 with a 1.1774 m elevation difference across the route; the full
 18-building transposition at 34921 still refuses the operation at
 the existing budget rather than dropping a premise.
+
+### Uncut physical index proof (urbanrims 1.12, opt-in)
+
+[The new edition](../../../../apps/client/composition/site/urban-seam.edition.ts)
+keeps the linked 1.11 Director operations, compact Buildings providers and
+render format. It is not the default or a reinterpretation of published
+Player examples. Each physical mesh remaps vertices for **one owner over all
+its materials**. For a measured rigid, inset frontage on a single page,
+the number of index corners (including the additional doorway quad) bounds
+even an entirely solid owner with no shared vertices. At most 65,535 such
+corners prove a two-byte contact index. Unknown or larger domains retain
+four bytes. The [plot verifier](plots.ts) checks eligibility per address,
+not per cached prototype. Render indices still cost four bytes. Split
+foundations keep the original 32-bit [clipping reserve](page-seam.ts)
+on each affected page. No page, work, search or owner limit changes.
+
+For the same 34921 east-core survey above, a six-storey apartment and a
+one-storey house on signed page [3,−3] previously reserved 1,581,784 B,
+8,920 B over the 1,572,864 B stock allowance. Their measured conservative
+charge is 1,529,044 B on **each** detail tier. The
+[cold check](../../../../tests/integration/settlement/street-contact.ts)
+recounts the indexed geometry. Both near owners actually use 16-bit
+contact indices; reducing the measured contact allowance by one byte
+rejects release. Across the 39 touched pages including halos the peak
+total charge was 1,714,378 B near and 1,701,288 B far (3 MiB ceiling).
+The latter includes a conservative contact estimate, not permission to
+walk on far detail.
+
+| Fresh request                  | East − / + gap (m) | West − / + gap (m) | Occupied frontage (m) | Ground plates (m²) | Audit work |
+| ------------------------------ | -----------------: | -----------------: | --------------------: | -----------------: | ---------: |
+| 1.11 · 18 premises, no gap cap |      49.04 / 71.10 |      51.27 / 50.29 |                314.10 |           4,998.13 |    229,326 |
+| 1.12 · same 18, 50 m maximum   |      49.04 / 47.93 |      38.82 / 46.47 |                317.12 |           5,044.56 |    235,447 |
+| 1.12 · 20, 50 m maximum        |      49.04 / 47.93 |      28.23 / 41.37 |                347.02 |           5,529.52 |    248,034 |
+
+The first two requests preserve every role count and floor assignment,
+the two local pins and both streets. **Regional addresses were not pinned**:
+the planner can move them. The last request adds one eastern house and
+one western shop. Gaps include the entire 228.99 m eastern and 215.60 m
+western tangents per side, not only developed intervals. Full lengths
+including returns are 254.05 and 240.65 m. This is still discontinuous
+frontage, not dense downtown. In the last run a restored Havok walker
+crossed from shop to apartment over the transverse in 5,600 grounded
+steps (586.70 m). The 50 m requirement on 1.11 and a 49 m requirement
+on the last 1.12 request both exhaust the bounded search; neither
+silently removes a lot or proves global infeasibility. The old 1.11
+control still reproduces the original native near/far hashes of a
+single-owner area, a seam page and the transverse.

@@ -916,3 +916,10 @@ export const urbanLinkSitePack: SiteProviderPack = freezeData({
       "Signed frontage group key and two station centres 10–128 cells apart. Specify the same transverse in EACH neighbouring street district, once per district. Both must have measured promenades and parallel public leads. Join the straight public axes at least five stations inside both lead limits. The grants must abut, with a dry graded path and one free station either side. No water, traffic, bridge or retained-world edits.",
   },
 });
+
+/** Same Director operations. Only the local reservation for an independently
+ * measured single-page contact changes, so do not revise older draws. */
+export const urbanContactSitePack: SiteProviderPack = freezeData({
+  ...urbanLinkSitePack,
+  version: "1.12.0",
+});

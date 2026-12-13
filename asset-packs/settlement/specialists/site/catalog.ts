@@ -405,6 +405,7 @@ export {
   urbanBearingSitePack,
   urbanGapSitePack,
   urbanLinkSitePack,
+  urbanContactSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

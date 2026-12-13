@@ -9,6 +9,7 @@ import {
   urbanBearingCatalog,
   urbanGapCatalog,
   urbanLinkCatalog,
+  urbanContactCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -32,6 +33,7 @@ import {
   frontierSide,
   densePageBytes,
   frontierContactBytes,
+  frontierContactIndexBytes,
   frontierDisplayKeyBytes,
   frontierPacketBytes,
   buildFrontierBlock,
@@ -1602,3 +1604,110 @@ it("refuses one-sided authority, intersecting shoulders and unfit public crossin
     '"reason":"BudgetExceeded"',
   );
 }, 65000);
+
+function contactInfills(limit: number, balanced: boolean, high: "east" | "west" = "east") {
+  const input = linkedRequest(-35, false, high);
+  return {
+    ...input,
+    frontages: input.frontages.map((z) => {
+      const add = balanced && (z.id === "eastcourts" || z.id === "westmarket");
+      const count = z.count[0] + Number(add);
+      return {
+        ...z,
+        count: [count, count] as const,
+        ...(z.wallShare !== undefined && { maxWallGap: limit }),
+      };
+    }),
+  };
+}
+// Same approved use counts, grade and two real local pins. A stronger
+// measurable frontage requirement may move any unpinned regional address.
+it("retains signed contact width archives and shortens both streets without changing counts", async () => {
+  const { pageHash } = await import("./street-contact");
+  const old = await world(linkedRequest(-35, false, "east"), 34921, urbanLinkCatalog);
+  // Originally captured with 1.11 before the narrower owner preflight,
+  // including an uncut lot, a seam page and the transverse connector.
+  expect(await pageHash(old.field, [3, -3])).toBe(
+    "d7495198ebcc4ea303e800a6ce5e9242550848d72ad8c93bfddb597309798bd0",
+  );
+  expect(await pageHash(old.field, [3, -4])).toBe(
+    "ee14b547c653b7f027823670dffda9cdbe627c9c51b89085fa435e06ac4000f6",
+  );
+  expect(await pageHash(old.field, [1, -5])).toBe(
+    "1e56b936ec54ab983716d578109003582f4655ed023dd42f652b7a3e8ed5ddc4",
+  );
+  const demand = contactInfills(50, false);
+  await expect(world(demand, 34921, urbanLinkCatalog)).rejects.toThrow('"reason":"BudgetExceeded"');
+  const current = await world(demand, 34921, urbanContactCatalog);
+  expect(current.plan.placed).toEqual(old.plan.placed);
+  expect(current.streets).toEqual(old.streets);
+  const counts = (q: ColdSurvey) =>
+    q.plots.map((p) => [p.zone, p.item.form, p.item.floors].join(":")).sort();
+  expect(counts(current)).toEqual(counts(old));
+  expect(checkDistricts(current.request, current.plan, old.kit)).toBe(false);
+  const before = gapRead(old, 1),
+    after = gapRead(current, 1);
+  expect(after.rows).toHaveLength(2);
+  for (const [i, b] of before.rows.entries()) {
+    const a = after.rows[i];
+    if (!a) throw Error("Missing original public arm");
+    expect(a.worst).toBeLessThan(b.worst);
+    expect(a.worst).toBeLessThanOrEqual(50);
+    expect(a.total).toBeGreaterThanOrEqual(b.total - 1e-4);
+    expect(a.plates).toBeGreaterThanOrEqual(b.plates - 1e-4);
+    expect(a.length).toBe(b.length);
+  }
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.log("BOOK:SAME", JSON.stringify([before, after]));
+}, 85000);
+
+it("reserves signed contact width per uncut owner and walks balanced infill after cold replay", async () => {
+  const { throughDoors } = await import("./street-link");
+  const { contactCensus } = await import("./street-contact");
+  const q = await world(contactInfills(50, true), 34921, urbanContactCatalog);
+  expect(q.plots).toHaveLength(20);
+  expect(q.plan.placed.find((p) => p.id === "lookout")?.at).toEqual([6, 6]);
+  expect(q.plan.placed.find((p) => p.id === "beacon")?.at).toEqual([17, 5]);
+  for (const z of q.request.frontages ?? []) {
+    const supplied = q.plots.filter((p) => p.zone === z.id);
+    expect(supplied).toHaveLength(z.count[0]);
+    expect(supplied.every((p) => p.item.floors === z.floors?.[0])).toBe(true);
+  }
+  const { rows, work } = gapRead(q, 1);
+  expect(rows.map((r) => Math.ceil(r.worst))).toEqual([50, 42]);
+  expect(rows.reduce((sum, r) => sum + r.total, 0)).toBeCloseTo(347.02, 2);
+  expect(rows.reduce((sum, r) => sum + r.plates, 0)).toBeCloseTo(5529.52, 2);
+  const link = q.streets[0]?.crossLink;
+  if (!link) throw Error("No bilateral public connection");
+  const { ticks, distance, peak } = await throughDoors(q.field, link, [
+    [-4, -26],
+    [25, -20],
+  ]);
+  expect(ticks).toBeGreaterThan(5300);
+  expect(distance).toBeCloseTo(586.7, 1);
+  const census = await contactCensus(q.field);
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.log("BOOK:BALANCED", JSON.stringify({ rows, census, ticks, distance, peak, work }));
+  // A real hard maximum must still be checked on cold input. No radius may
+  // be shortened by trimming off the unfilled endpoint.
+  expect(
+    checkDistricts(
+      {
+        ...q.request,
+        frontages:
+          q.request.frontages?.map((z) => (z.maxWallGap ? { ...z, maxWallGap: 49 } : z)) ?? [],
+      },
+      q.plan,
+      q.kit,
+    ),
+  ).toBe(false);
+  await expect(world(contactInfills(49, true), 34921, urbanContactCatalog)).rejects.toThrow(
+    '"reason":"BudgetExceeded"',
+  );
+}, 95000);
+
+it("keeps the signed contact width wide without a whole-owner 16-bit proof", () => {
+  expect(frontierContactIndexBytes(65535)).toBe(2);
+  for (const n of [65536, NaN, Number.POSITIVE_INFINITY, 1.5, -1])
+    expect(frontierContactIndexBytes(n)).toBe(4);
+});

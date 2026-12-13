@@ -1,3 +1,4 @@
+import { frontierContactIndexBytes } from "../../builders/site/frontier-resources";
 import { foundationCut, seamCharge } from "./page-seam";
 import { commonGrade, gradeScopes } from "./side-grade";
 import { promenadeNormal } from "./promenade";
@@ -12,6 +13,7 @@ import { rigidVariant } from "../../builders/site/rigid-variant";
 import {
   installedStreetFronts,
   installedUrbanBearing,
+  installedUrbanContact,
   installedUrbanSupport,
   installedUrbanBlocks,
   installedDensePages,
@@ -176,9 +178,15 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
   const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
   const angles = active && installedStreetFronts(context.kit, context.grant.catalog);
   const support = angles && installedUrbanSupport(kit, context.grant.catalog);
+  const narrow = support && installedUrbanContact(kit, context.grant.catalog);
   const sizes = new Map<
     string,
-    { bytes: number; envelope: FrontEnvelope | undefined; wall: FrontSpan | undefined }
+    {
+      bytes: number;
+      corners: number;
+      envelope: FrontEnvelope | undefined;
+      wall: FrontSpan | undefined;
+    }
   >();
   const proof = (
     p: SitePlacement,
@@ -188,7 +196,10 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
     inset = false,
   ): boolean => {
     const variant = active ? rigidVariant(kit.stock, p, field.plan.seed) : undefined;
-    if (variant === undefined) return measuredDistrict(context, p, spend, size);
+    if (variant === undefined)
+      return measuredDistrict(context, p, spend, (n) => {
+        size(n);
+      });
     // Y participates in absolute envelope limits. Translation in XZ and a
     // quarter turn are rigid isometries; the solver always re-checks their
     // actual apron, support, door, port and ownership independently.
@@ -212,14 +223,16 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
       const envelope = angles ? new FrontEnvelope(sweep) : undefined;
       const door = walls && sweep ? rigidOpening(kit.stock.form(p.form)) : undefined;
       const gauge = door?.wall && door.kind === "door" ? new WallRead(door) : undefined;
-      let measured = 0;
+      let measured = 0,
+        corners = 0;
       if (
         !measuredDistrict(
           context,
           p,
           spend,
-          (n) => {
+          (n, indices) => {
             measured = n;
+            corners = indices;
           },
           variant,
           envelope,
@@ -227,7 +240,7 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
         )
       )
         return false;
-      measuredStock = { bytes: measured, envelope, wall: gauge?.span() };
+      measuredStock = { bytes: measured, corners, envelope, wall: gauge?.span() };
       sizes.set(key, measuredStock);
     }
     const { bytes, envelope } = measuredStock;
@@ -239,8 +252,25 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
     ) {
       spend();
       if (measuredStock.wall) walls?.set(p, measuredStock.wall);
+      let reservation = bytes + angledFaceBytes;
+      // A signed city draws its compact rigid exterior identically at both
+      // detail tiers. The approach replaces one stock quad with two, hence
+      // six additional index corners. Even if the entire body were solid
+      // and no two triangles shared a vertex, this many contact vertices
+      // would suffice. Use the SAME per-owner stride as cold readback.
+      //
+      // Re-establish eligibility at *each* address, never on the cached
+      // prototype. A sibling with the very same mesh can span two pages;
+      // its independent 32-bit worst-case clipping escrow does not change.
+      // The original single-owner ceiling above and 32-bit render charge
+      // apply regardless of this width proof. The final page must still
+      // pass the indexed whole-scene census, including all neighbours.
+      if (narrow && inset && foundationCut(p, true) === undefined) {
+        const corners = measuredStock.corners + 6;
+        reservation -= corners * (4 - frontierContactIndexBytes(corners));
+      }
       size(
-        bytes + angledFaceBytes,
+        reservation,
         normal,
         inset ? envelope.advance(p, field.plan.cellSize, normal) : undefined,
       );
@@ -254,7 +284,7 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
  * rotated parcel. A recipe does not pass merely because its descriptor does.
  * @param context - Verified pitch, seed and installed construction functions.
  * @param p - Checked plot entry. @param spend - Independent bounded face charge.
- * @param size - Observe the conservative near charge, never a transport promise.
+ * @param size - Original worst-case byte charge and fan index count of the same stream.
  * @param variant - A local-space template variant, never a placement ID.
  * @param envelope - Optional attempt-local doorway and full body evidence.
  * @param gauge - Observe masonry on the same charged compact prototype.
@@ -263,7 +293,7 @@ function measuredDistrict(
   context: RegionContext,
   p: SitePlacement,
   spend: () => void,
-  size: (nearBytes: number) => void,
+  size: (nearBytes: number, corners: number) => void,
   variant?: number,
   envelope?: FrontEnvelope,
   gauge?: WallRead,
@@ -276,7 +306,8 @@ function measuredDistrict(
   // Give overhangs part of the separately locked apron, and only above
   // the road clearance. A low wall or leaning column is not a roof.
   const clearance = sitePathLiftM + sitePedestrian.height + sitePedestrian.skinMetres;
-  let charge = 0;
+  let charge = 0,
+    corners = 0;
   const check = { safe: true };
   const compact = field.plan.blockStreets !== undefined;
   const bounds = stockExtents(
@@ -306,13 +337,16 @@ function measuredDistrict(
             }
         }
       }
-      if (detail === "near" || compact) charge += 52 * points.length + 24 * (points.length - 2);
+      if (detail === "near" || compact) {
+        charge += 52 * points.length + 24 * (points.length - 2);
+        corners += 3 * (points.length - 2);
+      }
     },
     compact,
     variant,
   );
   if (!bounds || !check.safe || charge > stockPageBytes) return false;
-  size(charge);
+  size(charge, corners);
   const eps = cellSize * 0.2;
   return (
     bounds.min[0] >= -x - eps &&

@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-contact"
   | "urban-link"
   | "urban-gap"
   | "urban-bearing"
@@ -265,7 +266,14 @@ export function installedUrbanGap(kit: RegionKit | undefined, catalog: unknown):
 /** @param kit - Exact received installation. @param catalog - Authoritative lock.
  * @returns Permission to negotiate one mutual transverse public route. */
 export function installedUrbanLink(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-link");
+  return installed(kit, catalog, "urban-link") || installedUrbanContact(kit, catalog);
+}
+
+/** @param kit - Locally sealed issuer of the same page and contact contract.
+ * @param catalog - Original World authorization, not an asserted packet width.
+ * @returns Permission for an uncut rigid frontage to prove its contact index stride. */
+export function installedUrbanContact(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-contact");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

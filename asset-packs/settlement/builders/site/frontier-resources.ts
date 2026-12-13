@@ -45,6 +45,16 @@ export function frontierDisplayKeyBytes(geometry: SiteGeometry | undefined): num
   return (geometry ? 64 : "retained".length) * 2;
 }
 
+/** @param vertices - Measured per-owner contact vertices across every
+ * material, or a conservative upper bound. The actual page cooker chooses
+ * its index stride after remapping each owner independently. No render
+ * stream, sibling lot, seam or terrain contact can donate index space.
+ * @returns A width in bytes. If the upper bound is not known, never
+ * assume a narrow encoding. */
+export function frontierContactIndexBytes(vertices: number): 2 | 4 {
+  return Number.isSafeInteger(vertices) && vertices >= 0 && vertices <= 65535 ? 2 : 4;
+}
+
 interface Contact {
   vertices: number;
   corners: number;
@@ -114,7 +124,7 @@ export function frontierContactBytes(
   for (const [id, { vertices, corners, bearing }] of groups) {
     if (!vertices || !corners || (id !== null && !bearing)) return;
     // Native indices address the whole owner, across all contributing draws.
-    bytes += vertices * 12 + corners * (vertices > 65535 ? 4 : 2);
+    bytes += vertices * 12 + corners * frontierContactIndexBytes(vertices);
   }
   return bytes;
 }

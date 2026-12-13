@@ -37,6 +37,7 @@ import {
   urbanBearingSitePack,
   urbanGapSitePack,
   urbanLinkSitePack,
+  urbanContactSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -444,7 +445,8 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanLink = paths.includes(urbanLinkSitePack);
+  const urbanContact = paths.includes(urbanContactSitePack);
+  const urbanLink = urbanContact || paths.includes(urbanLinkSitePack);
   const urbanGap = urbanLink || paths.includes(urbanGapSitePack);
   const urbanBearing = urbanGap || paths.includes(urbanBearingSitePack);
   const urbanWallShare = urbanBearing || paths.includes(urbanWallShareSitePack);
@@ -474,7 +476,8 @@ export async function installSiteProviders(
         p !== urbanWallShareSitePack &&
         p !== urbanBearingSitePack &&
         p !== urbanGapSitePack &&
-        p !== urbanLinkSitePack,
+        p !== urbanLinkSitePack &&
+        p !== urbanContactSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -1047,7 +1050,9 @@ export async function installSiteProviders(
               ? urbanBearing
                 ? urbanGap
                   ? urbanLink
-                    ? "urban-link"
+                    ? urbanContact
+                      ? "urban-contact"
+                      : "urban-link"
                     : "urban-gap"
                   : "urban-bearing"
                 : "urban-wall-share"

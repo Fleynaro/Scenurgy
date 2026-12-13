@@ -68,10 +68,16 @@ function within([x, z]: Cell, [a, b, c]: Tri) {
 }
 
 /** @param field - Recovered world with two named districts. @param link - Required
- * through cut, in the fixture's west/east survey. @returns Actual doorway
+ * through cut, in the fixture's west/east survey.
+ * @param addresses - Optional west/east measured doorway plot centers.
+ * @returns Actual doorway
  * walk across the *new* ramp with no teleport, walking on pavement throughout.
  * A previous U on the retained survey is not even in this resident window. */
-export async function throughDoors(field: SiteFrontier, link: readonly [Cell, Cell]) {
+export async function throughDoors(
+  field: SiteFrontier,
+  link: readonly [Cell, Cell],
+  addresses?: readonly [Cell, Cell],
+) {
   const pitch = field.plan.cellSize;
   const [left, right] = link[0][0] < link[1][0] ? link : [link[1], link[0]];
   const page: Cell = [Math.floor((left[0] + right[0]) / 2 / frontierSide), -3];
@@ -144,13 +150,22 @@ export async function throughDoors(field: SiteFrontier, link: readonly [Cell, Ce
   const approach = (tip: Cell) => {
     const t = field.sample(...tip);
     const route = field.plan.blockStreets?.find((r) => r.port === t.port);
-    const owner = field.plan.districts?.find((r) => r.port === t.port && r.front[1] === -20);
+    const address = addresses?.[tip === left ? 0 : 1];
+    const owner = field.plan.districts?.find(
+      (r) =>
+        r.port === t.port &&
+        (address ? r.item.at[0] === address[0] && r.item.at[1] === address[1] : r.front[1] === -20),
+    );
     if (!route?.promenade || !owner) throw Error("Missing actual southern catchment");
     const [a, b] = route.promenade;
     const z = owner.front[1];
     const x = b[0] + ((b[0] - a[0]) * (z - b[1] + 2)) / (b[1] - a[1] - 4);
+    // Always enter the measured pavement. With a selected doorway,
+    // target the nearer half of the lane rather than striding beyond the
+    // resident five-page window on an off-axis southern approach.
+    const lane = address ? x + (Math.sign(address[0] - x) * 1.15) / pitch : x;
     const bends: Cell[] = [
-      [x, z],
+      [lane, z],
       [b[0], b[1] - 2],
       b,
       [tip[0] + 1, b[1]],
