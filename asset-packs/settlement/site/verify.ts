@@ -380,7 +380,12 @@ function measure(
   const hostIds = new Set<string>();
   for (const p of r.items)
     if (p.bay) {
-      const bounds = stockExtents(p, r.cellSize, r.seed, spendFace, registry);
+      // Nested stock exits the placement loop before the terrain/overhang
+      // readback. Issue its actual part ranges in this existing measurement,
+      // not a second build or an unauthenticated list of expected labels.
+      const placed = byOwner.get(p.id);
+      if (!placed || !sameRole(p, placed)) return false;
+      const bounds = stockExtents(p, r.cellSize, r.seed, spendFace, registry, observe?.(placed));
       if (!bounds) return false;
       extents.set(p.id, bounds);
       hostIds.add(p.bay.owner);

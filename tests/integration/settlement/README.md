@@ -2,6 +2,13 @@
 
 [Integration suite map](../README.md)
 
+[Modular wing services](wing-services.test.ts) commissions an abstract interior,
+a desk, a paired seat and freestanding storage from three independent packs. It
+proves the road seam and stair route, reopens both detail tiers from a cold World,
+and checks nested contact, changed floor policies, physical tampering and the
+atomic rejection of an unsupported floor count. The stock sweep varies parcel
+pitch, finishes and seed across all ten linked furnishing and prop builders.
+
 [Under-specified retail activity](site-activity-composition.test.ts) asks for trade
 without naming a role. An independently registered rule and directed service
 contract link the existing Buildings and Vehicles factories. A surveyed footprint

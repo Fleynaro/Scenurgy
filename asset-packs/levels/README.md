@@ -2,6 +2,8 @@
 
 [Asset packs](../README.md) · [Director freedom](../../docs/GOAL_DRIVEN_GENERATION_PLAN.md) · [Spatial contracts](../../docs/SPATIAL_LAYOUT_PLAN.md) · [Pack rules](AGENTS.md)
 
+[Modular room offers inside a Site](site/README.md) share the Levels graph and shell compiler. A road-connected wing can supply a measured floor to other installed packs, including separate furniture and prop providers.
+
 A level is a single architectural assembly, not a set of rooms positioned by a browser preset. The [public entry](index.ts) accepts an aggregate room/deck demand, an exact directed graph, or a mixture. Its [planner](plan/README.md) chooses missing coordinates and returns a provisional witness. Its API knows nothing about individual example names, camera poses, player permissions or saved worlds. The solver does not publish events or infer permission to replace existing assets.
 
 Example: request two floors and a circular hall, leaving destinations unspecified. A room or passage finish overrides only the supplied scalar keys.

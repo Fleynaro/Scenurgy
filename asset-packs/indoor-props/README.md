@@ -2,6 +2,8 @@
 
 [Pack guide](../README.md) · [Indoor inventory and scope](../../docs/INDOOR_OBJECTS_CATALOG.md) · [Builder requirements](AGENTS.md)
 
+The optional [Site connector](site-stock.ts) supplies `props:Hamper`, `props:Pail` and `props:TravelChest` as separate storage choices. Local palette, period and richness vary basket coverage, bail angle, coffer trim and hardware. The connector measures indexed ground-bearing faces at both detail tiers before admission; no universal support port is assumed for other Gallery articles. See [furnishing a measured room](../levels/site/README.md).
+
 This pack owns loose and mounted indoor objects distinct from room-scale furniture. The model library discovers the pack's trusted Gallery entry. Per-item presets are ordinary editable assignments; parts, materials, styles and eras do not select separate engines. These builders may expose independently inspectable construction evidence, but the Gallery entry does not grant World placement.
 
 ## Kitchen

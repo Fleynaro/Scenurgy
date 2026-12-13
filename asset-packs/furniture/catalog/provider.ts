@@ -238,5 +238,19 @@ export function register<S extends Dials>(
       },
     };
   }
-  return { id, link, symbols, card };
+  /** @param edits - Sparse physical dials, admitted by the same strict
+   * schema as the pinned Gallery provider. @param level - Resident mesh.
+   * @returns A synchronous native survey for a host that owns its own
+   * catalog lock. One workshop determines both the contacts and the draw;
+   * never reparse Gallery labels or reconstruct a proxy from a thumbnail. */
+  function buildNative(edits: GalleryValues, level: 1 | 2) {
+    const params = parse(edits);
+    const work = piece.plan(params);
+    return {
+      construction: work.declare(wall, mass),
+      geometry: work.render(level, new AbortController().signal),
+      palette: palette(params as Studio, level),
+    };
+  }
+  return { id, link, symbols, card, buildNative };
 }

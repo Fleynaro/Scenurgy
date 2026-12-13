@@ -52,7 +52,19 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
       if (!parent || i >= r.items.length || parent === item) return;
       origin = parent;
     }
-    const key = [owner.id, bay.parent, bay.dependency].join("/");
+    // One call has exactly one registry, seed and placement request. The
+    // unique owner therefore pins its constructor and every input. Several
+    // independently verified services can share the same physical floor;
+    // only identical contact geometry may reuse its measured near/far union.
+    // Re-check membership above for *every* occupant, even on a cache hit.
+    const key = JSON.stringify([
+      owner.id,
+      contract.surface,
+      contract.margin,
+      contract.aisle,
+      contract.headroom,
+      contract.coverage ?? null,
+    ]);
     const cached = measured.get(key);
     if (cached) {
       result.set(item.id, cached);

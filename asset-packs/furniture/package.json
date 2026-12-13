@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./site-stock": "./site-stock.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts"
   },
   "dependencies": {
     "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/settlement-pack": "0.1.0",
     "@scenurgy/contracts": "0.1.0"
   }
 }

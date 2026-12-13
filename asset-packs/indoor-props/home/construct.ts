@@ -8,7 +8,24 @@ import type {
 } from "@scenurgy/asset-sdk";
 import type { Article } from "./design";
 import { at, local } from "./forge";
-import { materialId, response } from "./materials";
+import { materialId, response, type Finish } from "./materials";
+
+/** @param id - Stable physical part. @param material - Native draw finish.
+ * @returns The same material/optical binding for a single streamed tier
+ * and the full SDK inventory. Neither host needs the other tiers to derive it. */
+export function homewareSlot(id: LocalId, material: Finish): SurfaceSlot {
+  const [substance, , , , , opacity] = response(material);
+  return {
+    id,
+    part: id,
+    substance: parseSymbol("homeware:" + substance, "/homewares"),
+    appearance: parseSymbol("homeware:" + material, "/homewares"),
+    optical:
+      opacity === undefined
+        ? { kind: "opaque" }
+        : { kind: "transmissive", transmittance: 1 - opacity },
+  };
+}
 
 /** Optional preparation path. Gallery can ask directly for a coarse level
  * without paying for the others. A persistent host can instead pin budgets,
@@ -28,22 +45,13 @@ export function construct(article: Article, values: GalleryValues): AssetConstru
     let maxBytes = 0;
     for (const [i, g] of geometry.entries()) {
       const m = materialId(at(model.meshes, i));
-      const [substance, , , , , opacity] = response(m);
+
       for (const range of g.surfaces) {
         const id = range.slot;
         if (!slots.has(id)) {
           if (level > 0) throw Error("LOD invented a new semantic part: " + id);
           parts.push({ id, parent: root, pose, type: key(article.id + "." + id) });
-          slots.set(id, {
-            id,
-            part: id,
-            substance: key(substance),
-            appearance: key(m),
-            optical:
-              opacity === undefined
-                ? { kind: "opaque" }
-                : { kind: "transmissive", transmittance: 1 - opacity },
-          });
+          slots.set(id, homewareSlot(id, m));
         }
         if (slots.get(id)?.appearance !== key(m)) throw Error("LOD changed physical finish: " + id);
         exact.add(id);
