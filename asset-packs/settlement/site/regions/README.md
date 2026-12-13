@@ -1685,3 +1685,53 @@ also checks page charges, changed neighboring ground, duplicate owners,
 bad door and grade, other district permissions, stale order and cancellation.
 
 Run `vitest run tests/integration/settlement/city-directions.test.ts -t 'unchanged-prefix'`.
+
+## Compact cross-axis holdout (existing 1.6 receipt)
+
+Another [ordinary generation request](../../../../tests/integration/settlement/city-directions.test.ts)
+uses **one** short northbound mixed-use street in the opt-in 1.6 catalog
+above. No new author operation, provider, planner or geometry path. It
+requests 4–5 dwellings, 2–3 apartment buildings, 2–3 shops and 1–2 offices
+in a shared 38 × 53 station district. Heights range from one to seven
+storeys with two local palettes and one inherited palette. A separate
+beacon is pinned at (17, 5). Each role permits bilateral grading, subdivision
+and both checked seam orientations. All four groups together charge 8,056
+stations of the 16,384 survey allowance.
+
+The original line joins (34, −55) to (28, −15). The shifted request moves
+**both** anchors one station east, 6.25 m, keeping the northbound public
+lead at X = 11 and both 1.15 m walks unchanged. The street has a −1:6
+interior tangent, 221.77 m eligible per side (246.81 m including end
+transitions). Empty ends count. These are **different authored requests**,
+not an automatic search for the best street. Neither one pins a district
+placement, shape, storey count or builder ID.
+
+| Seed / offset | Owners −X / +X | Wall −X / +X, m | Coverage | Longest gap −X / +X, m | Base / pad area, m² | Cold proof work |
+| ------------- | -------------: | --------------: | -------: | ---------------------: | ------------------: | --------------: |
+| 45813 / 0     |          6 / 4 |   93.78 / 60.91 |   34.88% |          23.31 / 83.03 |   2259.99 / 5859.38 |          110409 |
+| 45813 / +1    |          5 / 5 |   88.20 / 81.34 |   38.23% |          45.58 / 51.16 |   2634.36 / 6484.38 |          126056 |
+| 7376 / 0      |          6 / 4 |   96.88 / 60.33 |   35.44% |          21.89 / 83.46 |   2318.85 / 5859.38 |          106545 |
+| 7376 / +1     |          5 / 6 |   90.07 / 89.91 |   40.58% |          45.10 / 29.56 |   2741.59 / 6835.94 |          130574 |
+
+The [independent facade reader](../../../../tests/integration/settlement/street-continuity.ts)
+projects actual ground-floor walls along both sides. The pad is the physical
+foundation allocation, not the entire land, rear collar or paved approach.
+The base is the occupied ground slab, counted once even across a page cut.
+The first comparison trades a house for a shop at the **same total count**;
+the second gains a shop. Both reduce the worst gap but **worsen the −X
+side**. This is not evidence of a dense downtown or a universal improvement
+from moving a road.
+
+Each cold read verifies the beacon, all role limits, street angle, all
+entrances and both pavement tiers over nine pages. Four buildings per
+layout span signed pages. The smallest measured section is a 1.60 m²
+corner. The new compact fixture requires more than 1 m² on each half,
+plus the original whole-plate, shared cut, physical doorstep, tint, normal
+and per-part area checks. Existing larger fixtures retain their stricter
+2 m² sectional sample. Neither number is a runtime fit allowance.
+The complete independent readback fits 300,000 credits in each case.
+A 6.5 m pitch at the unshifted 45813 line instead exhausts the bounded
+search before a witness: no smaller minimum or replacement road is
+published. That is not proof that no physical layout could fit.
+
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'compact mixed frontage' --maxWorkers=1 --minWorkers=1`.

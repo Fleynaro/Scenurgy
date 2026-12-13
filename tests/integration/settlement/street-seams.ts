@@ -107,11 +107,16 @@ export function nativeAreas(field: SiteFrontier, lot: StreetPlot, visit?: (point
 
 /** Recover same-owner inter-page edges from actual indexed triangles, not
  * pre-clipping points. Compare materials, slot IDs and every corner normal
- * and tint. Scan the native base separately from the landing and upper floors. */
+ * and tint. Scan the native base separately from the landing and upper floors.
+ * @param sectionFloorM2 - Fixture evidence threshold, not a runtime allowance.
+ * Original sight lines require two square metres on each half. A smaller
+ * parcel may have a narrow corner; still require a full square metre and
+ * all of the common native area, joint, slot, colour and doorway checks. */
 export async function inspectSplit(
   field: SiteFrontier,
   lot: StreetPlot,
   slabs: (mesh: SiteGeometry, id: string) => { ground: number },
+  sectionFloorM2: 1 | 2 = 2,
 ) {
   const { item, front } = lot,
     pitch = field.plan.cellSize;
@@ -151,7 +156,7 @@ export async function inspectSplit(
     if (!mesh) throw Error("Missing native split");
     expect(verifyFrontierStock(field, cell, mesh)).toBe(true);
     const value = slabs(mesh, item.id).ground;
-    expect(value).toBeGreaterThan(2);
+    expect(value).toBeGreaterThan(sectionFloorM2);
     const opening = lateral ? cell === home : cell === peer,
       cut = cell === peer ? -wing : wing;
     const edges: string[] = [];

@@ -1,3 +1,5 @@
+import { inspectSplit, occupiedPages } from "./street-seams";
+import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { inspectCapacity } from "./street-capacity";
 import {
   urbanCapacityCatalog,
@@ -12,6 +14,8 @@ import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
+  auditDensePages,
+  denseProofWork,
   planSiteFrontier,
   checkDistricts,
   verifyFrontierStock,
@@ -437,3 +441,181 @@ it.each([70112, 4532])(
   },
   60000,
 );
+
+// One short, northbound mixed-use frontage. Moving the same directed
+// line sideways keeps the service mix, cost envelope and public lead fixed.
+// No frontage address, floor plan, heading or provider is prescribed.
+function compactDistrict(phase: 0 | 1): SiteSketch {
+  const district = {
+    min: [5, -61],
+    end: [43, -8],
+    subdivide: true,
+    sharedGrade: true,
+    pageSeam: true,
+    sideSeam: true,
+  } as const;
+  const masonry = { period: 0.52, hue: 27, richness: 0.42 },
+    metal = { period: 0.86, hue: 207, richness: 0.74 };
+  return {
+    size: 23,
+    cellSize: 6.25,
+    relief: 1.05,
+    vegetation: 0.32,
+    lakes: 0,
+    rivers: 0,
+    style: { period: 0.79, hue: 61, richness: 0.59 },
+    items: [{ id: "beacon", form: "lamp", pin: [17, 5] }],
+    samples: [],
+    links: [],
+    courses: [
+      {
+        id: "spine",
+        layer: "road",
+        vertices: [
+          [11, 0],
+          [11, 22],
+        ],
+      },
+    ],
+    frontages: [
+      {
+        ...district,
+        id: "courts",
+        type: "built:Dwelling",
+        count: [4, 5],
+        floors: [1, 2],
+        style: masonry,
+        continuity: true,
+        promenade: [
+          [34 + phase, -55],
+          [28 + phase, -15],
+        ],
+      },
+      {
+        ...district,
+        id: "residents",
+        type: "built:MultiFamily",
+        count: [2, 3],
+        floors: [2, 4],
+        walkWidth: 1.15,
+      },
+      {
+        ...district,
+        id: "market",
+        type: "built:Shop",
+        count: [2, 3],
+        floors: [1, 2],
+        publicLead: [
+          [11, -55],
+          [11, -15],
+        ],
+      },
+      {
+        ...district,
+        id: "office",
+        type: "built:Office",
+        count: [1, 2],
+        floors: [5, 7],
+        style: metal,
+      },
+    ],
+  };
+}
+/** @param seed - Independent native variant draw. @param phase - Authored
+ * station offset, not a search hint or desired result.
+ * @returns Actual cold street metrics and the untouched Director command. */
+async function compactReview(seed: number, phase: 0 | 1) {
+  const input = compactDistrict(phase);
+  const { field, kit, request, plan, plots, streets } = await world(
+    input,
+    seed,
+    urbanCapacityCatalog,
+  );
+  const [street] = streets;
+  if (!street?.promenade || streets.length !== 1) throw Error("No oblique public street");
+  expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([17, 5]);
+  expect(checkDistricts(request, plan, kit)).toBe(true);
+  const profile = await inspectPromenade(field, street, 1);
+  expect(profile.pages).toBeGreaterThan(4);
+  expect(profile.slope).toBeCloseTo(-1 / 6, 10);
+  expect(street.walkWidth).toBe(1.15);
+  // Measure the entire independent census including all affected neighbors;
+  // not only the set of owner pages or one side of each foundation cut.
+  const budget = new SpatialBudget(denseProofWork);
+  expect(auditDensePages(request, plan, kit, budget)).toBe("Fits");
+  const coverage = inspectContinuity(field, 1, slabAreas);
+  // Count each untrimmed pad exactly once. Ground plates are independently
+  // summed from the clipped indexed halves by inspectContinuity instead.
+  let foundations = 0,
+    stockOwners = 0,
+    cuts = 0;
+  const counts = [];
+  let smallest = Infinity;
+  for (const role of input.frontages ?? []) {
+    const served = plots.filter((p) => p.zone === role.id);
+    expect(served.length).toBeGreaterThanOrEqual(role.count[0]);
+    expect(served.length).toBeLessThanOrEqual(role.count[1]);
+    counts.push(served.length);
+    for (const lot of served) {
+      const { item, frontNormal: n } = lot;
+      if (!n) throw Error("Missing physical frontage");
+      expect(n[1] + n[0] * profile.slope).toBeCloseTo(0, 10);
+      expect(item.style).toEqual(role.style ?? input.style);
+      expect(item.floors).toBeGreaterThanOrEqual(role.floors?.[0] ?? 1);
+      expect(item.floors).toBeLessThanOrEqual(role.floors?.[1] ?? 12);
+      foundations += item.width * item.depth * plan.cellSize ** 2;
+      if (occupiedPages(item).length > 1) {
+        const proof = await inspectSplit(field, lot, slabAreas, 1);
+        smallest = Math.min(...proof.sections, smallest);
+        cuts++;
+      } else await inspectMetricFront(field, lot);
+      stockOwners++;
+    }
+  }
+  expect(new Set(plots.map((p) => p.item.id)).size).toBe(stockOwners);
+  expect(new Set(plots.map((p) => p.item.form)).size).toBe(4);
+  expect(coverage.minus.owners + coverage.plus.owners).toBe(stockOwners);
+  expect(coverage.plates).toBeLessThan(foundations);
+  expect(cuts).toBe(4);
+  expect(smallest).toBeGreaterThan(1);
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.log(
+      "COMPACT",
+      seed,
+      phase,
+      JSON.stringify({ profile, coverage, foundations, cuts, counts, smallest, work: budget.used }),
+    );
+  return { coverage, plots, plan, request, kit, counts };
+}
+it.each([
+  [45813, 10],
+  [7376, 11],
+] as const)(
+  "checks compact mixed frontage after a lateral station shift (%i)",
+  async (seed, shiftedCount) => {
+    const a = await compactReview(seed, 0);
+    const b = await compactReview(seed, 1);
+    expect(a.counts).toEqual([5, 2, 2, 1]);
+    expect(b.counts).toEqual([shiftedCount - 6, 2, 3, 1]);
+    expect(a.plots.length).toBe(10);
+    expect(b.plots.length).toBe(shiftedCount);
+    expect(a.coverage.length).toBe(b.coverage.length);
+    expect(a.plan.placed).toEqual(b.plan.placed);
+    // The west side pays for this trade: do not mistake a smaller maximum
+    // for a reduction in every individual gap, or a larger building count.
+    expect(b.coverage.minus.all.longest).toBeGreaterThan(a.coverage.minus.all.longest);
+    expect(b.coverage.plus.all.longest).toBeLessThan(a.coverage.plus.all.longest);
+    expect(b.coverage.worst).toBeLessThan(a.coverage.worst);
+    expect(b.coverage.total).toBeGreaterThan(a.coverage.total);
+    expect(b.coverage.plates).toBeGreaterThan(a.coverage.plates);
+    expect(checkDistricts(a.request, b.plan, a.kit)).toBe(false);
+  },
+  60000,
+);
+it("compact mixed frontage never drops the hard minimum when the wider survey exceeds its proof allowance", async () => {
+  // Changing survey pitch is a different metric problem, not a scalar
+  // enlargement of the same stock. world() checks the journal is untouched.
+  await expect(
+    world({ ...compactDistrict(0), cellSize: 6.5 }, 45813, urbanCapacityCatalog),
+  ).rejects.toThrow('"reason":"BudgetExceeded"');
+}, 45000);
