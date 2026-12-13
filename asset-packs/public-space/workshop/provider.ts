@@ -19,6 +19,9 @@ import {
 import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/contracts";
 import { finishes, symbol, type Schema, type Spec } from "./controls";
 import { Fixture } from "./fixture";
+/** This synchronous projection runs inside the consuming host's bounded job. */
+const inert = new AbortController();
+
 /** One stateless geometry algorithm. Editor examples never enter the call. */
 interface Builder<D extends Schema> {
   /** Complete element schema. */ readonly controls: D;
@@ -207,5 +210,20 @@ export function register<D extends Schema>(
       },
     };
   }
-  return { id, link, card, symbols };
+  /** Build a requested native survey for a trusted static host using the same
+   * analytical plan, checked controls and material slots as the pinned SDK operation.
+   * No gallery, WebGL object or second procedural algorithm participates. */
+  const native = {
+    namespace: "public-space",
+    buildNative(edits: GalleryValues, level: 1 | 2, signal?: AbortSignal) {
+      const settings = parse(edits, true),
+        work = plan(settings);
+      return {
+        construction: work.describe(id, meta.kg),
+        geometry: work.build(level, signal ?? inert.signal),
+        palette: finishes(settings, level),
+      };
+    },
+  } as const;
+  return { id, native, link, card, symbols };
 }

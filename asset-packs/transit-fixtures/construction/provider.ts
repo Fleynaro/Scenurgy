@@ -18,6 +18,9 @@ import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/co
 import { key, namespace, palette, type Schema, type Assignment } from "./controls";
 import { Survey } from "./survey";
 
+/** This synchronous projection runs inside the consuming host's bounded job. */
+const inert = new AbortController();
+
 /** Constraints attach to actual dimensions. Human labels, not style flags,
  * are intentionally kept out of the analytical recipe. */
 interface Specification<S extends Schema> {
@@ -209,5 +212,21 @@ export function fixture<S extends Schema>(spec: Specification<S>) {
       },
     };
   }
-  return { id, symbols, link, card };
+  /** Build a requested native survey for a trusted static host using the same
+   * analytical plan, checked controls and material slots as the pinned SDK operation.
+   * No gallery, WebGL object or second procedural algorithm participates. */
+  const native = {
+    namespace,
+    supportContract: key("port.bearing"),
+    buildNative(edits: GalleryValues, level: 1 | 2, signal?: AbortSignal) {
+      const settings = parse(edits, true),
+        work = survey(settings);
+      return {
+        construction: work.describe(id, spec.kg),
+        geometry: work.meshes(level, signal ?? inert.signal),
+        palette: palette(settings),
+      };
+    },
+  } as const;
+  return { id, native, symbols, link, card };
 }

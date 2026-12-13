@@ -53,6 +53,16 @@ A provider may declare `serviceCapacity` as an integer number of distinct simult
 
 The whole-site detail levels use the native middle and distant schedules. Neither the camera nor distance determines the logical owner, construction assignment, seed or site reservation. The independent site readback measures both levels, verifies the graded envelope and calls the supplying package's contact probe. The native fine schedule is not co-resident in this projection. A large installation remains constrained by the shared solver's work budget, 65,536 faces per stock per tier and the compute pool's 5 MiB mesh pages.
 
+### Native flat-grade fixtures
+
+The [flat-grade adapter](native-ground.ts) binds real asset-SDK constructions from independent packs without importing a single builder into the settlement package. A linked Site offer declares the typed uses it supplies, a metric parcel and a deterministic projection of the local style into the builder's normal controls. All other choices use the same checked defaults that the SDK operation uses. For example, a lamp provider varies the number and shape of actual heads, while a fence independently switches pier, rail and picket stock. Lock changes are confined to the Site editions; old standalone manifests and their sealed operations do not change.
+
+Only required, root-local support datums for a static object on a dry planar pad qualify. An indexed rigid surface must actually cover each individual foot at its allowed height. The barycentric measurement handles a curved rail touching grade along a triangle edge without treating every surface above or beside that contact as support. Live connections, emitted streets, arbitrary foundations, and load transfer through a dock or another structure need different contracts. Explicitly needed access reserves a clear station and cannot turn a fixture into a doorway.
+
+Each native draw uses the exact common appearance and substance from its SDK slot records. Authenticated player readback preserves the native part's optical and solid classifications; for instance a glass screen can be solid while a fountain's visible water cannot. The existing Site runtime uses the real emitted indexed surface when a native part is eligible for solid contact; it does not reinstantiate the original arbitrary compound, trigger or damage recipe. Renderer-wide Site PBR families remain a reduction of the original parameterized material providers.
+
+[Outdoor stock matrix](../../../../tests/integration/assets/site-native-fixtures.test.ts) exercises independent installed offers at both residential detail levels and across three held-out styles. It refuses a raised bearing or missing exact LOD coverage and checks durable role bindings and native optical/contact readback through the ordinary World gateway. Run `npm exec vitest run tests/integration/assets/site-native-fixtures.test.ts` from the repository root.
+
 [Signed blocks](frontier.ts) extend [checked boundary ports](../../site/frontier.ts).
 An 8×8 block owns a station hub and the quad whose low-X, low-Z corner is that
 station. It reads a two-station halo for slopes and normals. The frame is centred
@@ -194,8 +204,7 @@ For the spruce at [−33,12], seed 50103, radius 1.18 m and height
 4.2 m, `geometryBytes` includes component ranges and all indexed buffers.
 The opt-in LOD0 / 1 / 2 cost 648 / 132 / 66 triangles and
 73,298 / 14,648 / 7,318 bytes, down from 650 / 148 / 72 triangles
-and 83,888 / 16,946 / 7,760 bytes. At LOD1 the 18 ranges (formerly
-10) do cost more metadata, but 304 vertices instead of 378 cover that
+and 83,888 / 16,946 / 7,760 bytes. At LOD1 the 18 ranges (formerly 10) do cost more metadata, but 304 vertices instead of 378 cover that
 increase even on the signed writer's larger headers. The saturated
 8×8 block in the probe uses 941,806 bytes including header and native
 positions and indices, under the woodland half (1,536 KiB) of a 3 MiB
@@ -313,16 +322,16 @@ a single gallery. It does **not** append rooms behind a closed cap.
 [The collar](cavern.ts) hands its open final section to the next sweep. The
 offered installation has its own lock; existing hollow recipes never opt in.
 
-* [Partition](karst-plan.ts) the usable aperture into 2–5 destinations
+- [Partition](karst-plan.ts) the usable aperture into 2–5 destinations
   limited by 3.2 m transverse and 2.2 m axial budgets. After one turning
   hall, recursively divide the ordered intervals at different depths.
   Topology and terminal locations do not depend on render detail.
-* [Stitch](karst-sweep.ts) paired floor and roof rails from the same parent
+- [Stitch](karst-sweep.ts) paired floor and roof rails from the same parent
   ring. Siblings share a split edge, then leave a rib of solid rock between
   them. The passage ID records ancestry: each descendant of `r` appends
   `a` or `b`. Floor, vault, west/east walls and terminal caps are attributed
   separately under the same owner. Each owner has at most nine passages.
-* [Read back](karst-check.ts) untrusted buffers without access to a seed or
+- [Read back](karst-check.ts) untrusted buffers without access to a seed or
   solver graph. Pair the directed edges, check material and surface claims
   against actual triangles, then measure support and cover on both shoulders.
   Clip all nearby triangles against each full walking prism, even if none of

@@ -18,6 +18,9 @@ import { ContractFault, type PackPin, type SymbolDefinition } from "@scenurgy/co
 import { palette, symbol, type Fields, type Inputs } from "./controls";
 import { Fixture } from "./fixture";
 
+/** This synchronous projection runs inside the consuming host's bounded job. */
+const inert = new AbortController();
+
 /** Pure construction policy. Instances retain neither buffers nor SDK input. */
 interface Builder<F extends Fields> {
   /** Editable primitive descriptors. */ readonly fields: F;
@@ -217,5 +220,20 @@ export function register<F extends Fields>(model: Builder<F>, info: Card<F>) {
       },
     };
   }
-  return { id, link, card, symbols };
+  /** Build a requested native survey for a trusted static host using the same
+   * analytical plan, checked controls and material slots as the pinned SDK operation.
+   * No gallery, WebGL object or second procedural algorithm participates. */
+  const native = {
+    namespace: "utilities",
+    buildNative(edits: GalleryValues, level: 1 | 2, signal?: AbortSignal) {
+      const settings = decode(edits, true),
+        work = plan(settings);
+      return {
+        construction: work.describe(id, info.kg),
+        geometry: work.materialize(level, signal ?? inert.signal),
+        palette: palette(settings, level),
+      };
+    },
+  } as const;
+  return { id, native, link, card, symbols };
 }

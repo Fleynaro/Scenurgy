@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [Rules](AGENTS.md) · [SDK contract](../../packages/asset-sdk/README.md) · [Controls and drawing](construction/README.md) · [Integration matrix](../../tests/integration/assets/transit-fixtures.test.ts)
 
-Eight independent builders, 32 editable examples. No facility graph, station, pier, route, terrain, floor cut, vehicle, automation or World placement. The stair hood surrounds an empty aperture. The platform is a single piece; the screen and access gate are separate fixtures with measured, static opening poses. The mooring cleat and rubber fender each stand alone. No pack is installed through a central generator.
+Eight independent builders, 32 editable examples. No facility graph, station, pier, route, terrain, floor cut, vehicle, automation or internal placement solver. The stair hood surrounds an empty aperture. The platform is a single piece; the screen and access gate are separate fixtures with measured, static opening poses. The mooring cleat and rubber fender each stand alone. Placement uses an independently installed host contract.
 
 ## Objects
 
@@ -24,3 +24,9 @@ The [public package](package.json) exports [transitFixtures](index.ts) and the [
 Use `npm run dev` and open **Asset Browser → Transit Fixtures**, for example `/models.html?model=transit-fixtures%2Fplatform-screen`. Start with **Open platform** and vary leaf retraction independently of the glass, warning stripes or outer frame. To reproduce the tests, run `npx vitest run tests/integration/assets/transit-fixtures.test.ts`. The local matrix exercises each preset and independent domain edges over three real LODs, sparse input, cancellation, geometry budgets, deterministic replay, corrupt receipts and surface probes for openings and controls. Per-builder pages include measured resident geometry costs, presets, parameter domains and native Models camera captures.
 
 Not verified on phones. All mechanisms are **static**; geometry does not certify passenger safety, structural support, watertightness, payment processing or marine performance. Compare [Routes](../routes/README.md) for network alignments and [Streetscape](../streetscape/README.md) for public seating, shelters and fences.
+
+## World Composer stock
+
+The [Standard Site link](site-stock.ts) installs only the genuinely freestanding ticket machine, wheel stop and fare gate on verified dry ground. It grants no train, station, pier, payment, animated gate or route. Platform edges/screens, stair hoods and berth fittings retain their independent builders but require a measured host edge, aperture or marine bearing to participate in World construction.
+
+See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.

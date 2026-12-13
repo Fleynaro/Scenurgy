@@ -22,6 +22,9 @@ import { key } from "./frame";
 import { type Dials, type Values } from "./inputs";
 import { palette } from "./surface";
 
+/** This synchronous projection runs inside the consuming host's bounded job. */
+const inert = new AbortController();
+
 /** An installed class owns only its decisions about parts, never mutable job state. */
 interface Design<D extends Dials> {
   /** Editor specification. */ readonly controls: D;
@@ -253,5 +256,20 @@ export function register<D extends Dials>(
       },
     };
   }
-  return { id, link, card, symbols };
+  /** Build a requested native survey for a trusted static host using the same
+   * analytical plan, checked controls and material slots as the pinned SDK operation.
+   * No gallery, WebGL object or second procedural algorithm participates. */
+  const native = {
+    namespace: "streetscape",
+    buildNative(edits: GalleryValues, level: 1 | 2, signal?: AbortSignal) {
+      const settings = parse(edits),
+        work = entry.plan(settings);
+      return {
+        construction: work.describe(id, d.kg),
+        geometry: work.emit(level, signal ?? inert.signal),
+        palette: palette(settings, level),
+      };
+    },
+  } as const;
+  return { id, native, link, card, symbols };
 }
