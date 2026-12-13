@@ -10,6 +10,7 @@ import { bundledSite } from "../../../apps/client/composition/site-installation"
 import {
   regionalConnectedWindowLimits,
   scoutPortableRegionalWindows,
+  suggestPortableRegionalCorridors,
   type RegionalWindow,
 } from "../../../apps/client/composition/site/regional-window";
 import {
@@ -22,6 +23,9 @@ import {
 } from "../../../apps/client/compute/compute-pool";
 import { record, regionalPageCredit } from "../../../apps/client/compute/site/wire";
 import { companionWorkerTransport } from "./companion-worker-transport";
+
+import { projectRegionalCorridors } from "../../../apps/client/composition/site/regional-corridor-suggestions";
+import { captureRegionalWindows } from "../../../apps/client/compute/site/regional-window-plan";
 
 const op = "frontier.regional-window";
 const stop = new AbortController().signal;
@@ -333,6 +337,189 @@ it("returns two different multi-edge sampled routes from either end and after in
   }
 }, 90_000);
 
+it("projects an ordinary far two-window survey into direction-stable sampled corridors, never on missing cuts", async () => {
+  const src = await published("translated-corridor-suggestions", 773493, {
+    size: 24,
+    cellSize: 4.25,
+    relief: 0.55,
+    vegetation: 0.12,
+    style: { hue: 34, period: 0.55, richness: 0.54 },
+    items: [],
+    links: [],
+    samples: [],
+    rivers: 0,
+    lakes: 0,
+  });
+  const x = -73_543,
+    z = 64_211;
+  const from: Cell = [x, z],
+    to: Cell = [x + 2, z + 1];
+  const windows = [
+    { min: [x, z], end: [x + 3, z + 1] },
+    { min: [x, z + 1], end: [x + 3, z + 2] },
+  ] as const;
+  const workers = companionWorkerTransport(2, () => {});
+  const one = companionWorkerTransport(1, () => {});
+  const telemetry = new Telemetry("test.far-corridor-suggestions", false),
+    span = telemetry.start("scout.two-regions.reversed");
+  const services = (pool: typeof workers.pool) => ({
+    pool: { prepareAfterAdmission: pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  const read = (
+    world: WorldJournal,
+    areas: readonly RegionalWindow[],
+    fromTo: readonly [Cell, Cell],
+    pool: typeof workers.pool,
+    grade = 175,
+  ) =>
+    suggestPortableRegionalCorridors(
+      world,
+      src.kit,
+      areas,
+      regionalConnectedWindowLimits,
+      { ...policy(fromTo), gradePermille: grade },
+      services(pool),
+      stop,
+    );
+  const snapshot = src.world.snapshot();
+  try {
+    const delayed = workers.holdNext(op);
+    const a = read(src.world, windows, [from, to], workers.pool);
+    await expect.poll(() => workers.dispatched.length, { timeout: 10000 }).toBe(1);
+    const b = read(src.world, [...windows].reverse(), [to, from], workers.pool);
+    const withheld = await Promise.race([delayed, a.then(() => undefined)]);
+    assert(withheld);
+    let reverse;
+    try {
+      reverse = await b;
+      expect(workers.log[0]?.thread).not.toBe(withheld.sent.thread);
+    } finally {
+      withheld.deliver();
+    }
+    const forward = await a;
+    assert(forward.kind === "CorridorSuggestions", JSON.stringify(forward));
+    assert(reverse.kind === "CorridorSuggestions", JSON.stringify(reverse));
+    expect(forward.ends).toEqual([from, to]);
+    expect(reverse.ends).toEqual([to, from]);
+    expect(forward.alternatives.length).toBeGreaterThanOrEqual(1);
+    expect(forward.alternatives.length).toBeLessThanOrEqual(2);
+    const reversed = forward.alternatives.map(({ cells, cuts, ...details }) => ({
+      ...details,
+      cells: [...cells].reverse(),
+      cuts: [...cuts].reverse(),
+    }));
+    expect(reverse.alternatives).toEqual(reversed);
+    for (const option of forward.alternatives) {
+      expect(option.cells[0]).toEqual(from);
+      expect(option.cells.at(-1)).toEqual(to);
+      expect(option.cuts).toHaveLength(option.cells.length - 1);
+      expect(option.cuts.some(({ lower, upper }) => lower[1] === z && upper[1] === z + 1)).toBe(
+        true,
+      );
+    }
+    expect(workers.report()).toMatchObject({ workers: 2, jobs: { [op]: 2 }, geometry: 0 });
+
+    const cold = WorldJournal.recover(src.root, structuredClone(src.before));
+    await expect(read(cold, [...windows].reverse(), [from, to], one.pool)).resolves.toEqual(
+      forward,
+    );
+    expect(one.report()).toMatchObject({ workers: 1, jobs: { [op]: 1 }, geometry: 0 });
+    await expect(read(cold, windows, [to, from], one.pool, 0)).resolves.toEqual({
+      kind: "NoCorridorSuggestions",
+      reason: "Disconnected",
+      ends: [to, from],
+    });
+
+    // The existing unprojected protocol is unchanged. Independently follow
+    // every height/water/step in the actual source before taking the compact view.
+    const selected = policy([from, to]);
+    const raw = await scoutPortableRegionalWindows(
+      cold,
+      src.kit,
+      windows,
+      regionalConnectedWindowLimits,
+      selected,
+      services(one.pool),
+      stop,
+    );
+    assert(raw.kind === "TerrainReconnaissance" && raw.connection?.kind === "ConnectedSamples");
+    const connection = raw.connection;
+    follow(raw, src.field, windows);
+    expect(raw.usage).toMatchObject({ cells: 6, edges: 17, samples: 1740, detailPages: 0 });
+    expect(one.report()).toMatchObject({ workers: 1, jobs: { [op]: 3 }, geometry: 0 });
+    const capture = captureRegionalWindows(windows, regionalConnectedWindowLimits, selected);
+    assert(capture.kind === "Captured");
+    await expect(projectRegionalCorridors(raw, capture, false)).resolves.toEqual(forward);
+
+    // These are tampered summaries of that real report, not claims of actual
+    // absent terrain. Never relabel a missing or unknown required cut as green.
+    const path = connection.paths[0],
+      remaining = connection.paths.slice(1);
+    assert(path);
+    const first = path.crossings[0];
+    assert(first);
+    const [step, edge, run] = first;
+    const changeCuts = (crossings: typeof path.crossings) => ({
+      ...raw,
+      connection: { ...connection, paths: [{ ...path, crossings }, ...remaining] },
+    });
+    await expect(
+      projectRegionalCorridors(changeCuts(path.crossings.slice(1)), capture, false),
+    ).resolves.toEqual({ kind: "Unknown", reason: "MissingEvidence" });
+    await expect(
+      projectRegionalCorridors(changeCuts([...path.crossings, first]), capture, false),
+    ).resolves.toEqual({ kind: "Unknown", reason: "InvalidSummary" });
+    await expect(
+      projectRegionalCorridors(
+        changeCuts([[step - 1, edge, run], ...path.crossings.slice(1)]),
+        capture,
+        false,
+      ),
+    ).resolves.toEqual({ kind: "Unknown", reason: "InvalidSummary" });
+    await expect(
+      projectRegionalCorridors(
+        {
+          ...raw,
+          edges: raw.edges.map((row, index) =>
+            index !== edge
+              ? row
+              : {
+                  ...row,
+                  runs: row.runs.map((probe, i) =>
+                    i !== run ? probe : { ...probe, status: "Unknown", gradePermille: null },
+                  ),
+                },
+          ),
+        },
+        capture,
+        false,
+      ),
+    ).resolves.toEqual({ kind: "Unknown", reason: "MissingEvidence" });
+    expect(src.world.head()).toBe(snapshot.head);
+    expect(src.world.read()).toBe(snapshot.view);
+    expect(cold.captureRootCheckpoint()).toEqual(src.before);
+    console.info(
+      "Far corridor suggestion audit",
+      JSON.stringify({
+        sampleCells: raw.usage.cells,
+        edges: raw.usage.edges,
+        samples: raw.usage.samples,
+        alternatives: forward.alternatives.map(({ cells, sampledLengthMm, peakGradePermille }) => ({
+          cells,
+          sampledLengthMm,
+          peakGradePermille,
+        })),
+      }),
+    );
+  } finally {
+    workers.pool.dispose();
+    one.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 90_000);
+
 it("does not connect the opposite banks of a genuine retained wet channel without an authorized crossing", async () => {
   const size = 25,
     samples: SiteSample[] = [];
@@ -400,6 +587,21 @@ it("does not connect the opposite banks of a genuine retained wet channel withou
       dry: 986,
       stationNodes: 1024,
       gradeLinks: 0,
+    });
+    await expect(
+      suggestPortableRegionalCorridors(
+        src.world,
+        src.kit,
+        wet,
+        regionalConnectedWindowLimits,
+        policy([east, west], 1),
+        services,
+        stop,
+      ),
+    ).resolves.toEqual({
+      kind: "NoCorridorSuggestions",
+      reason: "Disconnected",
+      ends: [east, west],
     });
     const along: Cell = [0, far + 1];
     const dry = await scoutPortableRegionalWindows(

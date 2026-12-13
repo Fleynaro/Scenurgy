@@ -239,6 +239,37 @@ export async function scoutPortableRegionalWindows(
   return opened.kind === "Open" ? scoutWindow(opened, services, signal) : opened;
 }
 
+/** @param policy - Explicit endpoints within the same finite captured union.
+ * @returns Sampled corridor suggestions in requested travel order. The original
+ * Scout report, exact archive, and portable worker credit remain unchanged. */
+export async function suggestPortableRegionalCorridors(
+  world: WorldJournal,
+  kit: SiteInstallation,
+  windows: readonly RegionalWindow[],
+  budget: RegionalWindowBudget,
+  policy: RegionalReconnaissance,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const wanted = captureRegionalWindows(windows, budget, policy);
+  if (wanted.kind !== "Captured") return wanted;
+  const explicit = policy.connection;
+  const canonical = wanted.reconnaissance?.connection;
+  if (!explicit || !canonical) return windowRefusal("NeedsInput");
+  const reverse =
+    explicit.ends[0][0] !== canonical.ends[0][0] || explicit.ends[0][1] !== canonical.ends[0][1];
+  const opened = await openPortableTerrain(world, kit, wanted, signal);
+  if (opened.kind !== "Open") return opened;
+  const report = await scoutWindow(opened, services, signal);
+  if (report.kind !== "TerrainReconnaissance") return report;
+  const { projectRegionalCorridors } = await import("./regional-corridor-suggestions");
+  if (!opened.current()) return windowRefusal("Stale");
+  const suggestion = await projectRegionalCorridors(report, wanted, reverse);
+  signal.throwIfAborted();
+  return opened.current() ? suggestion : windowRefusal("Stale");
+}
+
 const scoutWindow = (
   opened: PortableTerrain,
   services: RegionalSelectionServices,

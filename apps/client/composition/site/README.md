@@ -551,6 +551,20 @@ approval can bind the measured provider and station for the ordinary
 writer. Its [Player checkpoint path](../../player/README.md#approve-one-scoped-sparse-expansion)
 independently verifies both native owners on a read-only fork.
 
+### Read-only sampled corridor suggestions
+
+An explicit [connected Scout projection](regional-corridor-suggestions.ts)
+keeps the verified station paths' ordered coarse cells and real sampled
+boundary transitions. It ranks at most two existing sampled alternatives by
+length, then sampled peak grade. Reversing the requested direction reverses
+the travel list, not the suggestion's canonical identity or a boundary's
+address. Missing required evidence is unknown; an authenticated disconnected
+sample graph produces no suggestion. The original bounded Worker query and
+raw terrain report are unchanged. No detail page, road alignment, land-use
+decision or write entitlement follows. The [held-out regression](../../../../tests/integration/settlement/site-regional-connected-scout.test.ts)
+crosses two distant requested windows, reverses Worker delivery and checks
+the same chosen cuts after cold replay.
+
 ## Native dry access planning from one sparse edge
 
 The optional [native receiver](regional-window-candidate.ts) borrows one
