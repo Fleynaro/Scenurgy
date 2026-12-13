@@ -1,3 +1,4 @@
+import { channelBed } from "./incision/bed";
 import { bedrock, mineralSkin } from "./karst-mineral";
 import type { SiteItem } from "../../site/model";
 import { buildCavern } from "./cavern";
@@ -19,11 +20,11 @@ export function buildKarst(
   depth: number,
   seed: number,
   detail: 8 | 16 | 32 = s.fine ? 16 : 8,
-  profile?: "eroded/v1",
+  profile?: "eroded/v1" | "incised/v1",
 ): void {
   const step = width / item.width;
   if (
-    ![undefined, "eroded/v1"].includes(profile) ||
+    ![undefined, "eroded/v1", "incised/v1"].includes(profile) ||
     item.form !== "karst:Karst" ||
     item.floors !== 1 ||
     !Number.isFinite(step) ||
@@ -39,7 +40,9 @@ export function buildKarst(
   )
     throw Error("Invalid karst parcel");
   const plan = planKarst((width - step) / 2, (depth - step) / 2, seed);
-  const field = profile ? bedrock(plan, seed) : undefined;
+  const field = profile
+    ? bedrock(plan, seed, profile === "incised/v1" ? channelBed(plan, seed) : undefined)
+    : undefined;
   const skin = field ? mineralSkin(s, field, (depth - step) / 2) : undefined;
   const writer = skin?.stock ?? s;
   buildCavern(writer, item, width, depth, seed, detail, {
@@ -65,7 +68,7 @@ export function materializeSiteKarst(
   step: number,
   seed: number,
   detail: 8 | 16 | 32,
-  profile?: "eroded/v1",
+  profile?: "eroded/v1" | "incised/v1",
 ): SiteGeometry {
   if (!Number.isSafeInteger(seed) || !Number.isFinite(step)) throw Error("Invalid karst survey");
   const mesh = new SiteMesh(detail === 8 ? "far" : "near");

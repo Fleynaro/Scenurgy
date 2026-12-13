@@ -17,7 +17,7 @@ import { contourSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
-import { karstSitePack } from "./specialists/site/karst";
+import { incisedKarstSitePack } from "./specialists/site/karst";
 import { cleftSitePack, foldedSitePack } from "./specialists/site/descent";
 import { spatialPaletteSitePack } from "./specialists/site/palette";
 import { siteOrientationPack } from "./specialists/site/orientation";
@@ -43,7 +43,7 @@ export default [
   streetJunctionSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
-  karstSitePack,
+  incisedKarstSitePack,
   foldedSitePack,
   cleftSitePack,
   spatialPaletteSitePack,

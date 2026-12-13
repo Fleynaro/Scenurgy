@@ -1,3 +1,4 @@
+import type { ChannelBed } from "./incision/bed";
 import type { Triangle } from "./cavern-check";
 import { lintel } from "./descent/sheet";
 import type { KarstPlan, Branch } from "./karst-plan";
@@ -18,10 +19,11 @@ type Corner = {
 
 /** @param plan - Shared split intervals and physical dry envelope.
  * @param seed - Signed stock variation at the owner, not an LOD key.
+ * @param channels - Optional independent dry branch elevation model.
  * @returns One mineral field. The same cross section serves the last
  * strip of a parent and the first two strips of its daughters. No wall
  * can add its own random kink to the shared line at a fork. */
-export function bedrock(plan: KarstPlan, seed: number) {
+export function bedrock(plan: KarstPlan, seed: number, channels?: ChannelBed) {
   const { neck, advance, pitch, lanes } = plan;
   const phase = 2 * Math.PI * noise(seed, 117, 254);
   const fault = 5 * noise(seed, 2, 319);
@@ -42,14 +44,16 @@ export function bedrock(plan: KarstPlan, seed: number) {
   trace(plan.root);
 
   /** @param x - Transverse metres. @param z - Axial metres.
+   * @param exterior - The exposed mantle never inherits a gallery closure.
    * @returns Nearest potential parting and signed distance in pitches. */
-  function joint(x: number, z: number) {
+  function joint(x: number, z: number, exterior = false) {
     const t = (-z - neck) / advance,
-      u = lanes / 2 + bend(t) - x / pitch;
+      u = lanes / 2 + bend(t) * (exterior ? 1 : (channels?.wander(t) ?? 1)) - x / pitch;
     const i = Math.round(u);
     return { i, t, d: i - u };
   }
   return {
+    channels,
     /** @param x - Position on a rail. @param z - Station. @returns Roof
      * displacement in metres. Its derivative stays below one, so a
      * transverse row cannot reverse. Both ends of a fork still coincide. */
@@ -61,7 +65,8 @@ export function bedrock(plan: KarstPlan, seed: number) {
      * heights. The joint steps back towards the underlying split plane,
      * except for a slow common meander. Minimum centred clear half-width:
      * (.5-.075-.19-.057) * 3.2 m = .5696 m (caps and shoulder checks
-     * below still use the finished triangles, not that design bound). */
+     * below still use the finished triangles, not that design bound).
+     * A channelled section uses the smaller .48 m proven in gap(). */
     notch(foot: SitePoint, head: SitePoint): SitePoint {
       const [x, y, z] = foot,
         { i, t, d } = joint(x, z);
@@ -78,7 +83,7 @@ export function bedrock(plan: KarstPlan, seed: number) {
      * coordinates as the wall. This is albedo, never a transparency mask. */
     colour(v: SitePoint, ground: boolean) {
       const [x, y, z] = v,
-        { i, t, d } = joint(x, z);
+        { i, t, d } = joint(x, z, ground && y >= 0);
       const shadow =
         smooth(t + 1 - (starts.get(i) ?? Infinity)) * (1 - smooth((Math.abs(d) - 0.16) / 0.29));
       const vein = 0.43 * x + 0.37 * z + 2.1 * y + phase;

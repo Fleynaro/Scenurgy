@@ -101,6 +101,7 @@ const firstOutdoorStock = [
   "utility-fixtures",
 ] as const;
 const firstOutdoorVersions = {
+  karst: "1.0.0",
   habitat: "1.4.0",
   palette: "1.0.0",
   fold: "1.0.0-4500.205.either",
@@ -644,6 +645,37 @@ const historical: readonly {
       "streetlanes",
       "streetjunctions",
       "urbanpairs",
+    ],
+  },
+  {
+    // Exact authored district outlines before incised cave stock.
+    lock: "395f0f09e264dbb5b27d23afccba35ae1c664fe12778d301f8ca53e134328d57",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.8.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.6.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+      "urbanpairs",
+      "urbanrims",
     ],
   },
 ];

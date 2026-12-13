@@ -243,6 +243,16 @@ it("retains the exact parcel edition without authored urban outlines", async () 
   expect(prior.metadata.packPin("urbanpairs")).toEqual(active.metadata.packPin("urbanpairs"));
 }, 20000);
 
+it("keeps the original cave stock for previously authored outlined districts", async () => {
+  const priorLock = "395f0f09e264dbb5b27d23afccba35ae1c664fe12778d301f8ca53e134328d57";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("karst")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("karst")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
+  expect(prior.metadata.packPin("urbanrims")).toEqual(active.metadata.packPin("urbanrims"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

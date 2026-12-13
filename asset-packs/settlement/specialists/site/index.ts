@@ -10,6 +10,7 @@ export {
   cavernSitePack,
   karstSitePack,
   erodedKarstSitePack,
+  incisedKarstSitePack,
   descentSitePack,
   cleftSitePack,
   foldedSitePack,

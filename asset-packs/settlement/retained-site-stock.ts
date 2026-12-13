@@ -6,6 +6,7 @@ import {
   subalpineSitePack,
 } from "./specialists/site/habitat";
 import { scopedPaletteSitePack } from "./specialists/site/palette";
+import { erodedKarstSitePack, karstSitePack } from "./specialists/site/karst";
 
 /** Earlier authenticated provider editions remain readers, never fresh offers. */
 export default [
@@ -15,4 +16,6 @@ export default [
   cascadeSitePack,
   plumeSitePack,
   scopedPaletteSitePack,
+  karstSitePack,
+  erodedKarstSitePack,
 ] as const;

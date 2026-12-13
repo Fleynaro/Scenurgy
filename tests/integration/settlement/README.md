@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Independent channel grades](incised-karst.test.ts) check the same dry
+footprints and all displayed exterior triangles before and after a
+1.2 installation. [Cold rays](incision-path.ts) measure half-stride
+elevations and overhead clearance on the real axes. A concealed ridge
+and a low roof are refused. See the [construction and actual capture](../../../asset-packs/settlement/builders/site/incision/README.md).
+
 [Eroded dry sections](eroded-karst.test.ts) compare two independently
 restored network editions at two pitches and all three isolated tiers.
 The [native walk](karst-walk.ts) reaches every terminal and returns to

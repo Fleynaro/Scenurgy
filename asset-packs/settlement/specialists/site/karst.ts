@@ -72,3 +72,18 @@ export const erodedKarstSitePack: SiteProviderPack = {
     },
   })),
 };
+
+/** In a fresh installation, each branch can also erode a distinct
+ * longitudinal channel. No command, site tag or old stock is reinterpreted. */
+export const incisedKarstSitePack: SiteProviderPack = {
+  ...karstSitePack,
+  version: "1.2.0",
+  recipes: karstSitePack.recipes.map((recipe) => ({
+    ...recipe,
+    version: "1.2.0",
+    verify: (item, mesh) => !!inspectKarst(item, mesh, "incised/v1"),
+    build(s, item, w, d, seed) {
+      buildKarst(s, item, w, d, seed, s.fine ? 16 : 8, "incised/v1");
+    },
+  })),
+};

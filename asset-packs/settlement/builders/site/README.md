@@ -465,6 +465,15 @@ face ceiling. Only the near interior has been visually compared here;
 this is not a full multi-angle visual gate, device benchmark or cross-chunk
 excavation proof.
 
+### Independent grades inside the same dry lease
+
+The [incised 1.2 section](incision/README.md) varies the signed bed per
+route after the common landing. Inspector and worker use measured ramp
+support and real ceiling clearance on both survey tiers; native walking
+still uses the near surfaces. See the [same camera with sloping channels](incision/fork.jpg)
+and the [paired measurements and remaining limits](incision/README.md#evidence-and-limits).
+The earlier silhouettes and their exact contracts remain available.
+
 ## Grading a connected interior threshold
 
 The opt-in [workroom edition](../../specialists/site/venue.ts) physically joins the last dry [road arm](landscape.ts) and the [shell](shell.ts). The ownership seam is not a change of slope. The run starts at the level hub rim, continues across the parcel boundary and ends at the plinth lip. Interpolating a single plane over both spans removes the old 45 mm step. The [half-stride limit](../../site/road-profile.ts) includes normal lift of the capsule on an incline: a height field suitable for a point can still trap the actor. A pitch too small for that bound does not receive the offer.

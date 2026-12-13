@@ -11,7 +11,11 @@ import { withGalleryGround } from "./gallery-walk";
  * enter through the aperture, walk into every measured terminal, contact
  * its cap and return from there. Nothing teleports between the daughter
  * passages and the function never mutates the contact profile. */
-export function walkKarst(plan: SitePlan, mesh: SiteGeometry, profile?: "eroded/v1") {
+export function walkKarst(
+  plan: SitePlan,
+  mesh: SiteGeometry,
+  profile?: "eroded/v1" | "incised/v1",
+) {
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const item = plan.placed.find((i) => i.form === "karst:Karst");
     if (!item) throw Error("Absent survey passage");
@@ -32,13 +36,26 @@ export function walkKarst(plan: SitePlan, mesh: SiteGeometry, profile?: "eroded/
     const stride = siteWalker.stepMetres;
     const actor = "site:" + item.id;
     let ticks = 0;
+    let previousY = ground.controller.snapshot()?.centre[1];
     const step = (x: number, z: number) => {
       ground.advance();
       const moved = ground.controller.step(ground.current(), [
         cos * x + sin * z,
         cos * z - sin * x,
       ]);
-      if (moved.kind === "Moved") ticks++;
+      if (moved.kind === "Moved") {
+        if (profile === "incised/v1") {
+          const y = ground.controller.snapshot()?.centre[1];
+          if (
+            y === undefined ||
+            previousY === undefined ||
+            Math.abs(previousY - y) > siteWalker.stepMetres * siteWalker.maxGrade
+          )
+            throw Error("Unmeasured native step");
+          previousY = y;
+        }
+        ticks++;
+      }
       return moved;
     };
     const walk = (x: number, z: number, n: number) => {

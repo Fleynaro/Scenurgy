@@ -1,3 +1,4 @@
+import { gradePassage } from "./incision/measure";
 import { sitePedestrian, type SiteItem } from "../../site/model";
 import type { SiteGeometry, SitePoint } from "./stream";
 import { excavation, column, type Triangle } from "./cavern-check";
@@ -112,10 +113,14 @@ function topology(slots: ReadonlySet<string>) {
  * It tests the floor under both shoulders and the unbroken interior roof
  * then clips all nearby faces through the full body of every walking span.
  * Native locomotion still needs the displayed survey, not this local probe. */
-export function inspectKarst(item: SiteItem, geometry: SiteGeometry, profile?: "eroded/v1") {
+export function inspectKarst(
+  item: SiteItem,
+  geometry: SiteGeometry,
+  profile?: "eroded/v1" | "incised/v1",
+) {
   const stepM = geometry.coverage.cellSize;
   if (
-    ![undefined, "eroded/v1"].includes(profile) ||
+    ![undefined, "eroded/v1", "incised/v1"].includes(profile) ||
     item.form !== "karst:Karst" ||
     item.floors !== 1 ||
     item.bay ||
@@ -134,6 +139,11 @@ export function inspectKarst(item: SiteItem, geometry: SiteGeometry, profile?: "
     leaves = topology(slots);
   const claims = passageClaims(geometry, faces);
   if (!leaves || !claims) return;
+  // The sloping banks share the same mesh as the walkable section.
+  // Do not let a folded off-axis shoulder pass a centreline-only test.
+  if (profile === "incised/v1")
+    for (const [slot, tris] of claims)
+      if (slot.endsWith(":floor") && !openSheet(tris, false)) return;
   const threshold = -0.16 * depth;
   const step = (depth + threshold - 0.65) / 13;
   const turn = threshold - 2 * step,
@@ -181,7 +191,9 @@ export function inspectKarst(item: SiteItem, geometry: SiteGeometry, profile?: "
       !bend ||
       !end ||
       !segment(junction, bend) ||
-      !segment(bend, end) ||
+      !(profile === "incised/v1"
+        ? gradePassage(claims, path, bend, step, clip)
+        : segment(bend, end)) ||
       !terminalClaim(claims, path, end, step)
     )
       return;
@@ -192,7 +204,7 @@ export function inspectKarst(item: SiteItem, geometry: SiteGeometry, profile?: "
     (!openSheet(claims.get("arch") ?? [], true) ||
       !openSheet(claims.get("mantle") ?? [], false) ||
       !openSheet(claims.get("approach") ?? [], false) ||
-      !separatedRibs(claims, exits))
+      !separatedRibs(claims, exits, profile === "incised/v1"))
   )
     return;
   return { entry, gate, neck, junction, exits };
