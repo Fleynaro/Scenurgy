@@ -150,6 +150,14 @@ export const defaultComputePoolLimits: ComputePoolLimits = Object.freeze({
   watchdogMs: 15_000,
 });
 
+/** A direct job fit this pool's per-job bound but was refused before
+ * admission. No slot, Worker, bytes or realm-local handle changed. */
+export class ComputeAdmissionBusy extends Error {
+  constructor() {
+    super("Compute pool budget exceeded");
+  }
+}
+
 /**
  * Persistent compute pool with one queue and one byte ledger. Running work owns a slot.
  * A cancelled promise settles promptly while its slot remains reserved until
@@ -256,12 +264,16 @@ export class ComputePool {
         this.retired(job.signal)
       )
         return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
-    } else if (
-      this.deferredPending ||
-      this.deferred.some((waiting) => !waiting.started) ||
-      !this.fits(job.reserveBytes)
-    )
-      return Promise.reject(new Error("Compute pool budget exceeded"));
+    } else {
+      if (job.reserveBytes > this.limits.bytes)
+        return Promise.reject(new Error("Compute pool budget exceeded"));
+      if (
+        this.deferredPending ||
+        this.deferred.some((waiting) => !waiting.started) ||
+        !this.fits(job.reserveBytes)
+      )
+        return Promise.reject(new ComputeAdmissionBusy());
+    }
 
     const id = this.nextId++;
     if (admission) admission.move();

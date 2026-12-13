@@ -24,7 +24,7 @@ measures a separate limit from independent G terrain work. A cold signed
 Site page consumes the full 8 MiB admission. A warm compact read still
 reserves 6 MiB + 2 KiB. Two such reads cannot overlap under the common
 8 MiB ceiling, even if granted portable scheduling in the test. A
-compact read *does* dispatch alongside a small probe on a second real
+compact read _does_ dispatch alongside a small probe on a second real
 Worker, but correctly returns `source-missing`: the verified survey
 memo belongs to the original realm. Cancelling that result issues no
 retry, and the original realm reproduces both exact regional choices
@@ -52,10 +52,24 @@ or make the terrain store writable from a Worker.
 The player optic token remains scoped to its exact capture. It borrows through its
 bounded release receipt rather than starting a second realm or terminating a sibling's
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)
-holds an actual terrain receipt, exercises shared resource pressure, retries an
-unavailable optical batch and drains the exact token release on the same worker.
-This is not cross-tab sharing; the model gallery's separate thumbnail renderer is
-not a player-World worker.
+checks a stale eye, genuine native index replacement and exact release. A
+[pre-admission refusal](compute-pool.ts) at the job/byte limit or behind a
+waiting admission consumes no job, credit or transfer. It gives an unavailable
+observation without discarding a still-current index or launching a retry.
+Once there is room, the next explicit same-stamp observation only casts again.
+If the native index is genuinely missing or the reply invalid, the original
+invalidation and fresh-install path still applies. None of these outcomes
+alters World state or grants sight after an eye or source lifetime has retired.
+
+The [mixed real Worker regression](../../../tests/integration/perception/optics-admission-pressure.test.ts)
+holds an independently measured terrain reply while a Site request with an
+8 MiB admission charge waits its turn. Three refused optical attempts dispatch no operation; the charged
+Site request still progresses, and the next observation uses the same token and
+returns the same evidence without another geometry transfer. A portable 3 MiB
+Scout can overtake a held optical reply on a second realm, or follow its release
+on one Worker. Cancelling the eye at the receipt barrier discloses no old result.
+These are several independent source owners sharing one pool, not shared World
+writer authority, a browser performance run, or a phone benchmark.
 
 The primary realm is the only home of retained site and optical tickets.
 An independently reproducible signed terrain cell can additionally use a second

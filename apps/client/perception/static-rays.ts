@@ -87,7 +87,7 @@ export type OpticalBatchReading =
     }
   | {
       readonly kind: "Unknown";
-      readonly reason: "Cancelled" | "StaleSnapshot" | "WorkerUnavailable";
+      readonly reason: "Cancelled" | "StaleSnapshot" | "WorkerUnavailable" | "AdmissionBusy";
     };
 
 export interface OpticalProfile {

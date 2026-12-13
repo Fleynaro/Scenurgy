@@ -1,86 +1,21 @@
 import { expect, it, vi } from "vitest";
-import { parseDurableId, parseSymbol, parseWorldSeed, canonicalJson } from "@scenurgy/contracts";
-import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { parseSymbol, parseWorldSeed } from "@scenurgy/contracts";
 import { ReliefSampler } from "@scenurgy/nature-pack";
 import { terrainRecipe } from "@scenurgy/nature-pack/elevation/terrain-design";
 import { surveyReferenceRelief } from "@scenurgy/nature-pack/elevation/terrain-relief-specialist";
-import {
-  installedTerrainPortals,
-  restoreTerrainPortal,
-  terrainPortalDraft,
-  terrainPortalGeneration,
-} from "@scenurgy/nature-pack/portals";
-import { WorldJournal } from "@scenurgy/world";
 import { Telemetry } from "@scenurgy/telemetry";
 import { acquireBrowserCompute } from "../../../apps/client/compute/compute-browser";
 import type { ComputeCommand } from "../../../apps/client/compute/compute-protocol";
 import { executeOpticalWork } from "../../../apps/client/perception/worker/kernel";
 import { isOpticalWork } from "../../../apps/client/perception/worker/wire";
+import { installWorkerOptics } from "../../../apps/client/perception/worker/client";
 import { createPlayerSensor } from "../../../apps/client/player/perception/sensor";
 import {
   isTerrainWork,
   runTerrainWork,
 } from "../../../apps/client/terrain/generation/terrain-work";
 import { terrainWorkerSurvey } from "../../../apps/client/terrain/generation/terrain-worker-survey";
-
-/** @param signal - Exact owning World lifetime. @returns The real portal mesh, capture stamp
- * and eye used by player sight. No test-only collider, stock or optical worker job. */
-async function passage(signal: AbortSignal) {
-  const { catalog } = await installedTerrainPortals();
-  const genesis = {
-    world: parseDurableId("test:sight-compute", ""),
-    timeline: parseDurableId("test:main", ""),
-    seed: parseWorldSeed(68745109),
-    catalog,
-    revision: 0,
-    nextSequence: 1,
-    writerEpoch: 1,
-  };
-  const world = new WorldJournal(genesis);
-  const generation = await terrainPortalGeneration(world);
-  const door = terrainPortalDraft(world.head(), {
-    from: [1, 8.5],
-    to: [11, 8.5],
-    widthM: 3,
-    headroomM: 4,
-  });
-  expect(await generation.handle(canonicalJson(door), signal)).toMatchObject({ kind: "Committed" });
-  const reader = WorldJournal.recover(genesis, structuredClone(world.captureRootCheckpoint()));
-  const portal = await restoreTerrainPortal(reader, signal);
-  const asset = portal && reader.read().asset(portal.owner);
-  if (!portal || !asset) throw Error("Missing actual portal");
-  const head = reader.head();
-  const snapshot = {
-    stamp: {
-      world: head.world,
-      timeline: head.timeline,
-      frame: portal.frame,
-      worldRevision: head.revision,
-      tick: 0,
-      snapshotEpoch: head.writerEpoch,
-    },
-    covered: [{ min: [0, -2, 0], max: [12, 7, 12] }],
-    instances: [
-      {
-        id: portal.owner,
-        pose: asset.pose,
-        prepared: validatePreparedAsset(asset.recipe),
-        built: {
-          schemaVersion: 1,
-          recipe: asset.recipe.digest,
-          level: 0,
-          geometry: [portal.mesh.geometry],
-        },
-        thinSheets: [],
-      },
-    ],
-  } as const;
-  return {
-    snapshot,
-    eye: { eye: [6.25, portal.metrics.floorMm / 1000 + 1.431, 8.671], yaw: 0, pitch: 0 } as const,
-    current: () => reader.head() === head,
-  };
-}
+import { opticalPortalSnapshot } from "./portal-snapshot";
 
 it("keeps resident player sight and terrain on one credit through a stale eye, retry and release", async () => {
   const launches: Transport[] = [],
@@ -140,7 +75,7 @@ it("keeps resident player sight and terrain on one credit through a stale eye, r
 
   vi.stubGlobal("Worker", Transport);
   try {
-    const a = await passage(sightLife.signal);
+    const a = await opticalPortalSnapshot(sightLife.signal);
     const sensor = createPlayerSensor(
       a.snapshot,
       new Map([[parseSymbol("rock:neutralStone", ""), "stone-colored surface"]]),
@@ -224,29 +159,56 @@ it("keeps resident player sight and terrain on one credit through a stale eye, r
     expect(await deliver(3, "terrain")).toBe(only);
     expect(await follow).toEqual(await surveyReferenceRelief(sampler, second, request.signal));
     const recovered = sensor.observe(a.eye, () => true, request.signal);
-    expect(await deliver(4, "install")).toBe(only);
-    expect(await deliver(5, "batch")).toBe(only);
+    expect(await deliver(4, "batch")).toBe(only);
     expect(await recovered).toEqual(sight);
-    expect(token(4)).not.toBe(token(1));
+    expect(token(4)).toBe(token(1));
+
+    // By contrast, another actual native optics install really replaces the
+    // one realm-local slot. The next sensor sees that loss and reinstalls
+    // on a fresh request, not forever keeping an unavailable token.
+    const other = installWorkerOptics(
+      ground.port,
+      telemetry,
+      a.snapshot,
+      () => (a.current() ? a.snapshot.stamp : undefined),
+      request.signal,
+      trace,
+    );
+    await deliver(5, "install");
+    const replacement = await other;
+    const missing = sensor.observe(a.eye, () => true, request.signal);
+    await deliver(6, "batch");
+    expect(await missing).toEqual({ kind: "Unavailable" });
+    await deliver(7, "release");
+    const rebuilt = sensor.observe(a.eye, () => true, request.signal);
+    await deliver(8, "install");
+    await deliver(9, "batch");
+    expect(await rebuilt).toEqual(sight);
+    expect(token(6)).toBe(token(1));
+    expect(token(7)).toBe(token(1));
+    expect(token(8)).not.toBe(token(1));
+    expect(token(8)).not.toBe(token(5));
+    replacement.dispose();
+    await deliver(10, "release");
 
     // Close sight while a sibling still owns the worker. Cancellation is
     // immediate for the actor, but its exact release stays queued/charged.
     const third = { x: -1, z: 0 };
     const final = survey(sampler, third, request.signal);
-    await expect.poll(() => sent.length).toBe(7);
+    await expect.poll(() => sent.length).toBe(12);
     sightLife.abort();
     expect(closed).toBe(0);
-    expect(sent).toHaveLength(7);
+    expect(sent).toHaveLength(12);
     expect(await sensor.observe(a.eye, () => true, request.signal)).toEqual({ kind: "Cancelled" });
-    expect(await deliver(6, "terrain")).toBe(only);
+    expect(await deliver(11, "terrain")).toBe(only);
     expect(await final).toEqual(await surveyReferenceRelief(sampler, third, request.signal));
-    expect(token(7)).toBe(token(4));
+    expect(token(12)).toBe(token(8));
     expect(launches).toHaveLength(1);
     terrainLife.abort();
     // The sensor loan is now the last borrower. It pins the native realm
     // through the release decoder, not just until the release was posted.
     expect(closed).toBe(0);
-    expect(await deliver(7, "release")).toBe(only);
+    expect(await deliver(12, "release")).toBe(only);
     await expect.poll(() => closed).toBe(1);
   } finally {
     request.abort();

@@ -121,8 +121,8 @@ export function createPlayerSensor(
               reading.reason === "WorkerUnavailable" &&
               installed === pending
             ) {
-              // A worker can restart at unchanged World revision. A later request must reinstall
-              // the pinned geometry instead of indefinitely reusing a dead token.
+              // A Worker can restart at the same World revision. A real
+              // index loss must reinstall; AdmissionBusy never touched it.
               installed = undefined;
               lease.dispose();
             }

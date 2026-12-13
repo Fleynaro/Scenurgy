@@ -1,6 +1,6 @@
 import { canonicalJson } from "@scenurgy/contracts";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { ComputePool } from "../../compute/compute-pool";
+import { ComputeAdmissionBusy, type ComputePool } from "../../compute/compute-pool";
 import { logicalFields } from "../../compute/logic/logic-input";
 import { sameOpticalStamp } from "../static-rays";
 import type { OpticalStamp, OpticalBatchReading } from "../static-rays";
@@ -181,10 +181,18 @@ export async function installWorkerOptics(
         return rays
           ? { kind: "Observed", stamp, rays }
           : { kind: "Unknown", reason: "WorkerUnavailable" };
-      } catch {
+      } catch (error) {
+        // A rejected host reservation never reached the Worker. It cannot
+        // tell us that a still-current native index has disappeared.
         return {
           kind: "Unknown",
-          reason: cancelled() ? "Cancelled" : !live() ? "StaleSnapshot" : "WorkerUnavailable",
+          reason: cancelled()
+            ? "Cancelled"
+            : !live()
+              ? "StaleSnapshot"
+              : error instanceof ComputeAdmissionBusy
+                ? "AdmissionBusy"
+                : "WorkerUnavailable",
         };
       }
     },

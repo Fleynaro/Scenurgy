@@ -3,6 +3,8 @@ import { ComputePool, defaultComputePoolLimits } from "../../../apps/client/comp
 import { isEchoRequest } from "../../../apps/client/compute/echo-protocol";
 import { isSiteJob } from "../../../apps/client/compute/site/wire";
 import { isRoadSeatWork } from "../../../apps/client/compute/road-seats/wire";
+import { isOpticalWork } from "../../../apps/client/perception/worker/wire";
+import { isTerrainWork } from "../../../apps/client/terrain/generation/terrain-work";
 import { frontierPacketBytes } from "@scenurgy/settlement-pack/frontier";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 
@@ -101,6 +103,8 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
               const raw: unknown = JSON.parse(new TextDecoder().decode(work.packet));
               if (record(raw) && typeof raw.op === "string") op = raw.op;
             } else if (isRoadSeatWork(work)) op = "road-seats";
+            else if (isTerrainWork(work)) op = "terrain.tile";
+            else if (isOpticalWork(work)) op = "optics." + work.action;
             else if (isEchoRequest(work)) op = "echo";
             const sent = {
               op,
