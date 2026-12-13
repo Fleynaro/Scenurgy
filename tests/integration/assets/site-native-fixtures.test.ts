@@ -13,7 +13,7 @@ import {
 import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
 import type { GenerationDecision } from "@scenurgy/generation";
 import { WorldJournal } from "@scenurgy/world";
-import { bundledSite } from "../../../apps/client/composition/site-installation";
+import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -77,8 +77,26 @@ it("provides attributed, bounded native triangles for all linked outdoor fixture
           })),
           placed: [{ ...item, at: [2, 2], turn: 0, y: 0 }],
         };
-        if (!stockExtents(item, cellSize, seed, undefined, kit.stock))
-          failures.push([recipe.type, i, "independent stock extent rejected"].join(" "));
+        // Rounded cell counts can hide a dimension that exceeds the physical
+        // parcel. Check the measured envelope itself and rebuild at minimum pitch.
+        const step = 1;
+        const exact = stockExtents(
+          { ...item, ...parcelCells(recipe, step) },
+          step,
+          seed,
+          undefined,
+          kit.stock,
+        );
+        const parcel = recipe.parcel;
+        if (
+          !exact ||
+          !parcel ||
+          Math.max(-exact.min[0], exact.max[0]) * 2 > parcel.widthM + 0.0001 ||
+          Math.max(-exact.min[2], exact.max[2]) * 2 > parcel.depthM + 0.0001
+        )
+          failures.push(
+            [recipe.type, i, "independent minimum-pitch metre envelope rejected"].join(" "),
+          );
         let near = 0;
         for (const detail of ["near", "far"] as const) {
           try {
@@ -238,3 +256,90 @@ it("refuses forged ground ports or missing detailed slot coverage", () => {
     ),
   ).toThrow(/LOD evidence/);
 });
+
+const releasedFixtureLock = "024a0fda8d0a8b8f0d9ee1462cb7cd684c54cac4720451199268f98f7251b4fe";
+
+it("chooses a compact abstract barrier without weakening an explicit fence, and retains old stock", async () => {
+  const current = await bundledSite(),
+    previous = await siteForLock(releasedFixtureLock);
+  expect(current.metadata.lock).not.toBe(releasedFixtureLock);
+  expect(previous.metadata.lock).toBe(releasedFixtureLock);
+  const host = await installedWorldGeneration();
+  const style = { period: 0.28, richness: 0.47, hue: 21 };
+  const type = (mode: "open" | "limited" | "required" | "retained") =>
+    mode === "required"
+      ? "street-fixtures:Fence"
+      : mode === "retained"
+        ? "street-fixtures:Bollard"
+        : "street-fixtures:Barrier";
+  async function scenario(mode: Parameters<typeof type>[0]) {
+    const kit = mode === "retained" ? previous : current;
+    const root = {
+      world: parseDurableId("plots:edge-" + mode, ""),
+      timeline: parseDurableId("plots:north", ""),
+      seed: parseWorldSeed(18337),
+      catalog: kit.metadata.lock,
+      revision: 0,
+      writerEpoch: 1,
+      nextSequence: 1,
+    };
+    const journal = new WorldJournal(root);
+    const constrained = mode === "limited" || mode === "required";
+    const input: SiteSketch = {
+      size: 12,
+      cellSize: mode === "retained" ? 5 : 2,
+      relief: 0,
+      style,
+      samples: [],
+      rivers: 0,
+      lakes: 0,
+      vegetation: 0,
+      ...(constrained && {
+        zones: [
+          {
+            id: "small",
+            vertices: [
+              [6, 7],
+              [7, 7],
+              [7, 8],
+              [6, 8],
+            ],
+          },
+        ],
+      }),
+      items: [{ id: "edge", form: type(mode), ...(constrained && { zones: ["small"] }) }],
+      links: [],
+    };
+    const result = await host.handle(journal, canonicalJson(siteDraft(root, input)), signal);
+    if (mode === "required") {
+      expect(result.kind).not.toBe("Committed");
+      expect(journal.head().revision).toBe(0);
+      return;
+    }
+    if (result.kind !== "Committed") throw Error(JSON.stringify({ mode, result }));
+    const cold = WorldJournal.recover(root, journal.captureRootCheckpoint());
+    const { plan } = await restoreSite(cold, undefined, kit);
+    const first = plan.placed[0];
+    if (!first) throw Error("Barrier was not placed");
+    expect(first.form).toBe(mode === "open" ? "street-fixtures:Fence" : "street-fixtures:Bollard");
+    if (mode === "open") return;
+    if (mode === "limited") expect(first.at).toEqual([6, 7]);
+    const mesh = buildSiteGeometry(
+      plan,
+      "near",
+      first.at[1],
+      first.at[1] + 1,
+      undefined,
+      kit.stock,
+    );
+    const posts = new Set(
+      mesh.batches.flatMap((b) =>
+        b.parts
+          .filter((r) => r.owner === first.id && /^bollard\.\d+\.post\.core$/u.test(r.part))
+          .map((r) => r.part),
+      ),
+    );
+    expect(posts.size).toBe(mode === "retained" ? 3 : 1);
+  }
+  for (const mode of ["open", "limited", "required", "retained"] as const) await scenario(mode);
+}, 30000);

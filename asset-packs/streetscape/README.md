@@ -28,3 +28,11 @@ Reproduce locally with `npm run dev` then the builder routes below. In Chromium 
 The [Standard Site link](site-stock.ts) independently installs these nine stock families for World Composer. Use a precise type such as `street-fixtures:Fence`, or ask for an abstract `street-fixtures:Barrier` and let parcel constraints and context choose a fence or a bollard. Site panel widths and grades are measured; a fence is a bounded segment, not a computed property boundary. The installation can vary material stock, geometry and finish in the same native kernel without choosing a whole named style. Road routing, gate actuation and runtime lighting still require their own hosts.
 
 See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.
+
+The Standard Site 1.1 edition fits a single bollard into a 1 × 1 m dry
+reservation. A constrained abstract `street-fixtures:Barrier` can therefore
+substitute it for a fence without weakening an explicit fence requirement.
+This is a Site linkage change, not a change to the independently configured
+gallery builder (which can still emit a row of posts). Already released Site
+1.0 worlds retain the original three-post appearance through their exact
+compatibility reader.

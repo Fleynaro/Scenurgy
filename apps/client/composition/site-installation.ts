@@ -58,6 +58,29 @@ export async function stockSite(): Promise<SiteInstallation> {
 // These deployments had no additional semantic programs.
 // Namespace selection is only a build recipe. It does not prove compatibility. The
 // complete reconstituted catalog must match its released digest byte for byte.
+const firstOutdoorStock = [
+  "built",
+  "move",
+  "district",
+  "hollow",
+  "habitat",
+  "regional",
+  "traverse",
+  "feeder",
+  "feederbranches",
+  "karst",
+  "fold",
+  "civic-fixtures",
+  "rural-fittings",
+  "station-fixtures",
+  "street-fixtures",
+  "utility-fixtures",
+] as const;
+const firstOutdoorVersions = {
+  habitat: "1.4.0",
+  fold: "1.0.0-4500.205.either",
+  "street-fixtures": "1.0.0",
+};
 const historical: readonly {
   readonly lock: string;
   readonly namespaces: readonly string[];
@@ -115,25 +138,14 @@ const historical: readonly {
   {
     // First highland and outdoor-stock edition, before authoring block streets.
     lock: "024a0fda8d0a8b8f0d9ee1462cb7cd684c54cac4720451199268f98f7251b4fe",
-    versions: { habitat: "1.4.0", fold: "1.0.0-4500.205.either", "street-fixtures": "1.0.0" },
-    namespaces: [
-      "built",
-      "move",
-      "district",
-      "hollow",
-      "habitat",
-      "regional",
-      "traverse",
-      "feeder",
-      "feederbranches",
-      "karst",
-      "fold",
-      "civic-fixtures",
-      "rural-fittings",
-      "station-fixtures",
-      "street-fixtures",
-      "utility-fixtures",
-    ],
+    versions: firstOutdoorVersions,
+    namespaces: firstOutdoorStock,
+  },
+  {
+    // Block-street records retain the exact first era of outdoor fittings.
+    lock: "6f66968f0cf283bf444c6098e8d920cf570d7555f69b06c73a618546256c7bf4",
+    versions: firstOutdoorVersions,
+    namespaces: [...firstOutdoorStock, "blockstreet"],
   },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
