@@ -25,6 +25,7 @@ const v1 = makeNativeRoutePublisher<NativeBridgeDemand>({
 /** No ordinary/default activation: both new commits and cold replay are opt-in. */
 export const nativeBridgeSite = v1.siteReader;
 export const nativeBridgeGeneration = v1.generation;
+export const nativeBridgeLayout = v1.layout;
 export const reviewNativeBridge = v1.review;
 export const restoreNativeBridge = v1.restore;
 export const nativeBridgeOwner = (fingerprint: string) =>

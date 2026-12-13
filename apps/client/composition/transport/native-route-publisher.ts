@@ -6,13 +6,19 @@ import {
   type GenerationDraft,
   type GenerationIR,
 } from "@scenurgy/contracts";
-import type { GenerationExecution, GenerationSnapshot } from "@scenurgy/generation";
+import type {
+  GenerationExecution,
+  GenerationSnapshot,
+  InstalledLayoutCapability,
+} from "@scenurgy/generation";
 import { siteRoot } from "@scenurgy/settlement-pack";
 import {
   siteAuthority,
   siteFrame,
   siteGeneration,
   type SiteInstallation,
+  type SiteOperation,
+  type siteLayoutCapability,
 } from "@scenurgy/settlement-pack/specialists";
 import type { AssetBinding, Proposal, WorldHead, WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../installed";
@@ -239,32 +245,43 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
     };
   }
 
-  /** Explicit ordinary deployment for newly authored opt-in worlds. Installing
-   * it does not link a duplicate writer, change ordinary Standard's lock, or
-   * read a historical transport receipt under new semantics. */
+  /**
+   * The aggregate deployment and the Player's worker-backed original
+   * survey use the same installed recipient and exact F11 policy. Selecting
+   * this link never inserts it into ordinary Standard.
+   */
+  function layout(
+    kit: SiteInstallation,
+    operation?: SiteOperation,
+    ports?: Parameters<typeof siteLayoutCapability>[2],
+  ): InstalledLayoutCapability {
+    if (kit.metadata.lock !== edition.catalog) throw Error("Wrong native Route writer edition");
+    const { course, inspect } = ports ?? {};
+    return {
+      catalog: edition.catalog,
+      open: (journal, trace) =>
+        siteGeneration(journal, operation, {
+          installation: kit,
+          recordConstraints: true,
+          ...trace,
+          ...(course && { course }),
+          ...(inspect && { inspect }),
+          compose: (site) => specialize(journal, kit, site),
+          finalizeUnpublishedReview: (ticket) => requests(ticket.ir),
+          ...(edition.onlyReviewed && {
+            requireGenerationReview: (ticket) => requests(ticket.ir),
+          }),
+        }),
+    };
+  }
+
   const generation = deploymentHost([
     () =>
       Promise.resolve({
         id: edition.deployment,
         requires: ["settlement"],
         async layouts() {
-          const kit = await siteReader();
-          return [
-            {
-              catalog: kit.metadata.lock,
-              open: (journal, trace) =>
-                siteGeneration(journal, undefined, {
-                  installation: kit,
-                  recordConstraints: true,
-                  ...trace,
-                  compose: (site) => specialize(journal, kit, site),
-                  finalizeUnpublishedReview: (ticket) => requests(ticket.ir),
-                  ...(edition.onlyReviewed && {
-                    requireGenerationReview: (ticket) => requests(ticket.ir),
-                  }),
-                }),
-            },
-          ];
+          return [layout(await siteReader())];
         },
       }),
   ]);
@@ -289,7 +306,7 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
       return;
     const proof = await preserveAndBuild(journal, kit, before, admitted.hash, demand, signal);
     if (!proof || !still(journal, before, signal)) return;
-    return Object.freeze({ command, ...before, hash: admitted.hash });
+    return Object.freeze({ command, ...before, hash: admitted.hash, ir: admitted.ir });
   }
 
   /** Recreate the exact single committed append on a cold root, with no writer
@@ -373,5 +390,5 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
       return proof;
     return undefined;
   }
-  return { siteReader, generation, review, restore };
+  return { siteReader, generation, layout, review, restore };
 }

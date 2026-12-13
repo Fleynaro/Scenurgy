@@ -30,6 +30,7 @@ import station from "./station.json?raw";
 import shift from "./shift.json?raw";
 import reach from "./reach.json?raw";
 import boundary from "./boundary.json?raw";
+import wetBridgeSurvey from "./wet-bridge-survey.json?raw";
 import fourDistricts from "./four-districts.json?raw";
 import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
@@ -207,6 +208,14 @@ export const examples: readonly PlayerExample[] = [
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
     version: 8,
     source: boundary,
+  },
+  {
+    id: "wet-bridge-survey",
+    title: "Survey a river crossing",
+    description:
+      "Start with two dry road ends across a surveyed river, then paste and review a portable bridge requirement. Nothing is built across the river until approval.",
+    version: 1,
+    source: wetBridgeSurvey,
   },
   {
     id: "four-districts",

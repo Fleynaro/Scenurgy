@@ -252,9 +252,12 @@ type LiveSiteAmendment = (
   worker: () => Pick<ComputePool, "submit">,
   trace: TraceCarrier,
   attachment?: "prefix" | "grade",
+  gateway?: SessionRegistry,
+  viewportLifetime?: AbortSignal,
 ) => Promise<PlayerAmendment | undefined>;
 
 type SiteViewportOptions = {
+  readonly siteLayout?: typeof import("@scenurgy/settlement-pack/specialists").siteLayoutCapability;
   readonly committedRoad?: CommittedRoadDisplay;
   readonly liveAmendment?: LiveSiteAmendment;
   readonly retained?: (
@@ -276,7 +279,7 @@ const sitePresentation: {
     { canvas, step, status, inspect, trace: reportDecision },
     telemetry,
     signal,
-    { committedRoad, liveAmendment, retained, retainedFault } = {},
+    { committedRoad, liveAmendment, retained, retainedFault, siteLayout } = {},
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -375,7 +378,7 @@ const sitePresentation: {
         // A later amendment does not inherit the short-lived initial compute loan.
         const { InstalledLayoutRegistry } = await import("@scenurgy/generation");
         signal.throwIfAborted();
-        const link = host.siteLayoutCapability(
+        const link = (siteLayout ?? host.siteLayoutCapability)(
           kit,
           async (request, stop, observation) => {
             // This host's only occupied action authorizes one additional parcel.
@@ -485,6 +488,8 @@ const sitePresentation: {
             activeCompute,
             trace,
             attachment?.kind === "native-route" ? undefined : attachment?.kind,
+            gateway,
+            controls.signal,
           )
         : gateway && !opticalOnly && kit.metadata.lock === (await bundledSite()).metadata.lock
           ? (await import("../site-editor/addition")).siteAddition(
@@ -927,20 +932,40 @@ const gradeSurvey: PlayerCapability = {
   },
 };
 
-/** Exact archive-only recipient. It never adds a menu choice or opens a
- * World writer. Player Continue resolves its known digest, not a UI label. */
-function nativeArchiveRecipient(catalog: string, title: string): PlayerCapability {
+// Archives only receive the cold path. An eligible fresh wet root stays
+// affiliated with the same outer Player lifetime across authorized re-display.
+const nativeLiveSurveys = new WeakMap<WorldJournal, AbortSignal>();
+
+/** The dry edition remains archive-only. The wet edition may also be opened
+ * explicitly through an exact imported/ready-made genesis preset, never
+ * through Standard or a new tool-menu authority. */
+function nativeArchiveRecipient(
+  catalog: string,
+  title: string,
+  authorWet = false,
+): PlayerCapability {
   const archived: PlayerCapability = {
     ...site,
     ...siteAuthoring(() => siteForLock(catalog)),
     title,
+    requirementsHint: authorWet
+      ? "Survey dry road ends either side of water. An explicit reviewed requirement can connect them after generation."
+      : site.requirementsHint,
     cameraHint: "Drag to orbit, scroll or pinch to zoom, and select a route part to inspect it.",
     async open(source, controls, telemetry, signal) {
+      const saved = source.kind === "restored" ? source.journal : undefined;
+      const cold = source.kind === "restored" && !source.continueLiveEdits;
+      const fresh = source.kind === "fresh";
+      const writing =
+        authorWet &&
+        (fresh ||
+          (source.kind === "restored" &&
+            source.continueLiveEdits &&
+            !source.journal.head().parent &&
+            nativeLiveSurveys.get(source.journal) === signal));
       if (
-        source.kind !== "restored" ||
-        source.continueLiveEdits ||
-        !source.journal.head().parent ||
-        source.journal.head().catalog !== catalog
+        (!writing && (!cold || !saved?.head().parent)) ||
+        (saved && saved.head().catalog !== catalog)
       )
         throw new PlayerPlanningFault(
           "This saved native route view does not own the requested World.",
@@ -948,17 +973,57 @@ function nativeArchiveRecipient(catalog: string, title: string): PlayerCapabilit
       const { selectNativeRouteDisplay, restoreNativeRouteDisplay } = await import(
         "../../rendering/site/transport/native-connect-display"
       );
-      signal.throwIfAborted();
-      const selected = selectNativeRouteDisplay(source.journal);
+      const selected = saved ? selectNativeRouteDisplay(saved) : ({ kind: "Original" } as const);
       const retainedFault = "The saved native route could not be completely verified.";
       if (selected.kind === "Invalid") throw new PlayerPlanningFault(retainedFault);
-      return sitePresentation.open.call(archived, source, controls, telemetry, signal, {
-        ...(selected.kind === "Retained" && {
-          retained: (world, kit, plan, stop) =>
-            restoreNativeRouteDisplay(world, kit, plan, selected.owner, stop),
-          retainedFault,
-        }),
-      });
+      const writableSurvey = writing && selected.kind === "Original";
+      const editor = writableSurvey
+        ? await import("../../composition/transport/native-bridge")
+        : undefined;
+      signal.throwIfAborted();
+      const opened = await sitePresentation.open.call(
+        archived,
+        source,
+        controls,
+        telemetry,
+        signal,
+        {
+          ...(selected.kind === "Retained" && {
+            retained: (world, kit, plan, stop) =>
+              restoreNativeRouteDisplay(world, kit, plan, selected.owner, stop),
+            retainedFault,
+          }),
+          ...(editor && {
+            siteLayout: editor.nativeBridgeLayout,
+            liveAmendment: async (
+              journal,
+              _worker,
+              _trace,
+              _attachment,
+              gateway,
+              viewportLifetime,
+            ) => {
+              if (!gateway || !viewportLifetime || journal.head().revision !== 1) return;
+              const [{ portableSiteAmendment }, { nativeRouteDraft }, { routeBridge }] =
+                await Promise.all([
+                  import("../portable-amendment"),
+                  import("../../composition/transport/native-connect-contract"),
+                  import("../../composition/transport/native-bridge-contract"),
+                ]);
+              return portableSiteAmendment(journal, gateway, signal, viewportLifetime, {
+                draft: (head, id) => ({
+                  ...nativeRouteDraft(head, id, routeBridge, []),
+                  constraints: [],
+                }),
+                review: editor.reviewNativeBridge,
+                help: "Paste one hard routebridge:cross requirement. Include two surveyed dry road ends (X,Z), width and headroom in mm, grade in ‰, water clearance, bearing length and slab depth in mm, and zero piers. Review never changes the World.",
+              });
+            },
+          }),
+        },
+      );
+      if (fresh && writableSurvey) nativeLiveSurveys.set(opened.journal, signal);
+      return opened;
     },
   };
   return archived;
@@ -966,7 +1031,7 @@ function nativeArchiveRecipient(catalog: string, title: string): PlayerCapabilit
 
 const nativeArchives = new Map([
   [nativeConnectCatalog, nativeArchiveRecipient(nativeConnectCatalog, "Saved native connection")],
-  [nativeBridgeCatalog, nativeArchiveRecipient(nativeBridgeCatalog, "Saved native bridge")],
+  [nativeBridgeCatalog, nativeArchiveRecipient(nativeBridgeCatalog, "Reviewed river span", true)],
 ]);
 
 /** Trusted menu order is independent of the order in which modules were discovered. */

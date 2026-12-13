@@ -267,8 +267,8 @@ bearing strata. No piers, structural load certification, guided motion or Player
 walking are inferred. Ordinary **Continue** recognises the exact wet pin with the
 same read-only Native Route viewport. Both approaches and the bridge expose
 measured solid contact on their existing part keys. The original water is
-still visible and can be selected, but is not a rigid surface. No new menu,
-writer, or automatic traffic is activated.
+still visible and can be selected, but is not a rigid surface. No new tool,
+archive writer, or automatic traffic is activated.
 [Focused World tests](../../../../tests/integration/spatial/native-bridge-world.test.ts)
 cover two axes and pitches, cold child replay, atomic refusal and negative
 controls that move actual water or native ground while retaining the same
@@ -280,3 +280,27 @@ the unchanged checkpoint, and independently tests the cold native terrain
 against a short ray through the picked optical water face.
 
 ![Minimal measured bridge reopened from the opt-in World checkpoint](native-bridge-continue.png)
+
+### Author a wet connection without changing Standard
+
+In **Ready-made examples**, open **Survey a river crossing** and generate the
+original survey. Its [portable genesis preset](../../player/examples/wet-bridge-survey.json)
+can also be imported or edited in the normal Composer. It requests the two
+unjoined approaches, not an already published bridge. Standard and its
+currently active catalog are unaffected.
+
+In that live World, open **Apply a portable requirement** and paste the
+[exact example requirement](../../player/examples/wet-bridge-requirement.json).
+It is one ordinary hard constraint row, with no writer address, old World
+reference, revision, or assumed geometry. Reuse the format with different
+measured stations or dimensions. The local writer binds it to the current
+exact catalog/World/revision; before Apply, the preview shows the full bytes
+reviewed against the actual bank surfaces. Editing the row discards the
+approval. Stop before publication or a refused proof leaves the original
+survey unchanged; save the original first if you want a retained baseline.
+Applying replaces neither the original terrain binding nor a saved checkpoint
+on disk. After an explicit save, Continue is read-only.
+
+The [ordinary Composer browser proof](../../../../tests/browser/native-bridge-authoring.spec.ts)
+exercises the portable example, a refused pier, review invalidation after
+editing, exact publication, saved baseline and cold reopening.

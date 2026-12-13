@@ -10,6 +10,8 @@
 
 [Pinned wet bridge](native-bridge-continue.spec.ts) opens a real reviewed bridge in ordinary **Continue**. It picks the deck and both sloping approaches, compares the optical water with a miss in the independently extracted native terrain, and requires no walking, menu action, or changed save. Run `npm run test:browser -- native-bridge-continue.spec.ts --project chromium-reference`; inspect `native-wet-bridge-cold.png`.
 
+[Portable bridge authoring](native-bridge-authoring.spec.ts) selects the pinned river survey in ordinary Composer, refuses a pier, re-reviews edited exact JSON, publishes once, checks the original saved checkpoint, then opens the replacement in read-only Continue. Run `npm run test:browser -- native-bridge-authoring.spec.ts --project chromium-reference`.
+
 [Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
 
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).
