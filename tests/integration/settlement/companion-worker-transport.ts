@@ -29,10 +29,11 @@ const isPage = (x: unknown): x is { cell: Cell; geometry?: SiteGeometry } =>
 export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unknown) => void) {
   const log: TransferObservation[] = [];
   const dispatched: Dispatched[] = [];
-  let held: { readonly op: string; capture(reply: HeldReply): void } | undefined;
+  let held: { readonly op: string; id?: number; capture(reply: HeldReply): void } | undefined;
   /** Hold a genuine terminal receipt after its transfer from a real Worker.
    * The existing scheduler still owns that thread and its admitted charge.
-   * @param op - Typed operation to delay. @returns The one-shot delivery edge. */
+   * @param op - Next dispatched typed operation to delay, even if its peer replies first.
+   * @returns The one-shot delivery edge. */
   function holdNext(op: string) {
     if (held) throw Error("A terminal Worker receipt is already delayed");
     return new Promise<HeldReply>((capture) => {
@@ -82,7 +83,7 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
               });
               receive(message);
             };
-            if (held?.op === sent.op) {
+            if (held?.id === message.id) {
               const gate = held;
               held = undefined;
               gate.capture({ sent, output, deliver });
@@ -108,6 +109,7 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
             };
             dispatched.push(sent);
             transfers.set(command.id, sent);
+            if (held?.op === op && held.id === undefined) held.id = command.id;
           }
           worker.postMessage(command, received);
           if (received.some((b) => b.byteLength)) throw Error("Worker input was not transferred");

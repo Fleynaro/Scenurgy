@@ -33,6 +33,22 @@ interleaved readback, not dual-Worker native planning. A future portable
 measurement must provide a verifiable cold source and a genuinely
 smaller whole-job footprint, not assume a duplicated or movable memo.
 
+The [portable regional-page receiver](../composition/site/regional-page.ts)
+is that smaller **explicit read** for one already qualified exterior
+terrain page. It provides the original signed carrier and a canonical
+single-page scope to each realm, not a memo or a World writer. The Worker
+checks the original recipe and command digests, installed seed and
+retained singleton charter before emitting. The host independently checks
+the page frame and indexed buffer bytes. This profile caps the decoded
+source at 192 KiB (up to 32 × 32 stations), the ownerless page at 128 KiB,
+and its charged input, scratch and output at 3 MiB per operation. These
+are the logical compute-ledger bounds, not V8 heap or device benchmarks.
+[Two cold real Workers](../../../tests/integration/settlement/site-regional-portable-page.test.ts)
+process two such addresses within the same 8 MiB pool and reproduce the
+serialized pages; one Worker is still valid. This does not change G or
+the default review lane, grant new residents, offload road/lot planning,
+or make the terrain store writable from a Worker.
+
 The player optic token remains scoped to its exact capture. It borrows through its
 bounded release receipt rather than starting a second realm or terminating a sibling's
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)

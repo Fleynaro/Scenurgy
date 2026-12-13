@@ -1,6 +1,6 @@
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
 import { pairedReaches, reachPacket } from "./reaches";
-import { canonicalHash } from "@scenurgy/contracts";
+import { canonicalHash, type GenerationIR } from "@scenurgy/contracts";
 import { decodeAssetRecipeRecord, type AssetRecipeRecord } from "@scenurgy/asset-sdk";
 import {
   validPromenadeWalks,
@@ -60,7 +60,8 @@ import type {
   SiteRequest,
   SiteResult,
 } from "@scenurgy/settlement-pack";
-import { record } from "./wire";
+import { record, regionalPageProfile } from "./wire";
+import { readRegionalPageIntent, type RegionalPageIntent } from "./regional-page-intent";
 import { readCrossingIntent, type CrossingIntent } from "./crossing-intent";
 export {
   densePageBytes,
@@ -85,6 +86,20 @@ type DecodedCrossing = CrossingWork & {
   readonly request: SiteRequest;
   readonly plan: SitePlan;
 };
+/** One separately admitted native page, without a realm-local source token. */
+export interface RegionalPageWork {
+  readonly op: "frontier.regional-page";
+  readonly version: typeof regionalPageProfile;
+  readonly recipe: AssetRecipeRecord;
+  readonly intent: RegionalPageIntent;
+  readonly intentHash: string;
+}
+type DecodedRegionalPage = RegionalPageWork & {
+  readonly request: SiteRequest;
+  readonly plan: SitePlan;
+  readonly ir: GenerationIR;
+};
+
 /** @param catalog - Worker-resolved immutable installation. @param request - All
  * admitted roles, edits and obligations. @param plan - Their complete checked witness.
  * @returns A content address, not a certificate. Only the exact verified value
@@ -94,6 +109,7 @@ export function frontierSource(catalog: string, request: SiteRequest, plan: Site
 }
 export type SitePayload =
   | CrossingWork
+  | RegionalPageWork
   | {
       readonly op: "frontier.group";
       readonly source: string;
@@ -364,13 +380,103 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     ? run.catalog === catalog && installedTributary(kit, catalog)
     : !needsTributary(kit?.stock);
 }
+/** @param v - Narrow bounded wire data. @param kit - Actual installed providers.
+ * @returns One original typed terrain survey, never a reconstructed World or an owner directory. */
+function regionalPagePayload(
+  v: Record<string, unknown>,
+  kit?: SiteInstallation,
+): DecodedRegionalPage {
+  if (
+    !kit ||
+    v.catalog !== kit.metadata.lock ||
+    v.version !== regionalPageProfile ||
+    Object.keys(v).length !== 6 ||
+    typeof v.intentHash !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(v.intentHash)
+  )
+    throw Error("Invalid portable regional page packet");
+  const intent = readRegionalPageIntent(v.intent, kit.metadata.lock);
+  const recipe = decodeAssetRecipeRecord(v.recipe);
+  const { construction } = recipe;
+  const provider = kit.stock.landscape?.provider ?? siteBuilder("surface");
+  const pin = kit.metadata.packPin(provider.split(":")[0] ?? "");
+  if (
+    recipe.catalog !== kit.metadata.lock ||
+    recipe.recipeVersion !== 1 ||
+    recipe.provider !== provider ||
+    recipe.packageDigest !== pin?.digest ||
+    recipe.outputType !== siteType("surface") ||
+    !record(construction) ||
+    !request(construction.request) ||
+    !plan(construction.plan) ||
+    !Array.isArray(construction.edges) ||
+    construction.edges.length !== 0 ||
+    !Array.isArray(construction.decisions) ||
+    construction.decisions.length !== 0
+  )
+    throw Error("Unlinked portable terrain recipe");
+  const { request: original, plan: field, siteSource } = construction;
+  // Only the original small, simple carrier fits this profile. Stock poses,
+  // new owners, authored frontage volumes and measured/district plans still
+  // require the original general Site read path.
+  if (
+    original.size > 32 ||
+    original.samples.length > 2048 ||
+    original.items.length ||
+    original.links.length ||
+    original.measurements !== undefined ||
+    original.crossings !== undefined ||
+    original.frontages !== undefined ||
+    original.populations !== undefined ||
+    field.placed.length ||
+    field.districts !== undefined ||
+    field.blockStreets !== undefined ||
+    field.avenue !== undefined ||
+    field.tributary !== undefined ||
+    field.crossings !== undefined ||
+    field.feeders !== undefined ||
+    !record(siteSource) ||
+    siteSource.priorRevision !== 0 ||
+    Object.keys(siteSource).length !== 3 ||
+    !record(siteSource.ir)
+  )
+    throw Error("Portable read requires a bounded original terrain carrier");
+  const ir = siteSource.ir;
+  if (
+    ir.schemaVersion !== 1 ||
+    ir.op !== "World.Generate" ||
+    ir.world !== intent.scope.origin.world ||
+    ir.timeline !== intent.head.timeline ||
+    ir.catalog !== intent.scope.origin.catalog ||
+    ir.effectiveSeed !== intent.scope.origin.seed ||
+    !record(ir.scope) ||
+    ir.scope.frame !== intent.scope.origin.frame ||
+    !Array.isArray(ir.constraints) ||
+    !Array.isArray(ir.rules) ||
+    !Array.isArray(ir.overrides)
+  )
+    throw Error("Regional page does not match the retained charter origin");
+  return {
+    op: "frontier.regional-page",
+    version: regionalPageProfile,
+    recipe,
+    intent,
+    intentHash: v.intentHash,
+    request: original,
+    plan: field,
+    // These are bounded retained data, not a live admission: executeSiteWork
+    // rechecks their digest and uses the installed, typed charter projection.
+    ir: ir as unknown as GenerationIR,
+  };
+}
+
 /** @param v - Input after byte-budget check and canonical JSON decoding.
  * @param installation - Worker-local stock selected before decoding, not part of the input.
  * @returns Typed worker operation. */
 export function payload(
   v: unknown,
   installation?: SiteInstallation,
-): Exclude<SitePayload, CrossingWork> | DecodedCrossing {
+): Exclude<SitePayload, CrossingWork | RegionalPageWork> | DecodedCrossing | DecodedRegionalPage {
   if (!record(v)) throw Error("Invalid site request packet");
   const linked = installedConnector(installation, v.catalog);
   if (
@@ -381,6 +487,7 @@ export function payload(
   )
     throw Error("Unlinked connector packet");
   if (v.passage !== undefined && v.op !== "geometry") throw Error("Misplaced course binding");
+  if (v.op === "frontier.regional-page") return regionalPagePayload(v, installation);
   if (v.op === "frontier.crossing") {
     if (
       !installation ||
@@ -619,7 +726,7 @@ const mats = new Set([
 ]);
 /** Check proportional allocation, attributed coverage and index ownership before upload.
  * @param v - One transferred draw. @returns Structurally valid batch. */
-function batch(v: unknown): v is SiteBatch {
+function batch(v: unknown, maxBytes: number): v is SiteBatch {
   if (
     !record(v) ||
     typeof v.material !== "string" ||
@@ -628,7 +735,7 @@ function batch(v: unknown): v is SiteBatch {
     !(v.normals instanceof Float32Array) ||
     !(v.colors instanceof Float32Array) ||
     !(v.indices instanceof Uint16Array || v.indices instanceof Uint32Array) ||
-    !array(v.parts, 131072)
+    !array(v.parts, Math.min(131072, Math.floor(maxBytes / 40)))
   )
     return false;
   const n = v.positions.length / 3,
@@ -651,7 +758,7 @@ function batch(v: unknown): v is SiteBatch {
         a.byteOffset !== 0 ||
         a.byteLength !== a.buffer.byteLength,
     ) ||
-    streams.reduce((bytes, a) => bytes + a.byteLength, 0) > siteOutputBytes
+    streams.reduce((bytes, a) => bytes + a.byteLength, 0) > maxBytes
   )
     return false;
   for (const index of v.indices) if (index >= n) return false;
@@ -673,7 +780,7 @@ function batch(v: unknown): v is SiteBatch {
   return end === faces;
 }
 /** @param v - Untrusted result for a strip. @returns Attributed data or a narrower strip request. */
-export function geometryReply(v: unknown): GeometryReply {
+export function geometryReply(v: unknown, maxBytes = siteOutputBytes): GeometryReply {
   if (v === "split") return v;
   if (
     !record(v) ||
@@ -681,8 +788,8 @@ export function geometryReply(v: unknown): GeometryReply {
     !bounds(v.bounds) ||
     !array(v.owners, 80) ||
     !array(v.batches, 10) ||
-    !v.batches.every(batch) ||
-    geometryBytes(v.batches) > siteOutputBytes
+    !v.batches.every((b) => batch(b, maxBytes)) ||
+    geometryBytes(v.batches) > maxBytes
   )
     throw Error("Invalid site geometry reply");
   const owners = v.owners.map((o) => {
@@ -755,7 +862,7 @@ export function frontierReply(
   const dense = issuedDensePages(frontier);
   if (count > 1 && !dense) throw Error("Legacy signed packet requires a single owner");
   if (count > densePageOwnerLimit) throw Error("Signed page owner allowance exceeded");
-  const geometry = geometryReply(raw.geometry);
+  const geometry = geometryReply(raw.geometry, maxBytes);
   if (
     geometry === "split" ||
     geometry.nextSurface !== undefined ||

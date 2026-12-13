@@ -3,21 +3,13 @@ import {
   canonicalHash,
   GenerationGateway,
   parseDurableId,
-  parseWorldSeed,
   planarOverlaps,
   planarTicks,
-  type Vec3,
 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
 import * as frontier from "@scenurgy/settlement-pack/frontier";
 import { discoverySide } from "@scenurgy/settlement-pack/regional-discovery";
-import {
-  restoreSite,
-  siteAuthority,
-  siteDraft,
-  siteFrame,
-  siteGeneration,
-} from "@scenurgy/settlement-pack/specialists";
+import { restoreSite, siteAuthority, siteFrame } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
 import {
   defaultComputePoolLimits,
@@ -29,14 +21,12 @@ import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
 import { WorldFault, WorldJournal } from "@scenurgy/world";
 import { reserveReviewedSettlement } from "../../../apps/client/composition/settlement-hold";
 import { readRegionalReservation } from "../../../apps/client/composition/regional-reservations";
-import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { createFlightRegionalAuthor } from "../../../apps/client/composition/site/flight-region-author";
 import {
   readFlightRegionalChoice,
   reviewSavedFlightRegion,
   type FlightRegionReview,
 } from "../../../apps/client/composition/site/flight-region-review";
-import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
 import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
 import {
   carryRegionalPrior,
@@ -47,90 +37,14 @@ import { regionalPriorEdition } from "../../../apps/client/composition/site/regi
 import { restoreRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
 import { transport } from "../assets/site-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
-import {
-  readPlayerSiteCompanions,
-  registration,
-} from "../../../apps/client/player/capabilities/site.player";
+import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
 import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
 import { planCompanionField } from "../../../apps/client/rendering/site/companion-page";
 import { inspectRaisedCompanionWindow } from "./raised-companion-window";
 import { companionWorkerTransport } from "./companion-worker-transport";
+import { eye, near, next, openSequenceSurvey } from "./regional-sequence-fixture";
 
 const name = (id: string) => parseDurableId("sequence-check:" + id, "");
-const near: Cell = [64_100, -86_000],
-  next: Cell = [64_108, -86_000];
-const metres = (n: number) => n * 72 - 54;
-const eye = ([x, z]: Cell): Vec3 => [metres(x + 0.5), 86, metres(z + 0.5)];
-
-/** Use the installed Composer recipient and ordinary World.Generate. No
- * exact path, pad, plot, provider or known geometry is in the original survey. */
-async function openSequenceSurvey() {
-  const kit = await siteForLock(regionalSequenceCatalog);
-  const uuid = "06cbb94c-094a-4c46-99b1-325f528af387";
-  const root = {
-    world: parseDurableId("player:world-" + uuid, ""),
-    timeline: parseDurableId("player:root-" + uuid, ""),
-    revision: 0,
-    nextSequence: 1,
-    writerEpoch: 1,
-    seed: parseWorldSeed(472913),
-    catalog: kit.metadata.lock,
-  };
-  const registered = registration.tools.alternatives.filter(
-    ({ catalog }) => catalog === regionalSequenceCatalog,
-  );
-  expect(registered).toHaveLength(1);
-  const [tool] = registered;
-  assert(tool);
-  expect(
-    await tool.capability.genesis({
-      seed: root.seed,
-      identity: { world: root.world, timeline: root.timeline },
-    }),
-  ).toMatchObject(root);
-  expect(await registration.retained(regionalSequenceCatalog)).toEqual([]);
-  const world = new WorldJournal(root);
-  const signal = new AbortController().signal;
-  const host = await siteGeneration(world, undefined, { installation: kit });
-  const initial = siteDraft(root, {
-    size: 24,
-    cellSize: 4.5,
-    relief: 0.53,
-    vegetation: 0,
-    style: { hue: 48, period: 0.27, richness: 0.45 },
-    rivers: 0,
-    lakes: 0,
-    samples: [],
-    items: [],
-    links: [],
-  });
-  const created = await host.handle(
-    {
-      ...initial,
-      shapes: {
-        ...initial.shapes,
-        country: {
-          kind: "volume",
-          min: [metres(near[0]), -64, metres(near[1])],
-          max: [metres(near[0] + 12), 256, metres(near[1] + 12)],
-        },
-      },
-      constraints: [
-        ...initial.constraints,
-        {
-          id: "continue.housing",
-          op: "continuation:region",
-          args: [{ shape: "country" }, "built:Housing", 2, 2, 1, 2, 2500],
-        },
-        { id: "continue.retaining", op: "continuation:retaining", args: [750, 750, 750, 750, 150] },
-      ],
-    },
-    signal,
-  );
-  assert(created.kind === "Committed", JSON.stringify(created));
-  return { world, kit, root, signal, tool };
-}
-
 /** Actual supported surfaces in two different regions, explicitly reviewed
  * on *one* timeline. Both pairs use the ordinary F11 journal. */
 it("publishes two explicitly reviewed disjoint regional pairs and reopens both cold", async () => {

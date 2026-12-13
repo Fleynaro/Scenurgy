@@ -9,12 +9,13 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { siteForLock } from "../../composition/site-installation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
-import { record, type SiteJob } from "./wire";
+import { record, regionalPageInputLimits, regionalPageProfile, type SiteJob } from "./wire";
+import { buildRegionalPage } from "./regional-page-output";
 import { canonicalHash, canonicalJson, decodeBoundedJson } from "@scenurgy/contracts";
 import { hashAssetRecipe } from "@scenurgy/asset-sdk";
 import { buildSiteRowPage, verifySite, type Cell } from "@scenurgy/settlement-pack";
 import { trialRegionalCrossing } from "@scenurgy/settlement-pack/regional-discovery";
-import { siteSeed } from "@scenurgy/settlement-pack/specialists";
+import { projectRegionalContinuation, siteSeed } from "@scenurgy/settlement-pack/specialists";
 import type { Telemetry } from "@scenurgy/telemetry";
 import { crossingBufferLimit } from "./crossing-intent";
 import {
@@ -92,9 +93,16 @@ export async function executeSiteWork(
   let outcome: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
+    const portablePage = job.profile === regionalPageProfile;
+    if (portablePage && job.packet.byteLength > regionalPageInputLimits.maxBytes)
+      throw Error("Portable terrain source exceeds its byte allowance");
     if ((await packetHash(job.packet)) !== job.hash) throw Error("Mismatched site work digest");
-    const raw = decodeBoundedJson(new TextDecoder("utf-8", { fatal: true }).decode(job.packet));
-    if (!record(raw)) throw Error("Unlinked site packet edition");
+    const raw = decodeBoundedJson(
+      new TextDecoder("utf-8", { fatal: true }).decode(job.packet),
+      portablePage ? regionalPageInputLimits : undefined,
+    );
+    if (!record(raw) || portablePage !== (raw.op === "frontier.regional-page"))
+      throw Error("Unlinked site packet edition or credit profile");
     // A test or embedding host can supply its own independently linked installation.
     // It still cannot use an unpinned packet to authorize that installation's extensions.
     const kit = installation ?? (await siteForLock(raw.catalog));
@@ -114,7 +122,47 @@ export async function executeSiteWork(
       throw Error("Unlinked site packet stock");
     let value: unknown;
     const transfer: ArrayBuffer[] = [];
-    if (input.op === "frontier.crossing") {
+    if (input.op === "frontier.regional-page") {
+      const { recipe, intent, intentHash, request, plan, ir } = input;
+      const { digest, ...metadata } = recipe;
+      const [sourceCheck, reviewed, originalCommand, seed] = await Promise.all([
+        hashAssetRecipe(metadata),
+        canonicalHash(intent),
+        canonicalHash(ir, { ...regionalPageInputLimits, maxBytes: 64 * 1024 }),
+        siteSeed(intent.scope.origin.seed, kit.pin.version),
+      ]);
+      signal.throwIfAborted();
+      if (
+        sourceCheck !== digest ||
+        reviewed !== intentHash ||
+        originalCommand !== recipe.dependencyFingerprint ||
+        seed !== request.seed
+      )
+        throw Error("Changed portable survey, charter or page identity");
+      const charter = projectRegionalContinuation(ir, kit, plan);
+      if (
+        !charter ||
+        "kind" in charter ||
+        canonicalJson(charter.regions) !== canonicalJson(intent.scope.regions)
+      )
+        throw Error("Page is not within the retained singleton charter");
+      // Never install or read the primary memo. Each realm independently
+      // reconstructs its own small, admitted original and one native page.
+      const field = planSiteFrontier(request, plan, kit.stock, kit);
+      if (field.kind !== "Planned") throw Error("Invalid portable survey");
+      const block = buildRegionalPage(field, intent, signal);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+      if (block)
+        for (const draw of block.geometry?.batches ?? [])
+          for (const stream of [draw.positions, draw.indices, draw.normals, draw.colors]) {
+            if (!(stream.buffer instanceof ArrayBuffer)) throw Error("Shared portable stream");
+            transfer.push(stream.buffer);
+          }
+      value = block
+        ? { kind: "Page", source: digest, review: intentHash, block }
+        : { kind: "BudgetExceeded", source: digest, review: intentHash };
+    } else if (input.op === "frontier.crossing") {
       // Portable inspection is intentionally incapable of installing,
       // replacing or depending on realm zero's ordinary signed source.
       const { recipe, review, reviewHash, request, plan, intent } = input;

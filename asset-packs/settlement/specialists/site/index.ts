@@ -96,6 +96,7 @@ export {
   scopedRegionalContinuationSitePack,
   supportsRegionalContinuation,
   regionAtSiteCamera,
+  projectRegionalContinuation,
   selectSiteRegionalContinuation,
   type SiteRegionalContinuationPolicies,
   type SiteRegionalContinuation,

@@ -11,8 +11,16 @@ import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/inp
 import { deliverSignedPages } from "./frontier-delivery";
 import { issuedSpringField } from "./spring-source";
 import { bundledSite } from "../../composition/site-installation";
-import { record, type SiteJob } from "./wire";
-import { canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
+import {
+  record,
+  regionalPageCredit,
+  regionalPageInputLimits,
+  regionalPageProfile,
+  type SiteJob,
+} from "./wire";
+import type { RegionalPageIntent } from "./regional-page-intent";
+import { readRegionalPageReply, type RegionalPageResult } from "./regional-page-output";
+import { canonicalHash, canonicalJson, defaultInputLimits, freezeData } from "@scenurgy/contracts";
 import type {
   Cell,
   SiteBounds,
@@ -116,8 +124,10 @@ async function dispatch<T>(
     const shared = "prepareAfterAdmission" in pool;
     // An ordinary compact read contains two digests, its version and two
     // bounded coordinates, no retained request. Cap the actual encoder too.
-    const limits =
-      shared && (input.op === "frontier.read" || input.op === "frontier.group")
+    const portablePage = input.op === "frontier.regional-page";
+    const limits = portablePage
+      ? regionalPageInputLimits
+      : shared && (input.op === "frontier.read" || input.op === "frontier.group")
         ? { ...defaultInputLimits, maxBytes: 1024 }
         : defaultInputLimits;
     const fixedBytes =
@@ -146,7 +156,14 @@ async function dispatch<T>(
       lifetime.throwIfAborted();
       check?.();
       const child = telemetry.inject(span);
-      const job: SiteJob = { kind: "site.work", version: 1, trace: child, hash, packet };
+      const job: SiteJob = {
+        kind: "site.work",
+        version: 1,
+        ...(portablePage && { profile: regionalPageProfile }),
+        trace: child,
+        hash,
+        packet,
+      };
       return {
         input: job,
         transfer: [packet],
@@ -172,7 +189,7 @@ async function dispatch<T>(
       key: "site." + input.op,
       priority: input.op === "frontier.crossing" ? -1 : 0,
       signal,
-      ...(input.op === "frontier.crossing" && { portable: true as const }),
+      ...((input.op === "frontier.crossing" || portablePage) && { portable: true as const }),
     };
     let result: T;
     if (shared) {
@@ -180,7 +197,7 @@ async function dispatch<T>(
       // preparation, transfer and decode, including for a replacement source.
       result = await pool.prepareAfterAdmission.submitDeferred({
         ...admission,
-        reserveBytes: fixedBytes + limits.maxBytes * 2,
+        reserveBytes: portablePage ? regionalPageCredit : fixedBytes + limits.maxBytes * 2,
         prepare,
       });
     } else {
@@ -188,7 +205,9 @@ async function dispatch<T>(
       result = await pool.submit({
         ...admission,
         ...job,
-        reserveBytes: fixedBytes + job.input.packet.byteLength * 2,
+        reserveBytes: portablePage
+          ? regionalPageCredit
+          : fixedBytes + job.input.packet.byteLength * 2,
       });
     }
     signal.throwIfAborted();
@@ -268,6 +287,44 @@ export async function previewRegionalCrossing(
   check();
   return trial;
 }
+/** Dispatch one separately scoped cold terrain page. Only the ordinary pool
+ * issues credit; a moved/expired read cannot accept even an honest late page.
+ * @param pool - Existing deferred compute port. @param recipe - Exact original signed carrier.
+ * @param field - Host's verified current original, never installed on the Worker.
+ * @param intent - One reviewed page and read stamp. @param telemetry - Diagnostic owner.
+ * @param trace - Explicit parent. @param signal - Attempt lifetime.
+ * @param current - Local World/view fence. @returns Independently measured page or byte refusal. */
+export async function readPortableRegionalPage(
+  pool: Extract<SiteCompute, { readonly prepareAfterAdmission: unknown }>,
+  recipe: AssetRecipeRecord,
+  field: SiteFrontier,
+  intent: RegionalPageIntent,
+  telemetry: Telemetry,
+  trace: TraceCarrier,
+  signal: AbortSignal,
+  current: () => boolean,
+): Promise<RegionalPageResult> {
+  const check = () => {
+    signal.throwIfAborted();
+    if (!current()) throw new DOMException("Retired portable regional page", "AbortError");
+  };
+  check();
+  const intentHash = await canonicalHash(intent, regionalPageInputLimits);
+  check();
+  return dispatch(
+    pool,
+    { op: "frontier.regional-page", version: regionalPageProfile, recipe, intent, intentHash },
+    telemetry,
+    trace,
+    signal,
+    (reply) => readRegionalPageReply(reply, recipe.digest, intentHash, intent, field, signal),
+    intent.scope.origin.catalog,
+    undefined,
+    undefined,
+    check,
+  );
+}
+
 /** @param pool - Shared bounded worker. @param request - Admitted spatial input. @param telemetry - Diagnostics.
  * @param catalog - Exact edition of this World.
  * @param connector - Optional receiver installed locally by the host; never transferred.
