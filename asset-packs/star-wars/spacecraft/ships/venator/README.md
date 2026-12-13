@@ -82,10 +82,10 @@ batches. Plating exposes a deep alloy section; ribbed doors, service banks,
 drives, glass and instruments respond differently. Each command pod depends
 on its own pylon. Installed bridge fittings follow the starboard pod rather
 than floating in place when it separates. **Dorsal door ribs** also changes
-the resistance of both shutters. Simulated damage belongs to the current
-inspection session, not to the intact builder preset.
+both the resistance and the flexibility of each shutter. Simulated damage
+belongs to the current inspection session, not to the intact builder preset.
 
-The default exterior has 28 response records (3,665 bytes as UTF-8 JSON).
+The default exterior has 28 response records (3,946 bytes as UTF-8 JSON).
 Opting into both mounted interiors and damage adds exact room owners:
 6,555 records total at Near, 3,528 at Medium. Far never mounts rooms.
 These figures describe metadata, separate from geometry upload and runtime
@@ -108,7 +108,21 @@ hits use 77% at 1.00× and 78% at 0.95×, respectively. [A third hit along the
 same line](range-repeat.jpg) at 80% and 1.10× strikes deeper hull through the
 second opening and expands it. The range retains cut
 geometry when particles expire; it does not persist it into World saves or
-simulate a whole ship's deformation.
+simulate whole-ship dynamics.
+
+### Blunt contact in Models
+
+The same opt-in recipe supplies a separate `dent` response for contact.
+The outer sheets and shutter leaves yield more than the structural frame
+or keel. Glass, small fittings and indicators use the stiff default:
+they can travel with a dented panel, but pressing them does not turn them
+into soft metal. The part at the point of contact sets the response.
+A broad contact and a strong contact are independent choices.
+
+This mode deforms existing surfaces without punching a hole or emitting
+fragments. The revised shape remains pickable for subsequent contacts or
+cuts in the same session. Reset restores the original mesh. No new
+subdivision is stored on the builder or in a saved World.
 
 ### Structural frame density in Models
 

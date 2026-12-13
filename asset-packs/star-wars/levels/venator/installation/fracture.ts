@@ -19,19 +19,26 @@ type Stock = readonly [
   resistance: number,
   depth: number,
   jaggedness: number,
+  give: number,
   pigment?: FractureComponent["coreColor"],
   detachable?: true,
 ];
-const armour: Stock = [0.88, 7.5, 0.42, [0.18, 0.21, 0.24]];
-const spar: Stock = [0.77, 3.8, 0.32, [0.29, 0.31, 0.34]];
-const casing: Stock = [0.56, 1.75, 0.68, [0.23, 0.25, 0.27]];
-const rack: Stock = [0.36, 0.72, 0.91, [0.28, 0.21, 0.15]];
-const glass: Stock = [0.17, 0.18, 0.98, [0.39, 0.57, 0.63], true];
-const optical: Stock = [0.12, 0.045, 0.84, undefined, true];
+// The fourth channel is the visible give under a blunt *game* contact,
+// not a real material coefficient or the inverse of fracture resistance.
+// For example, a brittle pane chips easily but should not stretch like foil.
+// This gain applies at the touched owner; connected seams move together.
+const plating = (dent: number): Stock => [0.88, 7.5, 0.42, dent, [0.18, 0.21, 0.24]];
+const armour = plating(0.8);
+const spine = plating(0.66);
+const spar: Stock = [0.77, 3.8, 0.32, 0.28, [0.29, 0.31, 0.34]];
+const casing: Stock = [0.56, 1.75, 0.68, 0.78, [0.23, 0.25, 0.27]];
+const rack: Stock = [0.36, 0.72, 0.91, 0.6, [0.28, 0.21, 0.15]];
+const glass: Stock = [0.17, 0.18, 0.98, 0, [0.39, 0.57, 0.63], true];
+const optical: Stock = [0.12, 0.045, 0.84, 0, undefined, true];
 // Standard interior alloy uses the shared neutral section pigment.
-const bracket: Stock = [0.45, 0.16, 0.58, undefined, true];
-const panel: Stock = [0.38, 0.24, 0.73];
-const deck: Stock = [0.65, 0.59, 0.37];
+const bracket: Stock = [0.45, 0.16, 0.58, 0, undefined, true];
+const panel: Stock = [0.38, 0.24, 0.73, 0.54];
+const deck: Stock = [0.65, 0.59, 0.37, 0.23];
 
 type ShellPart = Parameters<RefitSkin["use"]>[0];
 type Mount = readonly [stock: Stock, support?: ShellPart];
@@ -41,12 +48,20 @@ type Mount = readonly [stock: Stock, support?: ShellPart];
  * remain independent even though both use the very same glazing material. */
 function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
   // More ribs stiffen a shutter but do not thicken the decorative skin.
-  const leaf: Stock = [0.44 + p.doorRibs / 200, 1.2, 0.58, [0.31, 0.26, 0.25]];
-  const rib: Stock = [0.63, 0.86, 0.28, [0.35, 0.36, 0.36]];
-  const pod: Stock = [0.58, 1.45, 0.61, [0.21, 0.24, 0.28], true];
+  // Across the allowed 6–48 ribs, leaf give falls from 88% to 46%.
+  // Even the stiffest infill yields more readily than a rib itself.
+  const leaf: Stock = [
+    0.44 + p.doorRibs / 200,
+    1.2,
+    0.58,
+    (94 - p.doorRibs) / 100,
+    [0.31, 0.26, 0.25],
+  ];
+  const rib: Stock = [0.63, 0.86, 0.28, 0.35, [0.35, 0.36, 0.36]];
+  const pod: Stock = [0.58, 1.45, 0.61, 0.33, [0.21, 0.24, 0.28], true];
   return {
-    hull: [armour],
-    keel: [[0.96, 9, 0.31, [0.22, 0.24, 0.28]], "hull"],
+    hull: [spine],
+    keel: [[0.96, 9, 0.31, 0.16, [0.22, 0.24, 0.28]], "hull"],
     portWing: [armour, "hull"],
     starboardWing: [armour, "hull"],
     portServiceBank: [rack, "portWing"],
@@ -74,7 +89,7 @@ function shellStock(p: VenatorRefitParameters): Record<ShellPart, Mount> {
     serviceTrench: [rack, "keel"],
     // Eight outlets share one optical owner. A single lost nozzle should
     // therefore leave a ragged local cut rather than discard the drive bank.
-    engines: [[0.51, 2.7, 0.85, [0.2, 0.16, 0.14]], "hull"],
+    engines: [[0.51, 2.7, 0.85, 0.32, [0.2, 0.16, 0.14]], "hull"],
   };
 }
 
@@ -117,7 +132,7 @@ bind(
   "socket",
   "pipe",
 );
-bind([0.06, 0.025, 0.1, [0.12, 0.23, 0.29]], "field");
+bind([0.06, 0.025, 0.1, 0, [0.12, 0.23, 0.29]], "field");
 
 // Attachment origins are pose-only records. Anchor each installed root
 // directly to the visible structural owner so a detached command pod never
@@ -157,7 +172,7 @@ export function venatorFracture(
 
   function add(
     part: string,
-    [toughness, depth, roughness, coreColor, breakaway]: Stock,
+    [toughness, depth, roughness, dent, coreColor, breakaway]: Stock,
     support?: string,
     anchor?: readonly ShellPart[],
   ) {
@@ -170,6 +185,8 @@ export function venatorFracture(
       // stable across editor lengths and avoids long float tails in exports.
       thickness: (Math.round(depth * 1000) * p.length) / 1_000_000,
       roughness,
+      // Rigid lenses, panes and small fittings use the default stiff contact.
+      ...(dent > 0 && { dent }),
       ...(coreColor && { coreColor }),
       ...(breakaway && { breakaway }),
       // Pose-only anchors and fittings suppressed at this LOD carry no
@@ -191,11 +208,11 @@ export function venatorFracture(
     // Deep stiffeners survive the first breach more often than the outer
     // plating. Subsequent contacts can still tear every exposed member.
     const frameStock: Record<FrameMember["role"], Stock> = {
-      chord: [0.99, 1.6, 0.41, [0.37, 0.39, 0.42]],
-      runner: [0.95, 1.45, 0.33],
-      brace: [0.83, 0.74, 0.56],
-      deck: [0.77, 0.48, 0.68],
-      conduit: [0.38, 0.27, 0.86, [0.44, 0.23, 0.16]],
+      chord: [0.99, 1.6, 0.41, 0.21, [0.37, 0.39, 0.42]],
+      runner: [0.95, 1.45, 0.33, 0.26],
+      brace: [0.83, 0.74, 0.56, 0.35],
+      deck: [0.77, 0.48, 0.68, 0.43],
+      conduit: [0.38, 0.27, 0.86, 0.9, [0.44, 0.23, 0.16]],
     };
     for (const member of frame) add(member.part, frameStock[member.role], member.anchor);
   }

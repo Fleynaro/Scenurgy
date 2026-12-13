@@ -77,7 +77,11 @@ export function freshEdge(a: Corner, b: Corner, s: Stamp) {
  * @returns Convex exterior pieces and missing polygon, or no edit.
  * Each plane peels one convex strip from the region still inside every
  * earlier plane. Propagating barycentric weights retains UVs and pigment. */
-export function carve(m: GalleryMesh, k: number, s: Stamp): Cut | undefined {
+export function partition(
+  m: GalleryMesh,
+  k: number,
+  s: Pick<Stamp, "planes" | "point" | "radius">,
+): Omit<Cut, "stamp"> | undefined {
   const a = vertex(m, k),
     b = vertex(m, k + 1),
     c = vertex(m, k + 2);
@@ -128,5 +132,12 @@ export function carve(m: GalleryMesh, k: number, s: Stamp): Cut | undefined {
     if (outer.length >= 3) retained.push(outer);
     polygon = inner;
   }
-  return { inside: polygon, retained, stamp: s };
+  return { inside: polygon, retained };
+}
+
+/** @param m - Indexed draw. @param k - Triangle offset. @param s - Cut profile.
+ * @returns Partition plus fragment response when the cutter intersects. */
+export function carve(m: GalleryMesh, k: number, s: Stamp): Cut | undefined {
+  const result = partition(m, k, s);
+  return result ? { ...result, stamp: s } : undefined;
 }

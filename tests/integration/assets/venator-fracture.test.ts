@@ -109,10 +109,12 @@ it.each(["near", "mid", "far"])(
     expect([...owners].every((id) => index.has(id))).toBe(true);
     expect(
       components.every(
-        ({ part, thickness, roughness, toughness, supports }) =>
+        ({ part, thickness, roughness, toughness, dent = 0, supports }) =>
           part.length <= 512 &&
           thickness > 0 &&
           thickness < fracture.scale * 0.02 &&
+          dent >= 0 &&
+          dent <= 1 &&
           roughness >= 0 &&
           roughness <= 1 &&
           toughness >= 0 &&
@@ -142,6 +144,7 @@ it.each(["near", "mid", "far"])(
     } else {
       const pane = profile(fracture, "bridgeDeck.bridge.visor.bay.0.pane");
       expect(pane.breakaway).toBe(true);
+      expect(pane.dent ?? 0).toBe(0);
       expect(pane.supports).toEqual(["starboardPod"]);
       expect(pane.thickness).toBeLessThan(profile(fracture, "forebay.deck.base").thickness);
       expect(profile(fracture, "aftbay.gate.field").toughness).toBeLessThan(pane.toughness);
@@ -176,11 +179,18 @@ it("keeps the two pylon and shutter chains distinct; structural edits affect onl
   expect(part("hull").toughness).toBe(profile(long.fracture, "hull").toughness);
   expect(part("engines").roughness).toBeGreaterThan(part("hull").roughness);
   expect(part("engines").breakaway).not.toBe(true);
+  const give = (id: string) => part(id).dent ?? 0;
+  expect(give("hull")).toBeGreaterThan(give("keel"));
   for (const side of ["port", "starboard"]) {
     expect(part(side + "Pod").supports).toEqual([side + "Pylon"]);
     expect(part(side + "Visor").supports).toEqual([side + "Pod"]);
     expect(part(side + "Visor").toughness).toBeLessThan(part(side + "Pod").toughness);
     expect(part(side + "Ribs").supports).toEqual([side + "Leaf"]);
+    expect(give(side + "Visor")).toBe(0);
+    expect(give(side + "Wing")).toBeGreaterThan(give("hull"));
+    expect(give(side + "Ribs")).toBeGreaterThan(0);
+    expect(give(side + "Ribs")).toBeLessThan(give(side + "Leaf"));
+    expect(give(side + "Leaf")).toBeGreaterThan(profile(long.fracture, side + "Leaf").dent ?? 0);
     expect(part(side + "Leaf").toughness).toBeLessThan(
       profile(long.fracture, side + "Leaf").toughness,
     );
@@ -324,7 +334,80 @@ it("exposes an existing lower rib through a cut, then cuts the rib itself", asyn
   expect(rib.part).toBe("venatorFrame.starboardWing.0.lower");
   expect(rib.distance).toBeGreaterThan(skin.distance + 40);
   expect(profile(live.fracture, rib.part).supports).toEqual(["starboardWing"]);
+  const give = (id: string) => profile(live.fracture, id).dent ?? 0;
+  expect(give(rib.part)).toBeLessThan(give("starboardWing"));
+  expect(give(rib.part)).toBeLessThan(give("venatorFrame.starboardWing.-2.service"));
   const repeated = session.impact(rib, 0.88, 1.25);
   expect(repeated.changed.some(({ mesh }) => mesh.part === "venatorFrame")).toBe(true);
   expect(probe()?.part).not.toBe(rib.part);
+}, 30000);
+
+// The three probes below use fixed local-space rays, independent of
+// profile declarations and of which triangles happen to cover their tips.
+it("presses the actual exterior sheet inward, then cuts through that revised sheet", async () => {
+  const model = await inspect({ destructible: true, frameDensity: 65 });
+  const original = fingerprint(model.meshes);
+  const session = createGalleryDamageSession(model);
+  const above = (x: number, z: number) => {
+    const hit = session.pick([x, 400, z], [0, -1, 0]);
+    if (!hit) throw Error("Missing test surface under witness ray");
+    return hit;
+  };
+  const centre = above(80, 44);
+  expect(centre.part).toBe("starboardWing");
+  const sample = () => [above(80, 44), above(80, 70), above(-80, 44)] as const;
+  const before = sample();
+  const change = session.deform(centre, 0.65, 1);
+  expect(change.removed).toBe(0);
+  expect(change.debris).toEqual([]);
+  expect(change.changed.some((row) => row.index === centre.mesh)).toBe(true);
+  expect(change.changed.length).toBeLessThan(model.meshes.length);
+  expect(session.meshes.length).toBe(model.meshes.length);
+  // A dent is neither a decal above the shell nor a hole through to the
+  // lower skin. The entire witness line still intersects the same wing.
+  const after = sample();
+  const depth = after[0].distance - before[0].distance;
+  expect(after[0].part).toEqual(centre.part);
+  expect(depth).toBeGreaterThan(change.radius * 0.02);
+  expect(depth).toBeLessThan(change.radius * 0.6);
+  expect(after[1].part).toEqual(centre.part);
+  expect(after[1].distance).toBeGreaterThan(before[1].distance);
+  expect(after[1].distance - before[1].distance).toBeLessThan(depth);
+  expect(after[2].distance).toBeCloseTo(before[2].distance, 4);
+  expect(session.impact(after[0], 0.88, 1.25).removed).toBeGreaterThan(0);
+  // The tear can reveal a deeper rib or continue through the opposite
+  // skin. Neither a stale surface nor a synthetic cap may mask the cut.
+  expect(session.pick([80, 400, 44], [0, -1, 0], after[0].distance + 10)).toBeUndefined();
+  expect(fingerprint(model.meshes)).toBe(original);
+}, 30000);
+
+it("changes contact area independently of strength on a continuous portion of the carrier", async () => {
+  const model = await inspect({ destructible: true });
+  function press(strength: number, area: number) {
+    const session = createGalleryDamageSession(model);
+    const sample = (x: number) => {
+      const hit = session.pick([x, 400, -49], [0, -1, 0]);
+      if (!hit) throw Error("No plate under the initial view");
+      return hit;
+    };
+    const hit = sample(-34),
+      edge = sample(17);
+    expect(hit.part).toBe("hull");
+    const change = session.deform(hit, strength, area);
+    const indented = sample(-34);
+    expect(indented.part).toBe("hull");
+    return {
+      radius: change.radius,
+      depth: indented.distance - hit.distance,
+      shoulder: sample(17).distance - edge.distance,
+    };
+  }
+  const small = press(0.65, 0.25);
+  const wide = press(0.65, 1);
+  const stronger = press(0.95, 1);
+  expect(wide.radius).toBeCloseTo(2 * small.radius, 5);
+  expect(small.shoulder).toBeCloseTo(0, 3);
+  expect(wide.shoulder).toBeGreaterThan(0.01);
+  expect(stronger.radius).toEqual(wide.radius);
+  expect(stronger.depth).toBeGreaterThan(wide.depth);
 }, 30000);

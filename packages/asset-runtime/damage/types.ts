@@ -26,6 +26,8 @@ export interface FractureDelta {
   readonly debris: readonly FractureShard[];
   readonly radius: number;
   readonly removed: number;
+  /** Non-throwing refusal if a contacted part cannot bend any further. */
+  readonly reason?: "rigid" | "saturated";
 }
 
 /** No change to provider buffers or durable World state. */
@@ -33,5 +35,9 @@ export interface GalleryDamageSession {
   readonly scale: number;
   readonly meshes: readonly GalleryMesh[];
   pick(origin: Vec3, direction: Vec3, maxDistance?: number): FractureHit | undefined;
+  /** @param hit - Current pick. @param intensity - Relative depth [0,1].
+   * @param areaScale - Relative area [0.25,4], default 1. @returns Local
+   * material-preserving edit with no debris and no deleted faces. */
+  deform(hit: FractureHit, intensity: number, areaScale?: number): FractureDelta;
   impact(hit: FractureHit, intensity: number, radiusScale?: number): FractureDelta;
 }

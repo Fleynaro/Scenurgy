@@ -5,6 +5,8 @@ export interface FractureComponent {
   readonly part: string;
   /** Resistance [0,1]. Even tough surfaces can break. */
   readonly toughness: number;
+  /** Direct-contact compliance [0,1]. Omit or use zero for rigid stock. */
+  readonly dent?: number;
   /** Interior depth in model units. */
   readonly thickness: number;
   /** Variation of the torn outline [0,1]. */
@@ -22,4 +24,14 @@ export interface FractureRecipe {
   /** Model reference length in local units. */
   readonly scale: number;
   readonly components: readonly FractureComponent[];
+}
+
+/** @param scale - Gallery fracture reference length in local coordinates.
+ * @param areaScale - Relative contact area in [0.25,4], not a length multiplier.
+ * @returns Nominal contact radius shared by the foreground cue and the mesh
+ * editor. Changing intensity never changes this footprint. */
+export function galleryContactRadius(scale: number, areaScale = 1): number {
+  if (!Number.isFinite(scale) || scale <= 0 || !(areaScale >= 0.25 && areaScale <= 4))
+    throw new RangeError("Invalid Gallery contact scale or area");
+  return 0.065 * scale * Math.sqrt(areaScale);
 }

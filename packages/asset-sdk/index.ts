@@ -133,3 +133,4 @@ export type {
   VerticalPatch,
 } from "./vertical-bearing";
 export type { FractureComponent, FractureRecipe } from "./gallery-fracture";
+export { galleryContactRadius } from "./gallery-fracture";

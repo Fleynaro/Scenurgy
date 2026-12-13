@@ -18,6 +18,7 @@ export function profilesFor(recipe: FractureRecipe) {
       c.part.length > 512 ||
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
+      (c.dent !== undefined && !normalized(c.dent)) ||
       !normalized(c.roughness) ||
       !Number.isFinite(c.thickness) ||
       c.thickness < 0 ||

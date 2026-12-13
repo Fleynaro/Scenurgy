@@ -19,7 +19,7 @@ function bind(ranges: Range[], ref: Range, firstIndex: number, indexCount: numbe
 export function project(
   mesh: GalleryMesh,
   pages: readonly Page[],
-  cuts: ReadonlyMap<number, Cut>,
+  cuts: ReadonlyMap<number, Pick<Cut, "retained">>,
   dropped: ReadonlySet<string>,
 ): GalleryMesh {
   const indices: number[] = [],

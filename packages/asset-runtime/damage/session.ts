@@ -1,14 +1,32 @@
+import { galleryContactRadius } from "@scenurgy/asset-sdk";
+import { prepareBend } from "./deform";
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { profilesFor, admitDraws } from "./admission";
 import { Ejecta, expose } from "./debris";
-import { at } from "./geometry";
+import { at, dot, offset, sub } from "./geometry";
 import { project, SectionStock } from "./projection";
 import { carve, stampAt, type Cut, type Stamp } from "./section";
 import { envelope, Release } from "./support";
 import { nearest, overlaps, survey } from "./survey";
 import type { FractureDelta, FractureHit, GalleryDamageSession } from "./types";
+
+/** The latest chart is reusable only until another operation changes the
+ * session revision. Earlier sites keep small pressure hints, never meshes. */
+interface PressSite {
+  readonly part: string;
+  readonly center: Vec3;
+  readonly normal: Vec3;
+  readonly radius: number;
+  readonly compression: number;
+}
+interface PressPose {
+  readonly site: PressSite;
+  readonly anchor: FractureHit;
+  readonly depth: number;
+  readonly warp: ReturnType<typeof prepareBend>;
+}
 
 /** @param model - Immutable opt-in Gallery build. @returns One worker-owned
  * damage instance, independent of its source and every other instance.
@@ -25,6 +43,8 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   if (parts.size !== profiles.size || !parts.size)
     throw new RangeError("Unbound fracture component");
   let revision = 0;
+  const recent: PressSite[] = [];
+  let active: PressPose | undefined;
   const response = (part: string): FractureComponent => {
     const profile = profiles.get(part);
     if (!profile) throw new RangeError("Unknown fracture component");
@@ -34,19 +54,65 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     const hit = nearest(meshes, pages, origin, direction, maxDistance);
     return hit ? { ...hit, revision } : undefined;
   }
-  function impact(hit: FractureHit, intensity: number, radiusScale = 1): FractureDelta {
+  function validate(hit: FractureHit, intensity: number) {
     if (
       hit.revision !== revision ||
       !finiteTriple(hit.point) ||
       !(Math.abs(Math.hypot(...hit.normal) - 1) < 1e-5) ||
       !finiteTriple(hit.normal) ||
       !(intensity >= 0 && intensity <= 1) ||
-      !(radiusScale >= 0.25 && radiusScale <= 2) ||
       !at(pages, hit.mesh).some(
         (p) => p.range.part === hit.part && overlaps(p, hit.point, scale * 1e-6),
       )
     )
       throw new RangeError("Invalid or outdated fracture contact");
+  }
+  function deform(hit: FractureHit, intensity: number, areaScale = 1): FractureDelta {
+    validate(hit, intensity);
+    const radius = galleryContactRadius(scale, areaScale);
+    const compliance = response(hit.part).dent ?? 0;
+    const noChange = { changed: [], debris: [], radius, removed: 0 };
+    if (!intensity) return noChange;
+    if (!compliance) return { ...noChange, reason: "rigid" };
+    // Nearby picks on the existing contact's flat centre count as one
+    // press. Require the same owner, face direction and contact area;
+    // opposite skins and materially different footprints are independent.
+    const old = recent.find((site) => {
+      if (site.part !== hit.part || site.radius !== radius || dot(site.normal, hit.normal) < 0.9)
+        return false;
+      const delta = sub(hit.point, site.center);
+      return dot(delta, delta) < (radius * 0.18) ** 2;
+    });
+    const pose = active && active.site === old ? active : undefined;
+    const prior = old?.compression ?? 0;
+    const reference = galleryContactRadius(scale) * compliance;
+    // The axial falloff is monotone up to 0.54 radius. Further same-site
+    // pressure holds that limit instead of folding through the back skin.
+    const capacity = Math.min(0.54 * radius, 0.5 * reference);
+    const more = Math.min(capacity - prior, reference * intensity * 0.27);
+    if (more <= capacity * 1e-9) return { ...noChange, reason: "saturated" };
+    const anchor = pose?.anchor ?? hit;
+    const depth = (pose?.depth ?? 0) + more;
+    const warp = pose?.warp ?? prepareBend(meshes, pages, anchor, radius);
+    const result = publish(warp(depth), { radius, debris: [], removed: 0 });
+    if (result.changed.length) {
+      if (old) recent.splice(recent.indexOf(old), 1);
+      const site = {
+        part: hit.part,
+        center: offset(anchor.point, anchor.normal, -depth),
+        normal: anchor.normal,
+        radius,
+        compression: prior + more,
+      };
+      recent.unshift(site);
+      if (recent.length > 64) recent.pop();
+      active = { site, anchor, depth, warp };
+    }
+    return result;
+  }
+  function impact(hit: FractureHit, intensity: number, radiusScale = 1): FractureDelta {
+    validate(hit, intensity);
+    if (!(radiusScale >= 0.25 && radiusScale <= 2)) throw new RangeError("Invalid fracture extent");
     if (intensity === 0) return { debris: [], changed: [], radius: 0, removed: 0 };
     const radius = scale * (0.008 + 0.067 * intensity) * radiusScale;
     const stamps = new Map<string, Stamp>();
@@ -87,8 +153,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
     release.propagate(profiles, dependents);
     const stock = new SectionStock(),
       ejecta = new Ejecta(revision + 1, hit, radius, intensity);
-    const next = [...meshes],
-      updated = [...pages];
+    const next = [...meshes];
     let removed = 0;
     for (const [index, list] of pages.entries()) {
       const mesh = at(meshes, index);
@@ -113,6 +178,10 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       next[index] = project(mesh, list, edits ?? new Map<number, Cut>(), release.dropped);
     }
     if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
+    return publish(next, { radius, debris: ejecta.emit(), removed });
+  }
+  function publish(next: GalleryMesh[], result: Omit<FractureDelta, "changed">): FractureDelta {
+    const updated = [...pages];
     const changed: { index: number; mesh: GalleryMesh }[] = [];
     let faces = 0,
       vertices = 0;
@@ -126,17 +195,19 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       changed.push({ index, mesh });
     }
     // Atomic publication: refusal leaves the previous revision usable.
-    const debris = ejecta.emit();
+    if (!changed.length) return { ...result, changed };
     parts = envelope(updated, stockCount);
     meshes = next;
     pages = updated;
+    active = undefined;
     revision++;
-    return { changed, debris, radius, removed };
+    return { changed, ...result };
   }
   return {
     scale,
     pick,
     impact,
+    deform,
     get meshes() {
       return meshes;
     },
