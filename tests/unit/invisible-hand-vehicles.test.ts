@@ -23,7 +23,12 @@ type Bank = Awaited<ReturnType<typeof buildMtt>>;
 /** Project actual triangles into the front or deck plane. The probes
  * read neither labels nor declared bounds; a hidden physical blocker or
  * a visual cap over an empty collider has to fail separately. */
-function probe(bank: Bank, mode: "contact" | "optics", floor = false) {
+function probe(
+  bank: Bank,
+  mode: "contact" | "optics",
+  floor = false,
+  view: "front" | "stern" | "port" = "front",
+) {
   const batches =
     mode === "optics" ? bank.meshes : [{ positions: bank.contact, indices: undefined }];
   const spans: {
@@ -47,6 +52,8 @@ function probe(bank: Bank, mode: "contact" | "optics", floor = false) {
       const x = P[t] ?? NaN,
         y = P[t + 1] ?? NaN,
         d = -(P[t + 2] ?? NaN);
+      if (view === "stern") return { x, y, d: -d };
+      if (view === "port") return { x: -d, y, d: x };
       return floor ? { x, y: d, d: -y } : { x, y, d };
     };
     for (let i = 0; i < (I?.length ?? P.length / 3); i += 3) {
@@ -315,10 +322,10 @@ it("keeps the sloping inlay, cheek caps, stern grille and eight pads spatially d
     }
     const support = ship.construction.parts.filter((p) => p.type === "star-wars:mtt.part.landing");
     expect(support).toHaveLength(8);
-    // Probe backwards from inside the last shell: the aft plate must
-    // project beyond its parent by the reserved eight centimetres.
+    // The lower rim is now the aft extremum. The previous witness at
+    // height 2.58 is on the intentionally raked and recessed grate itself.
     expect(
-      front(0.04, 2.58, 17.96, (p) => {
+      front(0.04, 0.19, 17.96, (p) => {
         owner = p;
       }),
     ).toBeCloseTo(17.97, 5);
@@ -371,4 +378,124 @@ it("handles held-out proportions and finishes without learning the examples", as
       envelope(sample, 1.355);
     }
   }
+});
+
+it("measures the MTT's raked bezel, recessed grate, slat valleys and four neighbouring panels", async () => {
+  for (const patch of [
+    {},
+    {
+      grateWidth: 3.34,
+      grateInset: 0.49,
+      grateBars: 6,
+      sternRake: 0.12,
+      standHeight: 0.35,
+      skirtRise: 3.51,
+    },
+    {
+      grateWidth: 5.12,
+      grateInset: 0.14,
+      grateBars: 31,
+      sternRake: 0.38,
+      standHeight: 2.71,
+      skirtRise: 4.95,
+    },
+  ]) {
+    const p = decodeMtt(patch),
+      x = p.grateWidth / 2;
+    for (const lod of [0, 1, 2] as const) {
+      const body = await buildMtt(lod, patch);
+      const rear = probe(body, "optics", false, "stern"),
+        solid = probe(body, "contact", false, "stern");
+      const foot = p.standHeight + 0.19,
+        h = p.skirtRise - 0.19;
+      const count = lod === 0 ? p.grateBars : Math.min(p.grateBars, lod === 1 ? 14 : 8);
+      const pitch = p.grateWidth / count;
+      let who = "",
+        plate = "";
+      const label = (id: string, slot: string) => {
+        who = id;
+        plate = slot;
+      };
+      for (const dy of [0.41, h * 0.46, h - 0.64]) {
+        const z = -17.97 + p.sternRake * dy,
+          y = foot + dy;
+        for (const sign of [-1, 1]) {
+          const rim = (x + 0.11) * sign;
+          expect(rear(rim, y, -50, label)).toBeCloseTo(z, 5);
+          expect(who).toBe("mtt.hull.stern");
+          expect(plate).toBe("mtt.hull.stern.gloss");
+          expect(solid(rim, y)).toBeCloseTo(z, 5);
+          const rib = sign * (x - pitch * 0.5);
+          expect(rear(rib, y, -50, label)).toBeCloseTo(z + p.grateInset, 5);
+          expect(who).toBe("mtt.hull.stern.grate");
+          expect(solid(rib, y)).toBeCloseTo(z + p.grateInset, 5);
+          // Narrow crevices are optical only. The proxy stops at the
+          // grate itself, not at the bezel or the backing plate.
+          expect(rear(sign * (x - pitch), y)).toBeCloseTo(z + p.grateInset + 0.07, 5);
+        }
+      }
+      if (p.standHeight === 0) {
+        expect(rear(0.04, 2.58, -50, label)).toBeGreaterThan(-17.1);
+        expect(who).toBe("mtt.hull.stern.grate");
+      }
+      for (const sign of [-1, 1]) {
+        for (const i of [0, 1]) {
+          const width = (7.15 - x - 0.253) * 0.415;
+          const panel = sign * (x + 0.253 + 0.198 + width * (i + 0.43));
+          rear(panel, foot + h * 0.5, -50, label);
+          expect(who).toBe(
+            "mtt." + (sign < 0 ? "port" : "starboard") + ".skirt.stern." + String(i),
+          );
+          expect(plate).toBe(who + ".dark");
+        }
+      }
+    }
+  }
+});
+
+it("keeps paired roof openings, two side light panes and both slotted banks on the MTT's raised spine", async () => {
+  for (const lod of [0, 1, 2] as const) {
+    const body = await buildMtt(lod, { spineVents: 3, grilleCount: 5 });
+    const fromTop = probe(body, "optics", true),
+      fromPort = probe(body, "optics", false, "port");
+    let part = "",
+      slot = "";
+    const hit = (p: string, s: string) => {
+      part = p;
+      slot = s;
+    };
+    for (const k of [-1, 1]) {
+      fromTop(k * 1.291, 7.48, -50, hit);
+      expect(part).toBe("mtt.hull.spine." + (k === 1 ? "starboard" : "port") + ".1.upper");
+      fromTop(k * 3.068, 6.96, -50, hit);
+      expect(part).toBe("mtt.hull.spine." + (k === 1 ? "starboard" : "port") + ".1.lower");
+    }
+    for (const i of [0, 1]) {
+      fromPort(-13.99 + 2.12 * i, 4.59, -50, hit);
+      expect(slot).toBe("mtt.port.skirt.light." + String(i) + ".light");
+      fromPort(i === 0 ? -12.83 : -7.1, 5.22, -50, hit);
+      expect(slot).toBe("mtt.port.skirt.vent." + String(i) + ".2.joint");
+    }
+  }
+  const closed = await buildMtt(0, { spineVents: 0 });
+  expect(
+    closed.construction.parts.some(
+      (p) => p.id.startsWith("mtt.hull.spine.") && p.id.endsWith(".upper"),
+    ),
+  ).toBe(false);
+});
+
+it("retains complete legacy MTT controls and decouples the silver rim finish from front panels", async () => {
+  const old = mttGallery.previousSettings?.[0];
+  expect(old?.fields).toHaveLength(41);
+  expect(old?.additions.crestTail).toBe(0);
+  expect(Object.keys(old?.additions ?? {})).toHaveLength(mttGallery.fields.length - 41);
+  const base = await buildMtt(),
+    repaint = await buildMtt(0, { rimTint: 0xcba827 });
+  const changed = base.meshes.filter((m, i) =>
+    m.color.some((c, j) => c !== repaint.meshes[i]?.color[j]),
+  );
+  expect(changed.map((m) => m.material)).toEqual(["star-wars:mtt.finish.gloss"]);
+  expect(base.construction.colliders).toEqual(repaint.construction.colliders);
+  expect(base.port).toEqual(repaint.port);
 });

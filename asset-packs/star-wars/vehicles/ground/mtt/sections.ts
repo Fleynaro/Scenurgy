@@ -1,6 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Paint } from "../../../shared/deck-vehicle/identity";
-import { curve, tau, type Skin, type Frame, side, shift } from "../../../shared/deck-vehicle/skin";
+import { curve, tau, type Skin, type Frame, shift } from "../../../shared/deck-vehicle/skin";
 import type { MttControls } from "./parameters";
 export type Kit = Skin<MttControls>;
 /** Longitudinal station: Z, half width, bottom Y, top Y and optional
@@ -47,33 +47,6 @@ export function casing(
         t = (a + b) / 2;
       m.face(paint, [Math.cos(t), Math.sin(t), 0], at(p, a), at(p, b), at(q, b), at(q, a));
     }
-  }
-}
-/** @param m - Vehicle output. @param x - Plane at constant X.
- * @param id - Named recess. @param sign - Side normal sign.
- * @param z - Recess centre along deck. @param y - Nominal height.
- * @param w - Clear span. @param h - Clear height. @param count - Blade count. */
-export function grille(
-  m: Kit,
-  id: string,
-  x: number,
-  sign: number,
-  z: number,
-  y: number,
-  w: number,
-  h: number,
-  count: number,
-) {
-  const f = side([x, m.p.standHeight + y, z], sign);
-  m.partId(id, "grille");
-  m.patch("strut", f, w + 0.094, h + 0.087, 0.01);
-  m.patch("joint", f, w, h, 0.022);
-  const blades = m.lod === 2 ? Math.min(3, count) : m.lod === 1 ? Math.min(6, count) : count;
-  for (let j = 0; j < blades; j++) {
-    const d = w * ((j + 0.5) / blades - 0.5);
-    m.patch("trim", shift(f, d, 0), (w * 0.6) / blades, h * 0.86, 0.029);
-    if (m.lod === 0)
-      m.patch("faded", shift(f, d - (w * 0.24) / blades, 0), (w * 0.046) / blades, h * 0.81, 0.039);
   }
 }
 /** @param frame - Surface footing. @param w - Visible width.

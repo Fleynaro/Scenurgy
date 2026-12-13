@@ -1,6 +1,18 @@
 import { common, controls, color, type Numeric } from "../../../shared/deck-vehicle/controls";
 /** World scale and proportions are deliberately separate. A smaller hangar
  * can request a scale factor without corrupting either canonical dimension. */
+// Keep the previous complete 41-field file schema readable. Only these
+// independent additions may be supplied when importing an older recipe.
+export const sternFields = {
+  rimTint: color("Rear rim and post caps", 0x69777e),
+  spineRise: [0.66, 1.36, 0.01, 1.04, "Spine roof bevel rise (m)", "Flanks"],
+  spineVents: [0, 7, 1, 4, "Roof vents per row", "Flanks"],
+  sternRake: [0.12, 0.38, 0.01, 0.29, "Rear rake (forward m / vertical m)", "Stern"],
+  grateWidth: [3.34, 5.12, 0.01, 4.38, "Clear grille width (m)", "Stern"],
+  grateInset: [0.14, 0.49, 0.01, 0.27, "Grille recess along Z (m)", "Stern"],
+  grateBars: [6, 31, 1, 23, "Vertical grate ribs", "Stern"],
+  crestTail: [0, 4.8, 0.01, 4.4, "Rear cap overhang (m)", "Bridge"],
+} as const;
 const ranges = {
   ...common,
   shellTint: color("Transport plating", 0x593a2c),
@@ -36,6 +48,7 @@ const ranges = {
   skirtSplay: [0.38, 1, 0.01, 0.81, "Flare width fraction", "Flanks"],
   recessHeight: [0.32, 0.71, 0.01, 0.48, "Rear grille height (m)", "Flanks"],
   grilleCount: [2, 13, 1, 8, "Rear grille cells", "Flanks"],
+  ...sternFields,
 } as const;
 export type MttControls = Numeric<typeof ranges>;
 export const mttControls = controls(ranges);

@@ -10,7 +10,7 @@ This editable assembly uses independent providers rather than one preassembled m
 
 ![Flight deck with a view through the open flight aperture](flight-bay.jpg)
 
-[Parked craft and service equipment](parked-craft.jpg) · [Cutaway survey](survey.jpg) · [MTT close-up](mtt-close-up.jpg)
+[Parked craft and service equipment](parked-craft.jpg) · [Cutaway survey](survey.jpg) · [MTT fore close-up](mtt-close-up.jpg) · [Revised MTT rear](mtt-rear.jpg)
 
 These images render the procedural geometry; the survey uses a cutaway, and the inspection lighting intentionally favors visibility over film lighting.
 
