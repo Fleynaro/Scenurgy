@@ -437,6 +437,33 @@ the ordinary hold reviewer. Copy, foreign World, stale report and absent
 opportunity cannot launch a new physical read. The exact native proof is
 not a durable world record, F11 grant or default player behavior.
 
+## One explicit live write from an authenticated sparse window
+
+The opt-in [exact edition](regional-window-write.edition.ts) is separate
+from Standard and the existing read-only v2 preview. An explicit
+[host author action](regional-window-write.ts) requires the still-current
+World, timeline, epoch and complete receipt prefix, plus one signed edge,
+exact Buildings provider and transverse station. It remeasures the
+native candidate with those hard pins. The old generic hold constructors
+and standalone road/lot writers are not admitted on this edition. Neither
+a camera position nor a valid
+portable `PlanningOnly` report can itself request a write.
+
+The first commit is the same independently verified held-region claim.
+Its durable scope witness is checked against the original typed v2
+clause, seeded edge observation and exact approved prefix on cold
+readback. The second command requires its live one-shot effect fence,
+uses existing F11, and atomically births both bodies against that one
+live hold. Cancellation after Reserve leaves an exact reservation and
+no new bodies; archive data cannot revive the write permit. The
+[integration](../../../../tests/integration/settlement/site-regional-window-write.test.ts)
+starts from the ordinary typed survey, uses a real portable sparse
+Worker result in its positive native authoring path, then reopens the
+exact co-birth from a saved root. The current exclusive, bounded
+carrier census must be complete: unsupported prior residents never
+look vacant. There is no revision ladder, standing expansion grant,
+UI registration, default change, or claim of an infinite World writer.
+
 ## One explicit bounded regional release
 
 The opt-in [host prototype](regional-publication.ts) prepares one second

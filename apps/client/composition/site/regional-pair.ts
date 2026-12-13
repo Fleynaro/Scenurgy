@@ -1,4 +1,8 @@
 import {
+  hasScopedWindowWrite,
+  readScopedWindowHoldWitness,
+} from "./regional-window-write-contract";
+import {
   canonicalHash,
   canonicalJson,
   freezeData,
@@ -69,6 +73,7 @@ async function preparePair(
   qualification: string,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  commandId: DurableId,
   born?: BornPair,
   permitted: () => boolean = () => true,
 ) {
@@ -86,6 +91,22 @@ async function preparePair(
     sourceProof.selected.qualification !== qualification
   )
     return;
+  if (hasScopedWindowWrite(kit.metadata)) {
+    const witness = readScopedWindowHoldWitness(sourceProof.scopedWindowRelease);
+    if (!witness || commandId !== witness.command + ":pair") return;
+    if (
+      !born &&
+      !(await import("./regional-window-write")).activeWindowPairRelease(
+        world,
+        kit,
+        hold,
+        commandId,
+        qualification,
+        permitted,
+      )
+    )
+      return;
+  }
   const requested = readRetainedRegionalPairProfile(sourceProof.selected.retaining);
   if (!requested) return;
 
@@ -131,6 +152,7 @@ async function preparePair(
     !current() ||
     home.kind !== "Measured" ||
     !home.retaining ||
+    (selected.provider !== undefined && selected.provider !== home.row.provider) ||
     (born ? born.house.owner !== home.lot : !!view.entity(home.lot))
   )
     return;
@@ -303,6 +325,7 @@ export function reviewRegionalRaisedPair(
         qualification,
         services,
         lifetime,
+        commandId,
         undefined,
         permitted,
       ),
@@ -390,6 +413,7 @@ export async function restoreRegionalRaisedPair(
     qualification,
     services,
     signal,
+    born.outcome.commandId,
     {
       road,
       house,

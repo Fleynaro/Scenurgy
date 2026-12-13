@@ -1,8 +1,5 @@
 import { freezeData } from "@scenurgy/contracts";
-import {
-  regionalSettlementCapability,
-  siteDiscoveryPartition,
-} from "@scenurgy/settlement-pack/regional-discovery";
+import {} from "@scenurgy/settlement-pack/regional-discovery";
 import {
   selectSiteRegionalContinuation,
   type SiteInstallation,
@@ -13,6 +10,7 @@ import {
   type RegionalSelectionServices,
 } from "./regional-selection";
 import { readRegionalWindowSource, type SignedRegionalWindowPlan } from "./regional-window";
+import { exactNativeWindowPolicy } from "./regional-window-hold";
 
 const version = "site:regional-window-native/v1";
 /** Prepare one exact edge from an original bounded read using the installed
@@ -38,26 +36,10 @@ export async function measureRegionalWindowCandidate(
   const authorized = selectSiteRegionalContinuation(source.typed, edge);
   if (authorized.kind !== "Selected" || authorized.id !== row.clause)
     return { kind: "Refused", reason: "Scope" } as const;
-  const want = authorized.policy;
   const native = await inspectScopedNativeSettlement(
     world,
     kit,
-    {
-      demand: { ...want.demand, style: source.style },
-      pavementWidthMm: want.pavementWidthMm,
-      ...(want.retaining && { retaining: want.retaining }),
-      discovery: {
-        ...authorized.origin,
-        partition: siteDiscoveryPartition,
-        capability: regionalSettlementCapability,
-        mode: "discover",
-        regions: want.regions,
-        blocked: [],
-        maxSamples: 1024,
-        maxPages: 4,
-        maxBytes: 3 * 1024 * 1024,
-      },
-    },
+    exactNativeWindowPolicy(authorized, source.style),
     {
       edge,
       cutMm: row.cutMm,

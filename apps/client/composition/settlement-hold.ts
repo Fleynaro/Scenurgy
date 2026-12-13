@@ -63,6 +63,15 @@ import {
   type RetainedRegionalPairProfile,
 } from "./site/regional-pair-profile";
 
+import {
+  hasScopedWindowWrite,
+  readScopedWindowHoldWitness,
+  type ScopedWindowHoldWitness,
+} from "./site/regional-window-write-contract";
+import { matchScopedWindowHold } from "./site/regional-window-hold";
+import type { ScopedWindowReleaseApproval } from "./site/regional-window-write";
+
+const scopedWindowAdmission = Symbol("scoped-window-admission");
 const incomplete = { kind: "Unresolved", reason: "IncompleteContext" } as const;
 const stale = { kind: "Unresolved", reason: "Stale" } as const;
 const unsupported = { kind: "Unresolved", reason: "Unsupported" } as const;
@@ -297,6 +306,7 @@ export async function readRegionalSettlementSource(
     source,
     request: restored.request,
     continuation: restored.continuation,
+    continuationPolicies: restored.continuationPolicies,
     reservations: inventory.reservations,
   } as const;
 }
@@ -381,6 +391,49 @@ export async function reviewSelectedSettlementHold(
     reference,
   );
   return entry.current() ? review : stale;
+}
+
+/** The fresh scoped-write edition never accepts the old detached brands.
+ * Its own trusted host must supply one exact live reviewed author envelope. */
+export async function reviewScopedWindowHold(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  approval: ScopedWindowReleaseApproval,
+  commandId: DurableId,
+  signal: AbortSignal,
+) {
+  const { readScopedWindowApproval } = await import("./site/regional-window-write");
+  signal.throwIfAborted();
+  const check = readScopedWindowApproval(journal, kit, approval);
+  if (!check || commandId !== check.witness.command + ":reserve") return stale;
+  const { native, witness, policy, edge } = check;
+  const retaining =
+    native.retaining &&
+    readRetainedRegionalPairProfile({
+      widthMm: native.pavementWidthMm,
+      output: native.retaining.output,
+      road: native.retaining.road.limits,
+      lot: native.retaining.lot.limits,
+    });
+  if (
+    !retaining ||
+    native.venue.provider !== witness.provider ||
+    native.window?.station !== witness.transverseStation ||
+    native.window.requestedStation !== witness.transverseStation
+  )
+    return unsupported;
+  return prepareHoldReview(
+    journal,
+    kit,
+    policy.discovery,
+    edge,
+    policy.demand,
+    commandId,
+    signal,
+    referenceMeasuredHoldChoice(native.candidate, native.choice, native.digest, retaining),
+    undefined,
+    witness,
+  );
 }
 
 /** Fresh explicit second-region review. No detached candidate supplied by
@@ -470,6 +523,7 @@ async function prepareHoldReview(
   signal: AbortSignal,
   selected?: MeasuredHoldChoice,
   sequence?: SequentialHoldSource,
+  window?: ScopedWindowHoldWitness,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   signal.throwIfAborted();
   // The historical vocabulary deliberately remains available for replay,
@@ -477,8 +531,10 @@ async function prepareHoldReview(
   // The Site linker suffixes the declared version with its resolved
   // descriptor digest. The exact resulting lock is still checked below.
   if (!centeredHoldEdition(kit)) return unsupported;
+  if (hasScopedWindowWrite(kit.metadata) !== (window !== undefined)) return unsupported;
   const input = captureSettlementDemand(demand);
   if (!input) return unsupported;
+  const retaining = selected && "retaining" in selected ? selected.retaining : undefined;
   const snapshot = journal.snapshot(),
     { head } = snapshot;
   const scope = planRegionalDiscoveryScope(
@@ -509,6 +565,21 @@ async function prepareHoldReview(
     carrier.pose.rotation.some((n, i) => n !== Number(i === 3))
   )
     return unsupported;
+  if (
+    window &&
+    (!retaining ||
+      !(await matchScopedWindowHold(
+        window,
+        source,
+        carrier.recipe.digest,
+        binding.continuationPolicies,
+        scope,
+        input,
+        retaining,
+        signal,
+      )))
+  )
+    return incomplete;
   const result = await trialRegionalSettlement(
     scope,
     source,
@@ -537,7 +608,11 @@ async function prepareHoldReview(
   const choice = selected
     ? result.alternatives.find((candidate) => candidate.id === selected.choice)
     : result.alternatives[0];
-  if (!choice) return incomplete;
+  if (
+    !choice ||
+    (window && choice.entrance[scope.edge.axis === 0 ? 1 : 0] !== window.transverseStation)
+  )
+    return incomplete;
   const cells = regionalSettlementFootprint(scope.edge.axis, choice);
   if (!cells || cells.length !== choice.footprintStations) return incomplete;
   const pitch = source.plan.cellSize;
@@ -570,6 +645,7 @@ async function prepareHoldReview(
         chart,
         ...(selected && { selected }),
         ...(first && { sequentialPrior: first.link }),
+        ...(window && { scopedWindowRelease: window }),
       },
     };
     reviewed = await measuredRegionalClaim(snapshot, authority, commandId, material);
@@ -598,6 +674,18 @@ async function prepareHoldReview(
         current.carrier.recipe.digest === material.carrierRecipe &&
         current.source.plan.cellSize === pitch &&
         current.carrier.pose === carrier.pose &&
+        (!window ||
+          (retaining !== undefined &&
+            (await matchScopedWindowHold(
+              window,
+              current.source,
+              material.carrierRecipe,
+              current.continuationPolicies,
+              scope,
+              input,
+              retaining,
+              stop,
+            )))) &&
         canonicalJson(centeredSiteClaimChart(current.source.plan) ?? null) ===
           canonicalJson(chart) &&
         (await verifyRegionalSettlement(
@@ -613,6 +701,7 @@ async function prepareHoldReview(
     },
     signal,
     first,
+    window && scopedWindowAdmission,
   );
 }
 
@@ -630,7 +719,10 @@ export async function reviewRegionalClaimMaterial(
   check: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>,
   signal: AbortSignal,
   prior?: ReverifiedRegionalPrior,
+  scopedAdmission?: typeof scopedWindowAdmission,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
+  if (hasScopedWindowWrite(kit.metadata) && scopedAdmission !== scopedWindowAdmission)
+    return unsupported;
   const { head, view } = reviewed.expected;
   let residents: readonly RegionalScopedResident[] = [];
   if (prior || reviewed.plan.evidence.sequentialPrior !== undefined) {
@@ -754,6 +846,30 @@ export async function reopenHeldSettlement(
     (proof.demand.style !== undefined && !object(proof.demand.style))
   )
     return unsupported;
+  const window = readScopedWindowHoldWitness(proof.scopedWindowRelease);
+  if (hasScopedWindowWrite(kit.metadata) ? !window : proof.scopedWindowRelease !== undefined)
+    return unsupported;
+  if (window) {
+    const committedRevision = saved.claims[0]?.verifiedRevision;
+    const batch =
+      committedRevision === undefined ? undefined : journal.batchAtRevision(committedRevision);
+    const receipt = batch && journal.receipt(batch.outcome.commandId);
+    const stamp = window.source;
+    if (
+      !batch ||
+      receipt?.kind !== "Committed" ||
+      stamp.world !== head.world ||
+      stamp.timeline !== head.timeline ||
+      stamp.catalog !== head.catalog ||
+      stamp.seed !== head.seed ||
+      batch.priorRevision !== stamp.revision ||
+      batch.writerEpoch !== stamp.writerEpoch ||
+      batch.firstSequence !== stamp.nextSequence ||
+      receipt.cursor !== stamp.commandCursor + 1 ||
+      batch.outcome.commandId !== window.command + ":reserve"
+    )
+      return incomplete;
+  }
   const { scope: prior, demand } = proof;
   const edge = prior.edge as Record<string, unknown>;
   // Scope and demand each pass the same normalizer as the original review.
@@ -842,6 +958,24 @@ export async function reopenHeldSettlement(
     ? trial.alternatives.find((candidate) => candidate.id === selected.choice)
     : trial.alternatives[0];
   if (!choice || canonicalJson(choice) !== canonicalJson(proof.choice ?? null)) return incomplete;
+  if (
+    window &&
+    (!selected ||
+      !("retaining" in selected) ||
+      choice.entrance[scope.edge.axis === 0 ? 1 : 0] !== window.transverseStation ||
+      !(await matchScopedWindowHold(
+        window,
+        source,
+        carrier.recipe.digest,
+        binding.continuationPolicies,
+        scope,
+        input,
+        selected.retaining,
+        signal,
+      )))
+  )
+    return incomplete;
+  if (!current()) return stale;
   const cells = regionalSettlementFootprint(scope.edge.axis, choice);
   if (!cells || cells.length !== choice.footprintStations) return incomplete;
   let expected: readonly PlanarBounds[];
@@ -891,6 +1025,7 @@ export async function reopenHeldSettlement(
           qualification: selected.qualification,
           profile: selected.retaining,
           revision: saved.claims[0]?.verifiedRevision,
+          ...(window && { provider: window.provider }),
         },
       }),
     current,

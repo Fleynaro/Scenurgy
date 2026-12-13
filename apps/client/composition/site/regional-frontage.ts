@@ -1,3 +1,4 @@
+import { hasScopedWindowWrite } from "./regional-window-write-contract";
 import type { AttachmentPort } from "@scenurgy/asset-sdk";
 import {
   author,
@@ -422,6 +423,9 @@ export function reviewRegionalFrontage(
   signal: AbortSignal,
   retaining?: EmbeddedBearingLimits,
 ) {
+  // This edition permits only the co-born road and dwelling from its
+  // explicit live effect lease, never a road-only use of that hold.
+  if (hasScopedWindowWrite(kit.metadata)) return Promise.resolve(unsupported);
   const embedded = readEmbeddedBearingLimits(retaining);
   if (retaining !== undefined && (!embedded || !hasEmbeddedBearing(kit)))
     return Promise.resolve(unsupported);
