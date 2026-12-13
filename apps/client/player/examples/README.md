@@ -2,7 +2,11 @@
 
 [Player](../README.md) · [Preset codec](../../../world-host/request-editor/README.md) · [Browser checks](../../../../tests/browser/player-examples.spec.ts)
 
-Choose **Ready-made examples**, select a card under **World drafts**, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
+On `/world.html`, choose **Browse world presets**. From Models, **World presets** opens the same library. Search by subject and combine **Scene type**, **World scale** and **With previews**. Select a picture to enlarge it. **Esc** returns to the shelf or closes it without changing the current draft. **Load draft** replaces the requirements after the original file passes normal import checks. Edit them, then choose **Generate world**. Browsing never starts a World.
+
+The [illustrated library](result-manifest.ts) includes the original examples plus [Turned district](linked-turned.json), [Thicket trail](thicket-trail.json), [Native lounge](native-lounge.json), [West-facing gallery](west-gallery.json), [Rock ledge](rock-ledge.json) and [Mountain cleft](metric-rift.json). These are inputs, not new World types. [CPU results and measured plans](results/README.md) are labeled separately from Player images. The lounge view isolates two sofas from different homes. The observatory and [four other Levels](../../../../asset-packs/levels/world/README.md#four-generated-worlds) show one documented frame per draft. Historical pictures from other catalogs are not reused. Missing pictures never disable editing.
+
+For the original list, choose **Ready-made examples**, select a card under **World drafts**, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
 
 - [The turning courts](#the-turning-courts) supplies ten connected rooms on two floors, two directed terminal turns and a bookcase inside.
 - [A seated workspace](seated-workspace.json) supplies only `layout:seatedWork()` in a bounded volume. The installed rules derive both a usable surface and a seat. The two older furniture examples keep the original catalog digest.
@@ -63,8 +67,8 @@ after editing; do not replace the digest in a file.
 
 ## Walk the upper loop
 
-[West-facing gallery](west-gallery.json) is an editable import, not a menu
-item. On `/world.html`, choose **Custom presets → Open preset file → Generate
+[West-facing gallery](west-gallery.json) is an editable import, not a separate World
+type. On `/world.html`, choose **Custom presets → Open preset file → Generate
 from JSON**. Use **Save checkpoint**, return home, then **Continue → Walk on
 ground**. Move with WASD and drag to look. At seed `421711`:
 

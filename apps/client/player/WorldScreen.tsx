@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useLayoutEffect, useState } from "react";
 import type { InspectionRun } from "./inspector/run";
 import { WorldPrompt } from "./WorldPrompt";
+import { PresetLauncher, PresetLibrary } from "./examples/PresetLibrary";
 import { PreviewExamples } from "./examples/PreviewExamples";
 import type { PromptBridge } from "./WorldPrompt";
 import { wirePlayer, type PlayerPresentation } from "./entry";
@@ -54,6 +55,7 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
           </svg>
           <h1>Explore a world</h1>
           <p>Describe your world, start with an example or set your own requirements.</p>
+          <PresetLauncher />
         </div>
         <div className="world-setup">
           <div className="world-fields">
@@ -120,6 +122,7 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
               <Icon name="library" />
               <span>Ready-made examples</span>
             </summary>
+            <PresetLauncher compact />
             <PreviewExamples />
             <div id="example-choices"></div>
             <p role="status" aria-label="Example status" id="example-status"></p>
@@ -201,6 +204,7 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
           </details>
         </aside>
       </form>
+      <PresetLibrary />
       <RequirementDialog />
     </>
   );

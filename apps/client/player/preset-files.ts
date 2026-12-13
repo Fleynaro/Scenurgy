@@ -2,6 +2,7 @@ import type { OperationObservation, Telemetry } from "@scenurgy/telemetry";
 import { ContractFault, parseDurableId } from "@scenurgy/contracts";
 import { allocatePlayerDraft } from "./capabilities/contract";
 import type { EditablePlayerRequest } from "./capabilities/contract";
+import { presetCards } from "./examples/result-manifest";
 import { examples } from "./examples/catalog";
 import type { PlayerExample } from "./examples/catalog";
 import { resolvePlayerCatalog } from "./capabilities/registry";
@@ -134,6 +135,38 @@ export function bindPresetFiles(
     feedback = document.querySelector("#example-status");
   if (!(choices instanceof HTMLElement) || !(feedback instanceof HTMLElement))
     throw Error("Missing example controls");
+  // The legacy list and the illustrated library use exactly the same asynchronous
+  // ticket, fresh authority and validation. A preview or a filter is never a load.
+  const choose = (example: PlayerExample, output: HTMLElement): void => {
+    void run(
+      "player.preset.example",
+      async () => {
+        const draft = await rebindPlayerPreset(example.source);
+        return () => {
+          install(draft, example);
+        };
+      },
+      output,
+    );
+  };
+  const library = document.querySelector("#preset-library"),
+    notice = document.querySelector("#library-status");
+  if (library instanceof HTMLDialogElement && notice instanceof HTMLElement) {
+    // Delegate because React remounts filtered cards. Only a known immutable UI
+    // key may leave the dialog, never source text or a user-selected catalog.
+    library.addEventListener("click", (event) => {
+      if (!library.open || !(event.target instanceof Element)) return;
+      const button = event.target.closest("button[data-load-preset]");
+      if (!button || !library.contains(button)) return;
+      const key = button.getAttribute("data-load-preset");
+      const selected = presetCards.find(({ example }) => example.id === key);
+      if (!selected) return;
+      const preview = library.querySelector("dialog[open]");
+      if (preview instanceof HTMLDialogElement) preview.close();
+      library.close();
+      choose(selected.example, notice);
+    });
+  }
   for (const example of examples) {
     const button = document.createElement("button");
     button.type = "button";
@@ -144,16 +177,7 @@ export function bindPresetFiles(
     button.setAttribute("aria-label", example.title);
     button.append(title, description);
     button.addEventListener("click", () => {
-      void run(
-        "player.preset.example",
-        async () => {
-          const draft = await rebindPlayerPreset(example.source);
-          return () => {
-            install(draft, example);
-          };
-        },
-        feedback,
-      );
+      choose(example, feedback);
     });
     choices.append(button);
   }
