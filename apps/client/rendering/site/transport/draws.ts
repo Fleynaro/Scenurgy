@@ -16,6 +16,7 @@ interface Finish {
 // an invisible draw with a still-present solid (or a guessed opaque alias).
 const finishes = new Map<string, Finish>([
   ["roadjoin:paving", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
+  ["routeconnect:paving", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
   ["roads:Asphalt", { material: "stone", rgb: [0.067, 0.073, 0.081] }],
   ["roads:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],
   ["site:Concrete", { material: "stone", rgb: [0.31, 0.295, 0.26] }],

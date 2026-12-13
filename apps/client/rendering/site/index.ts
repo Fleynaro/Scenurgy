@@ -144,7 +144,7 @@ export async function openSiteView(
     /** A read-only projection over one authenticated archived head. */
     readonly retainedCurrent?: () => boolean;
     readonly stock?: SiteStockRegistry;
-    readonly onPick?: (hit: SitePartRange | null) => void;
+    readonly onPick?: (hit: SitePartRange | null, point?: SitePoint) => void;
     /** Preserve the original canonical seed independently of the narrower local survey draw. */
     readonly seed?: WorldSeed;
     readonly observe?: FlightObserver & NonNullable<AtmosphereOptions["observe"]>;
@@ -447,7 +447,13 @@ export async function openSiteView(
     };
     world.onPointerObservable.add((event) => {
       const hit = event.pickInfo;
-      if (!flight?.active) onPick?.(hit ? picked(hit.pickedMesh, hit.faceId) : null);
+      if (!flight?.active) {
+        const where = hit?.pickedPoint;
+        onPick?.(
+          hit ? picked(hit.pickedMesh, hit.faceId) : null,
+          where ? [where.x, where.y, where.z] : undefined,
+        );
+      }
     }, PointerEventTypes.POINTERTAP);
     const ready = new Promise<never>((_, reject) => {
       abortReady = () => {

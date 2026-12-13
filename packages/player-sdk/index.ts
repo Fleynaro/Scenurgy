@@ -252,5 +252,5 @@ export interface PlayerRegistration {
     }[];
   };
   /** @returns Locally installed historical editions omitted from new-world selection. */
-  readonly retained?: () => Promise<readonly PlayerCapability[]>;
+  readonly retained?: (catalog?: string) => Promise<readonly PlayerCapability[]>;
 }

@@ -82,7 +82,7 @@ export async function resolvePlayerCatalog(
     // installation must not even initialize that specialist, and an archive
     // cannot substitute a label or module path for the exact deployed lock.
     ...(selected ? [selected] : []),
-    ...(await Promise.all(views.map((v) => v.retained?.() ?? []))).flat(),
+    ...(await Promise.all(views.map((v) => v.retained?.(lock) ?? []))).flat(),
   ];
   const matches = (
     await Promise.all(

@@ -217,11 +217,24 @@ tessellation. Both ground and all constructed contact and visible streams,
 foreign occupancy, old pavement and headroom are checked under the original
 snapshot again at publication. The cold reader re-admits the exact scalar
 command, rebuilds every part and compares the entire original batch and binding.
-It handles the single immediate append, not arbitrary subsequent Worlds.
-A rendering/physics mount of this detached binding and maintenance of any
-superseded opt-in catalog are separate shipping steps.
+[The exact v1 edition](../site/native-connect.edition.ts) fixes every linked
+supplier version over the original Standard lock. A later Standard cannot
+implicitly change the authoring or replay lock; keep the v1 link and its supplier
+implementations when publishing a successor. Only the immediate append is
+supported, not arbitrary subsequent Worlds.
+
+Ordinary **Continue** resolves that exact archived lock and opens the existing
+Site viewport on a read-only fork. It replays the original command on its
+birth timeline, retains the original World and draws all three independently
+verified pieces. Selecting a piece measures its actual indexed collision
+stream at the visual point; a match is reported as solid contact. The reader
+does not register an authoring tool, mount gameplay colliders or allow walking
+on the connection. It does not resolve ordinary general route or bridge planning.
 
 [Integration](../../../../tests/integration/spatial/native-connect-world.test.ts)
 checks two actual ordinary authoring paths, perpendicular orientations, two
 pitches, non-lattice native intermediate vertices, cold receipt replay,
-unavailable bedding, stale commands and a stopped F11 write.
+unavailable bedding, stale commands and a stopped F11 write. The
+[Chromium Continue proof](../../../../tests/browser/native-connect-continue.spec.ts)
+opens a real saved World, picks all three parts, independently checks their
+visible/paving contact agreement and leaves the source checkpoint unchanged.

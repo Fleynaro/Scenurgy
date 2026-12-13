@@ -32,24 +32,45 @@ const retiredModules = Object.values(
 let stock: Promise<readonly SiteProviderPack[]> | undefined;
 const suppliers = () =>
   (stock ??= Promise.all(modules.map((load) => load())).then((items) => items.flat()));
-/** Build a separate opt-in catalog using the same provider/semantic linkage
- * as Standard. Extra records never enter the active registry or prior readers. */
-export async function installStandardSiteWith(extra: readonly SiteProviderPack[]) {
-  const { installedSite, installSiteProviders, siteContext } = await import(
-    "@scenurgy/settlement-pack/specialists/input"
-  );
-  const [packs, programs] = await Promise.all([
-    suppliers(),
-    installation.semantics(siteContext.setting),
-  ]);
-  return packs.length || programs.length || extra.length
-    ? installSiteProviders([...packs, ...extra], programs)
-    : installedSite();
-}
 let current: Promise<SiteInstallation> | undefined;
 /** @returns The completely linked, verified edition for this deployment. */
 export function bundledSite(): Promise<SiteInstallation> {
-  return (current ??= installStandardSiteWith([]));
+  return (current ??= (async () => {
+    const { installedSite, installSiteProviders, siteContext } = await import(
+      "@scenurgy/settlement-pack/specialists/input"
+    );
+    const [packs, programs] = await Promise.all([
+      suppliers(),
+      installation.semantics(siteContext.setting),
+    ]);
+    return packs.length || programs.length
+      ? installSiteProviders(packs, programs)
+      : installedSite();
+  })());
+}
+
+/** @param pins - Checked-in exact namespace and provider-version pairs.
+ * @param extra - Only this opt-in edition's compiled additions.
+ * @returns A reproducible provider set from current and retained implementations.
+ * The outer edition linker still validates the entire catalog digest. */
+export async function installPinnedSiteProviders(
+  pins: readonly (readonly [namespace: string, version: string])[],
+  extra: readonly SiteProviderPack[] = [],
+) {
+  const [active, archived, { installSiteProviders }] = await Promise.all([
+    suppliers(),
+    Promise.all(retiredModules.map((load) => load())),
+    import("@scenurgy/settlement-pack/specialists/input"),
+  ]);
+  const known = [...new Set([...active, ...archived.flat()])];
+  const packs = pins.map(([namespace, version]) => {
+    const [supplier, ambiguous] = known.filter(
+      (p) => p.namespace === namespace && p.version === version,
+    );
+    if (!supplier || ambiguous) throw Error("Unlinked exact Site supplier: " + namespace);
+    return supplier;
+  });
+  return installSiteProviders([...packs, ...extra]);
 }
 
 /** @returns The exact built-in installation before independent site packs were linked.

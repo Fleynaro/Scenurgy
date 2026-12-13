@@ -6,6 +6,8 @@
 
 [Retained road grade](literal-grade-continue.spec.ts) saves a real independently verified grade v2 World through the local checkpoint API and opens it with ordinary **Continue**. It checks the rendered pavement and the literal road using ordinary viewport picking, no new authoring tool or walking, and complete refusal when an archived footing is shifted. Run `npm run test:browser -- literal-grade-continue.spec.ts --project chromium-reference`. The offline producer uses the development module server; there is no deployed test endpoint.
 
+[Pinned native Route](native-connect-continue.spec.ts) publishes an opt-in v1 paved connection into an ordinary World journal, recovers it through **Continue**, picks both transitions and the native road, checks measured solid contact, and verifies unchanged archive and no writer or walking. Run `npm run test:browser -- native-connect-continue.spec.ts --project chromium-reference`; inspect `native-route-v1-cold.png`.
+
 [Outfit workbench](outfit.spec.ts) enters a clothing card, switches body, edits ancestry and dye, adds another piece, checks undo, restores a saved file and exercises the original canvas in motion and on a narrow viewport. Run `npm run test:browser -- outfit.spec.ts`.
 
 [Asset Browser](model-library.spec.ts) checks deferred loading, card rotation, manual previews, draft and preset changes, part picking, settings files and return navigation in desktop and narrow layouts. Run `npm run test:browser -- model-library.spec.ts shell.spec.ts`. Compare against the reviewed [catalog](../../apps/client/gallery/library.png) and [workbench](../../apps/client/gallery/workbench.png).

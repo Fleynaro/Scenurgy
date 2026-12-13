@@ -176,10 +176,18 @@ export function siteNavigation(
     inspect.hidden = !walking;
     focus.hidden = walking || !owner;
   };
-  const pick = (part: SitePartRange | null): void => {
+  const pick = (part: SitePartRange | null, height?: number): void => {
     if (disposed || signal.aborted) return;
     owner = part?.owner ?? null;
-    selected.value = part ? [part.owner, part.part].filter(Boolean).join(" · ") : "";
+    selected.value = part
+      ? [
+          part.owner,
+          part.part,
+          height === undefined ? null : "Solid contact at " + height.toFixed(3) + " m",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
     focus.hidden = walking || !owner;
   };
   step.addEventListener(

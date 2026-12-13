@@ -9,7 +9,8 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { Proposal, WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../installed";
-import { installStandardSiteWith } from "../site-installation";
+import { siteForLock } from "../site-installation";
+import { nativeConnectCatalog } from "../site/native-connect.edition";
 import { readIndexedRoadSite } from "./grade-replay";
 import {
   nativeConnectDraft,
@@ -23,11 +24,8 @@ import {
 import { measureNativeConnection, type NativeConnectDemand } from "./native-connect-geometry";
 import { bindNativeConnection } from "./native-connect-stock";
 
-let linked: Promise<SiteInstallation> | undefined;
-/** Extra trusted deployment, not the default Standard reader or an upgrade to
- * an already accepted Standard save. Its content hash includes all old providers. */
-export const nativeConnectSite = () =>
-  (linked ??= installStandardSiteWith([nativeConnectSitePack]));
+/** Exact v1 reader. New Standard or new native editions do not change it. */
+export const nativeConnectSite = () => siteForLock(nativeConnectCatalog);
 
 const still = (journal: WorldJournal, snap: GenerationSnapshot, signal: AbortSignal) =>
   !signal.aborted && journal.head() === snap.head && journal.read() === snap.view;
@@ -48,7 +46,7 @@ async function preserveAndBuild(
   if (
     !current() ||
     head.catalog !== kit.metadata.lock ||
-    head.parent ||
+    (head.parent && (!replay || head.parent.revision !== 2)) ||
     head.revision !== (replay ? 2 : 1) ||
     (replay && replay !== owner)
   )
@@ -93,7 +91,7 @@ async function preserveAndBuild(
       { kind: "Asset.Bind", binding: result.asset },
     ],
   };
-  return { ...result, proposal, terrain };
+  return { ...result, proposal, terrain, original: source.near, plan: source.plan };
 }
 
 /** Exact original wire semantics must be reconstructible for deterministic cold
@@ -276,6 +274,9 @@ export async function restoreNativeConnection(
     !birth ||
     before.view.entity(owner)?.status !== "live" ||
     birth.revision !== before.head.revision ||
+    birth.catalog !== nativeConnectCatalog ||
+    birth.world !== before.head.world ||
+    birth.timeline !== (before.head.parent?.timeline ?? before.head.timeline) ||
     birth.priorRevision !== 1 ||
     birth.outcome.bindings[routeConnect.role] !== owner ||
     stored.recipe.provider !== routeConnect.provider
@@ -307,7 +308,14 @@ export async function restoreNativeConnection(
     data.headroomMm,
     data.gradePermille,
   ]);
-  const base = { ...before.head, revision: birth.priorRevision };
+  // Continue runs in a child timeline; the canonical request was approved
+  // on the parent timeline. Never reinterpret it as a request in the reader.
+  const base = {
+    ...before.head,
+    world: birth.world,
+    timeline: birth.timeline,
+    revision: birth.priorRevision,
+  };
   if (
     !demand ||
     !(await replayableDemand(kit, base, birth.outcome.commandId, birth.outcome.hash, demand))

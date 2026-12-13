@@ -19,6 +19,7 @@ import {
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
+import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
 import { siteModule } from "@scenurgy/settlement-pack/manifest";
 import { canonicalJson, GenerationGateway, parseWorldSeed } from "@scenurgy/contracts";
 import type { DurableId, GenerationIR } from "@scenurgy/contracts";
@@ -36,6 +37,7 @@ import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import type { SiteView } from "../../rendering/site";
 import type { CommittedRoadDisplay } from "../../rendering/site/transport/committed-display";
 import type { restoreRecordedGradeDisplay } from "../../rendering/site/transport/grade-display";
+import type { NativeRouteAttachment } from "../../rendering/site/transport/native-connect-display";
 import type { WorldJournal } from "@scenurgy/world";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import type { ComputePool } from "../../compute/compute-pool";
@@ -254,7 +256,10 @@ type LiveSiteAmendment = (
 type SiteViewportOptions = {
   readonly committedRoad?: CommittedRoadDisplay;
   readonly liveAmendment?: LiveSiteAmendment;
-  readonly retained?: typeof restoreRecordedGradeDisplay;
+  readonly retained?: (
+    ...args: Parameters<typeof restoreRecordedGradeDisplay>
+  ) => Promise<Awaited<ReturnType<typeof restoreRecordedGradeDisplay>> | NativeRouteAttachment>;
+  readonly retainedFault?: string;
 };
 
 /** Common viewport for the projected near stock. Its private readback hook
@@ -270,7 +275,7 @@ const sitePresentation: {
     { canvas, step, status, inspect, trace: reportDecision },
     telemetry,
     signal,
-    { committedRoad, liveAmendment, retained } = {},
+    { committedRoad, liveAmendment, retained, retainedFault } = {},
   ) {
     const span = telemetry.start("player.site.open"),
       trace = telemetry.inject(span);
@@ -449,7 +454,10 @@ const sitePresentation: {
       }
       const attachment = await retained?.(journal, kit, plan, signal);
       if (retained && !attachment)
-        throw new PlayerPlanningFault("The saved road grade could not be completely verified.");
+        throw new PlayerPlanningFault(
+          retainedFault ?? "The saved road grade could not be completely verified.",
+        );
+      const nativeAttachment = attachment?.kind === "native-route" ? attachment : undefined;
       const geometry =
         attachment?.geometry ??
         (await worker.materializeSite(
@@ -471,7 +479,12 @@ const sitePresentation: {
       releaseInitial = undefined;
       const opticalOnly = !!(committedRoad || attachment);
       const amendment = liveAmendment
-        ? await liveAmendment(journal, activeCompute, trace, attachment?.kind)
+        ? await liveAmendment(
+            journal,
+            activeCompute,
+            trace,
+            attachment?.kind === "native-route" ? undefined : attachment?.kind,
+          )
         : gateway && !opticalOnly && kit.metadata.lock === (await bundledSite()).metadata.lock
           ? (await import("../site-editor/addition")).siteAddition(
               journal,
@@ -520,8 +533,11 @@ const sitePresentation: {
         plan,
         stock: kit.stock,
         observe,
-        onPick: (part) => {
-          navigation?.pick(part);
+        onPick: (part, point) => {
+          navigation?.pick(
+            part,
+            part && point ? nativeAttachment?.contact(part, point) : undefined,
+          );
         },
       });
       // A renderer can finish while its outer attempt is retiring. Claim or dispose that
@@ -532,7 +548,11 @@ const sitePresentation: {
       }
       if (attachment && !attachment.current()) {
         display.dispose();
-        throw new PlayerPlanningFault("The saved road grade is no longer current.");
+        throw new PlayerPlanningFault(
+          nativeAttachment
+            ? "The saved native road is no longer current."
+            : "The saved road grade is no longer current.",
+        );
       }
       view = display;
       navigation = siteNavigation(
@@ -588,7 +608,9 @@ const sitePresentation: {
       status.textContent = attachment
         ? attachment.kind === "grade"
           ? "Verified road grade · Visual inspection only."
-          : "Verified terminal and landing · Visual inspection only."
+          : attachment.kind === "native-route"
+            ? "Verified native road · Select a piece to inspect its solid surface."
+            : "Verified terminal and landing · Visual inspection only."
         : committedRoad
           ? "Published crossing · Visual inspection only."
           : planned
@@ -882,6 +904,39 @@ const gradeSurvey: PlayerCapability = {
   },
 };
 
+/** Exact archive-only recipient. It never adds a menu choice or opens a
+ * World writer. Player Continue resolves its known digest, not a UI label. */
+const retainedNativeRoute: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(nativeConnectCatalog)),
+  title: "Saved native connection",
+  async open(source, controls, telemetry, signal) {
+    if (
+      source.kind !== "restored" ||
+      source.continueLiveEdits ||
+      !source.journal.head().parent ||
+      source.journal.head().catalog !== nativeConnectCatalog
+    )
+      throw new PlayerPlanningFault(
+        "This saved native road view does not own the requested World.",
+      );
+    const { selectNativeRouteDisplay, restoreNativeRouteDisplay } = await import(
+      "../../rendering/site/transport/native-connect-display"
+    );
+    signal.throwIfAborted();
+    const selected = selectNativeRouteDisplay(source.journal);
+    const retainedFault = "The saved native route could not be completely verified.";
+    if (selected.kind === "Invalid") throw new PlayerPlanningFault(retainedFault);
+    return sitePresentation.open.call(retainedNativeRoute, source, controls, telemetry, signal, {
+      ...(selected.kind === "Retained" && {
+        retained: (world, kit, plan, stop) =>
+          restoreNativeRouteDisplay(world, kit, plan, selected.owner, stop),
+        retainedFault,
+      }),
+    });
+  },
+};
+
 /** Trusted menu order is independent of the order in which modules were discovered. */
 export const registration = {
   order: 40,
@@ -961,7 +1016,8 @@ export const registration = {
       },
     ],
   },
-  async retained(): Promise<readonly PlayerCapability[]> {
+  async retained(lock?: string): Promise<readonly PlayerCapability[]> {
+    if (lock === nativeConnectCatalog) return [retainedNativeRoute];
     // Older commands, fields and catalogs stay bound to the same grant without
     // multiplying top-level menu entries or borrowing the active vocabulary.
     const previous = (await retainedSites()).map((kit) => ({
