@@ -15,7 +15,7 @@ import type {
   GenerationExecution,
   GenerationUnresolved,
 } from "@scenurgy/generation";
-import { siteRoot, supportRelation, verifySite, preservesSite } from "@scenurgy/settlement-pack";
+import { verifySite, preservesSite } from "@scenurgy/settlement-pack";
 import type { SiteObservation, SitePlan, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
 import { strongerTrialFailure } from "@scenurgy/solver";
 import type { RuleSupport } from "@scenurgy/solver";
@@ -34,6 +34,7 @@ export { restoreSite } from "./history";
 export type { SiteRecord } from "./history";
 import { checkSiteDecisions } from "./decisions";
 import { sitePopulations } from "./populations";
+import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
 import { goalAlternativesPlanner, resolveAlternatives } from "@scenurgy/generation/planning";
 import type { GenerationEvidence } from "@scenurgy/generation/planning";
 import { inspectSite } from "./inspection";
@@ -78,7 +79,7 @@ export async function siteGeneration(
   if (head.catalog !== metadata.lock) throw Error("Unsupported site edition");
   const realize: SiteOperation =
     operation ?? ((r, signal, observation) => executeSiteOperation(kit, r, signal, observation));
-  const concreteTypes = [siteRoot, ...new Set(stock.rows.map((row) => row.type))];
+  const logic = siteConstructiveAuthority(stock);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),
     canGenerate: !head.parent,
@@ -91,11 +92,13 @@ export async function siteGeneration(
       relations: [],
     },
   });
-  const expand = goalAlternativesPlanner(metadata, stock.policy.rules, 81, 100000, {
-    requiredInterfaces: new Map(stock.policy.uses.map(({ operation, type }) => [operation, type])),
-    coverDeclaredInterfaces: true,
-    positiveMemberships: new Set([supportRelation]),
-  });
+  const expand = goalAlternativesPlanner(
+    metadata,
+    logic.rules,
+    logic.maxRoles,
+    siteLogicalLimit,
+    logic.interfaces,
+  );
   type Plan = Extract<ReturnType<typeof projectSite>, { kind: "Ready" }>;
   type Trial = CheckedSite & {
     readonly branch?: SiteBranchEvidence;
@@ -172,7 +175,7 @@ export async function siteGeneration(
       let examined = 0;
       try {
         const cost = resources.get(delivery) ?? {
-          grounding: 100000,
+          grounding: siteLogicalLimit,
           survey: { remaining: 2000000, regions: new WeakMap() },
         };
         resources.set(delivery, cost);
@@ -218,12 +221,21 @@ export async function siteGeneration(
           // Reserve room for different counts when a population also has many
           // potential service assignments. Both axes share the same delivery budget.
           const varying = inventory.groups.some((g) => g.min !== g.max);
-          const batch = expand(
-            inventory.ir,
-            delivery,
-            concreteTypes,
-            Math.min(32 - examined, varying ? 4 : 32),
-          );
+          const batch = stock.hasMeasuredRules
+            ? (() => {
+                // Cold proof uses the exact receipt, not an inventory guess. Refuse an
+                // optional projection that rewrites those roots until it has its own reader.
+                if (inventory.groups.length || inventory.ir !== ticket.ir)
+                  throw new ProjectionFault("Unsupported");
+                const branch = logic.replay(ticket.ir, metadata, cost.grounding, debit);
+                return { alternatives: [branch], attempts: 1, reason: undefined };
+              })()
+            : expand(
+                inventory.ir,
+                delivery,
+                logic.genesisTypes,
+                Math.min(32 - examined, varying ? 4 : 32),
+              );
           examined += Math.max(1, batch.attempts);
           if (batch.reason) reason = stronger(reason, batch.reason);
           for (const expansion of batch.alternatives) {
@@ -345,7 +357,8 @@ export async function siteGeneration(
         const siteSource = needsSiteSource(request, kit)
           ? { ir: ticket.ir, priorRevision: snapshot.head.revision, ground: plan.ground }
           : undefined;
-        if (siteSource)
+        if (siteSource) {
+          const account = resources.get(key);
           await checkSiteSource(
             siteSource,
             request,
@@ -356,7 +369,15 @@ export async function siteGeneration(
               priorRevision: snapshot.head.revision,
             },
             kit,
+            joined.edges,
+            account && {
+              remaining: account.grounding,
+              debit: (units) => {
+                account.grounding -= units;
+              },
+            },
           );
+        }
         const value = await prepareBatch(
           kit,
           ids?.site.ground ?? plan.ground,

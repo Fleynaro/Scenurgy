@@ -1,10 +1,14 @@
 import { expect, it } from "vitest";
-import { author, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { author, parseDurableId, parseWorldSeed, type GenerationDraft } from "@scenurgy/contracts";
+import { installGenerationPacks, type GenerationPack } from "@scenurgy/generation/installation";
+import type { LinkedSemantics } from "@scenurgy/generation/planning";
+import { defineRule, ensureExists, entity, quantity, require as need } from "@scenurgy/rule-sdk";
 import furniture from "@scenurgy/furniture-pack/site-stock";
 import {
   stockExtents,
   validSiteMeasurements,
   verifySite,
+  supportRelation,
   type SiteMeasuredTarget,
   type SiteSketch,
 } from "@scenurgy/settlement-pack";
@@ -21,6 +25,8 @@ import { altered } from "../settlement/site-source";
 import { payload } from "../../../apps/client/compute/site/packet";
 
 const ownerType = "displaywork:Display";
+const mount = "displaywork:Mount";
+const compactDesign = "displaywork:short-design";
 const operation = "caseaudit:minimumEnvelope";
 const unlinked = "caseaudit:unlinked";
 const local = "north-bank-retail";
@@ -37,11 +43,21 @@ function realFurniture(): SiteProviderPack {
       form: "displaywork:" + id,
       provider: "displaywork:build." + id,
       type: ownerType,
+      ...(index === 0 && { design: compactDesign }),
       parcel: {
         ...source.parcel,
         affinity: index === 0 ? style : { period: 0.1, richness: 0.95 },
       },
     };
+  });
+  const counter = furniture.recipes.find((row) => row.form === "furnish:WritingDesk");
+  if (!counter) throw Error("Missing native counter");
+  recipes.push({
+    ...counter,
+    form: mount,
+    type: mount,
+    provider: "displaywork:build.mount",
+    services: [mount],
   });
   return {
     namespace: "displaywork",
@@ -53,14 +69,29 @@ function realFurniture(): SiteProviderPack {
         label: "Measured furniture display",
         parents: ["site:Storage"],
       },
+      { id: mount, kind: "type", label: "Counter with optional display" },
+      {
+        id: "displaywork:use.mount",
+        kind: "operation",
+        label: "Use a counter for a display",
+        signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+      },
+      {
+        id: compactDesign,
+        kind: "design",
+        label: "Exactly the short chest",
+        design: { type: ownerType, edition: "v1" },
+      },
       ...recipes.map((r) => ({
         id: r.provider,
         kind: "provider" as const,
         label: "Build " + r.form,
-        outputs: [ownerType],
+        outputs: [r.type],
       })),
     ],
     recipes,
+    uses: [{ type: mount, operation: "displaywork:use.mount" }],
+    contacts: [{ parent: mount, dependency: "site:Storage" }],
   };
 }
 
@@ -153,8 +184,12 @@ async function standard(
   sketch: SiteSketch,
   threshold?: number,
   op = operation,
+  setup?: {
+    readonly semantics: readonly LinkedSemantics[];
+    readonly draft?: (draft: GenerationDraft) => GenerationDraft;
+  },
 ) {
-  const installation = await installSiteProviders(packs);
+  const installation = await installSiteProviders(packs, setup?.semantics);
   const head = {
     world: parseDurableId("review:role-measure", ""),
     timeline: parseDurableId("review:history", ""),
@@ -165,7 +200,8 @@ async function standard(
     catalog: installation.metadata.lock,
   };
   const journal = new WorldJournal(head);
-  const command = siteDraft(head, sketch);
+  const base = siteDraft(head, sketch);
+  const command = setup?.draft?.(base) ?? base;
   const target = sketch.items[0]?.id;
   if (!target) throw Error("Missing Director role");
   const exact =
@@ -306,4 +342,168 @@ it("only serializes closed measurement data", () => {
     [],
   ];
   for (const candidate of malformed) expect(validSiteMeasurements(candidate)).toBe(false);
+});
+
+const ruleSource = "tests/integration/generation/site-measured-operations.test.ts";
+const installedOwner = "book-counter";
+
+/** @param packs - Separated physical suppliers and measuring authority.
+ * @param threshold - Hard authored policy operand in centimetres. @param pinned - Declare reader dependency.
+ * @returns Independently compiled ordinary Rule SDK semantics, not a second solver or custom predicate. */
+async function displayPolicy(packs: readonly SiteProviderPack[], threshold: number, pinned = true) {
+  const base = await installSiteProviders(packs);
+  const readerPin = base.metadata.packPin("caseaudit"),
+    stockPin = base.metadata.packPin("displaywork");
+  if (!readerPin || !stockPin) throw Error("Missing cross-pack pins");
+  const counter = entity("displayMount", mount);
+  const cabinet = ensureExists("displaypolicy:display", ownerType, {
+    owner: counter,
+    via: supportRelation,
+  });
+  const policy: GenerationPack = {
+    id: "displaypolicy",
+    semantics: () =>
+      Promise.resolve([
+        {
+          namespace: "displaypolicy",
+          version: "1.0.0",
+          pack: "Reviewed display policy",
+          source: ruleSource,
+          dependencies: [base.pin, stockPin, ...(pinned ? [readerPin] : [])],
+          rules: [
+            defineRule({
+              id: "displaypolicy:display",
+              name: "Provide a viable display",
+              description: "A counter needs a display with a physically measured minimum height.",
+              source: ruleSource,
+              match: counter,
+              then: [
+                cabinet,
+                need("support", supportRelation, counter, cabinet),
+                need("physical-height", operation, cabinet, quantity(threshold, "cm")),
+              ],
+            }),
+          ],
+          predicates: [],
+        },
+      ]),
+  };
+  return { semantics: await installGenerationPacks([policy]).semantics("site:setting") };
+}
+
+it("replays an installed policy's implicit service and measured geometry from the original receipt", async () => {
+  const observations: number[] = [];
+  const packs = [realFurniture(), independentReader(observations)];
+  const policy = await displayPolicy(packs, 160);
+  const placed = place(mount, installedOwner);
+  const { journal, result, head } = await standard(packs, placed, undefined, undefined, policy);
+  expect(result).toMatchObject({ kind: "Committed" });
+  expect(observations[0]).toBeLessThan(1.6);
+  expect(observations.at(-1)).toBeGreaterThan(1.6);
+  const saved = journal.captureRootCheckpoint();
+  const kit = await installSiteProviders([...packs].reverse(), policy.semantics);
+  const record = await restoreSite(
+    WorldJournal.recover(head, structuredClone(saved)),
+    undefined,
+    kit,
+  );
+  const display = record.plan.placed.find((item) => item.id !== installedOwner);
+  if (!display) throw Error("Missing derived display role");
+  expect(display.form).toBe("displaywork:upright");
+  expect(record.plan.placed.find((item) => item.id === installedOwner)?.at).toEqual([4, 4]);
+  expect(record.request.measurements).toEqual([{ role: display.id, operation, metres: 1.6 }]);
+  expect(record.edges).toEqual([
+    { from: "site:" + installedOwner, to: "site:" + display.id, relation: supportRelation },
+  ]);
+  expect(record.decisions.find((d) => d.id === display.id)?.supports).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ rule: "displaypolicy:display", source: installedOwner }),
+    ]),
+  );
+  for (const alteration of ["erase-effect", "relax-threshold", "replace-endpoint"] as const) {
+    const forged = await altered(saved, ({ request, ...proof }) => {
+      const source = proof.siteSource?.ir;
+      if (!source) throw Error("Missing authenticated roots");
+      expect(source.entities.some((r) => r.id === display.id)).toBe(false);
+      expect(
+        source.constraints.some(
+          (c) => c.expression.kind === "call" && c.expression.op === operation,
+        ),
+      ).toBe(false);
+      const { measurements, ...base } = request;
+      const effect = measurements?.[0];
+      if (!effect) throw Error("No measurement");
+      const edited =
+        alteration === "erase-effect"
+          ? base
+          : {
+              ...base,
+              measurements: [
+                {
+                  ...effect,
+                  ...(alteration === "relax-threshold"
+                    ? { metres: 0.05 }
+                    : { role: installedOwner }),
+                },
+              ],
+            };
+      if (alteration !== "replace-endpoint")
+        expect(verifySite(edited, proof.plan, kit.stock)).toBe(true);
+      return { ...proof, request: edited };
+    });
+    await expect(restoreSite(WorldJournal.recover(head, forged), undefined, kit)).rejects.toThrow();
+  }
+  const changedPolicy = await displayPolicy(packs, 5);
+  const changedLock = await installSiteProviders(packs, changedPolicy.semantics);
+  await expect(
+    restoreSite(WorldJournal.recover(head, saved), undefined, changedLock),
+  ).rejects.toThrow("Unsupported site edition");
+});
+
+it("preserves explicit supplier designs and refuses an ambiguous or unauthorized derivation without writing", async () => {
+  const packs = [realFurniture(), independentReader([])];
+  const policy = await displayPolicy(packs, 160);
+  const unable = await displayPolicy(packs, 430);
+  const unsigned = await displayPolicy(packs, 160, false);
+  await expect(installSiteProviders(packs, unsigned.semantics)).rejects.toThrow(
+    "exact physical reader pin",
+  );
+  const origin = place(mount, installedOwner);
+  const pinned: SiteSketch = {
+    ...origin,
+    items: [...origin.items, { id: "explicit-stock", form: ownerType, pin: [4, 5] }],
+    links: [{ kind: "servedBy", from: installedOwner, to: "explicit-stock" }],
+  };
+  const withShortDesign = {
+    ...policy,
+    draft: (draft: GenerationDraft) => ({
+      ...draft,
+      entities: draft.entities.map((r) =>
+        r.id === "explicit-stock" ? { ...r, design: compactDesign } : r,
+      ),
+    }),
+  };
+  const pinnedResult = await standard(packs, pinned, undefined, undefined, withShortDesign);
+  expect(pinnedResult.result).toMatchObject({ kind: "Unresolved", reason: "SearchExhausted" });
+  const alwaysFails = await standard(packs, origin, undefined, undefined, unable);
+  expect(alwaysFails.result).toMatchObject({ kind: "Unresolved" });
+  const semanticAmbiguity = await standard(
+    packs,
+    {
+      ...pinned,
+      items: [...pinned.items, { id: "second-stock", form: ownerType, pin: [5, 4] }],
+      links: [...pinned.links, { kind: "servedBy", from: installedOwner, to: "second-stock" }],
+    },
+    undefined,
+    undefined,
+    policy,
+  );
+  expect(semanticAmbiguity.result).toMatchObject({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
+  for (const outcome of [pinnedResult, alwaysFails, semanticAmbiguity]) {
+    expect(outcome.journal.head().revision).toBe(0);
+    expect(outcome.journal.batches(undefined, 1)).toEqual([]);
+  }
 });

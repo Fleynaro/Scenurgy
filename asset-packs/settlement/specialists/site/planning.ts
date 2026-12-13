@@ -223,7 +223,8 @@ function prepare(
     } else throw new ProjectionFault("Unsupported");
     map.set(id, obj);
   };
-  const measured = projectSiteMeasurements(ir, stock);
+  const measured = projectSiteMeasurements(ir, stock, expanded);
+  ensure(!stock.hasMeasuredRules || !frontages.length);
   const forRole = new Map<string, Set<string>>();
   for (const { operation, role: id } of measured) {
     ensure(!identities && roles.has(id));

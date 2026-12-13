@@ -548,11 +548,15 @@ export async function installSiteProviders(
         fault("Missing constructor for a declared site output");
   }
   const rules = [...standardServices.rules];
+  const constructors = new Map<string, LinkedSemantics>();
   for (const link of programs) {
     const readback = link.project(metadata);
     if (!readback || readback.relational?.length)
       return fault("Expected a constructive program at its exact catalog pin");
-    rules.push(...(readback.constructive ?? []));
+    for (const rule of readback.constructive ?? []) {
+      constructors.set(rule.id, link);
+      rules.push(rule);
+    }
   }
   const uses = [...standardServices.uses, ...extensions.flatMap((p) => p.uses)];
   const contacts = [...standardServices.contacts, ...extensions.flatMap((p) => p.contacts)];
@@ -584,6 +588,7 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
+  const measuringPacks = new Map<string, string>();
   for (const p of extensions)
     for (const assessor of p.assessments)
       for (const { operation, ownerType } of assessor.measures ?? []) {
@@ -607,7 +612,35 @@ export async function installSiteProviders(
           fault("Measured Site operation requires one owned (entity, length) Boolean signature");
         metadata.resolve(ownerType, "type", context, "/site/measured/type");
         operations.add(operation);
+        measuringPacks.set(operation, p.namespace);
       }
+  for (const rule of rules)
+    for (const effect of rule.derive ?? []) {
+      const namespace = measuringPacks.get(effect.op);
+      if (namespace === undefined) continue;
+      const [target, quantity] = effect.args;
+      const pin = metadata.packPin(namespace);
+      if (
+        !pin ||
+        !constructors
+          .get(rule.id)
+          ?.manifest.dependencies.some(
+            (dep) =>
+              dep.namespace === namespace &&
+              dep.version === pin.version &&
+              dep.digest === pin.digest,
+          ) ||
+        (effect.strength !== "hard" && effect.strength !== undefined) ||
+        effect.args.length !== 2 ||
+        typeof target !== "object" ||
+        !("ref" in target) ||
+        target.path?.length ||
+        typeof quantity !== "object" ||
+        !("value" in quantity) ||
+        !Number.isFinite(quantity.value)
+      )
+        fault("Constructive measurement requires a hard formal and the exact physical reader pin");
+    }
   const pairs = new Set<string>();
   for (const { parent, dependency, port, interior } of contacts) {
     const key = parent + "/" + dependency;

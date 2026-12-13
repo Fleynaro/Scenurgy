@@ -309,6 +309,7 @@ export async function restoreSite(
           seed: head.seed,
         },
         kit,
+        entry.data.edges,
       );
     const prior = checked;
     if (

@@ -14,7 +14,8 @@ import { siteContext, siteFrame } from "./catalog";
 import { ensure, ProjectionFault } from "./survey";
 import { requestedPassage } from "../course/demand";
 import { checkReachSource } from "./reach-source";
-import { projectSiteMeasurements } from "./measurement-source";
+import { projectSiteMeasurements, recoverSiteMeasurements } from "./measurement-source";
+import type { RelationRecord } from "@scenurgy/world";
 
 /** Only a normalized ticket is a source. The solver's expanded roles, client
  * sketches, prompts, worker masks and untyped messages are not retained here. */
@@ -134,6 +135,8 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
 /** @param source - Optional original terrain carrier, never worker-authored.
  * @param request - Independent survey projection under test.
  * @param origin - Host ticket or actual World birth batch plus immutable seed.
+ * @param edges - Directed services verified against the staged or restored World batch.
+ * @param account - Remaining logical work for this writer delivery, including discarded attempts.
  * @param kit - Pinned trusted installation, not a catalog supplied by the worker.
  * Match the original unexpanded IR; only then replay the operators' projections.
  * No assignment, provider alternative or placement search runs on cold restore. */
@@ -142,6 +145,8 @@ export async function checkSiteSource(
   request: SiteRequest,
   origin: Origin,
   kit: SiteInstallation,
+  edges: readonly RelationRecord[],
+  account?: Parameters<typeof recoverSiteMeasurements>[5],
 ) {
   if (!needsSiteSource(request, kit)) {
     ensure(source === undefined);
@@ -177,7 +182,7 @@ export async function checkSiteSource(
   )
     ensure(priorRevision === 0);
   ensure(
-    canonicalJson(projectSiteMeasurements(ir, kit.stock)) ===
+    canonicalJson(recoverSiteMeasurements(ir, request, edges, ground, kit, account)) ===
       canonicalJson(request.measurements ?? []),
   );
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);

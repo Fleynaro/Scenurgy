@@ -160,11 +160,22 @@ candidate. The exact pin of the original typed ticket and normalized operands
 is [rechecked on cold recovery](typed-source.ts), even if a less restrictive
 measurement could still pass physically.
 
-This opt-in edition is restricted to initial site generation and direct hard
-predicates for fresh named roles. Rule-derived or population-wide constraints,
-occupied amendments, regional page geometry and measurements beyond the two
-local emitted envelopes are not part of this contract. See the
-[native two-pack test](../../../../tests/integration/generation/site-measured-operations.test.ts).
+This opt-in edition covers initial Site generation, in the two local emitted
+envelopes. Rule SDK packages can also contribute a hard measurement effect on
+a fresh role, including a slot they declare through their ordinary constructive
+program. The program must depend directly on the exact physical reader pin, and
+the length is a literal with an explicit dimension. The [constructive replay](constructive.ts)
+rebuilds the unique positive closure from the normalized receipt; it
+cross-checks the existing role types, design pins and durable service edges
+before accepting the measured result. There is no serialized effect authority
+or placement search on recovery. A different provider for the same role can still
+retry under the ordinary geometry budget. A request with several possible
+symbolic peers is unresolved in this edition, even if a geometric offer might
+happen to satisfy one peer: choosing a peer on cold recovery would not prove the
+original activation. Client-authored local rule effects, rewritten
+population/route inventories when a measured policy is installed, occupied
+amendments and regional page geometry are outside this contract. See the
+[native mixed-pack tests](../../../../tests/integration/generation/site-measured-operations.test.ts).
 
 ### Linking service policies
 
