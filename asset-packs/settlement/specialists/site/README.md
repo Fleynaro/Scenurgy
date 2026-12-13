@@ -67,6 +67,42 @@ The [historical reader](history.ts) starts at the actual surface owner's genesis
 
 [installSiteProviders](installation.ts) accepts separately delivered types, providers, design pins, physical descriptors and director-facing vocabulary. Each linked constructor supplies a stable edition and a verifier for its local, attributed triangles. The catalog lock covers the original settlement edition, every extension's manifest and its physical declarations. Pass the resulting installation to `siteGeneration` and `restoreSite`, and its stock registry to the geometric worker or `buildSiteGeometry`. Independent providers can realize the same output. A refused readback leaves other eligible providers in the bounded search. An explicit design pin restricts that search. The [weather-instrument fixture](../../../../tests/integration/assets/site-stock-kit.test.ts) supplies illumination to an independently requested trade use across three seeds, including cold recovery and face ownership. A changed verifier needs its own implementation edition.
 
+### Shared fitted-room service
+
+A [native workroom regression](../../../../tests/integration/generation/site-cross-family-workroom.test.ts)
+links the existing fitted Building and the modular Levels stock. Merely
+adding a neutral role and a work policy leaves that role unsupported:
+the two compiled providers own different, valid interior interfaces.
+Nominal similarity and the presence of both executables do not admit
+either for a new workload.
+
+The smallest local contract is a qualified type/use owned by one pinned
+pack plus an explicit versioned declaration by each contributing provider.
+The fixture certifies only offers with an actual measured floor contact
+for the dependent work surface. Each provider keeps its own distinct
+floor and clearance checks; the common type neither renames the part
+nor supplies a geometry override. A Rule SDK program depends only on
+the neutral pin and the existing Site contract. It can derive a working
+surface and activate its seated prerequisite on either admitted owner.
+No provider identifiers, concrete builders or inferred children appear
+in the Director command.
+
+A compact envelope admits a native Levels Gallery; an explicit exclusion
+leaves a fitted native OpenHouse. Both dependencies share the verified
+floor in near and far meshes and survive cold replay. A source edit that
+removes the exclusion is rejected even though the physical plan still
+fits. With no co-owned declaration, both original families remain
+available through their own types while the shared request is unsupported.
+An impossible exact footprint or exclusion of all eligible families
+refuses without a provider trial or partial publication. This is an
+optional fixture, not an activation or a widened Standard catalogue.
+
+The local relation does not transfer a floor to a separate World
+recipient. That next seam needs an exact source owner/recipe pin, scoped
+support and clearance evidence in a common pose, and a joint mutation
+grant bound to the same history revision. Neither a compatible type nor
+a floor-shaped collider can authorize another writer.
+
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source
