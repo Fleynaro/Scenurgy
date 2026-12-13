@@ -85,10 +85,21 @@ function contacts(ring: readonly Point[], j: number, stops: readonly Point[]) {
 /** @param p - Complete validated program. @param seed - Derived unsigned variation.
  * @param level - Single requested level. @param cut - Workbench only, last visible
  * floor counted from one, zero for the real building. @param signal - Job fence.
+ * @param exterior - Optionally simplify *closed* upper walls to the same
+ * aperture-aware facing used at a distance. Keep the street level and dock
+ * geometry volumetric, the exact floor plates, and the original design controls.
  * @returns One CPU stock schedule with matching physical and placement evidence.
  * Build the envelope from the same reservations at every level. Only Near emits
  * room bodies and perforated decks. No hidden edit changes the authoritative recipe. */
-export function survey(p: Commercial, seed: number, level: number, cut = 0, signal?: AbortSignal) {
+export function survey(
+  p: Commercial,
+  seed: number,
+  level: number,
+  cut = 0,
+  signal?: AbortSignal,
+  exterior?: "upper-surface/v1",
+) {
+  const surface = exterior !== undefined && !p.interior && level === 1;
   const site = towers(p),
     d = new Draft(level, seed);
   const entries: { id: string; position: V; yaw: number }[] = [],
@@ -177,6 +188,7 @@ export function survey(p: Commercial, seed: number, level: number, cut = 0, sign
           floor: i,
           count,
           contacts: contacts(ring, j, plan.stops),
+          ...(surface && i > 0 && !joins && { surfaceOnly: true as const }),
           ...(street && { entrance: -a[0] }),
           ...(joins && { passage: Math.abs(a[1]) }),
         });

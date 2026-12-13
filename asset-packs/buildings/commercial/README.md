@@ -106,3 +106,9 @@ npx vitest run tests/unit/commercial-*.test.ts tests/integration/assets/commerci
 npm run build
 npx playwright test commercial.spec.ts
 ```
+
+## Tall commercial frontage in a signed World
+
+The optional `built@1.2.0` [Site adapter](../site.ts) checks the native closed shell's medium representation before allocating triangle buffers. A 10-storey richly trimmed shop previously had a valid ground entrance and complete bearing, yet failed the signed 1.5 MiB page allowance: its 16,326 triangles cost 2,938,576 bytes under the normal conservative debit. For a shell above its detail target, the adapter reuses the facade's existing aperture-aware facing for upper, non-docking elevations. That keeps window/door and material identities, the storey stack, eaves, crown, and full volumetric ground storefront. It does not rescale the building, cap the requested number of floors, turn an interior into a visual-only shell, or change the independent debit.
+
+[Actual World and native readback](../../../tests/integration/player/p20-tall-commercial.test.ts) observe 4,806 street-detail (864,976 charged bytes) and 1,974 Far triangles for the same 10-storey shop on a 35.5 m signed parcel, roof peak +55.05 m above bearing. Both signed levels reappear after a fresh reader verifies the exact style, 3.8 m storey spacing, closed entrance leaves and real approach to the dry road. A second 12-storey Shop request with different orientation and finish reaches +46.16 m, with all twelve slab datums and the same exact approach protocol. A 12-storey Office already reaches +65.73 m in the ordinary Standard reader; its bytes and the old `built@1.0.0` behaviour do not change. A 4 m site pitch cannot promise a commercial footprint on one signed page, and this edition does not enlarge it. No city-wide skyscraper density, habitable interiors in site stock or mobile performance claim follows from these bounded lot checks.

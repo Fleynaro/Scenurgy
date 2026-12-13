@@ -1,6 +1,6 @@
 import { siteAssetPack, sitePalette } from "@scenurgy/settlement-pack";
 import type { SiteAssetOffer, SiteStyle, SiteFabrication } from "@scenurgy/settlement-pack";
-import { mesh } from "./houses/mesh";
+import { budget, mesh } from "./houses/mesh";
 import { survey as dwelling } from "./houses/construction";
 import { decodeHouse } from "./houses/parameters";
 import * as domestic from "./houses/materials";
@@ -189,8 +189,14 @@ const block: SiteAssetOffer = {
   },
 };
 
+// At 180 bytes per native triangle in the current conservative stock
+// accounting, 8192 triangles leave 96 KiB before the 1.5 MiB single-page
+// charge. This is a provider detail target, not authority to allocate.
+const publicExteriorTriangleTarget = 8192;
+
 /** @param name - Concrete type. @param label - Discovery name.
  * @param services - Certified functional roles. @param purpose - Native room programme.
+ * @param compact - Allow a bounded cheaper exterior representation before transferring.
  * @returns A public frontage. The 22–24 m plate allows the native two flight stair
  * and public circulation core. The graded lot includes projecting signage. */
 function publicBuilding(
@@ -198,6 +204,7 @@ function publicBuilding(
   label: string,
   services: readonly string[],
   purpose: "shop" | "office" | "civic",
+  compact = false,
 ): SiteAssetOffer {
   return {
     name,
@@ -223,7 +230,14 @@ function publicBuilding(
         highTech: architecture.scifi * richness,
         neoclassical: architecture.medieval * richness,
       });
-      return finish(commercial(p, seed, level).d, civic.substances(p), civic.palette(p));
+      let { d } = commercial(p, seed, level);
+      // Use actual local triangle counts, never a floor or style-name trigger.
+      // This provider's target leaves room for the placed approach and for
+      // host accounting. Neither this target nor a simplified drawing waives
+      // Site's independent byte, bearing, clearance or part verification.
+      if (compact && level === 1 && budget(d).maxTriangles > publicExteriorTriangleTarget)
+        d = commercial(p, seed, level, 0, undefined, "upper-surface/v1").d;
+      return finish(d, civic.substances(p), civic.palette(p));
     },
   };
 }
@@ -277,11 +291,12 @@ const uses = {
   Production: "Manufacturing",
   Warehouse: "Bulk storage",
 };
-const otherOffers = [
-  block,
-  publicBuilding("Shop", "Shop premises", ["built:Business", "built:Retail", "site:Trade"], "shop"),
-  publicBuilding("Office", "Office building", ["built:Business"], "office"),
-  publicBuilding("Hall", "Civic building", ["built:Assembly", "site:Gather"], "civic"),
+const publicFamilies = [
+  ["Shop", "Shop premises", ["built:Business", "built:Retail", "site:Trade"], "shop"],
+  ["Office", "Office building", ["built:Business"], "office"],
+  ["Hall", "Civic building", ["built:Assembly", "site:Gather"], "civic"],
+] as const;
+const industrialOffers = [
   works("Factory", "Production hall", ["built:Industry", "built:Production"], "factory"),
   works(
     "Depot",
@@ -291,12 +306,24 @@ const otherOffers = [
   ),
 ];
 
+/** @param compact - Exact edition's commercial enclosed shell schedule.
+ * @returns Supplies in the historical discovery order, with identical tags. */
+function otherOffers(compact = false) {
+  return [
+    block,
+    ...publicFamilies.map(([name, label, services, purpose]) =>
+      publicBuilding(name, label, services, purpose, compact),
+    ),
+    ...industrialOffers,
+  ];
+}
+
 /** Original Site fabricator, pinned for all older reads. */
 export const siteBuildings = siteAssetPack(
   "built",
   "1.0.0",
   uses,
-  [home, ...otherOffers],
+  [home, ...otherOffers()],
   "rigid-exterior/v1",
 );
 
@@ -306,6 +333,16 @@ export const boundedSiteBuildings = siteAssetPack(
   "built",
   "1.1.0",
   uses,
-  [boundedHome, ...otherOffers],
+  [boundedHome, ...otherOffers()],
+  "rigid-exterior/v1",
+);
+
+/** Optional sequel to the footprint-fit edition. Costly native public facades
+ * lower the upper-envelope drawing cost without changing the admission caps. */
+export const compactCommercialSiteBuildings = siteAssetPack(
+  "built",
+  "1.2.0",
+  uses,
+  [boundedHome, ...otherOffers(true)],
   "rigid-exterior/v1",
 );

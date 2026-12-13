@@ -62,6 +62,8 @@ export interface Wall {
   /** Partition centre stations from A in metres, duplicates allowed. */ readonly contacts: readonly number[];
   /** Street entrance centre on the ground floor in metres from A. */ readonly entrance?: number;
   /** Clear bridge entrance centre, without projecting trim on this wall. */ readonly passage?: number;
+  /** Closed exterior only: preserve upper finish and apertures on faced stock. */
+  readonly surfaceOnly?: true;
 }
 
 /** One cut in a rectangular wall panel, expressed in its station chart. */
@@ -91,7 +93,7 @@ export class Elevation {
   /** A continuous curtain panel replaces separate rough openings at high counts. */ readonly compact: boolean;
   /** Economise on applied details before combining entire structural bays. */ readonly modular: boolean;
 
-  /** Distant skin applies only to large, upper, non-docking elevations.
+  /** A surface schedule applies only to upper, non-docking elevations.
    * Entrance thresholds and link reveals retain full depth at every level. */
   readonly skin: boolean;
 
@@ -118,7 +120,10 @@ export class Elevation {
     // These construction choices depend on the whole building, never on camera LOD.
     this.modular = edge.count > 130;
     this.compact = edge.count > 280;
-    this.skin = d.level === 2 && this.modular && edge.floor > 0 && edge.passage === undefined;
+    this.skin =
+      (edge.surfaceOnly === true || (d.level === 2 && this.modular)) &&
+      edge.floor > 0 &&
+      edge.passage === undefined;
     d.group(
       edge.id,
       "ExteriorWall",
