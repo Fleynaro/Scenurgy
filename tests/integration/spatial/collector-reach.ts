@@ -4,6 +4,9 @@ import {
   admitRoad,
   buildInterchange,
   buildRoadway,
+  projectInterchange,
+  projectRoadway,
+  type RoadNetwork,
   checkRoadJoin,
   measuredWidth,
   roadFields,
@@ -12,9 +15,8 @@ import {
 import { covers } from "@scenurgy/generation/routes/coverage";
 import { clippedPatchElevation, type Face, type Point } from "@scenurgy/generation/routes/mesh";
 import { literalScale as L, literalTick } from "@scenurgy/settlement-pack/transport/literal-exact";
-import { frontierSide } from "@scenurgy/settlement-pack/frontier";
-import type { SiteGeometry } from "@scenurgy/settlement-pack";
-import type { SiteContactSource } from "../../../apps/client/rendering/site/physical-surfaces";
+import { densePageBytes, frontierSide } from "@scenurgy/settlement-pack/frontier";
+import { dryWindow, dryDesign, type ColdPage } from "./collector-foundations";
 import { splitWetCourse } from "../../../apps/client/rendering/site/transport/streams";
 import { normalizeNativeDemand } from "../../../apps/client/composition/transport/native-connect-contract";
 import {
@@ -34,16 +36,14 @@ const thickness = roadFields.thickness[0],
  * collector-banks. Never turn an outward dry rim into a claim on the river.
  * The detached comparison neither creates a land mesh nor stages a writer.
  * @param s - Actual flat collector cross-section in the middle page.
- * @param views - Cold near and far pages, in the identical local frame.
- * @param body - Original physical surface; never cooked from a display LOD.
+ * @param pages - Cold hub and middle signed pages with original physical inputs.
  * @param middle - Station where the named course crosses the collector line.
  * @param project - Project existing water triangles for area coverage alone.
  * @param signal - Caller lifetime for all native builds.
  */
 export async function compareCollectorReach(
   s: Section,
-  views: readonly [SiteGeometry, SiteGeometry],
-  body: SiteContactSource,
+  pages: readonly [ColdPage, ColdPage, ColdPage],
   middle: number,
   project: (f: Face) => Face,
   signal: AbortSignal,
@@ -59,7 +59,8 @@ export async function compareCollectorReach(
   ];
   let measured: { runs: number[]; peak: number } | undefined;
   const source = new Survey();
-  for (const detail of views) {
+  const { near, far, body } = pages[1];
+  for (const detail of [near, far]) {
     const wet = splitWetCourse(detail, body, signal);
     if (!wet) throw Error("No original wet course");
     const fluid = source.read(wet.fluid, gap);
@@ -120,26 +121,22 @@ export async function compareCollectorReach(
   }).toThrow(/grade/);
   const point = (station: number, y: number): Point =>
     s.axis === 0 ? [station, y, s.center] : [s.center, y, station];
-  const link = (end: number, y: number, lod: 0 | 1 | 2) =>
-    buildInterchange(
+  const graph = (end: number, y: number): RoadNetwork => ({
+    nodes: [
+      { id: "a", at: point(-end, y) },
+      { id: "b", at: point(end, y) },
+    ],
+    edges: [
       {
-        nodes: [
-          { id: "a", at: point(-end, y) },
-          { id: "b", at: point(end, y) },
-        ],
-        edges: [
-          {
-            id: "span",
-            from: "a",
-            to: "b",
-            bridge: { depth, piers: 0, girderCount: 0, girderDepth: 0, railHeight: 0, railRows: 0 },
-          },
-        ],
+        id: "span",
+        from: "a",
+        to: "b",
+        bridge: { depth, piers: 0, girderCount: 0, girderDepth: 0, railHeight: 0, railRows: 0 },
       },
-      road,
-      lod,
-      signal,
-    );
+    ],
+  });
+  const link = (end: number, y: number, lod: 0 | 1 | 2) =>
+    buildInterchange(graph(end, y), road, lod, signal);
   // Keep even the test's nominal top above the minimum after packing.
   // This prospective design starts at a four-way hub, not the authorized
   // dry tip. It would occupy BOTH existing flat stations, which is illegal.
@@ -149,6 +146,11 @@ export async function compareCollectorReach(
   expect(length - pitch + seat).toBeLessThanOrEqual(Math.min(...runs));
   const deckEnd = outer - length;
   expect(2 * deckEnd).toBe(s.axis === 2 ? 42 : 46);
+  const window = dryWindow(s, pages, length + seat, signal);
+  if (!window) throw Error("Missing original dry soil");
+  expect(dryWindow(s, [pages[1], pages[1], pages[2]], length + seat, signal)).toBeUndefined();
+  expect(dryWindow(s, pages, outer - Math.abs(middle) + 0.25, signal)).toBeUndefined();
+  const proofs = [];
   for (const lod of [0, 1, 2] as const) {
     const survey = new Survey();
     survey.remaining = source.remaining;
@@ -205,19 +207,23 @@ export async function compareCollectorReach(
     // float without support while a 120 mm ramp would cut into the old bed.
     expect(s.top - thickness).toBeLessThan(s.bed);
     expect(bed).toBeGreaterThan(s.bed);
+    const path = (d: number) => ({
+      length,
+      origin: point(-d * outer, s.top),
+      heading: (s.axis === 0 ? 90 : 0) + (d > 0 ? 0 : 180),
+      rise: raised - s.top,
+      easing: 1,
+    });
+    const scratch = projectInterchange(graph(deckEnd, raised), road, lod, signal);
+    expect(scratch.contact).toEqual(proposal.contact);
+    expect(scratch.ports).toEqual(proposal.ports);
+    const ramps = [
+      projectRoadway(path(1), road, lod, signal),
+      projectRoadway(path(-1), road, lod, signal),
+    ] as const;
     for (const d of [1, -1]) {
-      const ramp = await buildRoadway(
-        {
-          length,
-          origin: point(-d * outer, s.top),
-          heading: (s.axis === 0 ? 90 : 0) + (d > 0 ? 0 : 180),
-          rise: raised - s.top,
-          easing: 1,
-        },
-        road,
-        lod,
-        signal,
-      );
+      const ramp = await buildRoadway(path(d), road, lod, signal);
+      expect(ramps[d === 1 ? 0 : 1].contact).toEqual(ramp.contact);
       const starts = ramp.ports.filter((p) => p.id.startsWith("start"));
       expect(starts.map((p) => p.width)).toEqual([2 * s.lane, s.walk, s.walk]);
       expect(
@@ -230,7 +236,45 @@ export async function compareCollectorReach(
           port.width,
         );
     }
+    const request = {
+      window,
+      ramps,
+      deck: scratch,
+      deckBed: bed,
+      seat,
+      level: lod,
+      excavationMm: 250,
+      cap: densePageBytes,
+      signal,
+    };
+    const fit = dryDesign(request);
+    if (!fit) throw Error("Cannot measure the proposed bearing");
+    const { ground, bodies, charges, examined, routeBytes, supportBytes } = fit;
+    expect(ground.map((p) => p.page)).toEqual([pages[0].p, pages[1].p]);
+    expect(charges).toEqual([
+      pages[0].charge,
+      pages[1].charge + routeBytes + supportBytes,
+      pages[2].charge,
+    ]);
+    expect(examined).toBeGreaterThan(0);
+    expect(examined).toBeLessThanOrEqual(8192);
+    expect(bodies.map((v) => [v.role, v.depth])).toEqual([
+      ["ramp", 0.25],
+      ["seat", 0],
+      ["ramp", 0.25],
+      ["seat", 0],
+    ]);
+    proofs.push(bodies.map((v) => v.stock.collision[0]));
+    if (lod === 0) {
+      expect(dryDesign({ ...request, excavationMm: 125 })).toBeUndefined();
+      expect(dryDesign({ ...request, cap: Math.max(...charges) - 1 })).toBeUndefined();
+      const torn = { ...ramps[1], contact: ramps[1].contact.slice() };
+      torn.contact[1] = (torn.contact[1] ?? 0) + 0.03125;
+      expect(dryDesign({ ...request, ramps: [ramps[0], torn] })).toBeUndefined();
+    }
   }
+  expect(proofs[0]).toEqual(proofs[1]);
+  expect(proofs[0]).toEqual(proofs[2]);
   // Neither a matching profile nor a detached indexed deck supplies this
   // missing authority. Current wet admission requires exact analytic ticks
   // and level approaches; the legacy writer also restricts width AND scope.

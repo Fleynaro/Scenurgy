@@ -203,3 +203,35 @@ seats, unchanged water, bounded obstacle checks and one replayable owner for
 both approaches and the deck. Keep the existing charges, route contact,
 optical coverage and independent cold checks. If any fail, nothing publishes.
 This design does not permit editing a saved district.
+
+## Detached bearing estimate, not authority to excavate
+
+[The test-only support check](../../../../../tests/integration/spatial/collector-foundations.ts)
+compares the same two restored Worlds with the independently packed ramp
+and span projections. It reads both original signed hub pages and their
+one middle page. On both LODs and the original solid ground it measures
+the first half-pitch against the low hub's actual soil, the remaining dry
+footprints against the middle owner and rejects water through either
+bearing. The other hub still owns its unchanged street connection.
+
+Each 13 m ramp gives seven actual downward-facing chord pairs; the measured
+draw and contact must agree. A [retaining body](../../../../../asset-packs/settlement/transport/swept-bed/README.md)
+reverses precisely those facets, not the sampled centre line. Its minimum
+125 mm thickness under a 75 mm entry intrusion needs a **250 mm proposed
+cut** on the requested 125 mm grid. Two separate 750 mm abutments under the
+span would sit on the original flat soil. The three render tiers retain
+identical independent physical meshes. No cut, soil bearing at depth,
+earthwork rights or structural rating have been established.
+
+| Cold axis | Dry soil owners in increasing order | Faces read (LOD 0) | Route arrays | Support arrays | Existing middle page + both array sets |
+| --------- | ----------------------------------- | -----------------: | -----------: | -------------: | -------------------------------------: |
+| Z         | (-3,1), (-3,2)                      |              5,644 |    106,068 B |       29,760 B |                              298,214 B |
+| X         | (1,-3), (2,-3)                      |              5,776 |    112,500 B |       29,760 B |                              295,642 B |
+
+These are the detached geometry check's examined triangles and raw typed
+array bytes added **without** deleting any old data. Not final packet
+sizes: future retained cuts, ownership metadata and actual transfer
+layout still require independent charging under the original ceiling.
+A missing first owner, extension into the wet strip, only 125 mm of cut,
+a one-byte reserve deficit and a 31.25 mm collision-only tear fail the
+comparison. No World writer, save format or default profile is changed.

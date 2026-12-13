@@ -583,7 +583,8 @@ it.each([
         axis = rotate ? 0 : 2,
         across = rotate ? 2 : 0;
       const mid = xy(Math.floor(row / M), 2);
-      const { near, far, body } = await read(field, mid);
+      const centerPage = await read(field, mid);
+      const { near, far, body } = centerPage;
       const rim = pitch / 2;
       const s: Section = {
         axis,
@@ -679,7 +680,11 @@ it.each([
         // The observation itself requires the complete indexed water band.
         const wet = open.flatMap((q, i) => (q.water ? [i] : []));
         const band = ((Number(wet[0]) + Number(wet.at(-1)) + 1 - open.length) * pitch) / 2;
-        await compareCollectorReach(s, [near, far], body, band, project, signal);
+        const neighbor = (step: number): Cell =>
+          axis === 0 ? [mid[0] + step, mid[1]] : [mid[0], mid[1] + step];
+        const before = await read(field, neighbor(-1)),
+          after = await read(field, neighbor(1));
+        await compareCollectorReach(s, [before, centerPage, after], band, project, signal);
       }
       expect(cold.captureRootCheckpoint()).toEqual(saved);
       return { streets, faces };
