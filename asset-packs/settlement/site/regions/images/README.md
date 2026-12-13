@@ -13,3 +13,52 @@ for camera setup, owner counts, mesh measurements and scope limits.
 
 - A separate mixed block with measured shared grading: [aerial](grade-aerial.jpg),
   [angled view](grade-bird.jpg). See the [frontage measurements](../README.md) for what improved and what did not.
+
+## Two oblique streets in one retained world
+
+[Standard integration check](../../../../../tests/integration/settlement/city-directions.test.ts)
+on `stage-1/world-generator`, catalog `2a0a9be7…`. Three requested
+groups per side consume 16,074 of 16,384 survey stations. The ordinary
+editor request gives each outlet its own pair of anchors; the engine
+chooses the addresses, builders and details. The second anchor pair is
+entered in reverse. The two travel tangents are +7.125° and −9.462°
+in signed XZ, not a perspective effect.
+
+![Both public streets and the original connecting road](city-two-angles.jpg)
+
+![Eastern street with the nine-storey office](city-east.jpg)
+
+Seed 70112 after journal recovery. Babylon.js 8, Chromium Headless Shell
+WebGL2/SwiftShader, static review lighting, native Site upload and PBR
+finishes. These orthographic cameras look down 76° at (0, 0, −23) with
+1,250 m horizontal span, then 42° at (378, 8, 122) with a 450 m span
+and 12° azimuth. The inspection rig assembled the original survey and
+near pages X −10…12, Z −6…7 offline (2,061,957 indexed triangles).
+This is not a simultaneous gameplay residency or frame-rate claim.
+
+Each seed produced four houses, five apartment buildings, two shops and
+one office. Across both seeds the actual base/slab projections span
+84–457 m² and measured owner heights 6.5–54.6 m. Site occupancy budgets
+remain separate: the largest single owner-page packet plus display keys
+and cooked contact input was 1,608,326 B and 1,663,824 B respectively,
+under the unchanged 3 MiB limit. Both sidewalk profiles (1.18 m west,
+1.12 m east) are checked on both LODs across 11 and 10 road pages. The
+tests independently read each doorway, apron and indexed support and
+reject a real facade direction transplanted from the other street.
+
+| Seed  | Street | Frontage occupied (−Z / +Z), m | Longest gap (−Z / +Z), m |
+| ----- | ------ | ------------------------------ | ------------------------ |
+| 70112 | West   | 44.79 / 51.31                  | 156.25 / 91.80           |
+| 70112 | East   | 41.26 / 60.17                  | 189.70 / 163.70          |
+| 4532  | West   | 45.09 / 52.49                  | 156.24 / 91.53           |
+| 4532  | East   | 42.56 / 60.88                  | 188.95 / 164.19          |
+
+The measured front is the ground-floor exterior wall span including its
+door, **not** the graded reserve. Eligible tangent lengths are 355.24 m
+west and 357.36 m east per side (385.27 m / 387.41 m including end
+transitions). Gaps include empty ends. Address positions repeat between
+these two seeds; heights, dimensions and finishes vary. The sparse
+frontages, repeated rooflines and stepped central feeder are visible
+limitations, not evidence of a finished dense city. A shorter 40-cell
+run with six cells of offset on both sides exhausted this same bounded
+search; no smaller count or grid fallback was substituted.

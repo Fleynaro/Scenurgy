@@ -10,16 +10,11 @@ import {
   occupiedPages,
 } from "./street-seams";
 import { inspectSupport, nativeDepth } from "./street-support";
-import { inspectContinuity } from "./street-continuity";
+import { inspectContinuity, slabAreas } from "./street-continuity";
 import { inspectGrade } from "./street-grade";
 import { inspectPromenade } from "./street-promenade";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import {
-  buildSiteGeometry,
-  type Cell,
-  type SiteGeometry,
-  type SiteSketch,
-} from "@scenurgy/settlement-pack";
+import { buildSiteGeometry, type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
   checkDistricts,
@@ -445,36 +440,6 @@ it("requires the authentic block reader and its urban extension together", async
     installSiteProviders([regionalSitePack, blockStreetSitePack, { ...urbanBlocksSitePack }]),
   ).rejects.toThrow();
 });
-
-/** Count a single winding of each horizontal indexed floor plate. In the
- * installed apartment and office fixtures each floor is a single solid slab;
- * for the house we measure only the base stone (never infer upper plates):
- * its two skins have opposite winding, vertical risers have zero plan area.
- * The roof, apron and balcony are neither usable floor area nor a second
- * footprint. This measures plate projections, not net leasable room area. */
-function slabAreas(mesh: SiteGeometry, id: string) {
-  let ground = 0,
-    all = 0;
-  for (const batch of mesh.batches)
-    for (const part of batch.parts) {
-      if (part.owner !== id || (part.part !== "base.stone" && !/\.f\d+\.slab\./.test(part.part)))
-        continue;
-      const v = batch.positions;
-      const at = (i: number) => Number(batch.indices[i]) * 3;
-      for (let i = part.firstFace * 3; i < (part.firstFace + part.faceCount) * 3; i += 3) {
-        const a = at(i),
-          b = at(i + 1),
-          c = at(i + 2);
-        const twice =
-          (Number(v[b]) - Number(v[a])) * (Number(v[c + 2]) - Number(v[a + 2])) -
-          (Number(v[b + 2]) - Number(v[a + 2])) * (Number(v[c]) - Number(v[a]));
-        if (twice <= 0) continue;
-        if (part.part === "base.stone" || part.part.includes(".f0.")) ground += twice / 2;
-        all += twice / 2;
-      }
-    }
-  return { ground, all };
-}
 
 // A hard minimum of 22 plots with 7 x 7 graded pads in a 48 x 48
 // district consumes at least 46.8% of its stations. Metre-spaced lanes

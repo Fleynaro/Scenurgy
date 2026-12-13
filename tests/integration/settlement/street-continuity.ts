@@ -8,6 +8,7 @@ import {
   densePageBytes,
   verifyFrontierStock,
   type SiteFrontier,
+  type BlockStreets,
 } from "@scenurgy/settlement-pack/frontier";
 import { corners } from "./street-lanes";
 
@@ -39,6 +40,7 @@ function uncovered(spans: readonly Interval[], ranges: readonly Interval[]) {
  * @param axis - Expected longitudinal dimension. @param slabs - Actual
  * indexed base/ground slabs. @param notch - Optional station interval
  * unavailable to the negative side (a deliberate signed polygon recess).
+ * @param street - Optional single outlet of a multi-street survey.
  * @returns Both full-tangent gaps, including both ends, and eligible gaps
  * measured separately on the two sides of any intentional opening. */
 export function inspectContinuity(
@@ -46,8 +48,9 @@ export function inspectContinuity(
   axis: 0 | 1,
   slabs: (geometry: SiteGeometry, id: string) => { ground: number },
   notch?: Cell,
+  street?: BlockStreets,
 ) {
-  const graph = field.plan.blockStreets?.[0],
+  const graph = street ?? field.plan.blockStreets?.[0],
     pitch = field.plan.cellSize;
   if (!graph?.promenade || !graph.walkWidth) throw Error("Missing measured sidewalk");
   const ends = graph.promenade;
@@ -63,7 +66,8 @@ export function inspectContinuity(
     positive: Interval[] = [];
   let plates = 0,
     minClear = Infinity;
-  for (const { item } of field.plan.districts ?? []) {
+  for (const { item, port } of field.plan.districts ?? []) {
+    if (street && port !== street.port) continue;
     let first = Infinity,
       last = -Infinity,
       doorMin = Infinity,
@@ -83,7 +87,10 @@ export function inspectContinuity(
       for (const batch of geometry.batches)
         for (const part of batch.parts) {
           if (part.owner !== item.id || part.part.startsWith("frontage.")) continue;
+          // The commercial provider can retain either individual rendered
+          // piers or the single attributed outer leaf around the same voids.
           const wall =
+            part.part === "t0.f0.e1.wall" ||
             /^(front\.f0\.pier\d+\.|(?:w0\.f0\.e0|t0\.f0\.e1)\.(?:pier\d+|end)\.wall$)/.test(
               part.part,
             );
@@ -144,4 +151,35 @@ export function inspectContinuity(
     worst: Math.max(minus.eligible.longest, plus.eligible.longest),
     total: minus.eligible.occupied + plus.eligible.occupied,
   };
+}
+
+/** Count a single winding of each horizontal indexed floor plate. In the
+ * installed apartment and office fixtures each floor is a single solid slab;
+ * for the house we measure only the base stone (never infer upper plates):
+ * its two skins have opposite winding, vertical risers have zero plan area.
+ * The roof, apron and balcony are neither usable floor area nor a second
+ * footprint. @param mesh - Owner page in metres.
+ * @param id - Exact stock instance. @returns Plate projections, not net leasable room area. */
+export function slabAreas(mesh: SiteGeometry, id: string) {
+  let ground = 0,
+    all = 0;
+  for (const batch of mesh.batches)
+    for (const part of batch.parts) {
+      if (part.owner !== id || (part.part !== "base.stone" && !/\.f\d+\.slab\./.test(part.part)))
+        continue;
+      const v = batch.positions;
+      const at = (i: number) => Number(batch.indices[i]) * 3;
+      for (let i = part.firstFace * 3; i < (part.firstFace + part.faceCount) * 3; i += 3) {
+        const a = at(i),
+          b = at(i + 1),
+          c = at(i + 2);
+        const twice =
+          (Number(v[b]) - Number(v[a])) * (Number(v[c + 2]) - Number(v[a + 2])) -
+          (Number(v[b + 2]) - Number(v[a + 2])) * (Number(v[c]) - Number(v[a]));
+        if (twice <= 0) continue;
+        if (part.part === "base.stone" || part.part.includes(".f0.")) ground += twice / 2;
+        all += twice / 2;
+      }
+    }
+  return { ground, all };
 }

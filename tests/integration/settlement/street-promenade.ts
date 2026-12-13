@@ -164,7 +164,9 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
   } else {
     expect(tornFlare).toBe(true);
     expect(new Set(flares.keys())).toEqual(
-      new Set(field.plan.districts?.map((p) => p.front.join())),
+      new Set(
+        field.plan.districts?.filter((p) => p.port === route.port).map((p) => p.front.join()),
+      ),
     );
     for (const n of flares.values()) expect(n).toBe(2);
     for (const area of covered.values()) expect(area).toBeLessThanOrEqual(pitch * pitch + 1e-4);
