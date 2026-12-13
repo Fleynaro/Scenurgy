@@ -261,6 +261,7 @@ export async function readRegionalSettlementSource(
     carrier,
     source,
     request: restored.request,
+    continuation: restored.continuation,
     reservations: inventory.reservations,
   } as const;
 }

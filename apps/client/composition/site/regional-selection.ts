@@ -6,7 +6,7 @@ import {
   planarTicks,
   type PlanarBounds,
 } from "@scenurgy/contracts";
-import { latticeFootprint, type GenerationSnapshot } from "@scenurgy/generation";
+import { latticeBounds, latticeFootprint, type GenerationSnapshot } from "@scenurgy/generation";
 import type { Cell } from "@scenurgy/settlement-pack";
 import { centeredSiteClaimChart } from "@scenurgy/settlement-pack/frontier";
 import {
@@ -80,6 +80,10 @@ type OriginalGround = Extract<
   Awaited<ReturnType<typeof readRegionalSettlementSource>>,
   { kind: "Source" }
 >;
+interface ReadOnlyGround {
+  readonly source: OriginalGround;
+  current(): boolean;
+}
 const readers = new WeakMap<
   WorldJournal,
   {
@@ -212,13 +216,25 @@ interface Attempt {
  * @param services - World application's existing bounded Site ComputePool.
  * @param signal - Observation lifetime; changed/cancelled Worlds cannot select.
  * @returns Detached decision or classified evidence gap; issues no commands. */
-export async function selectRegionalSettlement(
+export function selectRegionalSettlement(
   journal: WorldJournal,
   kit: SiteInstallation,
   policy: RegionalSelectionPolicy,
   region: Cell,
   services: RegionalSelectionServices,
   signal: AbortSignal,
+) {
+  return measureSelection(journal, kit, policy, region, services, signal);
+}
+
+async function measureSelection(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  policy: RegionalSelectionPolicy,
+  region: Cell,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+  surveyed?: ReadOnlyGround,
 ) {
   const { telemetry, trace } = services;
   const span = telemetry.start("site.regional.selection", {}, telemetry.extract(trace));
@@ -231,7 +247,9 @@ export async function selectRegionalSettlement(
       region,
       { ...services, trace: telemetry.inject(span) },
       signal,
+      surveyed,
     );
+    span.setAttribute("site.region.selection.mode", surveyed ? "repeat-preview" : "original");
     span.setAttribute("site.region.selection.outcome", result.kind);
     if (result.kind === "Qualified")
       span.setAttributes({
@@ -246,6 +264,67 @@ export async function selectRegionalSettlement(
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
+}
+
+/** Inspect one disjoint second candidate within the original saved Director
+ * policy, after physically authenticating the already occupied first group.
+ * @param journal - Original World or authenticated read-only Continue.
+ * @param kit - Matching pinned v1 installation.
+ * @param region - One requested coarse address, never authoring approval.
+ * @param services - Existing single bounded Site compute service.
+ * @param signal - Review lifetime. @returns Evidence or refusal, never a hold token.
+ * The new candidate cannot be used by either the old writer or its F11 gate. */
+export async function inspectAdditionalRegionalSettlement(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  region: Cell,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+) {
+  if (!validRegion(region)) return denied;
+  const address: Cell = [...region];
+  const { repeatRegionalGround: reopen } = await import("./regional-repeat-source");
+  const checked = await reopen(journal, kit, services, signal);
+  if (checked.kind !== "Measured") return checked;
+  const { source: ground, current, policy, roster } = checked;
+  const scope = await pairedRegionalScope(policy.discovery, policy.discovery, address, signal);
+  if (!current()) return stale;
+  if (scope.kind !== "Scoped") return scope;
+  const chart = centeredSiteClaimChart(ground.source.plan);
+  if (!chart) return absent;
+  try {
+    // Disjoint on the absolute integer-mm chart, not on rounded GPU meshes.
+    // Keep even unbuilt parts of old exclusive holds occupied.
+    const requested = planarTicks(
+      latticeBounds(
+        scope.bounds.min,
+        scope.bounds.end,
+        ground.source.plan.cellSize,
+        chart.originMm,
+      ),
+      "",
+    );
+    if (
+      ground.reservations.some(({ bounds }) => planarOverlaps(requested, planarTicks(bounds, "")))
+    )
+      return { kind: "Refused", reason: "OverlapsPriorReservation" } as const;
+  } catch (error) {
+    if (error instanceof ContractFault || error instanceof RangeError) return absent;
+    throw error;
+  }
+  const candidate = await measureSelection(
+    journal,
+    kit,
+    policy,
+    address,
+    services,
+    signal,
+    checked,
+  );
+  if (!current()) return stale;
+  return candidate.kind === "Qualified"
+    ? freezeData({ kind: "MeasuredReadOnly" as const, prior: roster, candidate })
+    : candidate;
 }
 
 /** Readout of physically qualified native stock. Not a delegated author token. */
@@ -312,11 +391,17 @@ async function select(
   region: Cell,
   services: RegionalSelectionServices,
   signal: AbortSignal,
+  surveyed?: ReadOnlyGround,
 ) {
   signal.throwIfAborted();
   const before = journal.snapshot(),
     { head, view } = before;
-  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  const current = () =>
+    !signal.aborted &&
+    journal.head() === head &&
+    journal.read() === view &&
+    (surveyed?.current() ?? true);
+  if (!current()) return stale;
   const anchor = { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed };
   const { pavementWidthMm: width, discovery } = policy;
   const demand = captureSettlementDemand(policy.demand);
@@ -338,7 +423,8 @@ async function select(
   if (scope.maxSamples < maxScoutWork)
     return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
   if (!kit.metadata.packPin(routeConnect.namespace)) return unsupported;
-  const recovered = await readRegionalSettlementSource(journal, kit, before, signal);
+  const recovered =
+    surveyed?.source ?? (await readRegionalSettlementSource(journal, kit, before, signal));
   if (recovered.kind !== "Source") return recovered;
   const { source, carrier, reservations } = recovered;
   const chart = centeredSiteClaimChart(source.plan);
@@ -601,7 +687,9 @@ async function select(
     const digest = await canonicalHash(receipt);
     if (!current()) return stale;
     const qualified = freezeData({ kind: "Qualified" as const, digest, ...receipt });
-    choices.set(qualified, { journal, kit, current, scope, demand });
+    // A second fully measured body is still only an observation. Its copy
+    // and its original object must both fail the exact old hold-review gate.
+    if (!surveyed) choices.set(qualified, { journal, kit, current, scope, demand });
     return qualified;
   }
   // Only actual covered source triangles with conflicting heights justify

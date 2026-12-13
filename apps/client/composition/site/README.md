@@ -215,6 +215,33 @@ across unmeasured foundations. The same [Player tool](../../player/README.md#rev
 can recover both native occupants on ordinary Continue, or leaves the
 original survey unchanged if it cannot authenticate the whole group.
 
+## Inspect a disjoint second region after the first co-birth
+
+The [bounded repeat inspection](regional-selection.ts) reuses the ordinary
+[native roster reader](regional-pair-occupancy.ts) for one previously
+approved co-birth. It reads the complete bounded occupancy and checks the prior event and terminal receipt,
+checks both native bodies and their unchanged initial Site and holds, then
+retrieves a second region's broad policy from the same original typed
+Director source. The request must fit entirely outside existing exclusive
+reservations on the integer millimetre chart, including their unbuilt
+remainder. An unrelated body, unproved prior pair or exhausted census is
+incomplete, not vacant. This does not enumerate intervening chunks.
+
+The [independent repeat test](../../../../tests/integration/settlement/site-repeat-region.test.ts)
+uses two addresses 576 m apart in the same authored far envelope. On
+independent replay branches each region can be approved and built first;
+the other is measured read-only with exact native output matching the
+opposite branch's real bound pair. A cold fork preserves the same result.
+The second proposal has no writer receipt, does not consume the old hold,
+and does not authorize either a new reserve or another build. The normal
+live Flight and Continue capabilities are unchanged. Native evidence can
+include four signed pavement pages; the current [Continue renderer](regional-companion-mesh.ts)
+only projects a one-page road or a two-page road with one shared seam. A
+different retained layout may remeasure physically without displaying yet.
+The observer is
+bounded to one previously built pair and a short retained prefix, not a
+general spatial history index or a second cumulative publication.
+
 ## One owned road across the regional line
 
 The optional [through-seam marker and physical checker](regional-seam.ts)
