@@ -14,6 +14,13 @@ same catalog and root context without writing.
 
 The [extension regression](../../../../tests/integration/generation/access-extension.test.ts) installs a variable-length stone beam beside the 28 m deck in one World catalog. The public dispatcher finds the beam for a 32 m crossing. An explicit rigid-deck pin, damaged collision indices and a changed implementation edition each yield a refusal in their respective scope. An added installation enters the same public handler through `installedWorldGeneration(options, [accessLayoutCapability(installation)])`.
 
+If an exact provider cannot repeat its measured evidence at the writer check, the
+same regression keeps `IncompleteContext`, a known `RejectedAssignment`, and
+`BudgetExceeded` distinct. The existing area, original bridge and its reservation
+remain unchanged; an ordinary retry can add the independently pinned new passage
+after the proof becomes available. Cold recovery reconstructs both reservations
+under their own bounds and never retries the failed trial.
+
 Each command selects an area and a straight passage within the complete reference survey. [Occupied placement](occupancy.ts) can bind existing owners, create a disjoint passage for a retained area or let a second area share an independently verified passage. Each member's support and water crossing is remeasured in its own captured envelope. The requested projection has a complete bounded inventory of at most 100 live constructions and claims. Up to 16 members per area and 16 sharing areas per passage are reconstructed. When a compatible area has an unusable member, the [branch search](world.ts) can try another compatible area or a permitted new area. [Historical reconstruction](materialization.ts) checks newly bound foreign bodies before reusing a deck. The exact old planar claim, creation revision and owner survive receipt-only reuse. A partly overlapping footprint cannot borrow authority from a neighboring deck. Pass `restoreAccess(journal, signal, installation, owner)` to reconstruct a particular later passage. The [occupied-reach test](../../../../tests/integration/generation/access-occupied.test.ts) compares both meshes after saving and recovering three publications and a receipt-only fourth command.
 
 The logical search accepts up to 62 authored hard constraints alongside its identity and catalog checks. Larger hard requests return `BudgetExceeded` before spatial work. Cold projection requires a live area and passage. The World retains the earlier receipt, edge and reservation after a deletion so history remains queryable. [Lifecycle regressions](../../../../tests/integration/crossing/access-lifecycle.test.ts) exercise these boundaries through the installed dispatcher and a recovered journal.

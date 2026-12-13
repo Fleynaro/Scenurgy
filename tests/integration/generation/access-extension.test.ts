@@ -6,6 +6,7 @@ import {
   parseWorldSeed,
 } from "@scenurgy/contracts";
 import type { GenerationDraft, PackPin } from "@scenurgy/contracts";
+import type { GenerationDecision } from "@scenurgy/generation";
 import {
   accessGoalIds,
   accessPolicyIds as p,
@@ -243,4 +244,141 @@ describe("independent registered passage capability", () => {
       installAccessProviders([{ ...packed, links: [{ ...faulty, version: "walkways:wrong/v2" }] }]),
     ).rejects.toMatchObject({ code: "InvalidAsset" });
   });
+
+  it.each([
+    ["Unknown", "IncompleteContext"],
+    ["Rejected", "RejectedAssignment"],
+    ["BudgetExceeded", "BudgetExceeded"],
+  ] as const)(
+    "keeps old reservations when a new exact supplier returns %s only at F11",
+    async (physical, reason) => {
+      const dependency = (await installedGoalAccess()).metadata.packPin("access");
+      if (!dependency) throw Error("Missing base access vocabulary");
+      let blockRecheck = false,
+        inject = false,
+        refused = 0;
+      const independent: AccessProviderLink = {
+        ...beam,
+        realize: (passage, ...args) => {
+          // The retained wet passage and its readback stay available. Only the
+          // new disjoint reach loses the independently read service at F11.
+          if (blockRecheck && passage.startXmm === 30000) {
+            refused++;
+            return refuse(physical, "ProviderDomain");
+          }
+          return beam.realize(passage, ...args);
+        },
+      };
+      const bytes = await pack(dependency, independent);
+      const edition = await installAccessProviders([bytes], true);
+      const history: GenerationDecision[] = [];
+      const entry = await installedWorldGeneration(
+        {
+          trace(event) {
+            history.push(event);
+            if (
+              inject &&
+              event.specialist === "settlement:access" &&
+              event.phase === "specialist" &&
+              event.outcome === "accepted"
+            ) {
+              blockRecheck = true;
+            }
+          },
+        },
+        [accessLayoutCapability(edition)],
+      );
+      const root = genesis(edition.catalog),
+        journal = new WorldJournal(root);
+      const first = await entry.handle(
+        journal,
+        narrow(accessDraft(journal.head(), [2, -8, 30], [30, 16, 34]), {
+          design: "access:spanning-surface",
+        }),
+        signal,
+      );
+      if (
+        first.kind !== "Committed" ||
+        !first.outcome.bindings.area ||
+        !first.outcome.bindings.passage
+      )
+        throw Error("Expected an independently verified retained bridge");
+      const area = first.outcome.bindings.area,
+        old = first.outcome.bindings.passage,
+        before = journal.snapshot(),
+        checkpoint = journal.captureRootCheckpoint();
+      const reservation = checkpoint.batches[0]?.events.find((e) => e.kind === "Reservation.Claim");
+      if (!reservation) throw Error("Missing retained occupancy");
+      const extension = {
+        ...accessDraft(journal.head(), [30, -8, 30], [56, 16, 34]),
+        commandId: "test:broaden-survey",
+        expectedRevision: 1,
+        entities: [
+          { id: "yard", type: p.area, reuse: "existing-only", worldRef: area },
+          { id: "walk", type, reuse: "new", design: beam.design },
+        ],
+      };
+      history.length = 0;
+      inject = true;
+      expect(await entry.handle(journal, extension, signal)).toEqual({
+        kind: "Unresolved",
+        reason,
+      });
+      expect(refused).toBe(1);
+      expect(history).toContainEqual(
+        expect.objectContaining({
+          phase: "verification",
+          outcome: reason === "RejectedAssignment" ? "rejected" : "unresolved",
+          reason,
+        }),
+      );
+      expect(journal.head()).toBe(before.head);
+      expect(journal.read()).toBe(before.view);
+      expect(journal.read().reservation(reservation.reservation.id)).toBe(
+        before.view.reservation(reservation.reservation.id),
+      );
+      expect(journal.batches(undefined, 8)).toHaveLength(1);
+      expect(journal.receipt(parseDurableId("test:broaden-survey", ""))).toBeUndefined();
+      const original = WorldJournal.recover(root, structuredClone(checkpoint));
+      expect(await restoreAccess(original, signal, edition, old)).toMatchObject({
+        owner: old,
+        revision: 1,
+      });
+
+      // The same command hash and pins remain eligible when evidence returns.
+      inject = false;
+      blockRecheck = false;
+      const second = await entry.handle(journal, extension, signal);
+      if (second.kind !== "Committed" || !second.outcome.bindings.walk)
+        throw Error("Expected the exact fit after readback recovery");
+      expect(second.outcome.revision).toBe(2);
+      expect(second.outcome.bindings.yard).toBe(area);
+      expect(journal.read().entity(area)).toBe(before.view.entity(area));
+      expect(journal.read().reservation(reservation.reservation.id)).toBe(
+        before.view.reservation(reservation.reservation.id),
+      );
+
+      const saved = journal.captureRootCheckpoint();
+      const replayed = WorldJournal.recover(root, structuredClone(saved));
+      const reader = await installAccessProviders([await pack(dependency)], true);
+      // The executable test link differs only by removing the deliberate
+      // read outage. The dependency and independently pinned recipe agree.
+      expect(reader.catalog).toEqual(edition.catalog);
+      expect(await restoreAccess(replayed, signal, reader, old)).toMatchObject({
+        owner: old,
+        revision: 1,
+      });
+      const actual = await restoreAccess(replayed, signal, reader, second.outcome.bindings.walk);
+      expect(actual).toMatchObject({
+        design: beam.design,
+        revision: 2,
+        proof: { lengthMm: 26000, providerVersion: beam.version },
+      });
+      expect(actual?.mesh.collision.indices.length).toBeGreaterThan(0);
+      expect(await entry.handle(replayed, extension, signal)).toMatchObject({
+        kind: "GenerationFinalized",
+      });
+    },
+    30000,
+  );
 });

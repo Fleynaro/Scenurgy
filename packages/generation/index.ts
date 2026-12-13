@@ -37,6 +37,7 @@ export type {
   GenerationResult,
   GenerationSnapshot,
   GenerationUnresolved,
+  GenerationVerification,
 } from "./execution/coordinator";
 export type {
   AreaPlacement,

@@ -13,6 +13,7 @@ import type {
   GenerationExecution,
   GenerationSnapshot,
   GenerationUnresolved,
+  GenerationVerification,
 } from "../execution/coordinator";
 
 type Reason = GenerationUnresolved["reason"];
@@ -63,7 +64,7 @@ export interface ResolutionPorts<
     candidate: CheckedProposal,
     context: GenerationAttemptContext,
     proof: Proof,
-  ): boolean | Promise<boolean>;
+  ): GenerationVerification | Promise<GenerationVerification>;
   committed?(
     outcome: CommandOutcome,
     context: GenerationAttemptContext,
@@ -188,11 +189,16 @@ export function resolveAlternatives<
             witnesses.set(attempt, checked.value);
             let accepted = false;
             try {
-              accepted =
-                !context.checkCandidate || (await context.checkCandidate(checked.value.proposal));
+              const verdict = context.checkCandidate
+                ? await context.checkCandidate(checked.value.proposal)
+                : true;
               signal.throwIfAborted();
-              if (accepted) return { kind: "Candidate" as const, proposal: checked.value.proposal };
-              pending = strongerTrialFailure(pending, "RejectedAssignment");
+              if (verdict === true) {
+                accepted = true;
+                return { kind: "Candidate" as const, proposal: checked.value.proposal };
+              }
+              pending = strongerTrialFailure(pending, verdict.reason);
+              if (stale()) return undefined;
             } finally {
               if (!accepted) witnesses.delete(attempt);
             }

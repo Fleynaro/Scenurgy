@@ -288,11 +288,11 @@ export async function applyReviewedLayeredRoadCrossing(
           ...writer,
           async solve(context) {
             const pending = await writer.solve(context);
-            return pending.kind === "Candidate" &&
-              context.checkCandidate &&
-              !(await context.checkCandidate(pending.proposal))
-              ? refusals("RejectedAssignment")
-              : pending;
+            if (pending.kind === "Candidate" && context.checkCandidate) {
+              const verdict = await context.checkCandidate(pending.proposal);
+              if (verdict !== true) return verdict;
+            }
+            return pending;
           },
         },
         // A reviewed port is deliberately single-use. Close only its exact

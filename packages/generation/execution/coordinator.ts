@@ -47,9 +47,10 @@ export interface GenerationAttemptContext {
   readonly signal: AbortSignal;
   /** Run the exact writer preparation during a bounded trial, before choosing a winner.
    * @param proposal - Branch-local delta whose evidence is available to this execution's verifier.
-   * @returns False for a normal independent rejection. Invalid data, stale assumptions and
-   * cancellation retain their original faults. A successful check never publishes. */
-  readonly checkCandidate?: (proposal: Proposal) => Promise<boolean>;
+   * @returns Approval or the verifier's exact reason for withholding it.
+   * Invalid data, stale assumptions and cancellation retain their original
+   * faults. A successful check never publishes. */
+  readonly checkCandidate?: (proposal: Proposal) => Promise<true | GenerationUnresolved>;
   /**
    * @param phase - Bounded planning or verification phase.
    * @returns An observation under the current generation trace, when enabled.
@@ -79,6 +80,10 @@ export type GenerationPlan =
   | { readonly kind: "Candidate"; readonly proposal: Proposal }
   | GenerationUnresolved;
 
+/** The authoritative journal sees only exact approval. A verifier with an
+ * unavailable measurement can also explain why it could not approve. */
+export type GenerationVerification = boolean | GenerationUnresolved;
+
 /** Trusted composition of the solver and specialists, independent of the writer. */
 export interface GenerationExecution {
   /** Trusted installation name for live diagnostic attribution. */
@@ -99,9 +104,13 @@ export interface GenerationExecution {
   /**
    * @param candidate - Joined before/after projection created by the writer from detached event data.
    * @param context - Exact assumptions, signal and diagnostics of the still-current attempt.
-   * @returns Whether independent checks establish the promised result on this candidate.
+   * @returns True only for confirmed evidence; false disproves this candidate,
+   * and a classified refusal can distinguish a missing measurement from refutation.
    */
-  verify(candidate: CheckedProposal, context: GenerationAttemptContext): boolean | Promise<boolean>;
+  verify(
+    candidate: CheckedProposal,
+    context: GenerationAttemptContext,
+  ): GenerationVerification | Promise<GenerationVerification>;
   /** Optional read-only diagnostics for this live attempt, after its writer stored the receipt.
    * @param outcome - Exact committed receipt outcome. @param context - Winning attempt.
    * @returns Optional observer completion. Delivery and redelivery remain independent of it. */
@@ -350,31 +359,40 @@ export class GenerationCoordinator {
       let checked: { readonly proposal: Proposal; readonly handle: Prepared } | undefined;
       /** @param proposal - Delta for this exact attempt.
        * @param continueOnRejection - Whether the caller has budgeted alternative trials.
-       * @returns Whether the journal prepared this detached delta for later publication. */
-      const prepare = async (proposal: Proposal, continueOnRejection: boolean) => {
-        let verified: boolean | undefined;
+       * @returns Approval or an independently reported refusal, never a writer handle. */
+      const prepare = async (
+        proposal: Proposal,
+        continueOnRejection: boolean,
+      ): Promise<true | GenerationUnresolved> => {
+        let verified: GenerationVerification | undefined;
         try {
           const handle = await this.journal.prepare(attempt, proposal, async (candidate) => {
-            verified = await this.execution.verify(candidate, context);
+            const evidence = await this.execution.verify(candidate, context);
+            verified = evidence;
             trace?.({
               specialist,
               phase: "verification",
-              outcome: verified ? "verified" : "rejected",
+              outcome:
+                evidence === true
+                  ? "verified"
+                  : evidence === false || evidence.reason === "RejectedAssignment"
+                    ? "rejected"
+                    : "unresolved",
+              ...(typeof evidence !== "boolean" && { reason: evidence.reason }),
             });
-            return verified;
+            return evidence === true;
           });
           checked = { proposal, handle };
           return true;
         } catch (error) {
           // A malformed proposal or verifier exception is an execution fault.
-          // Only the explicit negative result can rule out one validly formed trial.
-          if (
-            continueOnRejection &&
-            verified === false &&
-            error instanceof WorldFault &&
-            error.code === "InvalidProposal"
-          )
-            return false;
+          // Only a verdict returned from the trusted verifier can classify a
+          // validly prepared trial. A writer fence always wins, even after a refusal.
+          if (error instanceof WorldFault && error.code === "InvalidProposal") {
+            if (verified !== undefined && typeof verified !== "boolean") return verified;
+            if (continueOnRejection && verified === false)
+              return { kind: "Unresolved", reason: "RejectedAssignment" };
+          }
           throw error;
         }
       };
@@ -398,7 +416,11 @@ export class GenerationCoordinator {
       }
       // An alternative search already verified the winning frozen journal delta.
       // A direct execution still goes through the same verifier here.
-      if (checked?.proposal !== plan.proposal) await prepare(plan.proposal, false);
+      if (checked?.proposal !== plan.proposal) {
+        const verdict = await prepare(plan.proposal, false);
+        signal.throwIfAborted();
+        if (verdict !== true) return verdict;
+      }
       signal.throwIfAborted();
       if (!checked) throw Error("Missing prepared generation proposal");
       const outcome = this.journal.commit(checked.handle, review?.head);

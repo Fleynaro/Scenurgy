@@ -2,23 +2,21 @@ import { canonicalJson, parseLocalId } from "@scenurgy/contracts";
 import type { Catalog, DurableId, GenerationDraft, GenerationIR, Vec3 } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
 import type { OperationObservation } from "@scenurgy/telemetry";
-import type { GenerationCoordinatorOptions, GenerationSnapshot } from "@scenurgy/generation";
+import type {
+  GenerationCoordinatorOptions,
+  GenerationSnapshot,
+  PreparedCapabilityOffers,
+} from "@scenurgy/generation";
 import { goalPlanner, resolveAlternatives } from "@scenurgy/generation/planning";
 import type { GoalExpansion } from "@scenurgy/generation/planning";
 import { accessGoalIds, accessPolicyIds } from "../../semantics/access-vocabulary";
 import { known, LogicalSession, unknown } from "@scenurgy/solver";
-import type { EvidenceValue, OperationEvaluator } from "@scenurgy/solver";
+import type { EvidenceValue, LogicalResult, OperationEvaluator } from "@scenurgy/solver";
 import { surveyColumns, WorldProtocol } from "@scenurgy/world";
 import type { PlanarReservation, Proposal, WorldHead, WorldJournal } from "@scenurgy/world";
 import { accessEnvironment, accessRoles } from "./observations";
 import type { AccessRoles } from "./observations";
-import {
-  accessAreaId,
-  accessClaimId,
-  accessContext,
-  accessScope,
-  accessWitness,
-} from "./evidence";
+import { accessAreaId, accessClaimId, accessContext, accessScope, accessWitness } from "./evidence";
 import type { AccessOffer, prepareAccess } from "./evidence";
 import { measure, readClaim } from "./materialization";
 import type { HeldPassage } from "./materialization";
@@ -52,6 +50,37 @@ const unknownFact = () => unknown("NoScopedPassageEvidence");
 // The two internal hard checks cover joint identity and all scoped catalog rules.
 // Keep the solver's existing 64-check input envelope, including those two checks.
 const maxAccessHardRoots = 62;
+
+/** @param prepared - Complete or partial inspection of the exact eligible providers.
+ * @param pinned - The only allowed physical realization was selected by the request or trial.
+ * @returns A missing proof is distinct from exhaustively rejecting a pinned provider. */
+function noPassage(prepared: PreparedCapabilityOffers<AccessOffer>, pinned: boolean) {
+  const { issues } = prepared;
+  if (!issues.length && prepared.complete && pinned) return boundedRefusal("RejectedAssignment");
+  if (
+    issues.some(
+      (i) =>
+        i.kind === "BudgetExceeded" ||
+        (i.kind === "ProviderUnknown" && i.reason === "BudgetExceeded"),
+    )
+  )
+    return boundedRefusal("BudgetExceeded");
+  return boundedRefusal(
+    issues.some((i) => i.kind === "Unsupported") ? "Unsupported" : "IncompleteContext",
+  );
+}
+
+/** @param result - Bounded typed check with no usable witness.
+ * @returns Only exhaustion is elevated above missing evidence here. A caller
+ * independently checking one exact pinned tuple can identify refutation. */
+function logicalGap(result: Exclude<LogicalResult, { kind: "Witness" }>) {
+  return boundedRefusal(
+    result.kind === "Running" ||
+      (result.kind === "Unresolved" && result.reasons.some((r) => r.includes("Budget")))
+      ? "BudgetExceeded"
+      : "IncompleteContext",
+  );
+}
 
 /** Same request shape for every terrain situation. The author declares identities and envelope,
  * never 'dry', 'bridge', or any provider. Hard catalog obligations apply without a local rule list. */
@@ -483,22 +512,7 @@ export async function accessGeneration(
       const prepared = await material(snapshot, ir, roles, address, signal, observe);
       if (!prepared) return boundedRefusal("IncompleteContext");
       const { plan, peers, wet } = prepared;
-      if (!plan.prepared.offers.length) {
-        const issues = plan.prepared.issues;
-        if (!issues.length && roles.design !== undefined)
-          return boundedRefusal("RejectedAssignment");
-        if (
-          issues.some(
-            (i) =>
-              i.kind === "BudgetExceeded" ||
-              (i.kind === "ProviderUnknown" && i.reason === "BudgetExceeded"),
-          )
-        )
-          return boundedRefusal("BudgetExceeded");
-        return boundedRefusal(
-          issues.some((i) => i.kind === "Unsupported") ? "Unsupported" : "IncompleteContext",
-        );
-      }
+      if (!plan.prepared.offers.length) return noPassage(plan.prepared, roles.design !== undefined);
       const offers = plan.prepared.offers.map((x) => x.value);
       const answer = evaluateAccess(
         ir,
@@ -515,13 +529,7 @@ export async function accessGeneration(
         signal,
         observe,
       );
-      if (answer.kind !== "Witness")
-        return boundedRefusal(
-          answer.kind === "Running" ||
-            (answer.kind === "Unresolved" && answer.reasons.some((r) => r.includes("Budget")))
-            ? "BudgetExceeded"
-            : "IncompleteContext",
-        );
+      if (answer.kind !== "Witness") return logicalGap(answer);
       const accepted = offers.find((o) => o.id === answer.assignment[roles.passage]);
       if (!accepted || answer.assignment[roles.area] !== address.area)
         return boundedRefusal("IncompleteContext");
@@ -543,10 +551,13 @@ export async function accessGeneration(
       if (candidate.before !== snapshot.view || candidate.resultingCatalog !== catalog)
         return false;
       const prepared = await material(snapshot, ir, roles, address, signal, observe, predicted.id);
-      if (!prepared) return false;
+      if (!prepared) return boundedRefusal("IncompleteContext");
       const { plan, peers, wet } = prepared,
         actual = plan.prepared.offers.find((x) => x.value.id === predicted.id)?.value;
-      if (!actual || (await accessWitness(plan, actual)) !== predicted.witness) return false;
+      // A newly unavailable sensor or exhausted dependent measure invalidates the
+      // attempted witness, but does not refute the exact author pin or reservation.
+      if (!actual) return noPassage(plan.prepared, true);
+      if ((await accessWitness(plan, actual)) !== predicted.witness) return false;
       const checked = evaluateAccess(
         ir,
         snapshot,
@@ -562,8 +573,9 @@ export async function accessGeneration(
         signal,
         observe,
       );
+      if (checked.kind !== "Witness")
+        return checked.kind === "Refuted" ? false : logicalGap(checked);
       if (
-        checked.kind !== "Witness" ||
         checked.assignment[roles.area] !== address.area ||
         checked.assignment[roles.passage] !== actual.id
       )

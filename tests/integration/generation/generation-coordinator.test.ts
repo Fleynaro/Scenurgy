@@ -106,7 +106,17 @@ function delta(context: GenerationAttemptContext): Proposal {
   };
 }
 
-it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
+it.each([
+  "suppliers",
+  "closures",
+  "pinned",
+  "budget",
+  "rotated",
+  "unknown",
+  "unknown-pinned",
+  "unknown-rotated",
+  "unknown-and-rejection",
+] as const)(
   "uses only a writer-verified winner after rejecting an exact trial (%s)",
   async (scenario) => {
     const { protocol, grant, journal, draft } = await fixture();
@@ -118,10 +128,12 @@ it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
       type: "fixture:Object",
       cost,
     }));
+    const exact = scenario === "pinned" || scenario === "unknown-pinned";
+    const rotates = scenario === "rotated" || scenario === "unknown-rotated";
     const domains =
       scenario === "closures"
         ? candidates.map((row) => ({ domains: [[row]] }))
-        : [{ domains: [scenario === "pinned" ? candidates.slice(0, 1) : candidates] }];
+        : [{ domains: [exact ? candidates.slice(0, 1) : candidates] }];
     const tested: [string, number][] = [];
     const selected: string[] = [];
     const execution = resolveAlternatives({
@@ -146,11 +158,13 @@ it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
         expect(before.entity(owner)).toBeUndefined();
         expect(after.entity(owner)?.types).toContain("fixture:Object");
         tested.push([owner, head.writerEpoch]);
-        if (scenario === "rotated" && tested.length === 1) {
+        if (rotates && tested.length === 1) {
           await Promise.resolve();
           journal.acquireWriter();
         }
-        return owner === far;
+        if (scenario.startsWith("unknown") && owner === near)
+          return { kind: "Unresolved", reason: "IncompleteContext" };
+        return owner === far && scenario !== "unknown-and-rejection";
       },
       committed(_outcome, _context, proof) {
         selected.push(proof.owner);
@@ -161,12 +175,24 @@ it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
       new AbortController().signal,
     );
     expect(journal.read().entity(near)).toBeUndefined();
-    if (scenario === "pinned" || scenario === "budget") {
+    if (exact || scenario === "budget" || scenario === "unknown-and-rejection") {
       expect(result).toEqual({
         kind: "Unresolved",
-        reason: scenario === "pinned" ? "RejectedAssignment" : "BudgetExceeded",
+        reason:
+          scenario === "pinned"
+            ? "RejectedAssignment"
+            : scenario === "budget"
+              ? "BudgetExceeded"
+              : "IncompleteContext",
       });
-      expect(tested).toEqual([[near, 1]]);
+      expect(tested).toEqual(
+        scenario === "unknown-and-rejection"
+          ? [
+              [near, 1],
+              [far, 1],
+            ]
+          : [[near, 1]],
+      );
       expect(selected).toEqual([]);
       expect(journal.head().revision).toBe(0);
       expect(journal.batches(undefined, 4)).toEqual([]);
@@ -174,7 +200,7 @@ it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
       return;
     }
     expect(tested).toEqual(
-      scenario === "rotated"
+      rotates
         ? [
             [near, 1],
             [near, 2],
@@ -192,6 +218,22 @@ it.each(["suppliers", "closures", "pinned", "budget", "rotated"] as const)(
     expect(journal.read().entity(far)?.types).toContain("fixture:Object");
   },
 );
+
+it("reports an explicit direct-verifier gap without issuing a writer certificate", async () => {
+  const { protocol, grant, journal, draft } = await fixture();
+  const before = journal.snapshot();
+  const runtime = new GenerationCoordinator(protocol, journal, {
+    authorize: () => grant,
+    solve: (context) => Promise.resolve({ kind: "Candidate", proposal: delta(context) }),
+    verify: () => ({ kind: "Unresolved", reason: "IncompleteContext" }),
+  });
+  const result = await runtime.handle(draft, new AbortController().signal);
+  expect(result).toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+  expect(journal.head()).toBe(before.head);
+  expect(journal.read()).toBe(before.view);
+  expect(journal.batches(undefined, 2)).toEqual([]);
+  expect(journal.commandReceipts(undefined, 2)).toEqual([]);
+});
 
 it.each([false, true])(
   "revalidates an implicit attempt and preserves an explicit revision (%s)",
