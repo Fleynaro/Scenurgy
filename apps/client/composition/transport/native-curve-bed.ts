@@ -13,7 +13,7 @@ import {
   measureIncidentSupportedCurve,
   type CurveBedLod,
 } from "@scenurgy/settlement-pack/transport/swept-bed";
-import type { WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { packetHash } from "../../compute/site/packet";
 import { sheetHashes } from "../../rendering/site/transport/streams";
 import { readIndexedRoadSite } from "./grade-replay";
@@ -173,6 +173,87 @@ async function observe(
   )
     return;
 
+  const space = inspectCurveSite(binding, original, input, signal);
+  if (!space) return;
+  const { shape, curve, land, window } = space;
+  const bed = buildCurveRetainingBed(shape, level);
+  const available = { shape, curve, land, road: input.road, bed, obstacles: [] };
+  const evidence =
+    attachment.kind === "prepared"
+      ? measureSupportedCurve({ ...available, peers: attachment.peers }, signal)
+      : measureIncidentSupportedCurve(
+          { ...available, end: attachment.end, peer: attachment.peer },
+          signal,
+        );
+  if (evidence.kind !== "Measured" || !current()) return;
+  const source = {
+    world: head.world,
+    timeline: head.timeline,
+    revision: head.revision,
+    catalog: head.catalog,
+    owner: binding.owner,
+    recipe: binding.recipe.digest,
+    frame: binding.frame,
+  };
+  // Copy all private mesh slices before the first await; evidence cannot be
+  // rebound onto a neighboring worker's mutation of the same typed arrays.
+  const peers = attachment.kind === "prepared" ? attachment.peers : [attachment.peer];
+  const connection =
+    attachment.kind === "retained"
+      ? {
+          end: attachment.end,
+          owner: attachment.token.owner,
+          recipe: attachment.token.recipe,
+          receipt: attachment.token.receipt,
+        }
+      : undefined;
+  const sealed = Promise.all(
+    [input.road, ...peers, bed].map(async (body) => ({
+      owner: body.id,
+      streams: await seal(body),
+    })),
+  );
+  const ground = sheetHashes(original.sheets.ground);
+  const witness = await canonicalHash({
+    v: "measured-native-curve-bed/1",
+    source,
+    shape,
+    curve,
+    level,
+    evidence,
+    ...(connection && { connection }),
+    soil: await ground,
+    bodies: await sealed,
+  });
+  return current()
+    ? {
+        source,
+        witness,
+        shape,
+        curve,
+        window,
+        land,
+        bed,
+        evidence,
+        ...(connection && { connection }),
+      }
+    : undefined;
+}
+
+/** @param binding - Caller-authenticated exact original Site binding.
+ * @param original - Verified original Site and both real road/soil streams.
+ * @param input - Fixed proposed profile, without any authority to occupy it.
+ * @param signal - Lifetime of native mesh scans.
+ * @param allWidth - Include the exact wearing surface as well as the soffit in the dry scan.
+ * @returns Clear conservative swept terrain window, not support or an asset grant.
+ * Retained owners must separately supply their full closed bodies to the road verifier. */
+export function inspectCurveSite(
+  binding: AssetBinding,
+  original: NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>,
+  input: Omit<CurveProfile, "road">,
+  signal: AbortSignal,
+  allWidth = false,
+) {
   const forecast = surveyRouteCurve(input.path, input.fullWidthMm / 1000, input.depthMm / 1000);
   if (!forecast?.soffit) return;
   const { soffit, ...curvePath } = forecast;
@@ -185,8 +266,18 @@ async function observe(
   const selected = plan.tiles[cellZ * plan.size + cellX];
   if (!selected) return;
   const shape = { frame: binding.frame, id: input.bed, bedM: selected.y, soffit };
-  const window = curveBearingWindow(shape);
-  if (!window || !insideDryRoadWindow(plan, window)) return;
+  const bearing = curveBearingWindow(shape);
+  if (!bearing) return;
+  const corners = curvePath.cuts.flat();
+  const window = allWidth
+    ? {
+        x0: Math.min(bearing.x0, Math.floor(8 * Math.min(...corners.map((p) => p[0]))) / 8),
+        z0: Math.min(bearing.z0, Math.floor(8 * Math.min(...corners.map((p) => p[2]))) / 8),
+        x1: Math.max(bearing.x1, Math.ceil(8 * Math.max(...corners.map((p) => p[0]))) / 8),
+        z1: Math.max(bearing.z1, Math.ceil(8 * Math.max(...corners.map((p) => p[2]))) / 8),
+      }
+    : bearing;
+  if (!insideDryRoadWindow(plan, window)) return;
   const high = Math.max(...curvePath.cuts.map(([p]) => p[1])) + input.headroomMm / 1000;
   if (
     obstructions.some(
@@ -235,66 +326,5 @@ async function observe(
     gradePermille: input.gradePermille,
     headroomMm: input.headroomMm,
   };
-  const bed = buildCurveRetainingBed(shape, level);
-  const available = { shape, curve, land, road: input.road, bed, obstacles: [] };
-  const evidence =
-    attachment.kind === "prepared"
-      ? measureSupportedCurve({ ...available, peers: attachment.peers }, signal)
-      : measureIncidentSupportedCurve(
-          { ...available, end: attachment.end, peer: attachment.peer },
-          signal,
-        );
-  if (evidence.kind !== "Measured" || !current()) return;
-  const source = {
-    world: head.world,
-    timeline: head.timeline,
-    revision: head.revision,
-    catalog: head.catalog,
-    owner: binding.owner,
-    recipe: binding.recipe.digest,
-    frame: binding.frame,
-  };
-  // Copy all private mesh slices before the first await; evidence cannot be
-  // rebound onto a neighboring worker's mutation of the same typed arrays.
-  const peers = attachment.kind === "prepared" ? attachment.peers : [attachment.peer];
-  const connection =
-    attachment.kind === "retained"
-      ? {
-          end: attachment.end,
-          owner: attachment.token.owner,
-          recipe: attachment.token.recipe,
-          receipt: attachment.token.receipt,
-        }
-      : undefined;
-  const sealed = Promise.all(
-    [input.road, ...peers, bed].map(async (body) => ({
-      owner: body.id,
-      streams: await seal(body),
-    })),
-  );
-  const ground = sheetHashes(sheets.ground);
-  const witness = await canonicalHash({
-    v: "measured-native-curve-bed/1",
-    source,
-    shape,
-    curve,
-    level,
-    evidence,
-    ...(connection && { connection }),
-    soil: await ground,
-    bodies: await sealed,
-  });
-  return current()
-    ? {
-        source,
-        witness,
-        shape,
-        curve,
-        window,
-        land,
-        bed,
-        evidence,
-        ...(connection && { connection }),
-      }
-    : undefined;
+  return { shape, curve, land, window, high };
 }

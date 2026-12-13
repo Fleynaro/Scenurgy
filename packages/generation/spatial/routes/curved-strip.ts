@@ -321,6 +321,23 @@ export function measureCurvedStrip(
   return inspectCurve(demand, course, endpoints, obstacles, signal);
 }
 
+/** @param demand - Proposed full curve. @param course - Independently built native road.
+ * @param endpoints - Two already retained owner bodies. @param obstacles - Additional stocks.
+ * @param boundaryBodies - New supporting parts in obstacles, confined inside both cuts.
+ * @param signal - Bounded measurement lifetime.
+ * @returns Measured physical join at both ends, requiring unconditional separation of old
+ * and new solid half-spaces there. This supplies no authority or soil evidence. */
+export function measureCurvedMatedStrip(
+  demand: CurvedStripDemand,
+  course: CurvedStripSource,
+  endpoints: readonly [CurvedStripSource, CurvedStripSource],
+  obstacles: readonly CurvedStripSource[],
+  boundaryBodies: readonly DurableId[],
+  signal?: AbortSignal,
+): CurveStripProof {
+  return inspectCurve(demand, course, endpoints, obstacles, signal, [course.id, ...boundaryBodies]);
+}
+
 /** An attached branch, not a two-ended or published route. */
 export type CurveIncidentProof =
   | Exclude<CurveStripProof, { kind: "Measured" }>

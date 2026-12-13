@@ -37,6 +37,9 @@ function record(value: unknown): value is Record<string, unknown> {
 
 /** @param journal - Exact live/cold source. @param kit - Installed opt-in edition.
  * @param snapshot - Read captured before admission or F11. @param signal - Shared bound.
+ * @param extension - Trusted cold read expects this exact fourth-batch initial asset;
+ * no foreign appends or stage replacements can be swept into the old roster.
+ * @param hydrology - The connector needs actual water, not only painted choices.
  * @returns All authorized original Site inventory and zero, one or two remeasured deck
  * bodies. This is a complete short history read, not a query accidentally truncated to two. */
 export async function nativePortalRoster(
@@ -44,6 +47,8 @@ export async function nativePortalRoster(
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
   signal: AbortSignal,
+  extension?: { readonly owner: DurableId; readonly birth: EventBatch },
+  hydrology = false,
 ) {
   signal.throwIfAborted();
   const { head, view } = snapshot;
@@ -55,7 +60,7 @@ export async function nativePortalRoster(
     !active() ||
     head.catalog !== kit.metadata.lock ||
     head.revision < 1 ||
-    head.revision > 3 ||
+    head.revision > (extension ? 4 : 3) ||
     !site ||
     extra ||
     site.status !== "live" ||
@@ -68,10 +73,19 @@ export async function nativePortalRoster(
   )
     return;
 
+  if (
+    extension &&
+    (head.revision !== 4 ||
+      journal.batchAtRevision(4) !== extension.birth ||
+      journal.birthBatch(extension.owner) !== extension.birth ||
+      view.entity(extension.owner)?.status !== "live" ||
+      !view.asset(extension.owner))
+  )
+    return;
   const stages: { born: EventBatch; owner: DurableId }[] = [];
   // Check the complete fixed-size history before building anything. An unrelated
   // revision or overlaid Asset.Bind cannot masquerade as another portal stage.
-  for (let revision = 2; revision <= head.revision; revision++) {
+  for (let revision = 2; revision <= Math.min(3, head.revision); revision++) {
     const born = journal.batchAtRevision(revision);
     const owner = born?.outcome.bindings[nativePortal.role];
     if (
@@ -101,10 +115,11 @@ export async function nativePortalRoster(
       return;
     stages.push({ born, owner });
   }
-  const source = await readIndexedRoadSite(journal, kit, active, signal, true);
+  const source = await readIndexedRoadSite(journal, kit, active, signal, true, hydrology);
   if (!source || !active() || source.plan.districts?.length) return;
   const allowed = new Set([terrain.owner, ...source.plan.placed.map(({ id }) => "site:" + id)]);
   stages.forEach(({ owner }) => allowed.add(owner));
+  if (extension) allowed.add(extension.owner);
   const inventory = view.occupancy(terrain.frame, 100);
   if (
     inventory.reservations.length ||

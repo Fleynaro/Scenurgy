@@ -2,6 +2,7 @@ import type { DurableId } from "@scenurgy/contracts";
 import {
   measureCurvedStrip,
   measureCurvedIncident,
+  measureCurvedMatedStrip,
   routeFacetsPresent,
   measureBelowCurvedSeat,
   type CurveCut,
@@ -191,6 +192,19 @@ export function measureSupportedCurve(
     input,
     peers,
     () => measureCurvedStrip(curve, road, peers, [...obstacles, bed], signal),
+    signal,
+  );
+}
+
+/** @param input - Actual retained old mouths and full-width independently measured support.
+ * @param signal - Bounded measurement lifetime. @returns Complete supported join;
+ * the road thickness and retaining cheeks cannot cross either old physical cut. */
+export function measureMatedSupportedCurve(input: RetainedCurveBeds, signal?: AbortSignal) {
+  const { curve, road, peers, obstacles, bed } = input;
+  return inspectBearing(
+    input,
+    peers,
+    () => measureCurvedMatedStrip(curve, road, peers, [...obstacles, bed], [bed.id], signal),
     signal,
   );
 }

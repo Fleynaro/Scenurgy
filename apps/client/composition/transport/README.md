@@ -500,6 +500,15 @@ have one append and one owner; the held far access strip is not permission
 to mix catalogs, heights or World axes. The supported bearing and this
 read grant neither an additional mount nor a way around F11.
 
+## Publish a scoped supported curve between retained owners
+
+A [separate exact edition](curve-connector/README.md) adds a reviewed
+`World.Generate` contribution after two distinct native deck appends.
+It derives a supported graded quarter turn from the actual retained cuts;
+F11 rechecks the whole route and old-road clearance before adding one asset.
+Both old decks and their lower roads remain unchanged. The staged-only
+edition above stays available under its original lock.
+
 ## Stage distinct retained native road mouths
 
 The [optional reviewed portal contribution](retained-portals/README.md) admits

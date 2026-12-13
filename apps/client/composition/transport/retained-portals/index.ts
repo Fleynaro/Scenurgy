@@ -31,7 +31,7 @@ type GenerationReview = NonNullable<Parameters<InstalledLayoutRegistry["handle"]
 export const nativePortalSite = () => siteForLock(nativePortalCatalog);
 
 /** @param ir - Admitted request. @returns Whether this contribution owns its operation. */
-const isStage = (ir: GenerationIR) =>
+export const isNativePortalStage = (ir: GenerationIR) =>
   ir.constraints.some(
     ({ expression }) => expression.kind === "call" && expression.op === nativePortal.operation,
   );
@@ -78,21 +78,22 @@ async function measureStage(
 /** @param journal - Existing Site/F11 writer. @param kit - Exact linked deployment.
  * @param base - All ordinary Site operations. @returns One clipped contribution.
  * It grants just the additional Asset.Bind; generation cannot destroy or replace older decks. */
-function addStages(
+export function withNativePortalStages(
   journal: WorldJournal,
   kit: SiteInstallation,
   base: GenerationExecution,
+  catalog = nativePortalCatalog,
 ): GenerationExecution {
   const pin = kit.metadata.packPin(nativePortal.namespace);
-  if (!pin) throw Error("Unlinked native portal stock");
+  if (!pin || kit.metadata.lock !== catalog) throw Error("Unlinked native portal stock");
   return {
     specialist: "site:composition",
     authorize(ticket, snapshot, delivery) {
-      if (!isStage(ticket.ir)) return base.authorize(ticket, snapshot, delivery);
+      if (!isNativePortalStage(ticket.ir)) return base.authorize(ticket, snapshot, delivery);
       const { head, view } = snapshot;
       if (
         head.parent ||
-        head.catalog !== nativePortalCatalog ||
+        head.catalog !== catalog ||
         head.revision !== ticket.ir.expectedRevision ||
         !readNativePortalDemand(ticket.ir) ||
         view.entity(nativePortalOwner(ticket.intent.hash))
@@ -118,7 +119,7 @@ function addStages(
       };
     },
     async solve(context) {
-      if (!isStage(context.ticket.ir)) return base.solve(context);
+      if (!isNativePortalStage(context.ticket.ir)) return base.solve(context);
       const { snapshot, ticket, signal } = context;
       const checked = await measureStage(
         journal,
@@ -133,9 +134,9 @@ function addStages(
         : { kind: "Unresolved", reason: "RejectedAssignment" };
     },
     async verify(candidate, context) {
-      if (!isStage(context.ticket.ir)) return base.verify(candidate, context);
+      if (!isNativePortalStage(context.ticket.ir)) return base.verify(candidate, context);
       const { snapshot, ticket, signal } = context;
-      if (candidate.before !== snapshot.view || candidate.resultingCatalog !== nativePortalCatalog)
+      if (candidate.before !== snapshot.view || candidate.resultingCatalog !== catalog)
         return false;
       // F11 rereads previously retained owners and both original terrain streams independently.
       // No Worker, review snapshot or solver-emitted buffer is its authority.
@@ -158,7 +159,7 @@ function addStages(
       );
     },
     committed(outcome, context) {
-      if (!isStage(context.ticket.ir)) return base.committed?.(outcome, context);
+      if (!isNativePortalStage(context.ticket.ir)) return base.committed?.(outcome, context);
     },
   };
 }
@@ -172,9 +173,9 @@ function layout(kit: SiteInstallation): InstalledLayoutCapability {
         installation: kit,
         recordConstraints: true,
         ...trace,
-        compose: (base) => addStages(journal, kit, base),
-        requireGenerationReview: ({ ir }) => isStage(ir),
-        finalizeUnpublishedReview: ({ ir }) => isStage(ir),
+        compose: (base) => withNativePortalStages(journal, kit, base),
+        requireGenerationReview: ({ ir }) => isNativePortalStage(ir),
+        finalizeUnpublishedReview: ({ ir }) => isNativePortalStage(ir),
       }),
   };
 }
@@ -198,18 +199,29 @@ export async function reviewStageNativePortal(
   command: string,
   signal: AbortSignal,
 ): Promise<GenerationReview | undefined> {
+  return reviewPortalStage(journal, await nativePortalSite(), command, signal);
+}
+
+/** @param journal - Same trusted writer. @param kit - Its exact versioned contribution.
+ * @param command - Canonical demand to review. @param signal - Current lease.
+ * @returns Opt-in review of just one new immutable deck, including combined editions. */
+export async function reviewPortalStage(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  command: string,
+  signal: AbortSignal,
+): Promise<GenerationReview | undefined> {
   const before = journal.snapshot();
   if (
-    before.head.catalog !== nativePortalCatalog ||
+    before.head.catalog !== kit.metadata.lock ||
     before.head.parent ||
     (before.head.revision !== 1 && before.head.revision !== 2)
   )
     return;
-  const kit = await nativePortalSite();
   const admitted = await new GenerationGateway(kit.metadata, siteAuthority(before.head, kit)).admit(
     command,
   );
-  if (admitted.kind !== "Admitted" || !isStage(admitted.ir)) return;
+  if (admitted.kind !== "Admitted" || !isNativePortalStage(admitted.ir)) return;
   const staged = await measureStage(journal, kit, before, admitted.ir, admitted.hash, signal);
   if (staged && isCurrent(journal, before, signal))
     return Object.freeze({ command, ...before, hash: admitted.hash, ir: admitted.ir });
