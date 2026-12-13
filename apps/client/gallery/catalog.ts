@@ -282,6 +282,8 @@ export function measure(model: GalleryModel): Summary {
     for (const index of t) if (index >= count) throw Error("Triangle outside vertex stream.");
     if (p.some((value) => !Number.isFinite(value))) throw Error("Non-finite position.");
   }
+  // rigBuffers also charges shared vertex colours, including on rigid
+  // models. Count their backing store once here, not per view above.
   for (const buffer of rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024 - bytes))
     bytes += buffer.byteLength;
   const { size } = measureModel(model);

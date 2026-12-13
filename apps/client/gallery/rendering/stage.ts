@@ -59,12 +59,61 @@ const rigs = {
   },
 } as const;
 
+// All frequencies are relative to one framing span, not screen pixels. The
+// two high bands disappear at grazing angles *before* aliasing. Scalar hashes
+// avoid samplers and extra meshes; this is reflectance only, never lighting.
+const earthPigment = `
+  vec4 gallerySeeds(vec2 cell) {
+    vec4 a=fract(cell.x*.1031 + cell.y*.11369 + vec4(0.,.1031,.11369,.21679));
+    a*=a+33.33;
+    return fract(a*(a+a));
+  }
+  float galleryPatch(vec2 q) {
+    vec2 u=fract(q);
+    u=u*u*(3.-2.*u);
+    vec4 n=gallerySeeds(floor(q));
+    return mix(mix(n.x,n.y,u.x),mix(n.z,n.w,u.x),u.y)-.5;
+  }
+  vec3 galleryEarth(vec2 p,float tier) {
+    vec2 pixel=fwidth(p);
+    float footprint=max(pixel.x,pixel.y);
+    // Long-scale moisture and clustered bare soil. Rotate the second field
+    // relative to the first to suppress a visible orthogonal lattice.
+    float moisture=galleryPatch(p*5.7);
+    vec2 bed=mat2(.8,.6,-.6,.8)*p;
+    float humus=galleryPatch(bed*27.);
+    float cover=smoothstep(-.25,.26,moisture+.48*humus);
+    vec3 tint=mix(vec3(1.06,.94,.86),vec3(.68,1.,.52),cover);
+    tint*=1.+.15*humus;
+    if(tier>2.5){
+      // Patchy roots and mineral grains. Stable local coordinates follow the
+      // model around the turntable and never swim when the camera zooms.
+      float grit=galleryPatch(p*103.+vec2(humus,moisture));
+      tint*=1.+grit*.47*(1.-smoothstep(.56,1.7,footprint*103.));
+    }
+    if(tier>3.5){
+      // Sparse leaf-shaped flecks in the HD receiver. They vary in lean,
+      // length and hue and are analytically filtered within their own cell.
+      vec2 q=mat2(.96,-.28,.28,.96)*p*144.;
+      vec4 r=gallerySeeds(floor(q));
+      vec2 s=fract(q)-.5;
+      s.x+=(r.y-.5)*s.y;
+      float edge=length(vec2(s.x*2.5,s.y));
+      float aa=clamp(footprint*60.,.015,.48);
+      float leaf=1.-smoothstep(.24+.1*r.w-aa,.24+.1*r.w+aa,edge);
+      float visible=1.-smoothstep(.35,1.38,footprint*144.);
+      tint+=visible*leaf*(.12+.88*cover)*(r.x-.43)*vec3(.85,.87,.49);
+    }
+    return tint;
+  }
+`;
+
 /** Screen-filtered grid integrated into the floor albedo, so it receives the same shadow
  * and fog as the floor. Local coordinates prevent precision loss on offset models. */
 class GroundGrid extends MaterialPluginBase {
   /** Number of metric divisions across the finite receiver (zero hides it). */
   public repeats = 1;
-  /** Normalized treatment: no extra receiver, machined deck, or outdoor soil. */
+  /** Receiver: 0 matte, 1 machined panel, 2/3/4 outdoor soil by quality tier. */
   public stock = 0;
   /** Display-space horizon and mix strength. Do not tone-map the clear
    * colour twice: the sky and clear colour are already display encoded. */
@@ -104,7 +153,7 @@ class GroundGrid extends MaterialPluginBase {
       };
     if (shaderType !== "fragment") return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: varying,
+      CUSTOM_FRAGMENT_DEFINITIONS: varying + earthPigment,
       // Fade only the receiver, never the actual model. A distance-based
       // PBR fog would also soften the subject, then cross ACES before
       // meeting the unlit sky, leaving a black seam at the floor edge.
@@ -129,13 +178,7 @@ class GroundGrid extends MaterialPluginBase {
           float band=1.-smoothstep(.004,.004+max(.0001,fwidth(p.x)),abs(abs(p.x)-.71));
           surfaceAlbedo=mix(surfaceAlbedo*(.9+fine*((tile-.5)*.19-.46*max(seam.x,seam.y))),vec3(.41,.24,.072),band*fine);
         }else{
-          vec2 q=p*15.;
-          vec2 h=fract(q);
-          h=h*h*(3.-2.*h);
-          vec4 keys=dot(floor(q),vec2(.173,.683))+vec4(0.,.173,.683,.856);
-          vec4 scatter=fract(keys*fract(keys*13.249));
-          float grain=mix(mix(scatter.x,scatter.y,h.x),mix(scatter.z,scatter.w,h.x),h.y)-.5;
-          surfaceAlbedo*=1.+vec3(.36,.49,.26)*grain*(1.-smoothstep(.5,1.5,length(fwidth(q))));
+          surfaceAlbedo*=galleryEarth(p,galleryFloorState.y);
         }
       }
       vec2 uv=galleryFloor*galleryRepeats;
@@ -245,7 +288,8 @@ export function createStage(scene: Scene) {
       // Four simultaneous lights is the default PBR shader budget. A second
       // authored practical displaces the studio edge rather than passing five.
       rim.setEnabled((context?.lights?.length ?? 0) < 2);
-      grid.stock = floor === "panel" ? 1 : floor === "earth" ? 2 : 0;
+      const soilTier = quality.tier === "hd" ? 4 : quality.tier === "standard" ? 3 : 2;
+      grid.stock = floor === "panel" ? 1 : floor === "earth" ? soilTier : 0;
     },
     /** @returns Workbench resources independent of model vertices and parts. */
     stats() {

@@ -39,6 +39,7 @@ test("a custom Solar System generates without terrain and survives cold Continue
   const canvas = page.getByLabel("Generated space system");
   await expect(status).toHaveAttribute("data-visual-ready", "true", { timeout: 45000 });
   await expect(canvas).toHaveAttribute("data-ready", "true");
+  await expect(canvas).toHaveAttribute("data-stage", "neutral");
   await expect(status).toHaveAttribute("data-view", "cosmos");
   await expect(status).toHaveAttribute("data-world-source", "fresh");
   await expect(status).toHaveAttribute("data-space-projection", "atlas");
@@ -85,6 +86,10 @@ test("a custom Solar System generates without terrain and survives cold Continue
     await expect(restored).not.toHaveAttribute("data-timeline", origin);
     for (const [key, value] of identity) await expect(restored).toHaveAttribute(key, value);
     await expect(cold.getByLabel("Generated space system")).toHaveAttribute("data-ready", "true");
+    await expect(cold.getByLabel("Generated space system")).toHaveAttribute(
+      "data-stage",
+      "neutral",
+    );
     await cold.getByRole("button", { name: "Close world" }).click();
   } finally {
     await cold.close();

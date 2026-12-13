@@ -56,7 +56,7 @@ export type CameraView =
 
 /** Independent inspection controls. All are local to the currently open viewer. */
 export interface ViewOptions {
-  /** Use an admitted pack hint. False restores the neutral inspection stage. */ readonly context?: boolean;
+  /** Opt in to an admitted pack hint. Absent/false keeps the neutral stage. */ readonly context?: boolean;
   /** Host sampling only; never forwarded to a builder. Defaults to standard. */ readonly quality?: ViewingQuality;
   /** Stage lighting rig. */ readonly light: GalleryLight;
   /** Show metric floor subdivisions when above the floor. */ readonly grid: boolean;
@@ -424,7 +424,7 @@ export function createViewer(
   /** One active hint; toggling never rebuilds a provider or contaminates
    * neutral elevation, pose, part and isolation measurements. */
   function context() {
-    return options.context !== false ? hint : undefined;
+    return options.context === true ? hint : undefined;
   }
   /** Swap only the viewer-owned support resources, leaving model buffers alone. */
   function treatment() {
@@ -820,7 +820,7 @@ export function createViewer(
     setOptions(next) {
       const before = options;
       options = { ...next };
-      const switchScene = (next.context !== false) !== (before.context !== false);
+      const switchScene = (next.context === true) !== (before.context === true);
       const switchQuality = (next.quality ?? "standard") !== (before.quality ?? "standard");
       if (switchQuality) {
         quality = samples(next.quality);
