@@ -14,6 +14,14 @@ ordinary Site coordinator, so the tool adds no additional World publication path
 
 Run `npx vitest run tests/integration/spatial/road-worker.test.ts tests/integration/spatial/district-cave-worker.test.ts tests/integration/player/course-deployment.test.ts`. These tests cover real packet and cold readback paths at the released locks, distinct player authorities, and an independently linked alternate terrain installation. They also check mismatched or duplicate declarations, unknown locks and lazy loading. This registration layer does not derive a shared semantic or physical dependency graph.
 
+[Walkable interiors](walkable-rooms.edition.ts) keeps the installed Standard
+pins used by the native connection reader **except** for the rooms entry.
+It replaces only that namespace with the measured [1.9 stair supplier](../../../../asset-packs/levels/site/README.md#walk-a-named-graph-from-the-street).
+The Writer, planner, worker and restored Player all select the same digest.
+The choice is a separate authoring tool, not a reinterpretation of a saved
+Standard command. The [editable example](../../player/examples/turning-courts.json)
+contains just ordinary requirements and two named graph shapes.
+
 ## Reviewed unpainted bearing preflight
 
 [The regional bearing host](regional-bearing.ts) does not install a new edition

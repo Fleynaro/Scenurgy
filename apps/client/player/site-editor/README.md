@@ -34,6 +34,14 @@ Draw a region and add an abstract role, e.g. `shelter`. In **Edit structured req
 
 A [Chromium check](../../../../tests/browser/graph-editor.spec.ts) captures this dialog (shown with the rooms 1.3 catalog hint) and reopens the exported preset. **Edit this graph** changes a single owner's shape. When several requirements use it, choose **Copy as new graph** to change only this one. An odd cycle is not valid for this supplier. From rooms 1.4, a [single even loop](../../../../asset-packs/levels/site/README.md#close-one-additional-connection) can use two routes into the same landing. Remove the offending edge and reapply: a refused edit leaves the last draft intact. A valid graph alone does not guarantee a physical fit.
 
+For two selected smooth turns and a walkable stair, choose **Walkable
+interiors** under **World composer tool**. Open [The turning courts](../examples/README.md#the-turning-courts)
+and choose **Edit spatial sketch** to inspect the linked room graph.
+The second directed graph supplied to `rooms:curveAt` is a selection of
+one or two horizontal terminal edges, identified by the original edge ID
+and both endpoints. Keep it consistent with `rooms:circulation` when editing.
+Neither selection relaxes the geometry or placement checks.
+
 ### Create a site from a description
 
 The [prompt field](prompt.ts) accepts one JSON object. An empty object describes a flat, unmarked 25 × 25 survey at 4 metres per cell, with zero vegetation, rivers and lakes. The field guide, object picker, activity checkboxes, group limits and recovery form read the same [pinned vocabulary](vocabulary.ts) as the generator. Separate site packages supply qualified type and activity IDs plus their own catalog labels. Two providers for one type create one choice. The compact guide keeps at most 600 extension characters, visits independent namespaces in rounds, and introduces their functional roles before detailed variants. The [stock guide test](../../../../tests/integration/player/site-stock-prompt.test.ts) checks that a late fixture pack can still be named. Full catalog discovery retains every remaining valid choice. For example, this input requests two reading tables and a separate working surface. The planner chooses the working surface and supplies its seat.

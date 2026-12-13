@@ -4,6 +4,7 @@
 
 Choose **Ready-made examples**, select a card under **World drafts**, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.
 
+- [The turning courts](#the-turning-courts) supplies ten connected rooms on two floors, two directed terminal turns and a bookcase inside.
 - [A seated workspace](seated-workspace.json) supplies only `layout:seatedWork()` in a bounded volume. The installed rules derive both a usable surface and a seat. The two older furniture examples keep the original catalog digest.
 - [Two worktables](workshop.json) assigns four seats across two distinct stations, leaves a fifth spare and requires one explicit orientation. Version 2 uses two [local rules](../../../../asset-packs/interior/specialists/furnishing/README.md#construction-choices-for-a-functional-group). All seats assigned to the eastern station require walnut. Those assigned to the western station require upholstery. Reassigning a seat changes its construction obligations without editing either rule. The separate facing request still names its exact directed pair.
 - [One seat turned away](joinery.json) uses nested parameter contexts. The workshop supplies oak and the seating group supplies upholstery. A direct walnut requirement and one authorized orientation replacement belong to the same named chair. Version 2 keeps the original catalog lock.
@@ -86,3 +87,35 @@ One 132 m survey, a six-sided district and a smaller crossing region. The reques
 The original seed (556) delivered one measured journey over the bridge, even though its connectivity and bridge requirements were independent. After moving to sloping rivers that was no longer guaranteed. Edition 2 therefore asks for a walk over that specific river using `traverse:via`. The solver still chooses the banks, deck, route, homes and gallery. [Both releases](../../../../tests/integration/player/valley-example.test.ts) are exercised through their own grants, with the same seed, local paint and unstated details. Removing the witnessed channel must cut off **every** household in edition 2.
 
 The other 21 Site examples kept all their requirements and seeds when re-admitted to this edition. They can still produce different scenery under the new watershed. The older galleries above are historical captures, not visual evidence for this release.
+
+### The turning courts
+
+In **Ready-made examples**, choose [The turning courts](turning-courts.json).
+To edit the rooms, choose **Edit spatial sketch**. The
+composer selects **Walkable interiors**. Open **Linked requirements** to see
+the directed room network and a smaller graph that selects two of its edges
+for smooth turns. Change the requirements, or generate the initial draft
+with seed `9171`.
+
+The planner chooses positions for ten rooms on two floors. It must keep
+the east entrance and public connection, fit the bookcase inside, close
+the upper loop and bend both selected end passages. The example contains
+no stored mesh or walk instructions. Its [exact catalog](../../composition/site/walkable-rooms.edition.ts)
+can be reopened without changing Standard or updating an older world.
+
+Choose **Walk on ground** and press **W** to enter from the street.
+The aisle leads past the bookcase to the foot of a 31-step flight. Walk
+straight ahead to climb. The [full round trip](../../../../tests/integration/player/walkable-rooms.test.ts)
+also checks both curved ends, the walls and the return to the street.
+
+For a [browser check](../../../../tests/browser/site-turning-courts.spec.ts),
+save a checkpoint, close the page, choose **Continue**, and walk from
+the restored street. This is Babylon.js rendering the near foreground in
+Chromium at 936 × 684 CSS pixels (842 × 445 drawing buffer, DPR 1, SwiftShader).
+The view faces the lower portal and stair, not a gallery piece. The
+software render is not a hardware performance measurement.
+
+![Restored ground view at the foot of the staircase, looking west through the portal](turning-courts-stair.jpg)
+
+
+![Restored upper landing, looking into the branching hallway after all 31 steps](turning-courts-landing.jpg)

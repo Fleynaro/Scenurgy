@@ -32,6 +32,7 @@ import reach from "./reach.json?raw";
 import boundary from "./boundary.json?raw";
 import wetBridgeSurvey from "./wet-bridge-survey.json?raw";
 import fourDistricts from "./four-districts.json?raw";
+import turningCourts from "./turning-courts.json?raw";
 import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
 import workshop from "./workshop.json?raw";
@@ -224,6 +225,14 @@ export const examples: readonly PlayerExample[] = [
       "Four districts share a road spine: apartments, shops, and two quarters with distinct periods. Extend terrain in free flight to see the signed blocks.",
     version: 1,
     source: fourDistricts,
+  },
+  {
+    id: "turning-courts",
+    title: "The turning courts",
+    description:
+      "Enter from the street. A bookcase lines the hall, a staircase leads to a loop upstairs, and two curved passages end in round rooms.",
+    version: 1,
+    source: turningCourts,
   },
   {
     id: "shift",

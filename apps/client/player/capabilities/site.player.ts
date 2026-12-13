@@ -27,6 +27,7 @@ import {
   densePageAuthorCatalog,
   mixedFrontageCatalog,
 } from "../../composition/site/dense-page.edition";
+import { walkableRoomsCatalog } from "../../composition/site/walkable-rooms.edition";
 import { gradeReplayCatalog } from "../../composition/site/grade-replay.edition";
 import { nativeBridgeCatalog } from "../../composition/site/native-bridge.edition";
 import { nativeConnectCatalog } from "../../composition/site/native-connect.edition";
@@ -1382,6 +1383,18 @@ export const registration = {
             "Draw a dry street to the map edge. Give different stock groups the same outside bounds to mix their premises in one block. The plan checks distinct lots and their road frontage.",
           promptHint:
             "Use regional:frontage for independent counts on an existing dry street. Share exactly the same outside volume for mixed uses; do not partly overlap or invent new streets.",
+        },
+      },
+      {
+        label: "Walkable interiors",
+        catalog: walkableRoomsCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(() => siteForLock(walkableRoomsCatalog)),
+          requirementsHint:
+            "Ask for a modular interior and connect its rooms in a named graph. Give the building a street approach. For an editable, furnished example, open The turning courts.",
+          promptHint:
+            "Use rooms:circulation with a rooms:Interior role and one directed room graph. Optional rooms:curveAt names a directed subgraph with one or two horizontal terminal edges. Leave room poses to the planner.",
         },
       },
     ],

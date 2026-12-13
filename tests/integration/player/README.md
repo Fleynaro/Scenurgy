@@ -8,6 +8,13 @@ after geometry checks. Wrong seed/frame/catalog, duplicate keys and unsupported 
 never allocate substitute geometry or widen host authority. The [browser cases](../../browser/player-world.spec.ts)
 test lazy launch, editing, cancellation and cold checkpoint resume.
 
+[Walkable interiors](walkable-rooms.test.ts) rebinds the published room graph
+to a fresh Player address and reopens it as an editable sketch. The review
+hash and exported preset survive. A real Site compute job crosses the local
+transfer harness, the cold journal restores against an independent install,
+and the foreground mesh drives a Havok walk along both turns and all steps
+back to the original street. Standard refuses the foreign command.
+
 [The held-out watershed](p20-nature.test.ts) goes through installed Standard, cold recovery,
 real transfer buffers under local scheduling and [independent material probes](p20-nature-probe.ts).
 The [director brief](p20-nature-input.ts) contains only outlines, area and proximity goals,

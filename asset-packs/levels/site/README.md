@@ -226,6 +226,11 @@ on the far tier alone.
 
 ### Walk a named graph from the street
 
+In the Player, choose **Walkable interiors** in World composer or open
+[The turning courts](../../../apps/client/player/examples/README.md#the-turning-courts).
+The editable example asks for the connections and two bends, not prebuilt
+surfaces, stair poses or camera stops. Standard retains its own catalog.
+
 For **1.9.0**, install `walkableRooms` in place of `directedRooms`. The
 same circulation and optional directed-turn requirements apply. A two-floor
 sweep now supplies the actual two fan landings, 31 treads and 31 risers to

@@ -2,6 +2,11 @@
 
 [Tests](../README.md) · [Client](../../apps/client/README.md)
 
+[The turning courts](site-turning-courts.spec.ts) opens the editable example
+through the public menus and checks the restored World identity. It uses
+ordinary W input on the actual ground controller. Read-only frame reports
+count the step changes; no camera or actor is injected.
+
 [Live survey amendment](site-amendment.spec.ts) changes a reviewed pin, applies the corrected request and checks the old and new rendered identities against their actual saved construction recipes. It then reopens both in a fresh page via **Continue**. Inspect `parcel-pair.png` for the retained building, new parcel and their connecting road. Run `npm run test:browser -- site-amendment.spec.ts`.
 
 [Retained road grade](literal-grade-continue.spec.ts) saves a real independently verified grade v2 World through the local checkpoint API and opens it with ordinary **Continue**. It checks the rendered pavement and the literal road using ordinary viewport picking, no new authoring tool or walking, and complete refusal when an archived footing is shifted. Run `npm run test:browser -- literal-grade-continue.spec.ts --project chromium-reference`. The offline producer uses the development module server; there is no deployed test endpoint.

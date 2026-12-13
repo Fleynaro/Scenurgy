@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "6114b01bd0fdf0592905c3db5a74a1f93c180623f9f6a467b2bb84c82566d806",
+  "setting": "site:setting",
+  "defaultSeed": "9171",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [3],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [0, 0, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.68, 0.45, 129],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          {
+            "shape": "pin0"
+          }
+        ],
+        "id": "pin0",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          "east"
+        ],
+        "id": "facing0",
+        "op": "orientation:facing"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          2
+        ],
+        "id": "floors0",
+        "op": "site:floors"
+      },
+      {
+        "args": [
+          {
+            "ref": "water"
+          },
+          {
+            "shape": "pin2"
+          }
+        ],
+        "id": "pin2",
+        "op": "site:at"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          {
+            "ref": "water"
+          },
+          1
+        ],
+        "id": "link0",
+        "op": "site:connect"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          {
+            "shape": "selected"
+          }
+        ],
+        "id": "focus",
+        "op": "rooms:curveAt"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          {
+            "shape": "graph"
+          }
+        ],
+        "id": "span",
+        "op": "rooms:circulation"
+      },
+      {
+        "args": [
+          {
+            "ref": "courts"
+          },
+          {
+            "ref": "books"
+          }
+        ],
+        "id": "inside",
+        "op": "site:servedBy"
+      }
+    ],
+    "entities": [
+      {
+        "id": "courts",
+        "reuse": "new",
+        "type": "rooms:Interior"
+      },
+      {
+        "id": "books",
+        "reuse": "new",
+        "type": "furnish:Bookcase"
+      },
+      {
+        "id": "water",
+        "reuse": "new",
+        "type": "site:Well"
+      }
+    ],
+    "shapes": {
+      "graph": {
+        "directed": true,
+        "edges": [
+          {
+            "from": "a",
+            "id": "ab",
+            "to": "b"
+          },
+          {
+            "from": "a",
+            "id": "ac",
+            "to": "c"
+          },
+          {
+            "from": "a",
+            "id": "ad",
+            "to": "d"
+          },
+          {
+            "from": "b",
+            "id": "be",
+            "to": "e"
+          },
+          {
+            "from": "b",
+            "id": "bf",
+            "to": "f"
+          },
+          {
+            "from": "c",
+            "id": "cj",
+            "to": "j"
+          },
+          {
+            "from": "e",
+            "id": "eg",
+            "to": "g"
+          },
+          {
+            "from": "e",
+            "id": "eh",
+            "to": "h"
+          },
+          {
+            "from": "f",
+            "id": "fg",
+            "to": "g"
+          },
+          {
+            "from": "f",
+            "id": "fk",
+            "to": "k"
+          }
+        ],
+        "kind": "graph",
+        "nodes": ["a", "b", "c", "d", "e", "f", "g", "h", "j", "k"]
+      },
+      "pin0": {
+        "kind": "point",
+        "position": [40.5, 0, 46.5]
+      },
+      "pin2": {
+        "kind": "point",
+        "position": [85.5, 0, 46.5]
+      },
+      "selected": {
+        "directed": true,
+        "edges": [
+          {
+            "from": "c",
+            "id": "cj",
+            "to": "j"
+          },
+          {
+            "from": "f",
+            "id": "fk",
+            "to": "k"
+          }
+        ],
+        "kind": "graph",
+        "nodes": ["c", "f", "j", "k"]
+      }
+    },
+    "extent": {
+      "min": [0, -64, 0],
+      "max": [93, 256, 93],
+      "unit": "m"
+    },
+    "seed": "9171"
+  }
+}
