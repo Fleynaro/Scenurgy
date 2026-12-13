@@ -13,6 +13,23 @@ A request has an optional seed, count or inclusive count interval (1–32), stor
 
 Run `npx vitest run tests/unit/assets/levels.test.ts`; the deterministic matrix integrates 128 held-out bends using an independent circle equation in addition to pinned cycles, multistorey expansion and negatives.
 
+## Surveyed curved passages
+
+When both room centres are exact and no bearing was supplied, different socket
+widths on short rectangular walls can make successive corner estimates alternate.
+The [bounded retry](pinned-tangent.ts) keeps the original candidate first, then
+projects the two seats onto a signed chord frame. The resultant must lie between
+the end tangents. For each immutable pair it samples 64 intervals and bisects at
+most eight sign changes (38 steps each), caching at most one additional candidate
+for that edge. A specified run must match its chord as well; otherwise the normal
+fit derives the run. The retry still costs a placement trial and passes all
+socket, seam, grade and overlap checks. This is not a completeness claim:
+a tangency between samples or a second feasible root may remain undiscovered.
+
+[Mirrored tests](../../../tests/unit/assets/levels-tangent.test.ts) vary taper,
+direction, signed rise and wrap through ±180°. A hard bearing, length or elevation
+mismatch is not an invitation to move the doorway.
+
 ## Material and construction channels
 
 Every channel in [the domain table](spec.ts) also appears in the Models inspector and the Levels Director prompt. Each tuple there is **min, max, step, default, display label**. A layout uses packed RGB numbers, not URLs. Integer counts are checked by the decoder; Models additionally uses the indicated slider steps. Specify a channel at graph scope, then overwrite only the necessary fields in a room or link. A local zero is a real override.

@@ -18,6 +18,15 @@ The source grammar admits at most 32 KiB, 32 rooms, 48 passages and eight differ
 
 Run `npx vitest run tests/unit/assets/levels.test.ts tests/unit/assets/levels-shell.test.ts tests/integration/player/levels.test.ts --minWorkers=1 --maxWorkers=1`. Coverage includes all nine portable examples, a non-stock hand-authored flight, independent low-detail collider reconstruction, a 5 mm worker distortion, a conflicting pin, a wrong request hash, missing receipt and unchanged historical prefix.
 
+[Surveyed junction](../../../tests/integration/player/levels-tangent.test.ts)
+uses the normal Levels author and cold Continue path. Two pinned floor centres
+are joined by a 64° rising turn from a 3.4 m square opening to a 2.6 m round
+profile. The test measures both jambs and the unobstructed shoulders, sweeps a
+capsule in both directions at each threshold, and compares visible and solid
+surfaces on all 16 treads at near and far detail. This is an inspection-only
+World with a test-side native contact chamber, **not** a walking controller.
+A conflicting arc length must fail without a journal write.
+
 ## Four generated Worlds
 
 ![Room and first passage in a limestone cavern, cloister, medical wing and converted mill](world-interiors.jpg)

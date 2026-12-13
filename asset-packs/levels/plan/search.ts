@@ -1,5 +1,6 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import type { Vec3 } from "@scenurgy/contracts";
+import { pinnedTangent } from "./pinned-tangent";
 import { baseFinish, decodeLevel, limits } from "./spec";
 import type { LevelIntent, Passage, Room } from "./spec";
 import { cell, conflict, epsilon, offset, point, seat, slab, slices, tau } from "./spatial";
@@ -248,6 +249,9 @@ export function planLevel(request: LevelIntent, worldSeed = 0, budget = 1536): L
   if (!v) throw new RangeError("No room");
   const initial = cell(root.at ?? [0, 0, 0], v, []);
   if (!initial) throw new RangeError("Invalid initial room");
+  // Only immutable, explicitly pinned pairs may share a geometric retry
+  // between branches. Other rooms can move on every recursive visit.
+  const pinned = new Map<string, number | undefined>();
   let trials = 0;
   function visit(state: Search, remaining: readonly Passage[]): Search | undefined {
     // Count measured floor elevations, never flight count. A hand-authored
@@ -293,6 +297,23 @@ export function planLevel(request: LevelIntent, worldSeed = 0, budget = 1536): L
           turn / 2;
       }
       candidates.push(heading);
+      if (turn && pins.has(p.from) && pins.has(p.to)) {
+        if (!pinned.has(p.id)) {
+          const width = p.width ?? req.width ?? 3.8;
+          pinned.set(
+            p.id,
+            pinnedTangent(
+              { room: a, at: A, width },
+              { room: b, at: B, width: p.endWidth ?? width },
+              turn,
+              p.run,
+              heading,
+            ),
+          );
+        }
+        const retry = pinned.get(p.id);
+        if (retry !== undefined) candidates.push(retry);
+      }
     } else {
       const phase = Math.floor(fraction(seed, "bearing/" + p.id) * 4);
       // Orthogonal growth first, then diagonals and intermediate headings;
