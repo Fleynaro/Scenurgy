@@ -18,27 +18,30 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import type { WorldHead, WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../../installed";
-import { sidewalkFixtureCatalog, sidewalkVergeCatalog } from "../../site/sidewalk-fixtures.edition";
+import {
+  sidewalkFixtureCatalog,
+  sidewalkFixtureEdition,
+  sidewalkVergeCatalog,
+  sidewalkVergeGroupCatalog,
+} from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
 import {
   decodeFixtureCommand,
+  fixtureRoleLimit,
   placeSidewalkFixtureDraft,
   readFixtureCommand,
   sidewalkFixtureOwner,
   wantsSidewalkFixtures,
   type FixtureCommand,
+  type FixtureEdition,
 } from "./contract";
 import { admittedBirth } from "./custody";
 import { buildSidewalkFixtures, eligibleFixtures } from "./stock";
 
 type Review = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]>;
-const supported = (catalog: string) =>
-  catalog === sidewalkFixtureCatalog || catalog === sidewalkVergeCatalog;
-const commandVersion = (catalog: string, demand: FixtureCommand) =>
-  demand.placements.every(
-    ({ verge }) => (verge !== undefined) === (catalog === sidewalkVergeCatalog),
-  );
+const commandVersion = (edition: FixtureEdition, demand: FixtureCommand) =>
+  demand.placements.every(({ verge }) => (verge !== undefined) === edition > 1);
 
 /** @param kit - Exact stock. @param head - Immutable origin. @param id - Command identity.
  * @param input - Normalized draft operands. @param hash - Expected hash.
@@ -50,7 +53,8 @@ async function exactAdmission(
   input: FixtureCommand,
   hash: string,
 ) {
-  if (!supported(head.catalog) || !commandVersion(head.catalog, input)) return false;
+  const edition = sidewalkFixtureEdition(head.catalog);
+  if (!edition || !commandVersion(edition, input)) return false;
   const answer = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     placeSidewalkFixtureDraft(head, id, input),
   );
@@ -65,15 +69,17 @@ async function prepare(
   hash: string,
   signal: AbortSignal,
 ) {
-  const demand = readFixtureCommand(ir);
+  const edition = sidewalkFixtureEdition(snap.head.catalog);
+  const demand = edition && readFixtureCommand(ir, edition);
   if (
+    !edition ||
     !demand ||
     snap.head.revision !== 1 ||
     snap.head.parent ||
     !(await exactAdmission(kit, snap.head, ir.commandId, demand, hash))
   )
     return;
-  return buildSidewalkFixtures(journal, snap, kit, hash, demand, signal);
+  return buildSidewalkFixtures(journal, snap, kit, hash, demand, signal, edition);
 }
 
 function composed(
@@ -86,13 +92,15 @@ function composed(
     authorize(ticket, snap, delivery) {
       if (!wantsSidewalkFixtures(ticket.ir)) return base.authorize(ticket, snap, delivery);
       const { head, view } = snap;
-      const demand = readFixtureCommand(ticket.ir);
+      const edition = sidewalkFixtureEdition(head.catalog);
+      const demand = edition && readFixtureCommand(ticket.ir, edition);
       if (
+        !edition ||
         !demand ||
         head.parent ||
         head.revision !== 1 ||
         head.catalog !== kit.metadata.lock ||
-        !commandVersion(head.catalog, demand)
+        !commandVersion(edition, demand)
       )
         return;
       const genesisTypes = new Set<string>();
@@ -196,8 +204,8 @@ export const sidewalkFixtureGeneration = deploymentHost([
       requires: ["settlement"],
       async layouts() {
         return Promise.all(
-          [sidewalkFixtureCatalog, sidewalkVergeCatalog].map(async (lock) =>
-            layout(await siteForLock(lock)),
+          [sidewalkFixtureCatalog, sidewalkVergeCatalog, sidewalkVergeGroupCatalog].map(
+            async (lock) => layout(await siteForLock(lock)),
           ),
         );
       },
@@ -214,7 +222,7 @@ export async function reviewSidewalkFixtures(
 ): Promise<Review | undefined> {
   const snap = journal.snapshot(),
     { head } = snap;
-  if (!supported(head.catalog) || head.revision !== 1 || head.parent) return;
+  if (!sidewalkFixtureEdition(head.catalog) || head.revision !== 1 || head.parent) return;
   const kit = await siteForLock(head.catalog);
   const admitted = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     command,
@@ -230,11 +238,8 @@ export async function reviewSidewalkFixtures(
 export async function restoreSidewalkFixtures(journal: WorldJournal, signal: AbortSignal) {
   const snap = journal.snapshot(),
     { head, view } = snap;
-  if (
-    !supported(head.catalog) ||
-    head.revision !== 2 ||
-    (head.parent && head.parent.revision !== head.revision)
-  )
+  const edition = sidewalkFixtureEdition(head.catalog);
+  if (!edition || head.revision !== 2 || (head.parent && head.parent.revision !== head.revision))
     return;
   const batch = journal.batchAtRevision(2);
   const receipt = batch && admittedBirth(journal, batch);
@@ -245,7 +250,7 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
     batch.world !== head.world ||
     batch.priorRevision !== 1 ||
     batch.events.length < 2 ||
-    batch.events.length > 4
+    batch.events.length > 2 * fixtureRoleLimit(edition)
   )
     return;
   const owners = Object.values(batch.outcome.bindings);
@@ -256,11 +261,11 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
     !raw ||
     typeof raw !== "object" ||
     !("version" in raw) ||
-    raw.version !== (head.catalog === sidewalkVergeCatalog ? 2 : 1) ||
+    raw.version !== edition ||
     !("demand" in raw)
   )
     return;
-  const demand = decodeFixtureCommand(raw.demand);
+  const demand = decodeFixtureCommand(raw.demand, edition);
   if (
     !demand ||
     owners.length !== demand.placements.length ||
@@ -285,6 +290,7 @@ export async function restoreSidewalkFixtures(journal: WorldJournal, signal: Abo
     batch.outcome.hash,
     demand,
     signal,
+    edition,
     owners,
   );
   return rebuilt &&

@@ -1,4 +1,5 @@
 import type { SiteEditionLink } from "./editions";
+import type { FixtureEdition } from "../transport/sidewalk-fixtures/contract";
 
 /** Narrow retained v1.1 walkway: a measured surplus shoulder can host a fixture.
  * Do not retarget this rule to a newer hard-clear-width edition or mutable Standard. */
@@ -9,13 +10,30 @@ export const sidewalkFixtureCatalog =
 export const sidewalkVergeCatalog =
   "e8e7b5b6e9e1166969ec11e1b146497c733bc97da028455cd587c6468a91033f";
 
-/** @param verge - Select true measured-width walks, never a mutable default. @returns Exact linked stock. */
-export async function installSidewalkFixtureEdition(verge = false) {
-  const [{ installPinnedSiteProviders }, { sidewalkFixturePack, sidewalkVergePack }] =
-    await Promise.all([
-      import("../site-installation"),
-      import("../transport/sidewalk-fixtures/contract"),
-    ]);
+/** Unchanged measurements with individually occupied off-walk footprints. */
+export const sidewalkVergeGroupCatalog =
+  "b3a21731056da669eaf897bcfa29c91734474bf1d61ab38b9d3b97f03da26ad6";
+
+export function sidewalkFixtureEdition(catalog: string): FixtureEdition | undefined {
+  if (catalog === sidewalkFixtureCatalog) return 1;
+  if (catalog === sidewalkVergeCatalog) return 2;
+  if (catalog === sidewalkVergeGroupCatalog) return 3;
+  return undefined;
+}
+
+/** @param verge - Select true measured-width walks, never a mutable default. */
+export function installSidewalkFixtureEdition(verge = false) {
+  return pinnedSidewalk(verge ? 2 : 1);
+}
+
+/** @returns Exact dormant edition, not an active generation default. */
+export const installSidewalkVergeGroupEdition = () => pinnedSidewalk(3);
+
+async function pinnedSidewalk(edition: FixtureEdition) {
+  const [{ installPinnedSiteProviders }, fixtures] = await Promise.all([
+    import("../site-installation"),
+    import("../transport/sidewalk-fixtures/contract"),
+  ]);
   return installPinnedSiteProviders(
     [
       ["blockstreet", "1.0.0"],
@@ -36,9 +54,15 @@ export async function installSidewalkFixtureEdition(verge = false) {
       ["streetsections", "1.0.0"],
       ["urbanblocks", "1.0.0"],
       ["urbanpairs", "1.0.0"],
-      ["urbanrims", verge ? "1.2.0" : "1.1.0"],
+      ["urbanrims", edition > 1 ? "1.2.0" : "1.1.0"],
     ],
-    [verge ? sidewalkVergePack : sidewalkFixturePack],
+    [
+      edition === 3
+        ? fixtures.sidewalkVergeGroupPack
+        : edition === 2
+          ? fixtures.sidewalkVergePack
+          : fixtures.sidewalkFixturePack,
+    ],
   );
 }
 
@@ -48,4 +72,5 @@ const companions = () =>
 export default [
   { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition, companions },
   { catalog: sidewalkVergeCatalog, load: () => installSidewalkFixtureEdition(true), companions },
+  { catalog: sidewalkVergeGroupCatalog, load: installSidewalkVergeGroupEdition, companions },
 ] satisfies readonly SiteEditionLink[];

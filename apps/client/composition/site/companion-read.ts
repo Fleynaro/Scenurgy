@@ -57,6 +57,8 @@ export interface SiteCompanionProjection {
   readonly source: DurableId;
   readonly members: readonly SiteCompanionMember[];
   readonly holds?: readonly PlanarReservation[];
+  /** Bounded, compiled native group policy, never selected from save metadata. */
+  readonly nativePageLimit?: number;
   current(): boolean;
 }
 export type SiteCompanionReader = (
@@ -155,14 +157,17 @@ export async function openVerifiedCompanion(
   if (site?.id !== out.source || site.status !== "live" || other) return;
   if (!original || original.frame !== siteFrame || original.recipe.catalog !== snap.head.catalog)
     return;
-  const pages = new Map<string, Set<DurableId>>();
+  const limit = out.nativePageLimit ?? 1;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 3) return;
+  const pages = new Map<string, { readonly indexed: boolean; readonly owners: Set<DurableId> }>();
   let charge = 0;
   const all = new Set([out.source, ...out.site.plan.placed.map(({ id }) => "site:" + id)]);
   for (const m of out.members) {
     const { asset, cell, bytes } = m,
       old = snap.view.asset(asset.owner);
     const key = cell.join(":");
-    const page = pages.get(key) ?? new Set<DurableId>();
+    const indexed = m.indexed !== undefined;
+    const page = pages.get(key) ?? { indexed, owners: new Set<DurableId>() };
     charge += bytes;
     if (
       !old ||
@@ -175,12 +180,13 @@ export async function openVerifiedCompanion(
       !Number.isSafeInteger(bytes) ||
       bytes <= 0 ||
       !cell.every(Number.isSafeInteger) ||
-      page.has(asset.owner) ||
-      page.size >= (m.indexed ? 2 : 1) ||
+      page.indexed !== indexed ||
+      page.owners.has(asset.owner) ||
+      page.owners.size >= (indexed ? 2 : limit) ||
       charge > 6 * 1024 * 1024
     )
       return;
-    page.add(asset.owner);
+    page.owners.add(asset.owner);
     pages.set(key, page);
     all.add(asset.owner);
   }

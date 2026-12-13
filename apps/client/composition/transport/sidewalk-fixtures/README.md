@@ -95,3 +95,33 @@ page triangles and an archive with a missing SDK binding do not present.
 A nonresident owner is not an immediate draw at the original survey; use
 the normal signed flight view or a retained camera bookmark. No separate
 authoring panel or automatic furniture placement is added.
+
+### Mixed verge stock in one exact page (v3)
+
+The separate v3 edition accepts the same typed station/side and clearance
+operands. Up to six roles can be explicitly reviewed together; at most
+three can share one previously empty exterior page. Each retains its own
+full supported footprint, stable native owner, and near/far optical and
+collision evidence. Proofs use the canonical signed address order and
+reject duplicate or intersecting support claims. On a common oblique
+street chart this comparison uses the measured rectangles; other charts
+must prove conservative separation in the world plane.
+
+The whole leased support band and the stock's full silhouette stay outside
+both original paved ways, including above the measured headroom. No
+object can cover an access apron or undermine a neighbor's bearing.
+All geometry, contact and recipe charges share the original page
+allowance. The same World.Generate writer verifies every binding
+before publishing the group. Older v1/v2 digests keep their original
+single-owner page interpretation.
+
+[The v3 integration test](../../../../../tests/integration/spatial/signed-sidewalk-verge-group.test.ts)
+compares the civic clock alone to the same clock joined by a planted bed
+and fence at three stations on the same signed page. Continue reconstructs
+all three separate owners in both tiers. It cooks actual contacts and
+checks clear passage both ways, with indexed ground support across the
+whole span on each commissioned walkway. Overlapping support, insufficient
+room, a request wider than the commissioned walk, and a truncated
+author scope refuse atomically. This proves real planted foliage and
+open walkway clearance, not tree placement, solar lighting simulation,
+or automatic street decoration.

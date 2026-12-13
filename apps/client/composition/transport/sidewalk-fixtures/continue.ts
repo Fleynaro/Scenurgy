@@ -1,5 +1,7 @@
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import type { SiteCompanionReader } from "../../site/companion-read";
+import { sidewalkFixtureEdition } from "../../site/sidewalk-fixtures.edition";
+import { fixturePageLimit } from "./contract";
 import { fixtureSitePrefix } from "./custody";
 import { restoreSidewalkFixtures } from "./index";
 
@@ -30,6 +32,7 @@ export const readSidewalkCompanions: SiteCompanionReader = async (
         site,
         source: prefix.surface.owner,
         current,
+        nativePageLimit: fixturePageLimit(sidewalkFixtureEdition(kit.metadata.lock) ?? 1),
         members: bodies.map(({ asset, measured, chargedBytes }) => ({
           asset,
           cell: measured.source.page,

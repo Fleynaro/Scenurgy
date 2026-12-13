@@ -81,6 +81,21 @@ export const sidewalkVergePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Same semantic operands and survey, with capacity for independently
+ * measured off-path footprints. No additional pavement or writer. */
+export const sidewalkVergeGroupPack: SiteProviderPack = freezeData({
+  ...sidewalkVergePack,
+  version: "3.0.0",
+  usage: {
+    [placeVergeFixture]:
+      "Reviewed measured verge roles. Up to six roles, at most three in a previously empty page with disjoint measured footprints. Both public walks and every access apron stay open; the whole group must fit the same page and survey budgets.",
+  },
+});
+
+export type FixtureEdition = 1 | 2 | 3;
+export const fixtureRoleLimit = (edition: FixtureEdition) => (edition === 3 ? 6 : 2);
+export const fixturePageLimit = (edition: FixtureEdition) => (edition === 3 ? 3 : 1);
+
 export interface FixturePlacement {
   readonly role: LocalId;
   readonly capability: string;
@@ -120,13 +135,16 @@ function point(value: unknown): Vec3 | undefined {
 
 /** @param value - Portable or retained demand. @returns Only finite, strictly
  * bounded data. The normal gateway independently rejects unsupported structure. */
-export function decodeFixtureCommand(value: unknown): FixtureCommand | undefined {
+export function decodeFixtureCommand(
+  value: unknown,
+  edition: FixtureEdition = 1,
+): FixtureCommand | undefined {
   if (
     !record(value) ||
     !record(value.bounds) ||
     !Array.isArray(value.placements) ||
     value.placements.length < 1 ||
-    value.placements.length > 2
+    value.placements.length > fixtureRoleLimit(edition)
   )
     return;
   const min = point(value.bounds.min),
@@ -252,7 +270,7 @@ export const wantsSidewalkFixtures = (ir: GenerationIR) =>
 
 /** @param ir - Canonical request IR. @returns The bounded new-role selection;
  * fresh admission of its reconstruction is required before publication. */
-export function readFixtureCommand(ir: GenerationIR) {
+export function readFixtureCommand(ir: GenerationIR, edition: FixtureEdition = 1) {
   if (
     ir.expectedRevision !== 1 ||
     ir.scope.frame !== siteFrame ||
@@ -290,7 +308,7 @@ export function readFixtureCommand(ir: GenerationIR) {
       ...(extra && { verge: { widthMm, gapMm } }),
     });
   }
-  return decodeFixtureCommand({ bounds: ir.scope, placements });
+  return decodeFixtureCommand({ bounds: ir.scope, placements }, edition);
 }
 
 /** @param hash - Canonical admitted intent. @param role - Independently requested body.
