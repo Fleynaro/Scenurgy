@@ -152,6 +152,7 @@ Read the [Stage 1 preset, input and starter catalog contract](docs/STAGE_1_WORLD
 
 - Add or update unit and integration tests for every meaningful behavior change. Cover success, failure, boundary cases and relevant regressions. Prefer property-based and deterministic tests for procedural algorithms.
 - Use Playwright for browser end-to-end and visual regression tests. For builders and rendering changes, capture reproducible screenshots with fixed seeds, cameras, lighting and readiness conditions; inspect the actual visual output and correct defects. Preserve useful visual evidence.
+- Generated assets must look materially believable in the production renderer under a deliberately lit scene, not merely pass an unlit preview. Apply and verify the [asset-pack realism and PBR gate](asset-packs/AGENTS.md#6-visual-realism-and-efficient-pbr); measure the cost of the finished asset at each LOD.
 - Check semantic parts, geometry validity, colliders, interactions, resource budgets, determinism, disposal and LOD consistency where applicable. Screenshots do not replace these assertions.
 - Test event replay, save/load, rule conflicts and overrides, concurrent generation, stale revisions, cancellation and cross-chunk continuity when changing those systems.
 - Execute the narrative regression gates corresponding to N01–N08 before claiming the affected feature works; use scripted director, virtual-clock race/crash schedules and actual runtime readiness checks before LLM integration.
