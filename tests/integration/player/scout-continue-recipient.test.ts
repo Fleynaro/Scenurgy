@@ -29,6 +29,8 @@ import {
   retainedScoutControl,
   type RetainedScoutRequest,
 } from "../../../apps/client/player/retained-scout-control";
+import { scoutTerrainReport } from "../../../apps/client/player/scout-terrain-dialog";
+import { emit, nativeScoutDialog } from "./scout-dialog-dom";
 import { openSiteView, type SiteView } from "../../../apps/client/rendering/site";
 import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
 import { companionWorkerTransport } from "../settlement/companion-worker-transport";
@@ -314,6 +316,58 @@ it("opens only the explicit Scout of a selected Standard Continue, fencing cance
     expect(await canonicalHash(live.journal.captureRootCheckpoint())).toBe(preserved);
     expect(direct.usage).toMatchObject({ cells: 6, detailPages: 0, samples: 1740 });
 
+    // The ordinary toolbar submits this smaller rectangle through the
+    // same verified recipient and pool, never the connected-path test API.
+    const panel = nativeScoutDialog({
+      x: String(x),
+      z: String(z),
+      width: "3",
+      depth: "2",
+      grade: "175",
+    });
+    let response: ReturnType<typeof selected.read> | undefined;
+    const unmount = panel.bind({
+      read(request, lifetime) {
+        response = selected.read(request, lifetime);
+        return response;
+      },
+      cancel() {
+        throw Error("The panel must cancel only its own signal");
+      },
+    });
+    try {
+      emit(panel.opener, "click");
+      emit(panel.form, "input");
+      expect(response).toBeUndefined();
+      expect(restored.report().jobs).toEqual({ geometry: 1, "frontier.regional-window": 4 });
+      expect(emit(panel.form, "submit")).toBe(true);
+      assert(response);
+      const panelRead = await response;
+      assert(panelRead.kind === "TerrainReconnaissance");
+      expect(panelRead.connection).toBeUndefined();
+      expect(panelRead.usage).toMatchObject({ cells: 6, edges: 17, detailPages: 0, samples: 68 });
+      const firstRuns = (report: typeof direct) =>
+        report.edges.map(({ id, runs }) => [id, runs[0]]);
+      expect(firstRuns(panelRead)).toEqual(firstRuns(direct));
+      const count = (status: string) =>
+        direct.edges.filter(({ runs }) => runs[0]?.status === status).length;
+      const summary = `Checked 6 coarse regions and 17 boundaries. Dry within limit: ${String(count("DrySample"))}; wet: ${String(count("Wet"))}; above grade limit: ${String(count("Grade"))}; retained: ${String(count("Preserve"))}; unknown: ${String(count("Unknown"))}.`;
+      expect(panel.status.textContent).toBe(summary);
+      const report = scoutTerrainReport(panelRead);
+      expect(panel.samples.textContent).toBe(report.rows);
+      const dry = direct.edges.find(({ runs }) => runs[0]?.status === "DrySample");
+      assert(dry);
+      expect(report.rows).toContain(
+        `[${dry.edge.lower.join(", ")}] to [${dry.edge.upper.join(", ")}]`,
+      );
+      expect(report.rows.split("\n").length).toBeLessThanOrEqual(4);
+    } finally {
+      unmount();
+    }
+    expect(opened.journal.head()).toBe(immutable.head);
+    expect(opened.journal.read()).toBe(immutable.view);
+    expect(loan).toHaveBeenCalledTimes(3);
+
     // The same physical archive content, reconstructed without selection
     // by Continue, still resolves a normal terrain display but has no Scout.
     const unselected = live.journal.fork(parseDurableId("player:resume-unselected-scout", ""));
@@ -341,7 +395,7 @@ it("opens only the explicit Scout of a selected Standard Continue, fencing cance
     expect(retainedScoutControl(view)).toBeUndefined();
     await expect(selected.read(query(false), signal)).resolves.toEqual(stale);
     expect(loan).toHaveBeenCalledTimes(4);
-    expect(restored.report().jobs).toEqual({ geometry: 2, "frontier.regional-window": 5 });
+    expect(restored.report().jobs).toEqual({ geometry: 2, "frontier.regional-window": 6 });
     console.info(
       "Scout Continue audit",
       JSON.stringify({

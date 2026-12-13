@@ -8,7 +8,6 @@ import type {
 } from "../composition/site/regional-window";
 import type { RegionalSelectionServices } from "../composition/site/regional-selection";
 import { currentPlayerContinue } from "./continue-source";
-import { reopenCompanionRoot } from "../composition/site/companion-read";
 
 export interface RetainedScoutRequest {
   readonly windows: readonly RegionalWindow[];
@@ -65,7 +64,10 @@ export function publishRetainedScout(
       const current = () => selected === ticket && !signal.aborted && live();
       try {
         const payload = canonicalJson(request, input);
-        const { scoutRetainedPlayerWindows } = await import("../composition/site/regional-window");
+        const [{ scoutRetainedPlayerWindows }, { reopenCompanionRoot }] = await Promise.all([
+          import("../composition/site/regional-window"),
+          import("../composition/site/companion-read"),
+        ]);
         if (!current()) return stale();
         const detached: unknown = JSON.parse(payload);
         const result = await scoutRetainedPlayerWindows(

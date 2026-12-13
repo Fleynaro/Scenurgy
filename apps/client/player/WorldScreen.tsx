@@ -1,15 +1,15 @@
 import { lazy, memo, Suspense, useLayoutEffect, useState } from "react";
 import type { InspectionRun } from "./inspector/run";
-import type { PlayerView } from "./capabilities/contract";
 import { WorldPrompt } from "./WorldPrompt";
 import { PreviewExamples } from "./examples/PreviewExamples";
 import type { PromptBridge } from "./WorldPrompt";
-import { wirePlayer } from "./entry";
+import { wirePlayer, type PlayerPresentation } from "./entry";
 import { suspendPresentation } from "../rendering/presentation";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
 import { FlightViewport } from "./FlightViewport";
 import { RequirementDialog } from "./RequirementDialog";
+import { ScoutTerrain } from "./ScoutTerrain";
 import "./play.css";
 import "./site-editor/editor.css";
 
@@ -209,7 +209,7 @@ const Authoring = memo(function Authoring({ bridge }: { readonly bridge: PromptB
 /** @returns One editor and one viewport for the lifetime of the route. Opening the
  * viewer keeps the editor mounted so typed fields and retry grants survive. */
 export default function WorldScreen() {
-  const [flight, expose] = useState<PlayerView["flight"]>();
+  const [visible, expose] = useState<PlayerPresentation>();
   const [run, publish] = useState<InspectionRun>();
   const [inspector, show] = useState<"rules" | "overview" | InspectionRun>();
   const [bridge] = useState<PromptBridge>(() => ({}));
@@ -260,10 +260,11 @@ export default function WorldScreen() {
         </Suspense>
       )}
       <Authoring bridge={bridge} />
-      <FlightViewport flight={flight} hidden>
+      <FlightViewport flight={visible?.flight} hidden>
         <p id="status" role="status" aria-label="World status" aria-live="polite">
           Choose a world type and seed.
         </p>
+        {visible?.scout && <ScoutTerrain control={visible.scout} />}
       </FlightViewport>
       <div className="world-actions">
         <button id="terrain-step" type="button" hidden disabled>

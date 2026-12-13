@@ -403,18 +403,28 @@ Open **Describe more requirements** to add intent in your own words to the form 
 
 The [launch lifecycle](entry.ts) owns cancellation and disposal; [form wiring](form.ts) renders installed requirements without scenario dispatch. Camera input makes no World writes. Continued forks cannot be re-saved as if they were new roots. Full preset coverage, a complete P07 labyrinth and a general-purpose character controller remain open.
 
-The app-only [retained Scout control](retained-scout-control.ts) is separate
-from the charter review and has no menu or automatic camera action. An
-explicit request supplies finite coarse windows and a Scout policy to the
-exact selected **Continue** view of an ordinary, unchartered Standard
-survey. The bounded private parent replay checks the original admitted
-terrain source, then the existing portable Worker and host independently
-verify the samples. The reported paths measure sampled wetness and grade;
-they do not claim connected pavement, available land, or construction
-authority. A new selection, cancel or closing the view retires the old
-read. A camera bookmark and a copied or externally forked journal cannot
-supply this app port. The [Continue recipient test](../../../tests/integration/player/scout-continue-recipient.test.ts)
-checks this boundary before any remote detail page is requested.
+After **Continue** on an ordinary unchartered Standard survey, open **Scout terrain**
+in the viewer toolbar. Enter signed coarse X and Z indices and a positive width
+and depth (at most eight regions total), then select **Run Scout**. The coordinates
+are not metres: a coarse region covers 16 × 16 survey stations. For a survey of
+`size` stations per side at spacing `pitch` metres, index zero starts at
+`-size × pitch / 2` on both axes and subsequent coarse boundaries are
+`16 × pitch` metres apart. For example, a 24-station survey at 4.25 m spacing
+has a coarse side length of 68 m and a first boundary at −51 m.
+
+The dialog checks one rough sample strip per boundary and separates dry within
+limit, wet, steep, retained and unknown observations. Its threshold is rise in
+mm per metre (120 mm/m = 12%). **Cancel read**, field edits, Escape or closing the
+view retire the old read. Opening the dialog or moving the camera does not
+start a scout. Neither the dialog nor the [retained Scout control](retained-scout-control.ts)
+determines land availability, grants permission, places a road or generates a
+detail page. Other Scout recipients can ask for connected sample paths, not
+constructed routes. The exact selected view privately recovers the admitted
+terrain source and shares the existing portable Worker allowance; a camera
+bookmark, copied view or externally forked journal does not restore this
+capability. The [Continue recipient test](../../../tests/integration/player/scout-continue-recipient.test.ts)
+checks the unchanged World and real Worker, and the [headless control checks](../../../tests/unit/scout-terrain-dialog.test.ts)
+cover dialog markup and cancel/focus wiring without emulating a browser or phone.
 
 [Grounded exploration](grounded-view.ts) binds one native capsule to the host-certified local solid set and controls an eye inside the accepted capsule. [Input](walking-input.ts) joins keyboard/touch commands on 30 Hz ticks, up to three catch-up ticks. Focus loss or hiding the page clears input. Exact head and membership fences guard movement. Held inputs stop at obstructions or unknown coverage, with no teleport, gravity, jumping or implicit cuts. Saving on foot attaches the current centre and orientation to the same checkpoint slot transaction. Continue reconstructs the pinned solids, matches the witness, and rechecks support and clearance before restoring the viewpoint. Legacy or unusable viewpoints return to inspection.
 

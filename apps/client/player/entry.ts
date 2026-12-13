@@ -10,6 +10,7 @@ import { bindRequirementDialog } from "./requirement-dialog";
 import { bindPresetFiles } from "./preset-files";
 import { bindTextReview } from "./text-review";
 import { bindAmendment } from "./amendment";
+import { retainedScoutControl, type RetainedScoutControl } from "./retained-scout-control";
 import { bindCapabilityForm } from "./form";
 import { PlayerPlanningFault, PlayerRefusal, renewPlayerDraft } from "./capabilities/contract";
 import type {
@@ -54,6 +55,12 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
     : capability.review(input.context, input.text);
 }
 
+/** The viewer toolbar borrows presentation/read controls, never a World writer. */
+export interface PlayerPresentation {
+  readonly flight: PlayerView["flight"];
+  readonly scout: RetainedScoutControl | undefined;
+}
+
 /** Mount the authoring controls once per route, keeping admitted drafts outside React renders.
  * @param expose - The visible renderer's inspection capability, cleared before shutdown.
  * @param prompt - Bridge to the React review panel for this editor lifetime.
@@ -61,7 +68,7 @@ function reviewNew(capability: PlayerCapability, input: LaunchInput) {
  * @param preview - Open an admitted draft independently from the last run.
  * @returns Retire a complete route, including in-flight reviews, workers and storage reads. */
 export function wirePlayer(
-  expose: (flight: PlayerView["flight"]) => void,
+  expose: (visible: PlayerPresentation | undefined) => void,
   prompt: PromptBridge,
   publish: (run: InspectionRun | undefined) => void,
   preview: (draft: InspectionRun) => void,
@@ -154,6 +161,11 @@ export function wirePlayer(
     jsonField.disabled = true;
     syncLaunch();
     jsonField.value = "";
+  };
+
+  /** @param view - Exact opened view, never a copied camera or root. */
+  const showView = (view: PlayerView) => {
+    expose({ flight: view.flight, scout: retainedScoutControl(view) });
   };
 
   /** @param state - Owning attempt. @param message - Visible result, omitted during page exit. */
@@ -317,7 +329,7 @@ export function wirePlayer(
         evidence: readEvidence(view.journal, evidence, restored),
       };
       publish(state.report);
-      expose(view.flight);
+      showView(view);
       delete state.retry;
       hint.textContent = capability.cameraHint;
       hint.hidden = false;
@@ -438,7 +450,7 @@ export function wirePlayer(
               };
             state.amending = false;
             publish(state.report);
-            expose(next.flight);
+            showView(next);
             save.disabled = state.base === undefined;
             bindLiveAmendment(next);
           },
