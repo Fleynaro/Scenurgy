@@ -17,7 +17,7 @@ it("discovers separate editable hall, walkway and console cards without replacin
     ["theed-power-core", "Levels"],
     ["walkway", "Levels"],
     ["console", "Props"],
-  ]) {
+  ] as const) {
     const key = "star-wars/" + id;
     const cards = catalog.items.filter((item) => item.key === key);
     expect(cards).toHaveLength(1);
@@ -79,7 +79,21 @@ it("admits all independent forward bridge cards and their complete editable pres
     ["invisible-hand-bridge-pendant", "Props"],
     ["invisible-hand-bridge-seat", "Props"],
     ["invisible-hand-command-chair", "Props"],
-  ]) {
+  ] as const) {
     expect(builders.get("star-wars/" + id)?.category).toBe(category);
   }
+});
+
+it("discovers the constructed access scene, empty gallery and independent pod fittings", async () => {
+  const { builders, catalog } = await discover({
+    "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+  });
+  expect(catalog.warnings).toEqual([]);
+  for (const key of [
+    "invisible-hand-escape-pod-access",
+    "invisible-hand-escape-gallery",
+    "invisible-hand-escape-pod-hatch",
+    "invisible-hand-escape-pod-interior",
+  ])
+    expect(builders.has("star-wars/" + key)).toBe(true);
 });

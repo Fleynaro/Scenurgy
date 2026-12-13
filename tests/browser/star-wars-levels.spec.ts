@@ -358,3 +358,34 @@ test("Invisible Hand Forward Bridge: native corridor, physical seal, and inspect
     open,
   );
 });
+
+test("Invisible Hand Escape Pod Access: independently opening hatches and a real bridge joint", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html?model=star-wars%2Finvisible-hand-escape-pod-access");
+  await expect(
+    page.getByRole("heading", { name: "Invisible Hand · Escape Pod Access", exact: true }),
+  ).toBeVisible();
+  await resident(page);
+  const fact = (name: string) =>
+    page.locator(".model-details dl > div").filter({ hasText: name }).locator("dd");
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Capsule hatches")).toHaveText("8");
+  await expect(fact("Fully open hatches")).toHaveText("0");
+  const before = await capture(page, info, "invisible-hand-escape-pod-standby.png", "perspective");
+  await page.getByRole("button", { name: "Parameters", exact: true }).click();
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page
+    .getByLabel("Preset", { exact: true })
+    .selectOption({ label: "Route from the Forward Bridge" });
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Forward bridge seam")).toHaveText("Fitted");
+  await expect(fact("Fully open hatches")).toHaveText("1");
+  expect(await capture(page, info, "invisible-hand-escape-pod-joined.png", "top")).not.toBe(before);
+});

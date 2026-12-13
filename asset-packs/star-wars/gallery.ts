@@ -1,4 +1,7 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { escapeGalleryCards } from "./levels/invisible-hand/escape-pod-gallery";
+import { escapePodSceneGallery } from "./levels/invisible-hand/escape-pod-gallery/scene/gallery";
+import { escapePodCards } from "./props/invisible-hand/escape-pod-hatch";
 import { bridgeShellCards } from "./levels/invisible-hand/command-bridge";
 import { commandBridgeSceneGallery } from "./levels/invisible-hand/command-bridge/scene/gallery";
 import { bridgeFittingCards } from "./props/invisible-hand/command-bridge-fittings";
@@ -54,6 +57,9 @@ export default [
   generalsQuartersGallery,
   observationRouteGallery,
   commandBridgeSceneGallery,
+  escapePodSceneGallery,
+  ...escapeGalleryCards,
+  ...escapePodCards(starWarsManifest),
   ...bridgeShellCards,
   ...bridgeFittingCards(starWarsManifest),
   mainHangarSceneGallery,

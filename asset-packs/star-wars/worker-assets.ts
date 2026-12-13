@@ -2,6 +2,9 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { escapeGallerySymbols } from "./levels/invisible-hand/escape-pod-gallery/identity";
+import { escapePodRouteSymbols } from "./levels/invisible-hand/escape-pod-gallery/scene/identity";
+import { escapePodSymbols } from "./props/invisible-hand/escape-pod-hatch/identity";
 import { bridgeShellSymbols } from "./levels/invisible-hand/command-bridge/identity";
 import { commandBridgeSceneSymbols } from "./levels/invisible-hand/command-bridge/scene/identity";
 import { bridgeFittingSymbols } from "./props/invisible-hand/command-bridge-fittings/identity";
@@ -372,7 +375,7 @@ export const starWarsManifest1_13 = {
 } as const;
 
 /** Forward bridge finishes and standalone instrument fittings. */
-export const starWarsManifest = {
+export const starWarsManifest1_14 = {
   ...starWarsManifest1_13,
   version: "1.14.0",
   symbols: [
@@ -380,6 +383,18 @@ export const starWarsManifest = {
     ...bridgeShellSymbols,
     ...commandBridgeSceneSymbols,
     ...bridgeFittingSymbols,
+  ],
+} as const;
+
+/** Escape gallery architecture and separately installed pressure hatches. */
+export const starWarsManifest = {
+  ...starWarsManifest1_14,
+  version: "1.15.0",
+  symbols: [
+    ...starWarsManifest1_14.symbols,
+    ...escapeGallerySymbols,
+    ...escapePodRouteSymbols,
+    ...escapePodSymbols,
   ],
 } as const;
 
@@ -439,6 +454,11 @@ function operations1_13(pin: PackPin, pack: typeof Providers) {
   ];
 }
 
+/** Keep the complete command bridge and separately linked fittings under their exact pin. */
+function operations1_14(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_13(pin, pack), ...pack.linkBridgeFittingProviders(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -446,10 +466,14 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_13(pin, pack), ...pack.linkBridgeFittingProviders(pin)];
+      return [...operations1_14(pin, pack), ...pack.linkEscapePodProviders(pin)];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_14,
+      link: async (pin) => operations1_14(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_13,
       link: async (pin) => operations1_13(pin, await import("./index")),

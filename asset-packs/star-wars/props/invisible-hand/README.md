@@ -99,3 +99,5 @@ mobile throughput. The displays and lamps are static emissive PBR surfaces. They
 operable equipment, a real-time light system or gameplay controls.
 
 - [Command bridge fittings](command-bridge-fittings/README.md): separate configurable console banks, terminals, crew chairs, suspended displays and command chair.
+
+- [Escape pod hatches and interiors](escape-pod-hatch/README.md): separately configurable fittings for the round boarding bays.

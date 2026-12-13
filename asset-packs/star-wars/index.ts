@@ -56,6 +56,7 @@ export {
   starWarsManifest1_11,
   starWarsManifest1_12,
   starWarsManifest1_13,
+  starWarsManifest1_14,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */
@@ -213,3 +214,5 @@ export { linkDroids } from "./props/droids";
 export { linkEta2 } from "./spacecraft/ships/eta-2-jedi-starfighter";
 
 export { linkBridgeFittingProviders } from "./props/invisible-hand/command-bridge-fittings";
+
+export { linkEscapePodProviders } from "./props/invisible-hand/escape-pod-hatch";

@@ -19,7 +19,7 @@ const origin: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
 
 /** Build a local pose index without assuming a producer publishes parents
  * before children. Each composed frame is visited once. */
-function framesFor(c: AssetConstruction) {
+export function framesFor(c: AssetConstruction) {
   const parts = new Map(c.parts.map((p) => [p.id, p]));
   const result = new Map<string, LocalPose>(),
     pending = new Set<string>();
@@ -41,8 +41,12 @@ function framesFor(c: AssetConstruction) {
 /** @param c - Independent child construction. @param port - Declared
  * part-local port. @returns Its resolved module-space frame, before moving
  * the whole asset. A capsule origin is not necessarily at the deck mount. */
-export function modulePort(c: AssetConstruction, port: AttachmentPort): AttachmentPort {
-  return { ...port, pose: composePoses(framesFor(c)(port.part), port.pose) };
+export function modulePort(
+  c: AssetConstruction,
+  port: AttachmentPort,
+  frame = framesFor(c),
+): AttachmentPort {
+  return { ...port, pose: composePoses(frame(port.part), port.pose) };
 }
 
 /** @param c - Independent installed model with advertised box recipes.

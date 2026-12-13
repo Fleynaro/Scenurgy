@@ -32,7 +32,7 @@ import {
   mainHangarBackdrop,
 } from "../main-hangar";
 import { approachMainHangar } from "./approach";
-import { attestFloor, boxContact, hasFloorContact, modulePort } from "./contact";
+import { attestFloor, boxContact, framesFor, hasFloorContact, modulePort } from "../contact";
 import { hangarSceneReason } from "./identity";
 import {
   assertParkingClear,
@@ -236,10 +236,19 @@ export async function buildMainHangarScene(lod: Detail = 0, edits: MainHangarSce
     assembled.append("access", fixed, { ...approach, meshes: approach.intact });
   }
   const result = assembled.finish(lod, edits.hangar?.cutaway ?? false);
+  // Expose every actual open crew aperture in the final scoped assembly.
+  // Ship layouts can address either bank without re-running the hangar builder.
+  const crewFrames = framesFor(result.construction);
+  const crewDoors = hall.doors.map((door) => {
+    const port = result.construction.attachments.find((p) => p.id === "room.shell." + door.port.id);
+    if (!port) throw RangeError("Assembled hangar lost crew port " + door.port.id);
+    return { socket: door.socket, port: modulePort(result.construction, port, crewFrames) };
+  });
   const backdrop =
     hall.plan.c.spaceView && hall.flight.open ? [mainHangarBackdrop(lod, hall.plan.c.seed)] : [];
   return {
     ...result,
+    crewDoors,
     meshes: backdrop.length ? [...result.meshes, ...backdrop] : result.meshes,
     ...(backdrop.length ? { presentation: "space" as const } : {}),
     facts: {

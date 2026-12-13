@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,6 +16,11 @@
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
     "./levels/invisible-hand/observation-route/placement": "./levels/invisible-hand/observation-route/placement.ts",
     "./levels/invisible-hand/transfer-corridors": "./levels/invisible-hand/transfer-corridors/index.ts",
+    "./levels/invisible-hand/escape-pod-gallery": "./levels/invisible-hand/escape-pod-gallery/index.ts",
+    "./levels/invisible-hand/escape-pod-gallery/scene": "./levels/invisible-hand/escape-pod-gallery/scene/index.ts",
+    "./levels/invisible-hand/escape-pod-gallery/scene/gallery": "./levels/invisible-hand/escape-pod-gallery/scene/gallery.ts",
+    "./levels/invisible-hand/escape-pod-gallery/scene/plan": "./levels/invisible-hand/escape-pod-gallery/scene/plan.ts",
+    "./props/invisible-hand/escape-pod-hatch": "./props/invisible-hand/escape-pod-hatch/index.ts",
     "./levels/invisible-hand/command-bridge": "./levels/invisible-hand/command-bridge/index.ts",
     "./levels/invisible-hand/command-bridge/scene": "./levels/invisible-hand/command-bridge/scene/index.ts",
     "./levels/invisible-hand/command-bridge/scene/audit": "./levels/invisible-hand/command-bridge/scene/audit.ts",
