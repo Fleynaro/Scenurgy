@@ -6,42 +6,46 @@ import {
   type SitePlan,
   type SitePlacement,
 } from "@scenurgy/settlement-pack";
-import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
 
 /** @param plan - Signed plan, cold. @param role - Its assigned replacement.
- * @param mesh - Actual retained physical schedule. @param route - Centre line
+ * @param route - Centre line
  * independently measured on the owner's triangles.
  * @param roads - Additional public road intervals beyond each exterior
  * station, in the orientation of this particular straight approach pair.
- * @returns Total accepted native ticks from a single spawn in daylight.
+ * @returns A two-mouth excursion from an existing live frontage pose.
  * Segment endpoints are approached by whole strides, not reset into place.
  * No switch of the movement profile on the rock or on the steep outer ramps. */
-export function walkThrough(
+export function throughCircuit(
   plan: SitePlan,
   role: SitePlacement,
-  mesh: SiteGeometry,
   route: readonly SitePoint[],
   roads?: { front: number; rear: number },
 ) {
-  return withGalleryGround(plan, mesh, (ground, surfaces) => {
-    const pose = sitePose(role, plan.cellSize),
-      angle = (pose.turn * Math.PI) / 2;
-    const sin = Math.round(Math.sin(angle)),
-      cos = Math.round(Math.cos(angle)),
-      middle = (plan.size * plan.cellSize) / 2;
-    const terminal = ((role.depth + 1) * plan.cellSize) / 2,
-      front = terminal + (roads?.front ?? 0) * plan.cellSize;
-    const x0 = pose.x - middle + sin * front,
-      z0 = pose.z - middle + cos * front;
-    expect(ground.controller.reset(ground.current(), [x0, role.y + 1.15, z0])).toMatchObject({
-      kind: "Placed",
-    });
+  const pose = sitePose(role, plan.cellSize),
+    angle = (pose.turn * Math.PI) / 2;
+  const sin = Math.round(Math.sin(angle)),
+    cos = Math.round(Math.cos(angle)),
+    middle = (plan.size * plan.cellSize) / 2;
+  const terminal = ((role.depth + 1) * plan.cellSize) / 2,
+    front = terminal + (roads?.front ?? 0) * plan.cellSize;
+  const x0 = pose.x - middle + sin * front,
+    z0 = pose.z - middle + cos * front;
+  const start = [x0, role.y + 1.15, z0] as const;
+  const run = (ground: SiteGround, surfaces: SiteSurfaces) => {
     const measure = () => {
       const now = ground.controller.snapshot();
       if (!now) throw Error("Lost physical stamp");
       return now;
     };
+    const live = measure();
+    if (
+      live.support !== "survey:land" ||
+      Math.hypot(live.centre[0] - x0, live.centre[2] - z0) > 0.0001
+    )
+      throw Error("Missing gallery approach");
     const owner = "site:" + role.id;
     let ticks = 0,
       maxRise = 0;
@@ -110,5 +114,28 @@ export function walkThrough(
     expect(Math.hypot(finish.centre[0] - x0, finish.centre[2] - z0)).toBeLessThan(0.001);
     expect(maxRise).toBeLessThan(siteWalker.maxGrade * stride);
     return ticks;
+  };
+  return { run, start };
+}
+
+/** @param plan - Signed plan, cold. @param role - Its assigned replacement.
+ * @param mesh - Actual retained physical schedule. @param route - Centre line
+ * independently measured on the owner's triangles.
+ * @param roads - Additional public road intervals beyond each exterior
+ * station, in the orientation of this particular straight approach pair.
+ * @returns Total accepted native ticks from a single spawn in daylight.
+ * Segment endpoints are approached by whole strides, not reset into place.
+ * No switch of the movement profile on the rock or on the steep outer ramps. */
+export function walkThrough(
+  plan: SitePlan,
+  role: SitePlacement,
+  mesh: SiteGeometry,
+  route: readonly SitePoint[],
+  roads?: { front: number; rear: number },
+) {
+  const { run, start } = throughCircuit(plan, role, route, roads);
+  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+    expect(ground.controller.reset(ground.current(), start)).toMatchObject({ kind: "Placed" });
+    return run(ground, surfaces);
   });
 }

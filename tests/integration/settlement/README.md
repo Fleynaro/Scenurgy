@@ -507,6 +507,35 @@ the original road. It runs once fresh and again after cold recovery with
 must fail without changing the grounded pose. Invalid far mechanical
 roles, reversed risers and optical-only panels cannot commit.
 
+[One continuous Level and ridge journey](level-to-ridge.test.ts)
+uses a fresh opt-in installation of the [walkable Level](../../../asset-packs/levels/site/README.md#pinning-individual-turns)
+and a [two-gate rock cut](../../../asset-packs/settlement/specialists/site/through.ts).
+One ordinary World command requests two storeys, six connected nodes,
+a named curved end and an abstract exploration role linked to a lamp on
+the other side. A prohibited road transect prevents a surface-road bypass.
+Recovery uses the same stock in reverse registration order. Both transferred
+details must carry the measured 31-riser flight and mate the entire
+excavated rim. The Worker transport is in process; native physics consumes
+the recovered near tier only. Each tier transfers six local survey row
+pages. The largest replies are 3,382,360 bytes near and 2,087,458 far
+within the 5 MiB local page limit; these are not signed frontier packets,
+resident memory measurements or mobile timings.
+
+One spawn on the approach road and one continuous Player controller
+connect the [indoor circuit](room-walk.ts), the whole 63.25 m road and
+the [two-mouth traverse](through-walk.ts). The upper floor is 3.209 m
+above the lower one. Its curved end is physically closed: the return goes
+downstairs to the **same** entrance, not through a fictional upper exit.
+The separate ridge descends 4.26 m, then climbs into daylight before the
+isolated road to the light. Walking back reaches the original spawn under
+the same native lease. Seed 130751 accounts for 5,451 input ticks: 1,210
+street, 1,894 indoor movements, 188 unchanged grounded poses accumulating
+swing distance, one deliberate blocked probe and 2,158 ridge and far-road
+movements. Hard requests for an unsupported elevated or rear exit reject
+without a committed batch. This is not a direct upper-floor tunnel,
+automatic navigation, a default tool or a release gate.
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/level-to-ridge.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20

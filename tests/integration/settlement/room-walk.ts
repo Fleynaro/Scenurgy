@@ -7,7 +7,8 @@ import {
   type SiteGeometry,
   type SiteBatch,
 } from "@scenurgy/settlement-pack";
-import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import type { SiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
 
 function point(b: SiteBatch, i: number): Vec3 {
@@ -19,11 +20,12 @@ function middle(a: Vec3, b: Vec3): Vec3 {
 }
 
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
- * near packet. @param host - Signed room graph and measured exterior pose.
- * @returns Successful player ticks. Read navigation targets from delivered
- * fans and ring chords, then submit only ordinary finite movement commands.
+ * packet. @param host - Signed room graph and measured exterior pose.
+ * @returns The departure and a reusable excursion from a live foot pose.
+ * Read targets from delivered fans and ring chords, then submit ordinary
+ * finite movement commands to the near controller only.
  * A closed end is exercised from inside, with no reset before retreat. */
-export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
+export function roomCircuit(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
   const topology = host.topology;
   if (!topology) throw Error("Missing graph");
   const { nodes, edges } = topology.graph;
@@ -66,15 +68,19 @@ export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePl
     Math.floor((start[2] + half) / plan.cellSize) * plan.size +
     Math.floor((start[0] + half) / plan.cellSize);
   expect(plan.tiles[street]?.road).toBe(true);
-  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+  const run = (ground: SiteGround, surfaces: SiteSurfaces) => {
     const c = ground.controller;
-    const spawn = c.reset(ground.current(), start);
-    expect(spawn, JSON.stringify(spawn)).toMatchObject({
-      kind: "Placed",
-      pose: { support: "survey:land" },
-    });
+    const live = c.snapshot();
+    if (
+      !live ||
+      live.support !== "survey:land" ||
+      Math.hypot(live.centre[0] - start[0], live.centre[2] - start[2]) > 0.0001
+    )
+      throw Error("Missing room approach");
     let ticks = 0,
       moves = 0,
+      idle = 0,
+      blocked = 0,
       rise = 0,
       down = 0;
     const onward = new Set<string>();
@@ -95,9 +101,16 @@ export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePl
         const scale = Math.max(siteWalker.stepMetres, n);
         ground.advance();
         const m = c.step(ground.current(), [dx / scale, dz / scale]);
-        if (m.kind === "Idle") continue;
+        if (m.kind === "Idle") {
+          // Input is still charged to the measured swing. An Idle must
+          // not smuggle a changed support or an airborne intermediate pose.
+          expect(m.pose).toEqual(before);
+          idle++;
+          continue;
+        }
         if (m.kind !== "Moved") {
           if (wall && m.kind === "Blocked") {
+            blocked++;
             expect(c.snapshot()).toEqual(before);
             expect(m).toMatchObject({ reason: "obstacle", owner: "site:" + host.id });
             return;
@@ -177,6 +190,21 @@ export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePl
     expect(visited.size).toBe(edges.length);
     expect(c.snapshot()?.support).toBe("survey:land");
     expect([...checked].sort()).toEqual(topology.selection?.edges);
-    return moves;
+    return { moves, idle, blocked };
+  };
+  return { run, start, floor };
+}
+
+/** @param plan - Checked survey. @param mesh - Its transferred stock.
+ * @param host - Named modular Level. @returns Its standalone walk length. */
+export function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
+  const { run, start } = roomCircuit(plan, mesh, host);
+  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+    const spawn = ground.controller.reset(ground.current(), start);
+    expect(spawn, JSON.stringify(spawn)).toMatchObject({
+      kind: "Placed",
+      pose: { support: "survey:land" },
+    });
+    return run(ground, surfaces).moves;
   });
 }
