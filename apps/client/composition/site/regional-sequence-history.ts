@@ -9,6 +9,7 @@ import {
   hasRegionalSequence,
   regionalPriorEdition,
   type RegionalPrior,
+  type RegionalPriorHandoff,
 } from "./regional-sequence-contract";
 
 const shortHistory = 16;
@@ -182,5 +183,36 @@ export function priorResidents(
     known.before.head === before.head &&
     known.before.view === before.view
     ? proof.residents
+    : undefined;
+}
+
+const priorHandoffs = new WeakMap<RegionalPriorHandoff, ReverifiedRegionalPrior>();
+
+/** Preserve this one completed native passage through the in-progress
+ * cold reader. The handle contains no native payload or new authority. */
+export function carryRegionalPrior(
+  proof: ReverifiedRegionalPrior,
+): RegionalPriorHandoff | undefined {
+  if (!proof.native || !issued.get(proof)?.current()) return;
+  const handoff = Object.freeze({ kind: "RegionalPriorHandoff" } as const);
+  priorHandoffs.set(handoff, proof);
+  return handoff;
+}
+
+/** One-time consumption. It cannot reauthorize another view, receiver,
+ * hold or epoch, even if both the coordinates and snapshot bytes match. */
+export function takeRegionalPrior(
+  root: WorldJournal,
+  kit: SiteInstallation,
+  before: GenerationSnapshot,
+  prior: RegionalPrior,
+  handoff: RegionalPriorHandoff,
+): ReverifiedRegionalPrior | undefined {
+  const proof = priorHandoffs.get(handoff);
+  priorHandoffs.delete(handoff);
+  return proof?.native &&
+    canonicalJson(proof.link) === canonicalJson(prior) &&
+    priorResidents(root, kit, before, proof)
+    ? proof
     : undefined;
 }

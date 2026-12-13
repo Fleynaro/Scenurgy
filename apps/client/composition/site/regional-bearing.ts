@@ -39,6 +39,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
+import type { ReceiveVerifiedRegionalPrior } from "./regional-sequence-contract";
 import { hasEmbeddedBearing, regionalEmbeddedEdition } from "./regional-grade";
 import { measureRegionalThroughSeam, type RegionalRoadHalf } from "./regional-seam";
 import { frontierPacketBytes } from "../../compute/site/packet";
@@ -88,6 +89,8 @@ export type RegionalBearingServices = {
   readonly prepareThroughSeats?: PrepareRoadSeats;
 };
 export interface RegionalBearingRead {
+  /** Keep this read's first native pair only for a complete chained archive. */
+  readonly receiveVerifiedPrior?: ReceiveVerifiedRegionalPrior;
   /** Existing bound route under exact archive recovery only. */
   readonly restored?: AssetBinding;
   readonly companion?: AssetBinding;
@@ -383,6 +386,8 @@ export async function inspectHeldSettlementBearing(
     const embedded = readEmbeddedBearingLimits(frontage?.embedded);
     if (
       !supportedWidth(widthMm) ||
+      (frontage?.receiveVerifiedPrior &&
+        (!frontage.restored || !frontage.companion || !frontage.raisedLotSource)) ||
       (frontage?.raisedLotSource && !embedded) ||
       (frontage?.embedded !== undefined &&
         (!embedded || !hasEmbeddedBearing(kit) || frontage.through || frontage.lotSource))
@@ -400,6 +405,7 @@ export async function inspectHeldSettlementBearing(
       frontage?.restored,
       frontage?.companion,
       services,
+      frontage?.receiveVerifiedPrior,
     );
     const result =
       held.kind === "Source"

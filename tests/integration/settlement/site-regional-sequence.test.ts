@@ -27,6 +27,13 @@ import {
 } from "../../../apps/client/composition/site/flight-region-review";
 import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
 import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
+import {
+  carryRegionalPrior,
+  takeRegionalPrior,
+  verifyRegionalPrior,
+} from "../../../apps/client/composition/site/regional-sequence-history";
+import { regionalPriorEdition } from "../../../apps/client/composition/site/regional-sequence-contract";
+import { restoreRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
 import { transport } from "../assets/site-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import {
@@ -112,7 +119,20 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
   assert(created.kind === "Committed", JSON.stringify(created));
   const telemetry = new Telemetry("test.two-regional-releases", false);
   const span = telemetry.start("one.timeline");
-  const lane = transport(telemetry, kit);
+  const pages: string[] = [];
+  const lane = transport(telemetry, kit, (reply) => {
+    if (!reply || typeof reply !== "object" || !("value" in reply)) return;
+    const packet: unknown = reply.value;
+    if (
+      packet &&
+      typeof packet === "object" &&
+      "geometry" in packet &&
+      "cell" in packet &&
+      Array.isArray(packet.cell) &&
+      packet.cell.length === 2
+    )
+      pages.push(packet.cell.map(Number).join(":"));
+  });
   const services = {
     pool: { prepareAfterAdmission: lane.pool },
     telemetry,
@@ -215,6 +235,7 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     expect(saved.receipts.slice(0, 3)).toEqual(completedFirst.receipts);
     const cold = WorldJournal.recover(root, saved).fork(name("readonly"));
     const before = cold.snapshot();
+    const previousDeliveries = pages.length;
     const both = await restoreSequentialRegions(cold, kit, services, signal);
     assert(both, "Cold sequence refused fully matched native history");
     expect(both.first.asset.owner).toBe(oldest.road);
@@ -223,6 +244,35 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     expect(both.second.dwelling.asset.owner).toBe(built.dwelling);
     expect(both.second.display.lotPage).toEqual(built.focus);
     expect(both.first.used.obligation).not.toBe(both.second.used.obligation);
+    // Two source addresses for each verified pair, once per complete
+    // receiver. No second set of unchanged first-pair Worker receipts.
+    const expectedPages = [...both.first.display.pages, ...both.second.display.pages].map(
+      ({ cell }) => cell.join(":"),
+    );
+    expect(expectedPages).toHaveLength(4);
+    expect(pages.slice(previousDeliveries)).toEqual(expectedPages);
+    // Compare each native stream against independent ordinary pair
+    // readback. That reader does not request or receive the predecessor handoff.
+    for (const [checkpoint, owner, pair] of [
+      [completedFirst, oldest.dwelling, both.first],
+      [saved, built.dwelling, both.second],
+    ] as const) {
+      const independent = await restoreRegionalRaisedPair(
+        WorldJournal.recover(root, checkpoint),
+        kit,
+        owner,
+        services,
+        signal,
+      );
+      assert(independent);
+      expect(pair.asset).toEqual(independent.asset);
+      expect(pair.dwelling.asset).toEqual(independent.dwelling.asset);
+      expect(pair.levels).toEqual(independent.levels);
+      expect(pair.display).toEqual(independent.display);
+      expect(pair.native.near).toEqual(independent.native.near);
+      expect(pair.native.far).toEqual(independent.native.far);
+    }
+
     for (const body of [both.first, both.second]) {
       expect(body.native.retaining?.plate.collision.indices.length).toBeGreaterThan(0);
       expect(body.native.near.geometry.batches.length).toBeGreaterThan(0);
@@ -287,16 +337,16 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
       }),
     ).resolves.toBeUndefined();
 
-    // Retire the actual cold transfer while the new projection is being
-    // verified. Receiving even an honest packet cannot create a partial view.
+    // Cancel as the first second-pair support page arrives: the old
+    // pair already completed its one native verification, but no
+    // partial result or stale handoff may leave the cold receiver.
     const closed = new AbortController();
-    let cancelledPacket = false;
+    let cancelledPacket = 0;
     const interrupted = transport(telemetry, kit, (packet) => {
       if (!packet || typeof packet !== "object" || !("value" in packet)) return;
       const value: unknown = packet.value;
       if (!value || typeof value !== "object" || !("geometry" in value)) return;
-      cancelledPacket = true;
-      closed.abort();
+      if (++cancelledPacket === both.first.display.pages.length + 1) closed.abort();
     });
     const waiting = await continueSaved(saved, secondView),
       unchanged = waiting.journal.snapshot();
@@ -306,11 +356,50 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
           services: { ...services, pool: { prepareAfterAdmission: interrupted.pool } },
         }),
       ).rejects.toMatchObject({ name: "AbortError" });
-      expect(cancelledPacket).toBe(true);
+      expect(cancelledPacket).toBe(both.first.display.pages.length + 1);
       expect(waiting.journal.snapshot()).toStrictEqual(unchanged);
     } finally {
       interrupted.pool.dispose();
     }
+
+    // Exercise the operation-only handoff with actual native proof. No
+    // view can accept an equal-value copy, an unrelated new hold, or a
+    // changed writer epoch. Consumption never authorizes a second reader.
+    const isolated = WorldJournal.recover(root, saved);
+    const sealedAt = isolated.snapshot();
+    const link = {
+      edition: regionalPriorEdition,
+      birthRevision: 3,
+      hold: firstHold.reservation,
+      road: oldest.road,
+      house: oldest.dwelling,
+      witness: both.first.witness.digest,
+    } as const;
+    const proof = await verifyRegionalPrior(isolated, kit, sealedAt, link, services, signal, true);
+    assert(proof?.native);
+    const handle = carryRegionalPrior(proof),
+      anotherHold = carryRegionalPrior(proof),
+      exposed = carryRegionalPrior(proof),
+      staleHandle = carryRegionalPrior(proof);
+    assert(handle && anotherHold && exposed && staleHandle);
+    expect(takeRegionalPrior(isolated, kit, sealedAt, link, { ...handle })).toBeUndefined();
+    expect(takeRegionalPrior(isolated, kit, sealedAt, link, handle)).toBe(proof);
+    expect(takeRegionalPrior(isolated, kit, sealedAt, link, handle)).toBeUndefined();
+    expect(
+      takeRegionalPrior(
+        isolated,
+        kit,
+        sealedAt,
+        { ...link, hold: secondHold.reservation },
+        anotherHold,
+      ),
+    ).toBeUndefined();
+    const otherReceiver = WorldJournal.recover(root, saved);
+    expect(
+      takeRegionalPrior(otherReceiver, kit, otherReceiver.snapshot(), link, exposed),
+    ).toBeUndefined();
+    isolated.acquireWriter();
+    expect(takeRegionalPrior(isolated, kit, sealedAt, link, staleHandle)).toBeUndefined();
 
     // Corrupt the *prior* birth witness of an otherwise internally valid
     // checkpoint. Make the document digest self-consistent; an archive

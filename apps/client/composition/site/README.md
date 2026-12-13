@@ -299,6 +299,11 @@ CAS writer cannot partially birth the second pair.
 
 The [cold sequence reader](regional-sequence-read.ts) verifies both native
 pairs and the complete terrain/owner/hold census, or returns no pair set.
+The prior native result already verified by the second replay crosses a
+single-use handoff inside that one read. Its exact World, head, view,
+catalogue and hold must still agree at the final census. Nothing is
+cached across calls, views, or G movements; live authoring continues to
+run its own independent measurements.
 The [targeted integration](../../../../tests/integration/settlement/site-regional-sequence.test.ts)
 publishes both road/house pairs on one timeline, each with its own
 separately approved Reserve and Build, then restores them from a cold

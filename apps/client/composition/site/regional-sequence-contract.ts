@@ -33,6 +33,12 @@ export function hasRegionalSequence(catalog: Catalog) {
   );
 }
 
+/** Opaque per-call label. Absent from the World proof and all saved bytes. */
+export interface RegionalPriorHandoff {
+  readonly kind: "RegionalPriorHandoff";
+}
+export type ReceiveVerifiedRegionalPrior = (handoff: RegionalPriorHandoff) => void;
+
 export const regionalPriorEdition = "site:raised-sequence-prior/v1";
 export interface RegionalPrior {
   readonly edition: typeof regionalPriorEdition;

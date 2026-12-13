@@ -23,6 +23,7 @@ import {
 } from "./regional-frontage";
 import { hasEmbeddedBearing } from "./regional-grade";
 import { houseRole } from "./regional-lot-binding";
+import type { ReceiveVerifiedRegionalPrior } from "./regional-sequence-contract";
 import { measureRaisedPairLot } from "./regional-lot-stock";
 import { assembleRegionalLotUse, regionalLotRequirement } from "./regional-lot";
 import {
@@ -44,6 +45,7 @@ interface BornPair {
   readonly house: AssetBinding;
   /** Only a verified recorded birth batch can name a prior revision here. */
   readonly priorRevision: number;
+  readonly receiveVerifiedPrior?: ReceiveVerifiedRegionalPrior;
 }
 
 /** Reopen the same prior hold and perform the actual two-provider geometry
@@ -99,6 +101,7 @@ async function preparePair(
       raisedLotSource: true,
       embedded: requested.road,
       ...(born && { restored: born.road, companion: born.house }),
+      ...(born?.receiveVerifiedPrior && { receiveVerifiedPrior: born.receiveVerifiedPrior }),
     },
   );
   if (!road || !current()) return;
@@ -331,6 +334,7 @@ export function submitRegionalRaisedPair(
  * @param owner - Either recorded member identity, not an unbuilt claim.
  * @param services - Existing bounded Worker reads for independent reconstruction.
  * @param signal - Cancels source verification; never mutates the journal.
+ * @param receiveVerifiedPrior - Optional one-call recipient of the already verified predecessor, never write authority.
  * @returns Checked meshes and bindings for both members, or no usable pair. */
 export async function restoreRegionalRaisedPair(
   world: WorldJournal,
@@ -338,6 +342,7 @@ export async function restoreRegionalRaisedPair(
   owner: DurableId,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  receiveVerifiedPrior?: ReceiveVerifiedRegionalPrior,
 ) {
   const before = world.snapshot();
   const { head, view } = before;
@@ -385,7 +390,12 @@ export async function restoreRegionalRaisedPair(
     qualification,
     services,
     signal,
-    { road, house, priorRevision: born.priorRevision },
+    {
+      road,
+      house,
+      priorRevision: born.priorRevision,
+      ...(receiveVerifiedPrior && { receiveVerifiedPrior }),
+    },
   );
   if (!ready) return;
   const prior = { ...head, revision: born.priorRevision };

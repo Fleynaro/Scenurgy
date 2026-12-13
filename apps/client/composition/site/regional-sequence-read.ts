@@ -7,8 +7,12 @@ import { reopenCompanionRoot } from "./companion-read";
 import type { RegionalBearingServices } from "./regional-bearing";
 import { houseRole } from "./regional-lot-binding";
 import { restoreRegionalRaisedPair } from "./regional-pair";
-import { hasRegionalSequence, parseRegionalPrior } from "./regional-sequence-contract";
-import { verifyRegionalPrior } from "./regional-sequence-history";
+import {
+  hasRegionalSequence,
+  parseRegionalPrior,
+  type RegionalPriorHandoff,
+} from "./regional-sequence-contract";
+import { takeRegionalPrior } from "./regional-sequence-history";
 
 function retainedPrior(value: unknown) {
   return value && typeof value === "object" && "sequentialPrior" in value
@@ -76,17 +80,15 @@ export async function restoreSequentialRegions(
     if (error instanceof WorldFault && error.code === "BudgetExceeded") return;
     throw error;
   }
-  const second = await restoreRegionalRaisedPair(root, kit, house, services, signal);
-  if (!second || !current()) return;
-  const prior = await verifyRegionalPrior(
-    root,
-    kit,
-    root.snapshot(),
-    previous,
-    services,
-    signal,
-    true,
-  );
+  const before = root.snapshot();
+  const handoff: { prior?: RegionalPriorHandoff } = {};
+  const second = await restoreRegionalRaisedPair(root, kit, house, services, signal, (prior) => {
+    handoff.prior = prior;
+  });
+  if (!second || !current() || !handoff.prior) return;
+  const prior = takeRegionalPrior(root, kit, before, previous, handoff.prior);
+  // Both uses of the prior are inside this one receiver, at the same sealed
+  // root/read lease. No data is made available to another view or attempt.
   if (!prior?.native || !current()) return;
   const first = prior.native.pair;
   const originalGround = prior.native.roster.carrier;

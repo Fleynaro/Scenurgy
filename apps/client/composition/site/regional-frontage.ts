@@ -46,6 +46,7 @@ import { bindNativeConnection } from "../transport/native-connect-stock";
 import { inspectHeldSettlementBearing, type RegionalBearingServices } from "./regional-bearing";
 import { hasEmbeddedBearing, raisedPavementSide, regionalEmbeddedEdition } from "./regional-grade";
 import type { retainedRegionalPairEdition } from "./regional-pair-profile";
+import type { ReceiveVerifiedRegionalPrior } from "./regional-sequence-contract";
 import { regionalThroughSeamSitePack } from "./regional-seam";
 
 const namespace = "regionfrontage";
@@ -108,6 +109,7 @@ async function measure(
   {
     restored,
     lotSource,
+    receiveVerifiedPrior,
     raisedLotSource,
     companion,
     embedded,
@@ -115,6 +117,7 @@ async function measure(
     readonly restored?: AssetBinding;
     readonly lotSource?: true;
     readonly raisedLotSource?: true;
+    readonly receiveVerifiedPrior?: ReceiveVerifiedRegionalPrior;
     readonly companion?: AssetBinding;
     readonly embedded?: EmbeddedBearingLimits;
   } = {},
@@ -128,6 +131,7 @@ async function measure(
     ...(restored && { restored }),
     ...(lotSource && { lotSource }),
     ...(raisedLotSource && { raisedLotSource }),
+    ...(receiveVerifiedPrior && { receiveVerifiedPrior }),
     ...(through && { through: true }),
     ...(companion && { companion }),
     ...(embedded && { embedded }),

@@ -47,6 +47,7 @@ import {
   hasRegionalSequence,
   parseRegionalPrior,
   type RegionalPrior,
+  type ReceiveVerifiedRegionalPrior,
 } from "./site/regional-sequence-contract";
 import {
   measuredRegionalClaim,
@@ -730,6 +731,7 @@ export async function reopenHeldSettlement(
   restored?: AssetBinding,
   companion?: AssetBinding,
   services?: RegionalBearingServices,
+  receiveVerifiedPrior?: ReceiveVerifiedRegionalPrior,
 ) {
   signal.throwIfAborted();
   if (!centeredHoldEdition(kit)) return unsupported;
@@ -780,11 +782,21 @@ export async function reopenHeldSettlement(
     (!previous || !services || !hasRegionalSequence(kit.metadata))
   )
     return unsupported;
-  const earlier =
-    previous && services
-      ? await (
-          await import("./site/regional-sequence-history")
-        ).verifyRegionalPrior(journal, kit, snapshot, previous, services, signal)
+  // Only a complete cold co-birth reader can retain the native prior of
+  // this *same* measurement. Live planning/F11 always independently read it.
+  if (receiveVerifiedPrior && (!previous || !restored || !companion)) return unsupported;
+  const history = previous && (await import("./site/regional-sequence-history"));
+  const earlier: ReverifiedRegionalPrior | undefined =
+    previous && services && history
+      ? await history.verifyRegionalPrior(
+          journal,
+          kit,
+          snapshot,
+          previous,
+          services,
+          signal,
+          !!receiveVerifiedPrior,
+        )
       : undefined;
   if (previous && !earlier) return incomplete;
   const latest = restored
@@ -856,6 +868,11 @@ export async function reopenHeldSettlement(
     saved.claims.some((c) => c.owner !== carrier.owner || c.frame !== carrier.frame)
   )
     return incomplete;
+  if (receiveVerifiedPrior) {
+    const handoff = earlier && history?.carryRegionalPrior(earlier);
+    if (!handoff) return incomplete;
+    receiveVerifiedPrior(handoff);
+  }
   // A revived record has the same bytes, not the same in-memory lifetime.
   // Its new read lease still fences this exact live revision.
   return {
