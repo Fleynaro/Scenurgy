@@ -182,6 +182,8 @@ export { siteRangeBehavior } from "./builders/site/optics";
 /** Detached read of a fully measured local dry landing; never a World grant. */
 export {
   measureDryLanding,
+  verifyBuiltDryLanding,
+  walkApproachPart,
   type DryLandingContact,
   type DryLandingProfile,
   type DryLandingResult,

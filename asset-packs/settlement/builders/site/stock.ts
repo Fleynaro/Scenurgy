@@ -10,6 +10,7 @@ import { acceptsGraph, topologySize, validGraphLimits } from "../../site/topolog
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { siteOptics } from "./optics";
+import type { DryLandingProfile } from "./dry-landing";
 import { localFlight } from "./flight";
 import { sitePalette, type Palette } from "./palette";
 import { buildShell, pavedSill } from "./shell";
@@ -193,6 +194,9 @@ export interface SiteStockRecipe {
   readonly water: boolean;
   readonly entrance: boolean;
   readonly useApproach: boolean;
+  /** Opt-in owned dry entry at the existing survey's front rim. An actual
+   * independent near/far/native receiver must check it before the first write. */
+  readonly walkApproach?: DryLandingProfile;
   /** Functional interfaces supplied under this exact catalog. */
   readonly services: readonly string[];
   /** Maximum simultaneous distinct consumers of this owner. Absence adds no numeric bound
@@ -236,6 +240,7 @@ export function siteStockRegistry(
   catalog?: Catalog,
 ) {
   const forms = new Map<string, SiteStockRecipe>();
+  let hasWalkApproach = false;
   const offers = new Map<string, SiteStockRecipe>();
   const measurements = new Map<
     string,
@@ -323,8 +328,10 @@ export function siteStockRegistry(
     const row = Object.freeze({
       ...recipe,
       ...(selection && { graphSelection: Object.freeze({ ...selection }) }),
+      ...(recipe.walkApproach && { walkApproach: Object.freeze({ ...recipe.walkApproach }) }),
       services: Object.freeze([...recipe.services]),
     });
+    hasWalkApproach ||= row.walkApproach !== undefined;
     forms.set(row.form, row);
     offers.set(key, row);
   }
@@ -339,6 +346,7 @@ export function siteStockRegistry(
     ),
     assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
     rows: Object.freeze([...forms.values()]),
+    hasWalkApproach,
     hasMeasurements: measurements.size !== 0,
     hasMeasuredRules:
       measurements.size > 0 &&

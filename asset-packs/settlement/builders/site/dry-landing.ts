@@ -4,7 +4,8 @@ import { sitePathLiftM, sitePedestrian, type SitePlan } from "../../site/model";
 import { literalScale, literalTick } from "../../transport/literal-faces";
 import { hasFrontage } from "./frontage";
 import { siteRangeBehavior } from "./optics";
-import type { SiteGeometry, SitePoint } from "./stream";
+import type { SiteGeometry, SitePoint, Stock } from "./stream";
+import { sitePose } from "../../site/contact";
 
 /** A requested dry approach, in metres. The stock's local +Z front determines
  * the frame; a Director cannot nominate an unrelated road rim or a new owner. */
@@ -15,6 +16,27 @@ export interface DryLandingProfile {
   readonly headroomM: number;
   /** Descent distance inward from the road, entirely inside the graded parcel. */
   readonly runM: number;
+}
+
+/** A manifest declares only these fixed SI controls, never a World pose,
+ * clearance result or external executable reader. */
+export function validWalkApproach(raw: unknown): raw is DryLandingProfile {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.keys(raw).length !== 3)
+    return false;
+  const { widthM, headroomM, runM } = raw as Record<string, unknown>;
+  const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  return (
+    finite(widthM) &&
+    finite(headroomM) &&
+    finite(runM) &&
+    widthM >=
+      2 * (sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM) &&
+    widthM < 3 &&
+    headroomM >= sitePedestrian.height + 2 * sitePedestrian.skinMetres &&
+    headroomM <= 3 &&
+    runM >= 0.4 &&
+    runM <= 2
+  );
 }
 
 export interface DryLandingContact extends RouteMesh {
@@ -46,6 +68,11 @@ export type DryLandingResult =
     };
 
 type Failed = Extract<DryLandingResult, { kind: "Refused" }>["reason"];
+type IndexedTriangle = readonly [SitePoint, SitePoint, SitePoint];
+type PlateMatch = { readonly faces: readonly IndexedTriangle[]; readonly found: boolean[] };
+
+/** Stable construction slot, not a semantic capability alias or a permit. */
+export const walkApproachPart = "frontage.dry-landing";
 type Scanned = {
   readonly ground: Face[];
   readonly paved: Face[];
@@ -57,6 +84,7 @@ type Scanned = {
   readonly soil: number;
   readonly rim: number;
   readonly framePoint: (p: SitePoint) => SitePoint;
+  readonly plate?: PlateMatch;
   count: number;
 };
 
@@ -72,6 +100,78 @@ const directions = [
 ] as const;
 const roadCollarM = 0.14;
 const insideBeyondRestM = 0.06;
+const margin = 2 ** -15;
+const plateOrder = [
+  [0, 1, 2],
+  [0, 2, 3],
+] as const;
+
+function plateCorners(u: number, y: number, v: number, half: number, p: DryLandingProfile) {
+  const rim = Math.fround(v + half),
+    finish = Math.fround(rim - p.runM),
+    floor = Math.fround(y),
+    road = Math.fround(y + sitePathLiftM);
+  const left = Math.fround(u - p.widthM / 2 - margin),
+    right = Math.fround(u + p.widthM / 2 + margin);
+  const corners = [
+    [left, floor, finish],
+    [left, road, rim],
+    [right, road, rim],
+    [right, floor, finish],
+  ] as const;
+  return { corners, rim, finish, floor, road, left, right };
+}
+
+function directionsFor(dx: number, dz: number) {
+  return {
+    align: ([x, y, z]: SitePoint): SitePoint => [dz * x - dx * z, y, dx * x + dz * z],
+    outward: ([u, y, v]: SitePoint): SitePoint => [dz * u + dx * v, y, -dx * u + dz * v],
+  };
+}
+
+/** Emit only on a caller-approved dry frontage in the already verified local
+ * stock frame. This is authentic construction; a separate reader must still
+ * verify that it joins the actual ground/path and that nothing blocks it. */
+export function emitWalkApproach(frame: Stock, depth: number, profile: DryLandingProfile) {
+  const k = frame.yaw / (Math.PI / 2);
+  if (!Number.isInteger(k)) throw Error("Walk approach requires cardinal frame");
+  const direction = directions[((k % 4) + 4) % 4];
+  if (!direction) throw Error("Unsupported walk approach frame");
+  const { align, outward } = directionsFor(direction[0], direction[1]);
+  const [u, y, v] = align(frame.origin);
+  const { corners } = plateCorners(u, y, v, depth * 0.5, profile);
+  frame.mesh.face(
+    frame.owner,
+    walkApproachPart,
+    "stone",
+    0xa5a499,
+    corners.map(outward),
+    undefined,
+    undefined,
+    true,
+    { kind: "opaque" },
+    true,
+  );
+}
+
+/** Winding matters. Index start within one oriented triangle does not. */
+function takePlate(triangle: IndexedTriangle, match: PlateMatch) {
+  for (const [i, expected] of match.faces.entries()) {
+    if (
+      expected.some((_, j) =>
+        expected.every((p, k) => {
+          const q = triangle[(j + k) % 3];
+          return !!q && p.every((n, axis) => n === q[axis]);
+        }),
+      )
+    ) {
+      if (match.found[i]) return "duplicate";
+      match.found[i] = true;
+      return "matched";
+    }
+  }
+  return "absent";
+}
 
 /** @param p - Exact XYZ coordinates (no approximate metre→tick snapping). */
 function tickPoint(p: SitePoint): Point | undefined {
@@ -91,13 +191,15 @@ function examine(
   mesh: RouteMesh,
   from: number,
   to: number,
-  style: "ground" | "path" | "obstacle" | "nonrigid" | null,
+  style: "ground" | "path" | "obstacle" | "nonrigid" | "plate" | "owner-contact" | null,
   scan: Scanned,
 ): Failed | undefined {
   const { indices, positions } = mesh;
   if (
     !(positions instanceof Float32Array) ||
     !(indices instanceof Uint16Array || indices instanceof Uint32Array) ||
+    !(positions.buffer instanceof ArrayBuffer) ||
+    !(indices.buffer instanceof ArrayBuffer) ||
     !Number.isInteger(from) ||
     !Number.isInteger(to) ||
     from < 0 ||
@@ -125,6 +227,11 @@ function examine(
       b = decode(i + 1),
       c = decode(i + 2);
     if (!a || !b || !c) return "InvalidStream";
+    if (scan.plate && (style === "plate" || style === "owner-contact")) {
+      const matched = takePlate([a, b, c], scan.plate);
+      if (matched === "matched") continue;
+      if (matched === "duplicate" || style === "plate") return "InvalidStream";
+    }
     const lo = [
       Math.min(a[0], b[0], c[0]),
       Math.min(a[1], b[1], c[1]),
@@ -224,6 +331,28 @@ export function measureDryLanding(
   owner: string,
   profile: DryLandingProfile,
 ): DryLandingResult {
+  return inspectDryLanding(plan, source, owner, profile, false);
+}
+
+/** Require the same plate in owner-attributed near/far and independent rigid
+ * delivery. A missing, retagged, offset, flipped or repeated face cannot pass.
+ * Still read-only; only the host can supply the exact accepted stock recipe. */
+export function verifyBuiltDryLanding(
+  plan: SitePlan,
+  source: DryLandingSource,
+  owner: string,
+  profile: DryLandingProfile,
+): DryLandingResult {
+  return inspectDryLanding(plan, source, owner, profile, true);
+}
+
+function inspectDryLanding(
+  plan: SitePlan,
+  source: DryLandingSource,
+  owner: string,
+  profile: DryLandingProfile,
+  requireBuilt: boolean,
+): DryLandingResult {
   const refused = (reason: Failed, stream?: "near" | "far" | "contact"): DryLandingResult => ({
     kind: "Refused",
     reason,
@@ -256,20 +385,19 @@ export function measureDryLanding(
   )
     return refused("Scope");
 
-  const [dx, dz] = direction;
-  const align = ([x, y, z]: SitePoint): SitePoint => [dz * x - dx * z, y, dx * x + dz * z];
-  const outward = ([u, y, v]: SitePoint): SitePoint => [dz * u + dx * v, y, -dx * u + dz * v];
-  const metre = (i: number) => (i + 0.5 - plan.size * 0.5) * step;
-  const [u, , v] = align([metre(p.at[0]), p.y, metre(p.at[1])]);
-  const rimM = Math.fround(v + (p.depth * step) / 2);
-  const finishM = Math.fround(rimM - runM);
-  const floorM = Math.fround(p.y),
-    roadM = Math.fround(p.y + sitePathLiftM);
-  // Pad the two limits outward by one worst-case local Float32 allowance.
-  // We test this actual width, not a bound rounded inward to fit the patch.
-  const margin = 2 ** -15;
-  const left = Math.fround(u - widthM / 2 - margin),
-    right = Math.fround(u + widthM / 2 + margin);
+  const { align, outward } = directionsFor(direction[0], direction[1]);
+  const pose = sitePose(p, step);
+  const centre = plan.size * step * 0.5;
+  const [u, y, v] = align([pose.x - centre, p.y, pose.z - centre]);
+  const {
+    corners,
+    rim: rimM,
+    finish: finishM,
+    floor: floorM,
+    road: roadM,
+    left,
+    right,
+  } = plateCorners(u, y, v, (p.depth * step) / 2, profile);
   const start = tickPoint([left, floorM, Math.fround(v - insideBeyondRestM)]),
     stop = tickPoint([
       right,
@@ -302,10 +430,17 @@ export function measureDryLanding(
     ground: [],
     paved: [],
     count: 0,
+    ...(requireBuilt && {
+      plate: {
+        faces: plateOrder.map(([a, b, c]) => [corners[a], corners[b], corners[c]]),
+        found: [false, false],
+      },
+    }),
   };
   const owners = new Set(plan.placed.map(({ id }) => id));
   const expected = owners.size;
   const verifyCover = () =>
+    (scan.plate?.found.some((found) => !found) ? "Coverage" : undefined) ??
     coverage(scan, start[1], start[2], rim, scan.ground) ??
     coverage(scan, road, rim, stop[2], scan.paved);
   try {
@@ -332,11 +467,14 @@ export function measureDryLanding(
           if (from !== cursor || (part.owner !== null && !owners.has(part.owner)))
             return refused("InvalidStream", tier);
           const mode = siteRangeBehavior(batch, part);
-          const style =
-            part.owner === null &&
-            mode.solid &&
-            mode.opaque &&
-            (part.part === "ground" || part.part === "path")
+          const approved = requireBuilt && part.owner === owner && part.part === walkApproachPart;
+          if (approved && (!mode.solid || !mode.opaque)) return refused("InvalidStream", tier);
+          const style = approved
+            ? "plate"
+            : part.owner === null &&
+                mode.solid &&
+                mode.opaque &&
+                (part.part === "ground" || part.part === "path")
               ? part.part
               : mode.solid || mode.opaque
                 ? "obstacle"
@@ -350,6 +488,7 @@ export function measureDryLanding(
       const issue = verifyCover();
       if (issue) return refused(issue, tier);
       scan.ground.length = scan.paved.length = 0;
+      scan.plate?.found.fill(false);
     }
     if (
       source.contacts.length !== expected + 1 ||
@@ -363,7 +502,11 @@ export function measureDryLanding(
         contact,
         0,
         contact.indices.length,
-        contact.owner === null ? null : "obstacle",
+        contact.owner === null
+          ? null
+          : requireBuilt && contact.owner === owner
+            ? "owner-contact"
+            : "obstacle",
         scan,
       );
       if (issue) return refused(issue, "contact");
@@ -375,12 +518,6 @@ export function measureDryLanding(
   }
   // Upward winding and both boundary edges are explicit. Like the existing
   // building frontage surface, this is an open static panel, not terrain fill.
-  const corners: readonly SitePoint[] = [
-    [left, floorM, finishM],
-    [left, roadM, rimM],
-    [right, roadM, rimM],
-    [right, floorM, finishM],
-  ];
   const plate = {
     positions: Float32Array.from(corners.flatMap(outward)),
     indices: Uint16Array.of(0, 1, 2, 0, 2, 3),

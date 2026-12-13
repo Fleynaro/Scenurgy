@@ -8,6 +8,7 @@ import type { SiteItem, SiteStyle } from "../../site/model";
 import type { SiteParcel } from "../../site/parcel";
 import { sitePalette } from "./palette";
 import { enrolledGroundSurvey } from "./native-ground";
+import { emitWalkApproach, type DryLandingProfile } from "./dry-landing";
 import type { SiteGeometry, SiteMaterial, SitePoint, Stock } from "./stream";
 
 /** Only existing non-emissive surface families are opt-in projections.
@@ -73,6 +74,9 @@ export interface SiteAssetOffer {
   readonly frontage?: SiteFrontage | undefined;
   /** Ground-bound stock can reserve a clear approach without claiming a doorway. */
   readonly useApproach?: boolean;
+  /** Explicit physical dry entry, reserved inside this offer's verified parcel.
+   * Cannot be combined with another geometry protocol for the same threshold. */
+  readonly walkApproach?: DryLandingProfile;
   /** A load-bearing interface such as a rail bed or parking apron, charged
    * to the same owner and verified with the same independently measured mesh. */
   readonly support?: (frame: Stock) => void;
@@ -398,6 +402,8 @@ export function siteAssetPack(
   });
   const recipes: SiteProviderPack["recipes"] = offers.map((offer) => {
     const { name, label, services, parcel, inspect, survey } = offer;
+    if (offer.walkApproach && (!offer.slotNamespace || offer.frontage || offer.support))
+      throw Error("Walk approach cannot replace a different frontage");
     const type = prefix + name,
       provider = prefix + "build." + name;
     symbols.push(
@@ -416,8 +422,12 @@ export function siteAssetPack(
       floors: offer.floors ?? 1,
       maxFloors: offer.maxFloors ?? 1,
       water: false,
-      entrance: !!offer.frontage,
+      entrance: !!(offer.frontage || offer.walkApproach),
       useApproach: offer.useApproach ?? false,
+      ...(offer.walkApproach && {
+        walkApproach: offer.walkApproach,
+        verifySlots: "native/v1" as const,
+      }),
       build(frame, item, width, depth, seed, access) {
         // The whole-site tiers use the native middle and distant meshes. LOD0
         // with fine interiors remains independently resident in the native pack.
@@ -425,6 +435,7 @@ export function siteAssetPack(
         if (access && offer.frontage)
           paveFrontage(frame, native, offer.frontage, depth / item.depth, depth, offer.support);
         else offer.support?.(frame);
+        if (access && offer.walkApproach) emitWalkApproach(frame, depth, offer.walkApproach);
         projectSiteAsset(frame, native, offer.slotNamespace);
       },
       verify(item, mesh) {
@@ -458,7 +469,12 @@ export function siteAssetPack(
     }
   for (const [i, recipe] of recipes.entries()) {
     const offer = offers[i];
-    const native = offer && !offer.frontage && !offer.support && enrolledGroundSurvey(offer.survey);
+    const native =
+      offer &&
+      !offer.frontage &&
+      !offer.support &&
+      !offer.walkApproach &&
+      enrolledGroundSurvey(offer.survey);
     if (native) fixture.set(recipe.build, { inspect: recipe.verify, native });
   }
   return { namespace, version, symbols, uses, recipes };

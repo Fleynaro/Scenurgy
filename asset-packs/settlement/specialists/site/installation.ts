@@ -81,6 +81,7 @@ import {
 } from "@scenurgy/contracts";
 import type { Catalog, PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { defaultSiteStock, siteStockRegistry, stockRecipes } from "../../builders/site/stock";
+import { validWalkApproach } from "../../builders/site/dry-landing";
 import type { SiteStockRecipe, SiteStockRegistry } from "../../builders/site/stock";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
@@ -586,6 +587,14 @@ export async function installSiteProviders(
         !row.form.startsWith(ns) ||
         !row.version ||
         row.pavedSill !== undefined ||
+        (row.walkApproach !== undefined &&
+          (!validWalkApproach(row.walkApproach) ||
+            row.water ||
+            row.groundJoint ||
+            row.approaches ||
+            !row.entrance ||
+            !row.useApproach ||
+            row.verifySlots !== "native/v1")) ||
         (row.serviceCapacity !== undefined &&
           (!Number.isSafeInteger(row.serviceCapacity) || row.serviceCapacity < 0)) ||
         typeof build !== "function" ||

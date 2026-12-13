@@ -24,111 +24,118 @@ function finish(style: SiteStyle, seed: number) {
 
 /** Planar static civic fixtures. No fountain supplies clean water, and playground
  * components do not claim simulated play, timekeeping, plumbing or power. */
-export default siteAssetPack(
-  "civic-fixtures",
-  "1.0.0",
-  {
-    WaterDisplay: "Decorative water feature",
-    Monument: "Outdoor landmark fixture",
-    RecreationFixture: "Static recreation fixture",
-    ShadeStructure: "Open shade structure",
-    PublicClock: "Static public clock",
-  },
-  [
-    siteNativeGround(fountain.native, {
-      name: "Fountain",
-      label: "Civic fountain",
-      services: [prefix + "WaterDisplay"],
-      parcel: { widthM: 4.3, depthM: 4.3 },
-      settings(style, seed) {
-        return {
-          ...finish(style, seed),
-          stone: sitePalette(style, seed).stone,
-          rings: Math.round(style.richness * 20),
-          tiers: Math.round(style.richness * 3),
-          luminous: style.period > 0.77,
-        };
-      },
-    }),
-    siteNativeGround(memorial.native, {
-      name: "Memorial",
-      label: "Independent memorial",
-      services: [prefix + "Monument"],
-      parcel: { widthM: 3, depthM: 3 },
-      settings(style, seed) {
-        return {
-          ...finish(style, seed),
-          stone: sitePalette(style, seed).stone,
-          steps: 2 + Math.round(style.richness * 3),
-          flutes: Math.round(style.richness * (1 - style.period) * 19),
-          illuminated: style.period > 0.76,
-        };
-      },
-    }),
-    siteNativeGround(pergola.native, {
-      name: "Pergola",
-      label: "Garden pergola",
-      services: [prefix + "ShadeStructure"],
-      parcel: { widthM: 5, depthM: 6 },
-      useApproach: true,
-      settings(style, seed) {
-        return {
-          ...finish(style, seed),
-          timber: sitePalette(style, seed).wood,
-          supports: style.period < 0.45 ? "timber" : "metal",
-          laths: 12 + Math.round(8 * style.richness),
-          trimEnds: style.richness > 0.53,
-        };
-      },
-    }),
-    siteNativeGround(clock.native, {
-      name: "Clock",
-      label: "Freestanding plaza clock",
-      services: [prefix + "PublicClock"],
-      parcel: { widthM: 2, depthM: 2 },
-      settings(style, seed) {
-        return {
-          ...finish(style, seed),
-          bands: Math.round(style.richness * 6),
-          turned: style.period < 0.51,
-          glow: style.period > 0.72,
-        };
-      },
-    }),
-    siteNativeGround(swing.native, {
-      name: "Swing",
-      label: "Anchored swing frame",
-      services: [prefix + "RecreationFixture"],
-      parcel: { widthM: 5, depthM: 3.5, affinity: { period: 0.27, richness: 0.5 } },
-      settings(style, seed) {
-        return {
-          ...finish(style, seed),
-          timber: sitePalette(style, seed).wood,
-          frame: style.period < 0.4 ? "timber" : "metal",
-          planks: 2 + Math.round(style.richness * 4),
-        };
-      },
-    }),
-    siteNativeGround(frame.native, {
-      name: "ClimbingFrame",
-      label: "Plaza climbing frame",
-      services: [prefix + "RecreationFixture"],
-      parcel: { widthM: 4.4, depthM: 4.4, affinity: { period: 0.77, richness: 0.68 } },
-      settings: finish,
-    }),
-    siteNativeGround(goal.native, {
-      name: "SportsGoal",
-      label: "Anchored field goal",
-      services: [prefix + "RecreationFixture"],
-      parcel: { widthM: 6, depthM: 4, affinity: { period: 0.59, richness: 0.28 } },
-      settings: finish,
-    }),
-    siteNativeGround(hoop.native, {
-      name: "BasketballHoop",
-      label: "Basketball post and board",
-      services: [prefix + "RecreationFixture"],
-      parcel: { widthM: 2.5, depthM: 4.9, affinity: { period: 0.55, richness: 0.55 } },
-      settings: finish,
-    }),
-  ],
-);
+function edition(pedestrianLanding: boolean) {
+  return siteAssetPack(
+    "civic-fixtures",
+    pedestrianLanding ? "1.1.0" : "1.0.0",
+    {
+      WaterDisplay: "Decorative water feature",
+      Monument: "Outdoor landmark fixture",
+      RecreationFixture: "Static recreation fixture",
+      ShadeStructure: "Open shade structure",
+      PublicClock: "Static public clock",
+    },
+    [
+      siteNativeGround(fountain.native, {
+        name: "Fountain",
+        label: "Civic fountain",
+        services: [prefix + "WaterDisplay"],
+        parcel: { widthM: 4.3, depthM: 4.3 },
+        settings(style, seed) {
+          return {
+            ...finish(style, seed),
+            stone: sitePalette(style, seed).stone,
+            rings: Math.round(style.richness * 20),
+            tiers: Math.round(style.richness * 3),
+            luminous: style.period > 0.77,
+          };
+        },
+      }),
+      siteNativeGround(memorial.native, {
+        name: "Memorial",
+        label: "Independent memorial",
+        services: [prefix + "Monument"],
+        parcel: { widthM: 3, depthM: 3 },
+        settings(style, seed) {
+          return {
+            ...finish(style, seed),
+            stone: sitePalette(style, seed).stone,
+            steps: 2 + Math.round(style.richness * 3),
+            flutes: Math.round(style.richness * (1 - style.period) * 19),
+            illuminated: style.period > 0.76,
+          };
+        },
+      }),
+      siteNativeGround(pergola.native, {
+        name: "Pergola",
+        label: "Garden pergola",
+        services: [prefix + "ShadeStructure"],
+        parcel: { widthM: 5, depthM: 6 },
+        useApproach: true,
+        ...(pedestrianLanding && { walkApproach: { widthM: 1.18, headroomM: 2.05, runM: 0.8 } }),
+        settings(style, seed) {
+          return {
+            ...finish(style, seed),
+            timber: sitePalette(style, seed).wood,
+            supports: style.period < 0.45 ? "timber" : "metal",
+            laths: 12 + Math.round(8 * style.richness),
+            trimEnds: style.richness > 0.53,
+          };
+        },
+      }),
+      siteNativeGround(clock.native, {
+        name: "Clock",
+        label: "Freestanding plaza clock",
+        services: [prefix + "PublicClock"],
+        parcel: { widthM: 2, depthM: 2 },
+        settings(style, seed) {
+          return {
+            ...finish(style, seed),
+            bands: Math.round(style.richness * 6),
+            turned: style.period < 0.51,
+            glow: style.period > 0.72,
+          };
+        },
+      }),
+      siteNativeGround(swing.native, {
+        name: "Swing",
+        label: "Anchored swing frame",
+        services: [prefix + "RecreationFixture"],
+        parcel: { widthM: 5, depthM: 3.5, affinity: { period: 0.27, richness: 0.5 } },
+        settings(style, seed) {
+          return {
+            ...finish(style, seed),
+            timber: sitePalette(style, seed).wood,
+            frame: style.period < 0.4 ? "timber" : "metal",
+            planks: 2 + Math.round(style.richness * 4),
+          };
+        },
+      }),
+      siteNativeGround(frame.native, {
+        name: "ClimbingFrame",
+        label: "Plaza climbing frame",
+        services: [prefix + "RecreationFixture"],
+        parcel: { widthM: 4.4, depthM: 4.4, affinity: { period: 0.77, richness: 0.68 } },
+        settings: finish,
+      }),
+      siteNativeGround(goal.native, {
+        name: "SportsGoal",
+        label: "Anchored field goal",
+        services: [prefix + "RecreationFixture"],
+        parcel: { widthM: 6, depthM: 4, affinity: { period: 0.59, richness: 0.28 } },
+        settings: finish,
+      }),
+      siteNativeGround(hoop.native, {
+        name: "BasketballHoop",
+        label: "Basketball post and board",
+        services: [prefix + "RecreationFixture"],
+        parcel: { widthM: 2.5, depthM: 4.9, affinity: { period: 0.55, richness: 0.55 } },
+        settings: finish,
+      }),
+    ],
+  );
+}
+
+/** Explicit initial-only installation. Standard retains its older reader. */
+export const walkedPublicSpace = edition(true);
+export default edition(false);

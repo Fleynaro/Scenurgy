@@ -7,6 +7,8 @@ import {
   sitePathLiftM,
   sitePedestrian,
   siteRangeBehavior,
+  verifyBuiltDryLanding,
+  walkApproachPart,
   type Cell,
   type DryLandingResult,
   type SiteGeometry,
@@ -14,12 +16,22 @@ import {
   type SitePlan,
   type SiteSketch,
 } from "@scenurgy/settlement-pack";
-import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import {
+  restoreSite,
+  siteDraft,
+  siteLayoutCapability,
+  type WalkApproachReader,
+} from "@scenurgy/settlement-pack/specialists";
+import { walkedPublicSpace } from "@scenurgy/public-space-pack/site-stock";
 import { WorldJournal } from "@scenurgy/world";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import {
+  bundledSite,
+  installPinnedSiteProviders,
+  siteForLock,
+} from "../../../apps/client/composition/site-installation";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
 import {
   readSiteSurfaces,
@@ -180,6 +192,7 @@ async function rehearse(
   physical: SiteSurfaces,
   p: SitePlacement,
   measured: Extract<DryLandingResult, { kind: "Measured" }>,
+  alreadyBuilt = false,
 ) {
   const [dx, dz] = dirs[p.turn];
   const [sx, sz] = front(p);
@@ -191,7 +204,9 @@ async function rehearse(
       covered: { min: [-size, -16, -size], max: [size, 45, size] },
       bodies: [
         ...physical.contacts.map((c) => ({ owner: rehearsalOwner(c.owner), contact: c })),
-        { owner: rehearsalOwner(measured.owner), contact: measured.plate },
+        ...(!alreadyBuilt
+          ? [{ owner: rehearsalOwner(measured.owner), contact: measured.plate }]
+          : []),
       ],
       profile: { ...siteWalker, maxDistance: 4 },
     },
@@ -506,3 +521,133 @@ it("refuses a public shade region narrower than its native parcel without publis
   expect(journal.snapshot().view).toBe(initial.view);
   expect(journal.batches(undefined, 1)).toEqual([]);
 }, 30000);
+
+/** The opted-in pack contributes normal selected stock and a trusted *read*
+ * to the existing F11 phase. No new operation, owner grant or World writer. */
+it.each(trials)(
+  "publishes a fresh opt-in landing only after ordinary F11 measures the emitted plate ($seed)",
+  async (trial) => {
+    const standard = await bundledSite();
+    const kit = await installPinnedSiteProviders(
+      [
+        ["built", "1.0.0"],
+        ["street-fixtures", "1.1.0"],
+      ],
+      [walkedPublicSpace],
+    );
+    expect(kit.metadata.lock).not.toBe(standard.metadata.lock);
+    expect(standard.stock.form("civic-fixtures:Pergola")?.walkApproach).toBeUndefined();
+    const { sketch, shade } = courtyard(trial);
+    const genesis = {
+      world: parseDurableId("drylanding:test", ""),
+      timeline: parseDurableId("drylanding:initial", ""),
+      seed: parseWorldSeed(trial.seed),
+      revision: 0,
+      writerEpoch: 1,
+      nextSequence: 1,
+      catalog: kit.metadata.lock,
+    };
+    const command = canonicalJson({ ...siteDraft(genesis, sketch), expectedRevision: 0 });
+    let reads = 0;
+    const walkApproach: WalkApproachReader = async (job, signal) => {
+      reads++;
+      const { plan } = job;
+      expect(job.catalog).toBe(kit.metadata.lock);
+      expect(job.profile).toEqual(profile);
+      expect(job.subject.owner).toBe("site:" + shade);
+      expect(job.ground.recipe.dependencyFingerprint).toBe(
+        job.subject.recipe.dependencyFingerprint,
+      );
+      const near = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock);
+      const far = buildSiteGeometry(plan, "far", 0, plan.size, undefined, kit.stock);
+      const native = await readSiteSurfaces(near, plan, signal);
+      assert(native);
+      const source = { near, far, contacts: native.contacts };
+      const actual = verifyBuiltDryLanding(plan, source, job.local, job.profile);
+      expect(actual.kind, JSON.stringify(actual)).toBe("Measured");
+      return { job, source };
+    };
+    const host = (read?: WalkApproachReader) =>
+      installedWorldGeneration({}, [
+        siteLayoutCapability(kit, undefined, read ? { walkApproach: read } : {}),
+      ]);
+    if (!trial.rotate) {
+      const absent = new WorldJournal(genesis);
+      expect(await (await host()).handle(absent, command, stop)).toMatchObject({
+        kind: "Unresolved",
+        reason: "Unsupported",
+      });
+      expect(absent.head().revision).toBe(0);
+      expect(absent.batches(undefined, 1)).toEqual([]);
+      const wrong = new WorldJournal(genesis);
+      const stale: WalkApproachReader = async (job, signal) => {
+        const issued = await walkApproach(job, signal);
+        assert(issued);
+        return { ...issued, job: { ...job } };
+      };
+      expect(await (await host(stale)).handle(wrong, command, stop)).toMatchObject({
+        kind: "Unresolved",
+        reason: "Unsupported",
+      });
+      expect(wrong.batches(undefined, 1)).toEqual([]);
+
+      const displaced = new WorldJournal(genesis);
+      const counterfeit: WalkApproachReader = async (job, signal) => {
+        const issued = await walkApproach(job, signal);
+        assert(issued);
+        const near = issued.source.near;
+        let edited = false;
+        const altered = near.batches.map((batch) => {
+          const landing = batch.parts.find(
+            ({ owner, part }) => owner === shade && part === walkApproachPart,
+          );
+          if (!landing) return batch;
+          const positions = batch.positions.slice();
+          const vertex = Number(batch.indices[landing.firstFace * 3]);
+          positions[vertex * 3 + 1] = Number(positions[vertex * 3 + 1]) + 0.01;
+          edited = true;
+          return { ...batch, positions };
+        });
+        expect(edited).toBe(true);
+        return { job, source: { ...issued.source, near: { ...near, batches: altered } } };
+      };
+      expect(await (await host(counterfeit)).handle(displaced, command, stop)).toMatchObject({
+        kind: "Unresolved",
+        reason: "Unsupported",
+      });
+      expect(displaced.batches(undefined, 1)).toEqual([]);
+    }
+    const readsBefore = reads;
+    const journal = new WorldJournal(genesis);
+    const result = await (await host(walkApproach)).handle(journal, command, stop);
+    assert(result.kind === "Committed", canonicalJson(result));
+    expect(reads - readsBefore).toBe(1);
+    const saved = journal.captureRootCheckpoint();
+    expect(saved.batches).toHaveLength(1);
+    const cold = WorldJournal.recover(genesis, structuredClone(saved));
+    const { plan, request, readback } = await restoreSite(cold, undefined, kit, undefined, {
+      detail: "near",
+      maxBytes: 8 * 1024 * 1024,
+      signal: stop,
+    });
+    const near = buildSiteGeometry(plan, "near", 0, plan.size, undefined, kit.stock),
+      far = buildSiteGeometry(plan, "far", 0, plan.size, undefined, kit.stock);
+    const lease = readback?.open(request, plan, kit.metadata.lock, "near", stop);
+    assert(lease);
+    lease.accept(0, near);
+    expect(lease.finish(near)).toBeGreaterThan(0);
+    expect(piece(near, shade, walkApproachPart).vertices).toEqual(
+      piece(far, shade, walkApproachPart).vertices,
+    );
+    const physical = await readSiteSurfaces(near, plan, stop);
+    assert(physical);
+    const source = { near, far, contacts: physical.contacts };
+    const measured = verifyBuiltDryLanding(plan, source, shade, profile);
+    assert(measured.kind === "Measured", JSON.stringify(measured));
+    const canopy = plan.placed.find((row) => row.id === shade);
+    assert(canopy);
+    await rehearse(plan, physical, canopy, measured, true);
+    expect(cold.captureRootCheckpoint()).toEqual(saved);
+  },
+  60_000,
+);

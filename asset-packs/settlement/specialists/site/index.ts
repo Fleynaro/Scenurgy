@@ -86,6 +86,7 @@ export {
 } from "./regional";
 export { tributarySitePack, type TributaryGrant } from "./tributary";
 export { siteLayoutCapability } from "./recipient";
+export type { WalkApproachJob, WalkApproachReader } from "./walk-approach";
 export { scopedPaletteSitePack, spatialPaletteSitePack } from "./palette";
 export { portalSitePack, portalOperation, supportsPortalLinks } from "./portals";
 export { siteFacingOperation, siteOrientationPack, supportsSiteOrientation } from "./orientation";

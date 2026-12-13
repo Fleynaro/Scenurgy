@@ -1,6 +1,7 @@
 import type { InstalledLayoutCapability } from "@scenurgy/generation";
 import type { CourseReader } from "../course/activation";
 import { siteGeneration, type SiteObserver, type SiteOperation } from "./generation";
+import type { WalkApproachReader } from "./walk-approach";
 import type { SiteInstallation } from "./installation";
 
 /** @param installation - Trusted provider graph selected before reading commands.
@@ -12,11 +13,15 @@ import type { SiteInstallation } from "./installation";
 export function siteLayoutCapability(
   installation: SiteInstallation,
   operation?: SiteOperation,
-  ports: { readonly course?: CourseReader; readonly inspect?: SiteObserver } = {},
+  ports: {
+    readonly course?: CourseReader;
+    readonly inspect?: SiteObserver;
+    readonly walkApproach?: WalkApproachReader;
+  } = {},
 ): InstalledLayoutCapability {
   // Snapshot only the named hooks. A later edit to the host's options object
   // cannot swap a measurement provider or override the grant at dispatch.
-  const { course, inspect } = ports;
+  const { course, inspect, walkApproach } = ports;
   return {
     catalog: installation.metadata.lock,
     open: (journal, tracing) =>
@@ -26,6 +31,7 @@ export function siteLayoutCapability(
         recordConstraints: true,
         ...(course && { course }),
         ...(inspect && { inspect }),
+        ...(walkApproach && { walkApproach }),
       }),
   };
 }

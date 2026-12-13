@@ -57,6 +57,7 @@ import { installedSite, siteAuthority, siteContext, siteFrame } from "./catalog"
 import { owner, projectSite } from "./planning";
 import type { Offer } from "./planning";
 import { ProjectionFault, type ProjectionBudget } from "./survey";
+import { checkWalkApproach, type WalkApproachReader } from "./walk-approach";
 
 /** A worker can propose one bounded layout. It never supplies a grant, receipt or binding. */
 export type SiteOperation = (
@@ -77,6 +78,8 @@ export async function siteGeneration(
     inspect?: SiteObserver;
     /** Trusted fresh inspection frame, supplied by the opt-in host only. */
     course?: CourseReader;
+    /** Trusted read of the published provider’s initial dry approach. */
+    walkApproach?: WalkApproachReader;
     installation?: SiteInstallation;
     /** Only the installed writer may authorize persistent constraints on an existing subject.
      * A geometry operation or director request can never opt itself into this grant. */
@@ -493,18 +496,24 @@ export async function siteGeneration(
         throw error;
       }
     },
-    verify: ({ before, after, proposal, resultingCatalog }, { snapshot, signal }, trial) => {
+    async verify(
+      { before, after, proposal, resultingCatalog },
+      { ticket, snapshot, signal },
+      trial,
+    ) {
       signal.throwIfAborted();
-      return Promise.resolve(
-        snapshot.view === before &&
-          resultingCatalog === metadata.lock &&
-          canonicalJson(trial.proposal) === canonicalJson(proposal) &&
-          checkSiteDecisions(metadata, stock, trial.request, trial.decisions, trial.edges) &&
-          (trial.observation
-            ? preservesSite(trial.request, trial.plan, trial.observation, stock)
-            : availableSurvey(snapshot, trial.request)) &&
-          matches(after, trial, kit),
-      );
+      if (
+        snapshot.view !== before ||
+        resultingCatalog !== metadata.lock ||
+        canonicalJson(trial.proposal) !== canonicalJson(proposal) ||
+        !checkSiteDecisions(metadata, stock, trial.request, trial.decisions, trial.edges) ||
+        !(trial.observation
+          ? preservesSite(trial.request, trial.plan, trial.observation, stock)
+          : availableSurvey(snapshot, trial.request)) ||
+        !matches(after, trial, kit)
+      )
+        return false;
+      return checkWalkApproach(kit, snapshot, ticket.ir, trial, options.walkApproach, signal);
     },
     committed(_outcome, _context, winner) {
       if (!winner.branch || !options.inspect) return;

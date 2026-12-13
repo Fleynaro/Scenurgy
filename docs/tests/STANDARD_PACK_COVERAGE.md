@@ -114,3 +114,31 @@ pinned provider/frontage installation must bind its profile at admission,
 independently authenticate support, ownership and delivered coordinates before
 publishing, and reconstruct the exact plate on cold Continue. Existing
 Standard still has the original blocked edge.
+
+### Initial-only authored edition
+
+The explicitly linked Civic 1.1 stock declares a generic `walkApproach`
+profile on its ordinary native shade offer. Default Civic 1.0 and the existing
+Standard lock keep their old construction. The [verified phase](../../asset-packs/settlement/specialists/site/walk-approach.ts)
+derives the subject, ground, profile and complete site frame from a fresh
+admitted command and actual proposed bindings, not from a geometry nomination
+or caller claim. It accepts one connected, local, dry, cardinal receiving
+approach in a 24-station square with at most eight pieces. Signed frontage,
+nested rooms and any preexisting revision are outside this edition.
+
+The real asset constructor emits just the two indexed faces inside its new
+owner's graded parcel. Before the existing F11 write, a locally provisioned
+reader returns both actual draw tiers and the separate near contact stream.
+The host bounds and rebuilds the canonical geometry, then independently
+requires the exact oriented owner faces on all three streams, continuous
+original ground/road cover, and a clear physical and optical corridor. A
+missing reader, copied job, or moved plate leaves the World unchanged.
+No original owner or pavement can be rebound. Both held-out opted-in Worlds
+reopen directly from their original events; the native walker crosses the
+retained panel in both directions at three lateral offsets without injecting
+a candidate or replacing a mesh.
+
+This is an exact opt-in host composition, not an activated menu, implicit
+repair of an older World, or new World writer. The headless local tests supply
+the read port. An ordinary application deployment still needs to link the
+exact edition and provide the bounded independent read through its worker.
