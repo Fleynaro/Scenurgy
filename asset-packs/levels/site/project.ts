@@ -12,6 +12,7 @@ import { corridor } from "../shell/corridor";
 import { finish, Skin, substance } from "../shell/surface";
 import { divisions } from "../plan/spatial";
 import { ring } from "../shell/section";
+import type { CircuitFit } from "./circulation";
 import { datum, planWing, serviceFloor, type Junction } from "./plan";
 
 const materials = {
@@ -192,6 +193,7 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
  * @param fitPanels - Subdivide fitted trim at each bend of the actual tube.
  * @param degree - Required number of sockets at the branch landing.
  * @param graphOperation - Input authority for an explicit topology, if installed.
+ * @param close - Optional bounded closure support, never set by authored data.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
@@ -200,6 +202,7 @@ export function buildWing(
   fitPanels: boolean,
   degree: Junction = 0,
   graphOperation?: string,
+  close?: CircuitFit,
 ): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access) => {
     if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
@@ -211,6 +214,7 @@ export function buildWing(
       extended,
       degree,
       item.topology?.graph,
+      close,
     );
     for (const cell of cells) mount(frame, cell, seed, fitPanels);
     for (const run of runs) mount(frame, run, seed, fitPanels);

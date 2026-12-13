@@ -6,6 +6,7 @@ import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
 import { circulationOperation, verifyCirculation } from "./site/survey-network";
+import { circuit, embedCircuit } from "./site/circuit";
 import { rooted } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
@@ -164,7 +165,7 @@ const traced: SiteProviderLink = {
   build: buildWing(true, true, 0, circulationOperation),
   verify: verifyCirculation,
 };
-const current: SiteProviderPack = {
+export const legacyRoomsV13: SiteProviderPack = {
   ...legacyRoomsV12,
   version: "1.3.0",
   symbols: [
@@ -188,5 +189,27 @@ const current: SiteProviderPack = {
       "Bind one directed tree of 3–8 local room IDs. The root has 2–3 children, others 0–3. site:floors 2 adds one real flight to a connected subtree. The engine chooses positions and section profiles.",
   },
   recipes: [...legacyRoomsV12.recipes, traced],
+};
+/** Only this provider edition admits an additional connection. Older
+ * catalogs still receive the original planner, advisory and reader. */
+const connected: SiteProviderLink = {
+  ...traced,
+  version: "1.4.0",
+  graphIssue: (graph) =>
+    rooted(graph) || circuit(graph)
+      ? undefined
+      : "Use a directed tree of 3–8 rooms or one even loop with branches. Start every name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
+  build: buildWing(true, true, 0, circulationOperation, embedCircuit),
+  verify: (item, mesh) => verifyCirculation(item, mesh, true),
+};
+const current: SiteProviderPack = {
+  ...legacyRoomsV13,
+  version: "1.4.0",
+  usage: {
+    ...legacyRoomsV13.usage,
+    [circulationOperation]:
+      "Connect 3–8 named rooms in a directed tree or one even loop with optional branches. One entry must reach all rooms. A second floor needs a branch off the entry outside the loop. The engine fits chambers, sockets and stairs.",
+  },
+  recipes: [...legacyRoomsV12.recipes, connected],
 };
 export default current;

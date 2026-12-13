@@ -529,6 +529,35 @@ const historical: readonly {
       "streetlanes",
     ],
   },
+  {
+    // Exact motor-junction edition before one-cycle room support.
+    lock: "9517d9349f4293c48bb2809a86b715072c259efdc460c2f6c33b0ab5ed59bc64",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.7.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.3.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

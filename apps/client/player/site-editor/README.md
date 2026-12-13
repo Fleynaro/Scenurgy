@@ -32,7 +32,7 @@ Draw a region and add an abstract role, e.g. `shelter`. In **Edit structured req
 
 ![Structured requirement for a venue, five named nodes and four directed connections](named-graph.png)
 
-A [Chromium check](../../../../tests/browser/graph-editor.spec.ts) captures this dialog and reopens the exported preset. **Edit this graph** changes a single owner's shape. When several requirements use it, choose **Copy as new graph** to change only this one. A cycle is not valid for this supplier. Remove the offending edge and reapply: a refused edit leaves the last draft intact. A valid graph alone does not guarantee a physical fit.
+A [Chromium check](../../../../tests/browser/graph-editor.spec.ts) captures this dialog (shown with the rooms 1.3 catalog hint) and reopens the exported preset. **Edit this graph** changes a single owner's shape. When several requirements use it, choose **Copy as new graph** to change only this one. An odd cycle is not valid for this supplier. From rooms 1.4, a [single even loop](../../../../asset-packs/levels/site/README.md#close-one-additional-connection) can use two routes into the same landing. Remove the offending edge and reapply: a refused edit leaves the last draft intact. A valid graph alone does not guarantee a physical fit.
 
 ### Create a site from a description
 

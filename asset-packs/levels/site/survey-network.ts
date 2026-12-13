@@ -1,6 +1,7 @@
 import type { SiteGeometry, SiteItem } from "@scenurgy/settlement-pack";
 import { sitePedestrian, siteRangeBehavior } from "@scenurgy/settlement-pack";
 import { curved, fans, reachable } from "./branches";
+import { circuit } from "./circuit";
 import { edgeId, nodeId, rooted } from "./circulation";
 import { datum, storey } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
@@ -48,20 +49,76 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
   return covered.size === steps;
 }
 
+/** @param graph - Mandatory endpoint pairs as independently admitted.
+ * @param measured - Resolved floor centres and their actual outlines.
+ * @param floors - One level or a single rise.
+ * @returns A legal street junction measured from the transferred arrangement.
+ * No seeded search, intended orientation, or chosen riser is known here.
+ * Distinct lattice stations plus one-step cardinal connections rule out a
+ * straight edge that skips a room, crosses another edge, or uses two levels
+ * of the same footprint. The prism and floor checks below catch bad seams. */
+function closureRoot(
+  graph: NonNullable<SiteItem["topology"]>["graph"],
+  measured: NonNullable<ReturnType<typeof fans>>,
+  floors: number,
+) {
+  const allowed = circuit(graph);
+  if (!allowed || measured.size !== graph.nodes.length) return;
+  const front = Math.max(...[...measured.values()].map((fan) => fan.at[2]));
+  const rows = floors === 2 ? [0, 14.7, 22.7] : [0, 8, 16];
+  const placed = new Map<string, readonly [number, number]>();
+  const occupied = new Set<number>();
+  let root: (typeof graph.nodes)[number] | undefined;
+  for (const name of graph.nodes) {
+    const fan = measured.get(nodeId(name));
+    if (!fan) return;
+    const [x, y, z] = fan.at;
+    const j = rows.findIndex((gap) => Math.abs(front - z - gap) <= tolerance);
+    const i = Math.round(x / 8);
+    const address = 5 * j + i + 2;
+    if (
+      j < 0 ||
+      Math.abs(i) > 2 ||
+      Math.abs(i * 8 - x) > tolerance ||
+      occupied.has(address) ||
+      // Half of the largest permitted cell is 2.6 m. A circumscribed
+      // 48-sided drum adds under 6 mm. Never accept an oversized room
+      // reaching another station just because its centre was distinct.
+      fan.rim.some((p) => Math.max(Math.abs(p[0] - x), Math.abs(p[2] - z)) > 2.61) ||
+      Math.min(Math.abs(y - datum), Math.abs(y - datum - storey)) > tolerance
+    )
+      return;
+    if (i === 0 && j === 0) root = name;
+    occupied.add(address);
+    placed.set(name, [i, j]);
+  }
+  if (!root || !allowed.roots.includes(root)) return;
+  for (const { from, to } of graph.edges) {
+    const a = placed.get(from),
+      b = placed.get(to);
+    if (!a || !b || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return;
+  }
+  return { root, allowed };
+}
+
 /** @param item - Durable named obligations, not a solved placement.
  * @param mesh - Single owner's independently indexed detail.
+ * @param closure - Accept the new one-cycle contract in addition to trees.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
-export function verifyCirculation(item: SiteItem, mesh: SiteGeometry) {
+export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure = false) {
   const topology = item.topology;
   if (topology?.operation !== circulationOperation) return false;
   const tree = rooted(topology.graph);
-  if (!tree) return false;
+  if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
-  const first = measured?.get(nodeId(tree.root));
+  if (!measured) return false;
+  const closed = tree ? undefined : closureRoot(topology.graph, measured, item.floors);
+  const root = tree?.root ?? closed?.root;
+  if (!root) return false;
+  const first = measured.get(nodeId(root));
   if (
-    !measured ||
-    measured.size !== tree.order.length ||
+    measured.size !== topology.graph.nodes.length ||
     !first ||
     Math.abs(first.at[0]) > tolerance ||
     Math.abs(first.at[1] - datum) > tolerance ||
@@ -81,15 +138,22 @@ export function verifyCirculation(item: SiteItem, mesh: SiteGeometry) {
         if (!id || !spans.has(id)) return false;
       }
     }
-  if (!reachable("stem", [0, datum, 0], first.at, mesh, "core", nodeId(tree.root))) return false;
+  if (!reachable("stem", [0, datum, 0], first.at, mesh, "core", nodeId(root))) return false;
   let drums = 0;
-  for (const id of tree.order) {
+  for (const id of topology.graph.nodes) {
     const fan = measured.get(nodeId(id)),
       shape = fan && curved(fan);
-    if (shape === undefined || (shape && tree.outgoing.get(id)?.length)) return false;
+    if (
+      shape === undefined ||
+      (shape &&
+        (tree
+          ? tree.outgoing.get(id)?.length
+          : id === root || (closed?.allowed.neighbours.get(id)?.length ?? 5) > 2))
+    )
+      return false;
     if (shape) drums++;
   }
-  const mouths = new Set<string>([nodeId(tree.root) + "/2"]);
+  const mouths = new Set<string>([nodeId(root) + "/2"]);
   let top: string | undefined;
   for (const edge of topology.graph.edges) {
     const from = nodeId(edge.from),
@@ -113,7 +177,8 @@ export function verifyCirculation(item: SiteItem, mesh: SiteGeometry) {
     } else {
       if (
         top ||
-        edge.from !== tree.root ||
+        edge.from !== root ||
+        (closed && !closed.allowed.flights.some((f) => f.id === edge.id)) ||
         Math.abs(dy - storey) > tolerance ||
         axis !== -2 ||
         !flight(mesh, id, Math.min(...a.rim.map((v) => v[2])), Math.max(...b.rim.map((v) => v[2])))
@@ -125,6 +190,6 @@ export function verifyCirculation(item: SiteItem, mesh: SiteGeometry) {
   return (
     drums === 1 &&
     (item.floors === 2) === (top !== undefined) &&
-    verifyWing(true, item, mesh, top ?? nodeId(tree.root))
+    verifyWing(true, item, mesh, top ?? nodeId(root))
   );
 }

@@ -1,4 +1,4 @@
-import { legacyRoomsV1, legacyRoomsV11, legacyRoomsV12 } from "./site-stock";
+import { legacyRoomsV1, legacyRoomsV11, legacyRoomsV12, legacyRoomsV13 } from "./site-stock";
 
 /** Keep archived nested rooms and stair surfaces at their exact recipe versions. */
-export default [legacyRoomsV1, legacyRoomsV11, legacyRoomsV12];
+export default [legacyRoomsV1, legacyRoomsV11, legacyRoomsV12, legacyRoomsV13];

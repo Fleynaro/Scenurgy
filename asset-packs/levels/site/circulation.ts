@@ -10,6 +10,20 @@ export const edgeId = (id: string) => "e_" + id;
 type Edge = BoundedGraph["edges"][number];
 type Station = readonly [number, number];
 
+/** Solved discrete obligations, prior to actual chamber and portal fitting. */
+export interface Arrangement {
+  readonly root: string;
+  readonly order: readonly string[];
+  readonly cells: ReadonlyMap<string, Station>;
+  readonly edges: readonly Edge[];
+  /** The only edge allowed to rise, and only for a two-floor request. */
+  readonly primary: Edge | undefined;
+  /** Single circular terminal, or a two-socket round room in a loop. */
+  readonly drum: string;
+  readonly through: boolean;
+}
+export type CircuitFit = (graph: BoundedGraph, seed: number, floors: number) => Arrangement;
+
 /** @param graph - Normalized named connectivity. A directed edge is one
  * outward construction dependency, not a one-way door for a pedestrian.
  * @returns One connected, rooted tree. Decline impossible sockets, cycles,
@@ -97,13 +111,17 @@ function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number) {
     return false;
   }
   if (!visit(0)) throw RangeError("No circulation embedding in the admitted lot");
-  return { cells, edges, primary };
+  const leaves = tree.order.filter((id) => !tree.outgoing.get(id)?.length);
+  const drum = leaves[Math.floor(fraction(seed, "drum") * leaves.length)];
+  if (!drum) throw RangeError("No terminal");
+  return { cells, edges, primary, drum, root, order, through: false };
 }
 
 /** @param graph - Sparse explicit topology, free of placement presets.
  * @param seed - Native planner seed. @param floors - Number of elevations.
  * @param width - Inner sweep width, metres. @param height - Doorway height.
  * @param aperture - Inherited vault shape. @param rise - Actual storey rise.
+ * @param close - Optional additional-edge solver, supplied by newer recipe pins only.
  * @returns Inputs for the native Levels SAT and portal solver. There is no
  * second shell generator: all wall cuts, adapters, geometry and collision
  * evidence still come from the standard fitted cells and sweeps. */
@@ -115,14 +133,18 @@ export function circulation(
   height: number,
   aperture: Profile,
   rise: number,
+  close?: CircuitFit,
 ) {
   const tree = rooted(graph);
-  if (!tree) throw RangeError("Unsupported component graph");
-  const { cells, edges, primary } = embed(tree, seed);
-  const leaves = tree.order.filter((id) => !tree.outgoing.get(id)?.length);
-  const drum = leaves[Math.floor(fraction(seed, "drum") * leaves.length)];
-  const rooms = tree.order.map((id): Room => {
-    const diameter = 4.6 + fraction(seed, "size/" + id) * 0.6;
+  const pattern = tree ? embed(tree, seed) : close?.(graph, seed, floors);
+  if (!pattern) throw RangeError("Unsupported component graph");
+  const { cells, edges, primary, root, drum, through } = pattern;
+  const rooms = pattern.order.map((id): Room => {
+    // Two adjacent wall cuts consume less than 90 degrees each if
+    // (diameter / 2) / sqrt(2) > the 1.76 m maximum half-width + jamb.
+    // A 5.1 m drum still fits inside the original 5.2 m module envelope.
+    const sample = fraction(seed, "size/" + id);
+    const diameter = through && id === drum ? 5.1 + sample * 0.1 : 4.6 + sample * 0.6;
     return {
       id: nodeId(id),
       shape: id === drum ? "round" : "box",
@@ -141,7 +163,7 @@ export function circulation(
   // Keep a straight, empty apron between the central service aisle and
   // the named lower junction. A branch can never cut a furnishing bay.
   const links: Passage[] = [
-    { id: "stem", from: "core", to: nodeId(tree.root), bearing: -90, run: 2.5, profile: aperture },
+    { id: "stem", from: "core", to: nodeId(root), bearing: -90, run: 2.5, profile: aperture },
   ];
   for (const e of edges) {
     const a = cells.get(e.from),
@@ -155,7 +177,7 @@ export function circulation(
     // its backing before reaching the next bay. Neighbouring arms still
     // have independent profiles; only a single span must match itself.
     const profile =
-      e.to === drum
+      e.to === drum || e.from === drum
         ? "round"
         : climb
           ? aperture
