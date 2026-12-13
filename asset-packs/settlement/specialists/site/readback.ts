@@ -79,7 +79,15 @@ export function collectReadback(
     const binding = issued.get(p.id);
     if (!binding) throw Error("Missing measured owner");
     const access = hasFrontage(p, plan);
-    const record: StockObservation = (part, points, level, material, approachOnly, optical) => {
+    const record: StockObservation = (
+      part,
+      points,
+      level,
+      material,
+      approachOnly,
+      optical,
+      solid,
+    ) => {
       if (level !== detail || (approachOnly && !access)) return;
       try {
         ledger.record(binding, level, material, {
@@ -87,7 +95,7 @@ export function collectReadback(
           part,
           faceCount: points.length - 2,
         });
-        if (optical) optics.observe(binding.id, material, part, points.length - 2, optical);
+        if (optical) optics.observe(binding.id, material, part, points.length - 2, optical, solid);
       } catch (error) {
         // Keep the reason even if a failing supplier is classified by verifySite.
         failure =

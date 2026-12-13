@@ -30,6 +30,7 @@ export type StockObservation = ((
   material: SiteMaterial,
   approachOnly?: true,
   optical?: OpticalSurface,
+  solid?: boolean,
 ) => void) & { readonly slotDetail?: "near" | "far" };
 
 type Shape = (
@@ -242,7 +243,7 @@ export function stockExtents(
       {
         detail,
         observeSlots: inspect?.slotDetail === detail,
-        face(owner, part, material, tint, points, normals, colors, approachOnly, optical) {
+        face(owner, part, material, tint, points, normals, colors, approachOnly, optical, solid) {
           try {
             spend?.();
           } catch (error) {
@@ -255,7 +256,7 @@ export function stockExtents(
             measured.valid = false;
             return;
           }
-          inspect?.(part, points, detail, material, approachOnly, optical);
+          inspect?.(part, points, detail, material, approachOnly, optical, solid);
           for (const point of points) extent.add(point);
           mesh?.face(owner, part, material, tint, points, normals, colors);
         },

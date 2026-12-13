@@ -3,8 +3,13 @@ import type { SiteBatch, SiteMaterial, SitePartRange } from "./stream";
 import type { Delivered } from "./attribution";
 import { siteSurfaceBehavior } from "./index";
 
-type Source = { readonly material: SiteMaterial; readonly opaque: boolean; remaining: number };
-type Entry = SitePartRange & { readonly opaque: boolean };
+type Source = {
+  readonly material: SiteMaterial;
+  readonly opaque: boolean;
+  readonly solid: boolean | undefined;
+  remaining: number;
+};
+type Entry = SitePartRange & { readonly opaque: boolean; readonly solid: boolean };
 type Binding = {
   readonly material: SiteMaterial;
   readonly runs: ReadonlyMap<number, Entry>;
@@ -35,7 +40,7 @@ export function siteRangeBehavior(
     run.part !== tag.part
   )
     throw Error("Stale site optical binding");
-  return { solid: nominal.solid, opaque: tag.opaque };
+  return { solid: tag.solid, opaque: tag.opaque };
 }
 
 /** A private supplement to one ordinal receipt. It owns no geometry and
@@ -55,6 +60,7 @@ export function siteOptics(allowance: number) {
     part: string,
     n: number,
     optical: OpticalSurface,
+    solid?: boolean,
   ) {
     let slots = measured.get(owner);
     if (!slots) {
@@ -66,9 +72,9 @@ export function siteOptics(allowance: number) {
     const slot = slots.get(part);
     if (!slot) {
       debit(48 + 2 * part.length);
-      slots.set(part, { material, opaque, remaining: n });
+      slots.set(part, { material, opaque, solid, remaining: n });
     } else {
-      if (slot.opaque !== opaque || slot.material !== material)
+      if (slot.opaque !== opaque || slot.material !== material || slot.solid !== solid)
         throw Error("Conflicting site optical slot");
       slot.remaining += n;
     }
@@ -102,8 +108,10 @@ export function siteOptics(allowance: number) {
               throw Error("Wrong site optical membership");
             slot.remaining -= faceCount;
           }
-          const opaque = slot?.opaque ?? siteSurfaceBehavior(material, part).opaque;
-          runs.set(firstFace, { owner, part, firstFace, faceCount, opaque });
+          const nominal = siteSurfaceBehavior(material, part);
+          const opaque = slot?.opaque ?? nominal.opaque;
+          const solid = slot?.solid ?? nominal.solid;
+          runs.set(firstFace, { owner, part, firstFace, faceCount, opaque, solid });
         }
         pending.set(indices, { order, binding: { material, runs } });
       }

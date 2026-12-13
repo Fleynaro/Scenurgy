@@ -98,7 +98,8 @@ export type {
   SitePlan,
   SiteResult,
 } from "./site/model";
-export { siteFeatureKinds, sitePedestrian } from "./site/model";
+export { siteFeatureKinds, sitePathLiftM, sitePedestrian } from "./site/model";
+export { roadSection } from "./site/road-profile";
 export { resolveZoneFields, type ZoneField, type ZoneProjection } from "./site/zone-fields";
 export { siteVectorCells } from "./specialists/site/survey";
 export { sitePaintConflict } from "./site/terrain";
@@ -171,6 +172,13 @@ export {
   type SiteAssetOffer,
   type SiteFabrication,
 } from "./builders/site/fabrication";
+export {
+  projectNativeGround,
+  siteNativeGround,
+  type NativeGroundSource,
+  type NativeGroundBuild,
+  type NativeGroundSpec,
+} from "./builders/site/native-ground";
 export { slab as siteSlab } from "./builders/site/solids";
 export type { SiteFrontage } from "./builders/site/frontage";
 export { materializeSiteCavern } from "./builders/site/cavern";

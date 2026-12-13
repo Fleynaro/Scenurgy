@@ -268,7 +268,12 @@ export class Stock {
       // Neither is transmitted by the worker or changes the draw stream.
       readonly observeSlots?: boolean;
       face(
-        ...args: [...Parameters<SiteMesh["face"]>, approachOnly?: true, optical?: OpticalSurface]
+        ...args: [
+          ...Parameters<SiteMesh["face"]>,
+          approachOnly?: true,
+          optical?: OpticalSurface,
+          solid?: boolean,
+        ]
       ): void;
     },
     readonly owner: string | null,

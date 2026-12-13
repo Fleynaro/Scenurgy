@@ -21,6 +21,12 @@ export interface SiteFabrication {
   readonly palette: Readonly<Record<string, { readonly rgb: number }>>;
   /** Namespace and separator preceding a batch ID in that palette. */
   readonly finishPrefix: string;
+  /** Optional explicit appearance per batch; native draw IDs are not material IDs. */
+  readonly appearances?: Readonly<Record<string, string>>;
+  /** Native substrate namespace when the SDK uses qualified substance.* symbols. */
+  readonly substancePrefix?: string;
+  /** Parts whose native construction independently assigns a rigid collider. */
+  readonly solidParts?: ReadonlySet<string>;
   /** Registration of the native datum relative to the level parcel centre. */
   readonly offset?: SitePoint;
 }
@@ -44,7 +50,9 @@ export interface SiteAssetOffer {
   readonly floors?: number;
   readonly maxFloors?: number;
   /** Explicit local threshold or landing measured independently at both distances. */
-  readonly frontage: SiteFrontage;
+  readonly frontage?: SiteFrontage;
+  /** Ground-bound stock can reserve a clear approach without claiming a doorway. */
+  readonly useApproach?: boolean;
   /** A load-bearing interface such as a rail bed or parking apron, charged
    * to the same owner and verified with the same independently measured mesh. */
   readonly support?: (frame: Stock) => void;
@@ -65,26 +73,46 @@ export interface SiteAssetOffer {
 function finish(name: string): SiteMaterial {
   switch (name.toLowerCase()) {
     case "glass":
+    case "glazing":
       return "glass";
     case "brass":
     case "steel":
     case "alloy":
+    case "aluminium":
+    case "iron":
+    case "copper":
     case "metal":
       return "metal";
+    case "timber":
     case "wood":
     case "weatheredstock":
       return "wood";
     case "vinyl":
     case "paper":
     case "fabric":
+    case "textile":
+    case "straw":
+    case "cotton":
+    case "hemp":
+    case "fibre":
+    case "cord":
     case "leather":
       return "cloth";
     case "diffuser":
     case "lens":
       return "light";
     case "ceramic":
+    case "porcelain":
       return "roof";
+    case "water":
+      return "water";
+    case "foliage":
+    case "petal":
+    case "pollen":
+      return "leaf";
     case "soil":
+    case "loam":
+    case "elastomer":
     case "carbon":
     case "sealant":
     case "oxide":
@@ -93,6 +121,9 @@ function finish(name: string): SiteMaterial {
     case "composite":
       return "earth";
     case "brick":
+    case "mortar":
+    case "coating":
+    case "enamel":
     case "plaster":
     case "concrete":
     case "stone":
@@ -125,6 +156,8 @@ function requireOpaque(kind: unknown) {
  * @returns A transient lookup for one survey; no LOD or buffer escapes it. */
 function nativeSlots(result: SiteFabrication, namespace: string) {
   if (!result.slots) throw Error("Missing native slot inventory");
+  const prefix = result.substancePrefix ?? namespace + ":";
+  if (!prefix.startsWith(namespace + ":")) throw Error("Wrong native substrate vocabulary");
   const table = new Map<string, SurfaceSlot>();
   for (const surface of result.slots()) {
     // Same upper bound as a complete SDK construction, even if a broken
@@ -142,15 +175,15 @@ function nativeSlots(result: SiteFabrication, namespace: string) {
     else requireOpaque(policy.kind);
     table.set(surface.id, surface);
   }
-  return (slot: string, id: string, substance: string): OpticalSurface => {
+  return (slot: string, id: string, substance: string): SurfaceSlot => {
     const surface = table.get(slot);
     if (
       !surface ||
-      surface.appearance !== result.finishPrefix + id ||
-      surface.substance !== namespace + ":" + substance
+      surface.appearance !== (result.appearances?.[id] ?? result.finishPrefix + id) ||
+      surface.substance !== prefix + substance
     )
       throw Error("Unverified native slot");
-    return surface.optical;
+    return surface;
   };
 }
 
@@ -166,11 +199,13 @@ export function projectSiteAsset(
 ): void {
   if (!!slotNamespace !== !!result.slots) throw Error("Incomplete native slot enrollment");
   const resolve =
-    frame.mesh.observeSlots && slotNamespace ? nativeSlots(result, slotNamespace) : undefined;
+    (frame.mesh.observeSlots || result.substancePrefix) && slotNamespace
+      ? nativeSlots(result, slotNamespace)
+      : undefined;
   const origin = result.offset ? frame.child(result.offset) : frame;
   for (const batch of result.geometry) {
     const { id, positions, normals, indices, surfaces } = batch;
-    const swatch = result.palette[result.finishPrefix + id],
+    const swatch = result.palette[result.appearances?.[id] ?? result.finishPrefix + id],
       substance = result.substances[id];
     if (
       !swatch ||
@@ -209,7 +244,9 @@ export function projectSiteAsset(
         end > indices.length
       )
         throw Error("Broken native slot partition");
-      const optical = resolve?.(slot, id, substance);
+      const surface = resolve?.(slot, id, substance),
+        optical: OpticalSurface | undefined = surface?.optical,
+        solid = surface && result.solidParts?.has(surface.part);
       while (cursor < end) {
         const a = vertex(cursor),
           b = vertex(cursor + 1),
@@ -228,6 +265,7 @@ export function projectSiteAsset(
           undefined,
           undefined,
           optical,
+          solid,
         );
         cursor += 3;
       }
@@ -284,13 +322,13 @@ export function siteAssetPack(
       floors: offer.floors ?? 1,
       maxFloors: offer.maxFloors ?? 1,
       water: false,
-      entrance: true,
-      useApproach: false,
+      entrance: !!offer.frontage,
+      useApproach: offer.useApproach ?? false,
       build(frame, item, _width, depth, seed, access) {
         // The whole-site tiers use the native middle and distant meshes. LOD0
         // with fine interiors remains independently resident in the native pack.
         const native = survey(item.style, item.floors, seed, frame.fine ? 1 : 2);
-        if (access)
+        if (access && offer.frontage)
           paveFrontage(frame, native, offer.frontage, depth / item.depth, depth, offer.support);
         else offer.support?.(frame);
         projectSiteAsset(frame, native, offer.slotNamespace);
@@ -310,7 +348,7 @@ export function siteAssetPack(
           max[2] <= halfDepth &&
           max[1] > 0 &&
           max[1] <= 256 &&
-          verifyFrontage(mesh, offer.frontage, 2 * halfDepth) &&
+          (!offer.frontage || verifyFrontage(mesh, offer.frontage, 2 * halfDepth)) &&
           inspect(item, mesh)
         );
       },
