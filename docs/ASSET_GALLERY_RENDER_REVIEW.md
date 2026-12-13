@@ -2,7 +2,7 @@
 
 The [frame index](asset-gallery-review.json) maps every installed Models
 card to a visually reviewed native Babylon image and its SHA-256 digest.
-This review covers **441 cards in 22 asset packs**. It is one accepted
+This review covers **442 cards in 22 asset packs**. It is one accepted
 representative view per card, not certification of every preset, control
 combination, LOD or camera angle. Selected materials also have matched
 close or grazing frames. The original renders are linked from the

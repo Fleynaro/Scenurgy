@@ -19,6 +19,7 @@ import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
 import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
 import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
 import { xWingGallery } from "./spacecraft/ships/x-wing";
+import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
 import { mttGallery } from "./vehicles/ground/mtt";
 import {
@@ -133,7 +134,7 @@ export default [
   tieFighterGallery,
   tieInterceptorGallery,
   tieBomberGallery,
-  ...retractable([xWingGallery]),
+  ...retractable([xWingGallery, yWingGallery]),
   ...onDeck([vultureDroidGallery, mttGallery]),
   ...transferCorridorCards,
   ...turboliftGallery,

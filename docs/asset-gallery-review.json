@@ -2012,6 +2012,11 @@
       "sha256": "2d8605f16999343a453e5127de2e2b1f5c8bb833a3f05b263ba7aba10f7fc93f"
     },
     {
+      "key": "star-wars/y-wing",
+      "image": "asset-packs/star-wars/spacecraft/ships/y-wing/hd.jpg",
+      "sha256": "f4ba92b39b3e47326218b1ca4fa59d2e12235a73677c013c8d99e31ba5a10d0a"
+    },
+    {
       "key": "streetscape/bollard",
       "image": "asset-packs/streetscape/previews/hd/bollard.jpg",
       "sha256": "ecba52f38218d7d1052851f8826f9fa3379e9e8ad12ab378059f1fab2e41149b"

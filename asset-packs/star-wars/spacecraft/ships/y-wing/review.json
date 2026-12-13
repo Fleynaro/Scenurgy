@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "hd.jpg",
+      "camera": [13.3, 11.85, 14.23, 0.07, 1.65, 0.07, 0.59],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "aft.jpg",
+      "camera": [-12.8, 8.1, -15.6, 0.4, 1.75, -0.91, 0.57],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "deck.jpg",
+      "camera": [10.5, 5.36, 12.7, 0, 1.7, 0.3, 0.68],
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "pilot.jpg",
+      "camera": [0, 2.297, 3.84, 0, 2.084, 5.19, 0.938],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "well.jpg",
+      "camera": [-1.2, 3.35, 3.24, 0, 2.307, 1.89, 0.53],
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "empty.jpg",
+      "camera": [-1.31, 4.328, 2.92, 0, 2.139, 1.87, 0.612],
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "boarding.jpg",
+      "camera": [2.68, 4.073, 5.972, 0, 2.121, 4.306, 0.847],
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "mid.jpg",
+      "camera": [13.3, 11.85, 14.23, 0.07, 1.65, 0.07, 0.59],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "far.jpg",
+      "camera": [13.3, 11.85, 14.23, 0.07, 1.65, 0.07, 0.59],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "standard.jpg",
+      "camera": [13.3, 11.85, 14.23, 0.07, 1.65, 0.07, 0.59],
+      "preset": 0,
+      "quality": "standard",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "refit.jpg",
+      "camera": [-13.5, 8.61, 14.9, 0, 1.88, 0.29, 0.61],
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "y-wing",
+      "file": "resident.jpg",
+      "camera": [-1.2, 3.35, 3.24, 0, 2.307, 1.89, 0.53],
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "droidSeries": "R5"
+      }
+    }
+  ]
+}
