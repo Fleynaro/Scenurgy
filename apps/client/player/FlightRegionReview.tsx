@@ -19,6 +19,11 @@ const refusals: Readonly<Record<string, string>> = {
   UnsupportedRole: "No compatible installed provider could serve the saved requirement.",
   NeedsEarthworks: "The saved construction limits cannot support this terrain.",
   BudgetExceeded: "The regional search reached its work or memory limit.",
+  OverlapsPriorReservation: "This region overlaps a prior reservation. Review another region.",
+  ReadOnlySequence: "This saved sequence is read-only. Continue does not reopen authoring.",
+  SequenceAlreadyHeld: "Land is already reserved. Use the recorded reservation in this live World.",
+  SequenceComplete:
+    "Both reviewed regions are already recorded. No third region is supported by this edition.",
 };
 
 type Receipt = QualifiedFlightRegion | FlightRegionalHold;
@@ -38,6 +43,12 @@ function describe(result: Reply, previous?: Receipt) {
     return "No saved regional continuation rule. Nothing was built.";
   if (result.kind === "Held")
     return `Land reserved at revision ${String(result.revision)}. Nothing was built. Building the measured road and premises requires separate approval.`;
+  if (result.kind === "Built" && result.sequence === "review-another")
+    return "First road and building recorded. Stay in the live World and review another authorized region. Turn off G if the old terrain window blocks movement.";
+  if (result.kind === "Built" && result.sequence === "reopen")
+    return result.bookmarkReady
+      ? "Both pairs are recorded. Save a checkpoint, then Continue and use Free flight → G to view the latest region."
+      : "Both pairs are recorded. Save a checkpoint to keep them; the latest camera bookmark was not available.";
   if (result.kind === "Built")
     return `Road and building recorded at revision ${String(result.revision)}. This flight shows the earlier survey. Save a checkpoint to keep the new revision.`;
   if (result.kind === "Recorded")

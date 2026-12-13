@@ -173,6 +173,33 @@ receipts; it never resurrects write permission. The [browser smoke](../../../tes
 submits real Director JSON and checks cancellation, out-of-scope status and
 unchanged G controls at the actual camera, not positive far publication.
 
+### Review two regions in one live World
+
+Choose **Reviewed two-region expansion (experimental)** in **World
+composer**, then author **Director JSON** with one explicit continuation
+scope covering both regions and a retaining profile. The normal **Review
+next region → Reserve this land → Build verified road and building**
+needs separate approvals for the first and the second pair. The latter
+review verifies the previously committed pair and both unspent and used
+areas before considering another site. Review is read-only. The camera
+does not approve or write anything.
+
+Stay in the same live World after the first pair. Move to another
+authorized region and select **Review next region** there. If the old
+signed terrain window is blocked after a commit, turn **Extend terrain**
+off to move in ordinary free flight. The original live survey does not
+silently switch to the newly authored scene.
+
+After the second pair, leave flight and **Save checkpoint** (or **Replace
+checkpoint**). **Continue → Free flight → G** reopens the latest checked
+building's window with its road and retaining foundation. Before both
+pairs are recorded, a saved intermediate sequence opens only its
+original survey. Continue never resumes this writer. A completed archive
+must prove both groups; if it cannot, the renderer does not show half a
+sequence. A third region and wider road seam layouts are not supported
+by this experimental edition.
+
+
 ## Preview a regional crossing without saving it
 
 On an eligible ordinary **Standard** survey with a river and no placed or

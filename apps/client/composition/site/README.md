@@ -245,7 +245,7 @@ general spatial history index or a second cumulative publication.
 ## Review and publish a second disjoint region on one timeline
 
 The explicit [native sequence edition](regional-sequence.edition.ts) adds
-no default generation or Player command. Its [second hold reviewer](../settlement-hold.ts)
+no default generation or new World command. Its [second hold reviewer](../settlement-hold.ts)
 starts a fresh measurement of the saved Director policy. It does not accept
 a detached candidate or a copied earlier receipt. First explicitly submit
 the new reviewed reserve, then separately review and submit the existing
@@ -269,8 +269,9 @@ publishes both road/house pairs on one timeline, each with its own
 separately approved Reserve and Build, then restores them from a cold
 child. The sites are 576 m apart over 7,700 km from the starting survey. Edited prior history, changed ground packets, overlap
 and a history over the 16-terminal-receipt bound are refused. This is
-a two-pair native authoring and readback proof: not a new Player tool,
-unlimited city expansion, or camera grant.
+a two-pair native authoring and readback proof, not unlimited city
+expansion or a camera grant. The experiment also uses the same
+[Composer and Flight panel](../../player/README.md#review-two-regions-in-one-live-world).
 
 Ordinary **Continue** also recognizes these exact two-pair archives.
 Its [companion loader](regional-sequence-companion.ts) projects both whole

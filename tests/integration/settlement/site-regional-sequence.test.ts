@@ -1,6 +1,7 @@
 import { assert, expect, it } from "vitest";
 import {
   canonicalHash,
+  GenerationGateway,
   parseDurableId,
   parseWorldSeed,
   planarOverlaps,
@@ -8,29 +9,33 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
-import { siteDraft, siteFrame, siteGeneration } from "@scenurgy/settlement-pack/specialists";
+import {
+  restoreSite,
+  siteAuthority,
+  siteDraft,
+  siteFrame,
+  siteGeneration,
+} from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldFault, WorldJournal } from "@scenurgy/world";
-import {
-  reserveReviewedSettlement,
-  reviewSequentialSettlementHold,
-} from "../../../apps/client/composition/settlement-hold";
+import { reserveReviewedSettlement } from "../../../apps/client/composition/settlement-hold";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { createFlightRegionalAuthor } from "../../../apps/client/composition/site/flight-region-author";
-import { reviewSavedFlightRegion } from "../../../apps/client/composition/site/flight-region-review";
 import {
-  reviewRegionalRaisedPair,
-  submitRegionalRaisedPair,
-} from "../../../apps/client/composition/site/regional-pair";
+  readFlightRegionalChoice,
+  reviewSavedFlightRegion,
+} from "../../../apps/client/composition/site/flight-region-review";
 import { regionalSequenceCatalog } from "../../../apps/client/composition/site/regional-sequence.edition";
 import { restoreSequentialRegions } from "../../../apps/client/composition/site/regional-sequence-read";
 import { transport } from "../assets/site-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
-import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
+import {
+  readPlayerSiteCompanions,
+  registration,
+} from "../../../apps/client/player/capabilities/site.player";
 import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
 import { planCompanionField } from "../../../apps/client/rendering/site/companion-page";
 import { inspectRaisedCompanionWindow } from "./raised-companion-window";
-import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 
 const name = (id: string) => parseDurableId("sequence-check:" + id, "");
 const near: Cell = [64_100, -86_000],
@@ -53,6 +58,19 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     seed: parseWorldSeed(472913),
     catalog: kit.metadata.lock,
   };
+  const registered = registration.tools.alternatives.filter(
+    ({ catalog }) => catalog === regionalSequenceCatalog,
+  );
+  expect(registered).toHaveLength(1);
+  const [tool] = registered;
+  assert(tool);
+  expect(
+    await tool.capability.genesis({
+      seed: root.seed,
+      identity: { world: root.world, timeline: root.timeline },
+    }),
+  ).toMatchObject(root);
+  expect(await registration.retained(regionalSequenceCatalog)).toEqual([]);
   const world = new WorldJournal(root);
   const signal = new AbortController().signal;
   const host = await siteGeneration(world, undefined, { installation: kit });
@@ -110,31 +128,53 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     assert(firstHold.kind === "Held", JSON.stringify(firstHold));
     const oldest = await author.build(firstHold, point, signal);
     assert(oldest.kind === "Built", JSON.stringify(oldest));
+    expect(oldest.sequence).toBe("review-another");
     const completedFirst = world.captureRootCheckpoint();
     const prev = [world.read().asset(oldest.road), world.read().asset(oldest.dwelling)];
     const previousHold = world.read().reservation(firstHold.reservation);
     assert(previousHold);
     const oldOccupied = world.read().occupancy(siteFrame, 100).reservations;
     await expect(
-      reviewSequentialSettlementHold(world, kit, near, name("old-area"), services, signal),
-    ).resolves.toEqual({ kind: "Refused", reason: "OverlapsPriorReservation" });
+      reviewSavedFlightRegion(world, kit, point(), () => services, signal),
+    ).resolves.toMatchObject({ kind: "Refused", reason: "OverlapsPriorReservation" });
+    const nextEye = () => eye(next);
+    const retired = await reviewSavedFlightRegion(world, kit, nextEye(), () => services, signal);
+    assert(retired.kind === "Qualified", JSON.stringify(retired));
+    expect(author.current(retired, nextEye())).toBe(true);
+    const crossed = () => eye([next[0] + 1, next[1]]);
+    await expect(author.reserve(retired, crossed, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    await expect(author.reserve(retired, nextEye, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
     expect(world.captureRootCheckpoint()).toStrictEqual(completedFirst);
-    const requested = await reviewSequentialSettlementHold(
-      world,
-      kit,
-      next,
-      name("second-hold"),
-      services,
-      signal,
-    );
-    assert(requested.kind === "SequentialReview", JSON.stringify(requested));
+    const requested = await reviewSavedFlightRegion(world, kit, nextEye(), () => services, signal);
+    assert(requested.kind === "Qualified", JSON.stringify(requested));
+    const exact = readFlightRegionalChoice(world, kit, requested);
+    assert(exact?.kind === "Subsequent");
+    const expected = await new GenerationGateway(
+      kit.metadata,
+      siteAuthority(world.head(), kit),
+    ).admit(exact.reserve.command);
+    assert(expected.kind === "Admitted");
+    expect(expected.hash).toBe(exact.reserve.hash);
+    expect(expected.ir.expectedRevision).toBe(3);
+    expect(expected.ir.timeline).toBe(root.timeline);
     expect(world.captureRootCheckpoint()).toStrictEqual(completedFirst);
+    await expect(author.reserve({ ...requested }, nextEye, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
     await expect(
-      reserveReviewedSettlement(world, { ...requested.reserve }, signal),
+      reserveReviewedSettlement(world, { ...exact.reserve }, signal),
     ).resolves.toMatchObject({ kind: "Unresolved", reason: "Stale" });
-    const secondHold = await reserveReviewedSettlement(world, requested.reserve, signal);
-    assert(secondHold.kind === "Committed", JSON.stringify(secondHold));
-    expect(secondHold.outcome.revision).toBe(4);
+    const secondHold = await author.reserve(requested, nextEye, signal);
+    assert(secondHold.kind === "Held", JSON.stringify(secondHold));
+    expect(secondHold.revision).toBe(4);
+    expect(world.batchAtRevision(4)?.outcome.hash).toBe(exact.reserve.hash);
     expect(world.read().occupancy(siteFrame, 100).assets).toHaveLength(3);
     const reserved = world.captureRootCheckpoint();
     const ensured = reserved.batches[3]?.events;
@@ -153,24 +193,18 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     await expect(
       restoreSequentialRegions(WorldJournal.recover(root, reserved), kit, services, signal),
     ).resolves.toBeUndefined();
-    const newReview = await reviewRegionalRaisedPair(
-      world,
-      kit,
-      requested.reserve.edge,
-      requested.qualification,
-      name("second-build"),
-      services,
-      signal,
-    );
-    assert(newReview.kind === "Review", JSON.stringify(newReview));
-    await expect(submitRegionalRaisedPair(world, { ...newReview }, signal)).resolves.toMatchObject({
+    await expect(author.build({ ...secondHold }, nextEye, signal)).resolves.toEqual({
       kind: "Unresolved",
       reason: "Stale",
     });
     expect(world.captureRootCheckpoint()).toStrictEqual(reserved);
-    const applied = await submitRegionalRaisedPair(world, newReview, signal);
-    assert(applied.kind === "Committed", JSON.stringify(applied));
-    expect(applied.outcome.revision).toBe(5);
+    const built = await author.build(secondHold, nextEye, signal);
+    assert(built.kind === "Built", JSON.stringify(built));
+    expect(built.revision).toBe(5);
+    expect(built.sequence).toBe("reopen");
+    await expect(
+      reviewSavedFlightRegion(world, kit, nextEye(), () => services, signal),
+    ).resolves.toMatchObject({ kind: "Refused", reason: "SequenceComplete" });
     expect(world.head().timeline).toBe(root.timeline);
     expect(world.read().asset(oldest.road)).toBe(prev[0]);
     expect(world.read().asset(oldest.dwelling)).toBe(prev[1]);
@@ -185,8 +219,9 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     assert(both, "Cold sequence refused fully matched native history");
     expect(both.first.asset.owner).toBe(oldest.road);
     expect(both.first.dwelling.asset.owner).toBe(oldest.dwelling);
-    expect(both.second.asset.owner).toBe(newReview.owner);
-    expect(both.second.dwelling.asset.owner).toBe(newReview.companions?.[0]);
+    expect(both.second.asset.owner).toBe(built.road);
+    expect(both.second.dwelling.asset.owner).toBe(built.dwelling);
+    expect(both.second.display.lotPage).toEqual(built.focus);
     expect(both.first.used.obligation).not.toBe(both.second.used.obligation);
     for (const body of [both.first, both.second]) {
       expect(body.native.retaining?.plate.collision.indices.length).toBeGreaterThan(0);
@@ -205,13 +240,14 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
         root.seed,
         retained.request,
         retained.plan,
-        focus.display.lotPage,
+        focus === both.second ? built.focus : oldest.focus,
         focus.dwelling.asset.pose.position,
       );
       assert(view);
       viewpoints.push(view);
       const player = await continueSaved(saved, view);
       const oldView = player.journal.snapshot();
+      expect(player.capability).toBe(tool.capability);
       assert(player.viewpoint);
       const projected = await readPlayerSiteCompanions(player.capability, player.journal, signal, {
         services,
@@ -238,6 +274,13 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     assert(firstView?.focus && secondView?.focus);
     expect(Math.abs(firstView.focus.x - secondView.focus.x)).toBeGreaterThan(4);
     const incompletePlayer = await continueSaved(reserved, secondView);
+    expect(incompletePlayer.capability).toBe(tool.capability);
+    expect(
+      createFlightRegionalAuthor(incompletePlayer.journal, kit, () => services),
+    ).toBeUndefined();
+    await expect(
+      reviewSavedFlightRegion(incompletePlayer.journal, kit, nextEye(), () => services, signal),
+    ).resolves.toMatchObject({ kind: "Refused", reason: "ReadOnlySequence" });
     await expect(
       readPlayerSiteCompanions(incompletePlayer.capability, incompletePlayer.journal, signal, {
         services,

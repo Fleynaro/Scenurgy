@@ -441,6 +441,12 @@ export async function reviewSequentialSettlementHold(
         kind: "SequentialReview" as const,
         reserve: active,
         qualification: candidate.digest,
+        placement: freezeData({
+          focus: candidate.retaining.lot.sourcePage,
+          provider: candidate.venue.provider,
+          planned: candidate.plannedPlots,
+          measured: candidate.measuredVenues,
+        }),
       })
     : active;
 }

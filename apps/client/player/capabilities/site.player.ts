@@ -1,4 +1,7 @@
-import { hasRegionalSequence } from "../../composition/site/regional-sequence-contract";
+import {
+  hasRegionalSequence,
+  regionalSequenceCatalog,
+} from "../../composition/site/regional-sequence-contract";
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
@@ -302,10 +305,15 @@ export async function readPlayerSiteCompanions(
   signal: AbortSignal,
   options: Parameters<SiteCompanionReader>[3] = {},
 ) {
-  const continuation =
-    capability === regionalContinuationTool && installedSiteCompanion(regionalContinuationCatalog);
+  const toolLock =
+    capability === regionalContinuationTool
+      ? regionalContinuationCatalog
+      : capability === regionalSequenceTool
+        ? regionalSequenceCatalog
+        : undefined;
+  const continuation = toolLock && installedSiteCompanion(toolLock);
   const link = continuation
-      ? { catalog: regionalContinuationCatalog, load: continuation }
+      ? { catalog: toolLock, load: continuation }
       : retainedCompanions.get(capability),
     head = journal.head();
   if (
@@ -668,8 +676,11 @@ const sitePresentation: {
         !opticalOnly,
       );
       const legacyRegionAuthor = kit.metadata.lock === regionalContinuationCatalog;
+      const sequenceRegionAuthor = hasRegionalSequence(kit.metadata);
       if (
-        (legacyRegionAuthor || kit.metadata.lock === scopedContinuationPreviewCatalog) &&
+        (legacyRegionAuthor ||
+          sequenceRegionAuthor ||
+          kit.metadata.lock === scopedContinuationPreviewCatalog) &&
         !opticalOnly
       ) {
         const [{ centeredSiteClaimChart }, { regionAtSiteCamera }] = await Promise.all([
@@ -678,7 +689,11 @@ const sitePresentation: {
         ]);
         const chart = centeredSiteClaimChart(plan);
         // The scoped preview shares this button, not the original live author port.
-        const allowAuthor = legacyRegionAuthor && ownsWriter && !journal.head().parent && !!chart;
+        const allowAuthor =
+          (legacyRegionAuthor || sequenceRegionAuthor) &&
+          ownsWriter &&
+          !journal.head().parent &&
+          !!chart;
         let author: FlightRegionalAuthor | undefined;
         const withdrawn = { kind: "Unresolved", reason: "Stale" } as const;
         const advertise = (revision: number, description: string) => {
@@ -718,7 +733,12 @@ const sitePresentation: {
               eye,
               AbortSignal.any([attempt, controls.signal]),
             );
-            if (accepted?.kind === "Built") {
+            if (accepted?.kind === "Built" && accepted.sequence === "review-another") {
+              advertise(
+                accepted.revision,
+                "First regional pair recorded. Stay in this live World and review a different authorized region. This viewport still shows the earlier survey.",
+              );
+            } else if (accepted?.kind === "Built") {
               try {
                 const { regionalFlightBookmark } = await import(
                   "../../rendering/site/frontier-range"
@@ -753,6 +773,12 @@ const sitePresentation: {
                 accepted.revision,
                 "Regional command recorded, but its result could not be reopened in this view.",
               );
+            if (
+              accepted?.kind === "Built" &&
+              accepted.sequence === "reopen" &&
+              authoredBookmark?.revision === accepted.revision
+            )
+              return { ...accepted, bookmarkReady: true };
             return accepted ?? withdrawn;
           },
         };
@@ -941,6 +967,30 @@ const regionalContinuationTool: PlayerCapability = {
     "Save an explicit continuation rule in Director JSON, then review one region in free flight. An eligible raised result can be reserved and built with separate approvals.",
   promptHint:
     "Use continuation:region with a centered metric volume covering whole 16×16-station regions, abstract frontage type, plot and floor ranges, and pavement width in mm. Optional continuation:retaining supplies road and lot exposure/burial mm and walking grade in per mille. Leave plots and roads to the engine.",
+};
+
+/** The opt-in writer is the same Composer and Flight panel, not another
+ * registration for existing saves. Continue never inherits root authoring. */
+const regionalSequenceTool: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(regionalSequenceCatalog)),
+  requirementsHint:
+    "Author a saved continuation rule. In this experimental edition, separately review, reserve and build up to two disjoint regions before leaving the live World.",
+  promptHint:
+    "Use continuation:region for the broad scope and continuation:retaining for separate grade and bearing limits. Both builds must fit the saved original scope and have disjoint reservations. Continue is read-only.",
+  open(source, controls, telemetry, signal) {
+    if (source.kind === "restored" && source.continueLiveEdits)
+      throw new PlayerPlanningFault("The two-region checkpoint has no live writer.");
+    const completeSequence = source.kind === "restored" && source.journal.head().revision >= 5;
+    return sitePresentation.open.call(
+      this,
+      source,
+      controls,
+      telemetry,
+      signal,
+      completeSequence ? { companions: true } : undefined,
+    );
+  },
 };
 
 /** @param journal - Cold archive fork at its admission head. @param signal - Closed with the view.
@@ -1400,6 +1450,11 @@ export const registration = {
         capability: regionalContinuationTool,
       },
       {
+        label: "Reviewed two-region expansion (experimental)",
+        catalog: regionalSequenceCatalog,
+        capability: regionalSequenceTool,
+      },
+      {
         label: "Mixed-use signed blocks",
         catalog: mixedFrontageCatalog,
         capability: {
@@ -1442,7 +1497,7 @@ export const registration = {
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
     // This exact catalog already has its ordinary author-and-read tool.
-    if (lock === regionalContinuationCatalog) return [];
+    if (lock === regionalContinuationCatalog || lock === regionalSequenceCatalog) return [];
     const companion = lock && installedSiteCompanion(lock);
     if (lock && companion) return [companionRecipient(lock, companion)];
     // Older commands, fields and catalogs stay bound to the same grant without

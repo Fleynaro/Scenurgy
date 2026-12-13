@@ -7,6 +7,7 @@ import { reserveReviewedSettlement, reviewSelectedSettlementHold } from "../sett
 import { readRegionalReservation } from "../regional-reservations";
 import { readFlightRegionalChoice, type QualifiedFlightRegion } from "./flight-region-review";
 import { reviewRegionalRaisedPair, submitRegionalRaisedPair } from "./regional-pair";
+import { hasRegionalSequence } from "./regional-sequence-contract";
 import type { RegionalSelectionServices } from "./regional-selection";
 
 /** An explicitly committed hold with no road or dwelling published yet. */
@@ -26,6 +27,10 @@ export interface FlightRegionalBuilt {
   readonly revision: number;
   /** Exact native page for an optional camera bookmark; never an owner grant. */
   readonly focus: Cell;
+  /** Keeping the live root open never resumes an archived writer. */
+  readonly sequence?: "review-another" | "reopen";
+  /** Set by the presentation host only after that exact camera stamp passes. */
+  readonly bookmarkReady?: true;
 }
 type Unresolved = { readonly kind: "Unresolved"; readonly reason: string };
 /** Publication returned a terminal receipt but the latest UI reader could
@@ -137,13 +142,19 @@ export function createFlightRegionalAuthor(
       cancellable(receipt, signal, async () => {
         const proof = readFlightRegionalChoice(journal, kit, receipt);
         const permitted = fence(receipt, camera, signal);
-        if (!proof?.selected.retaining || !permitted()) return stale;
-        const approval = await reviewSelectedSettlementHold(
-          journal,
-          proof.selected,
-          command("hold"),
-          signal,
-        );
+        if (!proof || !permitted()) return stale;
+        const placement =
+          proof.kind === "Initial"
+            ? proof.selected.retaining && {
+                qualification: proof.selected.digest,
+                focus: proof.selected.retaining.lot.sourcePage,
+              }
+            : { qualification: proof.qualification, focus: proof.focus };
+        if (!placement) return stale;
+        const approval =
+          proof.kind === "Subsequent"
+            ? proof.reserve
+            : await reviewSelectedSettlementHold(journal, proof.selected, command("hold"), signal);
         signal.throwIfAborted();
         if (!permitted()) return stale;
         if (approval.kind !== "Review") return approval;
@@ -173,8 +184,7 @@ export function createFlightRegionalAuthor(
         if (allowed.head.revision === revision && proof.at(camera()) && !signal.aborted)
           held.set(receiptForBuild, {
             allowed,
-            qualification: proof.selected.digest,
-            focus: proof.selected.retaining.lot.sourcePage,
+            ...placement,
             at: proof.at,
           });
         return receiptForBuild;
@@ -257,6 +267,9 @@ export function createFlightRegionalAuthor(
           dwelling,
           revision,
           focus: proof.focus,
+          ...(hasRegionalSequence(kit.metadata) && {
+            sequence: revision === 3 ? ("review-another" as const) : ("reopen" as const),
+          }),
         });
       }),
   };

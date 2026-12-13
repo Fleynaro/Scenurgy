@@ -1,4 +1,4 @@
-import { freezeData, type Vec3 } from "@scenurgy/contracts";
+import { freezeData, parseDurableId, type Vec3 } from "@scenurgy/contracts";
 import type { Cell } from "@scenurgy/settlement-pack";
 import { centeredSiteClaimChart } from "@scenurgy/settlement-pack/frontier";
 import {
@@ -19,6 +19,8 @@ import type { GenerationSnapshot } from "@scenurgy/generation";
 import type { WorldJournal } from "@scenurgy/world";
 import { reopenCompanionRoot } from "./companion-read";
 import { routeConnect } from "../transport/native-connect-contract";
+import type { SettlementHoldReview } from "../settlement-hold";
+import { hasRegionalSequence } from "./regional-sequence-contract";
 import {
   pairedRegionalScope,
   selectRegionalSettlement,
@@ -58,12 +60,19 @@ export type QualifiedFlightRegion = Extract<FlightRegionReview, { readonly kind:
 
 const sameCell = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
-interface FlightChoice {
+type FlightChoice = {
   readonly allowed: GenerationSnapshot;
-  readonly selected: QualifiedRegionalSettlement;
   /** Placement chart and cell are captured before the caller regains control. */
   readonly at: (position: Vec3) => boolean;
-}
+} & (
+  | { readonly kind: "Initial"; readonly selected: QualifiedRegionalSettlement }
+  | {
+      readonly kind: "Subsequent";
+      readonly reserve: SettlementHoldReview;
+      readonly qualification: string;
+      readonly focus: Cell;
+    }
+);
 const choices = new WeakMap<
   QualifiedFlightRegion,
   FlightChoice & { readonly journal: WorldJournal; readonly kit: SiteInstallation }
@@ -186,6 +195,57 @@ export async function reviewSavedFlightRegion(
   if (!supportsSavedFlightRegionReview(kit))
     return { kind: "Refused", reason: "Unsupported", region: address };
   const { demand, retaining, pavementWidthMm } = policy;
+  const at = (position: Vec3) => {
+    const here = regionAtSiteCamera(chart, position);
+    return here !== undefined && sameCell(here, address);
+  };
+  if (hasRegionalSequence(kit.metadata)) {
+    // The immutable saved prior is verified by the native second reviewer.
+    // Even a complete cold fork never receives a live approval.
+    if (head.parent) return { kind: "Refused", reason: "ReadOnlySequence", region: address };
+    if (head.revision === 5)
+      return { kind: "Refused", reason: "SequenceComplete", region: address };
+    if (head.revision === 2 || head.revision === 4)
+      return { kind: "Refused", reason: "SequenceAlreadyHeld", region: address };
+    if (head.revision === 3 && continuation && retaining) {
+      const { reviewSequentialSettlementHold } = await import("../settlement-hold");
+      if (!current()) return { kind: "Refused", reason: "Stale" };
+      const prepared = await reviewSequentialSettlementHold(
+        journal,
+        kit,
+        address,
+        parseDurableId("player:region-hold-" + crypto.randomUUID(), ""),
+        services(),
+        signal,
+      );
+      signal.throwIfAborted();
+      if (!current()) return { kind: "Refused", reason: "Stale" };
+      if (prepared.kind !== "SequentialReview")
+        return { kind: "Refused", reason: prepared.reason, region: address };
+      const { placement } = prepared;
+      const reviewed: QualifiedFlightRegion = freezeData({
+        kind: "Qualified",
+        region: address,
+        type: demand.type,
+        provider: placement.provider,
+        planned: placement.planned,
+        measured: placement.measured,
+      });
+      choices.set(reviewed, {
+        kind: "Subsequent",
+        journal,
+        kit,
+        allowed,
+        at,
+        reserve: prepared.reserve,
+        qualification: prepared.qualification,
+        focus: placement.focus,
+      });
+      return reviewed;
+    }
+    if (head.revision !== 1)
+      return { kind: "Refused", reason: "IncompleteContext", region: address };
+  }
   const pending = await selectRegionalSettlement(
     reader,
     kit,
@@ -235,14 +295,12 @@ export async function reviewSavedFlightRegion(
     pending.retaining
   )
     choices.set(reviewed, {
+      kind: "Initial",
       journal,
       kit,
       allowed,
       selected: pending,
-      at(position) {
-        const here = regionAtSiteCamera(chart, position);
-        return here !== undefined && sameCell(here, address);
-      },
+      at,
     });
   return reviewed;
 }
