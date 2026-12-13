@@ -1,5 +1,11 @@
 import { SpatialBudget } from "@scenurgy/spatial-solver";
-import { installedDenseAuthor, installedFeederBranches } from "./connection-identity";
+import { tryBlockStreets } from "./block-search";
+import { readBlockStreets } from "./block-streets";
+import {
+  installedBlockStreets,
+  installedDenseAuthor,
+  installedFeederBranches,
+} from "./connection-identity";
 import { auditDensePages, denseProofWork } from "./dense-proof";
 import { commissionTributary } from "./tributary-binding";
 import { needsTributary } from "./tributary-grant";
@@ -11,7 +17,7 @@ import {
   readIssuedConnection,
   type ConnectionSource,
 } from "./connection-reading";
-import { planDistrictNetwork, verifyDistrictNetwork } from "./avenues";
+import { planDistrictNetwork, verifyDistrictNetwork, type DistrictNetwork } from "./avenues";
 import { verifyFeeders } from "./feeder-proof";
 import { planSiteFrontier, type SiteFrontier } from "../frontier";
 import type { SitePlan, SiteRequest, SiteResult } from "../model";
@@ -112,7 +118,11 @@ export function populateDistricts(
   if (proposal.kind !== "Witness") return proposal;
   if (needsTributary(kit.stock) || proposal.plan.tributary !== undefined)
     return commissionTributary(request, proposal, kit, work);
-  if (proposal.plan.avenue !== undefined || (kit.avenues && request.frontages && work?.retained))
+  if (
+    proposal.plan.blockStreets !== undefined ||
+    proposal.plan.avenue !== undefined ||
+    (kit.avenues && request.frontages && work?.retained)
+  )
     return {
       kind: "Unresolved",
       reason: "Unsupported",
@@ -153,16 +163,37 @@ export function populateDistricts(
   const dense = installedDenseAuthor(kit, kit.metadata.lock)
     ? (work?.dense ?? new SpatialBudget(denseProofWork))
     : undefined;
-  const result = planDistrictNetwork(
-    context,
-    request.frontages,
-    work?.signal,
-    dry ? (zone, missing) => shortfall.set(zone, missing) : undefined,
-    dense
-      ? (plots) =>
-          auditDensePages(request, { ...proposal.plan, districts: plots }, kit, dense, work?.signal)
-      : undefined,
-  );
+  const streets =
+    !work?.retained && installedBlockStreets(kit, kit.metadata.lock)
+      ? new SpatialBudget(360_000, work?.signal)
+      : undefined;
+  const grid = (source: typeof context) => {
+    if (!streets || !request.frontages) return;
+    try {
+      return tryBlockStreets(source, request.frontages, streets);
+    } catch (error) {
+      if (error !== streets.exhausted) throw error;
+      return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
+    }
+  };
+  const result =
+    grid(context) ??
+    planDistrictNetwork(
+      context,
+      request.frontages,
+      work?.signal,
+      dry ? (zone, missing) => shortfall.set(zone, missing) : undefined,
+      dense
+        ? (plots) =>
+            auditDensePages(
+              request,
+              { ...proposal.plan, districts: plots },
+              kit,
+              dense,
+              work?.signal,
+            )
+        : undefined,
+    );
   work?.signal.throwIfAborted();
   if (result.kind === "Unresolved" && result.reason === "NoFrontage" && dry) {
     // A separate fixed charge covers unsuccessful movement choices as well
@@ -185,23 +216,34 @@ export function populateDistricts(
         const next = planSiteFrontier(request, candidate, kit.stock);
         if (next.kind !== "Planned") continue;
         const missing: string[] = [];
-        const solved = planDistricts(
-          authorized(kit, next),
-          request.frontages,
-          needsFeedback
-            ? (zone) => {
-                missing.push(zone);
-              }
-            : undefined,
-        );
+        const source = authorized(kit, next);
+        const solved: DistrictNetwork =
+          grid(source) ??
+          planDistricts(
+            source,
+            request.frontages,
+            needsFeedback
+              ? (zone) => {
+                  missing.push(zone);
+                }
+              : undefined,
+          );
         if (solved.kind !== "Planned") {
           if (solved.reason === "BudgetExceeded") throw budget.exhausted;
           if (solved.reason === "NoFrontage") feedback = missing;
           continue;
         }
-        const plan = { ...candidate, districts: solved.plots };
+        const plan = {
+          ...candidate,
+          districts: solved.plots,
+          ...(solved.blockStreets && { blockStreets: solved.blockStreets }),
+        };
         if (verifyFeeders(request, { ...next, plan }, kit.stock, true, branches))
-          return { kind: "Witness", work: proposal.work + budget.used, plan };
+          return {
+            kind: "Witness",
+            work: proposal.work + budget.used + (streets?.used ?? 0),
+            plan,
+          };
       }
     } catch (error) {
       if (error !== budget.exhausted) throw error;
@@ -223,10 +265,11 @@ export function populateDistricts(
     };
   return {
     ...proposal,
-    work: proposal.work + (result.streetWork ?? 0),
+    work: proposal.work + (result.streetWork ?? 0) + (streets?.used ?? 0),
     plan: {
       ...proposal.plan,
       districts: result.plots,
+      ...(result.blockStreets && { blockStreets: result.blockStreets }),
       ...(result.avenue && { avenue: result.avenue }),
     },
   };
@@ -246,6 +289,11 @@ export function checkedNetwork(
   const { plan } = field;
   try {
     if (!kit.regional || !request.frontages || !Array.isArray(plan.districts)) return;
+    if (
+      plan.blockStreets !== undefined &&
+      (plan.avenue !== undefined || plan.tributary !== undefined)
+    )
+      return;
     if (plan.avenue !== undefined && plan.feeders !== undefined) {
       const grant = connectionGrant(request, field, kit);
       return grant && readIssuedConnection(request, field, kit, grant);
@@ -254,8 +302,18 @@ export function checkedNetwork(
       !verifyFeeders(request, field, kit.stock, kit.feeders === true, installedFeederBranches(kit))
     )
       return;
+    const source =
+      plan.blockStreets === undefined
+        ? field
+        : readBlockStreets(
+            authorized(kit, field),
+            request.frontages,
+            plan.blockStreets,
+            plan.districts,
+          );
+    if (!source) return;
     return verifyDistrictNetwork(
-      authorized(kit, field),
+      authorized(kit, source),
       request.frontages,
       plan.districts,
       plan.avenue,
@@ -278,6 +336,13 @@ export function checkDistricts(
   kit: AuthorizedKit,
   dense?: { readonly budget: SpatialBudget; readonly signal: AbortSignal },
 ): boolean {
+  if (
+    plan.blockStreets !== undefined &&
+    (!installedBlockStreets(kit, kit.metadata.lock) ||
+      !request.frontages ||
+      plan.tributary !== undefined)
+  )
+    return false;
   if (needsTributary(kit.stock) || plan.tributary !== undefined) {
     try {
       const source = planSiteFrontier(request, plan, kit.stock);

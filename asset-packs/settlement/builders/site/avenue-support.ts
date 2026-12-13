@@ -11,7 +11,11 @@ import { avenueId, avenueLimit } from "../../site/regions/contracts";
  * join unrelated old routes or road and river IDs by adjacency alone. */
 export function dryConnection(plan: SitePlan, a?: string, b?: string): boolean {
   if (!a || !b) return false;
-  if (!plan.avenue) return a === b && !!plan.feeders?.some((f) => f.port === a);
+  if (!plan.avenue)
+    return (
+      a === b &&
+      (!!plan.feeders?.some((f) => f.port === a) || !!plan.blockStreets?.some((g) => g.port === a))
+    );
   const old = plan.avenue.port,
     next = avenueId(plan.avenue.zone);
   return (a === old || a === next) && (b === old || b === next);
@@ -27,24 +31,26 @@ export function dryConnection(plan: SitePlan, a?: string, b?: string): boolean {
 export function avenueLandings(field: SiteFrontier, block: Cell) {
   const { plan } = field,
     next = plan.avenue;
-  if (!next || !plan.districts) return;
-  const port = field.ports.find((p) => p.id === next.port && p.kind === "road");
-  if (!port || next.cells.length < 5 || next.cells.length > avenueLimit) return;
+  if (!plan.districts) return;
   const x0 = block[0] * side,
     z0 = block[1] * side;
-  const branch = avenueId(next.zone);
-  for (const [i, [x, z]] of next.cells.entries()) {
-    if (x < x0 - 1 || x > x0 + side || z < z0 - 1 || z > z0 + side) continue;
-    const station = field.sample(x, z);
-    const expected = i === 0 || i === next.cells.length - 1 ? port.id : branch;
-    if (
-      !station.road ||
-      station.port !== expected ||
-      station.water ||
-      station.bridge ||
-      station.y !== port.y
-    )
-      return;
+  if (next) {
+    const port = field.ports.find((p) => p.id === next.port && p.kind === "road");
+    if (!port || next.cells.length < 5 || next.cells.length > avenueLimit) return;
+    const branch = avenueId(next.zone);
+    for (const [i, [x, z]] of next.cells.entries()) {
+      if (x < x0 - 1 || x > x0 + side || z < z0 - 1 || z > z0 + side) continue;
+      const station = field.sample(x, z);
+      const expected = i === 0 || i === next.cells.length - 1 ? port.id : branch;
+      if (
+        !station.road ||
+        station.port !== expected ||
+        station.water ||
+        station.bridge ||
+        station.y !== port.y
+      )
+        return;
+    }
   }
   const fronts = new Map<number, number[]>();
   for (const plot of plan.districts) {

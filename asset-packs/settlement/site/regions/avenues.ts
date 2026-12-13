@@ -7,6 +7,7 @@ import {
   avenueId,
   avenueVersion,
   regionIssue,
+  type BlockStreets,
   type SignedAvenue,
   type RegionContext,
   type FrontageZone,
@@ -23,6 +24,7 @@ export type DistrictNetwork =
   | {
       readonly kind: "Planned";
       readonly plots: readonly StreetPlot[];
+      readonly blockStreets?: readonly BlockStreets[];
       readonly avenue?: SignedAvenue;
       /** Additional bounded chart and routing probes, beyond local solve. */
       readonly streetWork?: number;

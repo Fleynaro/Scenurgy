@@ -1,5 +1,9 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
-import { installedConnector, installedDensePages } from "./connection-identity";
+import {
+  installedBlockStreets,
+  installedConnector,
+  installedDensePages,
+} from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
 import {
@@ -79,6 +83,13 @@ export function issuedConnection(field: SiteFrontier) {
   return !!kit && installedConnector(kit, kit.metadata.lock);
 }
 
+/** @param field - An immutable signed projection sealed by the local reader.
+ * @returns Whether its exterior graph may use compact stock and dry support. */
+export function issuedBlockStreets(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return !!kit && installedBlockStreets(kit, kit.metadata.lock);
+}
+
 /** @param field - Exact independently issued projection, not serialized bits.
  * @returns Whether this source may deliver the bounded multi-premise format. */
 export function issuedDensePages(field: SiteFrontier): boolean {
@@ -97,6 +108,18 @@ export function planSiteFrontier(
   stock?: SiteStockRegistry,
   kit?: RegionKit & { readonly regional?: true; readonly feeders?: true; readonly avenues?: true },
 ): SiteFrontier | FrontierRefusal {
+  const streets = plan.blockStreets !== undefined;
+  if (
+    streets &&
+    (!request.frontages ||
+      plan.tributary !== undefined ||
+      !installedBlockStreets(kit, kit?.metadata.lock))
+  )
+    return {
+      kind: "Unresolved",
+      reason: "InvalidSource",
+      detail: "Unlinked block street projection",
+    };
   if (needsTributary(stock) || plan.tributary !== undefined) {
     const result = kit && kit.stock === stock && openSpring(request, plan, kit);
     return (
@@ -109,7 +132,7 @@ export function planSiteFrontier(
   }
   const paired = plan.avenue !== undefined && plan.feeders !== undefined;
   const dense = installedDensePages(kit, kit?.metadata.lock);
-  if (paired || dense) {
+  if (paired || dense || streets) {
     const refusal: FrontierRefusal = {
       kind: "Unresolved",
       reason: "InvalidSource",
@@ -135,7 +158,8 @@ export function planSiteFrontier(
     (request.frontages === undefined &&
       plan.districts === undefined &&
       plan.feeders === undefined &&
-      plan.avenue === undefined)
+      plan.avenue === undefined &&
+      !streets)
   )
     return source;
   const field = kit && kit.stock === stock ? checkedNetwork(request, source, kit) : undefined;
@@ -176,7 +200,7 @@ export function planSiteFrontier(
         : { ...sample, y: grade, vegetation: 0, rock: 0 };
     },
   };
-  if (!paired && !dense) return result;
+  if (!paired && !dense && !streets) return result;
   // Port vectors may otherwise alias the shared cardinal directions.
   const owned = Object.freeze({
     ...result,

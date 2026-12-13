@@ -1,4 +1,5 @@
 import {
+  blockStreetSitePack,
   feederBranchesSitePack,
   feederSitePack,
   regionalSitePack,
@@ -21,6 +22,7 @@ export default [
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,
+  blockStreetSitePack,
   karstSitePack,
   foldedSitePack,
 ] as const;

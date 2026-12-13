@@ -1,5 +1,6 @@
 import type { CourseJob } from "@scenurgy/settlement-pack/specialists/course";
 import {
+  installedBlockStreets,
   installedConnector,
   installedTributary,
   siteFrontierVersion,
@@ -35,6 +36,7 @@ import {
   siteOutputBytes,
   type SitePayload,
 } from "./packet";
+export { installedBlockStreets };
 export { openSpringSource } from "./spring-source";
 export { siteOutputBytes };
 
@@ -87,7 +89,11 @@ async function dispatch<T>(
             plan.districts !== undefined))
       )
         throw Error("Unlinked tributary receiver");
-    } else if ((connector || (plan?.feeders !== undefined && plan.avenue !== undefined)) && !roads)
+    } else if (
+      (connector || (plan?.feeders !== undefined && plan.avenue !== undefined)) &&
+      !roads &&
+      !(input.op === "plan" && installedBlockStreets(connector, catalog))
+    )
       throw Error("Unlinked connector receiver");
     const expected = span.spanContext().traceId;
     // Account for one worker-resident signed source alongside this operation's

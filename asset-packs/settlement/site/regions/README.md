@@ -421,3 +421,47 @@ one. The hub, either neighbour's half, and the soil beneath the pavement
 cannot stand in for that lane. The [two-axis checks](../../../../tests/integration/assets/site-connector-support.test.ts)
 exercise both streams separately. Preparing a native shape does not
 activate a body or move an actor.
+
+## Block streets (blockstreet 1.0.0)
+
+The [independently installed writer](../../specialists/site/regional.ts) accepts
+the ordinary `regional:frontage` calls. Assigning multiple service claims to the
+**same exact outside box** shares the opportunity for access, never an owner.
+The original counts, per-use palettes, heights and type limits still apply.
+For example, give a dry retained road a western outlet, then ask for 11–13
+`built:MultiFamily` and 4–6 `built:Shop` premises in the same signed volume.
+No plot positions or new street lines are required. Smaller demands that
+fit the existing frontage do not require block streets.
+
+The [writer](block-search.ts) first tests whether even the optimistic
+single-owner capacity of the old lanes falls short. It can try a block
+network on an original arterial or a verified new dry feeder. Signed line
+spacing is derived from pitch, a nominal 54 m neighbourhood depth and
+seeded global station addresses. A receipt stores only the original outlet,
+the representative service ID and two ordered sets of signed positions.
+The [reader](block-streets.ts) independently follows the curved public
+arterial through the entire box, closes the collectors through at least two
+cross streets, and checks dry cuts, fills and a full one-station shoulder.
+It requires an actual new entrance on each grid. No geometry, elevations
+or authorization flags from the writer can stand in for the local proof.
+
+Use the verified field's own snapshot for streaming. Each road uses the
+same indexed hubs, half-arms and approach checks as the surveyed roads.
+For these block layouts only, signed stock uses the provider's native final
+exterior tier even on an otherwise near terrain page. Placement, provider
+verification, owner stream comparison and solid input now all measure that
+same tier. The local survey, earlier catalog editions and original one-owner
+wire format remain unchanged. This is not an interior or interchange builder.
+
+Limits per request: 16 declarations, 16,384 charged station visits across
+their bounds (shared scopes each pay), 48 new premises, one per 8×8 signed
+page, at most 2,048 new street stations total and 64 lines per axis per
+grid. The 1.5 MiB stock allowance per page, 300,000 measured face checks
+per solve and independent verification cap are unchanged. Unsupported
+grades, conflicting hard pins, unavailable service types, blocked crossings
+and exhausted budgets may still refuse the entire assignment.
+
+The [Standard gateway tests](../../../../tests/integration/settlement/site-block-streets.test.ts)
+exercise cold replay, actual native stock and road contact streams, forged
+authorities, endpoints outside the grant, a transposed different architectural
+period and repeatable reads a million stations away from the retained site.

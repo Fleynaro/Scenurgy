@@ -1,6 +1,6 @@
 import type { Cell } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
-import { issuedDensePages } from "../../site/regions/materialization";
+import { issuedBlockStreets, issuedDensePages } from "../../site/regions/materialization";
 import { buildSiteStock } from "./stock";
 import {
   Stock,
@@ -30,12 +30,24 @@ export function buildFrontierStock(
   const { growth, plan } = field;
   const plots = pageOwners(field, cell);
   if (!growth || !plots) return;
+  if (plan.blockStreets && !issuedBlockStreets(field)) throw Error("Unlinked compact exterior");
+  // Signed city pages have a fixed, catalog-pinned native exterior LOD.
+  // Keep the original observer and output buffers (including contact and
+  // owner checks); only the requested stock tier changes. Terrain stays near.
+  const exterior: Pick<SiteMesh, "face" | "detail"> = plan.blockStreets
+    ? {
+        detail: "far",
+        face: (...args) => {
+          mesh.face(...args);
+        },
+      }
+    : mesh;
   const pitch = plan.cellSize;
   for (const { item } of plots) {
     // Subtract integer stations before applying the non-integral pitch. Neither
     // the renderer nor Havok should ever see a million-station absolute transform.
     const frame = new Stock(
-      mesh,
+      exterior,
       item.id,
       [
         (item.at[0] - cell[0] * side + 0.5 - side / 2) * pitch,

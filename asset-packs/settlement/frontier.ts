@@ -36,4 +36,5 @@ export {
   type ConnectionSource,
 } from "./site/regions/connection-reading";
 export { planConnection, type ConnectionResult } from "./site/regions/connection-search";
-export { installedConnector } from "./site/regions/connection-identity";
+export { blockStreetShape } from "./site/regions/block-streets";
+export { installedBlockStreets, installedConnector } from "./site/regions/connection-identity";

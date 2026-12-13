@@ -22,7 +22,7 @@ import {
   withinLimits,
 } from "./plots";
 import type { Cell, SitePlacement } from "../model";
-import { installedDenseAuthor } from "./connection-identity";
+import { installedBlockStreets, installedDenseAuthor } from "./connection-identity";
 import type { DistrictFit } from "./dense-proof";
 
 export * from "./contracts";
@@ -162,6 +162,23 @@ export function planDistricts(
       );
       return { zone, offers };
     });
+    if (installedBlockStreets(kit, kit.metadata.lock)) {
+      // A millimetre of facade freedom cannot create an extra signed owner
+      // on the same page. Check collective capacity *before* exponential
+      // parcel backtracking, including groups competing for one exact box.
+      const groups = new Map<string, { pages: Set<string>; required: number }>();
+      for (const { zone, offers } of proposals) {
+        const key = [...zone.min, ...zone.end].join(":");
+        const group = groups.get(key) ?? { pages: new Set<string>(), required: 0 };
+        group.required += zone.count[0];
+        const pages = new Set(offers.map((o) => o.block));
+        if (pages.size < zone.count[0]) return { kind: "Unresolved", reason: "NoFrontage" };
+        for (const page of pages) group.pages.add(page);
+        groups.set(key, group);
+      }
+      for (const group of groups.values())
+        if (group.pages.size < group.required) return { kind: "Unresolved", reason: "NoFrontage" };
+    }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
     const checks = new Map<Offer, number | false>(),
       blocks = new Map<string, { owners: number; bytes: number }>(),

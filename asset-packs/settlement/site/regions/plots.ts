@@ -147,27 +147,36 @@ export function measuredDistrict(
   const clearance = sitePathLiftM + sitePedestrian.height + sitePedestrian.skinMetres;
   let charge = 0;
   const check = { safe: true };
-  const bounds = stockExtents(p, cellSize, seed, spend, kit.stock, (_part, points, detail) => {
-    // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
-    // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
-    const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;
-    if (points.some(([u, , v]) => outside(u, v))) {
-      // A sloping facade rib can have a recessed foot and an overhanging head.
-      // Clip the convex hull of its construction face at the clearance plane.
-      // Testing every low vertex and low/high segment is conservative for
-      // triangulated or concave faces, unlike just testing the vertex heights.
-      for (const [u, h, v] of points) {
-        if (h > clearance) continue;
-        if (outside(u, v)) check.safe = false;
-        for (const [a, b, c] of points)
-          if (b > clearance) {
-            const t = (clearance - h) / (b - h);
-            if (outside(u + (a - u) * t, v + (c - v) * t)) check.safe = false;
-          }
+  const compact = field.plan.blockStreets !== undefined;
+  const bounds = stockExtents(
+    p,
+    cellSize,
+    seed,
+    spend,
+    kit.stock,
+    (_part, points, detail) => {
+      // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
+      // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
+      const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;
+      if (points.some(([u, , v]) => outside(u, v))) {
+        // A sloping facade rib can have a recessed foot and an overhanging head.
+        // Clip the convex hull of its construction face at the clearance plane.
+        // Testing every low vertex and low/high segment is conservative for
+        // triangulated or concave faces, unlike just testing the vertex heights.
+        for (const [u, h, v] of points) {
+          if (h > clearance) continue;
+          if (outside(u, v)) check.safe = false;
+          for (const [a, b, c] of points)
+            if (b > clearance) {
+              const t = (clearance - h) / (b - h);
+              if (outside(u + (a - u) * t, v + (c - v) * t)) check.safe = false;
+            }
+        }
       }
-    }
-    if (detail === "near") charge += 52 * points.length + 24 * (points.length - 2);
-  });
+      if (detail === "near" || compact) charge += 52 * points.length + 24 * (points.length - 2);
+    },
+    compact,
+  );
   if (!bounds || !check.safe || charge > stockPageBytes) return false;
   size?.(charge);
   const eps = cellSize * 0.2;

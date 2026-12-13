@@ -214,6 +214,8 @@ export function buildSiteStock(
  * @param step - Survey pitch in metres. @param seed - Survey seed.
  * @param spend - Charge for each emitted face. @param registry - Exact trusted installation.
  * @param inspect - Optional local surface probe shared with support verification.
+ * @param compactOnly - An explicitly linked exterior schedule only issues
+ * the provider's final LOD. The provider verifier still consumes every face.
  * @returns Union of actual local bounds across construction LODs. A provider with a readback
  * receives the attributed local triangle streams. No claimed envelope can bypass measurement. */
 export function stockExtents(
@@ -223,6 +225,7 @@ export function stockExtents(
   spend?: () => void,
   registry: SiteStockRegistry = defaultSiteStock,
   inspect?: StockObservation,
+  compactOnly = false,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
   if (
@@ -232,6 +235,7 @@ export function stockExtents(
     return;
   const extent = new Extent();
   for (const detail of ["near", "far"] as const) {
+    if (compactOnly && detail === "near") continue;
     // Keep the historical stock path allocation-free. An external verifier may need the
     // actual openings, semantic labels and surface normals, which an AABB cannot prove.
     const mesh = recipe.verify && new SiteMesh(detail);

@@ -70,6 +70,16 @@ export interface DryFeeder {
   readonly cells: readonly number[];
 }
 
+/** A compressed orthogonal street graph. The public arterial can bend, so
+ * junction coordinates are read at each signed row, never extrapolated from
+ * the first. All positions use the global signed station grid. */
+export interface BlockStreets {
+  /** Canonical first obligation in an exact shared volume. */ readonly zone: string;
+  /** Original independently measured public road. */ readonly port: string;
+  /** Stations along the arterial axis at which to run cross streets. */ readonly rows: readonly number[];
+  /** Stations on the transverse axis at which to run parallel collectors. */ readonly columns: readonly number[];
+}
+
 /** One explicitly scoped exterior street. Endpoints are distinct unchanged
  * junctions on the original measured road. Every intervening station is new. */
 export interface SignedAvenue {

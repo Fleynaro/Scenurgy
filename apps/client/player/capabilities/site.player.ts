@@ -388,7 +388,8 @@ const sitePresentation: {
               stop,
               observation,
               kit.metadata.lock,
-              spring?.receiver,
+              spring?.receiver ??
+                (worker.installedBlockStreets(kit, kit.metadata.lock) ? kit : undefined),
             );
             if (result.kind === "Unresolved") diagnostic = result.detail.slice(0, 224);
             return result;

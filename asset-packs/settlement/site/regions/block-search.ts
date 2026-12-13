@@ -1,0 +1,100 @@
+import { freezeData } from "@scenurgy/contracts";
+import type { SpatialBudget } from "@scenurgy/spatial-solver";
+import { frontierSide, type FrontierPort } from "../frontier";
+import { itemKey, noise } from "../lattice";
+import { needsAvenue } from "./avenue-reading";
+import type { DistrictNetwork } from "./avenues";
+import { blockDomains, blockSeparation, readBlockStreets } from "./block-streets";
+import { regionIssue, type BlockStreets, type FrontageZone, type RegionContext } from "./contracts";
+import { planDistricts } from "./index";
+
+/** A soft preference, not a grid of fixed buildings. A larger cell covers
+ * more metres; fewer are then needed for a neighbourhood block. Bias lines
+ * towards signed page boundaries to leave room for actual stock footprints.
+ * Salt by global line address so a different visit order cannot move them. */
+function bands(lo: number, hi: number, pitch: number, salt: number): number[] {
+  const spacing = Math.min(frontierSide * 2, Math.max(frontierSide, Math.round(54 / pitch)));
+  const lines: number[] = [];
+  for (let k = Math.ceil((lo + 1) / spacing); k * spacing <= hi - 2; k++) {
+    const base = k * spacing;
+    const offset = Math.floor(noise(salt ^ Math.imul(k, 0x45d9f3b)) * 3) - 1;
+    lines.push(Math.max(lo + 1, Math.min(hi - 2, base + offset)));
+  }
+  return lines;
+}
+
+function grid(
+  context: RegionContext,
+  zone: FrontageZone,
+  port: FrontierPort,
+  trial: number,
+): BlockStreets | undefined {
+  const { cellSize, seed } = context.field.plan;
+  const axis = port.out[0] === 0 ? 1 : 0,
+    cross = axis === 0 ? 1 : 0;
+  const skew = itemKey(port.id, seed ^ Math.imul(trial, 0x9e3779b9));
+  const rows = bands(zone.min[axis], zone.end[axis], cellSize, skew);
+  const columns = bands(zone.min[cross], zone.end[cross], cellSize, skew ^ 0x62e2b6a5).filter(
+    (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
+  );
+  if (rows.length < 2 || columns.length < 2) return;
+  return { zone: zone.id, port: port.id, rows, columns };
+}
+
+/** @param context - Already linked signed site implementation.
+ * @param zones - Original service groups. @param budget - One account for
+ * the base street and all subsequent attempts from newly measured feeders.
+ * @returns A candidate only on a proved collective frontage shortfall. The
+ * weaker ordinary solve remains free to commission a different dry mouth. */
+export function tryBlockStreets(
+  context: RegionContext,
+  zones: readonly FrontageZone[],
+  budget: SpatialBudget,
+): DistrictNetwork | undefined {
+  if (regionIssue(context, zones)) return;
+  const { field } = context;
+  const selected: BlockStreets[] = [];
+  const sectors = blockDomains(zones);
+  let area = 0;
+  for (const zone of sectors) {
+    const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
+    area += cells;
+    budget.spend(cells);
+    if (!needsAvenue(field, zone)) continue;
+    // An existing road must actually enter this volume. A distant parallel
+    // street on another side of the survey grants no construction right.
+    const ports = field.ports.filter((p) => {
+      if (p.kind !== "road") return false;
+      const axis = p.out[0] === 0 ? 1 : 0,
+        cross = axis === 0 ? 1 : 0;
+      return (
+        (p.out[axis] > 0 ? zone.min[axis] > p.at[axis] : zone.end[axis] <= p.at[axis]) &&
+        p.at[cross] >= zone.min[cross] &&
+        p.at[cross] < zone.end[cross]
+      );
+    });
+    let route: BlockStreets | undefined;
+    for (let attempt = 0; attempt < 3 && !route; attempt++) {
+      for (const p of ports) {
+        const candidate = grid(context, zone, p, attempt);
+        if (!candidate) continue;
+        budget.spend(cells * 3);
+        if (readBlockStreets(context, zones, [candidate])) {
+          route = candidate;
+          break;
+        }
+      }
+    }
+    if (!route) return;
+    selected.push(route);
+  }
+  if (!selected.length) return;
+  budget.spend(area * 3);
+  const next = readBlockStreets(context, zones, selected);
+  if (!next) return;
+  const result = planDistricts({ ...context, field: next }, zones);
+  if (result.kind !== "Planned") return result.reason === "NoFrontage" ? undefined : result;
+  budget.spend(area * 3);
+  if (!readBlockStreets(context, zones, selected, result.plots)) return;
+  return { ...result, blockStreets: freezeData(selected) };
+}

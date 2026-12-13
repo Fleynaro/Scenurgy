@@ -1,4 +1,10 @@
-import type { DryFeeder, FrontageZone, StreetPlot, SignedAvenue } from "./regions/contracts";
+import type {
+  BlockStreets,
+  DryFeeder,
+  FrontageZone,
+  StreetPlot,
+  SignedAvenue,
+} from "./regions/contracts";
 import type { TributaryRun } from "./regions/tributary-grant";
 /** Deterministic cell coordinates (column, row) increasing along +X, +Z from the
  * minimum corner of the survey. The first cell is [0,0]. */
@@ -145,6 +151,8 @@ export interface SitePlan {
   readonly districts?: readonly StreetPlot[];
   /** Only added dry public approaches in a newly admitted survey. */
   readonly feeders?: readonly DryFeeder[];
+  /** Signed parallel collectors and cross streets; never arbitrary station writes. */
+  readonly blockStreets?: readonly BlockStreets[];
   /** Only the licensed dry extension in a newly authored signed district. */
   readonly avenue?: SignedAvenue;
   readonly size: number;

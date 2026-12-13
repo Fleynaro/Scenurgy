@@ -1,5 +1,5 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
-import { issuedConnection } from "../../site/regions/materialization";
+import { issuedBlockStreets, issuedConnection } from "../../site/regions/materialization";
 import { avenueLandings, dryConnection } from "./avenue-support";
 import { address, cell, directions } from "../../site/lattice";
 import type { Cell } from "../../site/model";
@@ -87,8 +87,9 @@ function demands(field: SiteFrontier, block?: Cell) {
     // An optional exterior branch still depends on the original mouth.
     // The outward half belongs to the first signed page; the retained
     // hub and both halves of each incident dry link belong to this survey.
-    if (plan.avenue) {
-      const port = field.ports.find((p) => p.kind === "road" && p.id === plan.avenue?.port);
+    const trunks = plan.avenue ? [plan.avenue.port] : (plan.blockStreets ?? []).map((g) => g.port);
+    for (const root of new Set(trunks)) {
+      const port = field.ports.find((p) => p.kind === "road" && p.id === root);
       if (!port) return;
       const [x, z] = port.at,
         i = address(x, z, n);
@@ -122,8 +123,9 @@ function demands(field: SiteFrontier, block?: Cell) {
       add(x, z, roadSurface(t.y, false), arms);
     }
   } else {
-    const fronts = plan.avenue && avenueLandings(field, block);
-    if (plan.avenue && !fronts) return;
+    const streets = plan.avenue ?? plan.blockStreets;
+    const fronts = streets && avenueLandings(field, block);
+    if (streets && !fronts) return;
     for (let z = 0; z < n; z++)
       for (let x = 0; x < n; x++) {
         const gx = x + n * block[0],
@@ -167,7 +169,8 @@ export function supportsDryApproaches(
   contact: FrontierMouthContact | undefined,
   block?: Cell,
 ): boolean {
-  if (!field.plan.feeders && !field.plan.avenue) return true;
+  if (!field.plan.feeders && !field.plan.avenue && !field.plan.blockStreets) return true;
+  if (field.plan.blockStreets && !issuedBlockStreets(field)) return false;
   if (field.plan.feeders && field.plan.avenue && !issuedConnection(field)) return false;
   const n = block ? side : field.plan.size,
     pitch = field.plan.cellSize;

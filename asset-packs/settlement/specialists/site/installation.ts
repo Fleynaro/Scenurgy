@@ -3,6 +3,7 @@ import { strataSitePack } from "./strata";
 import { walkNetworkSitePack } from "./walk-network";
 import {
   avenueSitePack,
+  blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
   densePageSitePack,
@@ -19,6 +20,7 @@ import { promenadeSitePack } from "../course/demand";
 import { reachSitePack } from "./reach";
 import { validParcel } from "../../site/parcel";
 import {
+  noteBlockStreets,
   noteConnector,
   noteDensePages,
   noteFeederBranches,
@@ -232,6 +234,11 @@ export async function installSiteProviders(
     mixed = paths.includes(mixedFrontageSitePack),
     originalRegional = paths.includes(regionalSitePack),
     densePages = denseReader || denseAuthor;
+  const streets = paths.includes(blockStreetSitePack);
+  if (paths.some((p) => p.namespace === blockStreetSitePack.namespace && p !== blockStreetSitePack))
+    fault("Block streets require the exact installed reader");
+  if (streets && (!originalRegional || mixed || densePages || avenues || layeredRoads || spring))
+    fault("Block streets require the original dry site field and signed zoning");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -523,7 +530,7 @@ export async function installSiteProviders(
     metadata,
     pin: core.pin,
     ...((originalRegional || mixed) && { regional: true as const }),
-    ...(mixed && { mixedFrontages: true as const }),
+    ...((mixed || streets) && { mixedFrontages: true as const }),
     ...(feeders && { feeders: true as const }),
     ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
@@ -544,6 +551,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
+  if (streets) noteBlockStreets(installation);
   if (branches) noteFeederBranches(installation);
   if (densePages)
     noteDensePages(

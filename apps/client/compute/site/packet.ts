@@ -11,6 +11,8 @@ import {
   insideFrontier,
   issuedDensePages,
   verifyFrontierStock,
+  installedBlockStreets,
+  blockStreetShape,
   installedConnector,
   siteFrontierVersion,
   tributaryShape,
@@ -161,6 +163,11 @@ function plan(v: unknown, linked = false): v is SitePlan {
     finite(v.seed) &&
     finite(v.cellSize) &&
     style(v.style) &&
+    (v.blockStreets === undefined ||
+      (v.districts !== undefined &&
+        v.avenue === undefined &&
+        v.tributary === undefined &&
+        blockStreetShape(v.blockStreets))) &&
     (v.avenue === undefined ||
       (v.districts !== undefined &&
         record(v.avenue) &&
@@ -244,6 +251,7 @@ function signedCell(v: unknown): v is Cell {
  * neither historic sources nor sealed spring recipients may silently
  * cross the edition boundary. Full geometry still has to be proved. */
 function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: unknown) {
+  if (candidate.blockStreets !== undefined && !installedBlockStreets(kit, catalog)) return false;
   const run = candidate.tributary;
   return run
     ? run.catalog === catalog && installedTributary(kit, catalog)
@@ -296,6 +304,7 @@ export function payload(v: unknown, installation?: SiteInstallation): SitePayloa
     if (
       !record(observed) ||
       !plan(observed.plan) ||
+      observed.plan.blockStreets !== undefined ||
       observed.plan.avenue !== undefined ||
       observed.plan.tributary !== undefined ||
       !pairedReaches(v.request, observed.plan) ||
@@ -372,7 +381,7 @@ export function siteReply(
     plan(v.plan, installedConnector(connector, catalog)) &&
     permittedSpring(v.plan, connector, catalog) &&
     pairedReaches(expected, v.plan) &&
-    (!v.plan.avenue || !!expected?.frontages?.length) &&
+    (!(v.plan.avenue || v.plan.blockStreets) || !!expected?.frontages?.length) &&
     integer(v.work, 0, 20000000)
   )
     return { kind: "Witness", plan: v.plan, work: v.work };

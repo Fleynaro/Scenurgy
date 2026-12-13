@@ -272,7 +272,7 @@ export async function prepareFrontierSolids(
       signal.throwIfAborted();
       if (!measured || scene.isDisposed) throw Error("Unverified continuation contacts");
       if (
-        (original.feeders || original.avenue) &&
+        (original.feeders || original.avenue || original.blockStreets) &&
         !supportsDryApproaches(
           field,
           geometry,

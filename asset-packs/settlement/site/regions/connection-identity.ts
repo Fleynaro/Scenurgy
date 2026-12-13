@@ -6,7 +6,7 @@ import type { RegionKit } from "./contracts";
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
-type Capability = "paired" | DenseEdition;
+type Capability = "paired" | "block-streets" | DenseEdition;
 export const denseReadNamespace = "densepages",
   denseAuthorNamespace = "denseauthor";
 interface Identity {
@@ -57,14 +57,26 @@ export function installedDensePages(kit: RegionKit | undefined, catalog: unknown
 /** @returns Whether this exact installation may submit an independently
  * verified plural recipe. Read authority never implies author authority. */
 export function installedDenseAuthor(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "dense-author") || installedMixedFrontages(kit, catalog);
+  return installed(kit, catalog, "dense-author") || installed(kit, catalog, "dense-mix");
 }
 
 /** @param kit - Local issuer, never a packet or its claimed edition.
  * @param catalog - Independently admitted catalog.
  * @returns Authority for several distinct obligations to share one exact signed box. */
 export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "dense-mix");
+  return installed(kit, catalog, "dense-mix") || installedBlockStreets(kit, catalog);
+}
+
+/** @param kit - Locally linked reader and writer. An exterior street can
+ * cross several signed pages, but never increases their owner allowance. */
+export function noteBlockStreets(kit: RegionKit): void {
+  note(kit, "block-streets");
+}
+
+/** @param kit - Receiver, not a serialized kit. @param catalog - Correlated lock.
+ * @returns Authority for an independently verified signed block grid. */
+export function installedBlockStreets(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "block-streets");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

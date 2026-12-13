@@ -112,6 +112,29 @@ const historical: readonly {
       "feederbranches",
     ],
   },
+  {
+    // First highland and outdoor-stock edition, before authoring block streets.
+    lock: "024a0fda8d0a8b8f0d9ee1462cb7cd684c54cac4720451199268f98f7251b4fe",
+    versions: { habitat: "1.4.0", fold: "1.0.0-4500.205.either", "street-fixtures": "1.0.0" },
+    namespaces: [
+      "built",
+      "move",
+      "district",
+      "hollow",
+      "habitat",
+      "regional",
+      "traverse",
+      "feeder",
+      "feederbranches",
+      "karst",
+      "fold",
+      "civic-fixtures",
+      "rural-fittings",
+      "station-fixtures",
+      "street-fixtures",
+      "utility-fixtures",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

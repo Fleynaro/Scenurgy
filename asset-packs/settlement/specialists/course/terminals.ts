@@ -59,6 +59,7 @@ export function recoverCourseTerminals(
     request.frontages?.length ||
     proposed.districts ||
     proposed.feeders ||
+    proposed.blockStreets ||
     proposed.avenue
   )
     return;
