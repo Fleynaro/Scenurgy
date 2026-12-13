@@ -294,3 +294,34 @@ test("Invisible Hand Walk-in Console: standalone Models card", async ({ page }, 
   const open = await capture(page, info, "invisible-hand-walk-in-console.png", "perspective");
   expect(await capture(page, info, "invisible-hand-walk-in-console-top.png", "top")).not.toBe(open);
 });
+
+test("Invisible Hand Main Hangar: assembled bay, independent parked craft and real shutter", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html?model=star-wars%2Finvisible-hand-main-hangar-scene");
+  await expect(
+    page.getByRole("heading", { name: "Invisible Hand · Main Hangar", exact: true }),
+  ).toBeVisible();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  const fact = (name: string) =>
+    page.locator(".model-details dl > div").filter({ hasText: name }).locator("dd");
+  await expect(fact("Parked vehicles")).toHaveText("3");
+  await expect(fact("Crew passages")).toHaveText("2");
+  const opened = await capture(page, info, "invisible-hand-main-hangar.png", "perspective");
+  await page.getByRole("button", { name: "Parameters", exact: true }).click();
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Shut-down survey" });
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Flight gate")).toHaveText("Shut");
+  await expect(fact("Parked vehicles")).toHaveText("0");
+  expect(await capture(page, info, "invisible-hand-main-hangar-sealed.png", "top")).not.toBe(
+    opened,
+  );
+});

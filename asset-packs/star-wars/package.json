@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,6 +16,11 @@
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
     "./levels/invisible-hand/observation-route/placement": "./levels/invisible-hand/observation-route/placement.ts",
     "./levels/invisible-hand/transfer-corridors": "./levels/invisible-hand/transfer-corridors/index.ts",
+    "./levels/invisible-hand/main-hangar": "./levels/invisible-hand/main-hangar/index.ts",
+    "./levels/invisible-hand/main-hangar-scene": "./levels/invisible-hand/main-hangar-scene/index.ts",
+    "./levels/invisible-hand/main-hangar-scene/contact": "./levels/invisible-hand/main-hangar-scene/contact.ts",
+    "./levels/invisible-hand/main-hangar-scene/approach": "./levels/invisible-hand/main-hangar-scene/approach.ts",
+    "./levels/invisible-hand/main-hangar-scene/placement": "./levels/invisible-hand/main-hangar-scene/placement.ts",
     "./levels/invisible-hand/turbolifts": "./levels/invisible-hand/turbolifts/index.ts",
     "./levels/invisible-hand/kit": "./levels/invisible-hand/kit/index.ts",
     "./props/invisible-hand/walk-in-console": "./props/invisible-hand/walk-in-console/index.ts",
@@ -24,6 +29,12 @@
     "./levels/theed-palace-interiors": "./levels/naboo/theed-palace/interiors/index.ts",
     "./levels/theed-palace-interiors/materials": "./levels/naboo/theed-palace/interiors/kit/materials.ts",
     "./props/theed-palace": "./props/theed-palace/index.ts",
+    "./levels/invisible-hand/main-hangar-deck": "./levels/invisible-hand/main-hangar-deck/index.ts",
+    "./props/invisible-hand/hangar-equipment": "./props/invisible-hand/hangar-equipment/index.ts",
+    "./props/droids": "./props/droids/index.ts",
+    "./spacecraft/eta-2-jedi-starfighter": "./spacecraft/ships/eta-2-jedi-starfighter/index.ts",
+    "./spacecraft/vulture-droid": "./spacecraft/ships/vulture-droid/index.ts",
+    "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
     "./spacecraft/naboo-royal-starship": "./spacecraft/ships/naboo-royal-starship/index.ts",
     "./spacecraft/naboo-n1-starfighter": "./spacecraft/ships/naboo-n1-starfighter/index.ts"
   },

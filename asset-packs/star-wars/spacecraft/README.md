@@ -8,3 +8,5 @@
 - **Shared implementations:** version-aware [exterior recipes](shared/exterior.ts), paint and common ship controls.
 
 Folder paths do not form part of saved recipe identities. Public operations, stable provider IDs and Models URLs are exported by the pack unchanged.
+
+The [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md) and [Vulture Droid](ships/vulture-droid/README.md) are standalone ships used in the [Invisible Hand Main Hangar](../levels/invisible-hand/main-hangar-scene/README.md).

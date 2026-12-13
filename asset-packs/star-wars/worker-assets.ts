@@ -2,6 +2,14 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { mainHangarSymbols } from "./levels/invisible-hand/main-hangar/identity";
+import { hangarDeckSymbols } from "./levels/invisible-hand/main-hangar-deck/identity";
+import { mainHangarSceneSymbols } from "./levels/invisible-hand/main-hangar-scene/identity";
+import { hangarEquipmentSymbols } from "./props/invisible-hand/hangar-equipment/identity";
+import { eta2Symbols } from "./spacecraft/ships/eta-2-jedi-starfighter/identity";
+import { vultureDroidSymbols } from "./spacecraft/ships/vulture-droid/identity";
+import { mttSymbols } from "./vehicles/ground/mtt/identity";
+import { droidSymbols } from "./props/droids/identity";
 import { observationDeckSymbols } from "./levels/invisible-hand/kit/identity";
 import { observationRouteSymbols } from "./levels/invisible-hand/observation-route/identity";
 import { transferCorridorSymbols } from "./levels/invisible-hand/transfer-corridors/identity";
@@ -329,7 +337,7 @@ export const starWarsManifest1_11 = {
 } as const;
 
 /** Add room, corridor and lift vocabulary without changing retained executables. */
-export const starWarsManifest = {
+export const starWarsManifest1_12 = {
   ...starWarsManifest1_11,
   version: "1.12.0",
   symbols: [
@@ -339,6 +347,24 @@ export const starWarsManifest = {
     ...observationRouteSymbols,
     ...transferCorridorSymbols,
     ...turboliftSymbols,
+  ],
+} as const;
+
+/** Main Hangar adds independent linked props and the Eta-2, while
+ * the static Vulture and MTT previews contribute only vocabulary. */
+export const starWarsManifest = {
+  ...starWarsManifest1_12,
+  version: "1.13.0",
+  symbols: [
+    ...starWarsManifest1_12.symbols,
+    ...mainHangarSymbols,
+    ...hangarDeckSymbols,
+    ...mainHangarSceneSymbols,
+    ...hangarEquipmentSymbols,
+    ...eta2Symbols,
+    ...vultureDroidSymbols,
+    ...mttSymbols,
+    ...droidSymbols,
   ],
 } as const;
 
@@ -383,6 +409,11 @@ function operations1_11(pin: PackPin, pack: typeof Providers) {
   return [...operations1_10(pin, pack), ...pack.linkHandProps(pin)];
 }
 
+/** Existing walk-in console recipes must reopen under their original pin. */
+function operations1_12(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_11(pin, pack), pack.linkWalkInConsole(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
@@ -390,10 +421,19 @@ export default {
     manifest: starWarsManifest,
     link: async (pin) => {
       const pack = await import("./index");
-      return [...operations1_11(pin, pack), pack.linkWalkInConsole(pin)];
+      return [
+        ...operations1_12(pin, pack),
+        ...pack.linkHangarEquipmentProviders(pin),
+        ...pack.linkDroids(pin),
+        pack.linkEta2(pin),
+      ];
     },
   },
   retained: [
+    {
+      manifest: starWarsManifest1_12,
+      link: async (pin) => operations1_12(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_11,
       link: async (pin) => operations1_11(pin, await import("./index")),

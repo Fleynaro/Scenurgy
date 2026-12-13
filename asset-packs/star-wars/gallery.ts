@@ -1,4 +1,12 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { mainHangarCards } from "./levels/invisible-hand/main-hangar";
+import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar-deck";
+import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
+import { hangarEquipmentCards } from "./props/invisible-hand/hangar-equipment";
+import { droidGallery } from "./props/droids";
+import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
+import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
+import { mttGallery } from "./vehicles/ground/mtt";
 import {
   generalsQuartersGallery,
   quartersComponentCards,
@@ -42,6 +50,15 @@ export default [
   theedPalaceGallery,
   generalsQuartersGallery,
   observationRouteGallery,
+  mainHangarSceneGallery,
+  ...mainHangarCards,
+  hangarDeck,
+  ...hangarDeckCards,
+  ...hangarEquipmentCards(starWarsManifest),
+  ...droidGallery(starWarsManifest),
+  eta2Gallery,
+  vultureDroidGallery,
+  mttGallery,
   ...transferCorridorCards,
   ...turboliftGallery,
   ...quartersComponentCards,

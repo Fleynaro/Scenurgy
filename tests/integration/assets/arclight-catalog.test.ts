@@ -39,6 +39,7 @@ import {
   starWarsManifest1_7,
   starWarsManifest1_10,
   starWarsManifest1_11,
+  starWarsManifest1_12,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -917,4 +918,23 @@ it("keeps the exact independent observation furnishing edition loadable", async 
   expect(current.catalog.resolve("star-wars:handRoute.fixed", "value", scope, "").id).toBe(
     "star-wars:handRoute.fixed",
   );
+});
+
+it("retains the exact observation-route edition and installs the new hangar families independently", async () => {
+  const old = await install(starWarsManifest1_12);
+  expect(old.catalog.packPin("star-wars")?.digest).toBe(
+    "ff4bf24dd5fcee550a97f93cb81591970f5c70f57f422bd58af5ff236c983dba",
+  );
+  const current = await install(starWarsManifest);
+  const inherited = new Set(starWarsManifest1_12.symbols.map((s) => s.id));
+  const added = starWarsManifest.symbols.filter(
+    (s) => s.kind === "provider" && !inherited.has(s.id),
+  );
+  expect(added).toHaveLength(9);
+  for (const s of added) {
+    const out = "outputs" in s ? s.outputs?.[0] : undefined;
+    if (!out) throw Error("No advertised output for " + s.id);
+    expect(typeof current.registry.open(out, s.id, scope).build).toBe("function");
+    expect(() => old.registry.open(out, s.id, scope)).toThrow();
+  }
 });
