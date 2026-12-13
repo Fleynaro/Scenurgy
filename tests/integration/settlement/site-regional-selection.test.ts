@@ -42,6 +42,7 @@ import {
   measuredRegionalClaim,
   withMeasuredRegionalClaim,
 } from "../../../apps/client/composition/regional-reservations";
+import { regionalEmbeddedBearingSitePack } from "../../../apps/client/composition/site/regional-grade";
 import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
 import {
   regionalFrontageSitePack,
@@ -59,7 +60,13 @@ import { transport } from "../assets/site-transport";
 const id = (s: string) => parseDurableId("regional-selection:" + s, "");
 
 /** Start the ordinary Seed/Director path with no road, plot, water, or painted goal. */
-async function original(kit: SiteInstallation, relief: number, signal: AbortSignal, seed = 771281) {
+async function original(
+  kit: SiteInstallation,
+  relief: number,
+  signal: AbortSignal,
+  seed = 771281,
+  cellSize = 4,
+) {
   const root = {
     world: id("region"),
     timeline: id("director"),
@@ -74,7 +81,7 @@ async function original(kit: SiteInstallation, relief: number, signal: AbortSign
   const accepted = await entry.handle(
     siteDraft(root, {
       size: 24,
-      cellSize: 4,
+      cellSize,
       relief,
       vegetation: 0,
       style: { hue: 48, period: 0.27, richness: 0.45 },
@@ -472,3 +479,211 @@ it("does not turn a verified regional soil slope into a publishable dry edge", a
     telemetry.finish(span, "ok");
   }
 }, 30_000);
+
+/** Two held-out signed axes and a physically rejected higher-ranked pair.
+ * The actual ordinary hold review must not publish anything. */
+it.each([
+  {
+    seed: 771281,
+    relief: 0.48,
+    pitch: 4,
+    region: [-91_001, 54_000] as Cell,
+    width: 2000,
+    rank: 0,
+    pages: 3,
+  },
+  {
+    seed: 472913,
+    relief: 0.53,
+    pitch: 4.5,
+    region: [64_100, -86_000] as Cell,
+    width: 2500,
+    rank: 1,
+    pages: 4,
+  },
+])(
+  "reviews one actually buildable raised regional pair without writing it ($seed)",
+  async (config) => {
+    const signal = new AbortController().signal;
+    // An opt-in settlement-only catalog keeps the ordinary Buildings and
+    // Routes providers plus both reviewed profiles within the old package cap.
+    const kit = await installPinnedSiteProviders(
+      nativeStandardPins.filter(([namespace]) => namespace !== "station-fixtures"),
+      [
+        settlementHoldSitePack,
+        nativeConnectSitePack,
+        regionalFrontageSitePack,
+        regionalLotSitePack,
+        measuredChoiceHoldSitePack,
+        regionalEmbeddedBearingSitePack,
+      ],
+    );
+    const telemetry = new Telemetry("test.ranked-retaining", false);
+    const span = telemetry.start("retaining.proof");
+    const liveLane = transport(telemetry, kit);
+    const coldLane = transport(telemetry, kit);
+    const read = (lane: typeof liveLane) => ({
+      pool: { prepareAfterAdmission: lane.pool },
+      telemetry,
+      trace: telemetry.inject(span),
+    });
+    try {
+      const { world, policy, root, saved } = await original(
+        kit,
+        config.relief,
+        signal,
+        config.seed,
+        config.pitch,
+      );
+      const retaining = {
+        road: { maxExposedMm: 750, maxBuriedMm: 750 },
+        lot: { maxExposedMm: 750, maxBuriedMm: 750, gradePermille: 150 },
+      };
+      const raised: RegionalSelectionPolicy = {
+        ...policy,
+        pavementWidthMm: config.width,
+        retaining,
+      };
+      const chosen = await selectRegionalSettlement(
+        world,
+        kit,
+        raised,
+        config.region,
+        read(liveLane),
+        signal,
+      );
+      assert(chosen.kind === "Qualified" && chosen.retaining, JSON.stringify(chosen));
+      expect(chosen.edition).toBe("site:regional-retaining-selection/v1");
+      expect(chosen.rank).toBe(config.rank);
+      expect(chosen.attempted.map(({ outcome }) => outcome)).toEqual(
+        config.rank ? ["NoNativeMate", "Qualified"] : ["Qualified"],
+      );
+      if (config.rank) expect(chosen.attempted[0]?.failedCheck).toBe("Obstructed");
+      expect(chosen.venue.provider).toBe("built:build.Dwelling");
+      expect(chosen.venue.to[1] - chosen.venue.from[1]).toBe(0.125);
+      expect(chosen.venue.from[2] - chosen.venue.to[2]).toBe(1);
+      expect(chosen.road.map(({ level }) => level)).toEqual([0, 2]);
+      expect(chosen.venue.tiers).toHaveLength(2);
+      expect(chosen.retaining.road.limits).toEqual(retaining.road);
+      expect(chosen.retaining.lot.limits).toEqual(retaining.lot);
+      expect(chosen.pages.map(({ cell }) => cell)).toContainEqual(chosen.retaining.lot.sourcePage);
+      expect(chosen.budget.candidatePages).toBe(config.pages);
+      expect(chosen.budget.qualifiedCharge).toBeLessThan(1_500_000);
+      expect(chosen.budget.allocatedBytes).toBeLessThanOrEqual(raised.discovery.maxBytes);
+      expect(chosen.budget.stationReads).toBe(1024);
+      expect(Math.hypot(...chosen.venue.originMm) / 1000).toBeGreaterThan(6_000_000);
+      const transfers = liveLane.packets.filter((n) => n > 0).length;
+      expect(transfers).toBe(config.rank ? 4 : 2);
+
+      const cold = WorldJournal.recover(root, structuredClone(saved));
+      const other = chosen.edge.lower.every((v, i) => v === config.region[i])
+        ? chosen.edge.upper
+        : chosen.edge.lower;
+      const reversed = await selectRegionalSettlement(
+        cold,
+        kit,
+        raised,
+        other,
+        read(coldLane),
+        signal,
+      );
+      assert(reversed.kind === "Qualified", JSON.stringify(reversed));
+      expect(reversed).toEqual(chosen);
+      expect(coldLane.packets.filter((n) => n > 0).length).toBeLessThanOrEqual(4);
+      expect(liveLane.detached() && coldLane.detached()).toBe(true);
+
+      const command = id("authorize-verified-retaining-choice");
+      const review = await reviewSelectedSettlementHold(world, chosen, command, signal);
+      assert(review.kind === "Review", JSON.stringify(review));
+      expect(review.settlementAlternative).toBe(chosen.choice);
+      await expect(reviewSelectedSettlementHold(cold, reversed, command, signal)).resolves.toEqual(
+        review,
+      );
+      await expect(
+        reviewSelectedSettlementHold(cold, chosen, command, signal),
+      ).resolves.toMatchObject({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      await expect(
+        reviewSelectedSettlementHold(world, { ...chosen }, command, signal),
+      ).resolves.toMatchObject({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+
+      const level = await selectRegionalSettlement(
+        world,
+        kit,
+        { ...policy, pavementWidthMm: config.width },
+        config.region,
+        read(liveLane),
+        signal,
+      );
+      assert(level.kind === "Unresolved" && "attempted" in level, JSON.stringify(level));
+      expect(level.attempted.some(({ outcome }) => outcome === "NeedsEarthworks")).toBe(true);
+      const sent = liveLane.sent.length;
+      await expect(
+        selectRegionalSettlement(
+          world,
+          kit,
+          {
+            ...raised,
+            discovery: { ...raised.discovery, maxPages: 1 },
+          },
+          config.region,
+          read(liveLane),
+          signal,
+        ),
+      ).resolves.toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+      expect(liveLane.sent).toHaveLength(sent);
+
+      if (config.rank) {
+        let altered = false;
+        const invalid = transport(telemetry, kit, (reply) => {
+          if (altered || typeof reply !== "object" || reply === null || !("value" in reply)) return;
+          const value = reply.value as { readonly geometry?: SiteGeometry } | undefined;
+          for (const batch of value?.geometry?.batches ?? []) {
+            const ground = batch.parts.find(({ part }) => part === "ground");
+            if (!ground) continue;
+            const y = 3 * Number(batch.indices[3 * ground.firstFace]) + 1;
+            batch.positions[y] = Number(batch.positions[y]) + 0.75;
+            altered = true;
+            break;
+          }
+        });
+        try {
+          // Altered signed soil is unknown, not a known refusal allowing the
+          // coordinator to bypass the first choice and commit the second.
+          await expect(
+            selectRegionalSettlement(world, kit, raised, config.region, read(invalid), signal),
+          ).resolves.toMatchObject({
+            kind: "Unresolved",
+            reason: "IncompleteContext",
+            attempted: [],
+          });
+          expect(altered).toBe(true);
+        } finally {
+          invalid.pool.dispose();
+        }
+      }
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+        console.log("ranked raising", config.seed, {
+          origin: chosen.venue.originMm,
+          attempts: chosen.attempted,
+          scope: chosen.budget,
+          lot: chosen.retaining.lot.sourcePage,
+          transfers,
+        });
+      // No pavement, house or even the approved reservation has been submitted.
+      expect(world.captureRootCheckpoint()).toEqual(saved);
+      expect(cold.captureRootCheckpoint()).toEqual(saved);
+      expect(world.read().occupancy(siteFrame, 4).reservations).toEqual([]);
+    } finally {
+      liveLane.pool.dispose();
+      coldLane.pool.dispose();
+      telemetry.finish(span, "ok");
+    }
+  },
+  20_000,
+);

@@ -2,6 +2,7 @@ export { WorldFault } from "./state/model";
 export type { WorldHead, WorldGenesis, WorldReplayCheckpoint, TimelineForkPoint, EntityRecord, SubjectKey, RelationRecord, RelationScope, ScopeEvidence, ConstraintWitness, ScopeCompleteness, WorldEvent, CatalogTransition, CommandOutcome, CommandReceipt, CommittedReceipt, CancelledReceipt, EventBatch, WorldFaultCode } from "./state/model";
 export { WorldView } from "./state/reducer";
 export type { PlanarReservation, PlanarReservationGrant, PlanarReservationUse, PlanarReservationUseGrant } from "./state/reservations";
+export { coveredByExclusiveClaims } from "./state/reservations";
 export { occupiedAssetBounds } from "./history/asset-binding";
 export type { AssetBinding, AssetBindingGrant } from "./history/asset-binding";
 export { WorldJournal } from "./history/journal";

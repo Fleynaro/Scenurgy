@@ -76,9 +76,28 @@ span 52 × 2 m and 58.5 × 2.5 m at roughly 6,772 and 7,723 km from the start.
 Each proof inspects 512 candidate stations, reads just two signed pages
 (40,552 and 53,568 B), and charges 151,768 and 177,456 B respectively.
 No new Worker, intervening page, retained Terrain recipe change or implicit
-authoring action is involved. The detached road-and-lot ranker still uses its
-historic level-only proof; this retained raised receiver is an explicit
-scoped authoring option, not an automatic ranking or Continue change.
+authoring action is involved. The existing [ranked feasibility path](../../../apps/client/composition/site/regional-selection.ts)
+can now opt into both the road and lot retaining ceilings in one exact
+scoped choice. It observes only covered signed ground, confirms the
+real dwelling and shared viable join with both optical and contact tiers,
+and applies the ordinary World coverage test to the two distinct metrical
+footprints before offering its existing reservation review. It still
+publishes nothing. The historic level profile stays unchanged when the
+new option is omitted, and no camera visit or Continue creates approval.
+
+The [ranked regression](../../../tests/integration/settlement/site-regional-selection.test.ts)
+repeats the decision from the opposite adjacent region after cold recovery.
+One seed accepts its first choice; the other refuses its first physical
+alternative for a measured road obstruction and independently qualifies the
+second. An outside-page lot
+fails its required delivery profile, but missing data inside the page
+is unknown and may not skip a preferred candidate. The two cases charge
+1,312,016 and 1,138,860 B for the qualified pair, respectively, including
+1,024 station reads across each search and its independent verification.
+They transfer two and four actual signed pages, respectively, without
+generating intervening addresses. Revisited source bytes are borrowed
+only within that review and charged to each verification; no global
+cache, wider scope or extra Worker is introduced.
 
 [Road proposal](proposal.ts) negotiates a local topology over finite station and junction
 centre domains supplied by a surveyed area. Fixed positions are singleton domains.

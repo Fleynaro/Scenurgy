@@ -444,6 +444,7 @@ export async function inspectHeldSettlementBearing(
  * @param services - Shared Site Worker/pool. @param signal - Trial lifetime.
  * @param allowance - Total charged bytes left for this alternative.
  * @param read - Shared signed page reader for the same capture, not a direct tile cache.
+ * @param retaining - Explicit optional bounded retaining profile.
  * @returns Detached native proof and temporary buffers, never a grant. */
 export function inspectRegionalCandidateBearing(
   kit: SiteInstallation,
@@ -454,7 +455,11 @@ export function inspectRegionalCandidateBearing(
   signal: AbortSignal,
   allowance: number,
   read: RegionalTerrainReader,
+  retaining?: EmbeddedBearingLimits,
 ) {
+  const embedded = readEmbeddedBearingLimits(retaining);
+  if (retaining !== undefined && (!embedded || !hasEmbeddedBearing(kit)))
+    return Promise.resolve(unresolved("Unsupported"));
   return prepareBearing(
     kit,
     candidate,
@@ -467,6 +472,9 @@ export function inspectRegionalCandidateBearing(
     true,
     Math.min(allowance, candidate.scope.maxBytes),
     read,
+    undefined,
+    undefined,
+    embedded,
   );
 }
 

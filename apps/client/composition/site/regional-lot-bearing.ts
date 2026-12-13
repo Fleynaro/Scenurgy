@@ -163,6 +163,7 @@ function patchTicks(boundsMm: LocalFootprintMm): HorizontalPatch {
 const refusal = (
   stage:
     | "separate-aperture"
+    | "outside-page"
     | "original-coverage"
     | "base-section"
     | "endpoint-grade"
@@ -173,7 +174,9 @@ const refusal = (
 /** @param frame - Actual local building frame. @param base - Native confirmed load-bearing sole.
  * @param apron - Measured level of the visual + physical builder apron before placement.
  * @param from - Actual approved exposed side of the roadway, in the same frame.
- * @param soil - Original signed terrain, not a flattened input. @param limits - Exact allowance.
+ * @param soil - Original signed terrain, not a flattened input.
+ * @param page - Actual original native page extent in the same local ticks.
+ * @param limits - Exact allowance.
  * @param signal - Operation lifetime. @returns Independently measured support and candidate
  * vertical placement, never a house or road grant. Caller remeasures the shifted recipient. */
 export function prepareRetainedLotSeat(
@@ -182,6 +185,7 @@ export function prepareRetainedLotSeat(
   apron: Vec3,
   from: Vec3,
   soil: Sheet,
+  page: HorizontalPatch,
   limits: RaisedLotLimits,
   signal: AbortSignal,
 ) {
@@ -191,17 +195,24 @@ export function prepareRetainedLotSeat(
   // not overlap in horizontal area, including the snapped plate shoulder.
   if (from[0] !== 0 || apron[0] !== 0 || from[2] <= apron[2] || rect.z1 > apron[2] * literalScale)
     return refusal("separate-aperture");
+  const splice = {
+    x0: -usableHalfM * literalScale,
+    x1: usableHalfM * literalScale,
+    z0: apron[2] * literalScale,
+    z1: from[2] * literalScale,
+  };
+  const within = (p: HorizontalPatch) =>
+    p.x0 >= page.x0 && p.x1 <= page.x1 && p.z0 >= page.z0 && p.z1 <= page.z1;
+  // A known outside-page limit can refuse a geometry profile. A hole
+  // inside this same original scope is unknown, never inferred vacancy.
+  if (!within(rect) || !within(splice))
+    return {
+      ...refusal("outside-page"),
+      footprint: within(rect) ? "ramp" : "foundation",
+      boundsMm,
+    };
   const shoulders = measureGround(soil, rect, signal);
-  const approach = measureGround(
-    soil,
-    {
-      x0: -usableHalfM * literalScale,
-      x1: usableHalfM * literalScale,
-      z0: apron[2] * literalScale,
-      z1: from[2] * literalScale,
-    },
-    signal,
-  );
+  const approach = measureGround(soil, splice, signal);
   if (!shoulders || !approach)
     return {
       ...refusal("original-coverage"),

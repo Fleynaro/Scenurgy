@@ -296,6 +296,7 @@ type ProposedBearing = Extract<
  * @param kit - Exact signed edition. @param bearing - Checked detached road/soil.
  * @param current - Original read still live. @param signal - Trial lifetime.
  * @param allowance - Bytes remaining after metering the road.
+ * @param retaining - Optional exact raised profile matching the already measured road.
  * @returns Physical proof, never a valid SDK binding or World request. */
 export async function measureRegionalCandidateLot(
   kit: SiteInstallation,
@@ -303,10 +304,12 @@ export async function measureRegionalCandidateLot(
   current: () => boolean,
   signal: AbortSignal,
   allowance: number,
+  retaining?: RaisedLotLimits,
 ) {
   const { candidate, tract, frontage, lotSource: ground, evidence } = bearing;
   const [near, far] = bearing.layouts;
-  if (!tract || !frontage || !ground || !near || !far) return reason("IncompleteContext");
+  if (!tract || !frontage || !ground || !near || !far || !!retaining !== !!bearing.embedded)
+    return reason("IncompleteContext");
   const keys = await canonicalHash({ bearing: bearing.digest, plot: ground.lot.item.id });
   return measureLotConstruction(
     kit,
@@ -322,6 +325,7 @@ export async function measureRegionalCandidateLot(
       lot: parseDurableId("regiontrial-parcel:" + keys, ""),
       approach: parseDurableId("regiontrial-ramp:" + keys, ""),
       allowance,
+      ...(retaining && { retaining }),
     },
     current,
     signal,
@@ -396,6 +400,8 @@ async function measureLotConstruction(
   const soilFrame = localShift(ground.nativeMm, originMm, turn);
   const soil = rebase(ground.ground, soilFrame);
   const pitch = chart.pitchMm / 1000;
+  const pageLow = (0.5 - frontierSide / 2) * pitch;
+  const pageHigh = pageLow + frontierSide * pitch;
   const materialBudget = Math.min(ground.holdBudget, award, allowance);
   const raw = [];
   let charge = sheetBytes(soil) + sheetBytes(ground.ground);
@@ -448,9 +454,26 @@ async function measureLotConstruction(
       })
     )
       return { ...reason("Ground"), stage: "native-sole" };
-    const seated = prepareRetainedLotSeat(frame, base, close.target, from, soil, retaining, signal);
+    const [a, b] = soilFrame(pageLow, pageLow);
+    const [c, d] = soilFrame(pageHigh, pageHigh);
+    const page = box2(Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d));
+    if (!page) return reason("IncompleteContext");
+    const seated = prepareRetainedLotSeat(
+      frame,
+      base,
+      close.target,
+      from,
+      soil,
+      page,
+      retaining,
+      signal,
+    );
     if (seated.kind === "Unresolved")
-      return { ...reason("Ground"), stage: "retained-seat", diagnostics: seated };
+      return {
+        ...reason(seated.stage === "original-coverage" ? "IncompleteContext" : "Ground"),
+        stage: "retained-seat",
+        diagnostics: seated,
+      };
     support = seated;
     charge += sheetBytes(support.plate);
     if (charge > materialBudget) return reason("BudgetExceeded");
@@ -565,9 +588,8 @@ async function measureLotConstruction(
   const z0 = nativeZ + Math.min(...corners.map((p) => p[1]));
   const x1 = nativeX + Math.max(...corners.map((p) => p[0]));
   const z1 = nativeZ + Math.max(...corners.map((p) => p[1]));
-  const pageLow = (0.5 - frontierSide / 2) * pitch;
-  const pageHigh = pageLow + frontierSide * pitch;
-  if (Math.min(x0, z0) < pageLow || Math.max(x1, z1) > pageHigh) return reason("Ground");
+  if (Math.min(x0, z0) < pageLow || Math.max(x1, z1) > pageHigh)
+    return support ? { ...reason("Ground"), stage: "delivery-bounds" } : reason("Ground");
   if (
     ground.obstacles.some(
       ({ span, preserveProjection }) =>

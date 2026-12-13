@@ -4,6 +4,7 @@ import {
   freezeData,
   planarOverlaps,
   planarTicks,
+  type PlanarBounds,
 } from "@scenurgy/contracts";
 import { latticeFootprint, type GenerationSnapshot } from "@scenurgy/generation";
 import type { Cell } from "@scenurgy/settlement-pack";
@@ -22,20 +23,29 @@ import {
   type RegionalSettlementDemand,
 } from "@scenurgy/settlement-pack/regional-discovery";
 import { siteFrame, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
-import type { WorldJournal } from "@scenurgy/world";
+import {
+  readEmbeddedBearingLimits,
+  type EmbeddedBearingLimits,
+} from "@scenurgy/settlement-pack/transport/embedded-bearing";
+import { coveredByExclusiveClaims, type WorldJournal } from "@scenurgy/world";
 import { openFrontierReader } from "../../compute/site";
 import { readRegionalSettlementSource } from "../settlement-hold";
 import { routeConnect } from "../transport/native-connect-contract";
 import {
   inspectRegionalCandidateBearing,
   regionalBearingPageBytes,
+  regionalStripBounds,
   type RegionalBearingServices,
   type RegionalTerrainReader,
 } from "./regional-bearing";
+import { hasEmbeddedBearing } from "./regional-grade";
+import { readRaisedLotLimits, type RaisedLotLimits } from "./regional-lot-bearing";
 import { certifyRegionalLotShape } from "./regional-lot-binding";
 import { measureRegionalCandidateLot } from "./regional-lot-stock";
 
 const edition = "site:regional-dry-selection/v1";
+const retainingEdition = "site:regional-retaining-selection/v1";
+const maxContributingClaims = 8; // Same held-road and held-lot reservation use envelopes.
 const addressLimit = 2 ** 27;
 const absent = { kind: "Unresolved", reason: "IncompleteContext" } as const;
 const stale = { kind: "Unresolved", reason: "Stale" } as const;
@@ -51,6 +61,28 @@ export interface RegionalSelectionPolicy {
   readonly demand: RegionalSettlementDemand;
   /** Hard exact strip width in millimetres (2,000–4,000 in 250 mm steps). */
   readonly pavementWidthMm: number;
+  /** Explicit separate depth and grade ceilings; never inferred from rough terrain. */
+  readonly retaining?: RegionalRetainingSelection;
+}
+export interface RegionalRetainingSelection {
+  readonly road: EmbeddedBearingLimits;
+  readonly lot: RaisedLotLimits;
+}
+/** @param value - Exact opt-in review data before the first async handoff.
+ * @returns Detached and bounded limits, not a grant; absence keeps the legacy flat profile. */
+function readRetainingSelection(value: unknown): RegionalRetainingSelection | undefined {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== 2 ||
+    !("road" in value) ||
+    !("lot" in value)
+  )
+    return;
+  const road = readEmbeddedBearingLimits(value.road),
+    lot = readRaisedLotLimits(value.lot);
+  return road && lot ? freezeData({ road, lot }) : undefined;
 }
 
 /** Regional demand can share the normal Worker without dropping a contender
@@ -173,10 +205,14 @@ interface Attempt {
     | "Occupied"
     | "NeedsEarthworks"
     | "NoNativeMate"
+    | "LotOutsideDelivery"
+    | "OutsideProspectiveHold"
     | "NoAssetEnvelope"
     | "Qualified";
   /** Conservative per-alternative memory reservation, including refused trials. */
   readonly allowance: number;
+  /** Classified physical raised refusal, with no raw geometry or untrusted payload. */
+  readonly failedCheck?: string;
   /** Exact changed triangle proof; extrema are conservative touching-face heights. */
   readonly earthworks?: {
     readonly datumM: number;
@@ -258,6 +294,32 @@ export function readCurrentRegionalSelection(
   return entry?.journal === journal && entry.current() ? entry : undefined;
 }
 
+/** @param road - Physically checked pavement in signed metres. @param lot - Checked complete native lot.
+ * @param claims - Canonical disjoint lattice footprints. @returns Whether both actual positive-area
+ * uses could consume distinct portions of the same future hold. The normal World coverage equation
+ * needs recorded claim bounds, not fabricated claim IDs, for this detached check. */
+function fitsProspectiveHold(
+  road: PlanarBounds,
+  lot: PlanarBounds,
+  claims: readonly PlanarBounds[],
+) {
+  const a = planarTicks(road, "/regional/selection/road");
+  const b = planarTicks(lot, "/regional/selection/lot");
+  const owned = claims.map((bounds) => ({
+    bounds,
+    ticks: planarTicks(bounds, "/regional/selection/claim"),
+  }));
+  const linked = (query: typeof a) => {
+    const source = owned.filter(({ ticks }) => planarOverlaps(ticks, query));
+    return (
+      source.length > 0 &&
+      source.length <= maxContributingClaims &&
+      coveredByExclusiveClaims(query, source)
+    );
+  };
+  return !planarOverlaps(a, b) && linked(a) && linked(b);
+}
+
 /** Policy and independent signed reads are separate from the trace wrapper.
  * @param journal - The current World. @param kit - Exact providers.
  * @param policy - Bounded opt-in discovery. @param region - One coarse address.
@@ -277,6 +339,10 @@ async function select(
   const anchor = { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed };
   const { pavementWidthMm: width, discovery } = policy;
   const demand = captureSettlementDemand(policy.demand);
+  const retaining = readRetainingSelection(policy.retaining);
+  if (policy.retaining !== undefined && (!retaining || !hasEmbeddedBearing(kit)))
+    return unsupported;
+  const profile = retaining ? retainingEdition : edition;
   if (!demand || !Number.isSafeInteger(width) || width < 2000 || width > 4000 || width % 250)
     return denied;
   const scope = await pairedRegionalScope(discovery, anchor, region, signal);
@@ -325,6 +391,10 @@ async function select(
   const visited = new Set<string>();
   const occupied = reservations.map(({ bounds }) => planarTicks(bounds, ""));
   const observedBytes = () => attempted.reduce((n, t) => n + t.allowance, 0);
+  // Borrow common original terrain only within this exact (bounded) review.
+  // Every candidate still charges and independently compares its own source
+  // fingerprint. Sharing bytes does not turn an unknown into a valid mate.
+  const localPages = retaining && new Map<string, Awaited<ReturnType<RegionalTerrainReader>>>();
   const incomplete = (reason: "BudgetExceeded" | "IncompleteContext") =>
     ({ kind: "Unresolved", reason, attempted, terrain: seeded.terrain }) as const;
   for (const [rank, choice] of seeded.alternatives.entries()) {
@@ -358,13 +428,28 @@ async function select(
     for (const address of choice.pages) visited.add(address.join(":"));
     if (visited.size > scope.maxPages) return incomplete("BudgetExceeded");
     const proof = await canonicalHash({
-      edition,
+      edition: profile,
       candidate: seeded.digest,
       choice: choice.id,
       width,
+      ...(retaining && { retaining }),
     });
     const read = await borrowGround(journal, before, recovered, services);
     if (!current()) return stale;
+    const receive: RegionalTerrainReader = localPages
+      ? async (cell, lifetime) => {
+          lifetime.throwIfAborted();
+          const address = cell.join(":");
+          if (!current() || !visited.has(address)) throw Error("Unscoped regional source page");
+          const cached = localPages.get(address);
+          if (cached) return cached;
+          const block = await read(cell, lifetime);
+          lifetime.throwIfAborted();
+          if (!current()) throw Error("Retired regional source page");
+          localPages.set(address, block);
+          return block;
+        }
+      : read;
     const bearing = await inspectRegionalCandidateBearing(
       kit,
       { ...recovered, current, scope, choice, chart, terrain: seeded.terrain },
@@ -373,7 +458,8 @@ async function select(
       services,
       signal,
       allowance,
-      read,
+      receive,
+      retaining?.road,
     );
     if (!current()) return stale;
     if (bearing.kind === "NeedsEarthworks") {
@@ -395,7 +481,12 @@ async function select(
         return incomplete(
           bearing.reason === "BudgetExceeded" ? bearing.reason : "IncompleteContext",
         );
-      attempted.push({ choice: choice.id, outcome: "NoNativeMate", allowance });
+      attempted.push({
+        choice: choice.id,
+        outcome: "NoNativeMate",
+        allowance,
+        ...(retaining && { failedCheck: bearing.reason }),
+      });
       continue;
     }
     const lot = await measureRegionalCandidateLot(
@@ -404,6 +495,7 @@ async function select(
       current,
       signal,
       allowance - bearing.charge,
+      retaining?.lot,
     );
     if (!current()) return stale;
     if (lot.kind !== "Measured") {
@@ -413,8 +505,32 @@ async function select(
         lot.reason === "SiteStock"
       )
         return incomplete(lot.reason === "BudgetExceeded" ? lot.reason : "IncompleteContext");
-      attempted.push({ choice: choice.id, outcome: "NoNativeMate", allowance });
+      const diagnostics = "diagnostics" in lot ? lot.diagnostics : undefined;
+      const failure =
+        diagnostics &&
+        typeof diagnostics === "object" &&
+        "stage" in diagnostics &&
+        typeof diagnostics.stage === "string"
+          ? diagnostics.stage
+          : "stage" in lot && typeof lot.stage === "string"
+            ? lot.stage
+            : lot.reason;
+      const outsidePage = failure === "outside-page" || failure === "delivery-bounds";
+      attempted.push({
+        choice: choice.id,
+        outcome: outsidePage ? "LotOutsideDelivery" : "NoNativeMate",
+        allowance,
+        ...(retaining && { failedCheck: failure }),
+      });
       continue;
+    }
+    if (retaining) {
+      const { fromMm, toMm, edge } = bearing.evidence;
+      const road = regionalStripBounds(fromMm, toMm, edge.axis, width);
+      if (!fitsProspectiveHold(road, lot.use, claims)) {
+        attempted.push({ choice: choice.id, outcome: "OutsideProspectiveHold", allowance });
+        continue;
+      }
     }
     // Prove the actual prepared asset as well as its footprint; a native
     // provider could return a real but unsupported indexed shape for this kit.
@@ -430,8 +546,23 @@ async function select(
     // physical ownership handles, fake hold, or capabilities escape the scope.
     if (!bearing.frontage) return incomplete("IncompleteContext");
     attempted.push({ choice: choice.id, outcome: "Qualified", allowance });
+    if (retaining && (!bearing.embedded || !lot.retaining || !bearing.lotSource))
+      return incomplete("IncompleteContext");
     const receipt = {
-      edition,
+      edition: profile,
+      ...(retaining &&
+        bearing.embedded &&
+        lot.retaining &&
+        bearing.lotSource && {
+          retaining: {
+            road: bearing.embedded,
+            lot: {
+              limits: lot.retaining.limits,
+              section: lot.retaining.section,
+              sourcePage: bearing.lotSource.page,
+            },
+          },
+        }),
       edge: scope.edge,
       edgeKey: seeded.edgeKey,
       source: carrier.recipe.digest,

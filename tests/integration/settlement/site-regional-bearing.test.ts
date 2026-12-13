@@ -800,7 +800,7 @@ it.each([
         expect(measured).toMatchObject({
           kind: "Unresolved",
           reason: "Ground",
-          diagnostics: { stage: "original-coverage" },
+          diagnostics: { stage: "outside-page", footprint: "foundation" },
         });
         await expect(review("refuse-unread-adjacent-footing", limits)).resolves.toMatchObject({
           kind: "Unresolved",

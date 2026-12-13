@@ -64,9 +64,10 @@ export const maxUseSources = 16;
  * BigInt area is exact on the signed lattice and does not walk individual stations.
  * No source may be incidental; every cited rectangle must contribute.
  * @param target - Checked offered construction column.
- * @param sources - The exclusive claims read from the authoritative prior snapshot.
+ * @param sources - Proven disjoint rectangles already accepted in the prior
+ * snapshot or produced by the canonical exclusive lattice-footprint planner.
  * @returns Whether the union of source intersections contains the full rectangle. */
-export function coveredByExclusiveClaims(target: PlanarTicks, sources: readonly PlanarReservation[]): boolean {
+export function coveredByExclusiveClaims(target: PlanarTicks, sources: readonly Pick<PlanarReservation, "bounds">[]): boolean {
   const area = (x0: number, z0: number, x1: number, z1: number) =>
     (BigInt(x1) - BigInt(x0)) * (BigInt(z1) - BigInt(z0));
   let covered = 0n;
