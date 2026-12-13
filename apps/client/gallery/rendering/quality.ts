@@ -105,6 +105,21 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
     (intensity !== undefined && (!Number.isFinite(intensity) || intensity < 0.25 || intensity > 2))
   )
     return;
+  const air = source.atmosphere;
+  if (
+    air !== undefined &&
+    (Object.is(air, null) ||
+      typeof air !== "object" ||
+      profile !== "landscape" ||
+      (sky !== undefined && sky !== "day") ||
+      !Number.isFinite(air.phase) ||
+      air.phase < 0 ||
+      air.phase > 1 ||
+      !Number.isFinite(air.visibility) ||
+      air.visibility < 1 ||
+      air.visibility > 1e6)
+  )
+    return;
   if (camera !== undefined) {
     if (!coordinates(camera, 7)) return;
     const [x, y, z, a, b, c, fov] = camera;
@@ -135,6 +150,7 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
   return {
     profile,
     ...(sky && { sky }),
+    ...(air && { atmosphere: { phase: air.phase, visibility: air.visibility } }),
     ...(elevation !== undefined && { elevation }),
     ...(floor && { floor }),
     ...(intensity !== undefined && { intensity }),

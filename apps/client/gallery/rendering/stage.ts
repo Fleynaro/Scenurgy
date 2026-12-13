@@ -12,6 +12,7 @@ import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import type { GalleryStage } from "@scenurgy/asset-sdk";
 import type { sampling } from "./quality";
+import { skyCycle } from "./sky-cycle";
 import { contextHost, horizonTint } from "./context";
 import type { ModelBounds } from "./bounds";
 
@@ -379,6 +380,26 @@ export function createStage(scene: Scene) {
       surface.albedoColor = Color3.FromHexString(groundTint).toLinearSpace();
       surface.roughness = floor === "panel" ? 0.47 : 1;
       surface.metallic = floor === "panel" ? 0.24 : 0;
+      // Explicit opt-in only. All affected values (including the sky and
+      // fog state) are assigned above for ordinary cards on every switch.
+      if (hints?.atmosphere) {
+        const { phase, visibility } = hints.atmosphere;
+        const cycle = skyCycle(phase);
+        scene.fogMode = Scene.FOGMODE_EXP2;
+        scene.fogDensity = 1 / visibility;
+        scene.fogColor = cycle.air;
+        const h = cycle.horizon;
+        scene.clearColor = new Color4(h.r, h.g, h.b, 1);
+        grid.horizon.set(h.r, h.g, h.b, 1);
+        key.direction = cycle.direction;
+        key.diffuse = cycle.tint;
+        key.intensity *= cycle.lightScale;
+        fill.diffuse = cycle.fill;
+        fill.intensity *= cycle.bounce;
+        rim.diffuse = cycle.fill;
+        rim.intensity *= cycle.bounce;
+        intensity *= cycle.bounce;
+      }
       host.light(intensity);
       positionLight();
     },

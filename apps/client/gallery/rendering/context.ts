@@ -12,6 +12,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryStage } from "@scenurgy/asset-sdk";
+import { cycleSky, skyCycle } from "./sky-cycle";
 import { createStars } from "./stars";
 import { mipBytes } from "./quality";
 
@@ -85,9 +86,10 @@ function softbox(scene: Scene, profile: GalleryStage["profile"]): RawCubeTexture
 }
 
 /** @param scene - Current viewer scene. @param key - The live primary light.
+ * @param phase - Optional outdoor sky cycle from daylight to night.
  * @returns A single analytic sky; no image URLs, floor discs or borrowed assets.
  * Unlike a camera-facing gradient its horizon remains fixed when orbiting. */
-function daylight(scene: Scene, key: DirectionalLight): Mesh {
+function daylight(scene: Scene, key: DirectionalLight, phase?: number): Mesh {
   const mesh = CreateBox("Gallery horizon", { size: 2 / Math.sqrt(3) }, scene);
   const material = new ShaderMaterial(
     "Day sky",
@@ -99,7 +101,9 @@ function daylight(scene: Scene, key: DirectionalLight): Mesh {
       uniform mat4 worldViewProjection;
       varying vec3 ray;
       void main(){ray=position;gl_Position=worldViewProjection*vec4(position,1.);}`,
-      fragmentSource: `
+      fragmentSource:
+        phase === undefined
+          ? `
       precision highp float;
       varying vec3 ray;
       uniform vec3 toward;
@@ -111,15 +115,17 @@ function daylight(scene: Scene, key: DirectionalLight): Mesh {
         vec3 sky=mix(horizonTint,vec3(.21,.46,.76),zenith);
         sky+=smoothstep(0.,.11,eyeRay.y)*(vec3(.33,.28,.21)*pow(sun,18.)+vec3(.75)*smoothstep(.9993,.9999,sun));
         gl_FragColor=vec4(sky*skyTint,1.);
-      }`,
+      }`
+          : cycleSky,
     },
     {
       attributes: ["position"],
-      uniforms: ["worldViewProjection", "toward", "skyTint", "horizonTint"],
+      uniforms: ["worldViewProjection", "toward", "skyTint", "horizonTint", "phase"],
       needAlphaTesting: true,
     },
   );
-  material.setColor3("horizonTint", horizonTint);
+  material.setColor3("horizonTint", phase === undefined ? horizonTint : skyCycle(phase).horizon);
+  if (phase !== undefined) material.setFloat("phase", phase);
   material.backFaceCulling = false;
   material.disableDepthWrite = true;
   material.fogEnabled = false;
@@ -153,15 +159,18 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
       const profile = next?.profile;
       const environment =
         next?.sky ?? (profile === "orbit" ? "stars" : profile === "landscape" ? "day" : "none");
+      const phase = next?.atmosphere?.phase;
       const wantSky =
-        environment === "stars" && profile === "orbit" && next?.sky === undefined
-          ? "orbit"
-          : environment;
+        phase !== undefined
+          ? "cycle-" + String(phase)
+          : environment === "stars" && profile === "orbit" && next?.sky === undefined
+            ? "orbit"
+            : environment;
       if (skyKind !== wantSky) {
         sky?.dispose(false, true);
         sky =
           environment === "day"
-            ? daylight(scene, key)
+            ? daylight(scene, key, phase)
             : environment === "stars"
               ? createStars(scene, wantSky === "orbit", key)
               : undefined;

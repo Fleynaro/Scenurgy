@@ -62,13 +62,14 @@ function sampleMap(map: GallerySurfaceMap, u: number, v: number, rgba: Float32Ar
       ab * component(srgbBytes, component(p, next + a + c)) +
       bb * component(srgbBytes, component(p, next + b + c));
   }
-  rgba[3] = map.alpha
-    ? (aa * component(p, first + a + 3) +
-        ba * component(p, first + b + 3) +
-        ab * component(p, next + a + 3) +
-        bb * component(p, next + b + 3)) /
-      255
-    : 1;
+  rgba[3] =
+    map.alpha || map.emissionMask
+      ? (aa * component(p, first + a + 3) +
+          ba * component(p, first + b + 3) +
+          ab * component(p, next + a + 3) +
+          bb * component(p, next + b + 3)) /
+        255
+      : 1;
 }
 
 /** @param mesh - One indexed draw in the original part frame.
@@ -105,6 +106,8 @@ interface Draw {
   readonly mesh: GalleryMesh;
   readonly vertices: Float32Array;
   readonly alpha: number;
+  /** Linear self-light before the per-texel aperture mask. */
+  readonly lamp?: readonly number[];
   /** Interleaved view/key cosines, only for opt-in scattering shells. */
   readonly angles?: Float32Array;
 }
@@ -116,6 +119,9 @@ function prepare(mesh: GalleryMesh): Draw {
   const normals = normalsFor(mesh),
     base = mesh.color.map(linear);
   const vertices = new Float32Array((mesh.positions.length / 3) * stride);
+  const lamp = mesh.surfaceMap?.emissionMask
+    ? base.map((channel) => channel * (mesh.emission ?? 0))
+    : undefined;
   const angles = mesh.scatteringShell
     ? new Float32Array((mesh.positions.length / 3) * 2)
     : undefined;
@@ -134,11 +140,18 @@ function prepare(mesh: GalleryMesh): Draw {
     for (let channel = 0; channel < 3; channel++) {
       const radiance =
         component(base, channel) *
-        ((mesh.colors?.[i * 4 + channel] ?? 1) * (mesh.unlit ? 1 : light) + (mesh.emission ?? 0));
+        ((mesh.colors?.[i * 4 + channel] ?? 1) * (mesh.unlit ? 1 : light) +
+          (lamp ? 0 : (mesh.emission ?? 0)));
       vertices[i * stride + 3 + channel] = mesh.surfaceMap ? radiance : encode(radiance);
     }
   }
-  return { mesh, vertices, alpha: mesh.opacity ?? 1, ...(angles ? { angles } : {}) };
+  return {
+    mesh,
+    vertices,
+    ...(lamp && { lamp }),
+    alpha: mesh.opacity ?? 1,
+    ...(angles ? { angles } : {}),
+  };
 }
 
 /** Target for one transparent, orthographic card. Larger depth is nearer to the camera. */
@@ -225,7 +238,8 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
                 u * component(optical, ib * 2 + 1) +
                 w * component(optical, ic * 2 + 1),
             )
-          : Math.min(1, Math.max(0, t * aa + u * ab + w * ac)) * (map ? component(texel, 3) : 1);
+          : Math.min(1, Math.max(0, t * aa + u * ab + w * ac)) *
+            (map && !draw.lamp ? component(texel, 3) : 1);
       if (opacity <= 0) continue;
       if (!mesh.scatteringShell && opacity >= 0.999) depth[pixel] = z;
       const behind = ((1 - opacity) * component(rgba, offset + 3)) / 255,
@@ -233,7 +247,8 @@ function triangle(frame: Frame, draw: Draw, face: number): void {
       for (let j = 0; j < 3; j++) {
         const color =
           t * component(v, a + 3 + j) + u * component(v, b + 3 + j) + w * component(v, c + 3 + j);
-        const radiance = map ? encode(color * component(texel, j)) : color;
+        const emission = draw.lamp ? component(draw.lamp, j) * component(texel, 3) : 0;
+        const radiance = map ? encode(color * component(texel, j) + emission) : color;
         rgba[offset + j] = (radiance * opacity + component(rgba, offset + j) * behind) / combined;
       }
       rgba[offset + 3] = 255 * combined;

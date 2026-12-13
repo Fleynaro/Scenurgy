@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "file": "day.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 0,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "file": "dusk.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 1,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "file": "night.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 2,
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "file": "sanctuary.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [-385, 540, 77, -1085, 310, 1270, 0.79]
+    }
+  ]
+}

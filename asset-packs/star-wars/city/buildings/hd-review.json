@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "file": "vault.jpg",
+      "pack": "star-wars",
+      "model": "city-building",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [346, 299, -765, 0, 210, 0, 0.695]
+    },
+    {
+      "file": "citadel.jpg",
+      "pack": "star-wars",
+      "model": "city-building",
+      "preset": 6,
+      "quality": "hd",
+      "context": true,
+      "camera": [670, 552, -977, 0, 292, 0, 0.75]
+    },
+    {
+      "file": "night.jpg",
+      "pack": "star-wars",
+      "model": "city-building",
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "camera": [360, 489, -1110, 0, 369, 0, 0.748],
+      "values": {
+        "phase": 100
+      }
+    }
+  ]
+}

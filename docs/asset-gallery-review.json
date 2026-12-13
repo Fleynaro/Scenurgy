@@ -1222,9 +1222,24 @@
       "sha256": "1aba65ea9e11314818376994b08834d3083d0179696492c3147331bf63323e19"
     },
     {
+      "key": "star-wars/city-building",
+      "image": "asset-packs/star-wars/city/buildings/vault.jpg",
+      "sha256": "26b1e3d86a91f4e254de60836046e946409190f33821cf31ee0ddbf1ba2cab5c"
+    },
+    {
       "key": "star-wars/console",
       "image": "asset-packs/star-wars/props/console/hd.jpg",
       "sha256": "4aa9918cca7694ce0d6d2bbeca47d15a44047c5bc09b143695411940087c33dc"
+    },
+    {
+      "key": "star-wars/coruscant",
+      "image": "asset-packs/star-wars/city/coruscant/day.jpg",
+      "sha256": "04217073b60b7547fa15fa2daf35e104a35a9531a5392f83e7e861775c822551"
+    },
+    {
+      "key": "star-wars/coruscant-terrain",
+      "image": "asset-packs/star-wars/city/terrain/plazas.jpg",
+      "sha256": "ec4c33689c1049f6b74d186023f6a72ef419477c20324b57b9c260097eb8d4a1"
     },
     {
       "key": "star-wars/death-star",
@@ -1615,6 +1630,11 @@
       "key": "star-wars/jedi-temple-downlight",
       "image": "asset-packs/star-wars/levels/jedi-temple/hd/jedi-temple-downlight.jpg",
       "sha256": "c50f849619f030d4a3be1fa13ccade0587d38c1270a6abcfb277972c0a098559"
+    },
+    {
+      "key": "star-wars/jedi-temple-exterior",
+      "image": "asset-packs/star-wars/city/landmarks/jedi-temple/overview.jpg",
+      "sha256": "f720eb3a9356905a71b5b81e0223acc10a9e4506ff08294ba9a84a17311fed13"
     },
     {
       "key": "star-wars/jedi-temple-flight-aperture",

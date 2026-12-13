@@ -48,3 +48,26 @@ export class ClearFinish extends MaterialPluginBase {
     };
   }
 }
+
+/** An emission mask shares the albedo lookup, UVs, mip levels and sampler.
+ * This is a fraction of the lamp's own power, not illumination received by
+ * surrounding stock. It cannot cut holes in geometry or disable shadows. */
+export class ApertureEmission extends MaterialPluginBase {
+  /** @param material - Opaque PBR stock with a populated albedo map. */
+  constructor(material: PBRMaterial) {
+    super(material, "ApertureEmission", 196, {}, true, true);
+  }
+  /** @param stage - Shader target. @returns The linear source contribution before fog / ACES. */
+  public override getCustomCode(stage: string): Record<string, string> | null {
+    if (stage !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
+      #ifdef ALBEDO
+        finalEmissive *= albedoTexture.a;
+      #else
+        finalEmissive *= 0.;
+      #endif
+    `,
+    };
+  }
+}

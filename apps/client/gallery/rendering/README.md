@@ -112,3 +112,13 @@ Run `node_modules/.bin/vitest run tests/unit/gallery-scattering.test.ts` for
 the optical law, admission, front/back comparison, rendered card sectors, all
 three Earth levels and Babylon NullEngine program and live light checks. A
 NullEngine check verifies generated code and render states, not a real GPU.
+
+### Optional landscape cycle and aperture mask
+
+A landscape can set `atmosphere: {phase, visibility}`: phase 0 is day, 0.5 sunset, 1 night.
+Visibility is the distance in metres at which exponential-squared fog transmits 1/e of the subject.
+The [cycle](sky-cycle.ts) changes live illumination and the shared analytic sky; no time passes
+automatically. Disable context for the neutral workbench. Other profiles retain the original rig.
+On opaque `surfaceMap` stock, `emissionMask: true` interprets A8 as a linear multiplier of
+self-light (not opacity). The [PBR plug-in](clear-finish.ts) uses the existing filtered albedo
+sample. No extra texture or blended sheet is required. Surrounding stock still responds to light.

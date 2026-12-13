@@ -1,4 +1,5 @@
 import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import { cityCards } from "./city";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -105,6 +106,7 @@ export default [
   ...stagedGallery([lucrehulkGallery], ({ gear, ring }) => ({
     profile: gear === 1 && ring === false ? "deck" : "orbit",
   })),
+  ...cityCards,
   powerHallGallery,
   theedPalaceGallery,
   generalsQuartersGallery,

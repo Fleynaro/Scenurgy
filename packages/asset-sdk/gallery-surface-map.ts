@@ -13,6 +13,9 @@ export interface GallerySurfaceMap {
   readonly height: number;
   readonly rgba: Uint8Array;
   readonly uv: Float32Array;
+  /** On opaque stock only, linear A8 fraction of the material's self-light.
+   * Zero for the frame around each luminous opening. Never affects coverage. */
+  readonly emissionMask?: true;
   /** Use the fourth byte as raster coverage; never implies physical transmission. */
   readonly alpha?: boolean;
   /** Binary depth-writing coverage. Absent retains sorted alpha blending.
@@ -36,7 +39,8 @@ export class GallerySurfaceMapBudget {
     const { width, height, rgba, uv, alpha, repeatV } = map;
     if (
       !optionalBoolean(alpha) ||
-      (repeatV !== undefined && repeatV !== true) ||
+      (map.emissionMask !== undefined && (!Object.is(map.emissionMask, true) || !!alpha)) ||
+      (repeatV !== undefined && !Object.is(repeatV, true)) ||
       (map.grain !== undefined &&
         (!repeatV || !!alpha || !Number.isFinite(map.grain) || map.grain < 0 || map.grain > 1)) ||
       (map.alphaCutoff !== undefined &&

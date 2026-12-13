@@ -282,3 +282,62 @@ describe("seamless physical-size pigment stocks", () => {
     }
   });
 });
+
+describe("opt-in metric atmosphere and lights", () => {
+  it("keeps ordinary landscape cards unchanged after cycling through a night scene", async () => {
+    const scene = new Scene(new NullEngine());
+    try {
+      const { createStage } = await import("../../apps/client/gallery/rendering/stage");
+      const stage = createStage(scene),
+        quality = sampling("eco", capabilities, 600, 360, 1);
+      const regular = { profile: "landscape" } as const;
+      const sample = (data: GalleryStage) => {
+        stage.environment(false, data, quality);
+        stage.light("studio", 1);
+        return [
+          scene.fogMode,
+          scene.fogDensity,
+          scene.clearColor.toHexString(),
+          stage.key.intensity,
+          ...stage.key.direction.asArray(),
+        ];
+      };
+      const base = sample(regular);
+      const hint = { ...regular, atmosphere: { phase: 1, visibility: 5000 } };
+      expect(admittedStage(hint)).toEqual(hint);
+      expect(sample(hint)).not.toEqual(base);
+      expect(scene.fogDensity).toBeCloseTo(0.0002, 6);
+      expect(sample(regular)).toEqual(base);
+      for (const bad of [
+        { visibility: 0 },
+        { visibility: Infinity },
+        { phase: 1.05 },
+        { phase: NaN },
+      ]) {
+        expect(
+          admittedStage({ ...regular, atmosphere: { ...hint.atmosphere, ...bad } }),
+        ).toBeUndefined();
+      }
+      expect(admittedStage({ ...hint, profile: "deck" })).toBeUndefined();
+    } finally {
+      scene.getEngine().dispose();
+    }
+  });
+  it("masks only self-light, not coverage, even at zero power", () => {
+    const stock = (alpha: number): GallerySurfaceMap => ({
+      width: 1,
+      height: 1,
+      rgba: Uint8Array.of(24, 24, 24, alpha),
+      uv: new Float32Array(10),
+      emissionMask: true,
+    });
+    const shot = (alpha: number, emission: number) =>
+      createThumbnail({ meshes: [{ ...panel, emission, surfaceMap: stock(alpha) }] })(0, 64, 64);
+    const off = shot(0, 2),
+      lit = shot(255, 2);
+    expect(off).toEqual(shot(255, 0));
+    expect(lit.every((n, i) => i % 4 !== 3 || n === off[i])).toBe(true);
+    expect(lit.some((n, i) => n > Number(off[i]) + 128)).toBe(true);
+    expect(() => new GallerySurfaceMapBudget().bytes({ ...stock(25), alpha: true }, 5)).toThrow();
+  });
+});

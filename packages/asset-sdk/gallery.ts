@@ -180,6 +180,10 @@ export interface GalleryStage {
   readonly sky?: "stars" | "day" | "none";
   /** Multiplier of the light rig, from 0.25 to 2; one preserves the rig's scale. */
   readonly intensity?: number;
+  /** Opt-in outdoor sky cycle. Phase 0 is daylight, 0.5 sunset and 1 night;
+   * visibility is the metric 1/e transmittance haze distance. No wall or floor
+   * pigment stores the incident light. Omit to keep the legacy sky and rig. */
+  readonly atmosphere?: { readonly phase: number; readonly visibility: number };
   /** At most two live practical lights. Emissive materials do not automatically
    * add bulbs, and this presentation is not a claim about optical visibility. */
   readonly lights?: readonly {

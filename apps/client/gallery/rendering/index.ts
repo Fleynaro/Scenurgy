@@ -24,7 +24,7 @@ import { framingRadius } from "../../assets/preview/framing";
 import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ScatteringShell } from "./scattering-shell";
-import { ClearFinish } from "./clear-finish";
+import { ClearFinish, ApertureEmission } from "./clear-finish";
 import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
@@ -261,6 +261,7 @@ export function createViewer(
       !!source.background,
       map?.id ?? "-",
       source.surfaceMap?.alphaCutoff ?? "-",
+      !!source.surfaceMap?.emissionMask,
     ].join("/");
     let result = finishes.get(key);
     if (!result) {
@@ -268,6 +269,7 @@ export function createViewer(
       result.albedoColor = Color3.FromArray(source.color).toLinearSpace();
       if (map) {
         result.albedoTexture = map.texture;
+        if (source.surfaceMap.emissionMask && source.emission) new ApertureEmission(result);
         if (source.surfaceMap.alpha) {
           result.useAlphaFromAlbedoTexture = true;
           // Binary foliage cards write depth and cast shaped shadows. A
