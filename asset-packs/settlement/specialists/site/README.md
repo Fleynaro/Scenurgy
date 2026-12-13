@@ -106,6 +106,36 @@ support and clearance evidence in a common pose, and a joint mutation
 grant bound to the same history revision. Neither a compatible type nor
 a floor-shaped collider can authorize another writer.
 
+### Observing one retained native floor
+
+The [explicit read API](history.ts) now lets an installed host ask for a
+[`SiteFloorDemand`](floor-support.ts) at a known retained service. The
+source is the live owner of the same verified direct dependency, not the
+dependent, a nearby body, or a surface name found on a different provider.
+After normal cold verifies the original World, it rebuilds only that owner's
+actual delivered branch in both tiers. An optimistic frontage snapshot can
+have different geometry; no detached owner borrows that snapshot. The native
+slot must cover the entire owned subrectangle on one upward, physical plate
+per tier at the same metric height, not just match the part name or extents.
+Reuse the ordinary constructor limits; the reader retains two rectangles,
+no mesh buffers or camera-relative coordinates. Missing solid evidence in
+either tier returns `IncompleteContext`. Known wrong owner, slot, geometry
+or horizontal bounds are an exact refusal.
+
+The [paired integration](../../../../tests/integration/generation/site-placed-floor-read.test.ts)
+admits a Levels Gallery and fitted OpenHouse with different
+positions and native constructions in their surveys, then delivers the shared SDK dependency to an
+independent joinery operation. The recipient uses the actual 90 mm or 45 mm
+floor and scoped width to prepare a real body with four verified foot contacts.
+A deliberately incomplete far stream still passes historical optimistic source
+verification but cannot issue this portable read. Cold requires a new lease
+and preserves the prepared dependency fingerprint; writer retirement,
+swapped source information and an unregistered recipient refuse. This proves
+preparation and contact, not surrounding occupancy, a second recipient's
+furnishing grant, arbitrary sockets, changed supported geometry, or a
+publication crossing between the separate World hosts. No default or
+previous archive changes.
+
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source

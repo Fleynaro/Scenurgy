@@ -35,6 +35,15 @@ requires actual same-part geometry/solid contact and independent fit checks.
 Cold recovery reproduces the fingerprint from the installed host and rebuilds
 the saved recipe, without calling `plan` or `prepare`.
 
+A separate [placed floor query](floor-support.ts) is opt-in for receivers that need
+a plane actually donated by a different, committed native owner. Validate the
+payload with `decodePlacedFloorRead`; it carries the exact source owner, package,
+recipe version and digest, pose, stable surface identity and supported window.
+This decoder does not confer authority. The [generation lease](../generation/spatial/placed-floor-support.ts)
+checks the live issuer and the exact receiver's manifest; never select this
+contract by guessing from a support part label. The old whole-room read and
+all historical manifest or recipe bytes remain unchanged.
+
 ## Construction and coordinates
 
 [Construction records](construction.ts) use right-handed metre coordinates with +Y up. Part poses map into their parent, and port/collider poses map into their owning part. Geometry tuples are emitted in the asset frame. Units for loads and mass are newtons and kilograms. IDs are stable in their local namespace and remain independent of tessellation and residency. Each surface slot carries a substance, appearance recipe and optical classification. A range of actual indexed triangles maps to one slot and its owning part.

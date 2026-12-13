@@ -31,8 +31,12 @@ export type {
   ProviderReadRequest,
   ProviderResult,
 } from "./provider";
-export { staticFloorSupportQuery } from "./floor-support";
-export type { FloorEvidence } from "./floor-support";
+export {
+  decodePlacedFloorRead,
+  placedFloorSupportQuery,
+  staticFloorSupportQuery,
+} from "./floor-support";
+export type { FloorEvidence, PlacedFloorEvidence, PlacedFloorSource } from "./floor-support";
 export { validateBuiltAsset, validatePreparedAsset } from "./validation";
 export { validateProjectedAssetBindings } from "./projected-bindings";
 export type { AssetProjectionBindings } from "./projected-bindings";

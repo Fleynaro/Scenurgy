@@ -90,6 +90,15 @@ the same exact costly pin never publishes a partial World.
 
 [Floor scheduling](furnishing-schedule.test.ts) reverses independent reference builds for two inferred service groups, checks byte-identical checkpoints and cold readback, and expires work during active measurement.
 
+[Placed floor reads](site-placed-floor-read.test.ts) admit two ordinary
+workroom requests through the installed World coordinator, then run their
+native Levels and Buildings support as one declared dependency each for
+a separate Asset SDK joinery operation. The same consumer produces 0.54 m
+and 0.62 m wide stock on 90 mm and 45 mm retained decks. Four real foot
+contacts, exact source pose and recipe, scoped cold rebuild and unchanged
+World batches and receipts are checked. An optimistic visible floor with
+missing detached far solid membership remains unresolved.
+
 [Native installed circulation](circulation-native.test.ts) enters through the [installed registry](../../../apps/client/composition/installed.ts), with an unfurnished shelter goal or a previously committed enclosure. It identifies the chosen suppliers by the recovered directed relations, adds **all** cold parts and the underlying terrain to one native chamber, sweeps the approach in both directions and reuses the [independent stair oracle](../hall/hall-native-route.ts) past the doorway, over each rise, onto the upper storey and back. Seeds 73, 8101 and 96523 require agreement between separate contact and render chambers. Seed 127 removes only the pavement's load-bearing contact faces: the still-intact picture must pass, and the contact run must fail at a named gap. Run `npm exec vitest run tests/integration/generation/circulation-native.test.ts`. This proves passage for the sampled static route and 0.7 m by 1.8 m profile, not automated gameplay stair climbing, an underground connection, or performance on physical phones.
 
 [Continuous elevated underground access](circulation-rock-native.test.ts) starts from

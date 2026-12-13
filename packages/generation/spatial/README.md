@@ -11,6 +11,16 @@ to an existing semantic region property without expanding its shape or admitting
 frame. A specialist first proves the pad or envelope; a logical field predicate can then ask
 about that same region instead of a preferred anchor or an arbitrary bounding box.
 
+[Placed floor support](placed-floor-support.ts) joins an independently proved,
+finite rectangle to one exact native owner, recipe/pose/slot and an approved
+recipient in the same World revision, writer and metre frame. Only the
+manifest-resolved provider/output declaring the parameterless SDK query can
+receive it. An identical plane elsewhere, an old fence, caller-injected reads,
+a larger scope and an unregistered reader cannot substitute. The dependency
+fingerprint remains stable for the same cold verified geometry; the live lease
+does not. There is no new data store or write grant. See the
+[two native issuers and independent receiver](../../../tests/integration/generation/site-placed-floor-read.test.ts).
+
 [Mesh witness sealing](mesh-witness.ts) is common to headless World publication and client adapters. It snapshots bounded, independently verified render and contact streams as typed little-endian SHA-256 digests including material and surface metadata. It does not choose a provider or prove topology; moving it here preserves existing persisted bytes.
 
 [Detail-unit demand and leases](detail/README.md) extend explicit surface demand with independently addressed interior, support or underground resources. Consumers share exact pinned jobs while retaining separate release, priority and readiness.

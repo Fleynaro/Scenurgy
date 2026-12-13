@@ -23,6 +23,8 @@ export {
   siteFrame,
 } from "./catalog";
 export { siteGeneration, restoreSite } from "./generation";
+export { restoreSiteFloor } from "./history";
+export type { SiteFloorDemand, SiteFloorRead } from "./floor-support";
 export { siteSeed } from "./typed-source";
 export {
   countedRetainedSourceSiteCore,

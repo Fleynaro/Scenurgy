@@ -54,6 +54,7 @@ import { inspectSite } from "./inspection";
 import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
 import { collectReadback, type ReadbackDemand, type SiteReadback } from "./readback";
+import { measureSiteFloor, type SiteFloorDemand, type SiteFloorRead } from "./floor-support";
 import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
 import { ensure, ProjectionFault } from "./survey";
@@ -294,27 +295,74 @@ export function matches(
   }
   return expected.size === 0 && incoming.size === 0;
 }
+/** Previously checked construction and optional legacy display/continuation capabilities. */
+type RestoredSite = SiteRecord & {
+  readonly readback?: SiteReadback;
+  /** Checked original future scope, absent even on typed archives that never authored one. */
+  readonly continuation?: SiteRegionalContinuation;
+  /** No singleton fallback is exposed when it could ignore exact local refinements. */
+  readonly continuationPolicies?: SiteRegionalContinuationPolicies;
+};
+
 /** @param journal - Integrity-checked command/event history.
  * @param inspect - Optional read-only observer of the surviving decisions and actual bindings.
  * @param installation - Exact trusted edition. @param course - Fresh cooked inspection, never a stored success flag.
  * @param demand - Optional one-shot display read of the already measured stock.
  * @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
-export async function restoreSite(
+export function restoreSite(
   journal: WorldJournal,
   inspect?: SiteObserver,
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
   demand?: ReadbackDemand,
-): Promise<
-  SiteRecord & {
-    readonly readback?: SiteReadback;
-    /** Checked original future scope, absent even on typed archives that never authored one. */
-    readonly continuation?: SiteRegionalContinuation;
-    /** No singleton fallback is exposed when it could ignore exact local refinements. */
-    readonly continuationPolicies?: SiteRegionalContinuationPolicies;
-  }
-> {
+): Promise<RestoredSite> {
+  return recoverSite(journal, inspect, installation, course, demand);
+}
+
+/** @param journal - Current authoritative source; no mutation grant is issued.
+ * @param installation - Exact existing source lock, not the receiver's type alias.
+ * @param demand - Trusted single named support read, not command-supplied geometry.
+ * @param signal - Optional attempt cancellation, never a persistent recipe field.
+ * @returns A bounded producer lease from normal independent cold verification.
+ * Normal display and historical archive shapes do not acquire this opt-in observation. */
+export async function restoreSiteFloor(
+  journal: WorldJournal,
+  installation: SiteInstallation,
+  demand: SiteFloorDemand,
+  signal?: AbortSignal,
+): Promise<SiteFloorRead> {
+  signal?.throwIfAborted();
+  const { floor } = await recoverSite(
+    journal,
+    undefined,
+    installation,
+    undefined,
+    undefined,
+    freezeData(structuredClone(demand)),
+    signal,
+  );
+  return floor ?? { kind: "Unresolved", reason: "IncompleteContext" };
+}
+
+/** @param journal - Source owning the authenticated history.
+ * @param inspect - Optional diagnostics, not a second authority.
+ * @param installation - Original edition resolved by the host.
+ * @param course - Independent active course prerequisite.
+ * @param demand - Optional display read, mutually exclusive with support.
+ * @param support - Optional independent support read of one already verified body.
+ * Its exact delivered phase may differ from the main optimistic frontage envelope.
+ * @param supportSignal - Optional lifetime of that external read only.
+ * @returns Original checked Site and only the requested live observation port. */
+async function recoverSite(
+  journal: WorldJournal,
+  inspect?: SiteObserver,
+  installation?: SiteInstallation,
+  course?: { readonly read: CourseReader; readonly signal: AbortSignal },
+  demand?: ReadbackDemand,
+  support?: SiteFloorDemand,
+  supportSignal?: AbortSignal,
+): Promise<RestoredSite & { readonly floor?: SiteFloorRead }> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
   if (head.catalog !== kit.metadata.lock) throw Error("Unsupported site edition");
@@ -323,6 +371,7 @@ export async function restoreSite(
   let checked: CheckedSite | undefined;
   let cold: ColdDistrictMeasurements | undefined;
   for (const entry of survey.entries) {
+    supportSignal?.throwIfAborted();
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     cold = ColdDistrictMeasurements.open(entry.data.request, entry.data.plan, kit);
@@ -394,6 +443,7 @@ export async function restoreSite(
       await verifyPassage(checked, kit, batch.outcome.hash, course?.read, course?.signal);
     }
   }
+  supportSignal?.throwIfAborted();
   const current = () => journal.read() === view && journal.head().writerEpoch === head.writerEpoch;
   const delivery =
     demand && checked && collectReadback(checked, head.catalog, demand, current, kit.stock);
@@ -432,6 +482,9 @@ export async function restoreSite(
     ...(continuation &&
       ("kind" in continuation ? { continuationPolicies: continuation } : { continuation })),
     ...(delivery && { readback: delivery.seal() }),
+    ...(support && {
+      floor: measureSiteFloor(checked, kit, support, journal, { head, view }, supportSignal),
+    }),
   };
 }
 
