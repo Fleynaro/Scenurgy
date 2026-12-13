@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 import { author, canonicalJson, parseWorldSeed, type GenerationDraft } from "@scenurgy/contracts";
-import { allocatePlayerDraft } from "@scenurgy/player-sdk";
+import { allocatePlayerDraft, playerGenesis } from "@scenurgy/player-sdk";
 import {
   buildSiteGeometry,
   verifySite,
@@ -11,12 +11,18 @@ import {
   type SitePlacement,
   type SitePlan,
 } from "@scenurgy/settlement-pack";
-import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { siteDraft, siteGeneration, restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { walkableRoomsCatalog } from "../../../apps/client/composition/site/walkable-rooms.edition";
-import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import { residentRooms, sampledRooms } from "@scenurgy/levels-pack/site-stock";
+import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
+import {
+  installPinnedSiteProviders,
+  bundledSite,
+  siteForLock,
+} from "../../../apps/client/composition/site-installation";
 import { siteOutputBytes } from "../../../apps/client/compute/site";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { roomCircuit } from "../settlement/room-walk";
@@ -251,3 +257,124 @@ it("does not invent another entrance or move a pin to fit an impossible ascent",
   expect(journal.commandReceipts(undefined, 1)).toHaveLength(0);
   expect(journal.batches(undefined, 1)).toHaveLength(0);
 }, 15000);
+
+// A separate opt-in installation, never a replacement for the Player's
+// published tools. Both venues use the same local node and flight names.
+// The second room graph has no incoming edge to a single-socket terminal:
+// no variation of a curved-terminal provider can satisfy it.
+it("walks an upstairs loop with no free terminal and a separate swept flight", async () => {
+  const base = nativeStandardPins.filter(([ns]) => ns !== "rooms");
+  const kit = await installPinnedSiteProviders(base, [residentRooms]);
+  expect(kit.metadata.packPin("rooms")?.version).toMatch(/^1\.12\.0-/u);
+  const root = playerGenesis(allocatePlayerDraft(parseWorldSeed(194913), nonce), kit.metadata.lock);
+  const journal = new WorldJournal(root);
+  const ring = graph(["ah", "hb", "hc", "bd", "cd"]);
+  const sketch = siteDraft(root, {
+    size: 43,
+    cellSize: 4.22,
+    relief: 0.35,
+    vegetation: 0.05,
+    rivers: 0,
+    lakes: 0,
+    samples: [],
+    style: { period: 0.4, richness: 0.32, hue: 292 },
+    items: [
+      { id: "hub", form: "rooms:Interior", pin: [11, 12], facing: "east", floors: 2 },
+      { id: "annex", form: "rooms:Interior", pin: [33, 27], facing: "north", floors: 2 },
+      { id: "goods", form: "props:Hamper" },
+    ],
+    links: [{ kind: "connect", from: "hub", to: "annex", distance: 1 }],
+  });
+  const command = canonicalJson({
+    ...sketch,
+    shapes: { ...sketch.shapes, lifted, curves, ring },
+    constraints: [
+      ...sketch.constraints,
+      author.require("study", "rooms:circulation", author.ref("hub"), author.shape("lifted")),
+      author.require("turn", "rooms:curveAt", author.ref("hub"), author.shape("curves")),
+      author.require("vault", "rooms:circulation", author.ref("annex"), author.shape("ring")),
+      author.require("stock", "site:servedBy", author.ref("annex"), author.ref("goods")),
+    ],
+  });
+  const writer = await siteGeneration(journal, undefined, { installation: kit });
+  const result = await writer.handle(command, signal);
+  expect(result, JSON.stringify(result).slice(0, 700)).toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  const prior = await installPinnedSiteProviders(base, [sampledRooms]);
+  await expect(restoreSite(cold, undefined, prior)).rejects.toThrow();
+  for (const detail of ["far", "near"] as const) {
+    const { request, plan, readback } = await restoreSite(cold, undefined, kit, undefined, {
+      signal,
+      detail,
+      maxBytes: siteOutputBytes,
+    });
+    const mesh = buildSiteGeometry(plan, detail, 0, plan.size, undefined, kit.stock);
+    const receipt = readback?.open(request, plan, cold.head().catalog, detail, signal);
+    assert(receipt);
+    receipt.accept(0, mesh);
+    const bytes = receipt.finish(mesh);
+    expect(bytes).toBeLessThan(siteOutputBytes);
+    const a = plan.placed.find((p) => p.id === "hub"),
+      b = plan.placed.find((p) => p.id === "annex");
+    assert(a && b);
+    expect(a).toMatchObject({
+      form: "rooms:Swept",
+      at: [11, 12],
+      turn: 1,
+      floors: 2,
+      topology: { graph: lifted, selection: { edges: ["edge5", "edge6"] } },
+    });
+    expect(b).toMatchObject({
+      form: "rooms:Circulation",
+      at: [33, 27],
+      turn: 2,
+      floors: 2,
+      topology: { graph: ring },
+    });
+    expect(b.topology?.selection).toBeUndefined();
+    expect(plan.placed.find((p) => p.id === "goods")?.bay?.owner).toBe(b.id);
+    const binding = siteFlights(mesh, plan);
+    assert(binding);
+    const flights = binding.flights;
+    expect(flights).toHaveLength(2);
+    expect(flights.find((f) => f.owner === a.id)).toMatchObject({
+      count: 31,
+      axis: "x",
+      direction: -1,
+    });
+    expect(flights.find((f) => f.owner === b.id)).toMatchObject({
+      count: 31,
+      axis: "z",
+      direction: 1,
+    });
+    // Both owners call their first flight "edge0". Range names alone
+    // cannot transfer the other building's contact or any of its corners.
+    const pair = mesh.batches.flatMap((batch) =>
+      batch.parts.flatMap((part) => {
+        if (part.part !== "link.e_edge0.bay.12.tread.deck") return [];
+        expect(binding.member(part)?.flight.owner).toBe(part.owner);
+        const ix = batch.indices[3 * part.firstFace];
+        assert(ix !== undefined);
+        return [{ owner: part.owner, x: 3 * ix, positions: batch.positions }];
+      }),
+    );
+    const hub = pair.find((part) => part.owner === a.id),
+      annex = pair.find((part) => part.owner === b.id);
+    assert(hub && annex);
+    const before = annex.positions[annex.x],
+      borrowed = hub.positions[hub.x];
+    assert(before !== undefined && borrowed !== undefined && before !== borrowed);
+    try {
+      annex.positions[annex.x] = borrowed;
+      expect(() => siteFlights(mesh, plan)).toThrow("Displaced stair contact");
+    } finally {
+      annex.positions[annex.x] = before;
+    }
+    if (detail === "near") {
+      const trip = await tour(plan, mesh, a, b);
+      expect(trip.first.blocked).toBe(2);
+      expect(trip.second.blocked).toBe(0);
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1") console.info("Paired", { trip, bytes });
+    }
+  }
+}, 45000);

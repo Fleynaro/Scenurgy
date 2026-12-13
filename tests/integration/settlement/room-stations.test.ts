@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { canonicalJson, parseLocalId, type BoundedGraph } from "@scenurgy/contracts";
-import rooms, { legacyRoomsV15, planInteriorStations } from "@scenurgy/levels-pack/site-stock";
+import rooms, {
+  legacyRoomsV15,
+  planInteriorStations,
+  residentRooms,
+  sampledRooms,
+} from "@scenurgy/levels-pack/site-stock";
 import {
   parcelCells,
   siteIssue,
@@ -199,3 +204,87 @@ it("charges failed station choices to the same delivery, preserving both budget 
     expect(canonicalJson(request)).toBe(snapshot);
   }
 });
+
+it("keeps both stair fan bearings rectangular without changing the tree, its root or flat profiles", () => {
+  const row = residentRooms.recipes.find((r) => r.form === recipe.form);
+  if (!row) throw Error("Missing measured plain graph");
+  expect(recipe.version).toBe("1.6.0");
+  expect(recipe.stepsPerStorey).toBeUndefined();
+  expect(sampledRooms.recipes.find((r) => r.form === recipe.form)).toBe(recipe);
+  for (const prior of sampledRooms.recipes.filter((r) => r !== recipe))
+    expect(residentRooms.recipes).toContain(prior);
+  const [a, b, c] = ["source", "one", "two"].map((id) => parseLocalId(id, ""));
+  if (!a || !b || !c) throw Error("Empty fixture");
+  const graph: BoundedGraph = {
+    kind: "graph",
+    directed: true,
+    nodes: [a, b, c].sort(),
+    edges: [b, c].map((to, i) => ({ from: a, to, id: parseLocalId("arm" + String(i), "") })),
+  };
+  const home = { ...item, topology: { ...item.topology, graph }, floors: 2 };
+  const read = (candidate: typeof row, seed: number, floors: number) => {
+    const fans: string[][] = [];
+    const set = siteStockRegistry([
+      {
+        ...candidate,
+        verify(input, mesh) {
+          if (!candidate.verify(input, mesh)) return false;
+          const cells = mesh.batches
+            .flatMap((batch) =>
+              batch.parts.flatMap((part) => {
+                if (!part.part.startsWith("cell.n_") || !part.part.endsWith(".floor.deck"))
+                  return [];
+                const pivot = batch.indices[3 * part.firstFace];
+                if (pivot === undefined) throw Error("Unindexed fan");
+                const y = Number(batch.positions[3 * pivot + 1]);
+                return [
+                  [
+                    part.part,
+                    y > 1 ? "upper" : "grade",
+                    part.faceCount === 4 ? "rect" : "round",
+                  ].join("/"),
+                ];
+              }),
+            )
+            .sort();
+          fans.push(cells);
+          return true;
+        },
+      },
+    ]);
+    expect(stockExtents({ ...home, floors }, 3, seed, undefined, set)).toBeDefined();
+    expect(fans).toHaveLength(2);
+    expect(fans[0]).toEqual(fans[1]);
+    const seen = fans[0];
+    if (!seen) throw Error("Missing delivery");
+    expect(seen).toHaveLength(3);
+    return seen;
+  };
+  let fixed = 0;
+  for (let seed = 207; seed < 215; seed++) {
+    const oldFans = read(recipe, seed, 2),
+      updated = read(row, seed, 2);
+    expect(updated.filter((x) => x.endsWith("/upper/rect"))).toHaveLength(1);
+    expect(updated.filter((x) => x.endsWith("/grade/round"))).toHaveLength(1);
+    const rooms = (xs: readonly string[]) => xs.map((x) => x.slice(0, x.lastIndexOf("/")));
+    expect(rooms(updated)).toEqual(rooms(oldFans));
+    if (oldFans.some((x) => x.endsWith("/upper/round"))) fixed++;
+    else expect(updated).toEqual(oldFans);
+  }
+  expect(fixed).toBeGreaterThan(0);
+  expect(fixed).toBeLessThan(8);
+  expect(read(row, 207, 1)).toEqual(read(recipe, 207, 1));
+
+  const registry = siteStockRegistry([row]);
+  // The same 15-room, 22-link one-floor packet remains valid. Neither
+  // its loop count nor its stock role allocates an unrequested flight.
+  expect(stockExtents(item, 3, request.seed, undefined, registry)).toBeDefined();
+  const copies = (n: number) => ({
+    ...request,
+    items: Array.from({ length: n }, (_, i) => ({ ...home, id: "home" + String(i) })),
+  });
+  expect(siteIssue(copies(2), registry)).toBeUndefined();
+  expect(siteIssue(copies(3), registry)).toBe("Stair rehearsal budget exceeded");
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.info("Free circular transfers", fixed);
+}, 45000);

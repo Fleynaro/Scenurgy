@@ -317,6 +317,36 @@ extra Director transform or an automatic change to the Player catalogue.
 The [forest walk](../../../tests/integration/player/forest-wing-route.test.ts)
 replays and measures the same unpaired furnishing on a 5.3 m survey.
 
+### Resident stairs without a terminal turn
+
+`residentRooms` **1.12.0** is an optional replacement for `sampledRooms`
+at installation time, not a new Player tool. It retains the sampled
+furniture contract and swept offer. Only the existing orthogonal
+`rooms:Circulation` recipe changes. Earlier catalogues keep the unmodified
+1.6 straight geometry; a stepped mesh there is **not** a grant to climb.
+
+Use `rooms:circulation` and two floors, for example with links
+`a→h, h→b, h→c, b→d, c→d`. The entry link ascends once and the two
+arms rejoin at the same height. No terminal is available for a bend.
+The [fitter](circulation.ts) keeps the same 39 × 72 m parcel, 5 × 3
+stations and search budget. Both actual landings need four-triangle
+rectangular fans. If the optional round profile would occupy the upper
+landing, a single bounded pass finds another free leaf or two-port cell.
+No authored endpoint, opening or station moves. A missing compatible
+profile, impossible cut or slot mismatch refuses this candidate.
+
+The [named fan receipt](../../settlement/specialists/site/steps.ts)
+is identical in structure to the swept case. Actual treads and risers
+at the calibrated pitch are measured for each owner in both Site tiers.
+A one-floor graph allocates no flight. Wing and other scalar offers
+receive no new contact authority from this edition.
+
+Reproduce with `npx vitest run tests/integration/settlement/room-stations.test.ts tests/integration/player/neighbouring-rooms.test.ts --maxWorkers=1 --minWorkers=1`.
+The [mixed walk](../../../tests/integration/player/neighbouring-rooms.test.ts)
+crosses a generated street between a swept flight and the elevated
+circuit, using 62 of 64 shared risers. This is native headless traversal
+and transfer evidence, not a new browser render or device benchmark.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

@@ -37,6 +37,12 @@ successful geometric admission does not imply climbability. A separate
 test asks for a rise where the compulsory entrance would leave no valid
 place for the loop's shared neighbour. That request publishes nothing.
 
+A separate opt-in [1.12 straight-graph check](../../../asset-packs/levels/site/README.md#resident-stairs-without-a-terminal-turn)
+uses the same walk across two real flights with overlapping local IDs.
+One upstairs route has no selectable terminal bend. Borrowing even one
+coordinate from the other flight fails the native receipt at both tiers.
+This last case invokes the installed Site writer, **not** a Player menu.
+
 [Imported rooms](sampled-rooms.test.ts) covers the independent 1.11
 reader with two portable documents. A full sketch is recovered directly;
 a three-floor graph keeps additional rows linked across a typed edit.

@@ -16,7 +16,7 @@ import {
 } from "./site/circuit";
 import { curveAt, planTurns, selectedTurns, turnLimit, turningNetwork } from "./site/turn";
 import { relayTurns } from "./site/relay";
-import { rooted, treeFirst } from "./site/circulation";
+import { rooted, seatLandings, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
 export { planInteriorStations };
@@ -474,4 +474,34 @@ export const sampledRooms: SiteProviderPack = {
       },
     }),
   })),
+};
+
+/** The same named mechanical roles used by a swept terminal also fit
+ * ordinary graph stairs. A loop with no free terminal must not have to
+ * add a fake bend to obtain a working staircase. Keep the original 72 m
+ * parcel, two-floor limit and graph operation; only explicit opt-in moves
+ * the historical straight reader to the calibrated pitch and native slots.
+ * This is not the default pack or an upgrade of a retained World. */
+const measuredInterior: SiteProviderLink = {
+  ...supported,
+  version: "1.12.0",
+  stepsPerStorey: stairCount,
+  stepSlots: "named-fans/v1",
+  verifySlots: "native/v1",
+  build: buildWing(
+    true,
+    true,
+    0,
+    circulationOperation,
+    seatLandings(treeFirst(planInteriorStations)),
+    true,
+    true,
+  ),
+  verify: (item, mesh) =>
+    verifyCirculation(item, mesh, supportedNetwork, false, undefined, nativeStorey),
+};
+export const residentRooms: SiteProviderPack = {
+  ...sampledRooms,
+  version: "1.12.0",
+  recipes: sampledRooms.recipes.map((row) => (row === supported ? measuredInterior : row)),
 };
