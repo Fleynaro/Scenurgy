@@ -47,7 +47,7 @@
   bottom: var(--inner);
   left: 50%;
   transform: translateX(-50%);
-  width: min(860px, 100% - var(--inner) * 2);
+  width: min(890px, 100% - var(--inner) * 2);
   display: grid;
   justify-items: center;
   gap: 7px;
@@ -204,5 +204,22 @@
   .flight-switches {
     display: flex;
     gap: 10px;
+  }
+}
+
+/* The contact control reports an area factor, not an explosive radius. */
+.flight-area input[type="range"] {
+  width: 100%;
+}
+.flight-report span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 525px) {
+  .flight-options .flight-area {
+    max-width: 124px;
+  }
+  .flight-options .flight-area input[type="range"] {
+    width: 100%;
   }
 }

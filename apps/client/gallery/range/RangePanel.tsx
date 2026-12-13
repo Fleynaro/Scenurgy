@@ -22,9 +22,12 @@ export default function RangePanel({
     profile: "burst",
     intensity: 0.88,
     radiusScale: 1.25,
+    strength: 0.76,
+    areaScale: 1,
     gravity: false,
     freeze: false,
   });
+  const ram = settings.profile === "ram";
   const current = useRef(settings);
   useLayoutEffect(() => {
     current.current = settings;
@@ -94,13 +97,26 @@ export default function RangePanel({
       aria-label="Destruction range"
       data-phase={state.phase}
       data-hits={state.hits}
+      data-dents={state.dents}
       data-pieces={state.pieces}
       data-removed={state.removed}
     >
       <div className="flight-report" role="status">
-        <b>{state.paused ? "Paused" : state.phase}</b>
+        <b>
+          {state.paused
+            ? state.phase === "Ready"
+              ? "Paused"
+              : "Paused · " + state.phase
+            : state.phase}
+        </b>
         <span>
-          {state.hits} {state.hits === 1 ? "hit" : "hits"} · {state.pieces} fragments
+          {state.hits} {state.hits === 1 ? "hit" : "hits"} ·{" "}
+          {state.dents > 0 && (
+            <>
+              {state.dents} {state.dents === 1 ? "dent" : "dents"} ·{" "}
+            </>
+          )}
+          {state.pieces} fragments
         </span>
         {state.part && <small title={state.part}>{state.part}</small>}
       </div>
@@ -108,10 +124,14 @@ export default function RangePanel({
       <div className="flight-dock">
         <div className="flight-options">
           <label>
-            Projectile
+            Impact tool
             <select
               value={settings.profile}
               onChange={(e) => {
+                if (e.currentTarget.value === "ram") {
+                  edit({ ...settings, profile: "ram" });
+                  return;
+                }
                 const pulse = e.currentTarget.value === "pulse";
                 edit({
                   ...settings,
@@ -123,33 +143,42 @@ export default function RangePanel({
             >
               <option value="burst">RPG · Burst</option>
               <option value="pulse">Ion pulse</option>
+              <option value="ram">Ship ram</option>
             </select>
           </label>
           <label>
-            Power <span>{Math.round(settings.intensity * 100)}%</span>
+            {ram ? "Strength" : "Power"}{" "}
+            <span>{Math.round((ram ? settings.strength : settings.intensity) * 100)}%</span>
             <input
               type="range"
-              aria-label="Impact power"
+              aria-label={ram ? "Ram strength" : "Impact power"}
               min={5}
               max={100}
               step={1}
-              value={Math.round(settings.intensity * 100)}
+              value={Math.round((ram ? settings.strength : settings.intensity) * 100)}
               onChange={(e) => {
-                edit({ ...settings, intensity: e.currentTarget.valueAsNumber / 100 });
+                edit({
+                  ...settings,
+                  [ram ? "strength" : "intensity"]: e.currentTarget.valueAsNumber / 100,
+                });
               }}
             />
           </label>
-          <label>
-            Radius <span>{settings.radiusScale.toFixed(2)}×</span>
+          <label className={ram ? "flight-area" : undefined}>
+            {ram ? "Contact area" : "Radius"}{" "}
+            <span>{(ram ? settings.areaScale : settings.radiusScale).toFixed(2)}×</span>
             <input
               type="range"
-              aria-label="Impact radius"
+              aria-label={ram ? "Contact area" : "Impact radius"}
               min={25}
-              max={200}
+              max={ram ? 400 : 200}
               step={5}
-              value={Math.round(settings.radiusScale * 100)}
+              value={Math.round((ram ? settings.areaScale : settings.radiusScale) * 100)}
               onChange={(e) => {
-                edit({ ...settings, radiusScale: e.currentTarget.valueAsNumber / 100 });
+                edit({
+                  ...settings,
+                  [ram ? "areaScale" : "radiusScale"]: e.currentTarget.valueAsNumber / 100,
+                });
               }}
             />
           </label>
@@ -227,8 +256,10 @@ export default function RangePanel({
           </div>
         </div>
         <div className="flight-help">
-          Click to fire · Drag to look · Scroll to fly{" "}
-          <span>· WASD + Q/E to move · Shift to boost · Space to fire at center</span>
+          {ram ? "Click to dent" : "Click to fire"} · Drag to look · Scroll to fly{" "}
+          <span>
+            · WASD + Q/E to move · Shift to boost · Space to {ram ? "ram" : "fire"} at center
+          </span>
         </div>
       </div>
     </div>

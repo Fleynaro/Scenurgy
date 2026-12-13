@@ -1,3 +1,5 @@
+import type { Vec3 } from "@scenurgy/contracts";
+import { contactGuide } from "../../apps/client/gallery/range/contact";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -102,5 +104,56 @@ it("caps fragment geometry under repeated bursts and restores the untouched proj
     expect(scene.geometries).toHaveLength(0);
   } finally {
     dispose();
+  }
+});
+
+it("reuses the non-pickable contact aid, even for a pole-on pass, and leaves no flare at freeze", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const lease = contactGuide({
+    scene,
+    group: 1,
+    upload(mesh, source) {
+      const geometry = new VertexData();
+      geometry.positions = source.positions;
+      geometry.indices = source.indices;
+      geometry.applyToMesh(mesh);
+    },
+  });
+  try {
+    const body = scene.getMeshByName("Flight · survey tug"),
+      ring = scene.getMeshByName("Flight · footprint");
+    if (!body || !ring) throw Error("No contact aids");
+    expect(
+      scene.meshes.every(
+        (mesh) => !mesh.isEnabled() && !mesh.isPickable && mesh.renderingGroupId === 1,
+      ),
+    ).toBe(true);
+    for (let i = 0; i < 100; i++) {
+      const target: Vec3 = [i - 52, 0, 20];
+      const radius = 1 + i * 0.1;
+      lease.approach([i - 52, 150, 20], target, [0, 1, 0], radius);
+      expect(body.position.x !== target[0] || body.position.z !== target[2]).toBe(true);
+      expect(ring.scaling.x).toBeCloseTo(radius);
+      lease.show(1);
+      expect(body.position.asArray()).toEqual(target);
+      lease.hide();
+      lease.mark(target, [0, -1, 0], radius);
+      expect(body.isEnabled()).toBe(false);
+      expect(lease.tick(0.17)).toBe(true);
+      expect(lease.tick(0)).toBe(true);
+      expect(lease.tick(0.23)).toBe(false);
+      expect(ring.isEnabled()).toBe(false);
+    }
+    lease.approach([0, 10, 0], [0, -3, 0], undefined, 1);
+    expect(ring.isEnabled()).toBe(false);
+    expect(scene.meshes.length).toBe(2);
+    lease.dispose();
+    expect(scene.meshes).toHaveLength(0);
+    expect(scene.geometries).toHaveLength(0);
+    expect(scene.getMaterialByName("Flight · survey edge")).toBeNull();
+  } finally {
+    scene.dispose();
+    engine.dispose();
   }
 });

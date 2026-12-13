@@ -1,24 +1,37 @@
 import type { Vec3 } from "@scenurgy/contracts";
+import { galleryContactRadius } from "@scenurgy/asset-sdk";
 import type { FractureHit } from "@scenurgy/asset-runtime";
 import type { GallerySession } from "../session";
 import type { FlightHost, FlightLayer } from "./host";
 import { navigation } from "./navigation";
 import { fragments, tracer } from "./draws";
+import { contactGuide } from "./contact";
 import { createImpactFx } from "./impact-fx";
 
 /** Only dimensionless arcade controls. Snapshot these at launch, except gravity
  * which the reviewer may change while a cloud of fragments is moving. */
 export interface Settings {
-  readonly profile: "burst" | "pulse";
+  readonly profile: "burst" | "pulse" | "ram";
+  readonly strength: number;
+  readonly areaScale: number;
   readonly intensity: number;
   readonly radiusScale: number;
   readonly gravity: boolean;
   readonly freeze: boolean;
 }
 export interface Readout {
-  readonly phase: "Ready" | "Tracking" | "In flight" | "Contact" | "Miss";
+  readonly phase:
+    | "Ready"
+    | "Tracking"
+    | "In flight"
+    | "Contact"
+    | "Miss"
+    | "Resisted"
+    | "Rigid"
+    | "At limit";
   readonly part: string;
   readonly hits: number;
+  readonly dents: number;
   readonly pieces: number;
   readonly removed: number;
   readonly paused: boolean;
@@ -27,6 +40,7 @@ export const initial: Readout = {
   phase: "Ready",
   part: "",
   hits: 0,
+  dents: 0,
   pieces: 0,
   removed: 0,
   paused: false,
@@ -71,6 +85,8 @@ export function mountFlight(
   let cancel: (() => void) | undefined;
   let step = false;
   let freezeAfter = 0;
+  // Allocate neither the contact meshes nor their materials for ordinary shots.
+  let contact: ReturnType<typeof contactGuide> | undefined;
   function update(next: Partial<Readout>) {
     state = { ...state, pieces: chips.count, ...next };
     report(state);
@@ -84,8 +100,10 @@ export function mountFlight(
   // second shot aimed at the very same plate before the first one lands.
   function launch(origin: Vec3, direction: Vec3) {
     if (round || cancel) return;
+    freezeAfter = 0;
     const settings = choices();
     const cool = settings.profile === "pulse";
+    const ram = settings.profile === "ram";
     update({ phase: "Tracking", part: "" });
     cancel = session.request({ kind: "range.pick", epoch, origin, direction }, (reply) => {
       cancel = undefined;
@@ -105,39 +123,77 @@ export function mountFlight(
         settings,
         cool,
         time: 0,
-        duration: (cool ? 0.28 : 0.63) * Math.max(0.55, Math.min(1.45, distance / scale)),
+        duration:
+          (ram ? 0.92 : cool ? 0.28 : 0.63) * Math.max(0.55, Math.min(1.45, distance / scale)),
       };
-      projectile.start(origin, destination, cool, scale);
-      projectile.show(0);
+      if (ram) {
+        contact ??= contactGuide(host);
+        contact.approach(
+          origin,
+          destination,
+          hit?.normal,
+          galleryContactRadius(scale, settings.areaScale),
+        );
+        contact.show(0);
+      } else {
+        projectile.start(origin, destination, cool, scale);
+        projectile.show(0);
+      }
       update({ phase: "In flight" });
       host.wake();
     });
   }
   function land(shot: Round) {
-    projectile.hide();
+    const ram = shot.settings.profile === "ram";
+    if (ram) contact?.hide();
+    else projectile.hide();
     round = undefined;
     const { hit, cool, settings } = shot;
     if (!hit) {
       update({ phase: "Miss" });
       return;
     }
-    const { intensity, radiusScale } = settings;
+    // Each tool has its own units. Use the launch snapshot even if the
+    // reviewer changes the mode or a slider during the approach.
+    const request = ram
+      ? {
+          kind: "range.deform" as const,
+          epoch,
+          intensity: settings.strength,
+          areaScale: settings.areaScale,
+        }
+      : {
+          kind: "range.impact" as const,
+          epoch,
+          intensity: settings.intensity,
+          radiusScale: settings.radiusScale,
+        };
     update({ phase: "Contact" });
-    cancel = session.request({ kind: "range.impact", epoch, intensity, radiusScale }, (reply) => {
+    cancel = session.request(request, (reply) => {
       cancel = undefined;
-      if (reply.kind !== "range.impact") {
+      if (reply.kind !== request.kind) {
         fail(reply.kind === "error" ? reply.error : "Could not update preview.");
         return;
       }
       const { delta } = reply;
       try {
         chips.apply(delta);
-        // Freeze near peak plume, not at frame zero when all fragments still
-        // overlap the cut. Independent of framerate, also on software WebGL.
-        freezeAfter = choices().freeze && !state.paused ? (cool ? 0.17 : 0.23) : 0;
-        fx.burst(hit.point, hit.normal, delta.radius, intensity, cool);
+        // A compressive contact has no blast or detached pieces. The guide
+        // fades before freeze so a cross-light inspection sees only the dent.
+        if (ram) contact?.mark(hit.point, hit.normal, delta.radius);
+        else fx.burst(hit.point, hit.normal, delta.radius, settings.intensity, cool);
+        freezeAfter = choices().freeze && !state.paused ? (ram ? 0.4 : cool ? 0.17 : 0.23) : 0;
+        const bent = ram && delta.changed.length > 0;
         update({
-          phase: "Ready",
+          phase:
+            !ram || bent
+              ? "Ready"
+              : delta.reason === "rigid"
+                ? "Rigid"
+                : delta.reason === "saturated"
+                  ? "At limit"
+                  : "Resisted",
+          dents: state.dents + Number(bent),
           part: hit.part,
           hits: state.hits + 1,
           removed: state.removed + delta.removed,
@@ -170,17 +226,23 @@ export function mountFlight(
         round.time += dt;
         const t = round.time / round.duration;
         if (t >= 1) land(round);
+        else if (round.settings.profile === "ram") contact?.show(t);
         else projectile.show(t);
       }
       chips.tick(dt, choices().gravity);
       if (chips.count !== state.pieces) update({});
+      const marked = contact?.tick(dt);
       const glowing = fx.update(dt);
-      return moving || (!state.paused && (glowing || !!round || chips.count > 0));
+      return (
+        moving ||
+        (!state.paused && (freezeAfter > 0 || glowing || marked || !!round || chips.count > 0))
+      );
     },
     dispose() {
       cancel?.();
       nav.dispose();
       projectile.dispose();
+      contact?.dispose();
       fx.dispose();
       chips.dispose();
     },

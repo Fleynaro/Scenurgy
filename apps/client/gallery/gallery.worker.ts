@@ -59,7 +59,11 @@ async function run(task: Task): Promise<void> {
       send({ kind: task.kind });
       return;
     }
-    if (task.kind === "range.pick" || task.kind === "range.impact") {
+    if (
+      task.kind === "range.pick" ||
+      task.kind === "range.impact" ||
+      task.kind === "range.deform"
+    ) {
       if (!range || range.epoch !== task.epoch) throw Error("Flight expired. Reopen the range.");
       if (task.kind === "range.pick") {
         range.hit = range.damage.pick(task.origin, task.direction);
@@ -68,7 +72,12 @@ async function run(task: Task): Promise<void> {
         const hit = range.hit;
         if (!hit) throw Error("No pending contact.");
         range.hit = undefined;
-        const delta = range.damage.impact(hit, task.intensity, task.radiusScale);
+        // The same pick and revision cover both tools. Never reconstruct the
+        // intact model here: a later cut must see the already bent surface.
+        const delta =
+          task.kind === "range.deform"
+            ? range.damage.deform(hit, task.intensity, task.areaScale)
+            : range.damage.impact(hit, task.intensity, task.radiusScale);
         // Clone only changed geometry. Transferring the current indices would
         // detach the survivor tree used by the next pick. Map pixels are already
         // resident on the GPU; only the UV coordinates can have changed.

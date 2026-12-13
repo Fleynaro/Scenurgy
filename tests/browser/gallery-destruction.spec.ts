@@ -1,12 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 // Exercise the real installed builder, worker picker and painted framebuffer.
 // No script injection into the scene and no hardcoded surface identifiers.
-test("flies, damages separate points, resets and exits without replacing the ordinary model", async ({
-  page,
-}, info) => {
+async function openFlight(page: Page, info: TestInfo) {
   test.setTimeout(150_000);
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
@@ -39,6 +37,14 @@ test("flies, damages separate points, resets and exits without replacing the ord
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 30000 });
   await expect(page.getByRole("complementary", { name: "Model inspector" })).toBeHidden();
   await expect(canvas).toHaveAttribute("data-quality", "hd");
+  return { button, canvas, range, capture, ready, original, amount, enter, failures };
+}
+
+test("flies, damages separate points, resets and exits without replacing the ordinary model", async ({
+  page,
+}, info) => {
+  const { button, canvas, range, capture, ready, original, amount, enter, failures } =
+    await openFlight(page, info);
   const clean = await capture("intact");
 
   // A paused flight can be examined before contact. A hit may not be
@@ -62,7 +68,7 @@ test("flies, damages separate points, resets and exits without replacing the ord
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -210);
   await capture("close");
   await button("Fit flight view").click();
-  await page.getByLabel("Projectile").selectOption("pulse");
+  await page.getByLabel("Impact tool").selectOption("pulse");
   await page.getByLabel("Impact power").press("End");
   await page.getByLabel("Impact radius").press("End");
   await page.getByLabel("Gravity").check();
@@ -101,5 +107,81 @@ test("flies, damages separate points, resets and exits without replacing the ord
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 15000 });
   await button("Exit flight").click();
   await expect(enter).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
+test("bends the current hull, revisits it with a wider contact, cuts the dent and restores the same HD frame", async ({
+  page,
+}, info) => {
+  const { button, canvas, range, capture, failures } = await openFlight(page, info);
+  const mode = page.getByLabel("Impact tool");
+  const area = page.getByLabel("Contact area");
+  const strength = page.getByLabel("Ram strength");
+  const paused = () => expect(button("Resume effects")).toBeVisible({ timeout: 18000 });
+  const checkDent = async (count: number) => {
+    await expect(range).toHaveAttribute("data-dents", String(count), { timeout: 20000 });
+    await paused();
+    await expect(range).toHaveAttribute("data-pieces", "0");
+    await expect(range).toHaveAttribute("data-removed", "0");
+  };
+  const close = async () => {
+    await canvas.hover();
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -210);
+  };
+  const intact = await capture("ram-intact");
+  await close();
+  // Aim on an oblique, patterned deck rather than an unmarked strip. Its
+  // painted seams make the persistent deformation legible in the captures.
+  const size = await canvas.boundingBox();
+  if (!size) throw Error("Missing flight canvas");
+  const position = { x: size.width * 0.5 - size.height * 0.293, y: size.height * 0.729 };
+  const before = await capture("ram-before");
+  await mode.selectOption("ram");
+  await expect(page.getByLabel("Impact radius")).toBeHidden();
+  await expect(area).toHaveValue("100");
+  await strength.press("End");
+  await expect(strength).toHaveValue("100");
+  await page.getByLabel("Freeze on hit").check();
+  await button("Pause effects").click();
+  await canvas.click({ position });
+  await expect(range).toHaveAttribute("data-phase", "In flight");
+  for (let step = 0; step < 12; step++) await button("Advance one frame").click();
+  await expect(range).toHaveAttribute("data-hits", "0");
+  await capture("ram-approach");
+  // In-flight edits must not turn a queued contact into an explosion.
+  await mode.selectOption("pulse");
+  await button("Resume effects").click();
+  await checkDent(1);
+  const first = await capture("ram-dent");
+  expect(first).not.toBe(before);
+
+  await mode.selectOption("ram");
+  await expect(strength).toHaveValue("100");
+  await strength.press("PageDown");
+  await area.press("End");
+  await expect(area).toHaveValue("400");
+  await expect(strength).not.toHaveValue("100");
+  await canvas.click({ position });
+  await button("Resume effects").click();
+  await checkDent(2);
+  expect(await capture("ram-wide")).not.toBe(first);
+  await page.screenshot({ path: info.outputPath("ram-ui.png") });
+
+  await mode.selectOption("burst");
+  await expect(page.getByLabel("Impact radius")).toHaveValue("125");
+  await canvas.click({ position });
+  await button("Resume effects").click();
+  await expect(range).toHaveAttribute("data-hits", "3", { timeout: 20000 });
+  await paused();
+  await expect(range).toHaveAttribute("data-pieces", /^[1-9]/);
+  await expect(range).toHaveAttribute("data-removed", /^[1-9]/);
+  await expect(range).toHaveAttribute("data-dents", "2");
+  await capture("ram-mixed");
+  await button("Fit flight view").click();
+  expect(await capture("ram-whole")).not.toBe(intact);
+  await button("Reset damage").click();
+  await expect(range).toHaveAttribute("data-hits", "0", { timeout: 16000 });
+  await expect(range).toHaveAttribute("data-dents", "0");
+  expect(await capture("ram-reset")).toBe(intact);
   expect(failures).toEqual([]);
 });

@@ -124,6 +124,19 @@ fragments. The revised shape remains pickable for subsequent contacts or
 cuts in the same session. Reset restores the original mesh. No new
 subdivision is stored on the builder or in a saved World.
 
+The [Ship ram](../../../../../apps/client/gallery/range/README.md) tool in
+the flight range exposes **Strength** and **Contact area** (0.25×–4.00×).
+These are independent arcade controls, not physical collision units.
+
+| Before contact                                                                         | Tug approaching the contact footprint                                       | Bent shutter, no perforation                                                          |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [![Original Venator deck from the matching viewpoint](ram-before.jpg)](ram-before.jpg) | [![Contact tug approaches the shutter](ram-approach.jpg)](ram-approach.jpg) | [![Shutter stays visibly bowed after the larger contact](ram-wide.jpg)](ram-wide.jpg) |
+
+All three are native HD captures from the Models viewer. The [first dent
+at 1.00× area](ram-dent.jpg) is narrower than the next 4.00× contact.
+The images show one sequence, not an independent measurement of footprint
+versus strength; the latter is verified by the geometry tests.
+
 ### Structural frame density in Models
 
 Under **Interiors**, set **Structural frame density** (`frameDensity`, 0–100%)

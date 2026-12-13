@@ -10,6 +10,7 @@ export type Request =
   | ({ kind: "range.open" } & Look)
   | { kind: "range.pick"; epoch: number; origin: Vec3; direction: Vec3 }
   | { kind: "range.impact"; epoch: number; intensity: number; radiusScale: number }
+  | { kind: "range.deform"; epoch: number; intensity: number; areaScale: number }
   | { kind: "range.close"; epoch: number }
   | {
       kind: "motion";
@@ -26,7 +27,7 @@ export type Task = Request & { token: number; trace?: TraceCarrier };
 export type Output =
   | { kind: "range.open"; epoch: number; scale: number }
   | { kind: "range.pick"; hit: FractureHit | undefined }
-  | { kind: "range.impact"; delta: FractureDelta }
+  | { kind: "range.impact" | "range.deform"; delta: FractureDelta }
   | { kind: "range.close" }
   | { kind: "motion"; frames: readonly MotionFrame[] }
   | { kind: "catalog"; catalog: Catalog }
