@@ -136,9 +136,9 @@ it.each(samples)(
         const signal = new AbortController().signal;
         const prepare = (input = host) => prepareRoadDisplay(input, anchor, anchor.cell, signal);
         try {
-          await expect(prepare({ ...host, pool: undefined })).rejects.toThrow(
-            "Unavailable road display compute",
-          );
+          const withoutCompute = { ...host };
+          delete withoutCompute.pool;
+          await expect(prepare(withoutCompute)).rejects.toThrow("Unavailable road display compute");
           empty();
           const control = new AbortController();
           const stage = await prepareRoadDisplay(host, anchor, anchor.cell, control.signal);
