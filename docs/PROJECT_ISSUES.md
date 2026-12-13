@@ -1029,6 +1029,16 @@ missing or mismatched policy is not evidence of a valid surface, and an
 exact incompatible stock type is not substituted. Existing stock editions
 and P20's release status remain unchanged.
 
+**Measured fence opening on a signed dry verge, 2026-12-13.** [One
+optional V3 stock edition](../asset-packs/streetscape/fence/README.md#optional-dry-verge-entry)
+binds the original three-bay fence as a single owner with two solid
+panels and a real static open leaf, instead of faking gaps between separate
+blocked supports. [Ordinary publication and cold native checks](../tests/integration/spatial/signed-gated-fence.test.ts)
+preserve both clear public walks, vary construction profile and refuse
+closed geometry or inadequate dry bearing. Independent station seams and
+cross-owner fence joins still need a verified shared interface; this is
+not general yard enclosure or a P20 release approval.
+
 **2026-12-12 ? Registered exact Site readers ? IN_PROGRESS.** [Optional Site editions](../apps/client/composition/site/README.md) now supply lazy exact-lock declarations through the same player and worker resolver. A distinct terrain edition can register an independent reader. Unknown locks, duplicate declarations and mismatched reconstructed catalogs are refused. [Measured walks](../tests/integration/player/course-deployment.test.ts), [signed road pages](../tests/integration/spatial/road-worker.test.ts) and [district plus cave](../tests/integration/spatial/district-cave-worker.test.ts) retain their original pins and permissions. Reader discovery alone does not establish joint physical planning.
 
 **2026-12-12 ? Declared physical prerequisites ? IN_PROGRESS.** [The joint specialist search](../packages/generation/specialists/negotiation.ts) resolves each selected method's declared reads before invoking it and can add conditional reads from measured evidence. Site grading and circulation joins now use that contract. [Independent survey packs](../tests/integration/generation/site-assessments.test.ts) link through the ordinary Site writer and cold verifier. A missing measurement provider blocks its dependent branch without running the consumer. Cross-installation composition remains open.

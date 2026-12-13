@@ -126,6 +126,26 @@ author scope refuse atomically. This proves real planted foliage and
 open walkway clearance, not tree placement, solar lighting simulation,
 or automatic street decoration.
 
+### One native open fence in a separate V3 stock edition
+
+Opting into the [exact fence edition](../../site/sidewalk-fixtures.edition.ts)
+enrolls an independent `fence-access:PedestrianOpening` provider. Two
+native solid side panels and the already open centre leaf are one owner in one
+measured station; four native piers support the whole body. Both display
+tiers and real solid shapes must leave the local gap open before the V3
+receiver considers the complete dry band, existing pavement and original
+budget. Neither the default catalog nor any v1–v3 receipt changes.
+The old fence endpoint datums and disjoint support claims do not authorize
+connecting independent owners over a station or page seam.
+
+The [cold integration](../../../../../tests/integration/spatial/signed-gated-fence.test.ts)
+requests an abstract opening plus an independent civic clock beside a
+six-building mixed-use promenade. The actual open leaf and both
+commissioned 1.18 m sidewalks remain passable in near/far native probes.
+Narrower bearing or a larger claimed walk width must refuse without an
+append. This does not put a gate on the public walk or infer an external
+property boundary.
+
 ## Select a population without naming stations
 
 `selectSidewalkVerge` in the [detached selector](selection.ts) uses the exact

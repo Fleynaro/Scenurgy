@@ -1,4 +1,5 @@
 import type { SiteEditionLink } from "./editions";
+import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists/input";
 import type { FixtureEdition } from "../transport/sidewalk-fixtures/contract";
 
 /** Narrow retained v1.1 walkway: a measured surplus shoulder can host a fixture.
@@ -18,6 +19,10 @@ export const sidewalkVergeGroupCatalog =
 export const sidewalkUtilityVergeCatalog =
   "386e8c1632806e9830dda7a576867581038e2d109b87ef93c891796fb02c322e";
 
+/** Optional V3 native gate stock; all previous fixture wire and budgets remain exact. */
+export const sidewalkFenceCatalog =
+  "15907b8f5633942baeed91ad0c5807f8af641e4795938ab6aca57c21adc95ba9";
+
 /** @param verge - Select true measured-width walks, never a mutable default. */
 export function installSidewalkFixtureEdition(verge = false) {
   return pinnedSidewalk(verge ? 2 : 1);
@@ -30,9 +35,16 @@ export const installSidewalkVergeGroupEdition = () => pinnedSidewalk(3);
 export const installSidewalkUtilityVergeEdition = () =>
   pinnedSidewalk(3, [["utility-fixtures", "1.0.0"]]);
 
+/** @returns The same V3 stance contract with independent native fence openings. */
+export async function installSidewalkFenceEdition() {
+  const { gatedFenceSiteStock } = await import("@scenurgy/streetscape-pack/site-gate");
+  return pinnedSidewalk(3, [], [gatedFenceSiteStock]);
+}
+
 async function pinnedSidewalk(
   edition: FixtureEdition,
   additional: readonly (readonly [namespace: string, version: string])[] = [],
+  packs: readonly SiteProviderPack[] = [],
 ) {
   const [{ installPinnedSiteProviders }, fixtures] = await Promise.all([
     import("../site-installation"),
@@ -67,6 +79,7 @@ async function pinnedSidewalk(
         : edition === 2
           ? fixtures.sidewalkVergePack
           : fixtures.sidewalkFixturePack,
+      ...packs,
     ],
   );
 }
@@ -94,6 +107,7 @@ const sidewalkEditions = [
     companions,
     fixture: 3,
   },
+  { catalog: sidewalkFenceCatalog, load: installSidewalkFenceEdition, companions, fixture: 3 },
 ] satisfies readonly (SiteEditionLink & { readonly fixture: FixtureEdition })[];
 
 /** Only exact checked-in editions bind this reviewed capability. Neither an
