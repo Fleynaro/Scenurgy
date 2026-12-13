@@ -59,6 +59,18 @@ The first twenty site files preserve their existing seed, dimensions and intent.
 
 Read left to right, top to bottom. These are actual canvases from seeds 50201 through 50210. For exact distances, group membership and directed services inspect the retained evidence through **World details**. A small render cannot certify them. A saved site from the older 1.3 catalog needs its matching application version. Importing a preset with an old lock does not migrate its geometry.
 
+## Four linked districts
+
+[Exported intent](four-districts.json) · [cold physical street and stock tests](../../../../tests/integration/settlement/site-block-streets.test.ts)
+
+The ordinary preset defines a public spine, four district areas, floor ranges
+and two separate housing palettes. It does not list a building or street pose.
+At seed 41208 the pinned edition returned 110 different premises: 20 apartment
+buildings, 24 shops and 33 homes in each of the two outer quarters. In free
+flight, enable **Extend terrain** and move toward the signed districts. Loading
+their pages doesn't add or reroll a district. This seed is a finite request, not
+a minimum density or size promised by every catalog or every edit.
+
 ## Regional catalog edition
 
 The original 21 site inputs were read through their previous authorities, reviewed and exported under the regional catalog without changing their seeds or requirements. Loading a saved world or importing an older downloaded file continues to use its exact original installation, **not** this re-admission procedure. The [edition checks](../../../../tests/integration/player/site-editions.test.ts) cover stock-only, building/vehicle and regional scope grants. See [the regional controls](../site-editor/README.md#place-terrain-and-goals-together) for the new editing operations.

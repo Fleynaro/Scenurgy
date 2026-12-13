@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "kind": "Scenurgy.GenerationPreset",
+  "catalogLock": "81743da5f4be8aa43bfed84b007d6a32ba12ea6ce6656a6c723364d1e7a5c8e8",
+  "setting": "site:setting",
+  "defaultSeed": "41208",
+  "intent": {
+    "commit": {
+      "allowPartial": false,
+      "evidence": "staticGeometry",
+      "extent": "declaredRoles"
+    },
+    "constraints": [
+      {
+        "args": [],
+        "id": "ground",
+        "op": "site:provide.surface"
+      },
+      {
+        "args": [8],
+        "id": "spacing",
+        "op": "site:resolution"
+      },
+      {
+        "args": [1.65, 0.4, 0, 0],
+        "id": "land",
+        "op": "site:land"
+      },
+      {
+        "args": [0.8, 0.4, 192],
+        "id": "style",
+        "op": "site:palette"
+      },
+      {
+        "args": [
+          {
+            "shape": "course.public"
+          },
+          "road"
+        ],
+        "id": "course.public",
+        "op": "site:course"
+      },
+      {
+        "args": [23],
+        "id": "surveySide",
+        "op": "regional:survey"
+      },
+      {
+        "args": [
+          "apartments",
+          "built:MultiFamily",
+          {
+            "shape": "frontage0"
+          },
+          18,
+          20
+        ],
+        "id": "frontage0",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["apartments", 3, 6],
+        "id": "frontage0Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "merchants",
+          "built:Retail",
+          {
+            "shape": "frontage1"
+          },
+          21,
+          24
+        ],
+        "id": "frontage1",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["merchants", 1, 2],
+        "id": "frontage1Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": [
+          "cottages",
+          "built:Dwelling",
+          {
+            "shape": "frontage2"
+          },
+          31,
+          33
+        ],
+        "id": "frontage2",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["cottages", 1, 2],
+        "id": "frontage2Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["cottages", 0.08, 0.42, 32],
+        "id": "frontage2Palette",
+        "op": "regional:palette"
+      },
+      {
+        "args": [
+          "garden",
+          "built:Dwelling",
+          {
+            "shape": "frontage3"
+          },
+          31,
+          33
+        ],
+        "id": "frontage3",
+        "op": "regional:frontage"
+      },
+      {
+        "args": ["garden", 1, 2],
+        "id": "frontage3Levels",
+        "op": "regional:levels"
+      },
+      {
+        "args": ["garden", 0.68, 0.67, 153],
+        "id": "frontage3Palette",
+        "op": "regional:palette"
+      }
+    ],
+    "entities": [],
+    "shapes": {
+      "course.public": {
+        "kind": "path",
+        "vertices": [
+          [4, 92],
+          [180, 92]
+        ]
+      },
+      "frontage0": {
+        "kind": "volume",
+        "max": [-16, 256, 320],
+        "min": [-400, -64, -128]
+      },
+      "frontage1": {
+        "kind": "volume",
+        "max": [592, 256, 320],
+        "min": [208, -64, -128]
+      },
+      "frontage2": {
+        "kind": "volume",
+        "max": [-400, 256, 320],
+        "min": [-784, -64, -128]
+      },
+      "frontage3": {
+        "kind": "volume",
+        "max": [976, 256, 320],
+        "min": [592, -64, -128]
+      }
+    },
+    "extent": {
+      "min": [-784, -64, -128],
+      "max": [976, 256, 320],
+      "unit": "m"
+    },
+    "seed": "41208"
+  }
+}

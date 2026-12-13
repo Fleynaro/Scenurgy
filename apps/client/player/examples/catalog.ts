@@ -30,6 +30,7 @@ import station from "./station.json?raw";
 import shift from "./shift.json?raw";
 import reach from "./reach.json?raw";
 import boundary from "./boundary.json?raw";
+import fourDistricts from "./four-districts.json?raw";
 import workspace from "./seated-workspace.json?raw";
 import joinery from "./joinery.json?raw";
 import workshop from "./workshop.json?raw";
@@ -206,6 +207,14 @@ export const examples: readonly PlayerExample[] = [
     description: "Two outposts, a winding crossing, a reserve for future use and scattered woods.",
     version: 8,
     source: boundary,
+  },
+  {
+    id: "four-districts",
+    title: "Four linked districts",
+    description:
+      "Four districts share a road spine: apartments, shops, and two quarters with distinct periods. Extend terrain in free flight to see the signed blocks.",
+    version: 1,
+    source: fourDistricts,
   },
   {
     id: "shift",
