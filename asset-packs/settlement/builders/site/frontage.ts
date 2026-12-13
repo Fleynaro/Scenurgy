@@ -1,4 +1,4 @@
-import type { SitePlacement, SitePlan } from "../../site/model";
+import type { Cell, SitePlacement, SitePlan, SiteTurn } from "../../site/model";
 import { sitePathLiftM, sitePedestrian } from "../../site/model";
 import { roadSection } from "../../site/road-profile";
 import type { SiteFabrication } from "./fabrication";
@@ -16,17 +16,25 @@ const lane = "frontage.walk";
 const tolerance = 0.00002;
 const clearance = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
 
+/** @param at - Fixed parcel centre. @param depth - Odd local depth in cells.
+ * @param turn - Exact access orientation. @param size - Survey width.
+ * @returns The one boundary station used by both placement proof and emission. */
+export function frontageStation(at: Cell, depth: number, turn: SiteTurn, size: number) {
+  const distance = (depth + 1) / 2;
+  const x = at[0] + (turn === 1 ? distance : turn === 3 ? -distance : 0);
+  const z = at[1] + (turn === 0 ? distance : turn === 2 ? -distance : 0);
+  return x < 0 || z < 0 || x >= size || z >= size ? -1 : z * size + x;
+}
+
 /** @param item - Placed stock, not a desired or hinted street direction.
  * @param plan - Verified survey of the final network. @returns True only at
  * a dry, clear, same-grade pavement terminal. A bare reservation never creates
  * a spurious road, and a bridge cannot borrow a landing on unverified soil. */
 export function hasFrontage(item: SitePlacement, plan: SitePlan): boolean {
   if (!item.entrance) return false;
-  const distance = (item.depth + 1) / 2;
-  const x = item.at[0] + (item.turn === 1 ? distance : item.turn === 3 ? -distance : 0);
-  const z = item.at[1] + (item.turn === 0 ? distance : item.turn === 2 ? -distance : 0);
-  if (x < 0 || z < 0 || x >= plan.size || z >= plan.size) return false;
-  const tile = plan.tiles[z * plan.size + x];
+  const i = frontageStation(item.at, item.depth, item.turn, plan.size);
+  if (i < 0) return false;
+  const tile = plan.tiles[i];
   return (
     !!tile?.road &&
     !tile.water &&

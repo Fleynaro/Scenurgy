@@ -73,6 +73,28 @@ export function mayOpenRoadBoundary(
   );
 }
 
+/** @param request - Resolved fresh local survey, never an occupied amendment.
+ * @param budget - Same account as the transport and geometry observers.
+ * @returns False only when local paving can come from the exact positive paint.
+ * Route links and bridge bearings are other producers; river/lake requests,
+ * explicitly wet paint and prepared water supports may give them a bearing.
+ * Nobody may interpret True as either a road or a viable connection. */
+export function mayPaveBeyondPaint(request: SiteRequest, budget: SpatialBudget): boolean {
+  budget.spend(1 + request.links.length + request.items.length + (request.features?.length ?? 0));
+  if (
+    request.rivers > 0 ||
+    request.lakes > 0 ||
+    request.crossings !== undefined ||
+    request.links.some((link) => link.kind === "connect") ||
+    request.items.some((item) => item.support === "water") ||
+    request.features?.some(({ kind }) => kind === "river" || kind === "lake")
+  )
+    return true;
+  // Fresh survey hard paint comes only from these normalized sparse marks.
+  budget.spend(request.samples.length);
+  return request.samples.some(({ layer, value }) => layer === "water" && value > 0);
+}
+
 /** Grade the entire connected road graph, including every incidental at-grade junction.
  * Upper/lower distance envelopes preserve exact fixed elevations and share one work quota.
  * @param r - Metric scale and elevation range. @param tiles - Reversible trial tiles.
@@ -186,6 +208,7 @@ export function routeSite(
       !requiresCover(p)
     );
   };
+  // All unpainted road producers below are reflected by mayPaveBeyondPaint.
   const added: number[] = [];
   const lay = (i: number) => {
     const t = tiles[i];

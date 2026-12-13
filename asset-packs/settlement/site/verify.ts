@@ -398,9 +398,11 @@ function measure(
     for (const span of crossings.values()) demands.add(idx(span.channel));
   }
   const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
-  const interiors = interiorFloors(r, registry, undefined, (owner) => {
-    const pose = byOwner.get(owner);
-    return !!pose && hasFrontage(pose, plan);
+  const interiors = interiorFloors(r, registry, undefined, {
+    posedFrontage(owner) {
+      const pose = byOwner.get(owner);
+      return !!pose && hasFrontage(pose, plan);
+    },
   });
   if (!interiors) return false;
   const extents = new Map<string, SiteBounds>();

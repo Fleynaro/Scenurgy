@@ -377,6 +377,15 @@ connection, even when a street and its district are already present elsewhere
 in the World. The [combined Worker test](../../../tests/integration/player/p20-delivery-bearing.test.ts)
 exercises both sides and cold replay from matching manifest pins.
 
+For a fresh fixed parcel, the search can reject one exact supplier before
+trying interior positions if _every_ permissible front is known closed. This
+requires hard no-pavement marks or a dry, paint-only transport input with no
+paint at any possible front. A routed link, possible bridge bearing, retained
+road or eligible painted front leaves normal alternatives open. The same
+bounded account pays for both native LOD reads; missing membership remains
+unresolved. A positive local read still goes through independent World and
+cold verification; this probe cannot issue geometry or consume a receipt.
+
 An incompatible tuple can return to ordinary provider selection without writing
 any owner, service relation or terrain. Cold readback reconstructs the same
 physical proof from its own installed readers; an unchanged checkpoint digest

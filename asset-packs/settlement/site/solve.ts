@@ -20,6 +20,7 @@ import {
 import { prepareFeatures } from "./features";
 import { centreRoundoff, requiredAccessTurn, siteCentre, sitePlacement } from "./contact";
 import { SiteFloorBearingFailure } from "./floor-bearing";
+import { requireHardDetachedBearing } from "./detached-bearing";
 import { stockSpill } from "./footprint";
 import { admitsCentre } from "./centres";
 import { stockExtents, defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
@@ -793,6 +794,7 @@ export function solveSite(
         reason: "RejectedAssignment",
         detail: "Contradictory spatial bounds, route components or pinned support",
       };
+    if (!observed) requireHardDetachedBearing(request, paint, registry, budget);
     const extents = new Map<string, SiteBounds>();
 
     for (const item of request.items) {

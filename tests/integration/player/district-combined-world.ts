@@ -98,7 +98,7 @@ export function districtWorldPacks(calls: number[], rooms: SiteProviderPack = le
 
 /** @param seed - Stable combined survey seed.
  * @param floors - The author's exact district interval within one real landing.
- * @param options - Explicit room provider, optional hard exit route or exact room location.
+ * @param options - Explicit room provider, optional hard exit route, exact room location or authored paint.
  * @returns Ordinary worker and terminal World evidence under separately linked editions. */
 export async function runDistrictWorld(
   seed: number,
@@ -107,6 +107,7 @@ export async function runDistrictWorld(
     readonly rooms?: SiteProviderPack;
     readonly joinExit?: true;
     readonly hallPin?: Cell;
+    readonly samples?: SiteSketch["samples"];
   } = {},
 ) {
   const trials: number[] = [];
@@ -130,7 +131,7 @@ export async function runDistrictWorld(
     vegetation: 0.29,
     rivers: 0,
     lakes: 0,
-    samples: [],
+    samples: options.samples ?? [],
     style: { period: 0.36, richness: 0.63, hue: 118 },
     items: [
       {

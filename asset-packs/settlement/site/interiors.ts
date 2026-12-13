@@ -24,11 +24,16 @@ export interface Floor {
   obstacles: readonly SiteBounds[];
 }
 
+type FloorObservation =
+  | { readonly posedFrontage: (owner: string) => boolean }
+  | { readonly hardDetached: ReadonlySet<string> };
+
 /** @param r - A closed assignment, including the authorized support owner of each member.
  * @param stock - Implementation and policy at the request lock.
  * @param budget - Shared work allowance. Charge geometry even when a later choice fails.
- * @param deliveredFrontage - Host observation of a final posed owner, exactly
- * as the geometry emitter uses it. Unplaced trials keep their envelope.
+ * @param observation - Read the posed floor phase or just the independent
+ * native prerequisites of a provably detached owner. Unplaced trials otherwise
+ * keep their original optimistic envelope.
  * @returns Local free volumes measured from both LODs. Legacy grants use centred
  * quads; scoped grants prove a specific gate and a full retained triangle pair.
  * A sloped roof or the bottom of the foundation
@@ -37,9 +42,15 @@ export function interiorFloors(
   r: SiteRequest,
   stock: SiteStockRegistry,
   budget?: SpatialBudget,
-  deliveredFrontage?: (owner: string) => boolean,
+  observation?: FloorObservation,
 ) {
   const result = new Map<string, Floor>();
+  const detached =
+    observation && "hardDetached" in observation ? observation.hardDetached : undefined;
+  /** @param id - Stable support owner. @returns True only for checked detached geometry. */
+  const withoutFrontage = (id: string) =>
+    detached?.has(id) ||
+    (observation && "posedFrontage" in observation && !observation.posedFrontage(id));
   const byId = new Map(r.items.map((p) => [p.id, p]));
   const measured = new Map<string, Floor>();
   const scoped = new Map<SiteRequest["items"][number], Scope[]>();
@@ -50,10 +61,12 @@ export function interiorFloors(
       if (item.socket !== undefined) return;
       continue;
     }
+    if (detached && !detached.has(bay.owner)) continue;
     const owner = byId.get(bay.owner);
     const contract = stock.policy.contacts.find(
       (c) => c.parent === bay.parent && c.dependency === bay.dependency,
     )?.interior;
+    if (detached && contract?.bearing !== nativeFloorBearing) continue;
     if (
       !contract ||
       !owner ||
@@ -166,7 +179,7 @@ export function interiorFloors(
       native ? Object.assign(inspect, { slotDetail: "both" as const }) : inspect,
       false,
       undefined,
-      native && deliveredFrontage?.(owner.id) === false ? "without-frontage" : undefined,
+      native && withoutFrontage(owner.id) ? "without-frontage" : undefined,
     );
     const a = floors.get("near"),
       b = floors.get("far");
@@ -208,7 +221,7 @@ export function interiorFloors(
       r,
       stock,
       budget,
-      deliveredFrontage?.(owner.id) === false ? "without-frontage" : undefined,
+      withoutFrontage(owner.id) ? "without-frontage" : undefined,
     );
     if (!floors) return;
     for (const [id, floor] of floors) result.set(id, floor);
