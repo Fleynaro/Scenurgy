@@ -131,6 +131,7 @@ export {
   type SketchRoadside,
 } from "./site/roadside";
 export { frontageScopesConflict, fitsCollectorLane } from "./site/regions/contracts";
+export { sameRim as sameDistrictOutline } from "./site/regions/urban-rim";
 export {
   siteStock,
   siteApproach,

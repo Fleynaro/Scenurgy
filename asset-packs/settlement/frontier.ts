@@ -42,6 +42,7 @@ export {
   installedStreetLanes,
   installedStreetJunctions,
   installedUrbanPairs,
+  installedUrbanRims,
   installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,

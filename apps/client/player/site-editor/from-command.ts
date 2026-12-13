@@ -413,6 +413,9 @@ export function sketchCandidate(
       if (box?.kind !== "volume" || frontages.length >= 16) return;
       const extra = (key: string) =>
         wire.constraints.find((c) => c.op === key && c.args[0] === id)?.args;
+      const boundary = extra("urbanrims:boundary");
+      const ring = boundary && shape(boundary[1]);
+      if (boundary && ring?.kind !== "region") return;
       const collector = extra("streetlanes:collector"),
         transverse = extra("streetjunctions:transverse"),
         levels = extra("regional:levels"),
@@ -423,6 +426,9 @@ export function sketchCandidate(
         min: [grid(box.min[0] / step), grid(box.min[2] / step)],
         end: [grid(box.max[0] / step), grid(box.max[2] / step)],
         count: [scalar(args[3]), scalar(args[4])],
+        ...(ring?.kind === "region" && {
+          outline: ring.vertices.map(([x, z]) => [grid(x / step), grid(z / step)] as const),
+        }),
         ...(extra("urbanpairs:subdivide") && { subdivide: true as const }),
         ...(collector && { collectorLane: scalar(collector[1]) }),
         ...(transverse && { transverseLane: scalar(transverse[1]) }),

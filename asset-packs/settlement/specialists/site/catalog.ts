@@ -356,6 +356,7 @@ export {
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanPairSitePack,
+  urbanRimSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

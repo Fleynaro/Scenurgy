@@ -1,3 +1,4 @@
+import { fitsRim } from "./urban-rim";
 import { permitsFootway } from "./street-profile";
 import { frontierLane } from "../frontier";
 import { directions } from "../lattice";
@@ -68,6 +69,7 @@ export function streetChord(
         z = axis === 0 ? v : u;
       if (
         !containsStation(zone, x, z) ||
+        !fitsRim(zone.outline, x, z) ||
         !containsStation(grant, x, z) ||
         grant.excluded.some((b) => containsStation(b, x, z))
       )

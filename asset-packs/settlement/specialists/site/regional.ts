@@ -211,6 +211,26 @@ export const urbanPairSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Restrict a grant with an ordinary region shape, independent of services,
+ * floor counts, relative abundance, style or assumed landmark identities. */
+export const urbanRimSitePack: SiteProviderPack = freezeData({
+  namespace: "urbanrims",
+  version: "1.0.0",
+  symbols: [
+    {
+      id: "urbanrims:boundary",
+      kind: "operation",
+      label: "Clip a district to a surveyed outline",
+      signature: { args: [text, { kind: "geometry" }], result: { kind: "boolean" } },
+    },
+  ],
+  recipes: [],
+  usage: {
+    "urbanrims:boundary":
+      "Frontage group key and a simple region of 3–24 station-corner vertices within its signed survey box. Restricts all groups sharing those bounds. Entire dry building collars and road shoulders must fit. Walking collectors may shorten at obstructions; motor streets must keep their complete profiles.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -292,6 +312,16 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.outline !== undefined) {
+      const boundary = key + "Boundary";
+      shapes[boundary] = {
+        kind: "region",
+        vertices: zone.outline.map(([x, z]) => [x * step, z * step]),
+      };
+      constraints.push(
+        author.require(boundary, "urbanrims:boundary", zone.id, author.shape(boundary)),
+      );
+    }
     if (zone.subdivide !== undefined) {
       ensure(Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Subdivide", "urbanpairs:subdivide", zone.id));
@@ -353,6 +383,14 @@ export function localSide(ir: GenerationIR, step: number) {
 export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
+  const outlines = new Map<string, readonly Cell[]>();
+  // Region shapes in the common IR are metric, even west/north of the
+  // survey origin. Reject off-grid vertices rather than silently snapping.
+  const cell = (v: number) => {
+    const n = gridRatio(v / step);
+    ensure(Number.isSafeInteger(n) && n * step === v);
+    return n;
+  };
   const subdivisions = new Set<string>();
   const collectors = new Map<string, number>(),
     transverses = new Map<string, number>();
@@ -361,6 +399,20 @@ export function projectRegions(ir: GenerationIR, step: number) {
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
+    if (t.op === "urbanrims:boundary") {
+      const key = label(t.args[0]),
+        ref = t.args[1];
+      ensure(!outlines.has(key) && ref?.kind === "shape");
+      const region = ir.shapes[ref.shape];
+      ensure(
+        region?.kind === "region" && region.vertices.length >= 3 && region.vertices.length <= 24,
+      );
+      outlines.set(
+        key,
+        region.vertices.map(([x, z]) => [cell(x), cell(z)] as const),
+      );
+      continue;
+    }
     if (t.op === "urbanpairs:subdivide") {
       const key = label(t.args[0]);
       ensure(!subdivisions.has(key));
@@ -391,11 +443,6 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ensure(t.op === "regional:frontage" && a[2]?.kind === "shape");
       const s = ir.shapes[a[2].shape];
       ensure(s?.kind === "volume" && s.min[1] === -64 && s.max[1] === 256);
-      const cell = (v: number) => {
-        const n = gridRatio(v / step);
-        ensure(Number.isSafeInteger(n) && n * step === v);
-        return n;
-      };
       zones.push({
         id,
         type: label(a[1]),
@@ -418,6 +465,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   }
   const frontages = zones.map((z) => {
+    const outline = outlines.get(z.id);
+    outlines.delete(z.id);
     const collectorLane = collectors.get(z.id);
     collectors.delete(z.id);
     const transverseLane = transverses.get(z.id);
@@ -428,6 +477,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     floors.delete(z.id);
     return {
       ...z,
+      ...(outline && { outline }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
       ...(transverseLane !== undefined && { transverseLane }),
@@ -436,7 +486,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     };
   });
   ensure(
-    subdivisions.size === 0 &&
+    outlines.size === 0 &&
+      subdivisions.size === 0 &&
       styles.size === 0 &&
       floors.size === 0 &&
       collectors.size === 0 &&

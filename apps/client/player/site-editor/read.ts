@@ -7,6 +7,7 @@ import {
 } from "@scenurgy/contracts";
 import {
   frontageScopesConflict,
+  sameDistrictOutline,
   fitsCollectorLane,
   isSiteFacing,
   projectRoadside,
@@ -331,6 +332,7 @@ export function readSiteSketch(
           ...(vocabulary.streetLanes ? ["collectorLane"] : []),
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
+          ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
         path,
       );
@@ -351,9 +353,9 @@ export function readSiteSketch(
           path + "/collectorLane",
           "Use 2.8–3.75 m per lane, plus at least 1.12 m per side for a kerb and sidewalk. Increase cell size or narrow the lanes.",
         );
-      const signed = (key: string): Cell => {
+      const signed = (key: string, input: unknown = row[key]): Cell => {
         const point = path + "/" + key,
-          pair = list(row[key], 2, point);
+          pair = list(input, 2, point);
         const value = (v: unknown) => {
           const station = number(v, -(2 ** 24), 2 ** 24, point, true);
           if (Math.abs(station * cellSize) > 2 ** 24)
@@ -366,6 +368,35 @@ export function readSiteSketch(
         min = signed("min"),
         end = signed("end");
       const box = { min, end };
+      const outline =
+        row.outline !== undefined
+          ? list(row.outline, 24, path + "/outline").map((v, i) =>
+              signed("outline/" + String(i), v),
+            )
+          : undefined;
+      if (outline) {
+        if (
+          outline.length < 3 ||
+          outline.some(([x, z]) => x < min[0] || x > end[0] || z < min[1] || z > end[1])
+        )
+          return invalid(
+            path + "/outline",
+            "Use 3–24 station corners inside the signed district bounds.",
+          );
+        validatePolygon(outline, path + "/outline", shapes);
+        if (
+          frontages.some(
+            (z) =>
+              z.outline &&
+              z.min[0] === min[0] &&
+              z.min[1] === min[1] &&
+              z.end[0] === end[0] &&
+              z.end[1] === end[1] &&
+              !sameDistrictOutline(z.outline, outline),
+          )
+        )
+          return invalid(path + "/outline", "Groups sharing a survey must agree on one outline.");
+      }
       if (id.length > 32 || id.includes(".") || frontages.some((z) => z.id === id))
         return invalid(
           path + "/id",
@@ -418,6 +449,7 @@ export function readSiteSketch(
           "Shared districts must agree on the cross-street lane width.",
         );
       frontages.push({
+        ...(outline && { outline }),
         ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),
         ...(transverse !== undefined && { transverseLane: transverse }),

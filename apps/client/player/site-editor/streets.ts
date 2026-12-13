@@ -7,7 +7,7 @@ import type { MapReview } from "./vector-review";
 import type { SketchVocabulary } from "./vocabulary";
 
 type Zone = NonNullable<SiteSketch["frontages"]>[number];
-type Box = Pick<Zone, "min" | "end">;
+type Box = Pick<Zone, "min" | "end" | "outline">;
 const sides = ["West", "North", "East", "South"] as const;
 
 type EdgeMarks = ReturnType<typeof roadEnds>["marks"];
@@ -115,7 +115,7 @@ function preview(
     ctx.lineTo(w, z(i));
     ctx.stroke();
   }
-  const area = (b: Box, fill: string, line: string) => {
+  const area = (b: Box, fill: string, line: string, isSurvey = false) => {
     const left = x(b.min[0]),
       top = z(b.min[1]),
       width = x(b.end[0]) - left,
@@ -123,10 +123,35 @@ function preview(
     ctx.fillStyle = fill;
     ctx.strokeStyle = line;
     ctx.lineWidth = 3;
+    // A shared use must not paint over the negative space cut out by
+    // another use. The rectangular envelope still controls map scale.
+    const boundary =
+      b.outline ??
+      (!isSurvey
+        ? local.find(
+            (q) =>
+              q.outline &&
+              q.min[0] === b.min[0] &&
+              q.min[1] === b.min[1] &&
+              q.end[0] === b.end[0] &&
+              q.end[1] === b.end[1],
+          )?.outline
+        : undefined);
+    if (boundary) {
+      ctx.beginPath();
+      for (const [i, [a, c]] of boundary.entries()) {
+        if (!i) ctx.moveTo(x(a), z(c));
+        else ctx.lineTo(x(a), z(c));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      return;
+    }
     ctx.fillRect(left, top, width, height);
     ctx.strokeRect(left, top, width, height);
   };
-  area(origin, "#345448", "#b2c4b8");
+  area(origin, "#345448", "#b2c4b8", true);
   for (const applied of local) area(applied, "#506c4e", "#aed98f");
   if (draft && nearby(draft)) {
     ctx.setLineDash([10, 7]);
@@ -265,6 +290,18 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const perimeter = element("input");
+  perimeter.maxLength = 640;
+  perimeter.placeholder = "-34,-2; -8,-2; -2,16; -34,26";
+  if (vocabulary.urbanRims)
+    optional.append(
+      labeled("District outline (x,z; x,z; …)", perimeter),
+      element(
+        "p",
+        "Optional. Enter 3–24 signed grid corners inside the bounds, without repeating the start. Leave empty for a rectangle. Other groups at the same bounds inherit this outline.",
+        "site-intro",
+      ),
+    );
   const subdivide = element("input");
   subdivide.type = "checkbox";
   if (vocabulary.urbanPairs)
@@ -285,6 +322,19 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   let pending: MapReview | undefined,
     marks: EdgeMarks = [];
 
+  // Preview only complete coordinates inside the current draft envelope.
+  // The ordinary sketch reader still validates simplicity and shared grants.
+  const currentRing = () => {
+    const outline: Cell[] = [];
+    if (!vocabulary.urbanRims || !perimeter.value.trim()) return outline;
+    for (const token of perimeter.value.split(";")) {
+      const pair = token.split(",").map((v) => v.trim());
+      if (outline.length >= 24 || pair.length !== 2 || pair.some((v) => !/^[-+]?\d+$/.test(v)))
+        return;
+      outline.push([Number(pair[0]), Number(pair[1])]);
+    }
+    return outline;
+  };
   const paint = () => {
     const s = ports.read(),
       b = endpoints();
@@ -295,7 +345,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         marks = describeEdges(access, ports, pending, vocabulary.feeders === true);
         pending = undefined;
       }
-      preview(canvas, s, b, marks, current?.id);
+      const outline = currentRing();
+      const valid =
+        outline &&
+        outline.length >= 3 &&
+        outline.every(([x, z]) => x >= b.min[0] && x <= b.end[0] && z >= b.min[1] && z <= b.end[1]);
+      preview(canvas, s, valid ? { ...b, outline } : b, marks, current?.id);
     }
     for (const [i, btn] of Array.from(sideBar.querySelectorAll("button")).entries())
       btn.setAttribute("aria-pressed", String(sides[i] === selected));
@@ -304,7 +359,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     const distance = (n: number) => String(Number((s.cellSize * n).toFixed(2)));
     draftSize.textContent =
       width > 0 && height > 0
-        ? distance(width) + " × " + distance(height) + " m · " + String(width * height) + " cells"
+        ? distance(width) +
+          " × " +
+          distance(height) +
+          " m · " +
+          String(width * height) +
+          (perimeter.value.trim() ? " survey cells before clipping" : " cells")
         : "Choose a positive area.";
     storeys.hidden = !ownLevels.checked;
     colors.hidden = !ownStyle.checked;
@@ -324,6 +384,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       selected = undefined;
       paint();
     });
+  perimeter.addEventListener("input", paint);
   panel.addEventListener("toggle", paint);
   ownLevels.addEventListener("change", paint);
   ownStyle.addEventListener("change", paint);
@@ -335,7 +396,13 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   const apply = button("Add district", () => {
     feedback.textContent = "";
     const s = ports.read();
+    const outline = currentRing();
+    if (!outline) {
+      feedback.textContent = "Use up to 24 signed integer x,z pairs separated by semicolons.";
+      return;
+    }
     const draft: Zone = {
+      ...(outline.length > 0 && { outline }),
       id: name.value.trim(),
       type: type.value,
       ...endpoints(),
@@ -398,6 +465,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     ownStyle.checked = !!zone?.style;
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
+    perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
     transverse.value = String(zone?.transverseLane ?? 3);
@@ -407,7 +475,8 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     period.value = String(style.period);
     richness.value = String(style.richness);
     hue.value = String(style.hue);
-    optional.open = !!zone?.style || !!zone?.floors || twoWay.checked || paired.checked;
+    optional.open =
+      !!zone?.outline || !!zone?.style || !!zone?.floors || twoWay.checked || paired.checked;
     feedback.textContent = "";
     apply.textContent = zone ? "Save district" : "Add district";
     cancel.hidden = !zone;
@@ -490,6 +559,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.min.join(", ") +
               " → " +
               zone.end.join(", ") +
+              (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
               (zone.collectorLane !== undefined
                 ? " · 2 × " + String(zone.collectorLane) + " m"

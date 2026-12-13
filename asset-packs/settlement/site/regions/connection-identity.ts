@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-rims"
   | "urban-pairs"
   | "street-junctions"
   | "street-lanes"
@@ -137,7 +138,13 @@ export function installedStreetJunctions(kit: RegionKit | undefined, catalog: un
  * @returns Whether the recipient may apply explicit subdivision grants to its
  * own verified street domains. Never confers the unrelated legacy dense role. */
 export function installedUrbanPairs(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-pairs");
+  return installed(kit, catalog, "urban-pairs") || installedUrbanRims(kit, catalog);
+}
+
+/** @param kit - Local authority, not a serialized flag. @param catalog - Exact admitted lock.
+ * @returns Whether a bounded polygon may restrict streets and grading. */
+export function installedUrbanRims(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-rims");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

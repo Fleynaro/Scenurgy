@@ -233,6 +233,16 @@ it("keeps the previous multi-loop and single-owner edition fixed", async () => {
   expect(prior.metadata.packPin("urbanpairs")).toBeUndefined();
 }, 20000);
 
+it("retains the exact parcel edition without authored urban outlines", async () => {
+  const priorLock = "4bedc067e827a04c98a85c15cc1a81e41f7fffd1631bb1b57fdc9d58af5195b6";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("urbanrims")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("urbanrims")).toBeUndefined();
+  expect(prior.metadata.packPin("urbanpairs")).toEqual(active.metadata.packPin("urbanpairs"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

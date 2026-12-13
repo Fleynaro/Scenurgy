@@ -1,3 +1,4 @@
+import { commonRims, fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
 import { junctionNetwork, type MotorStation } from "./junction-network";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
@@ -27,7 +28,7 @@ import {
   blockPremisesLimit,
   isStreetNormal,
   containsStation,
-  type StationBox,
+  type FrontageZone,
   frontageGroupLimit,
   type RegionKit,
   type StreetPlot,
@@ -40,8 +41,8 @@ const emptyPage: readonly StreetPlot[] = Object.freeze([]);
  * @param kit - Optional independently linked issuer, required only to
  * reserve the larger multi-neighbourhood directory. @returns
  * One immutable owner index for both bounded page readers and older singleton
- * consumers. The current authorizing verifier still permits only one plot
- * per page. No reader may choose an arbitrary owner if that scope changes. */
+ * consumers. Only the exact subdivision or dense-page authority may expose
+ * two plots. Legacy readers cannot silently select one of those owners. */
 export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) {
   // Match the current signed admission limit, independent of the distance
   // between two pages, and never copy unowned extra fields from a receipt.
@@ -120,7 +121,7 @@ export function issuedCollector(
 // Copy no survey or author-provided flags to the mesh DTO. A discarded field
 // releases its at most sixteen verified scopes. Even spreading the original
 // field cannot move this right to an anonymous sampler.
-const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: StationBox }[]>();
+const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: FrontageZone }[]>();
 
 /** @param field - The locally validated projection.
  * @returns Whether its constructor can issue a metric building and joint. */
@@ -149,7 +150,10 @@ export function issuedStreetSection(field: SiteFrontier, x: number, z: number): 
     !t.bridge &&
     !t.water &&
     !t.excluded &&
-    domains.some(({ port, zone }) => port === t.port && containsStation(zone, x, z))
+    domains.some(
+      ({ port, zone }) =>
+        port === t.port && containsStation(zone, x, z) && fitsRim(zone.outline, x, z),
+    )
   );
 }
 
@@ -299,8 +303,9 @@ export function planSiteFrontier(
     ports: freezeData(structuredClone(field.ports)),
   });
   if (plan.blockStreets && installedStreetSections(kit, kit.metadata.lock)) {
+    const scopes = commonRims(request.frontages ?? []);
     const domains = plan.blockStreets.map(({ zone, port }) => {
-      const box = request.frontages?.find((z) => z.id === zone);
+      const box = scopes.find((z) => z.id === zone);
       if (!box) throw Error("Missing verified block region");
       return { port, zone: box };
     });

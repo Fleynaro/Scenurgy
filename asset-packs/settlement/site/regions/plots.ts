@@ -1,3 +1,4 @@
+import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { FrontEnvelope, angledFaceBytes } from "../../builders/site/oblique-front";
@@ -82,6 +83,7 @@ export function fitsDistrictFootprint(
   return (
     containsStation(zone, x - hx, z - hz) &&
     containsStation(zone, x + hx, z + hz) &&
+    fitsRim(zone.outline, x, z, hx, hz) &&
     (x + hx < -1 || x - hx > n || z + hz < -1 || z - hz > n) &&
     districtBlock([x - hx + 1, z - hz + 1]) === districtBlock([x + hx - 1, z + hz - 1])
   );
@@ -306,7 +308,7 @@ export function verifyDistricts(
     const list = (x: unknown): boolean => Array.isArray(x);
     if (
       !context.field.plan.blockStreets &&
-      zones.some((z) => z.collectorLane !== undefined || z.subdivide)
+      zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)
     )
       return false;
     const limit =
@@ -314,6 +316,7 @@ export function verifyDistricts(
         ? blockPremisesLimit
         : frontageGroupLimit;
     if (regionIssue(context, zones) || !list(plots) || plots.length > limit) return false;
+    const effective = commonRims(zones);
     const paired = pairedDistricts(context, zones);
     const legacy = installedDensePages(context.kit, context.kit.metadata.lock);
     const owned = new Map<string, { count: number; bytes: number; domain: string | undefined }>(),
@@ -322,7 +325,7 @@ export function verifyDistricts(
     const measure = districtProof(context);
     let faces = 0;
     for (const lot of plots) {
-      const zone = zones.find((s) => s.id === lot.zone);
+      const zone = effective.find((s) => s.id === lot.zone);
       if (!zone) return false;
       const p = lot.item,
         stock = context.kit.stock.form(p.form),
@@ -378,7 +381,7 @@ export function verifyDistricts(
             page.bytes += size;
             normal = angle;
           },
-          streetChord(context, zones, lot),
+          streetChord(context, effective, lot),
         ) ||
         (normal
           ? !isStreetNormal(lot.frontNormal) ||

@@ -2,10 +2,12 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
+import { admissibleRim, sameRim } from "./urban-rim";
 import {
   installedStreetLanes,
   installedStreetJunctions,
   installedUrbanPairs,
+  installedUrbanRims,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -65,6 +67,9 @@ export interface FrontageZone extends StationBox {
   /** Explicit permission for two measured owners on one signed page inside
    * these exact bounds. Absence preserves the single-owner contract. */
   readonly subdivide?: true;
+  /** Optional simple signed station-corner polygon inside this grant.
+   * All groups in the same exact bounds inherit its physical restrictions. */
+  readonly outline?: readonly Cell[];
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -117,6 +122,9 @@ export interface DryFeeder {
  * junction coordinates are read at each signed row, never extrapolated from
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
+  /** For a polygon only: one inclusive [first,last] row interval per column.
+   * Each end is a real cross street tied back to the visible public artery. */
+  readonly spans?: readonly Cell[];
   /** Canonical first obligation in an exact shared volume. */ readonly zone: string;
   /** Exact commissioned lane width. Omission preserves the original pedestrian route. */
   readonly collectorLane?: number;
@@ -246,6 +254,15 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.outline !== undefined &&
+        (!installedUrbanRims(kit, grant.catalog) ||
+          !admissibleRim(zone, zone.outline) ||
+          seen.some(
+            (old) =>
+              old.outline !== undefined &&
+              containsStation(old, ...zone.min) &&
+              !sameRim(old.outline, zone.outline ?? []),
+          ))) ||
       (zone.subdivide !== undefined &&
         (!Object.is(zone.subdivide, true) || !installedUrbanPairs(kit, grant.catalog))) ||
       (zone.collectorLane !== undefined &&

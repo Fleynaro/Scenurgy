@@ -1,3 +1,4 @@
+import { commonRims } from "./urban-rim";
 import { pairedDistricts, pairPotential } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { spillsApron, infillDemand } from "./infill";
@@ -78,6 +79,7 @@ export function planDistricts(
     if (issue) return { kind: "Unresolved", reason: issue };
     const { field, kit } = context,
       { plan } = field;
+    const effective = commonRims(zones);
     const paired = pairedDistricts(context, zones);
     const legacy = installedDenseAuthor(kit, kit.metadata.lock);
     const admitted = pageFit && (legacy || paired.size) ? pageFit : undefined;
@@ -85,13 +87,13 @@ export function planDistricts(
     // The historical middle-tier residential meshes have no such reservation.
     const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
     if (
-      (large || zones.some((z) => z.collectorLane !== undefined || z.subdivide)) &&
+      (large || zones.some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)) &&
       !field.plan.blockStreets
     )
       return { kind: "Unresolved", reason: "NoFrontage" };
     const fitState = { resourceRefused: false };
     const pressure = plan.blockStreets && infillDemand(context, zones);
-    const proposals = zones.map((zone) => {
+    const proposals = effective.map((zone) => {
       const shared = admitted && paired.has(zone.id);
       const capacity = admitted && (legacy || shared) ? densePageOwnerLimit : 1;
       const tight = !shared && pressure?.has(zone.id);
@@ -247,7 +249,7 @@ export function planDistricts(
       if (!withinLimits(context, [...selected, offer.plot])) return false;
       let match = checks.get(offer);
       if (match === undefined) {
-        const candidate = streetChord(context, zones, offer.plot);
+        const candidate = streetChord(context, effective, offer.plot);
         let measured = 0,
           plot = offer.plot;
         match = measure(

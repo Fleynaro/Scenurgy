@@ -28,6 +28,7 @@ import {
   frontierLane,
   planSiteFrontier,
   verifyFrontierStock,
+  visitPad,
 } from "@scenurgy/settlement-pack/frontier";
 import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
@@ -45,6 +46,7 @@ import {
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanPairSitePack,
+  urbanRimSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -1204,6 +1206,218 @@ it("subdivision keeps 5×5 foundations exclusive and cannot halve them to satisf
   expect(plots.every(({ item }) => item.width === 5 && item.depth === 5)).toBe(true);
   expect(new Set(plots.map((p) => pageOf(p.item.at).join(":"))).size).toBe(5);
   const { result, before, journal } = await generate(subdivisions(5.5, 0, 10));
+  expect(result.kind).not.toBe("Committed");
+  expect(journal.snapshot()).toEqual(before);
+}, 45000);
+
+// One concern, not a new service: the second use supplies a land boundary,
+// both must obey it. Its two sloping sides and a deep exclusion notch cut
+// through potential lots; reversing axes reverses the polygon's winding.
+const rimPoints: readonly Cell[] = [
+  [-70, -4],
+  [-52, -28],
+  [-33, -28],
+  [-33, -9],
+  [-19, -9],
+  [-19, -24],
+  [-2, -24],
+  [-2, 40],
+  [-35, 40],
+  [-70, 25],
+];
+const rimChart =
+  (rotate: boolean) =>
+  ([x, z]: Cell): Cell =>
+    rotate ? [z, x] : [x, z];
+
+function outlined(rotate: boolean, shape: readonly Cell[] = rimPoints): SiteSketch {
+  const chart = rimChart(rotate);
+  const box = { min: chart([-70, -28]), end: chart([-2, 40]) };
+  return {
+    ...sample,
+    rivers: 1,
+    items: [{ id: "beacon", form: "lamp", pin: [2, 6] }],
+    courses: [
+      { id: "public", layer: "road", vertices: [chart([0, 11]), chart([22, 11])] },
+      { id: "water", layer: "water", vertices: [chart([0, 19]), chart([22, 19])] },
+    ],
+    frontages: [
+      { ...box, id: "residents", type: "built:MultiFamily", floors: [3, 8], count: [14, 17] },
+      { ...box, id: "work", type: "built:Shop", count: [7, 9], outline: shape.map(chart) },
+    ],
+  };
+}
+
+// Independent half-plane oracle for this test's original drawing. A centre
+// inside the triangle is NOT permission to build across its sloping boundary.
+const wholeRimCell = ([i, c]: Cell): boolean =>
+  i >= -70 &&
+  i < -2 &&
+  c >= (i < -33 ? -28 : i < -19 ? -9 : -24) &&
+  3 * (c + 4) >= -4 * (i + 70) &&
+  c < 40 &&
+  7 * (c + 1 - 25) <= 3 * (i + 70);
+
+it.each([
+  [false, 11902],
+  [true, 296361],
+] as const)(
+  "outlined district follows the dry bank and retains real cross-page landings, rotated: %s",
+  async (rotate, seed) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(outlined(rotate)), vocabulary);
+    const data = await generate(input, seed);
+    const { field, grid, request, kit, plan, plots } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+    expect(plots.filter((p) => p.zone === "work").length).toBeGreaterThanOrEqual(7);
+    expect(plots.filter((p) => p.zone === "residents").length).toBeGreaterThanOrEqual(14);
+    expect(grid.zone).toBe("residents");
+    expect(grid.spans).toHaveLength(grid.columns.length);
+    expect(new Set(grid.spans?.map(([a, b]) => b - a)).size).toBeGreaterThan(1);
+    const local = { ...request },
+      prior = { ...plan };
+    delete local.frontages;
+    delete prior.districts;
+    delete prior.blockStreets;
+    const before = planSiteFrontier(local, prior, kit.stock);
+    if (before.kind !== "Planned") throw Error("Missing source before recorded urban paving");
+    const chart = rimChart(rotate);
+    const path = new Set<string>();
+    let river = 0,
+      added = 0;
+    for (let i = -70; i < 0; i++)
+      for (let c = -28; c < 40; c++) {
+        const pos = chart([i, c]);
+        const raw = before.sample(...pos),
+          t = field.sample(...pos);
+        if (raw.water || !wholeRimCell([i, c])) {
+          if (raw.water) river++;
+          if (canonicalJson(t) !== canonicalJson(raw))
+            throw Error("Unlawful grading at " + pos.join(":"));
+        }
+        if (!t.road || t.water || t.port !== grid.port) continue;
+        path.add([i, c].join(":"));
+        if (raw.road) continue;
+        added++;
+        for (let a = i - 1; a <= i + 1; a++)
+          for (let b = c - 1; b <= c + 1; b++) {
+            if (!wholeRimCell([a, b]) || before.sample(...chart([a, b])).water)
+              throw Error("Paved past bank at " + [a, b].join(":"));
+          }
+      }
+    expect(added).toBeGreaterThan(100);
+    if (rotate) {
+      expect(river).toBeGreaterThanOrEqual(68);
+      expect(grid.columns.every((c) => c > 11)).toBe(true);
+    }
+    const reached = new Set<string>(),
+      queue: Cell[] = [[-1, 11]];
+    for (const [i, c] of queue) {
+      const id = [i, c].join(":");
+      if (reached.has(id) || !path.has(id)) continue;
+      reached.add(id);
+      queue.push([i - 1, c], [i + 1, c], [i, c - 1], [i, c + 1]);
+    }
+    expect(reached.size).toBe(path.size);
+    for (const { item, front } of plots) {
+      expect(reached.has(chart(front).join(":"))).toBe(true);
+      expect(visitPad(item, (x, z) => wholeRimCell(chart([x, z])))).toBe(true);
+    }
+    const stats = await inspectPairs(field, slabAreas);
+    const gross = 68 * 68 - ((18 * 24) / 2 + 14 * 19 + 17 * 4 + (35 * 15) / 2);
+    expect(stats.foundations / gross).toBeGreaterThan(0.11);
+    expect(stats.owners).toBe(plots.length);
+    expect(stats.spans.length).toBeGreaterThan(1);
+    expect(stats.plates / (gross * plan.cellSize ** 2)).toBeGreaterThan(0.035);
+    expect(stats.collar / gross).toBeGreaterThan(0.25);
+    const head = grid.rows[0],
+      tail = grid.rows.at(-1);
+    if (head === undefined || tail === undefined) throw Error("Missing real rungs");
+    const widened = {
+      ...plan,
+      blockStreets: [{ ...grid, spans: grid.columns.map((): Cell => [head, tail]) }],
+    };
+    expect(checkDistricts(request, widened, kit)).toBe(false);
+    expect(planSiteFrontier(request, widened, kit.stock, kit).kind).toBe("Unresolved");
+    const unsealed = { ...grid };
+    delete unsealed.spans;
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: [-2, 2],
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(() => payload({ ...bind, plan: { ...plan, blockStreets: [unsealed] } }, kit)).toThrow();
+    expect(() => payload(bind, { ...kit })).toThrow();
+  },
+  45000,
+);
+
+it("outlined districts require a single simple, connected and authorized boundary", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+  ];
+  await expect(installSiteProviders([...base, urbanRimSitePack])).rejects.toThrow();
+  await expect(
+    installSiteProviders([...base, urbanPairSitePack, { ...urbanRimSitePack }]),
+  ).rejects.toThrow();
+  const previous = await installSiteProviders([...base, urbanPairSitePack, siteBuildings]);
+  expect(() =>
+    readSiteSketch(canonicalJson(outlined(false)), sketchVocabulary(previous)),
+  ).toThrow();
+  const vocabulary = sketchVocabulary(await bundledSite());
+  expect(() =>
+    readSiteSketch(
+      canonicalJson(
+        outlined(false, [
+          [-65, -7],
+          [-2, 18],
+          [-34, -6],
+          [-43, 20],
+        ]),
+      ),
+      vocabulary,
+    ),
+  ).toThrow();
+  const sketch = outlined(false);
+  const attach = (outline: readonly Cell[]) => ({
+    ...sketch,
+    frontages: sketch.frontages?.map((z) => (z.id === "residents" ? { ...z, outline } : z)),
+  });
+  const reverse = [...rimPoints].reverse();
+  const rotated = [...reverse.slice(2), ...reverse.slice(0, 2)];
+  expect(readSiteSketch(canonicalJson(attach(rotated)), vocabulary).frontages).toHaveLength(2);
+  const conflict = attach([
+    [-70, -28],
+    [-2, -28],
+    [-2, 40],
+    [-70, 40],
+  ]);
+  expect(() => readSiteSketch(canonicalJson(conflict), vocabulary)).toThrow();
+  const disagreement = await generate({ ...sketch, frontages: conflict.frontages ?? [] });
+  expect(disagreement.result.kind).not.toBe("Committed");
+  expect(disagreement.journal.snapshot()).toEqual(disagreement.before);
+  const isolated = outlined(false, [
+    [-66, -25],
+    [-3, -25],
+    [-3, -10],
+    [-66, -10],
+  ]);
+  const { result, before, journal } = await generate(isolated);
   expect(result.kind).not.toBe("Committed");
   expect(journal.snapshot()).toEqual(before);
 }, 45000);

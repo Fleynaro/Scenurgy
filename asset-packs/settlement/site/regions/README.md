@@ -9,7 +9,9 @@ The [planner](index.ts) takes two independent inputs. A **host** supplies a pinn
 are not grants. This is a construction planner: its result alone does not write a
 World, place a character, authorize an action or certify a native contact.
 
-Coordinates are half-open signed rectangles of stations in the original survey pitch.
+Coordinates are signed stations in the original survey pitch. Half-open survey
+rectangles set the work limit; a [district outline](#polygon-bounded-districts)
+can narrow the buildable region within one rectangle.
 A functional type such as `site:Shelter` and a count interval suffice; a storey interval
 or a regional palette can narrow the options. The solver searches actual dry street
 landings, checks both construction tiers and reserves an entire graded pad and apron.
@@ -25,8 +27,9 @@ Building stock, exact cold readback, and an unmet mandatory-count control.
 Adding stock still requires measurement and publication verification; retaining
 the checked prefix neither promises the upper count nor certifies an optimum.
 
-Only the declared station areas are scanned: at most 16 zones, 16,384 stations in
-total, 48 placements and one building per 8 × 8 detail block. There is no array for
+Only the declared station areas are scanned: at most 16 zones and 16,384 stations
+in total. The original edition permits 48 placements and one building per 8 × 8
+detail block; later grants can authorize [a second owner](#subdividing-urban-lots-without-sharing-foundations). There is no array for
 the distance between regions. Water, other streets, excluded areas, the original
 survey and its first halo are protected. The planner needs an actual dry street
 port. In the original regional edition the local survey must already supply it.
@@ -976,3 +979,54 @@ stock providers still own render detail. This does not prove dense
 high-rise coverage, vehicle dynamics, unlimited district growth or
 mobile performance. Reproduce with
 `vitest run tests/integration/settlement/site-block-streets.test.ts -t subdivision`.
+
+### Polygon-bounded districts
+
+With the separately installed `urbanrims` 1.0.0 capability, a frontage group
+can specify an `outline` of 3–24 signed **station corners** inside its
+`min`/`end` envelope. In **Street districts beyond the map**, enter pairs
+such as `-46,-5; -21,-18; -3,-5; -3,27; -46,23` without repeating the first
+point. The green patch shows the requested outline; it is not an assertion
+that the planner can fit the requested buildings. The normal command uses
+`urbanrims:boundary(groupId, regionShape)`. Its region uses the same metric
+chart as the enclosing survey: a station `[i,j]` claims the square from
+`[i,j]` to `[i+1,j+1]`, scaled by the pitch. A district may face either
+axis, start at a negative address and have concave notches. The full
+envelope is still charged for each service; this does not invent new land
+rights or permit overlapping surveys.
+
+All uses sharing exact bounds inherit the same boundary. Two explicit
+outlines must agree up to cyclic rotation and reversed winding. There
+is no centre-point tolerance: [land admission](urban-rim.ts) checks
+the entire dry footprint and its apron, including across page seams.
+An edge in the open rectangle rejects the fit, even when all four corners
+look legal. An exact shared boundary is allowed. No vertex is rounded to
+fit an authored grant.
+
+The [street proposal](rim-search.ts) traces accessible signed rows out
+from the original road. Water, unusable grades, exclusions and the exact
+edge can each shorten a walking collector. Each retained span must meet
+at least two cross streets. The [reader](block-streets.ts) rechecks both
+ends, every rung, grade and full one-station shoulder against original
+terrain. It does not trust a clipped preview or a proposal's terrain mask.
+The old public road can leave the district and return; that is not a
+licence to pave beyond the outline. This is a bounded search, not an
+optimal land subdivision. It retains at most one span per column. Motor
+profiles still require **all** their original rows and complete widths
+or the solve fails. There are no polygon holes or free-angle collectors.
+
+[Held-out Standard tests](../../../../tests/integration/settlement/site-block-streets.test.ts)
+use a tapered 10-corner polygon with an inlet, a pinned local light and
+two independently specified uses. At 7.5 m pitch the polygon covers
+214,396.875 m², including water and unbuildable margins. The west run
+places 26 buildings, grades 480 stations for foundations and 1,036 with
+their collars, and adds 479 connected dry street stations. Six collectors
+span between 7 and 56 intervals. Indexed ground plates cover 8,237.89 m²
+(3.84% of the whole polygon, **not** the 27.18% grading allowance).
+Reversing the axes and changing the seed puts a through-river beside the
+road: three collectors stay on the dry bank, 25 premises occupy 7,778.23
+m² and the river remains untouched. The [cold native audit](../../../../tests/integration/settlement/street-pairs.ts)
+covers 57 and 37 affected pages respectively, including halo neighbours,
+with a 1,766,704-byte peak draw, display and cooked contact total.
+These are irregular mixed-use footprints, not downtown-density evidence.
+Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t outlined`.

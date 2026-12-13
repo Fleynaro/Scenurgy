@@ -1,3 +1,4 @@
+import { fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
 import { junctionNetwork } from "./junction-network";
 import { frontierLane, type FrontierPort, type SiteFrontier } from "../frontier";
@@ -33,6 +34,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
       old
         ? {
             ...old,
+            ...(z.outline && { outline: z.outline }),
             ...(z.subdivide && { subdivide: true as const }),
             ...(z.collectorLane !== undefined && { collectorLane: z.collectorLane }),
             ...(z.transverseLane !== undefined && { transverseLane: z.transverseLane }),
@@ -53,23 +55,26 @@ export function collectorAgreement(
   zones: readonly FrontageZone[] | undefined,
   routes: readonly BlockStreets[] | undefined,
 ): boolean {
-  const active = routes?.filter((g) => g.collectorLane !== undefined || g.subdivide) ?? [];
+  const active =
+    routes?.filter((g) => g.collectorLane !== undefined || g.subdivide || g.spans) ?? [];
   if (
     !zones?.some(
-      (z) => z.collectorLane !== undefined || z.transverseLane !== undefined || z.subdivide,
+      (z) =>
+        z.collectorLane !== undefined || z.transverseLane !== undefined || z.subdivide || z.outline,
     )
   )
     return !active.length;
   const groups = blockDomains(zones);
   if (groups.some((g) => g.transverseLane !== undefined && g.collectorLane === undefined))
     return false;
-  const required = groups.filter((g) => g.collectorLane !== undefined || g.subdivide);
+  const required = groups.filter((g) => g.collectorLane !== undefined || g.subdivide || g.outline);
   return (
     required.length === active.length &&
     required.every((g) =>
       active.some(
         (r) =>
           r.zone === g.id &&
+          !!r.spans === !!g.outline &&
           r.subdivide === g.subdivide &&
           r.collectorLane === g.collectorLane &&
           r.transverseLane === g.transverseLane,
@@ -104,7 +109,8 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
           4 +
             Number(r.collectorLane !== undefined) +
             Number(r.transverseLane !== undefined) +
-            Number(r.subdivide !== undefined) &&
+            Number(r.subdivide !== undefined) +
+            Number(r.spans !== undefined) &&
         (r.subdivide === undefined || Object.is(r.subdivide, true)) &&
         (r.transverseLane === undefined ||
           (r.collectorLane !== undefined && fitsCollectorLane(10, r.transverseLane))) &&
@@ -114,7 +120,37 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
         typeof r.port === "string" &&
         r.port.length <= 128 &&
         positions(r.rows) &&
-        positions(r.columns)
+        positions(r.columns) &&
+        (r.spans === undefined ||
+          validSpans(r.spans, r.rows, r.columns, r.collectorLane !== undefined))
+      );
+    })
+  );
+}
+
+/** @param spans - Untrusted inclusive collector ends, never a clipped mesh.
+ * @param rows - Already admitted signed rungs. @param columns - Corresponding collectors.
+ * @param motor - Motor profiles currently require every commissioned junction.
+ * @returns Whether each end is tied to a different actual row. */
+function validSpans(
+  spans: unknown,
+  rows: readonly number[],
+  columns: readonly number[],
+  motor: boolean,
+): boolean {
+  return (
+    Array.isArray(spans) &&
+    spans.length === columns.length &&
+    spans.every((span: unknown) => {
+      if (!Array.isArray(span) || span.length !== 2) return false;
+      const [a, b] = span as readonly unknown[];
+      return (
+        typeof a === "number" &&
+        typeof b === "number" &&
+        a < b &&
+        rows.includes(a) &&
+        rows.includes(b) &&
+        (!motor || (a === rows[0] && b === rows.at(-1)))
       );
     })
   );
@@ -173,7 +209,8 @@ function trace(
   const put = (x: number, z: number, pedestrianCrossing = false) => {
     const key = [x, z].join(":");
     if (stations.has(key)) return true;
-    if (map.streets.size >= streetLimit || map.streets.has(key)) return false;
+    if (map.streets.size >= streetLimit || map.streets.has(key) || !fitsRim(zone.outline, x, z, 1))
+      return false;
     // Preserve every hard negative and keep construction earthworks within
     // this box, including diagonal stencil neighbours on another page.
     for (let a = x - 1; a <= x + 1; ++a)
@@ -203,19 +240,31 @@ function trace(
     const depth = (i - p.at[axis]) * p.out[axis];
     if (depth < 2) return false;
     const [lo, hi] = frontierLane(p, depth, field.plan.seed);
-    for (let c = lo; c <= hi; ++c) {
-      const at = land(i, c);
-      if (!permitted(context, zone, ...at)) return false;
-      const t = field.sample(...at);
-      if (!t.road || t.port !== p.id || t.water || t.bridge || t.excluded || t.y !== p.y)
-        return false;
+    // A winding public artery may leave the polygon between joins. Preserve
+    // that old terrain byte-for-byte; newly connected rungs must be inside.
+    if (!route.spans || rungs.has(i))
+      for (let c = lo; c <= hi; ++c) {
+        const at = land(i, c);
+        if (!permitted(context, zone, ...at) || !fitsRim(zone.outline, ...at)) return false;
+        const t = field.sample(...at);
+        if (!t.road || t.port !== p.id || t.water || t.bridge || t.excluded || t.y !== p.y)
+          return false;
+      }
+    let west = Infinity,
+      east = -Infinity;
+    for (const [index, c] of columns.entries()) {
+      const span = route.spans?.[index];
+      if (span && (i < span[0] || i > span[1])) continue;
+      if (!put(...land(i, c))) return false;
+      west = Math.min(west, c);
+      east = Math.max(east, c);
     }
-    for (const c of columns) if (!put(...land(i, c))) return false;
     if (!rungs.has(i)) continue;
+    if (west > east) return false;
     if (route.transverseLane !== undefined && i > first && i < last)
-      for (let c = Math.max(lo, left); c <= Math.min(hi, right); c++)
+      for (let c = Math.max(lo, west); c <= Math.min(hi, east); c++)
         if (!put(...land(i, c), true)) return false;
-    for (let c = Math.min(left, lo); c <= Math.max(hi, right); ++c)
+    for (let c = Math.min(west, lo); c <= Math.max(hi, east); ++c)
       if ((c < lo || c > hi) && !put(...land(i, c))) return false;
   }
   // A block grid must really provide additional frontage in its own grant.
@@ -257,10 +306,14 @@ export function readBlockStreets(
     const zone = domains.get(route.zone);
     if (
       !zone ||
+      !!zone.outline !== !!route.spans ||
       zone.subdivide !== route.subdivide ||
       zone.collectorLane !== route.collectorLane ||
       zone.transverseLane !== route.transverseLane ||
-      (!zone.subdivide && zone.collectorLane === undefined && !needsAvenue(field, zone)) ||
+      (!zone.outline &&
+        !zone.subdivide &&
+        zone.collectorLane === undefined &&
+        !needsAvenue(field, zone)) ||
       !trace(context, zone, route, map, plots)
     )
       return;
@@ -268,7 +321,10 @@ export function readBlockStreets(
   }
   // Single-domain trial probes need not cover neighbouring requests yet.
   // Once owners are present the collector obligation is indivisible.
-  if (plots && [...domains.values()].some((z) => z.collectorLane !== undefined || z.subdivide))
+  if (
+    plots &&
+    [...domains.values()].some((z) => z.collectorLane !== undefined || z.subdivide || z.outline)
+  )
     return;
   return {
     ...field,

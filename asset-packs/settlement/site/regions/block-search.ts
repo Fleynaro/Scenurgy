@@ -1,3 +1,4 @@
+import { clipCollectors } from "./rim-search";
 import { freezeData } from "@scenurgy/contracts";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { frontierSide, type FrontierPort } from "../frontier";
@@ -52,7 +53,7 @@ function grid(
     (c) => Math.abs(c - port.at[cross]) >= port.swing + blockSeparation,
   );
   if (rows.length < 2 || columns.length < 2) return;
-  return {
+  const candidate: BlockStreets = {
     zone: zone.id,
     ...(zone.subdivide && { subdivide: true as const }),
     port: port.id,
@@ -61,6 +62,7 @@ function grid(
     ...(zone.collectorLane !== undefined && { collectorLane: zone.collectorLane }),
     ...(zone.transverseLane !== undefined && { transverseLane: zone.transverseLane }),
   };
+  return zone.outline ? clipCollectors(context, zone, port, candidate) : candidate;
 }
 
 /** @param context - Already linked signed site implementation.
@@ -85,7 +87,13 @@ export function tryBlockStreets(
     const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
     area += cells;
     budget.spend(cells);
-    if (!zone.subdivide && zone.collectorLane === undefined && !needsAvenue(field, zone)) continue;
+    if (
+      !zone.outline &&
+      !zone.subdivide &&
+      zone.collectorLane === undefined &&
+      !needsAvenue(field, zone)
+    )
+      continue;
     // An existing road must actually enter this volume. A distant parallel
     // street on another side of the survey grants no construction right.
     const ports = field.ports.filter((p) => {
@@ -101,6 +109,9 @@ export function tryBlockStreets(
     let route: BlockStreets | undefined;
     for (let attempt = 0; attempt < 3 && !route; attempt++) {
       for (const p of ports) {
+        // An unsuccessful clipped survey still visited up to the entire
+        // rectangle. Precharge every trial, including early exclusions.
+        if (zone.outline) budget.spend(cells * 3);
         const candidate = grid(context, zone, p, attempt, pressure.has(zone.id));
         if (!candidate) continue;
         budget.spend(cells * 3);
