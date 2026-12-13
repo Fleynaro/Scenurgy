@@ -34,6 +34,68 @@ port. In the original regional edition the local survey must already supply it.
 before the first commitment. Neither profile may break a closed boundary, use a
 flooded road outlet or create an independent city with a new road graph.
 
+### Unpainted exterior: present boundary and proposed policy
+
+The Standard reader can restore dry land on either side of an unpainted far
+edge. That is not evidence of a regional settlement decision or permission to
+add one. The [unpainted frontier regression](../../../../tests/integration/settlement/site-unpainted-frontier.test.ts)
+starts with one genuinely committed road mouth and a different, unpainted
+corner more than 100 km away. Across two held-out axes it reads first from
+opposite sides through separate worker leases, recovers the same indexed
+terrain seam, and measures support on both sides with Havok. The unchanged
+25-page resident window contains no road or premises. The detached road reader
+accepts the real retained mouth but rejects both that same mouth retargeted to
+a distant page and a newly invented outlet name. The archive does not change.
+This is a negative authority control; it does not generate a novel road.
+
+A future capability can use the following contract. It is a **proposal**, not
+an installed rule, a wire format or an expansion of signed read authority.
+
+- Normalize director intent through the existing typed constraint admission.
+  Select a capability and an explicit framed scope, not a road mode or concrete
+  pack. Keep three cases distinct: preserve exact authored and committed
+  boundaries; permit discovery and bounded placement inside a matched region;
+  or explicitly forbid new placement. Missing policy does not open discovery,
+  and missing observations do not prove a prohibition, vacancy or exhausted
+  feasibility. A holiday village, drainage route, habitat or cave entrance
+  could use the same eligibility contract. Scoped permissions can only narrow
+  those issued by the writer. Honor exact pins and exclusions first, and
+  diagnose conflicting hard requirements rather than quietly weakening them.
+- Bind opt-in permission to an admitted intent and immutable World/seed,
+  frame, exact catalog lock, partition and policy version. Use a stable signed
+  coarse cell coordinate for local choice, never the order of reads or the
+  camera pose. Limit region and dependency probes and the number of provisional
+  features; only inspect the requested region plus a finite edge/obstacle
+  halo. A fresh survey must not infer arbitrary additional regions from
+  existing frontage. An old archive either reopens the original policy or
+  receives an explicitly admitted change through its writer.
+- Give each shared edge a canonical lower region, normal axis and stable
+  feature/slot identity. Both incident regions consume the same ordered profile,
+  not separate random samples. The existing
+  [face snapshot](../../../../packages/generation/spatial/surface-boundary.ts)
+  separates logical identity from versioned sample content; it is a model for
+  the shared-edge contract, not an authorization token. Preserve authored
+  edges and reserve each new crossing before depending on it. A regional
+  reader must independently check exact edge membership, actual visible and
+  contact geometry, and both banks where required. A missing or conflicting
+  neighbour or an exhausted cap is scoped unknown unless a sufficient proof
+  shows infeasibility. Never invent a connection or retire the active cover.
+- Keep candidate planning, durable commitment and residency separate. A worker
+  proposes in bounded scratch. Rechecking policy/caps, occupancy, dependencies
+  and whole-World revision belongs to the existing F11 writer; only its
+  accepted events store the sparse regional recipe and shared reservations.
+  The renderer can request exact committed detail, not create new authority.
+  Replaying a pinned source must not rerun policy search or materialize the
+  intervening map. Camera motion and cache hits are not consent to publish.
+
+The next positive gate is one new eligible feature across an unpainted shared
+edge with an explicitly issued policy, its neighbouring forbidden or absent
+scope control, and two independent read orders after cold replay. Check
+measured contact and independent asset membership, one atomic publication,
+constant detailed-page work as the offset grows, and no visibility or
+durable changes after a stale or refused attempt. A supported terminal
+or a permission to try is not proof of a supported feature.
+
 ## World binding and replay
 
 The regional edition is additive. Only a host which explicitly installs

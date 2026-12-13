@@ -40,6 +40,14 @@ tiers independently measure indexed water at the hull, dry ground at the
 approach and a preserved ridge. This is stationary geometry, not proof of
 navigation, buoyancy or active cargo service.
 
+[Unpainted far frontier](site-unpainted-frontier.test.ts) restores two ordinary
+Standard Worlds and checks opposite signed edges with real worker transfers
+and Havok contact. Reversing delivery preserves the actual terrain mesh;
+loading a complete native window outside the authored corridor does not add
+streets or buildings, and the detached road reader refuses a retargeted mouth.
+The [regional policy proposal](../../../asset-packs/settlement/site/regions/README.md#unpainted-exterior-present-boundary-and-proposed-policy)
+defines the next positive gate without changing the current writer.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.
