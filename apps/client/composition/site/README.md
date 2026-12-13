@@ -22,6 +22,41 @@ The choice is a separate authoring tool, not a reinterpretation of a saved
 Standard command. The [editable example](../../player/examples/turning-courts.json)
 contains just ordinary requirements and two named graph shapes.
 
+## Detached single-page excavation review
+
+[The read-only host](excavation-review.ts) answers a physical question:
+can the selected dry part of **this** retained carrier be replaced by an
+installed, independently verified underground provider? It requires a
+separate host read grant for the exact normalized intent, page, carrier,
+recipe and writer epoch. A camera address, a broad authoring envelope,
+a saved report or a prior review is not that grant.
+
+This opt-in installation adds only the review symbol and requires the V1
+typed continuation reader for the original Site. The normalized proposal
+must link the existing surface to one new role with a hard
+`excavation:review` and may pin an exact design or orientation. Its XZ
+scope must match all nine station cells per axis, not a shifted 8×8
+cell claim; the two submitted detail tiers must fit the vertical scope.
+Only the sole original committed carrier with complete empty occupancy
+and no later history, reservations or standing growth policy is eligible.
+
+One transferred near page from the host pool must match an independent
+rebuild. The host computes far from the same retained source, not from a
+second Worker message. [The candidate](../../../../asset-packs/settlement/builders/site/dry-pad-candidate.ts)
+pairs each original surface with the exact retired face ordinals, outside
+complement and page-local replacement. The result binds the catalog,
+provider and seed, visual streams and actual solid inputs in canonical
+data. Reopening compares a full independent reconstruction, never a
+preview array supplied by the caller. A writer fence invalidates the
+observation even without a semantic edit.
+[Verification and limits](../../../../tests/integration/settlement/excavation-review.test.ts).
+
+**No publication.** Existing F11 reservation claim/use and additive asset
+binding do not retire original terrain facets. A durable replacement requires
+an authorized substrate claim and atomic, versioned replacement of the
+original draw and contacts in the player, Worker and recovery paths. The
+ordinary signed district refusal remains in force.
+
 ## Reviewed unpainted bearing preflight
 
 [The regional bearing host](regional-bearing.ts) does not install a new edition

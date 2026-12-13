@@ -21,10 +21,23 @@ The same retained checkpoint remains unchanged.
 exterior candidate, not a commissioned remote chamber. The [measurement](../../../asset-packs/settlement/builders/site/dry-pad-cut.ts)
 uses the actual 1.13 ground packet and a separately verified local offer.
 The same four orientations at two native detail tiers permit 2,768
-combined Havok ticks in and out. Only this isolated test filters face
-ordinals for a rehearsal. The live page, survey, ownership and checkpoint
+combined Havok ticks in and out. This isolated test filters face
+ordinals itself. The live page, survey, ownership and checkpoint
 remain unchanged. Run
 `npm exec -- vitest run tests/integration/settlement/dry-pad-cut.test.ts --maxWorkers=1 --minWorkers=1`.
+
+[Signed excavation review](excavation-review.test.ts) reopens one
+separately authorized dry page at (223579, −30467) on the original
+carrier. A west-facing abstract role resolves to the installed cavern.
+A single in-process Worker transfer (16,128 bytes) is verified afresh
+after cold recovery and reversed pack registration. Both near and far
+retain the same 112 outside faces and replace exactly 16. Native walks
+descend and return in 692 combined ticks, one independent walk per tier.
+Draw and solid input is 90,706 / 51,394 bytes respectively, not RSS or
+mobile performance. Adverse controls cover scope drift, a second owner,
+a wet outlet, changed Worker colours, invalid replay data and a writer
+fence. Neither a live terrain edit nor a published remote chamber results.
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/excavation-review.test.ts --maxWorkers=1 --minWorkers=1`.
 
 [Fitted rock checks](mineral-bed.test.ts) hold 1.12 and 1.13 against
 [independent rays and shear recovery](mineral-read.ts), paired native

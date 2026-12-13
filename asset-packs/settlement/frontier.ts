@@ -15,6 +15,7 @@ export { supportsDryApproaches } from "./builders/site/feeder-support";
 export { verifyFrontierStock } from "./builders/site/frontier-stock";
 export { materializeMeasuredPlacedStock } from "./builders/site/placed-stock";
 export { measureDryPadCut } from "./builders/site/dry-pad-cut";
+export { proposeDryPad, cutDetailBytes } from "./builders/site/dry-pad-candidate";
 export * from "./builders/site/frontier";
 export * from "./builders/site/frontier-resources";
 export {

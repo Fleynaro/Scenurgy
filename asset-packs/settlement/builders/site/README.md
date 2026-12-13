@@ -112,6 +112,18 @@ exact common boundary. Any actual issuance still requires a host-owned
 reservation, protected substrate, versioned receiver, paired draw/contact
 generation and cold readback. No signed writer consumes this report.
 
+[Dry pad candidates](dry-pad-candidate.ts) use the installed subtype and
+style contracts, preserving an exact requested design or facing. At most
+four offers are tried at the centre of one approved bare page. Each body
+is verified in the provider frame, rebased to page-local Float32, then
+measured again after inverse projection. The two details must replace
+exactly the same face ordinals. Only those indices are removed from the
+detached exterior. The original buffers and the live terrain are untouched.
+The [review host](../../../../apps/client/composition/site/excavation-review.ts)
+checks the two complete body and exterior projections with a shared
+1,500,000-byte per-detail bound on draw and native input. These arrays are
+not a protocol for a signed cache entry or permission to modify the World.
+
 [Dry approach readback](frontier-support.ts) derives the two half-arm frames
 from each measured road outlet and the signed block address. Each half has
 two panels. Every panel needs complementary upward triangles of actual
