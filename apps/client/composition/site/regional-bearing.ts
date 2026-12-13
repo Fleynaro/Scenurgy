@@ -98,6 +98,8 @@ export interface RegionalBearingRead {
   readonly through?: true;
   /** Explicit limited embed approval. Not an implied lot or through-road join. */
   readonly embedded?: EmbeddedBearingLimits;
+  /** Borrow exact source support for a receiver that explicitly accepts a raised port. */
+  readonly raisedLotSource?: true;
 }
 type Refusal = "IncompleteContext" | "BudgetExceeded" | "Stale" | "Unsupported" | "Obstructed";
 const unresolved = (reason: Refusal) => ({ kind: "Unresolved", reason }) as const;
@@ -381,6 +383,7 @@ export async function inspectHeldSettlementBearing(
     const embedded = readEmbeddedBearingLimits(frontage?.embedded);
     if (
       !supportedWidth(widthMm) ||
+      (frontage?.raisedLotSource && !embedded) ||
       (frontage?.embedded !== undefined &&
         (!embedded || !hasEmbeddedBearing(kit) || frontage.through || frontage.lotSource))
     ) {
@@ -408,7 +411,7 @@ export async function inspectHeldSettlementBearing(
             { ...services, trace: telemetry.inject(span) },
             signal,
             !!frontage,
-            !!frontage?.lotSource,
+            !!(frontage?.lotSource || frontage?.raisedLotSource),
             held.scope.maxBytes,
             undefined,
             frontage?.through,

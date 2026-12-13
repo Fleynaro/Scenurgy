@@ -8,6 +8,12 @@ import {
   type RouteMesh,
 } from "@scenurgy/generation/routes/mesh";
 import type { BearingContributor } from "./bearing";
+import {
+  fitsEmbeddedEnvelope,
+  observeGroundBand,
+  readEmbeddedBearingLimits,
+  type EmbeddedBearingLimits,
+} from "./embedded-bearing";
 import { literalFaces, literalScale, literalTick, type FaceRefusal } from "./literal-faces";
 
 type Axis = 0 | 2;
@@ -34,11 +40,14 @@ export interface LiteralTransitionRequest {
  * Explicit two-measured-ends form. Both endpoints must be actual Float32
  * values measured from the owned indexed surfaces; no fabrication-rounding onto
  * the legacy 125 mm target grid is allowed. The narrow short-splice budgets,
- * flat-ground contact, exact wedge and separate ownership proof still apply.
+ * exact wedge and separate ownership proof still apply. The explicitly
+ * opted-in retaining profile keeps actual uneven terrain within the wedge.
  */
 export interface MeasuredPavementJoinRequest
   extends Omit<LiteralTransitionRequest, "toMm" | "profile"> {
   readonly toM: Vec3;
+  /** Independent depth ceilings for the entire actually clipped substrate. */
+  readonly embedded?: EmbeddedBearingLimits;
 }
 type TransitionRequest = LiteralTransitionRequest | MeasuredPavementJoinRequest;
 type EndpointMode = "legacy-grid" | "two-measured";
@@ -136,6 +145,7 @@ function shape(r: TransitionRequest, mode: EndpointMode): Shape | Refusal {
     if (
       !("toM" in r) ||
       "toMm" in r ||
+      (r.embedded !== undefined && !readEmbeddedBearingLimits(r.embedded)) ||
       !triple(r.toM) ||
       !r.toM.every((v) => Number.isFinite(v) && Math.abs(v) <= 64 && Math.fround(v) === v)
     )
@@ -307,16 +317,33 @@ function inspect(
     const ground = literalFaces(s.foundation[stream], area, remaining);
     if (typeof ground === "string") return failedFaces(ground, stream);
     remaining -= ground.examined;
-    if (ground.faces.some((face) => !respectsPatchHeight(face, area, bed, "atMost")))
-      return reject("Obstruction", stream);
-    const fit = covers(ground.faces, {
-      ...patch,
-      plane: bed,
-      u0: Math.min(a[axis], b[axis]),
-      u1: Math.max(a[axis], b[axis]),
-    });
-    if (fit === "Budget") return unknown("BudgetExceeded", stream);
-    if (fit !== "Covered") return unknown("Incomplete", stream);
+    const retaining = "toM" in r && r.embedded;
+    if (retaining) {
+      const band = observeGroundBand(ground.faces, area);
+      if (typeof band === "string")
+        return unknown(band === "BudgetExceeded" ? band : "Incomplete", stream);
+      if (
+        !fitsEmbeddedEnvelope(
+          band,
+          retaining,
+          bed / literalScale,
+          Math.min(a[1], b[1]) / literalScale,
+          Math.max(a[1], b[1]) / literalScale,
+        )
+      )
+        return reject("Obstruction", stream);
+    } else {
+      if (ground.faces.some((face) => !respectsPatchHeight(face, area, bed, "atMost")))
+        return reject("Obstruction", stream);
+      const fit = covers(ground.faces, {
+        ...patch,
+        plane: bed,
+        u0: Math.min(a[axis], b[axis]),
+        u1: Math.max(a[axis], b[axis]),
+      });
+      if (fit === "Budget") return unknown("BudgetExceeded", stream);
+      if (fit !== "Covered") return unknown("Incomplete", stream);
+    }
     for (const other of s.obstacles) {
       signal?.throwIfAborted();
       const built = literalFaces(other[stream], area, remaining);

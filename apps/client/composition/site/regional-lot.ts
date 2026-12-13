@@ -39,6 +39,12 @@ import {
   type MeasuredLot,
 } from "./regional-lot-binding";
 import { measureRegionalLot } from "./regional-lot-stock";
+import { hasEmbeddedBearing } from "./regional-grade";
+import {
+  raisedLotEdition,
+  readRaisedLotLimits,
+  type RaisedLotLimits,
+} from "./regional-lot-bearing";
 
 const namespace = "regionparcel";
 const version = "1.0.0";
@@ -144,7 +150,14 @@ async function assembly(
     verifiedRevision: head.revision + 1,
   };
   const data = freezeData({
-    edition: regionalLotEdition,
+    edition: ready.retaining ? raisedLotEdition : regionalLotEdition,
+    ...(ready.retaining && {
+      retaining: {
+        limits: ready.retaining.limits,
+        section: ready.retaining.section,
+        bedMm: ready.retaining.bedMm,
+      },
+    }),
     road: road.owner,
     port: port.digest,
     lot,
@@ -194,7 +207,8 @@ const reviewed = new WeakMap<
 
 /** Host review is explicit and appoints no other lot, no other port and no
  * interior traversal permission. The unchanged Coordinator commits only the
- * exact retained road and evidenced physically reachable house. */
+ * exact retained road and evidenced physically reachable house. An explicit
+ * separate raised profile accepts only the matching retained raised port. */
 export async function reviewRegionalLot(
   journal: WorldJournal,
   kit: SiteInstallation,
@@ -202,12 +216,23 @@ export async function reviewRegionalLot(
   commandId: DurableId,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  raised?: RaisedLotLimits,
 ) {
+  const retaining = readRaisedLotLimits(raised);
+  if (raised !== undefined && (!retaining || !hasEmbeddedBearing(kit))) return fail("Unsupported");
   const before = journal.snapshot(),
     { head, view } = before;
   if (head.parent || kit.metadata.lock !== head.catalog || !available(kit))
     return fail("Unsupported");
-  const requested = await measureRegionalLot(journal, kit, road, services, signal);
+  const requested = await measureRegionalLot(
+    journal,
+    kit,
+    road,
+    services,
+    signal,
+    undefined,
+    retaining,
+  );
   if (!current(journal, before, signal)) return fail("Stale");
   if (
     requested.kind !== "Measured" ||
@@ -267,7 +292,15 @@ export async function reviewRegionalLot(
         if (result.before !== view || !current(journal, before, context.signal))
           return fail("Stale");
         if (result.resultingCatalog !== head.catalog) return fail("RejectedAssignment");
-        const again = await measureRegionalLot(journal, kit, road, services, context.signal);
+        const again = await measureRegionalLot(
+          journal,
+          kit,
+          road,
+          services,
+          context.signal,
+          undefined,
+          retaining,
+        );
         if (!current(journal, before, context.signal)) return fail("Stale");
         if (again.kind !== "Measured") return fail("IncompleteContext");
         const rebuilt = await assembly(kit, head, checked.hash, again);
@@ -361,7 +394,14 @@ export async function restoreRegionalLot(
     binding.data.recipe !== house.recipe.digest
   )
     return;
-  const checked = await measureRegionalLot(journal, kit, road, services, signal, house);
+  const retaining = readRaisedLotLimits(saved.regionalLot.retaining);
+  if (
+    saved.regionalLot.edition === regionalLotEdition
+      ? saved.regionalLot.retaining !== undefined
+      : saved.regionalLot.edition !== raisedLotEdition || !hasEmbeddedBearing(kit) || !retaining
+  )
+    return;
+  const checked = await measureRegionalLot(journal, kit, road, services, signal, house, retaining);
   if (checked.kind !== "Measured" || checked.lot !== owner || !current(journal, before, signal))
     return;
   const prior = { ...head, revision: born.priorRevision };

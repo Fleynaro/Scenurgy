@@ -106,11 +106,13 @@ async function measure(
   {
     restored,
     lotSource,
+    raisedLotSource,
     companion,
     embedded,
   }: {
     readonly restored?: AssetBinding;
     readonly lotSource?: true;
+    readonly raisedLotSource?: true;
     readonly companion?: AssetBinding;
     readonly embedded?: EmbeddedBearingLimits;
   } = {},
@@ -123,6 +125,7 @@ async function measure(
   const stock = await inspectHeldSettlementBearing(journal, kit, hold, widthMm, services, signal, {
     ...(restored && { restored }),
     ...(lotSource && { lotSource }),
+    ...(raisedLotSource && { raisedLotSource }),
     ...(through && { through: true }),
     ...(companion && { companion }),
     ...(embedded && { embedded }),
@@ -562,7 +565,7 @@ export async function submitRegionalFrontage(
 /** Rebuild the exact historical admitted demand, both native tiers and the
  * receiver port before returning any runtime-ready asset. The option cannot
  * restore a copied route, establish vacant terrain, or admit a second writer. */
-export async function restoreRegionalFrontage(
+export function restoreRegionalFrontage(
   journal: WorldJournal,
   kit: SiteInstallation,
   owner: DurableId,
@@ -570,6 +573,48 @@ export async function restoreRegionalFrontage(
   signal: AbortSignal,
   lotSource?: true,
   companion?: AssetBinding,
+) {
+  return reopenRegionalFrontage(journal, kit, owner, services, signal, {
+    ...(lotSource && { lotSource }),
+    ...(companion && { companion }),
+  });
+}
+
+/** Recover only the exact raised receiver and its original lot soil. The
+ * old level-ramp or general Continue caller cannot acquire this profile
+ * by supplying a truthy flag or an apparent world elevation.
+ * @param journal - Authoritative current or replay view. @param kit - Exact producing catalog.
+ * @param owner - Actual raised road. @param services - Shared signed reader. @param signal - Scope lifetime.
+ * @param companion - An exact live already committed lot during readback, never a tentative owner. */
+export function restoreRaisedFrontageForLot(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  owner: DurableId,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+  companion?: AssetBinding,
+) {
+  return reopenRegionalFrontage(journal, kit, owner, services, signal, {
+    raisedLotSource: true,
+    ...(companion && { companion }),
+  });
+}
+
+async function reopenRegionalFrontage(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  owner: DurableId,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+  {
+    lotSource,
+    raisedLotSource,
+    companion,
+  }: {
+    readonly lotSource?: true;
+    readonly raisedLotSource?: true;
+    readonly companion?: AssetBinding;
+  },
 ) {
   const before = journal.snapshot();
   const { head, view } = before;
@@ -601,13 +646,14 @@ export async function restoreRegionalFrontage(
   const embedded = readEmbeddedBearingLimits(stored.routeConnect.demand.embedded);
   if (
     type === edition
-      ? stored.routeConnect.demand.embedded !== undefined
+      ? stored.routeConnect.demand.embedded !== undefined || raisedLotSource
       : type !== regionalEmbeddedEdition || !embedded || lotSource
   )
     return;
   const checked = await measure(journal, kit, before, used.obligation, widthMm, services, signal, {
     restored: bound,
     ...(lotSource && { lotSource }),
+    ...(raisedLotSource && { raisedLotSource }),
     ...(companion && { companion }),
     ...(embedded && { embedded }),
   });
@@ -628,7 +674,7 @@ export async function restoreRegionalFrontage(
   )
     return {
       ...result,
-      ...(lotSource &&
+      ...((lotSource || raisedLotSource) &&
         checked.stock.lotSource && {
           lotSource: checked.stock.lotSource,
           liveClaims: checked.stock.liveClaims,

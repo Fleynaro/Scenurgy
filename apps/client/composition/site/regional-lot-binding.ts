@@ -14,6 +14,8 @@ import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { AssetBinding, WorldHead } from "@scenurgy/world";
 import { measuredChoiceHoldSitePack } from "../settlement-hold";
 import { nativeIndexedDraw } from "../transport/native-connect-stock";
+import { raisedPavementSide } from "./regional-grade";
+import { raisedLotEdition } from "./regional-lot-bearing";
 import type { measureRegionalLot } from "./regional-lot-stock";
 
 export const regionalLotEdition = "site:exact-held-lot/v1";
@@ -27,6 +29,7 @@ export type MeasuredLot = Extract<
 
 const core = parseLocalId("premises", "");
 const link = parseLocalId("threshold-link", "");
+const terrace = parseLocalId("retaining-foundation", "");
 const entrance = parseLocalId("from-road", "");
 const unknownTransmission = parseSymbol("site:unmeasuredTransmission", "");
 const identity = { position: [0, 0, 0], rotation: [0, 0, 0, 1] } as const;
@@ -38,7 +41,10 @@ const orientations = [
   [0, -q, 0, q],
 ] as const;
 
-type NativeLotShape = Pick<MeasuredLot, "bounds" | "from" | "item" | "near" | "far" | "row">;
+type NativeLotShape = Pick<
+  MeasuredLot,
+  "bounds" | "from" | "item" | "near" | "far" | "row" | "retaining"
+>;
 type NativeVector = Parameters<typeof sealNumericMeshBuffer>[0];
 const maxColliderBands = 4;
 
@@ -65,7 +71,7 @@ async function sealColliderVector(vector: NativeVector, banding: boolean) {
  * @param kit - Measured installation. @param check - Indexed dry lot geometry.
  * @returns Verified SDK inputs bounded by existing renderer and collider caps. */
 async function prepareShape(kit: SiteInstallation, check: NativeLotShape) {
-  const { row, near, far, bounds, item } = check;
+  const { row, near, far, bounds, item, retaining } = check;
   const packageName = row.provider.split(":")[0];
   const pin = packageName && kit.metadata.packPin(packageName);
   if (!pin) return undefined;
@@ -118,6 +124,10 @@ async function prepareShape(kit: SiteInstallation, check: NativeLotShape) {
       };
     });
     draws.push(nativeIndexedDraw(link, join.geometry));
+    if (retaining) {
+      exactParts.add(terrace);
+      draws.push(nativeIndexedDraw(terrace, retaining.plate.geometry));
+    }
     return { exactParts: [...exactParts].sort(), draws };
   });
   const { max, min } = bounds;
@@ -128,6 +138,7 @@ async function prepareShape(kit: SiteInstallation, check: NativeLotShape) {
   const physical = [
     { id: core, mesh: near.contact },
     { id: link, mesh: near.join.collision },
+    ...(retaining ? [{ id: terrace, mesh: retaining.plate.collision }] : []),
   ];
   const allowBands =
     kit.metadata
@@ -159,17 +170,29 @@ async function prepareShape(kit: SiteInstallation, check: NativeLotShape) {
     parts: [
       { id: core, type: outputType, pose: identity },
       { id: link, type: outputType, parent: core, pose: identity },
+      ...(retaining ? [{ id: terrace, type: outputType, parent: core, pose: identity }] : []),
       ...parts,
     ],
     slots: [
       { id: link, part: link, substance: stone, appearance: stone, optical: { kind: "opaque" } },
+      ...(retaining
+        ? [
+            {
+              id: terrace,
+              part: terrace,
+              substance: stone,
+              appearance: stone,
+              optical: { kind: "opaque" as const },
+            },
+          ]
+        : []),
       ...slots,
     ],
     attachments: [
       {
         id: entrance,
         part: link,
-        contract: regionalLotMate,
+        contract: retaining ? raisedPavementSide : regionalLotMate,
         version: 1,
         required: true,
         tolerance: 0.001,
@@ -276,7 +299,8 @@ export async function bindMeasuredRegionalLot(
     const construction = {
       ...shape.coreShape,
       regionalLot: {
-        edition: regionalLotEdition,
+        edition: check.retaining ? raisedLotEdition : regionalLotEdition,
+        ...(check.retaining && { retaining: check.retaining.limits }),
         road: road.owner,
         routeRecipe: road.recipe.digest,
         hold: old.obligation,

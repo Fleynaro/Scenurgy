@@ -112,15 +112,68 @@ export function fitsEmbeddedBand(
   limits: EmbeddedBearingLimits,
   { soleMm, topMm }: Pick<EmbeddedSection, "soleMm" | "topMm">,
 ) {
-  const min = literalTick(Math.max(soleMm + eighthMm, topMm - limits.maxExposedMm) / 1000),
-    max = literalTick(Math.min(topMm - eighthMm, soleMm + limits.maxBuriedMm) / 1000);
+  return fitsEmbeddedEnvelope(band, limits, soleMm / 1000, topMm / 1000, topMm / 1000);
+}
+
+/** @param band - Coverage and extrema of the actual continuous original ground.
+ * @param limits - Explicit maximum exposure and burial from the reviewed profile.
+ * @param soleM - Horizontal structural base. @param lowestTopM - Lowest actual finished endpoint.
+ * @param highestTopM - Highest actual finished endpoint. Between them a planar ramp is affine.
+ * This deliberately uses the worst independent corners. It proves the whole uneven source
+ * is embedded continuously with no unsupported gaps while conservative slopes may refuse. */
+export function fitsEmbeddedEnvelope(
+  band: ObservedGroundBand,
+  limits: EmbeddedBearingLimits,
+  soleM: number,
+  lowestTopM: number,
+  highestTopM: number,
+) {
+  const sole = literalTick(soleM),
+    low = literalTick(lowestTopM),
+    high = literalTick(highestTopM),
+    expose = literalTick(limits.maxExposedMm / 1000),
+    bury = literalTick(limits.maxBuriedMm / 1000);
   return (
-    min !== undefined &&
-    max !== undefined &&
+    sole !== undefined &&
+    low !== undefined &&
+    high !== undefined &&
+    expose !== undefined &&
+    bury !== undefined &&
+    low <= high &&
+    high - sole <= (maxDepthMm / 1000) * literalScale &&
     band.lower <= band.upper &&
-    band.lower >= min &&
-    band.upper <= max
+    band.lower >= Math.max(sole + eighthTick, high - expose) &&
+    band.upper <= Math.min(low - eighthTick, sole + bury)
   );
+}
+
+/** @param band - Original continuous ground, not a derived flat replacement.
+ * @returns The highest compatible lattice sole at least 125 mm below the ground.
+ * A deeper base only increases maximum burial and cannot rescue a failed fit. */
+export function minimumEmbeddedSoleMm(band: ObservedGroundBand) {
+  return (Math.floor(band.lower / eighthTick) - 1) * eighthMm;
+}
+
+/** @param band - Continuous rectangular bearing evidence.
+ * @param limits - Explicit section bounds. @param atMm - Required finished deck level on the section lattice.
+ * @returns The minimal-depth real section at that level, or no verified fit. */
+export function embeddedSectionAt(
+  band: ObservedGroundBand,
+  limits: EmbeddedBearingLimits,
+  atMm: number,
+) {
+  if (
+    !readEmbeddedBearingLimits(limits) ||
+    !Number.isSafeInteger(band.lower) ||
+    !Number.isSafeInteger(band.upper) ||
+    band.lower > band.upper ||
+    !Number.isSafeInteger(atMm) ||
+    atMm % eighthMm
+  )
+    return;
+  const soleMm = minimumEmbeddedSoleMm(band);
+  if (!fitsEmbeddedBand(band, limits, { soleMm, topMm: atMm })) return;
+  return { ...band, soleMm, topMm: atMm } satisfies EmbeddedSection;
 }
 
 /** @param band - Continuous signed source band read before stock is generated.
@@ -129,17 +182,8 @@ export function fitsEmbeddedBand(
  * The closest safe eighth-metre levels minimize the solid's depth; the world
  * is not made to fit that level by grading or flattening any of its triangles. */
 export function selectEmbeddedSection(band: ObservedGroundBand, limits: EmbeddedBearingLimits) {
-  if (
-    !readEmbeddedBearingLimits(limits) ||
-    !Number.isSafeInteger(band.lower) ||
-    !Number.isSafeInteger(band.upper) ||
-    band.lower > band.upper
-  )
-    return;
-  const soleMm = (Math.floor(band.lower / eighthTick) - 1) * eighthMm;
   const topMm = (Math.ceil(band.upper / eighthTick) + 1) * eighthMm;
-  if (topMm - soleMm > maxDepthMm || !fitsEmbeddedBand(band, limits, { soleMm, topMm })) return;
-  return { ...band, soleMm, topMm } satisfies EmbeddedSection;
+  return embeddedSectionAt(band, limits, topMm);
 }
 
 /** @param mesh - One entire real bounded slab in a local metric frame.

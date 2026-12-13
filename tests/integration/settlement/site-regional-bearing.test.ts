@@ -52,11 +52,20 @@ import {
   raisedPavementSide,
   regionalEmbeddedBearingSitePack,
 } from "../../../apps/client/composition/site/regional-grade";
+import { measureRegionalLot } from "../../../apps/client/composition/site/regional-lot-stock";
+import {
+  regionalLotSitePack,
+  reviewRegionalLot,
+  restoreRegionalLot,
+  submitRegionalLot,
+} from "../../../apps/client/composition/site/regional-lot";
 import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
 import { openFrontierReader } from "../../../apps/client/compute/site";
 import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
-import { bakeSiteShape } from "../../../apps/client/rendering/site/native-ground";
+import { bakeSiteShape, siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import type { SolidRayDomain } from "../../../apps/client/physics/physical-ray";
 import { transport } from "../assets/site-transport";
 import { native } from "../physics/static-contact-scene";
 
@@ -691,3 +700,263 @@ it("measures clipped regional bearing bands across signed translation and unequa
   expect(invalid).toBeGreaterThan(0);
   expect(invalid).toBeLessThan(128);
 });
+
+/** Require a real Buildings foundation and aperture, not a detached same-height substitute. */
+it.each([
+  [
+    472913,
+    4.5,
+    0.53,
+    2500,
+    [
+      [64_100, -86_000],
+      [64_100, -85_999],
+    ],
+    true,
+    true,
+  ],
+  [
+    771281,
+    4,
+    0.48,
+    2000,
+    [
+      [-91_001, 54_000],
+      [-91_000, 54_000],
+    ],
+    false,
+    true,
+  ],
+  [
+    1121231,
+    4,
+    0.75,
+    2000,
+    [
+      [-91_001, 54_000],
+      [-91_000, 54_000],
+    ],
+    false,
+    false,
+  ],
+] as const)(
+  "reaches an actual held native Buildings threshold from a raised regional road (%i @ %i)",
+  async (seed, pitch, relief, width, edge, transpose, fitsPage) => {
+    const kit = await installPinnedSiteProviders(nativeStandardPins, [
+      settlementHoldSitePack,
+      nativeConnectSitePack,
+      regionalFrontageSitePack,
+      regionalEmbeddedBearingSitePack,
+      regionalLotSitePack,
+    ]);
+    const telemetry = new Telemetry("test.raised-regional-lot", false);
+    const span = telemetry.start("raised-road.seat-and-threshold");
+    const lane = transport(telemetry, kit),
+      coldLane = transport(telemetry, kit);
+    const services = (channel: typeof lane) => ({
+      pool: channel.pool,
+      telemetry,
+      trace: telemetry.inject(span),
+    });
+    const limits = { maxExposedMm: 750, maxBuriedMm: 750, gradePermille: 150 };
+    try {
+      const { world, root, permitted } = await open(kit, seed, pitch, edge, relief, transpose);
+      const [tract] = world.read().occupancy(siteFrame, 20).assets;
+      const claims = world.read().occupancy(siteFrame, 20).reservations;
+      assert(tract && claims.length > 1);
+      const paved = await reviewRegionalFrontage(
+        world,
+        kit,
+        permitted.edge,
+        width,
+        id("raised-housing-road"),
+        services(lane),
+        signal,
+        { maxExposedMm: 750, maxBuriedMm: 750 },
+      );
+      assert(paved.kind === "Review", JSON.stringify(paved));
+      const built = await submitRegionalFrontage(world, paved, signal);
+      assert(built.kind === "Committed", JSON.stringify(built));
+      const road = world.read().asset(paved.owner),
+        used = world.read().reservationUse(paved.owner);
+      assert(road && used);
+      const prior = world.captureRootCheckpoint();
+      const review = (nonce: string, profile?: typeof limits) =>
+        reviewRegionalLot(world, kit, road.owner, id(nonce), services(lane), signal, profile);
+      await expect(review("not-level")).resolves.toMatchObject({ kind: "Unresolved" });
+      await expect(
+        review("burial-forbidden", { ...limits, maxBuriedMm: 125 }),
+      ).resolves.toMatchObject({ kind: "Unresolved" });
+      const measured = await measureRegionalLot(
+        world,
+        kit,
+        road.owner,
+        services(lane),
+        signal,
+        undefined,
+        limits,
+      );
+      if (!fitsPage) {
+        expect(measured).toMatchObject({
+          kind: "Unresolved",
+          reason: "Ground",
+          diagnostics: { stage: "original-coverage" },
+        });
+        await expect(review("refuse-unread-adjacent-footing", limits)).resolves.toMatchObject({
+          kind: "Unresolved",
+        });
+        expect(world.captureRootCheckpoint().batches).toEqual(prior.batches);
+        expect(world.read().occupancy(siteFrame, 20).assets).toHaveLength(2);
+        return;
+      }
+      await expect(
+        measureRegionalLot(world, kit, road.owner, services(lane), signal, undefined, {
+          ...limits,
+          gradePermille: 100,
+        }),
+      ).resolves.toMatchObject({
+        kind: "Unresolved",
+        reason: "Ground",
+        diagnostics: { stage: "endpoint-grade" },
+      });
+      assert(
+        measured.kind === "Measured" && measured.retaining,
+        JSON.stringify(measured.kind === "Measured" ? measured.from : measured),
+      );
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+        console.log("raised threshold", {
+          system: measured.row.provider,
+          section: measured.retaining.section,
+          from: measured.from,
+          to: measured.near.target,
+          bed: measured.retaining.bedMm,
+          charge: measured.charge,
+        });
+      expect(measured.row.type).toBe("built:Dwelling");
+      expect(measured.from[2] - measured.near.target[2]).toBe(1);
+      expect(measured.near.target[1] - measured.from[1]).toBe(0.125);
+      expect(measured.retaining.section.topMm / 1000).toBe(measured.near.target[1] - 0.125);
+      const reviewed = await review("dwelling-with-seat", limits);
+      assert(reviewed.kind === "Review", JSON.stringify(reviewed));
+      expect(world.captureRootCheckpoint()).toEqual(prior);
+      const accepted = await submitRegionalLot(world, reviewed, signal);
+      assert(accepted.kind === "Committed", JSON.stringify(accepted));
+      const saved = world.captureRootCheckpoint();
+      expect(saved.head.revision).toBe(4);
+      expect(world.read().asset(road.owner)).toBe(road);
+      expect(world.read().reservationUse(road.owner)).toBe(used);
+      expect(world.read().asset(tract.owner)).toBe(tract);
+      for (const claim of claims) expect(world.read().reservation(claim.id)).toBe(claim);
+      const cold = WorldJournal.recover(root, structuredClone(saved));
+      const kept = await restoreRegionalLot(cold, kit, reviewed.owner, services(coldLane), signal);
+      assert(kept?.checked.retaining);
+      expect(kept.asset).toEqual(cold.read().asset(reviewed.owner));
+      expect(kept.checked.near.target).toEqual(kept.checked.far.target);
+      expect(kept.checked.retaining.section).toEqual(measured.retaining.section);
+      expect(kept.contacts.map(({ id: part }) => part)).toEqual([
+        "premises",
+        "threshold-link",
+        "retaining-foundation",
+      ]);
+      expect(validatePreparedAsset(kept.asset.recipe).construction.attachments[0]?.contract).toBe(
+        raisedPavementSide,
+      );
+      const selected = kept.checked;
+      const retainingSeat = selected.retaining;
+      assert(retainingSeat);
+      const ownUse = cold.read().reservationUse(kept.asset.owner);
+      assert(ownUse);
+      const axis = selected.port.outward[0] === 0 ? 1 : 0;
+      const over = selected.port.outward[axis] > 0;
+      expect(ownUse.bounds[over ? "min" : "max"][axis]).toBe(
+        used.bounds[over ? "max" : "min"][axis],
+      );
+      expect(ownUse.witness).toBe(used.witness);
+      // Cook the recovered authoritative buffers, not a mock plane: the
+      // actual player capsule must move uphill through the separate ramp,
+      // reach the Buildings apron, then descend to the retained parent road.
+      await native((scene, physics) => {
+        const owners = new Map<PhysicsBody, ReturnType<typeof id>>();
+        const retire: (() => void)[] = [];
+        let tick = 0;
+        const start = selected.from[2] + 0.63;
+        const end = selected.near.target[2] - 0.53;
+        const ramp = id("physically-raised-splice"),
+          plate = id("physically-retained-plate");
+        const domain = (): SolidRayDomain => ({
+          frame: siteFrame,
+          epoch: 1,
+          tick,
+          owners,
+          covered: { min: [-3, -2, end - 1], max: [3, 5, start + 1] },
+        });
+        const walk = createGroundedTraversal(scene, domain, siteWalker);
+        try {
+          for (const [owner, mesh] of [
+            [tract.owner, selected.soil.collision],
+            [road.owner, selected.roadContact],
+            [plate, retainingSeat.plate.collision],
+            [ramp, selected.near.join.collision],
+            [kept.asset.owner, selected.near.contact],
+          ] as const) {
+            const node = new TransformNode(owner, scene);
+            const shape = bakeSiteShape(scene, { ...mesh, owner });
+            const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+            body.shape = shape;
+            owners.set(body, owner);
+            retire.push(() => {
+              body.dispose();
+              shape.dispose();
+              node.dispose();
+            });
+          }
+          for (const [probe, owner, y] of [
+            [start, road.owner, selected.from[1]],
+            [
+              (selected.from[2] + selected.near.target[2]) / 2,
+              ramp,
+              (selected.from[1] + selected.near.target[1]) / 2,
+            ],
+            [end, kept.asset.owner, selected.near.target[1]],
+          ] as const) {
+            const hit = physics.raycast(new Vector3(0, 1.5, probe), new Vector3(0, -1, probe));
+            expect(hit.body && owners.get(hit.body)).toBe(owner);
+            expect(hit.hitPointWorld.y).toBeCloseTo(y, 5);
+          }
+          // Reset takes the actual capsule centre, not feet height. Drop
+          // from within its existing certified ground-search band.
+          const startY = selected.from[1] + siteWalker.height / 2 + siteWalker.skinMetres + 0.2;
+          const placed = walk.reset(domain(), [0, startY, start]);
+          assert(placed.kind === "Placed", JSON.stringify(placed));
+          expect(placed.pose.support).toBe(road.owner);
+          const crossed = new Set<string>();
+          const travel = (a: number, b: number) => {
+            const steps = Math.ceil(Math.abs(b - a) / siteWalker.stepMetres);
+            for (let i = 0; i < steps; ++i) {
+              tick++;
+              const next = walk.step(domain(), [0, (b - a) / (steps * siteWalker.stepMetres)]);
+              assert(next.kind === "Moved", JSON.stringify({ tick, next }));
+              crossed.add(next.pose.support);
+            }
+          };
+          travel(start, end);
+          expect(walk.snapshot()?.support).toBe(kept.asset.owner);
+          travel(end, start);
+          expect(walk.snapshot()?.support).toBe(road.owner);
+          expect(crossed).toContain(ramp);
+          expect(tick).toBeGreaterThan(30);
+        } finally {
+          walk.dispose();
+          for (const free of retire) free();
+        }
+        return Promise.resolve();
+      });
+      expect(cold.captureRootCheckpoint()).toEqual(saved);
+    } finally {
+      lane.pool.dispose();
+      coldLane.pool.dispose();
+      telemetry.finish(span, "ok");
+    }
+  },
+  30_000,
+);

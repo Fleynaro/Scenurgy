@@ -41,6 +41,32 @@ cannot mate a legacy at-grade lot/ramp automatically. A later verified
 transition must supply that independent connection. This is a static
 geometry fit, not structural capacity or arbitrary sloped street topology.
 
+A separately reviewed [raised parcel receiver](../../../apps/client/composition/site/regional-lot.ts)
+can attach an installed real Buildings shell to that same typed edge. It
+reads the actual downward native rectangle independently in both draw and
+contact streams at both detail tiers, and seats it on a closed plate made
+by the existing planar stock provider. Any widening to the plate's 125 mm
+construction grid must still be inside the original observed, empty held
+scope. A small bounded vertical search respects both the continuous source
+band and the Director's explicit walking-grade ceiling. The already checked
+literal wedge now has an opt-in embedded bearing mode, not a promise that the
+old flat-ground adapter will work at this grade. It measures the actual
+two apertures, verifies the entire inclined pavement and retains the original
+soil. With a positive result the native house, plate and join share the
+same ordinary single-lot reservation write; the parent road and terrain
+remain separate and untouched. No interior or door action is implied.
+
+The two held-out raised-house cases have a 1.0 m join with 125 mm rise
+(625–750 mm and 500–625 mm), replay both actual Buildings tiers, and require
+only one authorized original native soil page under the particular lot.
+They charge 823,534 and 867,720 B for measured lot preparation, respectively.
+Native Havok rays attribute the runway, wedge, and apron to their actual
+contact shapes; an ordinary capsule walks uphill and back downhill in both
+restored Worlds. A genuine house spanning unobserved ground past that page still refuses
+without changing its accepted road, as do stricter grade and burial caps.
+No provider default, player automatic behavior or neighboring page grant is
+introduced.
+
 The [held-out native and analytic regressions](../../../tests/integration/settlement/site-regional-bearing.test.ts)
 exercise two distant axes, explicit too-tight approvals, a removed actual
 slab facet, and 128 exact plane-clipping oracles. Cold recovery rechecks
@@ -50,9 +76,9 @@ span 52 × 2 m and 58.5 × 2.5 m at roughly 6,772 and 7,723 km from the start.
 Each proof inspects 512 candidate stations, reads just two signed pages
 (40,552 and 53,568 B), and charges 151,768 and 177,456 B respectively.
 No new Worker, intervening page, retained Terrain recipe change or implicit
-authoring action is involved. The detached road-and-lot ranker retains its
-level-only proof until an independently measured raised transition can
-actually reach a building.
+authoring action is involved. The detached road-and-lot ranker still uses its
+historic level-only proof; this retained raised receiver is an explicit
+scoped authoring option, not an automatic ranking or Continue change.
 
 [Road proposal](proposal.ts) negotiates a local topology over finite station and junction
 centre domains supplied by a surveyed area. Fixed positions are singleton domains.

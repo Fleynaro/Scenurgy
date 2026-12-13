@@ -19,7 +19,11 @@ import {
   siteChartPointMm,
 } from "@scenurgy/settlement-pack/frontier";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
-import { literalFaces, literalTick } from "@scenurgy/settlement-pack/transport/literal-exact";
+import {
+  literalFaces,
+  literalScale,
+  literalTick,
+} from "@scenurgy/settlement-pack/transport/literal-exact";
 import {
   buildMeasuredPavementJoin,
   verifyMeasuredPavementJoin,
@@ -33,7 +37,13 @@ import type {
   RegionalBearingServices,
   VerifiedRegionalFrontage,
 } from "./regional-bearing";
-import { restoreRegionalFrontage } from "./regional-frontage";
+import { restoreRaisedFrontageForLot, restoreRegionalFrontage } from "./regional-frontage";
+import {
+  measureLotSole,
+  prepareRetainedLotSeat,
+  sameLotSole,
+  type RaisedLotLimits,
+} from "./regional-lot-bearing";
 
 const streams = ["geometry", "collision"] as const;
 const levels = ["near", "far"] as const;
@@ -233,18 +243,13 @@ export async function measureRegionalLot(
   services: RegionalBearingServices,
   signal: AbortSignal,
   recovered?: AssetBinding,
+  retaining?: RaisedLotLimits,
 ) {
   const { head, view } = world.snapshot();
   const current = () => !signal.aborted && world.head() === head && world.read() === view;
-  const retained = await restoreRegionalFrontage(
-    world,
-    kit,
-    road,
-    services,
-    signal,
-    true,
-    recovered,
-  );
+  const retained = retaining
+    ? await restoreRaisedFrontageForLot(world, kit, road, services, signal, recovered)
+    : await restoreRegionalFrontage(world, kit, road, services, signal, true, recovered);
   signal.throwIfAborted();
   if (!current()) return reason("Stale");
   if (!retained?.lotSource || !retained.roadTiers || !retained.roadOriginMm || !retained.liveClaims)
@@ -269,6 +274,7 @@ export async function measureRegionalLot(
       lot: parseDurableId("regionparcel:" + keys, ""),
       approach: parseDurableId("regionparcel-ramp:" + keys, ""),
       allowance: ground.holdBudget,
+      ...(retaining && { retaining }),
     },
     current,
     signal,
@@ -334,6 +340,7 @@ interface DryLotConstructionInput {
   readonly lot: DurableId;
   readonly approach: DurableId;
   readonly allowance: number;
+  readonly retaining?: RaisedLotLimits;
 }
 
 /** Use identical stock, tolerances and immutable source checks in authoring
@@ -354,16 +361,16 @@ async function measureLotConstruction(
     lot,
     approach,
     allowance,
+    retaining,
   }: DryLotConstructionInput,
   current: () => boolean,
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
   if (!current()) return reason("Stale");
-  // Reusing an existing level construction profile does not imply a method
-  // to grade or replace a rolling slope. This first host accepts a cold
-  // original flat zero datum in both actual support streams.
-  if (ground.flatLevelM !== 0) return reason("Unsupported");
+  // Historical lot delivery still certifies only the original level ground.
+  // The independently opted-in retaining path has no terrain edit authority.
+  if (!retaining && ground.flatLevelM !== 0) return reason("Unsupported");
   const item = ground.lot.item;
   const row = kit.stock.form(item.form);
   if (!row?.verify || !row.entrance)
@@ -390,11 +397,9 @@ async function measureLotConstruction(
   const soil = rebase(ground.ground, soilFrame);
   const pitch = chart.pitchMm / 1000;
   const materialBudget = Math.min(ground.holdBudget, award, allowance);
-  const built = [];
+  const raw = [];
   let charge = sheetBytes(soil) + sheetBytes(ground.ground);
-  for (const [i, detail] of levels.entries()) {
-    const approachStock = roadTiers[i];
-    if (!approachStock) return reason("Aperture");
+  for (const detail of levels) {
     const delivered = materializeMeasuredPlacedStock(
       item,
       pitch,
@@ -417,15 +422,93 @@ async function measureLotConstruction(
     const door = actualApron(geometry, hit, item.id);
     const body = aabb([...geometry.batches, hit]);
     if (!door || !body || body.max[2] !== target[2]) return reason("Aperture");
+    charge +=
+      frontierPacketBytes(geometry) +
+      slotBytes +
+      hit.positions.byteLength +
+      hit.indices.byteLength +
+      sheetBytes(door);
+    if (charge > materialBudget) return reason("BudgetExceeded");
+    raw.push({ detail, target, geometry, hit, door, body });
+  }
+  const [close, distant] = raw;
+  if (!close || !distant || close.target.some((n, i) => n !== distant.target[i]))
+    return reason("Aperture");
+  let support: Extract<ReturnType<typeof prepareRetainedLotSeat>, { kind: "Seated" }> | undefined;
+  if (retaining) {
+    // Freeze the recipient's actual downward base independently in both
+    // representations and both streams before moving it vertically.
+    const base = measureLotSole(close.geometry.batches, close.body.min[1]);
+    if (
+      !base ||
+      raw.some(({ geometry, hit, body }) => {
+        const visible = measureLotSole(geometry.batches, body.min[1]);
+        const native = measureLotSole([hit], body.min[1]);
+        return !visible || !native || !sameLotSole(base, visible) || !sameLotSole(base, native);
+      })
+    )
+      return { ...reason("Ground"), stage: "native-sole" };
+    const seated = prepareRetainedLotSeat(frame, base, close.target, from, soil, retaining, signal);
+    if (seated.kind === "Unresolved")
+      return { ...reason("Ground"), stage: "retained-seat", diagnostics: seated };
+    support = seated;
+    charge += sheetBytes(support.plate);
+    if (charge > materialBudget) return reason("BudgetExceeded");
+  }
+  const built = [];
+  for (const [i, source] of raw.entries()) {
+    const approachStock = roadTiers[i];
+    if (!approachStock) return reason("Aperture");
+    const { detail, hit } = source;
+    let geometry = source.geometry;
+    if (support) {
+      // These are freshly emitted private stock buffers, not old signed
+      // page data or an installed immutable provider asset. Translate both
+      // independent outputs identically without another full native copy.
+      for (const mesh of [...geometry.batches, hit])
+        for (let j = 1; j < mesh.positions.length; j += 3)
+          mesh.positions[j] = Number(mesh.positions[j]) + support.shift;
+      const at = ([x, y, z]: Vec3): Vec3 => [x, Math.fround(y + support.shift), z];
+      const extent = ({ min, max }: SiteGeometry["bounds"]) => ({ min: at(min), max: at(max) });
+      geometry = {
+        ...geometry,
+        bounds: extent(geometry.bounds),
+        owners: geometry.owners.map((owner) => ({ ...owner, bounds: extent(owner.bounds) })),
+      };
+    }
+    const target = support ? apron(geometry) : source.target;
+    const door = support ? actualApron(geometry, hit, item.id) : source.door;
+    if (!target || !door) return reason("Aperture");
+    if (support) {
+      const level = support.section.topMm / 1000;
+      const expected = { ...support.bearing, level: level * literalScale };
+      const visible = measureLotSole(geometry.batches, level);
+      const native = measureLotSole([hit], level);
+      if (
+        target[1] !== support.targetY ||
+        !visible ||
+        !native ||
+        !sameLotSole(expected, visible) ||
+        !sameLotSole(expected, native)
+      )
+        return { ...reason("Ground"), stage: "retained-contact" };
+    }
     const request = {
       frame,
       owner: approach,
-      bedM: 0,
+      bedM: (support?.bedMm ?? 0) / 1000,
       fromM: from,
       toM: target,
       widthMm: 1000,
       headroomMm: 2000,
-      gradePermille: 150,
+      gradePermille: retaining?.gradePermille ?? 150,
+      ...(support &&
+        retaining && {
+          embedded: {
+            maxExposedMm: retaining.maxExposedMm,
+            maxBuriedMm: retaining.maxBuriedMm,
+          },
+        }),
     };
     const survey = {
       from: { id: road, frame: request.frame, ...rebase(approachStock, roadFrame) },
@@ -439,13 +522,7 @@ async function measureLotConstruction(
     const checked = verifyMeasuredPavementJoin(request, survey, join.stock, signal);
     if (checked.kind !== "Verified")
       return { ...reason("Aperture"), evidence: { from, target, joint: checked } };
-    charge +=
-      frontierPacketBytes(geometry) +
-      slotBytes +
-      hit.positions.byteLength +
-      hit.indices.byteLength +
-      sheetBytes(door) +
-      sheetBytes(join.stock);
+    charge += sheetBytes(join.stock) + (support ? sheetBytes(door) : 0);
     if (charge > materialBudget) return reason("BudgetExceeded");
     built.push({
       detail,
@@ -472,9 +549,10 @@ async function measureLotConstruction(
       contact,
       join.geometry,
       join.collision,
+      ...(support ? [support.plate.geometry, support.plate.collision] : []),
     ]),
   );
-  if (!bounds || !supportsLot(soil, bounds, signal)) return reason("Ground");
+  if (!bounds || (!support && !supportsLot(soil, bounds, signal))) return reason("Ground");
   // Check continuous occupation against every other visible or solid object
   // in the actual authenticated ownerless page. The explicitly mated road is
   // separate. Objects or missing pages never impersonate vacant land.
@@ -492,13 +570,14 @@ async function measureLotConstruction(
   if (Math.min(x0, z0) < pageLow || Math.max(x1, z1) > pageHigh) return reason("Ground");
   if (
     ground.obstacles.some(
-      ({ span }) =>
+      ({ span, preserveProjection }) =>
         span.min[0] < x1 &&
         span.max[0] > x0 &&
         span.min[2] < z1 &&
         span.max[2] > z0 &&
-        span.min[1] < Math.max(2, bounds.max[1]) &&
-        span.max[1] > 0,
+        (preserveProjection ||
+          (span.min[1] < Math.max(2, bounds.max[1]) &&
+            span.max[1] > (support ? bounds.min[1] : 0))),
     )
   )
     return reason("Overlap");
@@ -524,6 +603,16 @@ async function measureLotConstruction(
     land: await sheetHashes(soil),
     from,
     to: near.target,
+    ...(support &&
+      retaining && {
+        retaining: {
+          limits: retaining,
+          section: support.section,
+          shift: support.shift,
+          bearing: support.bearing,
+          plate: await sheetHashes(support.plate),
+        },
+      }),
   });
   if (!current()) return reason("Stale");
   return {
@@ -543,5 +632,6 @@ async function measureLotConstruction(
     from,
     seal,
     charge,
+    ...(support && retaining && { retaining: { ...support, limits: retaining } }),
   };
 }
