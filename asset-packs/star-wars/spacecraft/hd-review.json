@@ -62,6 +62,7 @@
       "model": "eta-2-jedi-starfighter",
       "preset": 0,
       "file": "eta-2-jedi-starfighter.jpg",
+      "camera": [-4.7, 4.65, 5.45, 0, 0.8, 0, 0.653],
       "quality": "hd",
       "context": true
     },
@@ -95,6 +96,7 @@
       "model": "eta-2-jedi-starfighter",
       "preset": 3,
       "file": "eta-2-jedi-starfighter-flight.jpg",
+      "camera": [-4.9, 4.2, 5.65, 0, 0.95, 0, 0.69],
       "quality": "hd",
       "context": true
     },
@@ -127,9 +129,9 @@
     {
       "pack": "star-wars",
       "model": "eta-2-jedi-starfighter",
-      "preset": 0,
+      "preset": 6,
       "file": "eta-2-jedi-starfighter-detail.jpg",
-      "camera": [2.5, 2, 2.4, 0, 1.1, -0.38, 0.59],
+      "camera": [0.16, 2.65, 0.46, 0, 1.05, -0.9, 0.74],
       "quality": "hd",
       "context": true
     },

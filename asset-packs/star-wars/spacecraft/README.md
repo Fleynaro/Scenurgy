@@ -37,11 +37,11 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Republic Gunship LAAT/i](ships/laat/README.md)                    | Republic transport            | orbit |    35,224 / 16,344 / 5,258 |       2,001,840 |      75 |
 | [Munificent-class star frigate](ships/munificent/README.md)        | Munificent-class star frigate | orbit |    34,380 / 13,598 / 5,284 |       1,870,344 |      83 |
 | [Imperial Star Destroyer](ships/star-destroyer/README.md)          | Imperial fleet                | orbit |    45,248 / 15,654 / 4,558 |       2,460,096 |      42 |
-| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |      9,886 / 5,256 / 1,824 |         557,988 |      11 |
+| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |     16,088 / 8,000 / 4,842 |         931,392 |      18 |
 | [Vulture Droid · Droid Starfighter](ships/vulture-droid/README.md) | Invisible Hand                | deck  |      7,108 / 2,968 / 1,032 |         396,312 |      10 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Theed · Royal hangar          | deck  |     28,624 / 9,992 / 2,480 |         584,256 |       6 |
 | [Naboo N-1 Starfighter](ships/naboo-n1-starfighter/README.md)      | Naboo gold                    | orbit |    23,972 / 10,844 / 6,370 |       1,179,320 |      22 |
-| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Coruscant · Deployed          | orbit |      9,390 / 4,920 / 1,680 |         525,828 |      11 |
+| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Coruscant · Deployed          | orbit |     15,592 / 7,664 / 4,698 |         899,232 |      18 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Departure                     | orbit |     27,360 / 9,512 / 2,280 |         545,232 |       5 |
 
 The [Venator refit](ships/venator/README.md) is a separate, newer Models
@@ -50,11 +50,11 @@ this table. See [the connected decks](../levels/venator/layout/README.md).
 
 ### Close inspection
 
-These optional shots use the same near preset, materials, light rig and geometry as the corresponding overview. Only the camera changes. Coordinates are local metres; FOV is vertical in radians. No crop or enlargement is applied to the overview image.
+These optional shots use the same near preset, materials, light rig and geometry as the corresponding overview. Only the camera changes, except for the Eta-2 boarding view which raises the canopy (preset 6). Coordinates are local metres; FOV is vertical in radians. No crop or enlargement is applied to the overview image.
 
 | Detail                                                               | Eye              | Target        |   FOV |
 | -------------------------------------------------------------------- | ---------------- | ------------- | ----: |
 | [Imperial Star Destroyer](ships/star-destroyer/hd-detail.jpg)        | 305, 384, -102   | 0, 263, -510  | 0.445 |
 | [Millennium Falcon](ships/millennium-falcon/hd-detail.jpg)           | 17.8, 11.2, 14.6 | 0, 1, 0       | 0.435 |
-| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/hd-detail.jpg) | 2.5, 2, 2.4      | 0, 1.1, -0.38 |  0.59 |
+| [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/hd-detail.jpg) | 0.16, 2.65, 0.46 | 0, 1.05, -0.9 |  0.74 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/hd-detail.jpg)     | -18, 13.3, 29    | 0, 4, -3      |  0.56 |

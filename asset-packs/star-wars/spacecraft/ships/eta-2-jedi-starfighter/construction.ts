@@ -1,3 +1,8 @@
+import { astromechAnchor, astromechBay } from "../../shared/astromech-well";
+import { wellLip, retainer } from "./refit/berth";
+import { actisHinge, leaf } from "./refit/foils";
+import { entryPort, eyePort, seatPort, type Refinement } from "./refit/controls";
+import { pilotFrame } from "./refit/pilot";
 import type {
   AssetConstruction,
   AttachmentPort,
@@ -22,18 +27,22 @@ export const limits = [20000, 9500, 3800].map((maxTriangles) => ({
 const key = (name: string) => parseLocalId(name, "");
 const aligned: LocalPose["rotation"] = [0, 0, 0, 1];
 /** @param p - Prepared design. @returns A single authoritative occurrence
- * graph. Construction does not visit the draw callbacks. Both the preview
+ * graph. @param fit - Optional replacement fittings for Models. Construction does not visit the draw callbacks. Both the preview
  * and the factory use the same graph, including each optional piece. */
-export function drawing(p: Eta2Controls) {
+export function drawing(p: Eta2Controls, fit?: Refinement) {
   const pieces: Piece[] = [];
   const put: Put = (name, role, parent, centre, coat, draw, through = 2) =>
     pieces.push({ name, role, parent, centre, coat, draw, through });
-  cockpit(p, put);
+  cockpit(p, put, fit);
   for (const side of [-1, 1]) {
-    wing(p, side, put);
-    for (const sign of [-1, 1]) radiator(p, side, sign, put);
+    wing(p, side, put, !!fit);
+    for (const sign of [-1, 1]) {
+      if (fit) leaf(p, fit, side, sign, put);
+      else radiator(p, side, sign, put);
+    }
   }
-  hardware(p, put);
+  hardware(p, put, !!fit);
+  if (fit?.collar) retainer(p, put);
   return pieces;
 }
 /** A public docking point is in metres relative to the floor datum. */
@@ -79,10 +88,10 @@ export function eta2Anchors(overrides: Partial<Eta2Controls> = {}): {
     ...(!p.cover ? { socket: anchor("socket", socketPoint(p), 0.478, 0.478) } : {}),
   };
 }
-/** @param p - Validated controls. @returns Pinned semantics, attachment
+/** @param p - Validated controls. @param fit - Optional Models refit. @returns Pinned semantics, attachment
  * evidence and coarse contact volumes independent of the view distance. */
-export function eta2Construction(p: Eta2Controls): AssetConstruction {
-  const all = drawing(p),
+export function eta2Construction(p: Eta2Controls, fit?: Refinement): AssetConstruction {
+  const all = drawing(p, fit),
     k = p.length / 5.47;
   const centres = new Map(all.map((part) => [part.name, part.centre]));
   const relative = (point: Vec3, owner?: string): Vec3 => {
@@ -106,12 +115,31 @@ export function eta2Construction(p: Eta2Controls): AssetConstruction {
     attachments.push({
       id: key("socket"),
       part: key("socket"),
-      contract: starKey("eta2.domePort"),
+      contract: fit ? starKey("hand.deckMount") : starKey("eta2.domePort"),
       version: 1,
       pose: { position: [0, 0, 0], rotation: aligned },
       tolerance: 0.002,
       required: true,
     });
+  if (fit && p.upholstery) {
+    const frame = pilotFrame(fit);
+    for (const [id, part, contract, point] of [
+      ["pilot", "seat", seatPort, frame.seat],
+      ["eye", "seat", eyePort, frame.eye],
+      ["boarding", "rim", entryPort, frame.entry],
+    ] as const) {
+      if (id === "boarding" && p.canopy < 62) continue;
+      attachments.push({
+        id: key(id),
+        part: key(part),
+        contract,
+        version: 1,
+        pose: { position: relative(point, part), rotation: aligned },
+        tolerance: 0.002,
+        required: false,
+      });
+    }
+  }
   const colliders: ColliderRecipe[] = [];
   const box = (
     part: string,
@@ -130,7 +158,32 @@ export function eta2Construction(p: Eta2Controls): AssetConstruction {
   };
   // Preserve the central notch and the raised lid instead of sealing every
   // negative space with a single full-width vehicle blocker.
-  box("capsule", "body", [0, 0.83, -1.001], [1.235, 0.87, 2.043]);
+  const lip = wellLip(p),
+    floor = astromechAnchor(lip, 1),
+    { halfWidth: wBay, halfLength: lBay, depth } = astromechBay;
+  if (fit) {
+    box("well", "floor", [0, 0.61, -0.902], [0.816, 0.048, 1.223]);
+    if (p.upholstery)
+      box("seat", "cushion", sub(pilotFrame(fit).seat, [0, 0.051, 0]), [0.467, 0.102, 0.487]);
+    box("socket", "floor", sub(floor, [0, 0.022, 0]), [2 * wBay + 0.04, 0.044, 2 * lBay + 0.04]);
+    for (const k of [-1, 1]) {
+      const id = k < 0 ? "left" : "right";
+      box("well", id, [k * 0.446, 0.811, -0.926], [0.112, 0.396, 1.144]);
+      box(
+        "socket.shell",
+        id,
+        [lip[0] + k * (wBay + 0.01), lip[1] - depth / 2, lip[2]],
+        [0.02, depth, 2 * lBay],
+      );
+      box(
+        "socket.shell",
+        k < 0 ? "aft" : "fore",
+        [lip[0], lip[1] - depth / 2, lip[2] + k * (lBay + 0.01)],
+        [2 * wBay + 0.04, depth, 0.02],
+      );
+    }
+    if (p.cover) box("socket.cover", "shutter", lip, [2 * wBay + 0.008, 0.026, 2 * lBay + 0.008]);
+  } else box("capsule", "body", [0, 0.83, -1.001], [1.235, 0.87, 2.043]);
   box("cowl", "rear", [0, 1.07, -1.91], [1.054, 1.24, 0.872]);
   const hinge = canopyFrame(p),
     angle = -radians(p.canopy) / 2;
@@ -141,8 +194,8 @@ export function eta2Construction(p: Eta2Controls): AssetConstruction {
     [0.931, 0.28, 1.49],
     [Math.sin(angle), 0, 0, Math.cos(angle)],
   );
-  if (p.cover) box("socket.cover", "cap", socketPoint(p), [0.411, 0.39, 0.411]);
-  const stations = wingStations(p);
+  if (!fit && p.cover) box("socket.cover", "cap", socketPoint(p), [0.411, 0.39, 0.411]);
+  const stations = wingStations(p, !!fit);
   for (const side of [-1, 1]) {
     const name = side < 0 ? "port" : "starboard";
     for (let i = 1; i < stations.length; i++) {
@@ -151,6 +204,26 @@ export function eta2Construction(p: Eta2Controls): AssetConstruction {
       const z = (z0 + z1) * 0.5,
         x = (x0 + x1) * 0.5,
         w = (w0 + w1) * 0.5;
+      // Reserve the same through-hole in contact proxies as in the skin.
+      // Retain the fore & aft bridges, not just the two side rails.
+      if (fit && side < 0 === p.portSocket && z0 < lip[2] + lBay && z1 > lip[2] - lBay) {
+        const segment = (suffix: string, a: number, b: number, u: number, v: number) => {
+          if (b - a < 0.0001 || v - u < 0.0001) return;
+          box(
+            name,
+            "bay" + String(i) + "." + suffix,
+            [(side * (a + b)) / 2, altitude(p, (u + v) / 2), (u + v) / 2],
+            [b - a, 2 * halfDepth(p), v - u],
+          );
+        };
+        const a = Math.max(z0, lip[2] - lBay),
+          b = Math.min(z1, lip[2] + lBay);
+        segment("in", x, Math.abs(lip[0]) - wBay, a, b);
+        segment("out", Math.abs(lip[0]) + wBay, w, a, b);
+        segment("rear", x, w, z0, a);
+        segment("fore", x, w, b, z1);
+        continue;
+      }
       box(
         i <= 4 ? name : name + ".tine",
         "bay" + String(i),
@@ -159,6 +232,24 @@ export function eta2Construction(p: Eta2Controls): AssetConstruction {
       );
     }
     for (const sign of [-1, 1]) {
+      if (fit) {
+        const pose = actisHinge(p, side, sign),
+          a = (-side * sign * pose.angle) / 2,
+          b = pose.pitch / 2,
+          sa = Math.sin(a),
+          ca = Math.cos(a),
+          sb = Math.sin(b),
+          cb = Math.cos(b);
+        // Pitch about local X after rotating the chord about Z.
+        box(
+          name + (sign === 1 ? ".upper" : ".lower"),
+          "fold",
+          pose.point(0.5, -0.0225, 0),
+          [pose.width, 0.046, 1.125],
+          [sb * ca, -sb * sa, cb * sa, cb * ca],
+        );
+        continue;
+      }
       const pose = foilFrame(p, side, sign),
         a = (-side * sign * pose.angle) / 2;
       box(

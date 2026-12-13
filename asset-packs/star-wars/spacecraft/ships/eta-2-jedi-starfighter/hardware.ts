@@ -2,6 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import type { Eta2Controls } from "./parameters";
 import type { Put } from "./surfaces";
 import { across, add, front, mid, mul, sub, tau, up } from "./surfaces";
+import { berth } from "./refit/berth";
 import { altitude, halfDepth } from "./wings";
 
 /** @param p - Span and chosen socket flank. @returns Seating plane on the shoulder.
@@ -89,9 +90,11 @@ export function supports(p: Eta2Controls) {
     }
   return result;
 }
-/** @param p - Installed equipment. @param put - Assembly occurrence sink. */
-export function hardware(p: Eta2Controls, put: Put) {
-  socket(p, put);
+/** @param p - Installed equipment. @param put - Assembly occurrence sink.
+ * @param refit - Fit a real recessed bay instead of the archived trim cap. */
+export function hardware(p: Eta2Controls, put: Put, refit = false) {
+  if (refit) berth(p, put);
+  else socket(p, put);
   if (p.gear)
     for (const { name, foot, head } of supports(p)) {
       const a = add(foot, [0, 0.053, 0]),
@@ -126,13 +129,13 @@ export function hardware(p: Eta2Controls, put: Put) {
     const a: Vec3 = [k * 0.426, 0.66, -2.735];
     const v = (z: number): Vec3 => add(a, [0, 0, z]);
     put(name, "hub", "capsule", v(0.428), "metal", (s) => {
-      const n = s.n(32, 18, 9);
+      const n = s.n(refit ? 24 : 32, 18, 9);
       s.tube(v(0.174), v(0.677), 0.169, 0.242, n);
       s.tube(a, v(0.174), 0.166, 0.169, n, false);
       s.ring(a, across, mul(up, -1), 0.166, 0.128, n);
     });
     put(name + ".well", "throat", name, v(0.052), "shadow", (s) => {
-      const n = s.n(28, 16, 8);
+      const n = s.n(refit ? 22 : 28, 16, 8);
       for (let i = 0; i < n; i++) {
         const pt = (j: number, z: number): Vec3 =>
           add(v(z), [0.128 * Math.cos((tau * j) / n), 0.128 * Math.sin((tau * j) / n), 0]);
@@ -151,7 +154,14 @@ export function hardware(p: Eta2Controls, put: Put) {
         v(z),
         "joint",
         (s) => {
-          s.tube(v(z), v(z + 0.018), 0.178 + j * 0.01, 0.178 + j * 0.01, s.n(24, 14, 8), false);
+          s.tube(
+            v(z),
+            v(z + 0.018),
+            0.178 + j * 0.01,
+            0.178 + j * 0.01,
+            s.n(refit ? 18 : 24, 14, 8),
+            false,
+          );
         },
         1,
       );

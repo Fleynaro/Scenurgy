@@ -7,3 +7,5 @@ export { buildEta2 } from "./preview";
 export { eta2Gallery } from "./gallery";
 export { linkEta2, Eta2Builder, decodeEta2Recipe } from "./builder";
 export type { Eta2Recipe } from "./builder";
+export { actisInspectionManifest, linkActis } from "./refit/provider";
+export { actisProvider, decodeActis } from "./refit/controls";

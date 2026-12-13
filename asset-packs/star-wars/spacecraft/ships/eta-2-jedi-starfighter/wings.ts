@@ -1,14 +1,30 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Eta2Controls } from "./parameters";
 import { across, add, front, mid, mul, radians, sub, up } from "./surfaces";
+import { skin, wellLip } from "./refit/berth";
 import type { Put } from "./surfaces";
 
 /** Each station specifies z, inner X and outer X, before mirroring.
- * The kink and the two shoulders are common to every LOD. Only small insets
+ * @param p - Base plan. @param refit - Reserve the wider physical bay.
+ * @returns The kink and the two shoulders are common to every LOD. Only small insets
  * are omitted at distance. A wing is NOT a scaled triangular prism. */
-export function wingStations(p: Eta2Controls) {
+export function wingStations(p: Eta2Controls, refit = false) {
   const b = p.span / 100,
     d = p.forkGap / 100;
+  // A full-size transverse cassette changes the sweep of the shoulder.
+  // Recess the inner edge inside the bubble, not through the cushions.
+  if (refit)
+    return [
+      [-1.965, 0.38, 1.02 * b],
+      [-1.632 + p.sweep, 0.54, 2.14 * b],
+      [-0.298 + p.sweep, 0.468, 2.14 * b],
+      [0.42, 0.305 * d, Math.max(1.826, 1.62 * b)],
+      [0.54, 0.3 * d, 1.38 * b],
+      [0.72, 0.29 * d, 1.38 * b],
+      [1.04, 0.285 * d, 1.25 * b],
+      [2.37, 0.265 * d, 0.82 * b],
+      [2.735, 0.26 * d, 0.69 * b],
+    ] as const;
   return [
     [-1.965, 0.38, 1.02 * b],
     [-1.43 + p.sweep, 0.36, 2.14 * b],
@@ -27,13 +43,15 @@ export const altitude = (p: Eta2Controls, z: number) =>
   0.824 + ((p.lift - 0.184) * (z + 1.965)) / 4.7;
 export const halfDepth = (p: Eta2Controls) => p.depth * 0.00078;
 /** @param p - Full recipe. @param side - Port or starboard. @param put - Feature sink.
+ * @param refit - Admit the removable shoulder cassette.
  * A small deterministic set of panel cuts separates the broad enamel band
  * from bare alloy. No livery branch chooses between different geometries. */
-export function wing(p: Eta2Controls, side: number, put: Put) {
+export function wing(p: Eta2Controls, side: number, put: Put, refit = false) {
   const root = side < 0 ? "port" : "starboard",
     b = p.span / 100,
     t = halfDepth(p);
-  const nodes = wingStations(p);
+  const nodes = wingStations(p, refit),
+    lip = refit && side < 0 === p.portSocket ? wellLip(p) : undefined;
   const surface = (x: number, z: number, offset = t): Vec3 => [
     x * side,
     altitude(p, z) + offset,
@@ -74,8 +92,8 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
             c = at(j, 1 - bevel),
             d = at(j, 0);
           const under = (v: Vec3) => sub(v, [0, 2 * t, 0]);
-          s.sheet(up, a, b0, c, d);
-          s.sheet([0, -1, 0], under(a), under(b0), under(c), under(d));
+          skin(s, lip, up, a, b0, c, d);
+          skin(s, lip, [0, -1, 0], under(a), under(b0), under(c), under(d));
           // Leave a real interval for the dark reveal. An offset decal on
           // the vertical edge becomes a disconnected sliver in silhouette.
           for (const sign of [-1, 1]) {
@@ -101,7 +119,9 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
         const j = i + 1;
         for (const sign of [1, -1]) {
           const y = sign === 1 ? 0.003 : -2 * t - 0.003;
-          s.sheet(
+          skin(
+            s,
+            lip,
             mul(up, sign),
             at(i, colorStart(i), y),
             at(i, colorStop(i), y),
@@ -180,11 +200,13 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
           for (let i = n0 + 1; i < n1; i++) {
             const v = at(i, 0.03, 0.006),
               w = at(i, 1 - bevel, 0.006);
-            s.sheet(up, v, w, add(w, [0, 0, 0.009]), add(v, [0, 0, 0.009]));
+            skin(s, lip, up, v, w, add(w, [0, 0, 0.009]), add(v, [0, 0, 0.009]));
           }
           for (let i = n0; i < n1; i++)
             for (const f of [0.055, 0.91])
-              s.sheet(
+              skin(
+                s,
+                lip,
                 up,
                 at(i, f, 0.005),
                 at(i, f + 0.007, 0.005),
@@ -244,8 +266,24 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
       );
   }
   put(root + ".shoulder", "stripe", root, at(2, 0.69, 0.009), "enamel", (s) => {
-    s.sheet(up, at(1, 0.605, 0.009), at(1, 0.877, 0.009), at(2, 0.918, 0.009), at(2, 0.802, 0.009));
-    s.sheet(up, at(2, 0.802, 0.009), at(2, 0.918, 0.009), at(3, 0.92, 0.009), at(3, 0.88, 0.009));
+    skin(
+      s,
+      lip,
+      up,
+      at(1, 0.605, 0.009),
+      at(1, 0.877, 0.009),
+      at(2, 0.918, 0.009),
+      at(2, 0.802, 0.009),
+    );
+    skin(
+      s,
+      lip,
+      up,
+      at(2, 0.802, 0.009),
+      at(2, 0.918, 0.009),
+      at(3, 0.92, 0.009),
+      at(3, 0.88, 0.009),
+    );
   });
   put(root + ".flank", "stripe", root, at(1, 0.712, 0.006), "enamel", (s) => {
     s.sheet(up, at(0, 0.122, 0.005), at(0, 0.89, 0.005), at(1, 0.953, 0.005), at(1, 0.533, 0.005));
@@ -330,14 +368,14 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
   // Tall cheek fairings cradle the bubble. Cross-sections narrow at the
   // two ends and stop before the gap to keep the forward window visible.
   const chine = (x: number, y: number, z: number): Vec3 => [side * x, altitude(p, z) + t + y, z];
+  const sections = [
+    [-1.92, 0.57, 0.06],
+    [-1.44, 0.755, 0.307],
+    [-0.77, 0.79, 0.095],
+    [-0.54, 0.75, 0.174],
+    [0.28, 0.51, 0.008],
+  ] as const;
   put(root + ".cheek", "spar", root, chine(0.703, 0.115, -0.86), "enamel", (s) => {
-    const sections = [
-      [-1.92, 0.57, 0.06],
-      [-1.44, 0.755, 0.307],
-      [-0.77, 0.79, 0.095],
-      [-0.54, 0.75, 0.174],
-      [0.28, 0.51, 0.008],
-    ] as const;
     for (let i = 1; i < sections.length; i++) {
       const [z0, x0, h0] = sections[i - 1] ?? sections[0],
         [z1, x1, h1] = sections[i] ?? sections[0];
@@ -347,15 +385,30 @@ export function wing(p: Eta2Controls, side: number, put: Put) {
         dd = chine(x0 - 0.06, h0, z0);
       s.sheet(outer, aa, bb, cc, dd);
       s.sheet(up, cc, dd, chine(x0 - 0.18, h0, z0), chine(x1 - 0.18, h1, z1));
-      s.sheet(
-        mul(outer, -1),
-        chine(x0 - 0.18, h0, z0),
-        chine(x1 - 0.18, h1, z1),
-        chine(x1 - 0.18, -0.04, z1),
-        chine(x0 - 0.18, -0.04, z0),
-      );
+      if (!refit)
+        s.sheet(
+          mul(outer, -1),
+          chine(x0 - 0.18, h0, z0),
+          chine(x1 - 0.18, h1, z1),
+          chine(x1 - 0.18, -0.04, z1),
+          chine(x0 - 0.18, -0.04, z0),
+        );
     }
   });
+  if (refit)
+    put(root + ".lining", "panel", root, chine(0.6, 0.115, -0.86), "shadow", (s) => {
+      for (let i = 1; i < sections.length; i++) {
+        const [z0, x0, h0] = sections[i - 1] ?? sections[0],
+          [z1, x1, h1] = sections[i] ?? sections[0];
+        s.sheet(
+          mul(outer, -1),
+          chine(x0 - 0.18, h0, z0),
+          chine(x1 - 0.18, h1, z1),
+          chine(x1 - 0.18, -0.04, z1),
+          chine(x0 - 0.18, -0.04, z0),
+        );
+      }
+    });
   put(
     root + ".vent",
     "vent",

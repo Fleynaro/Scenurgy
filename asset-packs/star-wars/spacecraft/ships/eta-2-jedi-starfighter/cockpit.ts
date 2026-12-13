@@ -1,3 +1,5 @@
+import type { Refinement } from "./refit/controls";
+import { pilotDeck } from "./refit/pilot";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Eta2Controls } from "./parameters";
 import type { Finish, Role } from "./identity";
@@ -66,9 +68,10 @@ export function canopyFrame(p: Eta2Controls) {
   return { point, pivot, move, rotate, skin };
 }
 /** @param p - Film-inspired bubble and separate interior controls.
+ * @param fit - Models-only pilot hardware; omitted by the archived installation.
  * @param put - Materialize named occurrences. No solid sphere lives under
  * the opening: the pilot seat and forward pane are visible through it. */
-export function cockpit(p: Eta2Controls, put: Put) {
+export function cockpit(p: Eta2Controls, put: Put, fit?: Refinement) {
   const { point, pivot, move, skin } = canopyFrame(p);
   const t = p.frame / 100,
     rail = 0.049 * t,
@@ -77,17 +80,38 @@ export function cockpit(p: Eta2Controls, put: Put) {
     fore = end - 0.061 * t;
   // The exterior and its underside stop at the hollow rim. These three
   // regions are disjoint; the fourth (the missing crown) is the moving lid.
+  // The compact refit carries a complete second asset. Reinvest the smooth
+  // ellipsoid's excess near samples in that resident rather than increasing
+  // the triangle budget. Matched lid rails and panes still share stations.
   put("capsule", "shell", undefined, [0, 1.03, centreZ], "body", (s) => {
-    const k = s.n(40, 24, 12);
-    skin(s, aperture, tau - aperture, hingeZ, end, k, s.n(12, 7, 3));
+    const k = s.n(fit ? 24 : 40, fit ? 18 : 24, 12);
+    skin(s, aperture, tau - aperture, hingeZ, end, k, s.n(fit ? 8 : 12, fit ? 5 : 7, 3));
     skin(s, 0, tau, end, tip, k, 1);
   });
   put("cowl", "cowling", "capsule", [0, 1.1, -2.025], "body", (s) => {
-    skin(s, 0, tau, -2.537, hingeZ, s.n(48, 28, 14), s.n(14, 7, 4));
+    skin(
+      s,
+      0,
+      tau,
+      -2.537,
+      hingeZ,
+      s.n(fit ? 30 : 48, fit ? 20 : 28, 14),
+      s.n(fit ? 8 : 14, fit ? 6 : 7, 4),
+    );
     s.ring([0, axisY(-2.537), -2.538], across, mul(up, -1), 0.086, 0, s.n(24, 14, 8));
   });
   put("cowl.crown", "panel", "cowl", point(0, -1.923), "enamel", (s) => {
-    skin(s, -1.319, 1.319, -2.202, hingeZ, s.n(20, 12, 7), s.n(6, 4, 2), false, 0.007);
+    skin(
+      s,
+      -1.319,
+      1.319,
+      -2.202,
+      hingeZ,
+      s.n(fit ? 14 : 20, fit ? 10 : 12, 7),
+      s.n(fit ? 5 : 6, 4, 2),
+      false,
+      0.007,
+    );
   });
   if (p.seams)
     for (const [i, z] of [-2.358, -2.209, -1.754].entries())
@@ -98,14 +122,14 @@ export function cockpit(p: Eta2Controls, put: Put) {
         point(0, z),
         "joint",
         (s) => {
-          skin(s, 0, tau, z, z + 0.014, s.n(48, 28, 14), 1, false, 0.015);
+          skin(s, 0, tau, z, z + 0.014, s.n(fit ? 30 : 48, fit ? 20 : 28, 14), 1, false, 0.015);
         },
         1,
       );
   // The gasket follows a discontinuous U-profile around each lateral pane.
   // Treating this as a solid dark patch would conceal the open cockpit.
   put("rim", "rim", "capsule", pivot, "metal", (s) => {
-    const nz = s.n(16, 8, 4);
+    const nz = s.n(fit ? 10 : 16, fit ? 7 : 8, 4);
     for (const sign of [-1, 1]) {
       skin(s, sign * aperture, sign * (aperture + 0.12 * t), hingeZ, end, 2, nz, false, 0.012);
       for (let i = 0; i < nz; i++) {
@@ -129,13 +153,43 @@ export function cockpit(p: Eta2Controls, put: Put) {
       skin(s, -aperture, aperture, z0, z1, s.n(24, 13, 7), 1, true, 0.003);
     }
     for (const k of [-1, 1]) {
-      skin(s, k * (aperture - rail), k * aperture, back, fore, 1, s.n(16, 8, 4), true, 0.003);
-      skin(s, k * (side - rail), k * (side + rail), back, fore, 2, s.n(16, 8, 4), true, 0.003);
+      skin(
+        s,
+        k * (aperture - rail),
+        k * aperture,
+        back,
+        fore,
+        1,
+        s.n(fit ? 10 : 16, fit ? 7 : 8, 4),
+        true,
+        0.003,
+      );
+      skin(
+        s,
+        k * (side - rail),
+        k * (side + rail),
+        back,
+        fore,
+        2,
+        s.n(fit ? 10 : 16, fit ? 7 : 8, 4),
+        true,
+        0.003,
+      );
     }
   });
   const panel = (name: string, a: number, b: number) => {
     put("lid." + name, "pane", "lid", move(point((a + b) / 2, (fore + back) / 2)), "glaze", (s) => {
-      skin(s, a, b, back, fore, s.n(10, 6, 3), s.n(16, 8, 4), true, 0.003);
+      skin(
+        s,
+        a,
+        b,
+        back,
+        fore,
+        s.n(fit ? 7 : 10, fit ? 5 : 6, 3),
+        s.n(fit ? 10 : 16, fit ? 7 : 8, 4),
+        true,
+        0.003,
+      );
     });
   };
   panel("crown", -side + rail, side - rail);
@@ -158,7 +212,7 @@ export function cockpit(p: Eta2Controls, put: Put) {
           back,
           fore,
           1,
-          s.n(16, 8, 4),
+          s.n(fit ? 10 : 16, fit ? 7 : 8, 4),
           true,
           0.006,
         );
@@ -169,7 +223,7 @@ export function cockpit(p: Eta2Controls, put: Put) {
           back,
           fore,
           1,
-          s.n(16, 8, 4),
+          s.n(fit ? 10 : 16, fit ? 7 : 8, 4),
           true,
           0.006,
         );
@@ -190,7 +244,7 @@ export function cockpit(p: Eta2Controls, put: Put) {
           hingeZ,
           -0.525,
           s.n(5, 3, 2),
-          s.n(10, 6, 3),
+          s.n(fit ? 7 : 10, fit ? 5 : 6, 3),
           false,
           0.016,
         );
@@ -217,6 +271,86 @@ export function cockpit(p: Eta2Controls, put: Put) {
       s.tube(base, top, 0.014 * t, 0.014 * t, s.n(7, 5, 4), false);
     });
   }
+  if (fit) {
+    pilotDeck(p, fit, put);
+    // The original hull has outward-facing normals only. Build a dark
+    // second skin with reversed winding for the pilot-facing surround.
+    put(
+      "well.liner",
+      "panel",
+      "well",
+      [0, 1.05, -0.78],
+      "shadow",
+      (s) => {
+        const rows = s.n(9, 6, 4),
+          columns = s.n(5, 4, 2);
+        for (const sign of [-1, 1]) {
+          const v = (row: number, column: number) =>
+            point(
+              sign * (aperture + (0.913 * column) / columns),
+              hingeZ + ((end - hingeZ) * row) / rows,
+              -0.036,
+            );
+          for (let i = 0; i < rows; i++)
+            for (let j = 0; j < columns; j++) {
+              s.sheet([-sign, 0, 0], v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j + 1));
+            }
+        }
+      },
+      1,
+    );
+  } else retainedCabin(p, put);
+  // Roundels follow the actual capsule radius. A tangential flat disk here
+  // would float at the edges of the shoulder when the height changes.
+  if (p.insignia)
+    for (const sign of [-1, 1]) {
+      const root = sign < 0 ? "left.mark" : "right.mark";
+      const badge = (
+        key: string,
+        coat: Finish,
+        role: Role,
+        r: number,
+        d: number,
+        segments: number,
+        inner = 0,
+        turn = 0,
+        sweep = tau,
+      ) => {
+        const at = (t: number, radius: number) =>
+          point(
+            sign * (0.939 + radius * Math.sin(t) * 1.45),
+            -1.94 + radius * Math.cos(t) * 0.9,
+            d,
+          );
+        put(
+          root + key,
+          role,
+          "cowl",
+          at(0, 0),
+          coat,
+          (s) => {
+            for (let k = 0; k < segments; k++) {
+              const a = turn + (sweep * k) / segments,
+                b = turn + (sweep * (k + 1)) / segments;
+              const n: Vec3 = [sign, 0.72, -0.45];
+              if (inner) s.sheet(n, at(a, r), at(b, r), at(b, inner), at(a, inner));
+              else s.sheet(n, at(0, 0), at(a, r), at(b, r));
+            }
+          },
+          key === ".disc" ? 2 : 1,
+        );
+      };
+      badge(".disc", "mark", "badge", 0.151, 0.018, 24);
+      badge(".edge", "shadow", "badge", 0.15, 0.024, 24, 0.137);
+      badge(".boss", "shadow", "badge", 0.061, 0.025, 8);
+      for (let k = 0; k < 8; k++)
+        badge(".ray" + String(k), "shadow", "badge", 0.102, 0.026, 1, 0.05, (tau * k) / 8, 0.25);
+    }
+}
+
+/** @param p - Frozen World recipe. @param put - Original occurrence sink.
+ * Kept separate so a Models revision never changes signed carrier geometry. */
+function retainedCabin(p: Eta2Controls, put: Put) {
   // Entering the open cockpit reveals an inner lining, not the exterior's
   // backfaces. The vertical cushions stop below the closed upper glass.
   put("well", "well", "capsule", [0, 0.67, -0.77], "shadow", (s) => {
@@ -287,50 +421,4 @@ export function cockpit(p: Eta2Controls, put: Put) {
         );
       }
   }
-  // Roundels follow the actual capsule radius. A tangential flat disk here
-  // would float at the edges of the shoulder when the height changes.
-  if (p.insignia)
-    for (const sign of [-1, 1]) {
-      const root = sign < 0 ? "left.mark" : "right.mark";
-      const badge = (
-        key: string,
-        coat: Finish,
-        role: Role,
-        r: number,
-        d: number,
-        segments: number,
-        inner = 0,
-        turn = 0,
-        sweep = tau,
-      ) => {
-        const at = (t: number, radius: number) =>
-          point(
-            sign * (0.939 + radius * Math.sin(t) * 1.45),
-            -1.94 + radius * Math.cos(t) * 0.9,
-            d,
-          );
-        put(
-          root + key,
-          role,
-          "cowl",
-          at(0, 0),
-          coat,
-          (s) => {
-            for (let k = 0; k < segments; k++) {
-              const a = turn + (sweep * k) / segments,
-                b = turn + (sweep * (k + 1)) / segments;
-              const n: Vec3 = [sign, 0.72, -0.45];
-              if (inner) s.sheet(n, at(a, r), at(b, r), at(b, inner), at(a, inner));
-              else s.sheet(n, at(0, 0), at(a, r), at(b, r));
-            }
-          },
-          key === ".disc" ? 2 : 1,
-        );
-      };
-      badge(".disc", "mark", "badge", 0.151, 0.018, 24);
-      badge(".edge", "shadow", "badge", 0.15, 0.024, 24, 0.137);
-      badge(".boss", "shadow", "badge", 0.061, 0.025, 8);
-      for (let k = 0; k < 8; k++)
-        badge(".ray" + String(k), "shadow", "badge", 0.102, 0.026, 1, 0.05, (tau * k) / 8, 0.25);
-    }
 }
