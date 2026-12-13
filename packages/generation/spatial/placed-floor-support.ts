@@ -16,8 +16,14 @@ import {
   type DurableId,
   type LocalId,
   type QualifiedSymbol,
+  type Vec2,
 } from "@scenurgy/contracts";
-import type { AssetBinding, CheckedProposal, WorldEvent, WorldJournal } from "@scenurgy/world";
+import {
+  WorldJournal,
+  type AssetBinding,
+  type CheckedProposal,
+  type WorldEvent,
+} from "@scenurgy/world";
 import type { GenerationSnapshot, GenerationUnresolved } from "../execution/coordinator";
 import type { FramedEvidenceScope } from "./framed-planar-evidence";
 import { measureStaticPlacement } from "./static-placement";
@@ -47,6 +53,51 @@ export interface PlacedFloorReader {
   readonly planReads: readonly string[];
 }
 
+/** Floor-relative clear volume in one otherwise verified native frame. */
+export interface PlacedFloorVolume {
+  readonly min: Vec2;
+  readonly max: Vec2;
+  /** Whole unobstructed height above the observed floor surface. */
+  readonly height: number;
+}
+
+/** Exact proposed physical use, separate from the wider granted floor pad. */
+export interface PlacedFloorUse {
+  /** Verified manifest output to which this observation may be transferred.
+   * A different linked supplier must qualify using its own approved shape. */
+  readonly reader: Pick<PlacedFloorReader, "provider" | "outputType">;
+  /** Reference/contact geometry of the new member must fit entirely here. */
+  readonly body: PlacedFloorVolume;
+  /** One to three separately clear standing/through-aisle prisms. Their closed
+   * footprints must stay disjoint from the proposed body's closed envelope. */
+  readonly keepClear: readonly PlacedFloorVolume[];
+}
+
+/** Same SDK support protocol, narrowed to a previously checked clear body. */
+export interface PlacedFloorUseLease {
+  /** Exact receiver build/placement scope from the actual observed datum. */
+  readonly scope: FramedEvidenceScope;
+  /** Original lease. An old bearing-only lease cannot be promoted to this use. */
+  readonly support: PlacedFloorLease;
+}
+
+type FloorInstallation = { readonly metadata: Catalog; readonly context: CatalogScope };
+
+interface AdmittedUse {
+  readonly reader: PlacedFloorUse["reader"];
+  readonly packageDigest: string;
+  readonly outer: FramedEvidenceScope;
+  readonly keepClear: PlacedFloorUse["keepClear"];
+  readonly origin: {
+    readonly world: DurableId;
+    readonly timeline: DurableId;
+    readonly intent: string;
+    readonly command: DurableId;
+    readonly revision: number;
+    readonly cursor: number;
+  };
+}
+
 /** Read-only in-process evidence. Structured-cloned data alone cannot mint a new lease. */
 export interface PlacedFloorLease {
   /** Original, immutable bearing projection for deriving a proposed pose. */
@@ -74,7 +125,11 @@ export interface PlacedFloorLease {
 /** Only an in-process issuer can associate the observation with the writer's exact view. */
 const issued = new WeakMap<
   PlacedFloorLease,
-  { readonly view: GenerationSnapshot["view"]; readonly scope: FramedEvidenceScope }
+  {
+    readonly view: GenerationSnapshot["view"];
+    readonly scope: FramedEvidenceScope;
+    readonly boundedUse: boolean;
+  }
 >();
 
 /** @param binding - Independently resolved original owner.
@@ -113,6 +168,21 @@ function asksForPlacedFloor(requests: unknown): boolean {
   );
 }
 
+/** @param journal - Source bound to the native observation.
+ * @param snapshot - Actual immutable World fence. @returns True after only
+ * nonphysical receipt settlement, but never after an epoch/catalog or view change. */
+function currentWorld(journal: WorldJournal, { view, head }: GenerationSnapshot) {
+  const live = journal.head();
+  return (
+    journal.read() === view &&
+    live.world === head.world &&
+    live.timeline === head.timeline &&
+    live.catalog === head.catalog &&
+    live.revision === head.revision &&
+    live.writerEpoch === head.writerEpoch
+  );
+}
+
 /**
  * Seal a bounded plane proved by an installed physical issuer. This is not a geometry validator
  * and must never be called with a claimed floor from Director input, a raw worker proposal or an
@@ -128,28 +198,148 @@ function asksForPlacedFloor(requests: unknown): boolean {
 export function sealPlacedFloor(
   journal: WorldJournal,
   snapshot: GenerationSnapshot,
-  installation: { readonly metadata: Catalog; readonly context: CatalogScope },
+  installation: FloorInstallation,
   demand: PlacedFloorDemand,
   height: number,
+): PlacedFloorLease | undefined {
+  return issueFloor(journal, snapshot, installation, demand, height);
+}
+
+/**
+ * Bind a genuinely measured floor to the actual clearance it now offers.
+ * The trusted emitter must already have checked its whole original occupied
+ * frame, the body and all aisles. A save or caller-authored box is not evidence.
+ * No World grant is minted; the existing F11 still owns the accepted body.
+ * @param journal - Original live World, not a read-only historical facade.
+ * @param snapshot - Same exact world/view/fence as the physical read.
+ * @param installation - Original exact catalog and setting.
+ * @param demand - Trusted source owner, recipient and checked outer domain.
+ * @param height - Authoritatively observed floor datum in the common frame.
+ * @param use - The already checked body and associated empty prisms; exact receiving output.
+ * @returns A bounded ordinary support lease or classified lack of evidence.
+ */
+export function sealPlacedFloorUse(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  installation: FloorInstallation,
+  demand: PlacedFloorDemand,
+  height: number,
+  use: PlacedFloorUse,
+): { readonly kind: "Witness"; readonly value: PlacedFloorUseLease } | GenerationUnresolved {
+  if (!(journal instanceof WorldJournal)) return refuse("IncompleteContext");
+  if (!currentWorld(journal, snapshot)) return refuse("Stale");
+  const { metadata, context } = installation;
+  const { provider, outputType } = use.reader;
+  const pin = metadata.packPin(provider.split(":")[0] ?? "");
+  if (
+    !pin ||
+    !metadata.hasActiveProviderOutput(provider, outputType, context) ||
+    !metadata
+      .resolve(provider, "provider", context, "/floor/placed-use")
+      .planReads?.includes(placedFloorSupportQuery.contract) ||
+    !use.keepClear.length ||
+    use.keepClear.length > 3
+  )
+    return refuse("Unsupported");
+  const { scope: outer } = demand;
+  if (
+    ![...outer.min, ...outer.max, height].every(Number.isFinite) ||
+    height < outer.min[1] ||
+    height >= outer.max[1]
+  )
+    return refuse("RejectedAssignment");
+  /** @param v - Already measured prism. @returns True inside the exact outer domain.
+   * Checking every endpoint guards both up-axis height and body/aisle overhang. */
+  const within = ({ min, max, height: h }: PlacedFloorVolume) =>
+    [...min, ...max, h].every(Number.isFinite) &&
+    h > 0 &&
+    height + h > height &&
+    height + h <= outer.max[1] &&
+    outer.min[0] <= min[0] &&
+    min[0] < max[0] &&
+    max[0] <= outer.max[0] &&
+    outer.min[2] <= min[1] &&
+    min[1] < max[1] &&
+    max[1] <= outer.max[2];
+  const { body } = use;
+  if (
+    !within(body) ||
+    use.keepClear.some(
+      (a) =>
+        !within(a) ||
+        !(
+          a.max[0] < body.min[0] ||
+          body.max[0] < a.min[0] ||
+          a.max[1] < body.min[1] ||
+          body.max[1] < a.min[1]
+        ),
+    )
+  )
+    return refuse("RejectedAssignment");
+
+  // The original donor's real admitted batch is a positive source, unlike
+  // a synthetic event-only replay or a recipe whose shape merely looks right.
+  const birth = journal.birthBatch(demand.source.owner);
+  const admitted = birth && journal.admittedBatch(birth);
+  if (
+    !birth ||
+    !admitted ||
+    !birth.events.some(
+      (e) =>
+        e.kind === "Asset.Bind" &&
+        e.binding.owner === demand.source.owner &&
+        canonicalJson(placedFloorSource(e.binding, demand.source.surface)) ===
+          canonicalJson(demand.source),
+    )
+  )
+    return refuse("IncompleteContext");
+  const scope: FramedEvidenceScope = {
+    frame: outer.frame,
+    min: [body.min[0], height, body.min[1]],
+    max: [body.max[0], height + body.height, body.max[1]],
+  };
+  const exact: AdmittedUse = freezeData(
+    structuredClone({
+      reader: { provider, outputType },
+      packageDigest: pin.digest,
+      outer,
+      keepClear: use.keepClear,
+      origin: {
+        world: admitted.world,
+        timeline: admitted.timeline,
+        intent: admitted.outcome.hash,
+        command: admitted.outcome.commandId,
+        revision: admitted.outcome.revision,
+        cursor: admitted.cursor,
+      },
+    }),
+  );
+  const support = issueFloor(journal, snapshot, installation, { ...demand, scope }, height, exact);
+  if (!support) return refuse("IncompleteContext");
+  const owned = issued.get(support);
+  if (!owned) return refuse("IncompleteContext");
+  return { kind: "Witness", value: Object.freeze({ scope: owned.scope, support }) };
+}
+
+/** @param journal - Current physical owner. @param snapshot - Independently checked view.
+ * @param installation - Expected catalog and setting. @param demand - Exact support scope.
+ * @param height - Observed bearing datum. @param use - Optional clearance already checked by issuer.
+ * @returns One immutable scoped read whose dependency fingerprint covers all admitted inputs. */
+function issueFloor(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  installation: FloorInstallation,
+  demand: PlacedFloorDemand,
+  height: number,
+  use?: AdmittedUse,
 ): PlacedFloorLease | undefined {
   const { head, view } = snapshot;
   const { source, recipient } = demand;
   const { metadata } = installation;
   const context = freezeData({ ...installation.context });
   const scope = freezeData(structuredClone(demand.scope));
-  /** @returns Whether a live dependency can still use the original author's evidence.
-   * A receipt-only cursor advance cannot change the physical view. */
-  function current() {
-    const live = journal.head();
-    return (
-      journal.read() === view &&
-      live.world === head.world &&
-      live.timeline === head.timeline &&
-      live.catalog === head.catalog &&
-      live.revision === head.revision &&
-      live.writerEpoch === head.writerEpoch
-    );
-  }
+  /** @returns Whether the exact issuer still owns this immutable physical fact. */
+  const current = () => currentWorld(journal, snapshot);
   const owner = view.asset(source.owner);
   if (
     !current() ||
@@ -190,6 +380,9 @@ export function sealPlacedFloor(
     async bind(job: Job, reader: PlacedFloorReader, requests: unknown) {
       if (!current()) return { kind: "Unknown", reason: "Stale" } as const;
       if (
+        (use &&
+          (reader.provider !== use.reader.provider ||
+            reader.outputType !== use.reader.outputType)) ||
         !reader.planReads.includes(placedFloorSupportQuery.contract) ||
         !metadata.hasActiveProviderOutput(reader.provider, reader.outputType, context) ||
         !metadata
@@ -226,12 +419,14 @@ export function sealPlacedFloor(
         reader.outputType,
         scope,
         evidence,
+        // Leave the previous bearing-only recipe fingerprint byte-exact.
+        ...(use ? ["layout:boundedPlacedFloorUse/v1", use] : []),
       ]);
       if (!current()) return { kind: "Unknown", reason: "Stale" } as const;
       return { kind: "Witness", read, fingerprint } as const;
     },
   });
-  issued.set(lease, { view, scope });
+  issued.set(lease, { view, scope, boundedUse: use !== undefined });
   return lease;
 }
 
@@ -355,4 +550,41 @@ export async function verifyPlacedFloorBinding(
   return checked.kind === "Witness"
     ? true
     : refuse(checked.kind === "Unknown" ? checked.reason : "RejectedAssignment");
+}
+
+/** Independently recheck a receiver assignment where clear standing/working
+ * volumes were required. The original immutable support object is the seal,
+ * not a shaped description of a lease. F11 still checks contacts, authority,
+ * writer fencing and the recipient's actual body against the narrower box.
+ * @param candidate - Same ordinary World writer proposal.
+ * @param lease - Issuer-owned clear body paired with its original support object.
+ * @param grant - Existing exact receiver operation and trusted build parameters.
+ * @param control - Fenced attempt's lifetime.
+ * @returns True only after the usual independent physical verification. */
+export function verifyPlacedFloorUseBinding(
+  candidate: CheckedProposal,
+  lease: PlacedFloorUseLease,
+  grant: PlacedFloorPublication,
+  control: ProviderControl,
+): Promise<true | GenerationUnresolved> {
+  control.signal.throwIfAborted();
+  const owned = issued.get(lease.support);
+  if (!owned?.boundedUse || owned.scope !== lease.scope || owned.view !== candidate.before)
+    return Promise.resolve(refuse("IncompleteContext"));
+  if (!lease.support.current()) return Promise.resolve(refuse("Stale"));
+  const recipient = candidate.proposal.bindings[grant.role];
+  // This certificate measures the old occupied view plus exactly one new
+  // verified body. A second delta, even when allowed by an enclosing grant,
+  // could consume the same aisle or change the evidence in the same batch.
+  // A genuinely joint verifier must measure those additional effects.
+  if (
+    !recipient ||
+    candidate.proposal.events.length !== 2 ||
+    !candidate.proposal.events.some(
+      (e) => e.kind === "Entity.Genesis" && e.entity.id === recipient,
+    ) ||
+    !candidate.proposal.events.some((e) => e.kind === "Asset.Bind" && e.binding.owner === recipient)
+  )
+    return Promise.resolve(refuse("RejectedAssignment"));
+  return verifyPlacedFloorBinding(candidate, lease.support, grant, control);
 }

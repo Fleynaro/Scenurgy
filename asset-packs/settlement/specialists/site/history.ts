@@ -55,12 +55,15 @@ import { inspectSite } from "./inspection";
 import type { SiteObserver } from "./generation";
 import { owner } from "./planning";
 import { collectReadback, type ReadbackDemand, type SiteReadback } from "./readback";
+import { sealPlacedFloorUse } from "@scenurgy/generation";
 import { measureSiteFloor, type SiteFloorDemand, type SiteFloorRead } from "./floor-support";
 import {
   measureSiteClearance,
   type SiteFloorClearanceDemand,
   type SiteFloorClearanceOptions,
   type SiteFloorClearanceRead,
+  type SiteFloorUseDemand,
+  type SiteFloorUseRead,
 } from "./floor-clearance";
 import { installedSite, siteFrame, siteContext } from "./catalog";
 import type { SiteInstallation } from "./installation";
@@ -393,6 +396,43 @@ export async function restoreSiteFloorClearance(
     if (!current()) return { kind: "Unresolved", reason: "Stale" };
     throw error;
   }
+}
+
+/** @param journal - Actual live World; a historical read does not acquire it.
+ * @param installation - Exact installed providers owning the original local geometry.
+ * @param demand - Trusted receiver and physically required small body/aisle prisms.
+ * @param options - Bounded observation lifetime; no permission to mint an entity or edge.
+ * @returns One clearance-bound support lease that can pass between independent
+ * provider preparation periods while that same World context stays current. */
+export async function restoreSiteFloorUse(
+  journal: WorldJournal,
+  installation: SiteInstallation,
+  demand: SiteFloorUseDemand,
+  options: SiteFloorClearanceOptions = {},
+): Promise<SiteFloorUseRead> {
+  const { signal } = options;
+  signal?.throwIfAborted();
+  const captured = journal.snapshot();
+  const exact = freezeData(structuredClone(demand));
+  if (!exact.keepClear.length || exact.keepClear.length > 3)
+    return { kind: "Unresolved", reason: "Unsupported" };
+
+  const clearance = await restoreSiteFloorClearance(
+    journal,
+    installation,
+    { ...exact, clearances: [exact.body, ...exact.keepClear] },
+    options,
+  );
+  if (clearance.kind !== "Witness") return clearance;
+  signal?.throwIfAborted();
+  return sealPlacedFloorUse(
+    journal,
+    captured,
+    { metadata: installation.metadata, context: siteContext },
+    exact,
+    clearance.height,
+    exact,
+  );
 }
 
 type FloorRequest =

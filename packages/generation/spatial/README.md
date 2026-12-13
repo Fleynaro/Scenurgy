@@ -31,6 +31,22 @@ pose or unrelated support no longer authorizes this binding. The caller must
 still prove occupancy and every other obligation and supply the ordinary
 mutation grant; this check never emits an event or derives a cold permission.
 
+For a checked native body **and** standing aisle, the same issuer may seal a
+bounded place-use lease. The original donor's admitted Asset.Bind, exact
+receiver provider/output, outer scope and measured keep-clear prisms enter
+the ordinary dependency fingerprint; old bearing-only fingerprints do not
+change. Preparing a provider again with new branch/job tokens may use the
+same observation if the World view and writer fence still match. The body
+job sees only its own narrow box, and a wrong recipient cannot use it even
+if its provider advertises the same SDK query. The already-authorized F11
+callback uses `verifyPlacedFloorUseBinding` to reject a bearing-only
+substitute and independently measure the actual limbs/support points in that
+box. A second body or relationship in that same batch is outside this
+bounded proof, even if an enclosing grant permitted it. This is not a
+saved lease, a write/relationship grant, or a proof of continually moving
+physical obstacles. It is rebuilt, not borrowed, on the
+same authenticated prior state.
+
 [Mesh witness sealing](mesh-witness.ts) is common to headless World publication and client adapters. It snapshots bounded, independently verified render and contact streams as typed little-endian SHA-256 digests including material and surface metadata. It does not choose a provider or prove topology; moving it here preserves existing persisted bytes.
 
 [Detail-unit demand and leases](detail/README.md) extend explicit surface demand with independently addressed interior, support or underground resources. Consumers share exact pinned jobs while retaining separate release, priority and readiness.

@@ -2,6 +2,7 @@ import { freezeData, type DurableId, type Vec3 } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
 import type { AssetBinding, PlanarReservation } from "@scenurgy/world";
 import { triangleTouchesBox, type ClearanceBox } from "@scenurgy/spatial-solver";
+import type { PlacedFloorUse, PlacedFloorVolume, sealPlacedFloorUse } from "@scenurgy/generation";
 import { hasFrontage } from "../../builders/site/frontage";
 import { land, surfaceFeatures } from "../../builders/site/landscape";
 import { siteSurfaceBehavior } from "../../builders/site";
@@ -15,13 +16,7 @@ import type { SiteInstallation } from "./installation";
 import { owner } from "./planning";
 
 /** A full floor-relative prism, not a centre point, sampled ray, path or access grant. */
-export interface SiteFloorClearance {
-  /** XZ corners in the original survey's common metre frame. */
-  readonly min: readonly [number, number];
-  readonly max: readonly [number, number];
-  /** Required unobstructed height above the independently measured plate. */
-  readonly height: number;
-}
+export type SiteFloorClearance = PlacedFloorVolume;
 
 /** Independently granted volumes for an existing floor and provisional recipient. */
 export interface SiteFloorClearanceDemand extends SiteFloorDemand {
@@ -58,6 +53,14 @@ export type SiteFloorClearanceRead =
         readonly index: number;
       };
     };
+
+/** Trusted source role plus a selected receiver's small body/use footprint. */
+export type SiteFloorUseDemand = SiteFloorDemand & PlacedFloorUse;
+
+/** The same ordinary support query under one independently measured clearance. */
+export type SiteFloorUseRead =
+  | ReturnType<typeof sealPlacedFloorUse>
+  | Extract<SiteFloorClearanceRead, { kind: "Unresolved" }>;
 
 /** Lifetime and maximum total source polygons plus triangle/volume incidences. */
 export interface SiteFloorClearanceOptions {

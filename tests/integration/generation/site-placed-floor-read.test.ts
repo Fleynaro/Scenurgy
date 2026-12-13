@@ -27,11 +27,16 @@ import {
   InstalledLayoutRegistry,
   measureStaticPlacement,
   placedFloorSource,
-  verifyPlacedFloorBinding,
+  verifyPlacedFloorUseBinding,
   type GenerationExecution,
   type PlacedFloorLease,
+  type PlacedFloorUseLease,
 } from "@scenurgy/generation";
-import { functionalInteriorManifest, linkInteriorChair } from "@scenurgy/interior-pack";
+import {
+  functionalInteriorManifest,
+  linkInteriorChair,
+  linkInteriorTable,
+} from "@scenurgy/interior-pack";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { workroomRooms } from "@scenurgy/levels-pack/workroom-site-stock";
 import { supportRelation, type SiteSketch } from "@scenurgy/settlement-pack";
@@ -40,6 +45,7 @@ import {
   restoreSite,
   restoreSiteFloor,
   restoreSiteFloorClearance,
+  restoreSiteFloorUse,
   retainedSourceSiteCore,
   siteAuthority,
   siteDraft,
@@ -47,6 +53,7 @@ import {
   siteLayoutCapability,
   type SiteFloorClearanceDemand,
   type SiteFloorDemand,
+  type SiteFloorUseDemand,
   type SiteInstallation,
   type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
@@ -62,6 +69,8 @@ import { assert, expect, it } from "vitest";
 const signal = new AbortController().signal;
 const chair = parseSymbol("interior:joineryChair", ""),
   output = parseSymbol("interior:Chair", ""),
+  table = parseSymbol("interior:joineryTable", ""),
+  tableOutput = parseSymbol("interior:Table", ""),
   receiver = parseDurableId("annexe:looseSeat", "");
 
 /** Real independently linked Asset SDK joinery receiver. Declare it as external
@@ -75,8 +84,18 @@ const readOnlyStock: SiteProviderPack = {
   recipes: [],
   externalStock: [
     { provider: chair, output, version: "joinery/floor-read/test" },
-    { provider: "interior:joineryTable", output: "interior:Table", version: "joinery/table/test" },
+    { provider: table, output: tableOutput, version: "joinery/table/test" },
   ],
+};
+
+/** Independently linked receiver can advertise the same query without
+ * acquiring another receiver's already measured exact scope. */
+const dualReadOnlyStock: SiteProviderPack = {
+  ...readOnlyStock,
+  version: "1.2.2-dual-reader-control",
+  symbols: readOnlyStock.symbols.map((symbol) =>
+    symbol.id !== table ? symbol : { ...symbol, planReads: [placedFloorSupportQuery.contract] },
+  ),
 };
 
 const samples = [
@@ -90,8 +109,13 @@ type Sample = (typeof samples)[number];
  * supplier under its own manifest. Geometry and the optimistic original
  * verifier still see the panel; only the actual detached far tier lacks proof.
  * @param allowNativeAppend - Use the historical ordinary plan ABI, which can add local stock.
+ * @param receivers - Independently loaded SDK pin for this held-out case.
  * @returns Both real producers and the external read-only receiver in one exact lock. */
-async function installed(dropFarContact = false, allowNativeAppend = false) {
+async function installed(
+  dropFarContact = false,
+  allowNativeAppend = false,
+  receivers = readOnlyStock,
+) {
   const core = allowNativeAppend ? undefined : retainedSourceSiteCore;
   const only = await installSiteProviders([workroomSitePack], [], core);
   const contract = only.metadata.packPin(workroomSitePack.namespace);
@@ -133,7 +157,7 @@ async function installed(dropFarContact = false, allowNativeAppend = false) {
       }
     : original;
   return installSiteProviders(
-    [workroomSitePack, fitWorkroom(partitions, contract), rooms, furnitureSiteV1, readOnlyStock],
+    [workroomSitePack, fitWorkroom(partitions, contract), rooms, furnitureSiteV1, receivers],
     await linkWorkroomSemantics(only.pin, contract),
     core,
   );
@@ -243,8 +267,9 @@ function job(head: WorldHead, demand: SiteFloorDemand): ProviderInput<ProviderDa
 
 /** @param kit - Same lock as the source; a same-named different pack cannot take its place.
  * @param steps - Records actual calls without replacing native prepare, build or reference measurement.
+ * @param assignedWidth - Optional independent chair setting which still needs a physical fit.
  * @returns A real SDK chair with one advisory placement read and provider-owned parameter mapping. */
-function recipient(kit: SiteInstallation, steps: string[]) {
+function recipient(kit: SiteInstallation, steps: string[], assignedWidth?: number) {
   const pin = kit.metadata.packPin(readOnlyStock.namespace);
   assert(pin);
   const joinery = linkInteriorChair(pin);
@@ -277,7 +302,7 @@ function recipient(kit: SiteInstallation, steps: string[]) {
           assert(evidence);
           const { min, max } = evidence.floor;
           return real.prepare(
-            { ...input, params: { wood: "walnut", width: (max[0] - min[0]) / 3 } },
+            { ...input, params: { wood: "walnut", width: assignedWidth ?? (max[0] - min[0]) / 3 } },
             control,
           );
         },
@@ -618,8 +643,8 @@ it("keeps the legacy Site grant closed to independent Asset SDK recipes", async 
 // This composition is a test of the existing generic verification seam, not
 // a product recipient. Public Site remains intentionally unable to append
 // that independent SDK stock or publish a cross-domain site:servedBy edge.
-it("checks an already granted external recipient in one actual F11 publication", async () => {
-  const kit = await installed();
+it("transfers an exact cleared body to a separately prepared recipient under the existing F11 grant", async () => {
+  const kit = await installed(false, false, dualReadOnlyStock);
   const controls = await authorRoom(kit, samples[1]);
   const { root, base, journal } = controls;
   const saved = journal.captureRootCheckpoint();
@@ -637,6 +662,22 @@ it("checks an already granted external recipient in one actual F11 publication",
       max: [mm(x + 0.8), y + 1.8, mm(z + 0.72)],
     },
   };
+  const use: SiteFloorUseDemand = {
+    ...demand,
+    reader: { provider: chair, outputType: output },
+    body: {
+      min: [mm(x - 0.71), mm(z - 0.36)],
+      max: [mm(x - 0.09), mm(z + 0.36)],
+      height: 1.4,
+    },
+    keepClear: [
+      {
+        min: [mm(x + 0.06), mm(z - 0.66)],
+        max: [mm(x + 0.76), mm(z + 0.66)],
+        height: 1.72,
+      },
+    ],
+  };
   const draft = {
     ...base,
     commandId: "annexe:verifiedPlacement",
@@ -651,7 +692,13 @@ it("checks an already granted external recipient in one actual F11 publication",
       },
       { id: "extra", type: output, reuse: "new" as const },
     ],
-    shapes: { bearing: { kind: "volume" as const, min: demand.scope.min, max: demand.scope.max } },
+    shapes: {
+      bearing: {
+        kind: "volume" as const,
+        min: [use.body.min[0], y, use.body.min[1]] as const,
+        max: [use.body.max[0], y + 1.5, use.body.max[1]] as const,
+      },
+    },
     constraints: [
       author.require("bounded", "site:inside", author.ref("extra"), author.shape("bearing")),
     ],
@@ -663,25 +710,36 @@ it("checks an already granted external recipient in one actual F11 publication",
   const pin = kit.metadata.packPin(readOnlyStock.namespace);
   assert(pin);
   const packageDigest = pin.digest;
+  const intruder = parseDurableId("annexe:secondActor", "");
   const borrowedEdge = { from: donor.owner, to: receiver, relation: supportRelation };
 
   // The floor lease alone is still not a certificate for spare room.
   // Use the same independent native check as an ordinary retained reader,
   // not a hand-written metadata/bounds shortcut in the authorized test host.
-  const usable = singleClearance(demand);
+  const usable = { ...demand, clearances: [use.body, ...use.keepClear] };
   const clear = await restoreSiteFloorClearance(journal, kit, usable);
 
-  /** @param mode - Whether this independently valid input opens the sound pose, an incorrect
-   * support, a donor relationship that must not be silently accepted by this proof,
-   * or a worker completion retired while F11 reopens actual reference geometry.
+  /** @param mode - Control for the native pose, body dimensions, existing donor
+   * relationship, receiver lifetime, an unproved second aisle occupant, or a
+   * downgrade to bearing-only.
    * @returns Authority-gated result, immutable source and exact measured phase counts. */
-  async function transaction(mode: "keep" | "wrong-plane" | "donor-edge" | "retired") {
+  async function transaction(
+    mode:
+      | "keep"
+      | "oversized"
+      | "wrong-plane"
+      | "donor-edge"
+      | "retired"
+      | "bearing-only"
+      | "shared-aisle",
+  ) {
     const ready = WorldJournal.recover(root, structuredClone(saved));
     const before = ready.snapshot();
     const phases: string[] = [];
-    const operation = recipient(kit, phases);
-    let lease: PlacedFloorLease | undefined;
-    let verdict: Awaited<ReturnType<typeof verifyPlacedFloorBinding>> | undefined;
+    const width = mode === "oversized" ? 0.685 : 0.51;
+    const operation = recipient(kit, phases, width);
+    let lease: PlacedFloorUseLease | undefined;
+    let verdict: Awaited<ReturnType<typeof verifyPlacedFloorUseBinding>> | undefined;
     const execution: GenerationExecution = {
       authorize(ticket, snapshot) {
         if (
@@ -699,38 +757,66 @@ it("checks an already granted external recipient in one actual F11 publication",
           genesisTypes: [output],
           subjectGenesis: [],
           destroyIds: [],
-          roles: ["donor", role],
+          roles: ["donor", role, ...(mode === "shared-aisle" ? ["intruder"] : [])],
           // For this negative only, a permissive enclosing grant makes the
           // extra relation structurally valid, so this proof has to refuse it.
           relationWrites: mode === "donor-edge" ? [borrowedEdge] : [],
-          assetBindings: [
-            {
-              owner: receiver,
+          assetBindings: [receiver, ...(mode === "shared-aisle" ? [intruder] : [])].map(
+            (owner) => ({
+              owner,
               frame: demand.scope.frame,
               provider: operation.provider,
               packageDigest,
-            },
-          ],
+            }),
+          ),
         };
       },
       async solve(ctx) {
-        const source = await restoreSiteFloor(ready, kit, demand, ctx.signal);
+        const source = await restoreSiteFloorUse(ready, kit, use, { signal: ctx.signal });
         if (source.kind !== "Witness") return source;
         lease = source.value;
-        const input = job(ctx.snapshot.head, demand);
-        const control = { signal: ctx.signal };
-        const first = await operation.plan?.(input, control);
+        const input = job(ctx.snapshot.head, { ...demand, scope: lease.scope });
+        const early = new AbortController();
+        const first = await operation.plan?.(input, { signal: early.signal });
         assert(first?.kind === "NeedsDependencies");
-        const proof = await lease.bind(input, operation, first.reads);
+        const checkedEarly = await lease.support.bind(input, operation, first.reads);
+        assert(checkedEarly.kind === "Witness");
+        early.abort();
+
+        // A different linked provider instance and separately named job can
+        // take this exact read. The previous plan task's stop doesn't transfer
+        // its worker, widen the authorized body, or retire the physical World.
+        const nextPeriod = {
+          ...input,
+          token: {
+            ...input.token,
+            branch: parseLocalId("independent", ""),
+            job: parseLocalId("prepare", ""),
+          },
+        };
+        const resumedOperation = recipient(kit, phases, width);
+        const proof = await lease.support.bind(nextPeriod, resumedOperation, first.reads);
+        expect(proof).toEqual(checkedEarly);
         assert(proof.kind === "Witness");
-        const exact = { ...input, reads: [proof.read], dependencyFingerprint: proof.fingerprint };
-        const resumed = await operation.plan?.(exact, control);
+        expect(
+          await lease.support.bind(job(ctx.snapshot.head, demand), operation, first.reads),
+        ).toEqual({
+          kind: "Unknown",
+          reason: "IncompleteContext",
+        });
+        const control = { signal: ctx.signal };
+        const exact = {
+          ...nextPeriod,
+          reads: [proof.read],
+          dependencyFingerprint: proof.fingerprint,
+        };
+        const resumed = await resumedOperation.plan?.(exact, control);
         assert(
           resumed?.kind === "Witness" && Array.isArray(resumed.value) && resumed.value.length === 3,
         );
         const [u, v, w] = resumed.value as readonly unknown[];
         assert(typeof u === "number" && typeof v === "number" && typeof w === "number");
-        const result = await operation.prepare(exact, control);
+        const result = await resumedOperation.prepare(exact, control);
         assert(result.kind === "Witness");
         const asset: AssetBinding = {
           schemaVersion: 1,
@@ -745,10 +831,27 @@ it("checks an already granted external recipient in one actual F11 publication",
         return {
           kind: "Candidate",
           proposal: {
-            bindings: { donor: donorId, extra: receiver },
+            bindings: {
+              donor: donorId,
+              extra: receiver,
+              ...(mode === "shared-aisle" && { intruder }),
+            },
             events: [
               { kind: "Entity.Genesis", entity: { id: receiver, types: [output] } },
               { kind: "Asset.Bind", binding: asset },
+              ...(mode === "shared-aisle"
+                ? [
+                    { kind: "Entity.Genesis" as const, entity: { id: intruder, types: [output] } },
+                    {
+                      kind: "Asset.Bind" as const,
+                      binding: {
+                        ...asset,
+                        owner: intruder,
+                        pose: { ...asset.pose, position: [x + 0.4, v, z] as const },
+                      },
+                    },
+                  ]
+                : []),
               ...(mode === "donor-edge"
                 ? [{ kind: "Relation.Add" as const, edge: borrowedEdge }]
                 : []),
@@ -758,26 +861,63 @@ it("checks an already granted external recipient in one actual F11 publication",
       },
       async verify(candidate, ctx) {
         assert(lease);
-        verdict = await verifyPlacedFloorBinding(
+        const scoped = { ...demand, scope: lease.scope };
+        let particular = lease;
+        if (mode === "bearing-only") {
+          const broad = await restoreSiteFloor(ready, kit, scoped, ctx.signal);
+          assert(broad.kind === "Witness");
+          particular = { scope: lease.scope, support: broad.value };
+        }
+        const independent = recipient(kit, phases, width);
+        verdict = await verifyPlacedFloorUseBinding(
           candidate,
-          lease,
+          particular,
           {
             role,
-            job: job(ctx.snapshot.head, demand),
+            job: job(ctx.snapshot.head, scoped),
             reader:
               mode === "retired"
                 ? {
-                    ...operation,
+                    ...independent,
                     async build(input, control) {
-                      const built = await operation.build(input, control);
+                      const built = await independent.build(input, control);
                       ready.acquireWriter();
                       return built;
                     },
                   }
-                : operation,
+                : independent,
           },
           { signal: ctx.signal },
         );
+        if (mode === "oversized") {
+          // The older plane-only contract really can host this exact larger
+          // body. The refusal therefore comes from the new small clear
+          // envelope, not malformed provider input or a missing floor.
+          const legacy = await restoreSiteFloor(ready, kit, demand, ctx.signal);
+          assert(legacy.kind === "Witness");
+          const large = candidate.after.asset(receiver);
+          assert(large);
+          const prepared = validatePreparedAsset(large.recipe);
+          const proving = recipient(kit, [], width);
+          const built = await proving.build(
+            {
+              prepared,
+              level: 0,
+              token: job(ctx.snapshot.head, demand).token,
+              budget: job(ctx.snapshot.head, demand).budget,
+            },
+            { signal: ctx.signal },
+          );
+          assert(built.kind === "Witness");
+          expect(
+            measureStaticPlacement(prepared, built.value, {
+              scope: demand.scope,
+              frame: demand.scope.frame,
+              pose: large.pose,
+              floor: legacy.value.evidence.floor,
+            }).kind,
+          ).toBe("Witness");
+        }
         return verdict;
       },
     };
@@ -800,23 +940,38 @@ it("checks an already granted external recipient in one actual F11 publication",
       "plan",
       "plan",
       "prepare",
-      ...(mode === "donor-edge" ? [] : ["build"]),
+      ...(mode === "donor-edge" || mode === "bearing-only" || mode === "shared-aisle"
+        ? []
+        : ["build"]),
     ]);
     return { result, verdict, ready };
   }
 
   expect(clear.kind).toBe("Witness");
-  for (const mode of ["wrong-plane", "donor-edge", "retired"] as const) {
+  for (const mode of [
+    "wrong-plane",
+    "oversized",
+    "bearing-only",
+    "shared-aisle",
+    "donor-edge",
+    "retired",
+  ] as const) {
     const { result, verdict, ready } = await transaction(mode);
     const refusal = {
       kind: "Unresolved",
-      reason: mode === "retired" ? "Stale" : "RejectedAssignment",
+      reason:
+        mode === "retired"
+          ? "Stale"
+          : mode === "bearing-only"
+            ? "IncompleteContext"
+            : "RejectedAssignment",
     };
     expect(result).toEqual(refusal);
     expect(verdict).toEqual(refusal);
     expect(ready.batches(undefined, 2)).toEqual(saved.batches);
     expect(ready.commandReceipts(undefined, 2)).toEqual(saved.receipts);
     expect(ready.read().asset(receiver)).toBeUndefined();
+    expect(ready.read().asset(intruder)).toBeUndefined();
   }
   const { result, verdict, ready } = await transaction("keep");
   expect(verdict).toBe(true);
@@ -842,17 +997,51 @@ it("checks an already granted external recipient in one actual F11 publication",
     kind: "Unresolved",
     reason: "IncompleteContext",
   });
-  const rebuilt = await restoreSiteFloor(cold, kit, demand);
+  // Reissue for the same original *admitted* physical input, not from an opaque
+  // proof in the recipient's recipe or a weakened read of the later World.
+  const prior = WorldJournal.recover(root, structuredClone(saved));
+  prior.acquireWriter();
+  const rebuilt = await restoreSiteFloorUse(prior, kit, use);
   assert(rebuilt.kind === "Witness");
   const phases: string[] = [];
-  const actual = recipient(kit, phases);
-  const input = job(cold.head(), demand);
+  const actual = recipient(kit, phases, 0.51);
+  const input = job(prior.head(), { ...demand, scope: rebuilt.value.scope });
   const recipe = cold.read().asset(receiver);
   assert(recipe);
-  const proof = await rebuilt.value.bind(input, actual, [placedFloorSupportQuery]);
+  const proof = await rebuilt.value.support.bind(input, actual, [placedFloorSupportQuery]);
   expect(proof).toMatchObject({
     kind: "Witness",
     fingerprint: recipe.recipe.dependencyFingerprint,
+  });
+  const alternate = new AssetRegistry(kit.metadata, [linkInteriorTable(pin)]).open(
+    tableOutput,
+    table,
+    { setting: "site:setting" },
+  );
+  expect(alternate.planReads).toContain(placedFloorSupportQuery.contract);
+  expect(await rebuilt.value.support.bind(input, alternate, [placedFloorSupportQuery])).toEqual({
+    kind: "Unknown",
+    reason: "Unsupported",
+  });
+  const onlyEvents = WorldJournal.replay(root, saved.batches, saved.head.writerEpoch);
+  expect(await restoreSiteFloorClearance(onlyEvents, kit, usable)).toEqual(clear);
+  expect(await restoreSiteFloorUse(onlyEvents, kit, use)).toEqual({
+    kind: "Unresolved",
+    reason: "IncompleteContext",
+  });
+  const aisle = use.keepClear[0];
+  assert(aisle);
+  const amended = await restoreSiteFloorUse(prior, kit, {
+    ...use,
+    keepClear: [{ ...aisle, height: 1.68 }],
+  });
+  assert(amended.kind === "Witness");
+  const altered = await amended.value.support.bind(input, actual, [placedFloorSupportQuery]);
+  assert(altered.kind === "Witness");
+  expect(altered.fingerprint).not.toBe(recipe.recipe.dependencyFingerprint);
+  expect(await restoreSiteFloorUse(prior, kit, { ...use, keepClear: [use.body] })).toEqual({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
   });
   const prepared = validatePreparedAsset(recipe.recipe);
   const mesh = await actual.build(
@@ -860,17 +1049,17 @@ it("checks an already granted external recipient in one actual F11 publication",
     { signal },
   );
   assert(mesh.kind === "Witness");
-  const floor = rebuilt.value.evidence.floor;
+  const floor = rebuilt.value.support.evidence.floor;
   const checked = measureStaticPlacement(prepared, mesh.value, {
     floor,
     frame: demand.scope.frame,
-    scope: demand.scope,
+    scope: rebuilt.value.scope,
     pose: recipe.pose,
   });
   assert(checked.kind === "Witness");
   expect(checked.contacts).toHaveLength(4);
   expect(phases).toEqual(["build"]);
-}, 24_000);
+}, 28_000);
 
 /** @param demand - Original exact support/query scope. @returns A body-sized
  * operation clearance, excluding only the independently measured plate below. */

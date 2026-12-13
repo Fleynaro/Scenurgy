@@ -187,6 +187,18 @@ workroom regressions](../../../../tests/integration/generation/site-placed-floor
 check real east/west producers, a 0.78 m aisle versus a blocked 1.40 m aisle,
 and exact historical restoration before an independently placed body.
 
+The live `restoreSiteFloorUse` adapter can turn that measured read into a
+[reusable scoped SDK lease](../../../../packages/generation/spatial/README.md).
+It verifies exactly one recipient body envelope and one to three separate
+keep-clear prisms inside the existing verified floor. A separate provider
+preparation may reuse the lease with a different job token, not a different
+owner, supplier, native floor or view. The closed body and aisle volumes
+must stay separate; the F11 verifier checks actual posed bounds and contacts
+rather than trusting the provider's width setting. The original admitted
+donor binding is required, so event-only imports and the read-only
+historical facade cannot mint it. No new relationship or current catalog
+is authorized.
+
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source

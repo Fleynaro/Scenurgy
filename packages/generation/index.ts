@@ -23,13 +23,18 @@ export { floorSupportFingerprint, readStaticFloorSupport } from "./spatial/floor
 export {
   placedFloorSource,
   sealPlacedFloor,
+  sealPlacedFloorUse,
   verifyPlacedFloorBinding,
+  verifyPlacedFloorUseBinding,
 } from "./spatial/placed-floor-support";
 export type {
   PlacedFloorDemand,
   PlacedFloorLease,
   PlacedFloorPublication,
   PlacedFloorReader,
+  PlacedFloorUse,
+  PlacedFloorUseLease,
+  PlacedFloorVolume,
 } from "./spatial/placed-floor-support";
 export { projectFramedPlanarEvidence } from "./spatial/framed-planar-evidence";
 export type { FramedPlanarEvidence, FramedEvidenceScope } from "./spatial/framed-planar-evidence";
