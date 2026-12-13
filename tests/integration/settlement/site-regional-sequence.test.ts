@@ -34,7 +34,10 @@ import {
   verifyRegionalPrior,
 } from "../../../apps/client/composition/site/regional-sequence-history";
 import { regionalPriorEdition } from "../../../apps/client/composition/site/regional-sequence-contract";
-import { restoreRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
+import {
+  restoreRegionalRaisedPair,
+  reviewRegionalRaisedPair,
+} from "../../../apps/client/composition/site/regional-pair";
 import { transport } from "../assets/site-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
@@ -115,6 +118,22 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     expect(expected.hash).toBe(exact.reserve.hash);
     expect(expected.ir.expectedRevision).toBe(3);
     expect(expected.ir.timeline).toBe(root.timeline);
+    // The saved Director scope and the exact seed-selected placement allow
+    // planning a Reserve, but are not the previous live claim needed by F11.
+    const readsBeforeUnreserved = lane.sent.length;
+    expect(world.read().reservation(exact.reserve.edge)).toBeUndefined();
+    await expect(
+      reviewRegionalRaisedPair(
+        world,
+        kit,
+        exact.reserve.edge,
+        exact.qualification,
+        name("without-reserve"),
+        services,
+        signal,
+      ),
+    ).resolves.toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+    expect(lane.sent).toHaveLength(readsBeforeUnreserved);
     expect(world.captureRootCheckpoint()).toStrictEqual(completedFirst);
     await expect(author.reserve({ ...requested }, nextEye, signal)).resolves.toEqual({
       kind: "Unresolved",
@@ -154,15 +173,21 @@ it("publishes two explicitly reviewed disjoint regional pairs and reopens both c
     assert(built.kind === "Built", JSON.stringify(built));
     expect(built.revision).toBe(5);
     expect(built.sequence).toBe("reopen");
+    // A fresh address inside the original authored scope does not earn a
+    // third authoring slot just because the viewer can ask to inspect it.
+    const unvisited: Cell = [near[0] + 4, near[1]];
+    const saved = world.captureRootCheckpoint();
+    const readsBeforeThird = lane.sent.length;
     await expect(
-      reviewSavedFlightRegion(world, kit, nextEye(), () => services, signal),
-    ).resolves.toMatchObject({ kind: "Refused", reason: "SequenceComplete" });
+      reviewSavedFlightRegion(world, kit, eye(unvisited), () => services, signal),
+    ).resolves.toEqual({ kind: "Refused", reason: "SequenceComplete", region: unvisited });
+    expect(lane.sent).toHaveLength(readsBeforeThird);
+    expect(world.captureRootCheckpoint()).toStrictEqual(saved);
     expect(world.head().timeline).toBe(root.timeline);
     expect(world.read().asset(oldest.road)).toBe(prev[0]);
     expect(world.read().asset(oldest.dwelling)).toBe(prev[1]);
     expect(world.read().reservation(firstHold.reservation)).toBe(previousHold);
     expect(world.read().occupancy(siteFrame, 100).assets).toHaveLength(5);
-    const saved = world.captureRootCheckpoint();
     expect(saved.batches.slice(0, 3)).toEqual(completedFirst.batches);
     expect(saved.receipts.slice(0, 3)).toEqual(completedFirst.receipts);
     const cold = WorldJournal.recover(root, saved).fork(name("readonly"));

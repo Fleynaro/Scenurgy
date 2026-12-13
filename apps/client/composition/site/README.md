@@ -296,6 +296,14 @@ the new reviewed reserve, then separately review and submit the existing
 [native F11 pair release](regional-pair.ts). The original lock retains its
 single-pair authority.
 
+The saved `continuation:region` authorizes candidate review within its
+scope, not publication. Even a qualified seed-selected candidate with
+an exact admitted Reserve draft cannot reach F11 geometry preparation
+until the named, previously committed live hold is independently read
+with the same selection qualification. An unvisited cell in the same
+scope after the second release remains outside this edition's authoring
+sequence. Neither case changes the journal or dispatches a Worker read.
+
 The second hold pins one exact prior native co-birth witness. Its original
 birth is independently recovered from its own authenticated event and
 terminal receipt cursors. Both previous owners, their whole exclusive
