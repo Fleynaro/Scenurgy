@@ -11,6 +11,8 @@ const reasons = [
   "exact_storey_fixed",
   "alternate_storey_tried",
   "alternate_storey_fit",
+  "frontage_rebalanced",
+  "frontage_retry",
   "page_allowance",
   "work_limit",
   "route_alternative",

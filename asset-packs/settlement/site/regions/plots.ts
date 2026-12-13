@@ -5,6 +5,8 @@ import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { FrontEnvelope, angledFaceBytes, frontSweep } from "../../builders/site/oblique-front";
+import { WallRead, type FrontSpan } from "./wall-read";
+import { rigidOpening } from "../../builders/site/fabrication";
 import { rigidVariant } from "../../builders/site/rigid-variant";
 import {
   installedStreetFronts,
@@ -161,16 +163,21 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
 export const stockPageBytes = 1536 * 1024;
 
 /** @param context - Fixed stock, pitch and seed for one independent pass.
+ * @param walls - Optional, attempt-local side channel for scoring approved poses;
+ * no wire field, receiver decision or cached proof depends on its presence.
  * @returns An attempt-local physical verifier. Separate instances share only
  * measurements of the SAME native local-space prototype. Each address pays
  * its own full page cost. Durability, other realms, readback, subsequent
  * attempts and unrelated builders never inherit the cache. */
-export function districtProof(context: RegionContext) {
+export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacement, FrontSpan>) {
   const { field, kit } = context;
   const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
   const angles = active && installedStreetFronts(context.kit, context.grant.catalog);
   const support = angles && installedUrbanSupport(kit, context.grant.catalog);
-  const sizes = new Map<string, { bytes: number; envelope: FrontEnvelope | undefined }>();
+  const sizes = new Map<
+    string,
+    { bytes: number; envelope: FrontEnvelope | undefined; wall: FrontSpan | undefined }
+  >();
   const proof = (
     p: SitePlacement,
     spend: () => void,
@@ -201,6 +208,8 @@ export function districtProof(context: RegionContext) {
     let measuredStock = sizes.get(key);
     if (measuredStock === undefined) {
       const envelope = angles ? new FrontEnvelope(sweep) : undefined;
+      const door = walls && sweep ? rigidOpening(kit.stock.form(p.form)) : undefined;
+      const gauge = door?.wall && door.kind === "door" ? new WallRead(door) : undefined;
       let measured = 0;
       if (
         !measuredDistrict(
@@ -212,10 +221,11 @@ export function districtProof(context: RegionContext) {
           },
           variant,
           envelope,
+          gauge,
         )
       )
         return false;
-      measuredStock = { bytes: measured, envelope };
+      measuredStock = { bytes: measured, envelope, wall: gauge?.span() };
       sizes.set(key, measuredStock);
     }
     const { bytes, envelope } = measuredStock;
@@ -226,6 +236,7 @@ export function districtProof(context: RegionContext) {
       envelope.joint(p, field.plan.cellSize, normal)
     ) {
       spend();
+      if (measuredStock.wall) walls?.set(p, measuredStock.wall);
       size(
         bytes + angledFaceBytes,
         normal,
@@ -244,6 +255,7 @@ export function districtProof(context: RegionContext) {
  * @param size - Observe the conservative near charge, never a transport promise.
  * @param variant - A local-space template variant, never a placement ID.
  * @param envelope - Optional attempt-local doorway and full body evidence.
+ * @param gauge - Observe masonry on the same charged compact prototype.
  * @returns True when all emitted vertices and the detail input fit the reservation. */
 function measuredDistrict(
   context: RegionContext,
@@ -252,6 +264,7 @@ function measuredDistrict(
   size: (nearBytes: number) => void,
   variant?: number,
   envelope?: FrontEnvelope,
+  gauge?: WallRead,
 ): boolean {
   const { field, kit } = context,
     { cellSize, seed } = field.plan;
@@ -270,8 +283,9 @@ function measuredDistrict(
     seed,
     spend,
     kit.stock,
-    (_part, points, detail, _material, approach) => {
+    (part, points, detail, _material, approach) => {
       envelope?.add(points, approach);
+      if (!approach) gauge?.add(part, points);
       // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
       // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
       const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;

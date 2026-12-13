@@ -785,3 +785,16 @@ export const urbanCapacitySitePack: SiteProviderPack = freezeData({
       "One existing public approach in this street district. Two signed station centres on its projected axis, 10–128 cells apart, with dry shoulders in the district. Each end keeps one original join, one tangent and two transition rows. Do not use to make a new outlet or edit a retained road.",
   },
 });
+
+/** An opt-in search order for real addresses along one shared oblique street.
+ * Uses the same operation and physical grants. Only the new catalog can draw
+ * a different arrangement from the same explicitly requested preference. */
+export const urbanSpacingSitePack: SiteProviderPack = freezeData({
+  ...urbanCapacitySitePack,
+  version: "1.7.0",
+  usage: {
+    ...urbanCapacitySitePack.usage,
+    "urbanrims:continuity":
+      "Signed frontage group key. Declare at most once per common district with a promenade and measured sidewalk. Prefer distributing the required premises across both sides using available lot widths and unoccupied lengths. This is a bounded preference, not a density guarantee. It grants no subdivision, page cut or right to build on protected ground.",
+  },
+});

@@ -1773,3 +1773,54 @@ a real, bounded option, not an automatic city optimizer or a claim of
 continuous street walls.
 
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'front-only grants' --maxWorkers=1 --minWorkers=1`.
+
+## Scoring actual wall gaps without buying extra frontage
+
+The optional `urbanrims@1.7.0` edition keeps the same service and terrain
+contracts. It considers a move only in an explicitly continuity-ranked
+district and only when **every** count is exact. With optional infill,
+an earlier installation or no preference, it keeps the existing order.
+This is a first placement in a new world, not a relocation of saved assets.
+
+The [installed Buildings offer](../../../buildings/site.ts) identifies
+which native parts are the door and which are its ground-floor masonry.
+A [local gauge](wall-read.ts) observes the already charged compact
+prototype vertices. It requires a thin street wall embracing the door,
+not an estimate from roof width, lot pitch, port size or grading collar.
+The [planner](continuity.ts) projects that measured span onto the actual
+signed street tangent including the door advance. Missing evidence leaves
+the address alone. The candidate at another address may generate a
+different native variant, so it must supply its own measurement.
+
+For each address in scarcity order, compare only the adjacent left and
+right gaps. Preserve side, order, port, registered form, storeys, style,
+bearing, size and level. Stay in the same uninterrupted dry interval.
+Reduce the larger of the two gaps without losing any measured wall. A move must pass ordinary reservation of the entire affected
+suffix, including bilateral collars and peer-page charges, then full
+indexed approval. A failed attempt restores the original stack. Spending
+on preferences stays in the first half of the original 180,000 proposals
+and 300,000 face-work counters. No new receipt authorizes a split, and
+a cold reader never trusts a planner's heuristic or measurement cache.
+
+The same [paired cold tests](../../../../tests/integration/settlement/city-directions.test.ts)
+compare 1.6 → 1.7 on identical exact-count requests. They remeasure
+indexed ground walls, real bases and moved entrances, retain public roads
+and pinned lamps, and reject a changed advance or a mismatched receiver.
+The first two use **12** owners, two inclined tangents and no foundation
+cut permission. The second exchanges X/Z throughout the authored survey.
+The last uses a different 6.25 m pitch, four roles, ten owners, one
+street and both cuts permitted. Both ends count, as in the survey above.
+
+| Seed  | Longest gap first street − / + (m) | Second street − / + (m)           | Actual wall (m)  | Ground plates (m²) | Cold work        |
+| ----- | ---------------------------------- | --------------------------------- | ---------------- | ------------------ | ---------------- |
+| 70691 | 156.40 / 91.71 → 156.40 / 76.58    | 199.54 / 164.65 → 189.06 / 164.65 | 196.74 → 198.93  | 2887.40 → 2915.85  | 223804 → 214402  |
+| 70112 | 155.95 / 91.64 → 155.95 / 76.76    | 189.27 / 164.69 unchanged         | 195.74 → 197.23  | 2874.72 → 2902.57  | 218744 → 218216  |
+| 27542 | 44.78 / 42.03 unchanged            | —                                 | 169.23 unchanged | 2625.10 unchanged  | 113545 unchanged |
+
+The first pair improves opposite sides on different streets; the second
+does **not** improve the survey-wide maximum. The constrained third case
+retains all its prior placements. No pair loses occupied street wall on
+either side. This is not a global optimum, a guarantee of extra premises,
+or a dense city: the long streets still have under 14% wall coverage.
+
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'measured gaps' --maxWorkers=1 --minWorkers=1`.

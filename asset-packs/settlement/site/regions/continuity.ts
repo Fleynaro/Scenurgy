@@ -1,3 +1,6 @@
+import type { FrontSpan } from "./wall-read";
+import type { Cell, SitePlacement } from "../model";
+import { installedUrbanSpacing } from "./connection-identity";
 import { permitted } from "./avenue-reading";
 import { fitsRim } from "./urban-rim";
 import { promenadeBand, promenadeFrame, type PromenadeFrame } from "./promenade";
@@ -5,6 +8,8 @@ import type { FrontageZone, RegionContext, StreetPlot } from "./contracts";
 
 interface Candidate {
   readonly plot: StreetPlot;
+  /** A moved address must still permit the previously approved storeys. */
+  readonly floorRange?: Cell;
   /** Existing registered affinity, measured setback and reproducible tie cost. */
   readonly score: number;
 }
@@ -102,12 +107,14 @@ function costs(mask: Uint8Array) {
  * work comes out of the same finite proposal account, never native credit.
  * @returns A branch-local ordering for opted-in obligations only. The old
  * sequence is used when omitted or when no more ranking work is available.
- * Never move, remove or synthesize a candidate. Sorting only the unvisited
+ * Ranking never moves or synthesizes a candidate. Sorting only the unvisited
  * tail is essential: already tried combinations must not be enumerated as
- * permutations, and sibling branches must recover the original sequence. */
-export function continuityOrder(
+ * permutations, and sibling branches must recover the original sequence.
+ * The separately installed spacing pass may then test actual physical moves,
+ * and only where there is no discretionary capacity left to sacrifice. */
+export function continuityOrder<T extends Candidate>(
   context: RegionContext,
-  proposals: readonly { readonly zone: FrontageZone; readonly offers: readonly Candidate[] }[],
+  proposals: readonly { readonly zone: FrontageZone; readonly offers: readonly T[] }[],
   full: ReadonlySet<string>,
   debit: (work: number) => boolean,
 ) {
@@ -137,12 +144,30 @@ export function continuityOrder(
     for (const q of group) streets.set(q.zone.id, street);
   }
   if (!streets.size) return;
-  return <T extends Candidate>(
-    id: string,
-    offers: readonly T[],
-    start: number,
-    placed: readonly StreetPlot[],
-  ) => {
+  const shift =
+    installedUrbanSpacing(context.kit, context.grant.catalog) &&
+    proposals.every(({ zone }) => zone.count[0] === zone.count[1])
+      ? (
+          chosen: readonly T[],
+          selected: readonly StreetPlot[],
+          walls: WeakMap<SitePlacement, FrontSpan>,
+          read: (offer: T) => StreetPlot | undefined,
+          replace: (index: number, next: T) => boolean,
+        ) => {
+          closeGaps(
+            context,
+            new Map(proposals.map((p) => [p.zone.id, p.offers])),
+            streets,
+            chosen,
+            selected,
+            walls,
+            read,
+            replace,
+            debit,
+          );
+        }
+      : undefined;
+  const rank = (id: string, offers: readonly T[], start: number, placed: readonly StreetPlot[]) => {
     const street = streets.get(id),
       n = offers.length - start;
     if (
@@ -164,4 +189,141 @@ export function continuityOrder(
           (a.plot.item.id < b.plot.item.id ? -1 : a.plot.item.id > b.plot.item.id ? 1 : 0),
       );
   };
+  return { rank, shift };
+}
+
+/** @param street - Authored rising or falling tangent and its dry masks.
+ * @param p - One physically approved frontage, including its measured inset.
+ * @param walls - Private readings in the stock's native frame.
+ * @param pitch - Metres per station.
+ * @returns The near and far piers along the street, not its nominal pad.
+ * Subtract signed station coordinates before scaling; station zero is half
+ * a tangent step after the entry transition. Stock local +X follows or
+ * opposes the tangent depending on the actual +Z doorway normal. */
+function projected(
+  street: Street,
+  p: StreetPlot,
+  walls: WeakMap<SitePlacement, FrontSpan>,
+  pitch: number,
+) {
+  const pair = walls.get(p.item);
+  const f = street.axis,
+    normal = p.frontNormal;
+  if (!pair || !normal) return;
+  const slope = f.rise / f.run;
+  const cross = Math.sign(normal[f.cross]);
+  const tangent = (f.axis === 0 ? 1 : -1) * cross;
+  const x = pitch * (p.item.at[f.axis] - f.first - 2);
+  const z = pitch * (p.item.at[f.cross] - f.start) + (cross * (p.advanceMm ?? 0)) / 1000;
+  const scale = Math.hypot(1, slope);
+  const middle = (x + slope * z) / scale - (pitch * scale) / 2;
+  return {
+    low: middle + tangent * pair[tangent > 0 ? 0 : 1],
+    high: middle + tangent * pair[tangent > 0 ? 1 : 0],
+    width: pair[1] - pair[0],
+  };
+}
+// Each current placement gets one bounded turn. Its two adjacent blank
+// lengths can change; all other gaps remain untouched. Minimize the worst
+// of those two, with at least as much actual frontage. No cross-side exchanges,
+// no sacrificing a protected notch and no reduction in hard owner count.
+function closeGaps<T extends Candidate>(
+  context: RegionContext,
+  offers: ReadonlyMap<string, readonly T[]>,
+  roads: ReadonlyMap<string, Street>,
+  chosen: readonly T[],
+  selected: readonly StreetPlot[],
+  observations: WeakMap<SitePlacement, FrontSpan>,
+  read: (offer: T) => StreetPlot | undefined,
+  replace: (index: number, next: T) => boolean,
+  debit: (work: number) => boolean,
+) {
+  const pitch = context.field.plan.cellSize;
+  for (const [i, p] of chosen.entries()) {
+    const plot = selected[i],
+      street = roads.get(p.plot.zone),
+      options = offers.get(p.plot.zone);
+    if (
+      !plot ||
+      !street ||
+      !options ||
+      !debit(street.eligible.length + chosen.length + options.length * 2)
+    )
+      continue;
+    const { item } = plot;
+    if (item.pin || item.facing !== undefined) continue;
+    const old = projected(street, plot, observations, pitch);
+    if (!old) continue;
+    const n = street.eligible.length / 2;
+    const u = slot(street, plot);
+    if (!street.eligible[u]) continue;
+    const edge = u < n ? 0 : n;
+    let a = u,
+      b = u;
+    while (a > edge && street.eligible[a - 1]) --a;
+    while (b < edge + n - 1 && street.eligible[b + 1]) ++b;
+    const step = pitch * Math.hypot(1, street.axis.rise / street.axis.run);
+    let left = a - 1,
+      right = b + 1,
+      start = (a - edge) * step,
+      stop = (b - edge + 1) * step;
+    for (const q of selected) {
+      if (q === plot || roads.get(q.zone) !== street) continue;
+      const j = slot(street, q);
+      if (j <= left || j >= right) continue;
+      const span = projected(street, q, observations, pitch);
+      if (!span) {
+        start = Infinity;
+        break;
+      }
+      if (j < u) {
+        left = j;
+        start = span.high;
+      } else {
+        right = j;
+        stop = span.low;
+      }
+    }
+    if (!(old.low > start && old.high < stop)) continue;
+    const worst = Math.max(old.low - start, stop - old.high);
+    const moveForward = stop - old.high > old.low - start;
+    // Measure candidates before ordering them. A different signed address
+    // can draw a different native variant even when its stock role, colour
+    // and parcel dimensions agree. Never treat equal pads as equal masonry.
+    const pick: { proposal: T; next: number }[] = [];
+    for (const q of options) {
+      const target = q.plot.item,
+        s = slot(street, q.plot);
+      if (
+        !(s > left && s < right) ||
+        s === u ||
+        q.plot.port !== plot.port ||
+        target.pin ||
+        target.facing !== undefined ||
+        item.turn !== target.turn ||
+        target.form !== item.form ||
+        target.width !== item.width ||
+        target.depth !== item.depth ||
+        target.y !== item.y ||
+        target.style.hue !== item.style.hue ||
+        target.style.period !== item.style.period ||
+        target.style.richness !== item.style.richness ||
+        (item.floors !== target.floors &&
+          (!q.floorRange || item.floors < q.floorRange[0] || item.floors > q.floorRange[1]))
+      )
+        continue;
+      if (s > u !== moveForward) continue;
+      const proposal = { ...q, plot: { ...q.plot, item: { ...q.plot.item, floors: item.floors } } };
+      const move = read(proposal);
+      if (!move) continue;
+      const span = projected(street, move, observations, pitch);
+      if (!span || span.width < old.width || span.low <= start || span.high >= stop) continue;
+      const next = Math.max(span.low - start, stop - span.high);
+      if (next + 1e-4 >= worst) continue;
+      pick.push({ proposal, next });
+    }
+    if (!pick.length || !debit(pick.length * (1 + Math.ceil(Math.log2(pick.length))))) continue;
+    pick.sort((a, b) => a.next - b.next || a.proposal.score - b.proposal.score);
+    for (const { proposal } of pick) if (replace(i, proposal)) break;
+  }
 }

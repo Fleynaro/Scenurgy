@@ -62,6 +62,12 @@ function finish(
  * The joint solver rejects missing features and non-walkable jamb separation. */
 const doorway: SiteAssetOffer["frontage"] = {
   kind: "door",
+  wall(slot) {
+    return (
+      slot === "t0.f0.e1.wall" ||
+      /^(front\.f0\.pier\d+\.|(?:w0\.f0\.e0|t0\.f0\.e1)\.(?:pier\d+|end)\.wall$)/.test(slot)
+    );
+  },
   member(slot) {
     return (
       slot.includes(".f0.") &&

@@ -1,4 +1,5 @@
 import { foundationCut, seamCharge } from "./page-seam";
+import type { FrontSpan } from "./wall-read";
 import { continuityOrder } from "./continuity";
 import { gradeScopes, commonGrade } from "./side-grade";
 import { promenadeSetback } from "./promenade";
@@ -288,17 +289,20 @@ export function planDistricts(
       }
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
-    const prefer = continuityOrder(context, proposals, full, (work) => {
+    const policy = continuityOrder(context, proposals, full, (work) => {
       // Leave at least half of the original account to ordinary physical
       // search. Exhausting just the preference drops it, never a proposal.
       if (probes + work > probeLimit / 2) return false;
       probes += work;
       return true;
     });
+    const prefer = policy?.rank;
+    const path = policy?.shift ? ([] as Offer[]) : undefined;
     const alignments = new Set(effective.filter((z) => z.promenade).map((z) => z.id));
     const inset = new Set(effective.filter((z) => z.walkWidth !== undefined).map((z) => z.id));
-    const measure = districtProof(context);
-    const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
+    const walls = path ? new WeakMap<SitePlacement, FrontSpan>() : undefined;
+    const measure = districtProof(context, walls);
+    const checks = new WeakMap<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
       // Backtracking is a stack. A second claim never replaces the first:
       // the two-bit role of each sample can be undone without a world copy.
@@ -309,13 +313,13 @@ export function planDistricts(
     const exactStoreys =
       decisions &&
       new Set(zones.filter(({ floors }) => floors && floors[0] === floors[1]).map(({ id }) => id));
-    const measureOffer = (offer: Offer, item: SitePlacement) => {
+    const measureOffer = (offer: Offer, item: SitePlacement, charge = spend) => {
       let plot = item === offer.plot.item ? offer.plot : { ...offer.plot, item };
       const candidate = streetChord(context, effective, plot);
       let bytes = 0;
       return measure(
         item,
-        spend,
+        charge,
         (size, frontNormal, advanceMm) => {
           bytes = offer.peer ? seamCharge(size) : size;
           if (frontNormal)
@@ -399,6 +403,7 @@ export function planDistricts(
         else occupied.set(k, plot);
       }
       selected.push(plot);
+      path?.push(offer);
       return true;
     };
     const undo = (offer: Offer) => {
@@ -414,7 +419,50 @@ export function planDistricts(
         else peer.bytes -= match.bytes;
       }
       selected.pop();
+      path?.pop();
       for (const k of offer.apron) if (!sharedSamples.delete(k)) occupied.delete(k);
+    };
+    // Native trials share the same debit as hard offers. Hitting the private
+    // half-way stop discards a speculative reading, not the original owner.
+    // Only this identity is caught: never mask a real cancellation/exception.
+    const endHint = path ? Error("Spacing allowance consumed") : budget;
+    const read = (offer: Offer) => {
+      if (faces >= faceLimit / 2) return;
+      try {
+        const checked = measureOffer(offer, offer.plot.item, () => {
+          if (faces >= faceLimit / 2) throw endHint;
+          spend();
+        });
+        if (!checked) return;
+        checks.set(offer, checked);
+        return checked.plot;
+      } catch (error) {
+        if (error !== endHint) throw error;
+        return;
+      }
+    };
+    // Reservations, including bilateral samples and paired page charges, are
+    // a stack. A one-at-a-time move must replay *all* subsequent siblings via
+    // ordinary admission, not merely test its own rectangle against an AABB.
+    const rewind = (index: number) => {
+      while (path && path.length > index) {
+        const q = path.at(-1);
+        if (!q) throw Error("Missing prior signed street address");
+        undo(q);
+      }
+    };
+    const restore = (index: number, prior: readonly Offer[]) => {
+      rewind(index);
+      if (!prior.every(add)) throw Error("Lost measured frontage reservation");
+    };
+    const shift = (index: number, next: Offer) => {
+      if (!path || probes + 3 * path.length >= probeLimit / 2 || faces >= faceLimit / 2)
+        return false;
+      const old = path.slice(index);
+      rewind(index);
+      if (add(next) && old.slice(1).every(add)) return true;
+      restore(index, old);
+      return false;
     };
     const fit = () => admitted?.(selected) ?? "Fits";
     // Enumerate combinations, not permutations. No existing occupancy is
@@ -428,7 +476,19 @@ export function planDistricts(
     ): boolean => {
       const group = proposals[i];
       if (!group) {
-        const result = fit();
+        const before = guided ? path?.slice() : undefined;
+        if (before && path && walls) policy?.shift?.(path, selected, walls, read, shift);
+        let result = fit();
+        if (before && path?.some((entry, i) => entry !== before[i])) {
+          if (result === "Fits") decisions?.record("frontage_rebalanced");
+          else {
+            decisions?.record("frontage_retry");
+            restore(0, before);
+            // A failed measured halo is not permission to forget the original
+            // order. Its own census must fit the remaining, unreset budget.
+            if (result !== "Exhausted") result = fit();
+          }
+        }
         if (result === "Exhausted") throw budget;
         if (result === "TooLarge") {
           decisions?.record("page_allowance");

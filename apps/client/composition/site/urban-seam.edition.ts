@@ -19,7 +19,11 @@ export const urbanLeadCatalog = "c27dc0b9d23a42dcbae9702714927a31be3dab14cb929ff
 /** Same street geometry; one cumulative author can retain unchanged page proofs. */
 export const urbanCapacityCatalog =
   "c7ad0189f008fda2f49c5a74c30526e44770f38e0183a75553103416d0543ddc";
-async function load(support: boolean, lateral = false, lead = false, capacity = false) {
+/** Bounded distribution of mandatory entrance addresses, not extra rights. */
+export const urbanSpacingCatalog =
+  "a9b6e52a77a69172454200800590fab917bf4ecdca20e33d44ef864cf31e8647";
+type Survey = "seam" | "support" | "lateral" | "lead" | "capacity" | "spacing";
+async function load(survey: Survey) {
   const [
     { installPinnedSiteProviders },
     {
@@ -28,11 +32,21 @@ async function load(support: boolean, lateral = false, lead = false, capacity = 
       urbanLateralSitePack,
       urbanLeadSitePack,
       urbanCapacitySitePack,
+      urbanSpacingSitePack,
     },
   ] = await Promise.all([
     import("../site-installation"),
     import("@scenurgy/settlement-pack/specialists/input"),
   ]);
+  // A lateral cut changes the paired page contract. All subsequent
+  // policies keep that contract and vary only the street provider.
+  const rim = {
+    support: urbanSupportSitePack,
+    lateral: urbanSupportSitePack,
+    lead: urbanLeadSitePack,
+    capacity: urbanCapacitySitePack,
+    spacing: urbanSpacingSitePack,
+  };
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
   return installPinnedSiteProviders(
@@ -66,21 +80,19 @@ async function load(support: boolean, lateral = false, lead = false, capacity = 
       ["streetsections", "1.0.0"],
       ["traverse", "1.0.0"],
       ["urbanblocks", "1.0.0"],
-      ...(support ? [] : [["urbanrims", "1.3.0"] as const]),
+      ...(survey === "seam" ? [["urbanrims", "1.3.0"] as const] : []),
       ["utility-fixtures", "1.0.0"],
     ],
-    support
-      ? [
-          lateral ? urbanLateralSitePack : urbanSeamSitePack,
-          capacity ? urbanCapacitySitePack : lead ? urbanLeadSitePack : urbanSupportSitePack,
-        ]
-      : [urbanSeamSitePack],
+    survey === "seam"
+      ? [urbanSeamSitePack]
+      : [survey === "support" ? urbanSeamSitePack : urbanLateralSitePack, rim[survey]],
   );
 }
 export default [
-  { catalog: urbanSeamCatalog, load: () => load(false) },
-  { catalog: urbanSupportCatalog, load: () => load(true) },
-  { catalog: urbanLateralCatalog, load: () => load(true, true) },
-  { catalog: urbanLeadCatalog, load: () => load(true, true, true) },
-  { catalog: urbanCapacityCatalog, load: () => load(true, true, true, true) },
+  { catalog: urbanSeamCatalog, load: () => load("seam") },
+  { catalog: urbanSupportCatalog, load: () => load("support") },
+  { catalog: urbanLateralCatalog, load: () => load("lateral") },
+  { catalog: urbanLeadCatalog, load: () => load("lead") },
+  { catalog: urbanCapacityCatalog, load: () => load("capacity") },
+  { catalog: urbanSpacingCatalog, load: () => load("spacing") },
 ] satisfies readonly SiteEditionLink[];

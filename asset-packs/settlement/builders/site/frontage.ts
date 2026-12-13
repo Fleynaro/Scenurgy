@@ -10,6 +10,8 @@ import { Stock, type SiteGeometry, type SitePoint } from "./stream";
 export interface SiteFrontage {
   readonly kind: "door" | "landing";
   readonly member: (slot: string) => boolean;
+  /** Optional masonry edges of the ground-facing exterior, not its roof or canopy. */
+  readonly wall?: (slot: string) => boolean;
 }
 
 const lane = "frontage.walk";

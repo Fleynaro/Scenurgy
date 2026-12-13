@@ -3,6 +3,7 @@ import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { inspectCapacity, inspectFrontCuts } from "./street-capacity";
 import {
   urbanCapacityCatalog,
+  urbanSpacingCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -637,6 +638,134 @@ it.each([
     const evidence = await inspectFrontCuts(before, current);
     if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
       console.log("FRONT-ONLY", seed, JSON.stringify(evidence));
+  },
+  60000,
+);
+
+// Only the required number of roles is fixed. Instance dimensions, variants
+// and lawful stations still come from the installed stock and the signed
+// field. Reorient the *entire* authored request, never the generated result.
+function exactSurvey(base: SiteSketch, flip: boolean, counts?: readonly number[]): SiteSketch {
+  const turn = (p: Cell): Cell => (flip ? [p[1], p[0]] : p);
+  const pair = ([a, b]: readonly [Cell, Cell]) => [turn(a), turn(b)] as const;
+  return {
+    ...base,
+    items: base.items.map((q) => ({ ...q, ...(q.pin && { pin: turn(q.pin) }) })),
+    courses: base.courses?.map((r) => ({ ...r, vertices: r.vertices.map(turn) })) ?? [],
+    frontages:
+      base.frontages?.map((q, i) => {
+        const c = counts?.[i] ?? q.count[0];
+        return {
+          ...q,
+          min: turn(q.min),
+          end: turn(q.end),
+          count: [c, c] as const,
+          ...(q.publicLead && { publicLead: pair(q.publicLead) }),
+          ...(q.promenade && { promenade: pair(q.promenade) }),
+        };
+      }) ?? [],
+  };
+}
+
+type ColdSurvey = Awaited<ReturnType<typeof world>>;
+
+// Sort by tangent, not by the generated address: an honest move changes
+// the ID. Neither side, order, heights, styles nor pad sizes may be traded.
+function sideRoster(q: ColdSurvey, axis: 0 | 1) {
+  return q.plots
+    .slice()
+    .sort((a, b) => a.item.turn - b.item.turn || a.front[axis] - b.front[axis])
+    .map(({ zone, item, port }) => ({
+      port,
+      zone,
+      bearing: item.turn,
+      form: item.form,
+      width: item.width,
+      depth: item.depth,
+      floors: item.floors,
+      style: item.style,
+      y: item.y,
+    }));
+}
+
+function gapRead(q: ColdSurvey, axis: 0 | 1) {
+  const budget = new SpatialBudget(denseProofWork);
+  expect(checkDistricts(q.request, q.plan, q.kit)).toBe(true);
+  expect(auditDensePages(q.request, q.plan, q.kit, budget)).toBe("Fits");
+  return {
+    work: budget.used,
+    rows: q.streets.map((r) => inspectContinuity(q.field, axis, slabAreas, undefined, r)),
+  };
+}
+
+it.each([
+  { seed: 70691, compact: false, flip: false, gains: 2 },
+  { seed: 70112, compact: false, flip: true, gains: 1 },
+  { seed: 27542, compact: true, flip: true, gains: 0 },
+])(
+  "measured gaps respect both sides, retained walls and a pinned local owner ($seed)",
+  async ({ seed, compact, flip, gains }) => {
+    const input = compact
+      ? exactSurvey(compactDistrict(1), flip, [4, 2, 3, 1])
+      : exactSurvey(commissioned(true), flip);
+    const axis = compact === flip ? 0 : 1;
+    const before = await world(input, seed, urbanCapacityCatalog);
+    const after = await world(input, seed, urbanSpacingCatalog);
+    expect(after.request).toEqual(before.request);
+    expect(after.streets).toEqual(before.streets);
+    expect(after.plan.placed).toEqual(before.plan.placed);
+    const pin = input.items[0];
+    expect(after.plan.placed.find((p) => p.id === pin?.id)?.at).toEqual(pin?.pin);
+    expect(after.plots.length).toBe(compact ? 10 : 12);
+    expect(sideRoster(after, axis)).toEqual(sideRoster(before, axis));
+    const first = gapRead(before, axis),
+      last = gapRead(after, axis);
+    let improved = 0,
+      extraWall = 0;
+    for (const [i, row] of first.rows.entries()) {
+      const next = last.rows[i];
+      if (!next) throw Error("An entire public arm disappeared");
+      expect(next.plates + 0.01).toBeGreaterThanOrEqual(row.plates);
+      for (const side of ["minus", "plus"] as const) {
+        const old = row[side],
+          now = next[side];
+        expect(now.owners).toBe(old.owners);
+        expect(now.all.longest).toBeLessThanOrEqual(old.all.longest + 0.0001);
+        expect(now.all.occupied).toBeGreaterThanOrEqual(old.all.occupied - 0.0001);
+        if (old.all.longest - now.all.longest > 5) improved++;
+        extraWall += now.all.occupied - old.all.occupied;
+      }
+    }
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("MASONRY", seed, JSON.stringify({ first, last }));
+    expect(improved).toBe(gains);
+    if (compact) {
+      // The tempting larger displacement would lengthen a real opposite gap.
+      // A complete world must remain unchanged where no improvement fits.
+      expect(after.plots).toEqual(before.plots);
+      expect(last).toEqual(first);
+    } else {
+      expect(extraWall).toBeGreaterThan(1);
+      const moved = after.plots.filter((p) => !before.plots.some((q) => q.item.id === p.item.id));
+      expect(moved.length).toBeGreaterThan(0);
+      for (const lot of moved) await inspectMetricFront(after.field, lot);
+      const tampered = after.plots.map((p) =>
+        moved.includes(p) ? { ...p, advanceMm: (p.advanceMm ?? 0) + 1 } : p,
+      );
+      expect(checkDistricts(after.request, { ...after.plan, districts: tampered }, after.kit)).toBe(
+        false,
+      );
+      const packet = {
+        op: "frontier",
+        version: "site:frontier/v1",
+        plan: after.plan,
+        request: after.request,
+        cell: [0, 0],
+        catalog: urbanSpacingCatalog,
+      };
+      expect(payload(packet, after.kit).op).toBe("frontier");
+      expect(() => payload(packet, before.kit)).toThrow();
+    }
   },
   60000,
 );
