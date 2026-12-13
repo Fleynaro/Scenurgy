@@ -1207,6 +1207,11 @@
       "sha256": "9bb6d5c1927b9836320cc67246aa4c559c09917018524c189c2423899215a239"
     },
     {
+      "key": "star-wars/acclamator",
+      "image": "asset-packs/star-wars/spacecraft/ships/acclamator/hd.jpg",
+      "sha256": "4d28a3afecfc2ebddf5d262c6f368f56e23b511e8cf4f0e36cd24e84efa20a03"
+    },
+    {
       "key": "star-wars/arclight-cruiser",
       "image": "asset-packs/star-wars/spacecraft/ships/cruiser/hd.jpg",
       "sha256": "1aba65ea9e11314818376994b08834d3083d0179696492c3147331bf63323e19"

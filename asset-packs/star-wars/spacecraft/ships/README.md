@@ -2,6 +2,8 @@
 
 [Spacecraft index](../README.md)
 
+The [Acclamator-class assault ship](acclamator/README.md) is one configurable transport with removable livery, single capsule bridge and recessed drives.
+
 Each ship folder owns its parameters, gallery presets, semantic graph and geometry. Use the pack-level API for stable provider operations and retained recipes rather than linking a private builder file.
 
 The [TIE/ln Fighter](tie-fighter/README.md), [TIE/IN Interceptor](tie-interceptor/README.md) and [TIE/sa Bomber](tie-bomber/README.md)

@@ -72,6 +72,7 @@
     "./levels/invisible-hand/main-hangar-deck": "./levels/invisible-hand/main-hangar-deck/index.ts",
     "./props/invisible-hand/hangar-equipment": "./props/invisible-hand/hangar-equipment/index.ts",
     "./props/droids": "./props/droids/index.ts",
+    "./spacecraft/acclamator": "./spacecraft/ships/acclamator/index.ts",
     "./spacecraft/eta-2-jedi-starfighter": "./spacecraft/ships/eta-2-jedi-starfighter/index.ts",
     "./spacecraft/tie-pod": "./spacecraft/shared/tie/index.ts",
     "./spacecraft/tie-fighter": "./spacecraft/ships/tie-fighter/index.ts",

@@ -48,6 +48,7 @@ import invisibleHand from "./spacecraft/ships/invisible-hand/gallery";
 import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
+import { acclamatorGallery } from "./spacecraft/ships/acclamator";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
 import { jediLiftCards } from "./levels/jedi-temple/lift";
 import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
@@ -92,6 +93,7 @@ export default [
       laat,
       munificent,
       imperial,
+      acclamatorGallery,
     ],
     { profile: "orbit" },
   ),
