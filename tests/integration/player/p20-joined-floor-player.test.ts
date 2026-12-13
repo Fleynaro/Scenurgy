@@ -44,6 +44,7 @@ import * as compute from "../../../apps/client/compute/compute-browser";
 import { companionWorkerTransport } from "../settlement/companion-worker-transport";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import optionalPreset from "../../../apps/client/player/examples/joined-workroom.json?raw";
+import workedAmendment from "../../../apps/client/player/examples/joined-workroom.amendment.json?raw";
 
 // Stop only at the browser surfaces. Native planning and retained geometry
 // still cross an actual Worker; the independently joined actor mounts actual
@@ -280,7 +281,10 @@ it("imports the exact joined Workroom, reviews raw JSON, and Continues its actua
     );
     expect(journal.read()).toBe(view);
     expect(journal.captureRootCheckpoint()).toEqual(prior);
-    const renamedBytes = JSON.stringify(addition, null, 2);
+    const renamedBytes = workedAmendment
+      .replace('"player:replace-world-identifier"', JSON.stringify(head.world))
+      .replace('"player:replace-timeline-identifier"', JSON.stringify(head.timeline));
+    expect(JSON.parse(renamedBytes)).toEqual(JSON.parse(canonicalJson(addition)));
     const approved = await port.review(new Map([["command", renamedBytes]]));
     expect(approved.command).toBe(renamedBytes);
     expect(port.describeReview?.(approved)).toContain("4 measured contacts");

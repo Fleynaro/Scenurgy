@@ -275,21 +275,32 @@ A successful command advances the same World and timeline. The player verifies a
 
 ### Add an independently supplied furnishing (opt-in)
 
-Load [Joined Workroom](examples/joined-workroom.json) with **Open preset file**, then
-generate the workroom. It selects one exact optional installation, not the
-Standard menu or a different save reader. In the live view open **Add a supported
-furnishing**. Paste one ordinary `World.Generate` JSON command for the World,
-timeline and revision shown in the editor. Keep the current catalog lock, context
-and seed. This edition accepts an existing `workable:Interior` role with the room's
-actual `worldRef` and a new `interior:Seating` role. Give it three hard
+1. Open **Custom presets → Open preset file**, load
+   [Joined Workroom](examples/joined-workroom.json), and choose **Generate world**
+   without changing the seed or requirements. This uses one exact optional
+   installation, not Standard.
+2. In the live view open **Add a supported furnishing**. Open the
+   [worked amendment JSON](examples/joined-workroom.amendment.json) as text, not as
+   a preset. Replace only the two placeholder values in `world` and `timeline`
+   with the exact values shown below the panel heading. Leave revision 1,
+   `worldRef: "site:cabinetmakers"`, the seed and the measured volumes as written.
+   Paste the result into **Joined furnishing JSON**.
+3. Choose **Review furnishing**. It should report four measured contacts and no
+   changes. Inspect the exact JSON, then choose **Apply reviewed furnishing**.
+   **Save checkpoint → Continue** opens a read-only view of the result.
+
+For a different native room, write one ordinary `World.Generate` JSON command
+against its live World, timeline and revision, retaining the same catalog. This
+edition accepts an existing `workable:Interior` role with the room's actual
+`worldRef` and a new `interior:Seating` role. Give it three hard
 requirements: directed `site:servedBy(room, seat)`, `site:inside(seat, body)` and
 `interior:keepUseClear(seat, aisle)`. Body and aisle are absolute metre volumes
 inside the command scope, starting on the same measured floor. An obstructed
 aisle, absent point of support or stale revision cannot publish.
 
-**Review** checks the actual provider mesh, all required foot contacts, and the
-remaining native aisle without writing. **Apply** runs the same World coordinator
-and publishes the new actor, its binding and the incoming link together. The
+Review checks the actual provider mesh, all required foot contacts, and the
+remaining native aisle without writing. Apply uses the same World coordinator and
+publishes the new actor, its binding and the incoming link together. The
 completed view shows the independently reconstructed furnishing in the original
 room and exposes the verified relation and contact IDs under **World details**.
 **Save checkpoint → Continue** rechecks both original providers and the link
