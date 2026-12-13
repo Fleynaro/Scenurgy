@@ -25,6 +25,7 @@ import type {
 } from "../../composition/site/flight-region-author";
 import type { ScopedFlightWindowAuthor } from "../../composition/site/flight-window-release";
 import { publishFlightRegionControl } from "../flight-region-control";
+import { publishRetainedScout } from "../retained-scout-control";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import {
   bundledSite,
@@ -1110,7 +1111,7 @@ const sitePresentation: {
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
       ready = true;
-      return {
+      const presented = {
         journal,
         ...(amendment && { amendment }),
         dispose,
@@ -1122,6 +1123,13 @@ const sitePresentation: {
               : display.viewpoint?.(),
         }),
       };
+      if (this === site && source.kind === "restored" && !ownsWriter && !opticalOnly)
+        publishRetainedScout(presented, kit, controls.signal, () => ({
+          pool: { prepareAfterAdmission: activeCompute() },
+          telemetry,
+          trace,
+        }));
+      return presented;
     } finally {
       if (!ready) dispose();
       telemetry.finish(span, signal.aborted ? "cancelled" : ready ? "ok" : "error");

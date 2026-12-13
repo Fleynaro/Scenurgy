@@ -234,7 +234,6 @@ must prove both groups; if it cannot, the renderer does not show half a
 sequence. A third region and wider road seam layouts are not supported
 by this experimental edition.
 
-
 ## Preview a regional crossing without saving it
 
 On an eligible ordinary **Standard** survey with a river and no placed or
@@ -271,7 +270,6 @@ World command; this is not new watershed siting or durable road authoring.
 On an eligible fresh **Standard** survey, open **Add a connected parcel**, choose an existing entrance and a new building type, and optionally specify both cell coordinates. Review the actual request before applying it. The [owner](amendment.ts) can submit this approval once. Changing a field discards it. A failed or stopped attempt can retry only the original request; saving stays disabled while its command is outstanding. Save before applying if you need the old version.
 
 A successful command advances the same World and timeline. The player verifies a replacement view before reopening flight, saving to the original slot or offering another review. The next review can target an entrance committed by an earlier addition. **Retry display only** reopens the committed revision. **Continue** opens a read-only fork of the saved owners and connections. Each addition is limited to the existing survey and leaves its terrain policy in force.
-
 
 ### Add an independently supplied furnishing (opt-in)
 
@@ -404,6 +402,19 @@ Open **Describe more requirements** to add intent in your own words to the form 
 **Save checkpoint** (or **Replace checkpoint** for an occupied slot) is offered only after a visible World and an observed local save stamp. **Continue** from the main menu replays the saved event and receipt prefixes as a fresh child timeline. The installed catalog lock identifies the matching projection, not a saved executable provider name. All installations use the original bookmark/UUID format, so older upland saves need no migration. Failed, cancelled, or merely previewed requests cannot replace this bookmark. Concurrent tab writes retain their compare-and-swap fence.
 
 The [launch lifecycle](entry.ts) owns cancellation and disposal; [form wiring](form.ts) renders installed requirements without scenario dispatch. Camera input makes no World writes. Continued forks cannot be re-saved as if they were new roots. Full preset coverage, a complete P07 labyrinth and a general-purpose character controller remain open.
+
+The app-only [retained Scout control](retained-scout-control.ts) is separate
+from the charter review and has no menu or automatic camera action. An
+explicit request supplies finite coarse windows and a Scout policy to the
+exact selected **Continue** view of an ordinary, unchartered Standard
+survey. The bounded private parent replay checks the original admitted
+terrain source, then the existing portable Worker and host independently
+verify the samples. The reported paths measure sampled wetness and grade;
+they do not claim connected pavement, available land, or construction
+authority. A new selection, cancel or closing the view retires the old
+read. A camera bookmark and a copied or externally forked journal cannot
+supply this app port. The [Continue recipient test](../../../tests/integration/player/scout-continue-recipient.test.ts)
+checks this boundary before any remote detail page is requested.
 
 [Grounded exploration](grounded-view.ts) binds one native capsule to the host-certified local solid set and controls an eye inside the accepted capsule. [Input](walking-input.ts) joins keyboard/touch commands on 30 Hz ticks, up to three catch-up ticks. Focus loss or hiding the page clears input. Exact head and membership fences guard movement. Held inputs stop at obstructions or unknown coverage, with no teleport, gravity, jumping or implicit cuts. Saving on foot attaches the current centre and orientation to the same checkpoint slot transaction. Continue reconstructs the pinned solids, matches the witness, and rechecks support and clearance before restoring the viewpoint. Legacy or unusable viewpoints return to inspection.
 

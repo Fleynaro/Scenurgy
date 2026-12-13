@@ -3,6 +3,7 @@ import type { OperationObservation } from "@scenurgy/telemetry";
 import type { GroundViewpoint } from "../world/checkpoint-slot";
 import type { WorldJournal } from "@scenurgy/world";
 import { resolvePlayerCatalog } from "./capabilities/registry";
+import { pinPlayerContinue } from "./continue-source";
 import { CheckpointSlotConflict, RootCheckpointStore } from "../world/root-checkpoint-store";
 import type { CheckpointSlotStamp } from "../world/root-checkpoint-store";
 
@@ -77,9 +78,7 @@ export async function restoreBookmarkedPlayer(
   const continuation = parseDurableId("player:resume-" + crypto.randomUUID(), "");
   // The archive checks both event and receipt prefixes before issuing this new writer.
   // The projection receives a cold fork, never a second root writer with the old identity.
-  return {
-    capability,
-    viewpoint: saved.viewpoint,
-    journal: await archive.restore(saved.digest, genesis, continuation),
-  };
+  const journal = await archive.restore(saved.digest, genesis, continuation);
+  pinPlayerContinue(journal, saved.head, continuation);
+  return { capability, viewpoint: saved.viewpoint, journal };
 }

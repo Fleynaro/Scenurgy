@@ -20,6 +20,8 @@ import {
   windowRefusal,
   captureRegionalWindows,
   planRegionalWindowField,
+  regionalConnectedWindowLimits,
+  regionalWindowLimits,
   type CapturedRegionalWindows,
   type RegionalWindow,
   type RegionalWindowBudget,
@@ -39,9 +41,12 @@ async function openPortableTerrain(
   kit: SiteInstallation,
   wanted: CapturedRegionalWindows,
   signal: AbortSignal,
+  viewport?: () => boolean,
 ) {
   const { head, view } = world.snapshot();
-  const current = () => !signal.aborted && world.head() === head && world.read() === view;
+  const current = () =>
+    !signal.aborted && world.head() === head && world.read() === view && (viewport?.() ?? true);
+  if (!current()) return windowRefusal("Stale");
   if (head.catalog !== kit.metadata.lock || head.parent) return windowRefusal("IncompleteContext");
   const [site, second] = view.byType(siteRoot, undefined, 2);
   const carrier = site && view.asset(site.id);
@@ -216,7 +221,7 @@ export async function planPortableRegionalWindows(
 
 /** Explicit terrain screening on one retained root with no authored
  * continuation. The different result is never registered as an authored
- * window; it cannot be fed to native lane publication or any Flight button. */
+ * window; it cannot be fed to native lane publication or an authoring control. */
 export async function scoutPortableRegionalWindows(
   world: WorldJournal,
   kit: SiteInstallation,
@@ -231,11 +236,60 @@ export async function scoutPortableRegionalWindows(
   if (wanted.kind !== "Captured") return wanted;
   if (!wanted.reconnaissance) return windowRefusal("Scope");
   const opened = await openPortableTerrain(world, kit, wanted, signal);
-  if (opened.kind !== "Open") return opened;
-  const { origin, field, carrier } = opened;
+  return opened.kind === "Open" ? scoutWindow(opened, services, signal) : opened;
+}
+
+const scoutWindow = (
+  opened: PortableTerrain,
+  services: RegionalSelectionServices,
+  signal: AbortSignal,
+) => {
+  const { origin, field, carrier, wanted } = opened;
   return verifiedPortableWindow(opened, services, signal, () =>
     examineRegionalTerrain(origin, field, carrier.recipe.digest, wanted, signal),
   );
+};
+
+/** A scoped Scout uses a separate read fence from the selected Continue.
+ * @param reopen - Lazy authenticated parent recovery by the owning Player.
+ * A raw fork remains invalid, even when returned by this callback.
+ * @param kit - Receiver resolved by the ordinary installation.
+ * @param request - Detached coarse windows and explicit Scout policy.
+ * @param signal - Combined selection and viewport lifetime.
+ * @param current - Exact outer Continue world, view and selected request.
+ * @param services - Lazy borrow of the existing scoped compute port.
+ * @returns Only verified reconnaissance, with no new page, actor or grant. */
+export async function scoutRetainedPlayerWindows(
+  reopen: () => WorldJournal | undefined,
+  kit: SiteInstallation,
+  request: unknown,
+  signal: AbortSignal,
+  current: () => boolean,
+  services: () => RegionalSelectionServices,
+) {
+  if (!current()) return windowRefusal("Stale");
+  if (!record(request) || Object.keys(request).length !== 2 || !Array.isArray(request.windows))
+    return windowRefusal("Scope");
+  const connected = record(request.policy) && request.policy.connection !== undefined;
+  const wanted = captureRegionalWindows(
+    request.windows,
+    connected ? regionalConnectedWindowLimits : regionalWindowLimits,
+    request.policy,
+  );
+  if (wanted.kind !== "Captured") return wanted;
+  if (!wanted.reconnaissance) return windowRefusal("Scope");
+  let root: WorldJournal | undefined;
+  try {
+    root = reopen();
+  } catch (error) {
+    if (error instanceof WorldFault) return windowRefusal("IncompleteContext");
+    throw error;
+  }
+  if (!root) return windowRefusal("IncompleteContext");
+  const opened = await openPortableTerrain(root, kit, wanted, signal, current);
+  if (opened.kind !== "Open") return opened;
+  if (!opened.current()) return windowRefusal("Stale");
+  return scoutWindow(opened, services(), signal);
 }
 
 /** The host verifies the compact measurements, not borrowed worker identity.
