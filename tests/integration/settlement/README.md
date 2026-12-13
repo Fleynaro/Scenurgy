@@ -54,6 +54,19 @@ stream independently; missing contact also blocks Havok at tick 43 / 41.
 These are detached probes, not a multi-page excavation, a terrain write
 or a persistent remote portal. The same command above runs both cases.
 
+[Signed river bends](signed-bends.test.ts) reproduces the formerly low
+dry corner on opposite owner axes at 4.5 m and 7.25 m pitch. The
+[native receiver](bend-window.ts) reads two independent 5×5 windows per
+edition, in opposite arrival orders. It checks all shared sides at both
+detail levels, archived 1.15 geometry, separate water digests, and both
+owners' indexed triangles against native contacts. Each cold World also
+checks an opaque but non-rigid water surface. The [sections](../../../asset-packs/settlement/site/README.md#freeboard-around-signed-bends)
+use the 193 indexed samples per profile printed by
+`SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/signed-bends.test.ts --minWorkers=1 --maxWorkers=1`.
+The old seam corners stood 0.659 m and 1.034 m below the channel; both now
+clear it by 70 mm. The highest draw + contact packet in these checks stayed
+at 393,440 bytes. These are local measurements, not mobile results.
+
 [Clipped riverbank rocks](bank-mineral.test.ts) exercise both river axes,
 a protected cave, jagged wet and road collars, and two remote windows.
 [The receiver](bank-read.ts) checks directed shells, matching contact

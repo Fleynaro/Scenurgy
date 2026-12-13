@@ -31,6 +31,9 @@ export interface SiteGroundProvider {
   /** Seat each optical grass strip at its own dry facet; absent keeps
    * the historical clump-wide soil plane, including older off-axis roots. */
   readonly bladeSeat?: "facet/v1";
+  /** Include the diagonal wet neighbours at bends of a free exterior
+   * stream. No change to the original survey's hydrograph or reservations. */
+  readonly bendCollar?: "diagonal/v1";
   /** Optional measured dry mineral support beside clipped water. */
   readonly bankSeat?: "clipped/v1";
   /** Resolve jittered stations on the actual half-quad diagonals of signed

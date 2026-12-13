@@ -106,6 +106,30 @@ export function frontierLane(
   return [middle + Math.min(a, b), middle + Math.max(a, b)];
 }
 
+/** @param port - One measured through-stream.
+ * @param depth - Outward station row. @param cross - Transverse station.
+ * @param seed - Original survey seed. @param distance - Gap to this row.
+ * @returns Whether an adjacent row supplies a diagonal wet corner.
+ *
+ * The guide moves by at most one per row. A dry point not in the ordinary
+ * lateral collar can therefore touch a wet quad ONLY at distance two.
+ * Consult the same ordered guide, not the raw guide noise, mesh, occupancy
+ * or another page. Do not recurse into sample: its own collar is irrelevant. */
+function diagonalBank(
+  port: FrontierPort,
+  depth: number,
+  cross: number,
+  seed: number,
+  distance: number,
+) {
+  if (distance !== 2 || !port.swing || depth < 3) return false;
+  for (let d = depth - 1; d <= depth + 1; d += 2) {
+    const [lo, hi] = frontierLane(port, d, seed);
+    if (lo <= cross + 1 && hi >= cross - 1) return true;
+  }
+  return false;
+}
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
@@ -233,6 +257,18 @@ export function planSiteFrontier(
     }
   }
   const sides = directions.map((d) => ports.filter((p) => p.out[0] === d[0] && p.out[1] === d[1]));
+  // Apply only to unreserved exterior water. Signed streets, pads and
+  // secondary channels own their own grading proofs. Do not reinterpret
+  // a naked boundary during their planning or their later revalidation.
+  const bends =
+    stock?.landscape?.bendCollar === "diagonal/v1" &&
+    request.frontages === undefined &&
+    plan.districts === undefined &&
+    plan.feeders === undefined &&
+    plan.avenue === undefined &&
+    plan.blockStreets === undefined &&
+    plan.tributary === undefined &&
+    ports.every((p) => p.kind === "river");
   const dryRise = roadRise(cellSize, false, false);
   const upland = stock?.landscape?.shoulder ? curvature(request) : 0;
   const outletsForBanks = upland ? ports.filter((p) => p.kind === "river" && p.y > 0) : [];
@@ -282,7 +318,10 @@ export function planSiteFrontier(
           shore = Math.min(shore, distance);
           // Prolong the measured inlet stage at every signed depth; a bend
           // must not empty onto a lower patch of a newly generated bank.
-          if (p.y > 0 && distance <= 1)
+          if (
+            p.y > 0 &&
+            (distance <= 1 || (bends && diagonalBank(p, depth, cross, seed, distance)))
+          )
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           if (upland && p.y > 0)
             uplift = Math.max(
@@ -310,6 +349,10 @@ export function planSiteFrontier(
           const [lo, hi] = frontierLane(p, d, seed);
           const distance = Math.max(lo - c, c - hi, 0);
           shore = Math.min(shore, distance);
+          // A lane at the transverse edge may own one dry neighbour in
+          // this quadrant. Keep both original join rows exactly as signed.
+          if (bends && d >= 3 && (distance <= 1 || diagonalBank(p, d, c, seed, distance)))
+            highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           uplift = Math.max(
             uplift,
             lateralLift(Math.min(request.relief, p.y + freeboard(cellSize)), distance, upland),

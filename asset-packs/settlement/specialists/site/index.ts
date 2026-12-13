@@ -64,6 +64,7 @@ export {
   beddedSitePack,
   rootedSitePack,
   shoreSitePack,
+  bendSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

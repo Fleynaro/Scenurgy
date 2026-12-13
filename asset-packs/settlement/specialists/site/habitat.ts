@@ -295,26 +295,38 @@ export const rootedSitePack: SiteProviderPack = {
   },
 };
 
+// Both releases use the same retained survey. Keep the shared inputs
+// private rather than deriving a new contract from a public mutable pack.
+const shoreProfile: NonNullable<SiteProviderPack["landscape"]> = {
+  provider: "habitat:basin",
+  version: "1.15.0",
+  sample: highlandStation,
+  finish: "woodland/v5",
+  drainage: "headwaters/v2",
+  shoulder: "upland/v2",
+  cascade: "spill/v1",
+  contour: 1,
+  rootSeat: "halves/v1",
+  crownFit: 1,
+  crownFan: "sectors/v1",
+  runnel: 1,
+  rockBurial: 0.28,
+  bladeSeat: "facet/v1",
+  bankSeat: "clipped/v1",
+};
+
 /** Measure both shells against incident clipped dry facets, not a
  * horizontal rock cluster. No change to the authenticated water profile. */
 export const shoreSitePack: SiteProviderPack = {
   ...rootedSitePack,
   version: "1.15.0",
-  landscape: {
-    provider: "habitat:basin",
-    version: "1.15.0",
-    sample: highlandStation,
-    finish: "woodland/v5",
-    drainage: "headwaters/v2",
-    shoulder: "upland/v2",
-    cascade: "spill/v1",
-    contour: 1,
-    rootSeat: "halves/v1",
-    crownFit: 1,
-    crownFan: "sectors/v1",
-    runnel: 1,
-    rockBurial: 0.28,
-    bladeSeat: "facet/v1",
-    bankSeat: "clipped/v1",
-  },
+  landscape: { ...shoreProfile },
+};
+
+/** Extend first-ring freeboard through exterior bends. The retained
+ * hydrograph, signed channel and existing land contracts stay separate. */
+export const bendSitePack: SiteProviderPack = {
+  ...shoreSitePack,
+  version: "1.16.0",
+  landscape: { ...shoreProfile, version: "1.16.0", bendCollar: "diagonal/v1" },
 };

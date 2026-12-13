@@ -539,6 +539,10 @@ export async function installSiteProviders(
             !p.landscape.finish)) ||
         (p.landscape.bladeSeat !== undefined &&
           (!Object.is(p.landscape.bladeSeat, "facet/v1") || !p.landscape.rockBurial)) ||
+        (p.landscape.bendCollar !== undefined &&
+          (!Object.is(p.landscape.bendCollar, "diagonal/v1") ||
+            p.landscape.shoulder !== "upland/v2" ||
+            p.landscape.drainage !== "headwaters/v2")) ||
         (p.landscape.bankSeat !== undefined &&
           (!Object.is(p.landscape.bankSeat, "clipped/v1") ||
             p.landscape.drainage !== "headwaters/v2" ||
@@ -687,6 +691,7 @@ export async function installSiteProviders(
             ...(p.landscape.rockBurial !== undefined && { rockBurial: p.landscape.rockBurial }),
             ...(p.landscape.bladeSeat !== undefined && { bladeSeat: p.landscape.bladeSeat }),
             ...(p.landscape.bankSeat !== undefined && { bankSeat: p.landscape.bankSeat }),
+            ...(p.landscape.bendCollar !== undefined && { bendCollar: p.landscape.bendCollar }),
             ...(p.landscape.cascade && { cascade: p.landscape.cascade }),
           },
         }),

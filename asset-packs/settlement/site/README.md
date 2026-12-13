@@ -361,6 +361,37 @@ the surrounding hillside. The compared signed neighbourhood kept 5,956
 near and 4,916 far triangles. These are measurements on one request, not
 universal budgets. Water and exposed rock can still look faceted up close.
 
+### Freeboard around signed bends
+
+The [retained river](flow.ts) protects the full first ring of dry stations.
+On a signed continuation, checking just the current row missed a corner:
+a bend in the preceding or following row can make the diagonal station wet.
+A dry corner could then lie **below** the stream. Clipping still joined the
+two meshes but left a flat shelf of dry faces exactly at the water level.
+
+For new unreserved continuations, [`bendSitePack`](../specialists/site/habitat.ts)
+1.16 applies the same freeboard in metres to that dry corner:
+`min(relief, stage + min(0.07, 0.032 × pitch))` is a lower bound, never
+a command to lower higher ground. The [ordered guide](frontier.ts) moves by
+at most one station per row. Only a gap of two can hide a diagonal touch
+outside the lateral collar, so at most two adjacent guide intervals are
+needed per candidate outlet. This also works one station beyond the transverse
+end of a survey. It does not read another page or build the intervening area.
+
+The first two axial rows and the retained terrain stay unchanged. A signed
+road outlet, frontage, street plan or secondary channel disqualifies the
+field from this regrade. The change is in physical ground, including both
+display tiers, not a skirt or a new water mask. It does not simulate fluid
+flow, smooth every hillside or authorize crossing the channel.
+
+![Indexed sections from two signed dry corners to the adjacent open water at both habitat versions](bend-sections.png)
+
+These are CPU measurements of the [cold windows](../../../tests/integration/settlement/signed-bends.test.ts),
+not Babylon screenshots. The horizontal axis is distance from the page seam
+to its diagonal wet neighbour. The dashed profile shows the previous shelf.
+The reported area covers all dry `bank` triangles whose three submitted
+heights equal the water level, projected onto XZ over 25 pages per window.
+
 ## Distinct pedestrian crossings on a shared river
 
 A [resolved survey](model.ts) may supply 1–16 additional `crossings`, each
