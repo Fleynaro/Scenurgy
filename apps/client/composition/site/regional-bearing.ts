@@ -29,6 +29,8 @@ import { materializeNativeRoadStrip } from "@scenurgy/settlement-pack/transport/
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
+import type { PrepareRoadSeats } from "../../compute/road-seats";
+import { measureRegionalThroughSeam } from "./regional-seam";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { fingerprint } from "../../rendering/site/display-hash";
 import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
@@ -72,6 +74,8 @@ export type RegionalBearingServices = {
   readonly pool: SiteCompute;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
+  /** Optional stateless support precheck borrowed from this same pool. */
+  readonly prepareThroughSeats?: PrepareRoadSeats;
 };
 export interface RegionalBearingRead {
   /** Existing bound route under exact archive recovery only. */
@@ -80,6 +84,8 @@ export interface RegionalBearingRead {
   /** Preserve one measured original soil page for the recipient plot.
    * All other temporary contact streams are still released on return. */
   readonly lotSource?: true;
+  /** Require pinned real reciprocal cut proof without creating another asset. */
+  readonly through?: true;
 }
 type Refusal = "IncompleteContext" | "BudgetExceeded" | "Stale" | "Unsupported" | "Obstructed";
 const unresolved = (reason: Refusal) => ({ kind: "Unresolved", reason }) as const;
@@ -330,6 +336,8 @@ export async function inspectHeldSettlementBearing(
             !!frontage,
             !!frontage?.lotSource,
             held.scope.maxBytes,
+            undefined,
+            frontage?.through,
           )
         : held;
     span.setAttribute("site.bearing.outcome", result.kind);
@@ -391,19 +399,21 @@ export function inspectRegionalCandidateBearing(
  * @param signal - Lifetime. @param aperture - Require a measured side port.
  * @param keepLot - Keep the actual nearest soil page for one measured adjoining lot.
  * @param allowance - Cumulative memory charge available to this candidate.
- * @param reader - Optional same-capture signed delivery; old hold callers need not share it. */
+ * @param reader - Optional same-capture signed delivery; old hold callers need not share it.
+ * @param through - Require independent actual terrain seam proof when pinned. */
 async function prepareBearing<T extends object>(
   kit: SiteInstallation,
   held: RegionalBearingSource,
   provenance: T,
   commitment: string,
   widthMm: number,
-  { pool, telemetry, trace }: RegionalBearingServices,
+  { pool, telemetry, trace, prepareThroughSeats }: RegionalBearingServices,
   signal: AbortSignal,
   aperture: boolean,
   keepLot: boolean,
   allowance: number,
   reader?: RegionalTerrainReader,
+  through?: true,
 ) {
   signal.throwIfAborted();
   if (!supportedWidth(widthMm)) return unresolved("Unsupported");
@@ -599,6 +609,31 @@ async function prepareBearing<T extends object>(
     charge += port.bytes;
     if (charge > allowance) return unresolved("BudgetExceeded");
   }
+  const seam =
+    through &&
+    (await measureRegionalThroughSeam(
+      {
+        edge: scope.edge,
+        roadSource: candidate,
+        terrainOwner: carrier.owner,
+        frame: carrier.frame,
+        catalog: kit.metadata.lock,
+        commitment,
+        originMm: plan.originMm,
+        widthMm,
+        bedMm,
+        pages: observed,
+        tiers: layouts.map(({ level, stock }) => ({ level, layer: stock.layer })),
+      },
+      prepareThroughSeats,
+      signal,
+      current,
+    ));
+  if (through && !seam) return unresolved(current() ? "IncompleteContext" : "Stale");
+  if (seam) {
+    charge += seam.bytes;
+    if (charge > allowance) return unresolved("BudgetExceeded");
+  }
   const digest = await canonicalHash({
     ...common,
     bedMm,
@@ -619,6 +654,7 @@ async function prepareBearing<T extends object>(
     layouts,
     plots: choice.plots,
     ...(port && { frontage: port, tract: carrier.owner }),
+    ...(seam && { seam: seam.evidence }),
     ...(lotSource &&
       nominated && {
         lotSource: {

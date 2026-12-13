@@ -1,0 +1,460 @@
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { assert, expect, it } from "vitest";
+import { validatePreparedAsset } from "@scenurgy/asset-sdk";
+import { parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
+import type { Cell } from "@scenurgy/settlement-pack";
+import { frontierSide, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  regionalSettlementCapability,
+  siteDiscoveryPartition,
+} from "@scenurgy/settlement-pack/regional-discovery";
+import {
+  restoreSite,
+  siteDraft,
+  siteFrame,
+  siteGeneration,
+  type SiteInstallation,
+} from "@scenurgy/settlement-pack/specialists";
+import { Telemetry } from "@scenurgy/telemetry";
+import { WorldJournal } from "@scenurgy/world";
+import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
+import {
+  measuredChoiceHoldSitePack,
+  reserveReviewedSettlement,
+  reviewSelectedSettlementHold,
+  settlementHoldSitePack,
+} from "../../../apps/client/composition/settlement-hold";
+import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
+import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
+import {
+  readRegionalThroughSeam,
+  regionalFrontageSitePack,
+  restoreRegionalFrontage,
+  reviewRegionalFrontage,
+  submitRegionalFrontage,
+} from "../../../apps/client/composition/site/regional-frontage";
+import { regionalThroughSeamSitePack } from "../../../apps/client/composition/site/regional-seam";
+import {
+  selectRegionalSettlement,
+  type RegionalSelectionPolicy,
+} from "../../../apps/client/composition/site/regional-selection";
+import { ComputePool, defaultComputePoolLimits } from "../../../apps/client/compute/compute-pool";
+import { workerRoadSeats } from "../../../apps/client/compute/road-seats";
+import { isRoadSeatWork } from "../../../apps/client/compute/road-seats/wire";
+import { executeRoadSeatWork } from "../../../apps/client/compute/road-seats/worker";
+import { openFrontierReader } from "../../../apps/client/compute/site";
+import { isSiteJob } from "../../../apps/client/compute/site/wire";
+import { executeSiteWork } from "../../../apps/client/compute/site/worker";
+import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
+import { bakeSiteShape } from "../../../apps/client/rendering/site/native-ground";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { native } from "../physics/static-contact-scene";
+
+const id = (local: string) => parseDurableId("regionseam-test:" + local, "");
+
+/** Two normal wire kernels with actual detached send/receive. Only the
+ * Worker scheduling boundary is local; no page or seat is fabricated.
+ * @param telemetry - Common tracing. @param kit - Exact Worker kit.
+ * @param workers - Normal configured limit. @param denySeat - Fault one result only. */
+function scenePool(telemetry: Telemetry, kit: SiteInstallation, workers: 1 | 2, denySeat = false) {
+  let count = 0,
+    peakSeats = 0,
+    runningSeats = 0,
+    dropped = false;
+  const seats = new Set<number>(),
+    site = new Set<number>();
+  const seatPackets: number[] = [],
+    pagePackets: number[] = [];
+  const pool = new ComputePool(
+    () => {
+      const slot = count++;
+      let out: (data: unknown) => void = () => {};
+      let active: AbortController | undefined;
+      return {
+        listen(receive) {
+          out = receive;
+        },
+        dispose() {
+          active?.abort();
+        },
+        send(command, moves) {
+          if (command.kind === "compute.cancel") {
+            active?.abort();
+            return;
+          }
+          const abort = new AbortController();
+          active = abort;
+          const work: unknown = structuredClone(command.input, { transfer: [...moves] });
+          expect(moves.every((b) => b.byteLength === 0)).toBe(true);
+          const report = (reply: unknown, output: ArrayBuffer[]) => {
+            out({
+              kind: "compute.completed",
+              version: 1,
+              id: command.id,
+              output: structuredClone(reply, { transfer: output }),
+            });
+          };
+          const fail = () => {
+            out({ kind: "compute.failed", version: 1, id: command.id });
+          };
+          if (isSiteJob(work)) {
+            site.add(slot);
+            void executeSiteWork(work, telemetry, abort.signal, kit).then(
+              ({ output, transfer }) => {
+                pagePackets.push(transfer.reduce((sum, buffer) => sum + buffer.byteLength, 0));
+                report(output, transfer);
+              },
+              fail,
+            );
+          } else if (isRoadSeatWork(work)) {
+            seats.add(slot);
+            seatPackets.push(work.packet.byteLength);
+            peakSeats = Math.max(peakSeats, ++runningSeats);
+            void executeRoadSeatWork(work, telemetry, abort.signal).then(
+              (reply) => {
+                --runningSeats;
+                if (denySeat && !dropped) {
+                  dropped = true;
+                  report({ ...reply, rows: [[null]] }, []);
+                } else report(reply, []);
+              },
+              () => {
+                --runningSeats;
+                fail();
+              },
+            );
+          } else fail();
+        },
+      };
+    },
+    { ...defaultComputePoolLimits, workers },
+  );
+  return {
+    pool,
+    seats,
+    site,
+    seatPackets,
+    pagePackets,
+    peak: () => peakSeats,
+    denied: () => dropped,
+  };
+}
+
+/**
+ * Real indexed far pavement and two distinct signed Terrain pages. Use the
+ * same Babylon/Havok API that Player consumes, at different local anchors.
+ */
+it("publishes one measured common road seam, meets in both neighboring frames and reopens cold", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    measuredChoiceHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalThroughSeamSitePack,
+  ]);
+  const root = {
+    world: id("unpainted"),
+    timeline: id("director"),
+    seed: parseWorldSeed(771281),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    catalog: kit.metadata.lock,
+  };
+  const world = new WorldJournal(root);
+  const normal = await siteGeneration(world, undefined, { installation: kit });
+  const started = await normal.handle(
+    siteDraft(root, {
+      size: 24,
+      cellSize: 4,
+      relief: 0,
+      vegetation: 0,
+      lakes: 0,
+      rivers: 0,
+      style: { hue: 51, period: 0.33, richness: 0.46 },
+      features: [],
+      samples: [],
+      items: [],
+      links: [],
+      courses: [],
+    }),
+    signal,
+  );
+  assert(started.kind === "Committed");
+  const [terrain] = world.read().occupancy(siteFrame, 4).assets;
+  assert(terrain);
+  const policy: RegionalSelectionPolicy = {
+    discovery: {
+      world: root.world,
+      frame: siteFrame,
+      seed: root.seed,
+      catalog: root.catalog,
+      capability: regionalSettlementCapability,
+      partition: siteDiscoveryPartition,
+      mode: "discover",
+      regions: { min: [-120_000, -120_000], end: [120_000, 120_000] },
+      blocked: [],
+      maxPages: 4,
+      maxSamples: 1024,
+      maxBytes: 3 * 1024 * 1024,
+    },
+    demand: { type: "built:Housing", count: [2, 2], floors: [1, 2] },
+    pavementWidthMm: 2000,
+  };
+  const telemetry = new Telemetry("test.regional-through-seam", false);
+  const span = telemetry.start("adjacent.region.reads");
+  const one = scenePool(telemetry, kit, 1);
+  const two = scenePool(telemetry, kit, 2);
+  const broken = scenePool(telemetry, kit, 2, true);
+  const services = (lane: typeof one) => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+    prepareThroughSeats: workerRoadSeats(lane.pool, telemetry, telemetry.inject(span), true),
+  });
+  try {
+    const original = world.captureRootCheckpoint();
+    const lower: Cell = [-91_001, 54_000];
+    const south = await selectRegionalSettlement(world, kit, policy, lower, services(one), signal);
+    assert(south.kind === "Qualified", JSON.stringify(south));
+    const other =
+      south.edge.upper[0] === lower[0] && south.edge.upper[1] === lower[1]
+        ? south.edge.lower
+        : south.edge.upper;
+    const north = await selectRegionalSettlement(
+      WorldJournal.recover(root, structuredClone(original)),
+      kit,
+      policy,
+      other,
+      services(two),
+      signal,
+    );
+    expect(north).toEqual(south);
+    const review = await reviewSelectedSettlementHold(world, south, id("reserve"), signal);
+    assert(review.kind === "Review", JSON.stringify(review));
+    const held = await reserveReviewedSettlement(world, review, signal);
+    assert(held.kind === "Committed");
+    const savedHold = world.captureRootCheckpoint();
+    expect(world.read().asset(terrain.owner)).toBe(terrain);
+
+    // An unusable portable preparation is not a reason to invent a flat side.
+    const denied = await reviewRegionalFrontage(
+      world,
+      kit,
+      review.edge,
+      2000,
+      id("bad-neighbor"),
+      services(broken),
+      signal,
+    );
+    expect(denied).toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+    expect(broken.denied()).toBe(true);
+    expect(world.captureRootCheckpoint()).toEqual(savedHold);
+
+    const reviewed = await reviewRegionalFrontage(
+      world,
+      kit,
+      review.edge,
+      2000,
+      id("join"),
+      services(one),
+      signal,
+    );
+    assert(reviewed.kind === "Review", JSON.stringify(reviewed));
+    const accepted = await submitRegionalFrontage(world, reviewed, signal);
+    assert(accepted.kind === "Committed", JSON.stringify(accepted));
+    const published = world.captureRootCheckpoint();
+    expect(published.head.revision).toBe(3);
+    expect(published.batches.at(-1)?.events.map((e) => e.kind)).toEqual([
+      "Reservation.Use",
+      "Entity.Genesis",
+      "Asset.Bind",
+      "Constraint.Append",
+    ]);
+    const reopened = await restoreRegionalFrontage(
+      world,
+      kit,
+      reviewed.owner,
+      services(one),
+      signal,
+    );
+    assert(reopened?.seam && reopened.levels);
+    const cut = reopened.seam;
+    const [near, far] = reopened.levels;
+    assert(near && far);
+    expect(cut.sides.map((p) => p.pavement.map((g) => g.level))).toEqual([
+      [0, 2],
+      [0, 2],
+    ]);
+    expect(Math.hypot(cut.originMm[0], cut.originMm[2]) / 1000).toBeGreaterThan(6_000_000);
+    expect(cut.sides[0].page).not.toEqual(cut.sides[1].page);
+    expect(cut.sides.map((p) => p.direction)).toEqual([1, -1]);
+    expect(cut.sides[0].originalTerrain).not.toBe(cut.sides[1].originalTerrain);
+    expect(cut.clearMm).toEqual({ width: 2000, height: 2000, collar: 1000 });
+    const shape = validatePreparedAsset(reopened.asset.recipe).construction;
+    expect(shape.attachments.map((p) => p.id)).toEqual([
+      "frontage",
+      "through-lower",
+      "through-upper",
+    ]);
+    expect(shape.lods.map((level) => level.ports)).toEqual([
+      ["frontage", "through-lower", "through-upper"],
+      ["frontage", "through-lower", "through-upper"],
+    ]);
+    expect(reopened.witness.data.seam).toEqual(cut);
+
+    const cold = WorldJournal.recover(root, structuredClone(published));
+    const warm = [];
+    for (const { region, nativeMm } of cut.sides) {
+      const loaded = await readRegionalThroughSeam(
+        world,
+        kit,
+        reviewed.owner,
+        region,
+        nativeMm,
+        services(one),
+        signal,
+      );
+      assert(loaded);
+      warm.push(loaded);
+      expect(loaded.worldMm).toEqual(cut.originMm);
+      expect(loaded.seam).toBe(cut.shared);
+      expect(loaded.owner).toBe(reviewed.owner);
+      expect(loaded.carrier).toBe(terrain.owner);
+      expect(loaded.commitment).toBe(reopened.witness.digest);
+      expect(loaded.port.pose.position[1]).toBe(0.125);
+      const [, yaw, , scalar] = loaded.port.pose.rotation;
+      expect(2 * yaw * scalar).toBeCloseTo(cut.edge.axis === 0 ? loaded.direction : 0, 10);
+      expect(1 - 2 * yaw ** 2).toBeCloseTo(cut.edge.axis === 1 ? loaded.direction : 0, 10);
+      const [x, y, z] = loaded.port.pose.position;
+      expect([1000 * x + nativeMm[0], 1000 * y, 1000 * z + nativeMm[1]]).toEqual(cut.originMm);
+    }
+    expect(warm[0]?.port.pose.position).not.toEqual(warm[1]?.port.pose.position);
+    for (const side of [...warm].reverse()) {
+      const loaded = await readRegionalThroughSeam(
+        cold,
+        kit,
+        reviewed.owner,
+        side.region,
+        side.localOrigin,
+        services(two),
+        signal,
+      );
+      expect(loaded).toEqual(side);
+    }
+
+    const examined = two.pagePackets.length;
+    await expect(
+      readRegionalThroughSeam(
+        cold,
+        kit,
+        reviewed.owner,
+        [0, 0],
+        cut.sides[0].nativeMm,
+        services(two),
+        signal,
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      readRegionalThroughSeam(
+        cold,
+        kit,
+        reviewed.owner,
+        cut.sides[0].region,
+        [0, 0],
+        services(two),
+        signal,
+      ),
+    ).resolves.toBeUndefined();
+    expect(two.pagePackets).toHaveLength(examined);
+
+    const signed = await restoreSite(cold, undefined, kit);
+    const source = planSiteFrontier(signed.request, signed.plan, kit.stock, kit);
+    assert(source.kind === "Planned");
+    const read = await openFrontierReader(
+      services(two).pool,
+      signed.request,
+      source,
+      telemetry,
+      telemetry.inject(span),
+      root.catalog,
+    );
+    const [roadContact] = reopened.contacts;
+    assert(roadContact);
+    const axis = cut.edge.axis === 0 ? 0 : 2;
+    const across = axis === 0 ? 2 : 0;
+    for (const side of warm) {
+      const { geometry } = await read(side.page, signal);
+      assert(geometry);
+      expect(await fingerprint(geometry)).toBe(side.terrain);
+      const extracted = await readSiteSurfaces(
+        geometry,
+        { placed: [], size: frontierSide, cellSize: source.plan.cellSize },
+        signal,
+      );
+      const ground = extracted?.contacts[0];
+      assert(ground);
+      await native((scene, engine) => {
+        const [x, y, z] = side.port.pose.position;
+        const bodies = [
+          { contact: ground, at: [0, 0, 0] as Vec3 },
+          { contact: roadContact, at: [x, 0, z] as Vec3 },
+        ].map(({ contact, at }) => {
+          const bodyShape = bakeSiteShape(scene, { ...contact, owner: null });
+          const node = new TransformNode("actual signed seam", scene);
+          node.position.set(...at);
+          const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+          body.shape = bodyShape;
+          return { body, node, bodyShape };
+        });
+        try {
+          for (const [n, tangent] of [
+            [0.12, 0],
+            [0.18, 0],
+            [0.15, 1.15],
+          ] as const) {
+            const p = [x, y + 1, z] as [number, number, number];
+            p[axis] -= side.direction * n; // only sample the owned half
+            p[across] += tangent;
+            const hit = engine.raycast(new Vector3(...p), new Vector3(p[0], -0.5, p[2]));
+            expect(hit.hasHit).toBe(true);
+            expect(hit.body).toBe(bodies[tangent ? 0 : 1]?.body);
+            expect(hit.hitPointWorld.y).toBeCloseTo(tangent ? 0 : 0.125, 5);
+          }
+        } finally {
+          for (const { body, node, bodyShape } of bodies) {
+            body.dispose();
+            bodyShape.dispose();
+            node.dispose();
+          }
+        }
+        return Promise.resolve();
+      });
+    }
+    expect(cold.captureRootCheckpoint()).toEqual(published);
+    expect(world.captureRootCheckpoint()).toEqual(published);
+    expect(one.site).toEqual(new Set([0]));
+    expect(two.site).toEqual(new Set([0]));
+    expect(one.seats).toEqual(new Set([0]));
+    expect(two.seats).toEqual(new Set([0, 1]));
+    expect(one.peak()).toBe(1);
+    expect(two.peak()).toBe(2);
+    expect(Math.max(...two.seatPackets)).toBeLessThan(8192);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("regional through seam", {
+        worldMm: cut.originMm,
+        incidence: cut.sides.map((p) => p.page),
+        relative: warm.map((s) => s.port.pose.position),
+        workerSeats: two.seatPackets,
+        largestPageTransfer: Math.max(...two.pagePackets),
+      });
+  } finally {
+    for (const { pool } of [one, two, broken]) pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);

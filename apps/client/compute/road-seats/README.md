@@ -21,3 +21,11 @@ The bounded kernel [does not own an installation](worker.ts) and retains no
 mesh or provisional state once the job completes. The normal coordinator still
 checks the proposed geometry against actual retained clearance, then repeats the
 physical witness from a renewed signed source at F11 and cold recovery.
+
+
+The [regional through seam](../../composition/site/README.md#one-owned-road-across-the-regional-line)
+can explicitly mark its two independent original soil crops portable.
+Both can use actual available realms of the same pool; a one-Worker host
+checks them in series with the identical packet bytes and outcomes.
+Stateful signed Site pages still wait on the primary realm. The portable
+outputs are advisory, never saved as clearance or standing write grants.

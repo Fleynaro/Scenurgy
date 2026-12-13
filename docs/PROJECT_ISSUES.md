@@ -1075,6 +1075,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Engine-selected far premises, 2026-12-13.** The opt-in [regional qualifier](../apps/client/composition/site/README.md#choose-a-regional-settlement-before-nominating-geometry) chooses a native supported road and one reachable lot at an unpainted region's canonical edge, given only a coarse address and abstract demand. Cold reversed regional visits agree. An actual competing hold rejects the preferred footprint; a separate review of the checked alternative goes through the original claim, road and dwelling transactions, preserving the independent hold and recovering the exact heights. This does not authorize generation on flight, create an inter-region road network, grade nonlevel land, or remove the current bounded complete census. P20 remains `IN_PROGRESS`.
 
+**Shared through boundary, 2026-12-13.** The optional [regional seam](../apps/client/composition/site/README.md#one-owned-road-across-the-regional-line) admits two reciprocal native ports on one existing explicitly owned far dry road. The two untouched source pages independently certify closed support, visible pavement and collision up to the same physical millimetre line. Both neighbor reads recover the same event, origin and exact clearance under opposite order and one/two Worker capacities. An interior aperture is not evidence of dual ownership, autonomous settlement continuation, separate terminal attachments or atomic multi-region grade changes. The outstanding locally scoped occupancy and new-owner joint still block unbounded network growth.
+
 ### P20-deps
 
 **Locked dependency audit findings**

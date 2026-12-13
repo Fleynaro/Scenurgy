@@ -180,3 +180,42 @@ earthworks, a cross-tile network, or multiple populated distant regions
 in the same World. The current complete occupancy bound, single untouched
 carrier preflight, absence of a spatially scoped read index and no default
 Player authoring remain hard constraints.
+
+
+## One owned road across the regional line
+
+The optional [through-seam marker and physical checker](regional-seam.ts)
+let the same explicit held-frontage command bind two opposed SDK ports at
+one canonical shared coarse edge. The edge must coincide with the actual
+seam of **two original signed Terrain pages**. No material is cut or
+capped at the interior seam. The near and far native road stock and both
+soil streams independently cover one closed, full-width collar on each
+side. The verifier uses exact signed millimetres before native rebase and
+rejects a lossy coordinate copy. It stores hashes of the actual nearby
+indexed faces plus each source page's original receipt. Both opposing
+ports name the same owned road, claim use, common rim, exact clearance
+and signed append on the existing Terrain entity. It remains one
+F11 World event batch and one owner, not two overlapping reservations.
+
+[The side-specific read](regional-frontage.ts) can reopen the same edge
+independently in either neighbor's local origin. A nonincident coarse
+address or far frame mismatches the existing recipe before any page
+read. A prospective match still rebuilds and compares the real archived
+World batch and local physical stock. By default Standard does not
+install this marker. Selection, readback and observer motion never
+authorize construction. Portable [road-seat preparations](../../compute/road-seats/README.md)
+can check both detached soil collars under the same ComputePool on
+one or two Worker realms. Stateful signed Terrain reads stay on primary;
+those advisory results cannot replace the independent native verifier.
+
+[The focused two-sided cold regression](../../../../tests/integration/settlement/site-regional-seam.test.ts)
+uses two actual source pages at roughly 6,772 km. Both directions hit the
+same road height via Havok from their distinct local origins and measure
+nearby original soil. A bad preparation is refused without publication.
+Run `npx vitest run --maxWorkers=1 --minWorkers=1
+tests/integration/settlement/site-regional-seam.test.ts`. This is an
+interior through-interface, not a terminal granting new geometry.
+Joining **separate** neighboring owned roads would need exact terminal
+ends, claims scoped to separate nonintersecting bearing regions and an
+authorized common joint under F11. The current untouched-carrier census
+does not establish that broader frontier occupancy proof.

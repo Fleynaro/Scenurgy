@@ -7,6 +7,12 @@ cold signed sites. The [rim check](through-rim.ts) measures both drawing
 schedules against the adjacent terrain and the [native walk](through-walk.ts)
 returns after a non-cardinal, daylight-to-daylight passage.
 
+[Reciprocal far road seam](site-regional-seam.test.ts) checks two neighboring
+signed terrain pages, one owned dry road, independently rebased opposing
+receipts, actual road and soil Havok probes, and portable advisory support
+on one and two Worker realms with an injected refusal. It retains the
+original journal and authorizing claim through both cold reads.
+
 [Far regional selection](site-regional-selection.test.ts) checks an abstract
 housing scope on two unpainted distant region pairs, cold opposite arrivals,
 an altered original Worker packet and a real competing held rectangle. The

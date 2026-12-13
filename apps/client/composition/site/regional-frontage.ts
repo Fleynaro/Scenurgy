@@ -17,7 +17,7 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import type { GenerationExecution, GenerationSnapshot } from "@scenurgy/generation";
-import { siteRoot } from "@scenurgy/settlement-pack";
+import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
 import {
   siteAuthority,
   siteContext,
@@ -38,6 +38,7 @@ import { settlementHoldSitePack } from "../settlement-hold";
 import { routeConnect } from "../transport/native-connect-contract";
 import { bindNativeConnection } from "../transport/native-connect-stock";
 import { inspectHeldSettlementBearing, type RegionalBearingServices } from "./regional-bearing";
+import { regionalThroughSeamSitePack } from "./regional-seam";
 
 const namespace = "regionfrontage";
 const version = "1.0.0";
@@ -101,15 +102,19 @@ async function measure(
   companion?: AssetBinding,
 ) {
   if (!current(journal, before, signal)) return;
+  const through = kit.metadata
+    .packPin(regionalThroughSeamSitePack.namespace)
+    ?.version.startsWith(regionalThroughSeamSitePack.version + "-");
   const stock = await inspectHeldSettlementBearing(journal, kit, hold, widthMm, services, signal, {
     ...(restored && { restored }),
     ...(lotSource && { lotSource }),
+    ...(through && { through: true }),
     ...(companion && { companion }),
   });
   if (!current(journal, before, signal) || stock.kind !== "BearingCandidate") return;
-  const { frontage, liveClaims, tract, evidence } = stock;
+  const { frontage, liveClaims, tract, evidence, seam } = stock;
   const [near, far] = stock.layouts;
-  if (!frontage || !liveClaims || !tract || !near || !far) return;
+  if (!frontage || !liveClaims || !tract || !near || !far || (through && !seam)) return;
   const source = before.view.asset(tract);
   if (!source || source.recipe.digest !== evidence.sourceRecipe) return;
   const key = await canonicalHash({ edition, catalog: before.head.catalog, tract, hold });
@@ -172,9 +177,10 @@ async function measure(
     bounds,
     claims,
     port,
+    ...(seam && { seam }),
   });
   if (!current(journal, before, signal)) return;
-  return { stock, near, far, source, owner, claims, bounds, frontage, port, proof };
+  return { stock, near, far, source, owner, claims, bounds, frontage, port, proof, seam };
 }
 
 function draft(
@@ -219,7 +225,7 @@ async function bind(
 ) {
   const pin = kit.metadata.packPin(routeConnect.namespace);
   if (!pin) return;
-  const { owner, near, far, source, stock, frontage, port, claims, bounds, proof } = checked;
+  const { owner, near, far, source, stock, frontage, port, claims, bounds, proof, seam } = checked;
   const course = await bindNativeConnection(
     head,
     intent,
@@ -230,7 +236,13 @@ async function bind(
       version: 1,
       source: source.owner,
       sourceRecipe: source.recipe.digest,
-      demand: { edition, hold, widthMm, frontage },
+      demand: {
+        edition,
+        hold,
+        widthMm,
+        frontage,
+        ...(seam && { seam: { shared: seam.shared, edge: seam.edge, originMm: seam.originMm } }),
+      },
       witness: proof,
     },
     routeConnect,
@@ -239,7 +251,7 @@ async function bind(
         parts: { [pavement]: { id: owner, ...far.stock.layer } },
         fingerprint: stock.digest,
       },
-      ports: [port],
+      ports: [port, ...(seam?.sides.map((s) => s.port) ?? [])],
     },
   );
   const [x, z] = stock.evidence.originMm;
@@ -270,7 +282,15 @@ async function bind(
   // Constraint.Append requires a live prior subject. Record the new edge on
   // its original terrain owner, with the real road asset and typed aperture
   // bound atomically in the same batch rather than granting a dummy entity.
-  const data = freezeData({ edition, hold, owner, road: asset.recipe.digest, frontage, proof });
+  const data = freezeData({
+    edition,
+    hold,
+    owner,
+    road: asset.recipe.digest,
+    frontage,
+    proof,
+    ...(seam && { seam }),
+  });
   const witness = {
     schemaVersion: 1 as const,
     owner: source.owner,
@@ -290,7 +310,7 @@ async function bind(
       { kind: "Constraint.Append", constraint: witness },
     ],
   };
-  return { ...course, asset, used, proposal, witness, pin, frontage };
+  return { ...course, asset, used, proposal, witness, pin, frontage, seam };
 }
 
 /** Exact host-held approval; typing or copying its command is not permission. */
@@ -522,4 +542,93 @@ export async function restoreRegionalFrontage(
         }),
     };
   return undefined;
+}
+
+/** A read-only preliminary refusal uses the exact current bound recipe,
+ * never a caller supplied copy. A match is not proof; complete F11 cold
+ * geometry and event reconstruction is still mandatory before any return.
+ * @param input - Current recipe's optional seam discriminator.
+ * @param region - Consumer's one coarse region. @param origin - Local X/Z millimetres.
+ * @returns Whether it is worth reading the original scoped native pages. */
+function couldReadSeam(input: unknown, region: Cell, origin: Cell) {
+  if (!object(input) || !object(input.routeConnect) || !object(input.routeConnect.demand))
+    return false;
+  const { seam } = input.routeConnect.demand;
+  if (!object(seam) || !object(seam.edge) || !Array.isArray(seam.originMm)) return false;
+  const sameAddress = (at: unknown) =>
+    Array.isArray(at) && at.length === 2 && at[0] === region[0] && at[1] === region[1];
+  if (!sameAddress(seam.edge.lower) && !sameAddress(seam.edge.upper)) return false;
+  const [x, , z] = seam.originMm as unknown[];
+  const nearby = (point: unknown, local: number) =>
+    typeof point === "number" && Number.isSafeInteger(point) && Math.abs(point - local) <= 64_000;
+  return nearby(x, origin[0]) && nearby(z, origin[1]);
+}
+
+/** Reopen one actual adjacent region's through receipt without creating a
+ * separate overlap owner. Only an already retained exact road and its
+ * pinned original Terrain/claim/ports can qualify.
+ * @param journal - Current or cold exact World.
+ * @param kit - Pinned compatible seam installation.
+ * @param road - Actual existing World road owner, not a selected candidate.
+ * @param region - One incident coarse address; order cannot change the same cut.
+ * @param originMm - Consumer frame origin in exact signed X/Z millimetres.
+ * @param services - Existing scoped Worker, optional paired advisory seat jobs.
+ * @param signal - Lifetime. @param companion - Optional exact existing same-hold dwelling.
+ * @returns Small side-specific SDK receipt and common authority, or no result. */
+export async function readRegionalThroughSeam(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  road: DurableId,
+  region: Cell,
+  originMm: Cell,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+  companion?: AssetBinding,
+) {
+  const localOrigin: Cell = [originMm[0], originMm[1]];
+  const address: Cell = [region[0], region[1]];
+  if (!localOrigin.every(Number.isSafeInteger) || !address.every(Number.isSafeInteger))
+    return undefined;
+  const before = journal.snapshot();
+  if (!couldReadSeam(before.view.asset(road)?.recipe.construction, address, localOrigin))
+    return undefined;
+  const retained = await restoreRegionalFrontage(
+    journal,
+    kit,
+    road,
+    services,
+    signal,
+    undefined,
+    companion,
+  );
+  if (!retained?.seam || !current(journal, before, signal)) return undefined;
+  const seam = retained.seam;
+  const side = seam.sides.find(
+    ({ region }) => region[0] === address[0] && region[1] === address[1],
+  );
+  if (!side) return undefined;
+  // Absolute WebGL/Havok positions are never narrowed. The two sides can
+  // independently use different resident page anchors and meet at the same
+  // physical World millimetres when their local translation is added back.
+  const dx = seam.originMm[0] - localOrigin[0],
+    dz = seam.originMm[2] - localOrigin[1];
+  if (![dx, dz].every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 64_000)) return undefined;
+  const posM: Vec3 = [dx / 1000, seam.originMm[1] / 1000, dz / 1000];
+  return freezeData({
+    owner: road,
+    recipe: retained.asset.recipe.digest,
+    carrier: retained.witness.owner,
+    commitment: retained.witness.digest,
+    use: retained.used.id,
+    seam: seam.shared,
+    worldMm: seam.originMm,
+    clearMm: seam.clearMm,
+    region: side.region,
+    page: side.page,
+    terrain: side.originalTerrain,
+    ownSupport: side.ground,
+    direction: side.direction,
+    localOrigin,
+    port: { ...side.port, pose: { ...side.port.pose, position: posM } },
+  });
 }

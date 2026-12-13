@@ -17,11 +17,16 @@ export type PrepareRoadSeats = (
 ) => Promise<RoadSeatRows>;
 
 /** Borrow the active Site queue without claiming another slot or realm for
- * the view. The caller's exact source-issue predicate is never serialized. */
+ * the view. The caller's exact source-issue predicate is never serialized.
+ * @param pool - Common host queue. @param telemetry - Host observability.
+ * @param trace - Parent read. @param portable - Explicitly borrow available
+ * capacity for stateless inputs, including on a one-worker host. */
 export function workerRoadSeats(
   pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   trace: TraceCarrier,
+  /** Opt into a second realm only for independent detached source crops. */
+  portable?: true,
 ): PrepareRoadSeats {
   return async (batch, signal, current) => {
     const check = () => {
@@ -52,6 +57,7 @@ export function workerRoadSeats(
         transfer: [packet],
         reserveBytes: roadSeatReserveBytes,
         signal,
+        ...(portable && { portable }),
         observe: () => telemetry.observe("compute.dispatch", telemetry.extract(child)),
         decode(v) {
           check();
