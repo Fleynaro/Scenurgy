@@ -2,6 +2,12 @@
 
 [General’s Quarters](../README.md) · [Parameter table](../controls.ts) · [Construction](index.ts)
 
+## Babylon HD inspection
+
+![Fluted structural support](../../../review/hand-support-strut.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ![Freestanding support with tapered shoulders and twin fluted collars](standard.jpg)
 
 Open **Invisible Hand · Support strut** or call `buildQuartersComponent("support-strut", 0, { postHeight: 8.5 })`. The support stands on +Y from the origin. In a room, `appendStrut` instead measures the span between a real deck mount and the ceiling and requires a matching receiver at each end. The pillar does not contain the station platform or any control console.

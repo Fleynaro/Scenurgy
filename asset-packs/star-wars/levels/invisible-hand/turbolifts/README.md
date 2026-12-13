@@ -6,6 +6,16 @@ A static lift bank, a separate walk-in car and a continuous shaft with landing r
 
 ![From inside the parked car looking out into the vestibule](docked.jpg)
 
+## Babylon HD inspection
+
+![Turbolift cabin](../../review/hand-turbolift-cabin.jpg)
+
+![Lobby with one car docked](../../review/hand-turbolift-lobby.jpg)
+
+![Two landings in section](../../review/hand-turbolift-shaft.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Attach a landing
 
 ```ts

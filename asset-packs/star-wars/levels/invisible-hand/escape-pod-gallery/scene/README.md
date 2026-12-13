@@ -2,6 +2,12 @@
 
 [Ship interiors](../../README.md) · [Structural gallery](../README.md) · [Forward bridge](../../command-bridge/scene/README.md) · [Hatch and capsule kits](../../../../props/invisible-hand/escape-pod-hatch/README.md)
 
+## Babylon HD inspection
+
+![Boarding state with independently opened hatches](../../../review/hand-escape-pod-access.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 Open Models → Star Wars → Levels → **Invisible Hand · Escape Pod Access**. Choose **Boarding**
 for a fully open and a partially open hatch, or **Route from the Forward Bridge** for the stitched interior.
 

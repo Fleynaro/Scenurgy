@@ -6,6 +6,12 @@
 
 This is an open, walkable **Levels** passage. The image above combines the default transfer and an independently built [turbolift lobby](../turbolifts/README.md). The room is not painted onto the end of the corridor. For the connected route from the General's Quarters, see [Observation route](../observation-route/README.md).
 
+## Babylon HD inspection
+
+![Curved transfer, shoulder lamps and inset service panels](../../review/hand-transfer-corridor.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Inspect the kit
 
 In **Models → Star Wars → Levels**, select **Invisible Hand · Transfer corridor** (`/models.html?model=star-wars%2Finvisible-hand-transfer-corridor`). **Lift transfer** and **Ship service spine** are edits of the same construction. The first uses narrow, warm slat banks, bronze service wells and deck roundels. The second widens the structure, adds blue haunches, cool-white lights, silver hydraulic banks, conduits and small low guides. Both views below leave the far mouth open. These architectural proportions are estimates based on supplied views, not surveyed plans of the fictional vessel.

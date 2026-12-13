@@ -1,6 +1,6 @@
 # Star Wars level modules
 
-[Star Wars pack](../README.md) · [Levels pack](../../levels/README.md)
+[Star Wars pack](../README.md) · [Levels pack](../../levels/README.md) · [Theed and Invisible Hand: 52 HD views](review/README.md)
 
 ## [Naboo](naboo/README.md)
 

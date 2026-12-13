@@ -6,6 +6,12 @@ A separate **Levels** card and SDK provider (`star-wars:walkway.make`). It build
 
 ![Models renders of the four editable examples: Shaft annulus, Axial bridge, Return sweep and Console pad, in reading order](presets.jpg)
 
+## Babylon HD inspection
+
+![Annular walkway from above](../review/walkway.jpg)
+
+1536 × 864 · [Camera and preset](../review.json) · [Lighting, materials and measured costs](../review/README.md)
+
 ## Build or reuse
 
 Run `npm run dev`, open `/models.html?model=star-wars%2Fwalkway`, choose a preset and edit the individual controls. For SDK use, [the public entry point](index.ts) exports `linkWalkway(pin)`, `decodeWalkwayParameters` and `walkwayContact`. Prepare once; request one LOD at a time. The sealed v1 recipe contains the complete settings and the contact digest. Restore does not silently default missing controls. A stale pin, altered construction, incompatible placement or unusable budget cannot produce a successful build.

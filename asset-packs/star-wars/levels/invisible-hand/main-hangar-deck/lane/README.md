@@ -2,6 +2,12 @@
 
 [Main hangar deck](../README.md) · [Limits and defaults](../layout.ts) · [Geometry](index.ts)
 
+## Babylon HD inspection
+
+![Service lane markings](../../../review/main-hangar-lane.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ![Paired stripes: amber centre panels, ivory returns and a service spine](paired.jpg)
 
 Models → Star Wars → **Invisible Hand · Apron lane** (`/models.html?model=star-wars%2Fmain-hangar-lane`). **Paired stripes**, **Compact spine** and **Broad service strip** are editable starting points. The example below builds an isolated tile. Set an equal width for a [landing pad](../pad/README.md) to extend the same footprint.

@@ -2,6 +2,12 @@
 
 [Main hangar deck](../README.md) · [Limits and defaults](../layout.ts) · [Geometry](index.ts)
 
+## Babylon HD inspection
+
+![Pad ring and four keys](../../../review/main-hangar-pad.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ![Four keys: slate surround, amber outer band and keyed enamel ring](keys.jpg)
 
 Models → Star Wars → **Invisible Hand · Landing pad** (`/models.html?model=star-wars%2Fmain-hangar-pad`). Select **Four keys**, **Swept bronze** or **Pale service marker**. A single fit can use different key counts, skew, finish and aspect ratios without loading a ship or room.

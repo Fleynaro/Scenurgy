@@ -11,6 +11,12 @@ transmissive visual effects, not solid posts, hazards or horizontal security gat
 
 ![View from inside the attached Levels sweep, toward the opposing mouth](passage.jpg)
 
+## Babylon HD inspection
+
+![Plasma gallery from the upper ring](../../../review/theed-power-core.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Place a room, attach a corridor
 
 The public entry is [index.ts](index.ts). Dimensions are artistic estimates in

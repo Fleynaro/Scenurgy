@@ -2,6 +2,12 @@
 
 [Transfer kit and parameter reference](../README.md#controls) · [Junction planner and composition](index.ts)
 
+## Babylon HD inspection
+
+![Lateral passage and ceiling ring](../../../review/hand-transfer-junction.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 | Starboard transfer                                                           | Four-way landing                                                    |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | ![Looking through the landing with a real opening on the right](landing.jpg) | ![Crossing with three profile families, inspection view](cross.jpg) |

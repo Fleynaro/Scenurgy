@@ -13,3 +13,9 @@ Choose **Invisible Hand · Portal rib** in Models, or call `buildTransferPart("r
 - `wall`, `frame`, `lens`, `light`, `glow`, `wear` and `roughness` change the paint, practical lights and aged finish.
 
 Each foot, console, lens, pilot and downlight has an authored identity. LOD0/1/2 measure 500/316/252 triangles on the first preset. Trim and small lights simplify without changing the two attachment poses or the structural contact.
+
+## Babylon HD inspection
+
+![Chamfered transfer opening](../../../review/hand-portal-rib.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)

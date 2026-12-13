@@ -8,6 +8,12 @@ This is the forward command bridge, **not** [General’s Quarters](../generals-q
 
 Open **Models → Star Wars → Levels → Invisible Hand · Command Bridge Shell** or `/models.html?model=star-wars%2Finvisible-hand-bridge-shell`. Read the sheet in row order: **Forward bridge**, **Closed watch**, **Inspection**, **Deep survey**. Each is just an editable parameter bundle. The flared waist, clipped bow, divided glazing, green deck strips, diagonal buttresses and round door follow the supplied views. The later annotated view fixes the direction of ascent toward the aft hatch. See also Lucasfilm's [film excerpt](https://www.starwars.com/video/grievous-meets-anakin) and [set construction gallery](https://www.starwars.com/revenge-of-the-sith-behind-the-scenes). The dimensions and internal mechanisms are artistic estimates, not canonical engineering measurements. No film pixels or game meshes are used as geometry or texture.
 
+## Babylon HD inspection
+
+![Bridge shell looking aft](../../review/hand-bridge-shell.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Build and connect
 
 ```ts

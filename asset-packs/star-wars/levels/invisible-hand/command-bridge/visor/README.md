@@ -6,6 +6,12 @@
 
 In Models open `/models.html?model=star-wars%2Finvisible-hand-bridge-shell-visor`. **Pressure visor** is the supplied bridge reference interpreted as editable geometry. **Pierced brow** changes the count, width, belt fraction, opacity and projection of the panes, not a style branch. Generate the cartridge with `buildBridgeShellPart("visor", lod, edits)` from the [public module](../index.ts). The open rear is intentional: the bulkhead, floor and roof are separate stock.
 
+## Babylon HD inspection
+
+![Panoramic visor, posts and glazing](../../../review/hand-bridge-shell-visor.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Stations and controls
 
 The [parameter table](../README.md#parameter-reference) defines exact units, defaults, increments and bounds. The 27 controls here are all **Hull** and **Visor** controls, plus `iron`, `lightMetal`, `light`, `tint`, `opacity`, `glow`, `bounce`, `wear`, `roughness`, `seed`, `lod` and `spaceView`. The seed affects the geometric stock’s shared metal grain and the optional preview sky. A pane remains optically transmissive at 1 − opacity, even at far LOD; a strut stays opaque and both are solid.

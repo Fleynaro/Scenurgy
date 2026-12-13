@@ -1,0 +1,514 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-hangar",
+      "preset": 1,
+      "file": "theed-palace-hangar.jpg",
+      "camera": [19, 15, 50, -4, 5, 16, 0.75],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-power-core",
+      "preset": 0,
+      "file": "theed-power-core.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [19.7, 8, 11.5, -5, -0.4, -7, 0.84],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-interiors",
+      "preset": 0,
+      "file": "theed-trade-wing.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [3.6, 4.6, -11.7, -1.3, 5.5, 5.7, 0.76],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-interiors",
+      "preset": 1,
+      "file": "theed-northern-hall.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [-3.84, 5.25, -10.6, 1.25, 3.87, 4.5, 0.86],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-interiors",
+      "preset": 2,
+      "file": "theed-foyer.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [2.42, 5.3, -8.15, -1.24, 5.01, 4.8, 0.94],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-interiors",
+      "preset": 3,
+      "file": "theed-throne-room.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [-2.52, 2.03, -4.77, 0.48, 2.96, 5.67, 0.92],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-command-bridge",
+      "preset": 0,
+      "file": "hand-command-bridge.jpg",
+      "camera": [0, 1.43, 7.2, 0, 1.58, -4.14, 0.99],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-escape-pod-access",
+      "preset": 1,
+      "file": "hand-escape-pod-access.jpg",
+      "camera": [-1.08, 1.64, -0.64, 0.65, 1.75, -7.9, 1.09],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-generals-quarters",
+      "preset": 1,
+      "file": "hand-generals-quarters.jpg",
+      "camera": [0, 4.95, -12.17, 0, 3.61, 10.89, 0.898],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-main-hangar-scene",
+      "preset": 0,
+      "file": "hand-main-hangar-scene.jpg",
+      "camera": [15, 5.1, 19, -9.14, 3.65, -14, 1.04],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-transfer-corridor",
+      "preset": 2,
+      "file": "hand-transfer-corridor.jpg",
+      "context": true,
+      "quality": "hd",
+      "values": {
+        "cutaway": false,
+        "length": 16.7,
+        "turn": -112.5
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-transfer-junction",
+      "preset": 0,
+      "file": "hand-transfer-junction.jpg",
+      "camera": [-1.05, 1.31, 4.23, 1.98, 2.26, -1.01, 0.972],
+      "context": true,
+      "quality": "hd",
+      "values": {
+        "length": 13.2
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-turbolift-cabin",
+      "preset": 0,
+      "file": "hand-turbolift-cabin.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [0, 1.38, 0.37, 0.16, 1.58, -2.8, 1.14],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-turbolift-lobby",
+      "preset": 0,
+      "file": "hand-turbolift-lobby.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [-0.25, 1.49, -0.13, 0.28, 2.11, -5.6, 1.23],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-turbolift-shaft",
+      "preset": 0,
+      "file": "hand-turbolift-shaft.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [11.3, 10.17, 12.68, -0.08, 6.53, -6.12, 0.904]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-express-turbolift",
+      "preset": 0,
+      "file": "hand-express-turbolift.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [0.2, 44.35, -9.3, -0.6, 18, -9.8, 1.41],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-main-hangar",
+      "preset": 0,
+      "file": "hand-main-hangar.jpg",
+      "camera": [-19, 7, 22, 6, 6, -15, 1.09],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-escape-gallery",
+      "preset": 0,
+      "file": "hand-escape-gallery.jpg",
+      "camera": [1.1, 1.33, -1.4, -0.45, 1.64, -6.9, 1.12],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-shell",
+      "preset": 0,
+      "file": "hand-bridge-shell.jpg",
+      "camera": [-0.68, 1.41, 7.6, -0.05, 1.6, -4.7, 0.95],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-gun-deck",
+      "preset": 1,
+      "file": "hand-broadside-gun-deck.jpg",
+      "camera": [3.82, 2.94, 16.96, -3.25, 2.9, 5.8, 0.664],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-observation-route",
+      "preset": 0,
+      "file": "hand-observation-route.jpg",
+      "values": {
+        "cutaway": false
+      },
+      "camera": [0, 4.12, -21, 0.3, 4.15, -30, 1.06],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace",
+      "preset": 0,
+      "file": "theed-palace.jpg",
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      },
+      "camera": [0, 1.84, -17, 0, 3.5, 4, 0.97],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-ship-layout",
+      "preset": 0,
+      "file": "hand-ship-layout.jpg",
+      "values": {
+        "lod": 0
+      },
+      "camera": [185, 81, 52, 0, 18, 11, 0.535],
+      "context": true,
+      "quality": "hd"
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-window",
+      "preset": 0,
+      "file": "hand-broadside-window.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [2.65, 5.04, 7.7, -10.3, 4.51, 0.03, 0.82]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-shell-visor",
+      "preset": 0,
+      "file": "hand-bridge-shell-visor.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [10.4, 7.52, -20, 0.46, 2.47, 1.2, 0.952]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-shell-bulkhead",
+      "preset": 0,
+      "file": "hand-bridge-shell-bulkhead.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [6.6, 4.5, 11.9, 1.3, 2.7, -8.41, 0.915]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-main-hangar-wall",
+      "preset": 0,
+      "file": "hand-main-hangar-wall.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [-10.3, 9.85, 14, -31.2, 10.5, 0, 1.03]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-main-hangar-gate",
+      "preset": 0,
+      "file": "hand-main-hangar-gate.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [13.6, 14.8, 9.67, 2.23, 10.5, -38.81, 0.923]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-main-hangar-truss",
+      "preset": 0,
+      "file": "hand-main-hangar-truss.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [-19.5, -35, -60, 0, 19.2, -6.4, 1.096]
+    },
+    {
+      "pack": "star-wars",
+      "model": "main-hangar-deck",
+      "preset": 0,
+      "file": "main-hangar-deck.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [51, 64, 44, 6.7, 0, 4.8, 1.067]
+    },
+    {
+      "pack": "star-wars",
+      "model": "main-hangar-pad",
+      "preset": 0,
+      "file": "main-hangar-pad.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [5.2, 19, 13, 0, 0, 1.28, 1.052]
+    },
+    {
+      "pack": "star-wars",
+      "model": "main-hangar-lane",
+      "preset": 0,
+      "file": "main-hangar-lane.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [19, 21, 5, 0, 0, 0, 0.8]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-service-panel",
+      "preset": 0,
+      "file": "hand-service-panel.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [1.44, 1.74, 0.48, -1.79, 1.52, -1.71, 0.886]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-portal-rib",
+      "preset": 0,
+      "file": "hand-portal-rib.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [1.75, 1.57, 4.68, 0.02, 1.9, -0.22, 0.89]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-shoulder-grille",
+      "preset": 0,
+      "file": "hand-shoulder-grille.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [0.19, 1.71, -2.53, -1.77, 3.27, -1.77, 0.77]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-inlay-deck",
+      "preset": 0,
+      "file": "hand-inlay-deck.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [0.44, 3.06, 1.44, 0.04, -0.03, -1.8, 0.885]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-observation-bay",
+      "preset": 0,
+      "file": "hand-observation-bay.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [4.14, 5.85, 2.16, 0, 5.3, 17.41, 0.84]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-support-strut",
+      "preset": 0,
+      "file": "hand-support-strut.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [3.65, 4.87, 11.6, 0, 5, 0, 0.885]
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-aft-bulkhead",
+      "preset": 0,
+      "file": "hand-aft-bulkhead.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [10.83, 8.24, 13.52, 2.42, 5.3, -13.71, 0.88]
+    },
+    {
+      "pack": "star-wars",
+      "model": "observation-deck",
+      "preset": 0,
+      "file": "observation-deck.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [9.21, 27, 28.94, 0, 1.63, 1.32, 0.973]
+    },
+    {
+      "pack": "star-wars",
+      "model": "observation-dais",
+      "preset": 0,
+      "file": "observation-dais.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [3.57, 6.47, 19.45, 0, 0.2, 10.6, 0.913]
+    },
+    {
+      "pack": "star-wars",
+      "model": "observation-station",
+      "preset": 0,
+      "file": "observation-station.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [9.16, 4.53, 3.17, 6.25, 0.05, -1.23, 0.916]
+    },
+    {
+      "pack": "star-wars",
+      "model": "observation-transfer",
+      "preset": 0,
+      "file": "observation-transfer.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [7.2, 7.73, 13.8, 1.9, 1.77, -10.3, 0.88]
+    },
+    {
+      "pack": "star-wars",
+      "model": "observation-runway",
+      "preset": 0,
+      "file": "observation-runway.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [6.76, 5.63, -2.0, 3.3, 0, -0.96, 0.889]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-bay",
+      "preset": 0,
+      "file": "theed-palace-bay.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [3.23, 4.65, 10.87, 0, 4.5, 0.23, 0.91]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-column",
+      "preset": 0,
+      "file": "theed-palace-column.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [4.17, 4.78, 11.8, 0, 5.21, 0, 0.934]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-palace-stairs",
+      "preset": 0,
+      "file": "theed-palace-stairs.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [-9.28, 8.46, 12.78, -0.75, 3.08, -3, 0.805]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-vault-bay",
+      "preset": 0,
+      "file": "theed-vault-bay.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [14.6, 9.75, 37.8, 3.28, 12.2, 0.12, 1.038]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-docking-alcove",
+      "preset": 0,
+      "file": "theed-docking-alcove.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [-18.74, 8.84, 7.63, 4, 9.53, 0, 0.96]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-service-deck",
+      "preset": 0,
+      "file": "theed-service-deck.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [-6.22, 26.4, 24.8, -0.85, -0.15, 0, 0.96]
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-boarding-stair",
+      "preset": 0,
+      "file": "theed-boarding-stair.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [6.45, 3.17, 4.62, 2.48, 1.49, 0, 0.778]
+    },
+    {
+      "pack": "star-wars",
+      "model": "walkway",
+      "preset": 0,
+      "file": "walkway.jpg",
+      "context": true,
+      "quality": "hd",
+      "camera": [1.3, 5.31, 3.45, 0, -0.12, 0, 0.92]
+    }
+  ]
+}

@@ -2,6 +2,12 @@
 
 [General’s Quarters](../README.md) · [Parameter table](../controls.ts) · [Construction](index.ts)
 
+## Babylon HD inspection
+
+![Upper threshold and panelling](../../../review/hand-aft-bulkhead.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ![Aft service wall with the native Levels passage and two closed covers](entry.jpg)
 
 Open **Invisible Hand · Aft bulkhead** or call `buildQuartersComponent("aft-bulkhead", 0)`. The shell pieces use the same room-space origin, so this plate is centred on a negative Z plane. The passage is a **real void** in the visible wall and collider. A standalone plate intentionally has no floating floor. Its pedestrian socket is at the upper walk height; the [transfer](../../kit/transfer/README.md) supplies the walk board when the room is assembled.

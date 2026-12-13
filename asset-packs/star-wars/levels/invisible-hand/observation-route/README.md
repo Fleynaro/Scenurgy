@@ -8,6 +8,12 @@ Open **Models → Star Wars → Levels → Invisible Hand · Observation Route**
 
 This is a composition of three types of reusable module, not a single procedural mesh or a second ship hull. Start on the raised rear gallery of General’s Quarters, cross the fitted transfer corridor and lift approach and reach the turbolift lobby. The reference route meets the upper landing, with the shaft continuing to a lower deck; the room, corridor and lift cabin remain independently editable. The lobby and transfer names are descriptive, not additional canon location names.
 
+## Babylon HD inspection
+
+![Connected passage towards the turbolift lobby](../../review/hand-observation-route.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Joining and placement
 
 1. General’s Quarters publishes the sill position, outward bearing, dimensions and profile of its actual aft opening.

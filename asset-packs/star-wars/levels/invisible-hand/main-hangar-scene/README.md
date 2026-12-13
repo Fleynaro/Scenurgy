@@ -6,6 +6,12 @@ Open **Models → Star Wars → Levels → Invisible Hand · Main Hangar**, or `
 
 This editable assembly uses independent providers rather than one preassembled mesh. The structural room owns the pressure shell, its blue flight aperture and real crew entrances. The flight deck owns flush runway markings and actual aircraft, ground-tool and utility support sites. The [service equipment](../../../props/invisible-hand/hangar-equipment/README.md) owns individually mountable cranes, manipulators, cylinders, tanks, fans and cable harnesses.
 
+## Babylon HD inspection
+
+![Main hangar with individually mounted craft](../../review/hand-main-hangar-scene.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Babylon.js previews
 
 ![Flight deck with a view through the open flight aperture](flight-bay.jpg)

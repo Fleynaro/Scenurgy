@@ -10,6 +10,12 @@ The four supplied reference views informed the swept windows, two service island
 
 ![View back toward the fitted passage, stairs, gallery and service wall](admiral.jpg)
 
+## Babylon HD inspection
+
+![Observation watch from the upper threshold](../../review/hand-generals-quarters.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Authoring and connection
 
 ```ts

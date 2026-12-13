@@ -14,3 +14,9 @@ Open `/models.html?model=star-wars%2Finvisible-hand-main-hangar-gate` or use `bu
 - `spaceView` adds a camera-relative synthetic star field to the inspector, never the physical construction. `seed` controls its noise and stellar positions. `line` colors the guide and `lamp` the upper return. Shared enamel, alloy, polish, wear, metal reflectance and practical gain remain separate.
 
 Near/mid/far open gate: **276 / 164 / 96 triangles**, 280,936 / 78,280 / 5,424 mesh bytes, 34 invariant structural contact faces. Distant levels drop fine lenses and the broad optional fringe but retain the screen when requested. The plate, seal, return, lenses, screen and individual shutter braces have distinct semantic owners. Studio captures: eye (11, 7, 11) towards (0, 9, −39), FOV 0.872; sealed eye (4, 11, 4) towards (0, 10, −39), FOV 0.799.
+
+## Babylon HD inspection
+
+![Atmosphere curtain in its frame](../../../review/hand-main-hangar-gate.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)

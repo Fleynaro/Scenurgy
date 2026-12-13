@@ -8,6 +8,12 @@
 
 In Models open `/models.html?model=star-wars%2Finvisible-hand-main-hangar-wall`. **Crew connection**, **Closed service hatch** and **Tall vault** select editable configurations of `buildMainHangarPart("wall", lod, edits)`. The last one broadens the bay, cuts a pointed doorway and uses four shield wells. The closed service plate has no fictional passage port.
 
+## Babylon HD inspection
+
+![Single hangar wall bay and service opening](../../../review/hand-main-hangar-wall.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Fit and controls
 
 - `depth / bays` gives the plate pitch along Z, normally 78 / 7 m. `bayAt` (0–1, default 0.5) selects a real plate by normalized longitudinal position. The two ends map to the first and last plate. `sampleStarboard` (default false) selects the mirrored wall. The cartridge retains its original ship coordinates and opposes the host's `star-wars:main.bay-seat` joint. Its thickness reservation includes the lighted shoulder.

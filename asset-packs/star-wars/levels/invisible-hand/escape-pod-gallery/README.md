@@ -8,6 +8,12 @@
 
 Top row: **Bridge escape gallery** and **Open transfer**. Bottom row: **Deck survey** and **Reserve pod bay**. These are parameter edits, not separate layouts. The rhythm of the bulkheads, crown arms, terminal panels, white ceiling luminaires and dark apron follows the supplied overview, unlit room and lit corridor references. Dimensions are estimates for a procedural interior; “escape pod gallery” is a descriptive module name, not a claim of an official room title. No image from those references is a texture.
 
+## Babylon HD inspection
+
+![Unfitted gallery, hatch receivers and threshold](../../review/hand-escape-gallery.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Connection and assembly
 
 ```ts

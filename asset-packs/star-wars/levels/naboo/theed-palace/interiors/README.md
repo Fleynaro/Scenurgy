@@ -6,6 +6,18 @@
 
 The four names follow the supplied views and the [map author's chapter names](https://community.moviebattles.org/threads/the-evolution-of-duel-of-the-fates.4741/). “Federation Spawn” is a map location label, not a claim about the fictional building. The geometry and mineral textures are generated locally. The presets are editable values, **not** branches in a room generator. In particular, the utility doors are sealed, the two foyer staircases flank an open lower passage, and the throne fanlight replaces the rear exit.
 
+## Babylon HD inspection
+
+![Foyer, marble piers and paired stair flights](../../../review/theed-foyer.jpg)
+
+![Northern Hall in daylight](../../../review/theed-northern-hall.jpg)
+
+![Throne room from the side aisle](../../../review/theed-throne-room.jpg)
+
+![Federation wing, stone lining and recessed exits](../../../review/theed-trade-wing.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Use one room or a single component
 
 Open Models → Star Wars → Theed palace interiors. The gallery opens the shell for inspection. Switch off `cutaway` for an intact view. The cut changes presentation only; consume `complete` and `contact` for assembly.

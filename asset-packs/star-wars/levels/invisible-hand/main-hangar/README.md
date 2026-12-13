@@ -10,6 +10,12 @@ Open **Models → Star Wars → Levels → Invisible Hand · Main Hangar Shell**
 
 The ship is the **Invisible Hand** seen in Episode III. The six supplied views include film imagery and game/artist studies. The repeated shield-shaped recesses, yellow-and-white deck markings and rib spacing follow those references; the editable dimensions are artistic estimates, **not** official surveyed measurements. The [complete scene](../main-hangar-scene/README.md) distinguishes film and game dressing and documents the sources. No screenshot or extracted game texture is mapped onto the room.
 
+## Babylon HD inspection
+
+![Flight deck and atmosphere curtain](../../review/hand-main-hangar.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Assembly in metres
 
 The centre of the finished deck is (0, 0, 0), +Y up. The reference room is 64 m across X, 78 m along Z and 21 m high. Port is −X, starboard +X, the flight mouth faces −Z and the opposite wall has an opaque shutter. The two crew connections are at (−32, 0, 0) and (32, 0, 0) with outward Levels bearings π and 0. The 4.2 × 3.8 m chamfered openings are cut in the actual side plates and collision mesh. Do not attach a crew corridor to the wide flight mouth.

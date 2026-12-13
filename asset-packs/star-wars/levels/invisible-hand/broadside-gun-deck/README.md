@@ -8,6 +8,14 @@ Open `/models.html?model=star-wars%2Finvisible-hand-broadside-gun-deck`. **Broad
 
 ![Four deck presets: survey, enclosed row, wide refit and empty bay](decks.jpg)
 
+## Babylon HD inspection
+
+![Broadside gallery from inside the main aisle](../../review/hand-broadside-gun-deck.jpg)
+
+![Splayed window opening](../../review/hand-broadside-window.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Assembly and connection
 
 ```ts

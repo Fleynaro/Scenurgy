@@ -6,6 +6,12 @@
 
 ![Six connected spaces, including the parked royal ship and deep power shaft, at LOD 0](survey.jpg)
 
+## Babylon HD inspection
+
+![From the approach through the main foyer](../../review/theed-palace.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Walk the default route
 
 From the [hangar](hangar/) use the off-centre rear doorway. The 30 m gallery leads into the [Main Foyer](interiors/). Its two flights flank the lower opening: go upstairs for the curved state gallery to the throne room, or pass underneath the landing to enter Northern Hall. Cross the [Power Core](power-core/) on the actual deck between the control balconies and follow the last bend to the Federation Wing.

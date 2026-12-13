@@ -13,3 +13,9 @@ Choose **Invisible Hand · Inlay deck**, or call `buildTransferPart("deck", 0, e
 - `deck`, `tile`, `stamp`, `roughness` and `wear` affect the substrate, edge and paint.
 
 Default triangles: 534 / 386 / 70. The far representation omits dash groups and some subdivisions while retaining the edge lanes, central mark, mount and backing. Each visible tile, side, ring and stencil group has its own semantic range.
+
+## Babylon HD inspection
+
+![Inlaid passage floor](../../../review/hand-inlay-deck.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
