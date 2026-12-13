@@ -34,12 +34,14 @@ async function generate(seed: number, transpose: boolean, blocked: boolean) {
     zones: [
       {
         id: "growth",
-        vertices: [
-          [17, 7],
-          [28, 7],
-          [28, 24],
-          [17, 24],
-        ].map(pose) as Cell[],
+        vertices: (
+          [
+            [17, 7],
+            [28, 7],
+            [28, 24],
+            [17, 24],
+          ] satisfies Cell[]
+        ).map(pose),
       },
     ],
     samples: blocked ? [{ at: location, layer: "water", value: 1 }] : [],

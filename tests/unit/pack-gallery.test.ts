@@ -413,7 +413,9 @@ describe("isolated pack gallery", () => {
       };
       const samples = [];
       for (const engineGlow of [0, 15, 60]) {
-        const model = await ship.build(checkedValues(ship, { ...edited, engineGlow }));
+        const model: GalleryModel = await ship.build(
+          checkedValues(ship, { ...edited, engineGlow }),
+        );
         expect(model.facts?.Provider).toBe(provider);
         expect(Math.max(...measure(model).size)).toBeCloseTo(edited.length, 2);
         const materials = new Set(model.meshes.map((mesh) => mesh.material));

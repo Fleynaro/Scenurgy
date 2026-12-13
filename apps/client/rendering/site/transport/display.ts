@@ -211,11 +211,12 @@ async function assemble(
   limits: { readonly retained?: number; readonly signed?: number },
 ) {
   signal.throwIfAborted();
-  const { scene, native, original, plan, batches, finishes } = host;
+  const { scene, native, original, plan, batches, finishes, pool } = host;
+  if (!pool) throw Error("Unavailable road display compute");
   const { current, old, issued, vacant } = survey(host, anchor, cell);
   const check = () => {
     signal.throwIfAborted();
-    if (!vacant()) throw Error("Expired road display");
+    if (host.pool !== pool || !vacant()) throw Error("Expired road display");
   };
   check();
   const retainedLimit = cap(limits.retained, siteOutputBytes),
@@ -237,7 +238,7 @@ async function assemble(
   check();
   if (!originalMatches(original.batches)) throw Error("Damaged retained display");
   const read = await openFrontierReader(
-    host.pool,
+    pool,
     host.request,
     anchor.field,
     host.telemetry,

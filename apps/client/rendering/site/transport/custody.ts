@@ -271,6 +271,7 @@ async function own(
   const engine = native.getPhysicsEngine();
   const ceiling = limits.page ?? blockBytes;
   if (
+    !pool ||
     !receipt ||
     !owner ||
     !(engine instanceof PhysicsEngine) ||
