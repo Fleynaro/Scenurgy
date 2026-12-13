@@ -769,3 +769,19 @@ export const urbanLeadSitePack: SiteProviderPack = freezeData({
       "One existing public approach in this street district. Two signed station centres on its projected axis, 6–128 cells apart, with dry shoulders in the district. First and last two rows are transition allowances. Do not use to make a new outlet or edit a retained road.",
   },
 });
+
+/** The exact checked prefix of a signed neighborhood can prove unchanged
+ * pages on one additional infill step. This changes optional capacity,
+ * not authored geometry or the meaning of previously issued permits. */
+export const urbanCapacitySitePack: SiteProviderPack = freezeData({
+  ...urbanLeadSitePack,
+  version: "1.6.0",
+  // Usage is part of the immutable catalog. Correct the historical v1.5
+  // description here, retaining its exact archived wire meaning. Both
+  // editions enforce the original full 10–128 station validator.
+  usage: {
+    ...urbanLeadSitePack.usage,
+    "urbanrims:lead":
+      "One existing public approach in this street district. Two signed station centres on its projected axis, 10–128 cells apart, with dry shoulders in the district. Each end keeps one original join, one tangent and two transition rows. Do not use to make a new outlet or edit a retained road.",
+  },
+});

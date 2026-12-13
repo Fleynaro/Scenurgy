@@ -9,7 +9,7 @@ import {
   installedUrbanPairs,
   installedFeederBranches,
 } from "./connection-identity";
-import { auditDensePages, denseProofWork } from "./dense-proof";
+import { auditDensePages, denseProofWork, subdivisionAudit } from "./dense-proof";
 import { commissionTributary } from "./tributary-binding";
 import { needsTributary } from "./tributary-grant";
 import { readTributary } from "./tributary-reading";
@@ -192,7 +192,7 @@ export function populateDistricts(
         source,
         request.frontages,
         streets,
-        dense ? (plan) => auditDensePages(request, plan, kit, dense, work?.signal) : undefined,
+        dense ? subdivisionAudit(request, kit, dense, work?.signal) : undefined,
       );
     } catch (error) {
       if (error !== streets.exhausted) throw error;

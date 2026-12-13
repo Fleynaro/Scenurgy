@@ -73,6 +73,7 @@ export {
   urbanContinuitySitePack,
   urbanSupportSitePack,
   urbanLeadSitePack,
+  urbanCapacitySitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

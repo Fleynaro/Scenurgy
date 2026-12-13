@@ -1,3 +1,5 @@
+import { canonicalJson } from "@scenurgy/contracts";
+import { installedUrbanCapacity } from "./connection-identity";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { fitFrontierBlocks, frontierHalo } from "../../builders/site/frontier";
 import {
@@ -39,6 +41,89 @@ export function auditDensePages(
   budget: SpatialBudget = new SpatialBudget(denseProofWork),
   signal: AbortSignal = live,
 ): DistrictFit {
+  return inspect(request, plan, kit, budget, signal);
+}
+
+// Nothing here is an issued surface or can cross a save or Worker boundary.
+// Keep only successful readings of exact bytes and charged work. No meshes,
+// object identity guesses, credit refunds or untrusted approval fields.
+interface PageProof {
+  readonly owners: string;
+  readonly work: number;
+  readonly bytes: number;
+}
+interface Prefix {
+  readonly envelope: string;
+  readonly plots: readonly string[];
+  readonly pages: Map<string, PageProof>;
+}
+interface Operation {
+  accepted?: Prefix;
+}
+
+/** @param request - Original director requirements for this single search.
+ * @param kit - Locally linked providers. @param budget - Shared, never reset.
+ * @param signal - Lifetime of the current layout attempt.
+ * @returns A private add-one survey. Reopening a World always takes the
+ * independent full audit above. Even in the new edition this is restricted
+ * to declared street continuity and authorized subdivision. */
+export function subdivisionAudit(
+  request: SiteRequest,
+  kit: RegionKit,
+  budget: SpatialBudget,
+  signal: AbortSignal = live,
+) {
+  const state: Operation | undefined = installedUrbanCapacity(kit, kit.metadata.lock)
+    ? {}
+    : undefined;
+  return (plan: SitePlan) => inspect(request, plan, kit, budget, signal, state);
+}
+
+/** Bind the authorization, fixed street graph, all authored and local
+ * terrain facts and the exact ordered plot descriptors. No coordinate,
+ * turn, width, style, door, grade or source change can hide in a hash
+ * collision. Do not compare proposal object identity: backtracking mutates
+ * the selection stack, and planSiteFrontier snapshots it on each read. */
+function keyFor(request: SiteRequest, plan: SitePlan, kit: RegionKit): Prefix {
+  return {
+    envelope: canonicalJson({
+      catalog: kit.metadata.lock,
+      halo: frontierHalo,
+      side: frontierSide,
+      request,
+      plan: { ...plan, districts: [] },
+    }),
+    plots: (plan.districts ?? []).map((p) => canonicalJson(p)),
+    pages: new Map(),
+  };
+}
+
+/** A policy on one street does not authorize an extension on any other.
+ * The receiver has already proved every two volumes disjoint or equal.
+ * Mixed uses in the same volume can declare the two permissions separately. */
+function allowsExtension(request: SiteRequest, plan: SitePlan) {
+  const id = plan.districts?.at(-1)?.zone;
+  const uses = request.frontages;
+  const zone = uses?.find((z) => z.id === id);
+  if (!zone || !uses) return false;
+  const group = uses.filter(
+    (z) =>
+      z.min[0] === zone.min[0] &&
+      z.min[1] === zone.min[1] &&
+      z.end[0] === zone.end[0] &&
+      z.end[1] === zone.end[1],
+  );
+  return group.some((z) => z.continuity) && group.some((z) => z.subdivide);
+}
+
+function inspect(
+  request: SiteRequest,
+  plan: SitePlan,
+  kit: RegionKit,
+  budget: SpatialBudget,
+  signal: AbortSignal,
+  state?: Operation,
+): DistrictFit {
   try {
     signal.throwIfAborted();
     budget.spend(pageAttempt);
@@ -46,8 +131,23 @@ export function auditDensePages(
     // checks actual roles, stock extents, street membership and nonoverlap.
     const field = planSiteFrontier(request, plan, kit.stock, kit);
     if (field.kind !== "Planned" || !issuedDensePages(field)) return "Rejected";
+    const proof =
+      state && field.plan.blockStreets && request.frontages?.some((z) => z.continuity)
+        ? keyFor(request, field.plan, kit)
+        : undefined;
+    const prior = state?.accepted;
+    const prefix =
+      prior &&
+      proof &&
+      prior.envelope === proof.envelope &&
+      prior.plots.length + 1 === proof.plots.length &&
+      prior.plots.every((p, i) => p === proof.plots[i]) &&
+      allowsExtension(request, field.plan)
+        ? prior
+        : undefined;
+    const dirty = new Set<string>();
     const cells = new Map<string, Cell>();
-    for (const { item } of field.plan.districts ?? []) {
+    for (const [index, { item }] of (field.plan.districts ?? []).entries()) {
       // Grading can change the road, ground or cover of a neighbouring page
       // with no stock owner. Include every owner whose mesher halo can read
       // the touched sample, not just the quad at this station's centre.
@@ -56,15 +156,38 @@ export function auditDensePages(
           b = Math.floor((z + frontierHalo) / frontierSide);
         const west = Math.floor((x - frontierHalo) / frontierSide),
           north = Math.floor((z - frontierHalo) / frontierSide);
+        // The complete closed apron contains the actual front station.
+        // It also contains both owners of any cut foundation and shared
+        // grading samples. Include their full mesher stencil: a previously
+        // empty neighbor can gain a landing, a grade or altered cover.
         for (let i = west; i <= a; i++)
-          for (let j = north; j <= b; j++) cells.set([i, j].join(":"), [i, j]);
+          for (let j = north; j <= b; j++) {
+            const id = [i, j].join(":");
+            cells.set(id, [i, j]);
+            if (prefix && index === prefix.plots.length) dirty.add(id);
+          }
         return true;
       });
     }
-    for (const cell of cells.values()) {
+    // Distinguish the complete world's own ceiling from cumulative
+    // search work. Every reused page still counts at its FULL original
+    // size in this world, and its pose/owner membership is compared again.
+    let world = pageAttempt;
+    for (const [id, cell] of cells) {
       signal.throwIfAborted();
-      budget.spend(pageAttempt);
       const owners = field.growth?.plots(cell) ?? [];
+      const stamp = proof ? canonicalJson(owners) : "";
+      const old = prefix?.pages.get(id);
+      if (old && !dirty.has(id) && old.owners === stamp) {
+        budget.spend(1);
+        world += old.work;
+        if (old.bytes > densePageBytes || world > denseProofWork) return "TooLarge";
+        proof?.pages.set(id, old);
+        continue;
+      }
+      budget.spend(pageAttempt);
+      world += pageAttempt;
+      if (world > denseProofWork) return "TooLarge";
       // This is the same or a tighter construction share than one Worker
       // dispatch. Wider co-arriving groups already split back to individuals.
       const [page] =
@@ -79,6 +202,7 @@ export function auditDensePages(
       const { geometry } = page;
       if (!geometry) {
         if (owners.length) return "Rejected";
+        proof?.pages.set(id, { owners: stamp, work: pageAttempt, bytes: 0 });
         continue;
       }
       // The bounded constructor already proved finite positions during emission.
@@ -105,6 +229,8 @@ export function auditDensePages(
         for (const part of batch.parts)
           if (part.owner !== null || siteRangeBehavior(batch, part).solid) faces += part.faceCount;
       budget.spend(faces);
+      world += faces;
+      if (world > denseProofWork) return "TooLarge";
       if (
         !verifyFrontierStock(field, cell, geometry) ||
         !supportsFrontierArms(field, cell, geometry)
@@ -115,12 +241,12 @@ export function auditDensePages(
         new Map(owners.map(({ item }) => [item.id, item.y])),
       );
       if (contact === undefined) return "Rejected";
-      if (
-        frontierPacketBytes(geometry) + contact + frontierDisplayKeyBytes(geometry) >
-        densePageBytes
-      )
-        return "TooLarge";
+      const bytes = frontierPacketBytes(geometry) + contact + frontierDisplayKeyBytes(geometry);
+      if (bytes > densePageBytes) return "TooLarge";
+      proof?.pages.set(id, { owners: stamp, work: pageAttempt + faces, bytes });
     }
+    signal.throwIfAborted();
+    if (state && proof) state.accepted = proof;
     return "Fits";
   } catch (error) {
     signal.throwIfAborted();

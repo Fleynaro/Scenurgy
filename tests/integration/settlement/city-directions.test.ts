@@ -1,4 +1,6 @@
+import { inspectCapacity } from "./street-capacity";
 import {
+  urbanCapacityCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -402,3 +404,36 @@ it("refuses a finite public axis over a live river and preserves the original ed
 it("preserves finite public joins for every heading and available swing", () => {
   expect(auditLeadDraws()).toBe(1152);
 });
+
+it.each([70112, 4532])(
+  "measures unchanged-prefix infill on legal signed streets (%i)",
+  async (seed) => {
+    const input = districtInput();
+    const before = await world(input, seed, urbanLeadCatalog);
+    const current = await world(input, seed, urbanCapacityCatalog);
+    const evidence = inspectCapacity(before, current, seed === 70112);
+    const changed = current.plots.filter((p) => !before.plots.some((q) => q.item.id === p.item.id));
+    for (const p of changed) await inspectMetricFront(current.field, p);
+    const spans = ({ field, streets }: typeof current) =>
+      streets.map((r) => inspectContinuity(field, 0, slabAreas, undefined, r));
+    const initial = spans(before),
+      final = spans(current);
+    const worst = (rows: typeof initial) => Math.max(...rows.map((s) => s.worst));
+    const sum = (rows: typeof initial, k: "total" | "plates") => rows.reduce((c, s) => c + s[k], 0);
+    expect(worst(final)).toBeLessThan(worst(initial));
+    expect(sum(final, "total")).toBeGreaterThan(sum(initial, "total"));
+    expect(sum(final, "plates")).toBeGreaterThan(sum(initial, "plates"));
+    for (const [i, s] of final.entries()) {
+      const previous = initial[i];
+      if (!previous) throw Error("Missing earlier frontage");
+      for (const side of ["minus", "plus"] as const) {
+        expect(s[side].eligible.available).toBe(previous[side].eligible.available);
+        expect(s[side].eligible.longest).toBeLessThanOrEqual(previous[side].eligible.longest);
+        expect(s[side].eligible.occupied).toBeGreaterThanOrEqual(previous[side].eligible.occupied);
+      }
+    }
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("GAP-READ", seed, JSON.stringify({ evidence, initial, final }));
+  },
+  60000,
+);

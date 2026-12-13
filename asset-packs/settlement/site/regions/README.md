@@ -1634,3 +1634,54 @@ relabeled edge stone and a 40 mm floor displacement. This is a finite
 pedestrian feeder, not arbitrary spline roads or a density improvement.
 
 Run `vitest run tests/integration/settlement/city-directions.test.ts -t 'finite public'`.
+
+## Bounded infill after a proved street prefix
+
+`urbanrims` **1.6.0** is a separately pinned optional edition. No new
+author operator or increase in face, byte, page, search or worker budgets.
+The [add-one audit](dense-proof.ts) can reuse work inside one synchronous
+attempt only. To qualify, subdivision and continuity must both be requested
+in the volume gaining the new owner. One district cannot lend that
+permission to the next.
+
+The first accepted layout pays for every owner, neighbor and terrain halo.
+On an append, the complete signed field is still independently checked.
+The exact request, catalog, seed, survey, street graph, stencil dimensions
+and each old plot in its original order must match. The new foundation,
+one-station collar (including the actual doorway landing), and two-station
+terrain stencil invalidate every page they reach. Even an otherwise
+unchanged page needs the same ordered local owner roster. A changed
+or reordered source requires a complete proof; an abandoned candidate
+neither grants credit nor overwrites the last accepted prefix.
+
+The search pays construction plus indexed solid and owner faces on every
+revisited page and a comparison on each reused page. Reuse does not reduce
+the **complete world's** own charge: all page proofs contribute their full
+costs, each capped at 3 MiB including contact and display keys. No credit
+or page mesh crosses a Worker, World or save boundary. A cold read pays
+for the whole world independently.
+
+The [same two angled streets](images/README.md#two-oblique-streets-in-one-retained-world)
+were generated with identical Director input before and after the
+policy change. The first twelve premises, their positions, floors and
+street graphs did not change. Before, checking the first optional office
+meant building 36 pages after 34 had already been checked: it ran out
+of work before the physical verdict. Now four pages are rebuilt, including
+two previously surveyed neighbors. Measured exterior ground-floor walls
+and base slabs (not reservations) give:
+
+| Seed  | Occupied front, m | Largest gap over four sides, m | Actual base area, m² | Through 13th owner / final cold cost |
+| ----- | ----------------- | ------------------------------ | -------------------- | ------------------------------------ |
+| 70112 | 197.53 → 221.12   | 189.70 → 163.70                | 2,902.71 → 3,346.36  | 249,968 / 232,846                    |
+| 4532  | 201.02 → 224.94   | 188.95 → 164.19                | 2,956.21 → 3,406.08  | 254,870 / 235,856                    |
+
+Only the east −Z side gained frontage: its longest gap shrank to 154.83
+and 153.93 m respectively. The east +Z side is now limiting. Neither
+west side changed. The next candidate touches nine pages and exhausted
+the cumulative 300,000-credit attempt before a full verdict. The twelve
+required plus one optional premises remain a sparse neighborhood, not
+a filled downtown. The [independent census](../../../../tests/integration/settlement/street-capacity.ts)
+also checks page charges, changed neighboring ground, duplicate owners,
+bad door and grade, other district permissions, stale order and cancellation.
+
+Run `vitest run tests/integration/settlement/city-directions.test.ts -t 'unchanged-prefix'`.

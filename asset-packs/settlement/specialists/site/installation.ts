@@ -31,6 +31,7 @@ import {
   urbanContinuitySitePack,
   urbanSupportSitePack,
   urbanLeadSitePack,
+  urbanCapacitySitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -410,7 +411,8 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const publicLeads = paths.includes(urbanLeadSitePack);
+  const urbanCapacity = paths.includes(urbanCapacitySitePack);
+  const publicLeads = urbanCapacity || paths.includes(urbanLeadSitePack);
   const urbanSupport = publicLeads || paths.includes(urbanSupportSitePack);
   if (sideSeams && !urbanSupport) fault("Lateral cuts require the native support reader");
   if (urbanSupport && !pageSeams)
@@ -428,7 +430,8 @@ export async function installSiteProviders(
         p !== urbanWalkSitePack &&
         p !== urbanContinuitySitePack &&
         p !== urbanSupportSitePack &&
-        p !== urbanLeadSitePack,
+        p !== urbanLeadSitePack &&
+        p !== urbanCapacitySitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -958,7 +961,9 @@ export async function installSiteProviders(
     noteBlockStreets(
       installation,
       publicLeads
-        ? "urban-lead"
+        ? urbanCapacity
+          ? "urban-capacity"
+          : "urban-lead"
         : urbanSupport
           ? "urban-support"
           : urbanContinuity

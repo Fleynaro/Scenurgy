@@ -26,6 +26,7 @@ export {
 } from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
+export { subdivisionAudit, auditDensePages, denseProofWork } from "./site/regions/dense-proof";
 export { suppliesDryFrontage } from "./site/regions/plots";
 export { exactSeamPitch } from "./site/regions/page-seam";
 export { measuredStreetCuts } from "./builders/site/promenade";

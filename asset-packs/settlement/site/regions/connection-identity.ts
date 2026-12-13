@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-capacity"
   | "urban-lead"
   | "urban-support"
   | "urban-continuity"
@@ -220,7 +221,13 @@ export function installedUrbanSupport(kit: RegionKit | undefined, catalog: unkno
 /** @param kit - Realm-local construction authority. @param catalog - Exact wire lock.
  * @returns Whether this recipient can verify a finite public alignment. */
 export function installedPublicLead(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-lead");
+  return installed(kit, catalog, "urban-lead") || installedUrbanCapacity(kit, catalog);
+}
+
+/** @param kit - Original host recipient. @param catalog - Bound wire lock.
+ * @returns Permission for add-one dense admission under an unchanged physical domain. */
+export function installedUrbanCapacity(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-capacity");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

@@ -16,10 +16,19 @@ export const urbanLateralCatalog =
   "1cd34762801d8d67570df08be1fe12f93044397e4787233a99952ca9324511a4";
 /** Public road geometry is pinned separately from the parcel contract. */
 export const urbanLeadCatalog = "c27dc0b9d23a42dcbae9702714927a31be3dab14cb929ff511d12df8966c3947";
-async function load(support: boolean, lateral = false, lead = false) {
+/** Same street geometry; one cumulative author can retain unchanged page proofs. */
+export const urbanCapacityCatalog =
+  "c7ad0189f008fda2f49c5a74c30526e44770f38e0183a75553103416d0543ddc";
+async function load(support: boolean, lateral = false, lead = false, capacity = false) {
   const [
     { installPinnedSiteProviders },
-    { urbanSeamSitePack, urbanSupportSitePack, urbanLateralSitePack, urbanLeadSitePack },
+    {
+      urbanSeamSitePack,
+      urbanSupportSitePack,
+      urbanLateralSitePack,
+      urbanLeadSitePack,
+      urbanCapacitySitePack,
+    },
   ] = await Promise.all([
     import("../site-installation"),
     import("@scenurgy/settlement-pack/specialists/input"),
@@ -63,7 +72,7 @@ async function load(support: boolean, lateral = false, lead = false) {
     support
       ? [
           lateral ? urbanLateralSitePack : urbanSeamSitePack,
-          lead ? urbanLeadSitePack : urbanSupportSitePack,
+          capacity ? urbanCapacitySitePack : lead ? urbanLeadSitePack : urbanSupportSitePack,
         ]
       : [urbanSeamSitePack],
   );
@@ -73,4 +82,5 @@ export default [
   { catalog: urbanSupportCatalog, load: () => load(true) },
   { catalog: urbanLateralCatalog, load: () => load(true, true) },
   { catalog: urbanLeadCatalog, load: () => load(true, true, true) },
+  { catalog: urbanCapacityCatalog, load: () => load(true, true, true, true) },
 ] satisfies readonly SiteEditionLink[];
