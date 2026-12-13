@@ -1586,3 +1586,51 @@ reachability at a different boundary phase. A transposed 7.5 m survey
 from (3,−4) to (3,−3), retaining the unrelated storey pins.
 
 Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'lateral seam'`.
+
+## Finite public approaches
+
+A director can reserve a straight sightline on a public route feeding a
+district. For example, one of the west groups in a subdivided survey can
+specify `"publicLead": [[-65,11],[-13,11]]` when the existing local road
+exits west at (0,11). The [opt-in edition](../../../../apps/client/composition/site/urban-seam.edition.ts)
+links `urbanrims` 1.5.0. The two endpoints become a metric path in an
+`urbanrims:lead` requirement; no builder, seed or literal frontage choice
+is named. Standard defaults and old permits do not acquire this operation.
+
+- Place one segment 10–128 stations long on the outward axis of an
+  existing surveyed road, within one authorized block domain. Either
+  endpoint order works. Domains may combine independent uses and a
+  diagonal promenade. An extra shape cannot authorize a new road.
+- A [fixed endpoint, tangent and two transition rows](public-lead.ts)
+  at each end leave the original outside road arms intact. The central
+  stations follow the exact axis. Interpolating inward from the measured
+  joins avoids inventing a closed 2×2 pocket at the transitions. Without
+  an explicit segment the original lateral variation remains.
+- The [bearing check](lead-bearing.ts) requires the entire swing envelope,
+  with a one-station collar, to stay in the grant and any polygon, dry,
+  unoccupied and grade-compatible. The extra reads are charged to the
+  existing search allowance. Neither this operation nor a view of the
+  road grants a new crossing, extra pages or new building occupancy.
+
+The [two-angle comparison](images/README.md#two-oblique-streets-in-one-retained-world)
+is the **before** view. On both cold runs all twelve premises and their
+door/approach proofs remain intact; the large frontage gaps in that table
+remain. A turn station here means a row spanning two lateral cells, not
+an angular turn counted from rendered vertices. A loop is two successive
+rows sharing both cells.
+
+| Seed  | Lead | Turn stations before → after | 2×2 loops before → after |
+| ----- | ---- | ---------------------------- | ------------------------ |
+| 70112 | West | 14 → 2                       | 1 → 0                    |
+| 70112 | East | 16 → 2                       | 2 → 0                    |
+| 4532  | West | 13 → 1                       | 2 → 0                    |
+
+Seed 4532 leaves the east outlet unconstrained: three eastern native pages
+match the old geometry. At each commissioned lead, [indexed readback](../../../../tests/integration/settlement/lead-survey.ts)
+checks both halves of five internal page seams at both detail levels:
+3.705 m centre path, 0.12 m flush edge stone and 1.7775 m walk per side,
+plus the outside pavement triangles at both ends. The physical read rejects
+relabeled edge stone and a 40 mm floor displacement. This is a finite
+pedestrian feeder, not arbitrary spline roads or a density improvement.
+
+Run `vitest run tests/integration/settlement/city-directions.test.ts -t 'finite public'`.

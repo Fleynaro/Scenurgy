@@ -1,3 +1,4 @@
+import { validPublicLead, type PublicLead } from "./public-lead";
 import { exactSeamPitch } from "./page-seam";
 import type { SignedPlanTrace } from "./decision-trace";
 import type { ColdDistrictMeasurements } from "./cold-measurement";
@@ -24,6 +25,7 @@ import {
   installedPromenade,
   installedPromenadeWalk,
   installedUrbanContinuity,
+  installedPublicLead,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -70,6 +72,7 @@ export interface RegionalGrant extends StationBox {
  * be abstract; the requester need not name a recipe, a street or any coordinate
  * inside the supplied district. It grants no power over retained owners. */
 export interface FrontageZone extends StationBox {
+  /** Bound the projected public alignment here; leave all other turns untouched. */ readonly publicLead?: PublicLead;
   /** Local identity; unrelated claims can be reordered without reseeding a plot. */
   readonly id: string;
   /** Registered catalog type or service, e.g. site:Shelter. */
@@ -158,6 +161,7 @@ export interface DryFeeder {
  * junction coordinates are read at each signed row, never extrapolated from
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
+  /** Finite axial demand on this exact measured outlet. */ readonly publicLead?: PublicLead;
   /** With two surveyed pedestrian anchors, rows are the endpoint return
    * streets and columns their extrema, not orthogonal collector positions. */
   readonly promenade?: Promenade;
@@ -313,6 +317,11 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.publicLead !== undefined &&
+        (!installedPublicLead(kit, grant.catalog) ||
+          !validPublicLead(zone.publicLead) ||
+          zone.publicLead.some((c) => !containsStation(zone, ...c)) ||
+          seen.some((old) => old.publicLead && containsStation(old, ...zone.min)))) ||
       (zone.continuity !== undefined &&
         (!Object.is(zone.continuity, true) || !installedUrbanContinuity(kit, grant.catalog))) ||
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
@@ -405,6 +414,20 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
       return "BudgetExceeded";
   }
+  // A public alignment cannot acquire a new street licence implicitly.
+  // Check siblings only after all numeric boxes have been admitted.
+  if (
+    seen.some(
+      (z) =>
+        z.publicLead &&
+        !seen.some(
+          (q) =>
+            containsStation(q, ...z.min) &&
+            (q.promenade || q.subdivide || q.collectorLane !== undefined || q.outline),
+        ),
+    )
+  )
+    return "InvalidZones";
   if (!validPromenadeWalks(seen, field.plan.cellSize)) return "InvalidZones";
   // Mixed-use groups may provide the two axes independently. After the
   // disjoint-or-identical scope proof, this minimum identifies one volume.

@@ -44,6 +44,7 @@ export interface SketchVocabulary {
   /** Home-page door custody across a single side seam. */ readonly sideSeams?: true;
   /** Explicit opt-in block subdivision. */ readonly urbanPairs?: true;
   /** Author a simple cadastral ring inside a signed grant. */ readonly urbanRims?: true;
+  /** Explicit alignment on an existing public approach. */ readonly publicLeads?: true;
   /** Prefer a balanced distribution of entrances across the measured walk. */ readonly urbanContinuity?: true;
   /** Allow measurable widths on both sides of a signed walk. */ readonly urbanWalks?: true;
   /** Require a line of native, tangent-aligned doors. */ readonly urbanAxes?: true;
@@ -258,6 +259,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.sideSeams && { sideSeams: true as const }),
     ...(kit.pageSeams && { pageSeams: true as const }),
     ...(kit.urbanPairs && { urbanPairs: true as const }),
+    ...(kit.publicLeads && { publicLeads: true as const }),
     ...(kit.urbanContinuity && { urbanContinuity: true as const }),
     ...(kit.urbanWalks && { urbanWalks: true as const }),
     ...(kit.urbanAxes && { urbanAxes: true as const }),

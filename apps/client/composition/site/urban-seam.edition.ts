@@ -14,10 +14,12 @@ export const urbanSupportCatalog =
  * cannot be asked to accept the new face-partition or doorway authority. */
 export const urbanLateralCatalog =
   "1cd34762801d8d67570df08be1fe12f93044397e4787233a99952ca9324511a4";
-async function load(support: boolean, lateral = false) {
+/** Public road geometry is pinned separately from the parcel contract. */
+export const urbanLeadCatalog = "c27dc0b9d23a42dcbae9702714927a31be3dab14cb929ff511d12df8966c3947";
+async function load(support: boolean, lateral = false, lead = false) {
   const [
     { installPinnedSiteProviders },
-    { urbanSeamSitePack, urbanSupportSitePack, urbanLateralSitePack },
+    { urbanSeamSitePack, urbanSupportSitePack, urbanLateralSitePack, urbanLeadSitePack },
   ] = await Promise.all([
     import("../site-installation"),
     import("@scenurgy/settlement-pack/specialists/input"),
@@ -59,7 +61,10 @@ async function load(support: boolean, lateral = false) {
       ["utility-fixtures", "1.0.0"],
     ],
     support
-      ? [lateral ? urbanLateralSitePack : urbanSeamSitePack, urbanSupportSitePack]
+      ? [
+          lateral ? urbanLateralSitePack : urbanSeamSitePack,
+          lead ? urbanLeadSitePack : urbanSupportSitePack,
+        ]
       : [urbanSeamSitePack],
   );
 }
@@ -67,4 +72,5 @@ export default [
   { catalog: urbanSeamCatalog, load: () => load(false) },
   { catalog: urbanSupportCatalog, load: () => load(true) },
   { catalog: urbanLateralCatalog, load: () => load(true, true) },
+  { catalog: urbanLeadCatalog, load: () => load(true, true, true) },
 ] satisfies readonly SiteEditionLink[];

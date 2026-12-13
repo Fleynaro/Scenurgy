@@ -1,3 +1,4 @@
+import { constrainLead, publicDepths, validPublicLead } from "./regions/public-lead";
 import type { StreetPlot } from "./regions/contracts";
 import type { SiteStockRegistry } from "../builders/site/stock";
 import { address, directions, noise } from "./lattice";
@@ -18,6 +19,7 @@ export const densePageOwnerLimit = 2;
 
 /** Both river ends are continuations of the same feature, but distinct boundary ports. */
 export interface FrontierPort {
+  /** Inclusive finite axial envelope in outward station depth. */ readonly lead?: Cell;
   readonly id: string;
   readonly kind: "road" | "river";
   readonly feature?: string;
@@ -95,8 +97,8 @@ export function frontierLane(
       i = Math.floor(q);
     return Math.round(guide(i) + (q - i) * (guide(i + 1) - guide(i)));
   };
-  const a = offset(depth - 1),
-    b = offset(depth);
+  const a = p.lead ? constrainLead(offset, depth - 1, p.lead) : offset(depth - 1),
+    b = p.lead ? constrainLead(offset, depth, p.lead) : offset(depth);
   return [middle + Math.min(a, b), middle + Math.max(a, b)];
 }
 
@@ -195,7 +197,7 @@ export function planSiteFrontier(
   // A disjoint envelope proof is valid for every depth, including revisits after eviction.
   // At least one spare column prevents unrelated roads joining and rivers being relabelled.
   // Already adjacent exits instead keep their measured, parallel spacing and station grade.
-  const ports = outlets.map((p) => {
+  const ports: FrontierPort[] = outlets.map((p) => {
     const cross = p.out[0] === 0 ? 0 : 1;
     let swing = Math.min(2, p.at[cross], n - 1 - p.at[cross]);
     for (const peer of outlets)
@@ -205,6 +207,27 @@ export function planSiteFrontier(
       }
     return { ...p, swing };
   });
+  // Build a bounded envelope before sampling either lots or streets. The
+  // authenticated regional receiver separately requires the same demand
+  // on the actual graph and inspects the complete dry, unoccupied collar.
+  if (request.frontages !== undefined) {
+    if (!Array.isArray(request.frontages) || request.frontages.length > 16)
+      return no("InvalidSource", "Unbounded frontage list.");
+    for (const zone of request.frontages as readonly unknown[]) {
+      if (!zone || typeof zone !== "object") return no("InvalidSource", "Invalid frontage");
+      if (!("publicLead" in zone)) continue;
+      const lead: unknown = zone.publicLead;
+      if (lead === undefined) continue;
+      if (!validPublicLead(lead)) return no("InvalidSource", "Invalid public alignment.");
+      const i = ports.findIndex((p) => publicDepths(p, lead) !== undefined);
+      const p = ports[i];
+      if (!p || p.lead)
+        return no("UnresolvedPort", "A single measured public road must carry this alignment.");
+      const span = publicDepths(p, lead);
+      if (!span) return no("UnresolvedPort", "Missing projected road.");
+      ports[i] = { ...p, lead: span };
+    }
+  }
   const sides = directions.map((d) => ports.filter((p) => p.out[0] === d[0] && p.out[1] === d[1]));
   const dryRise = roadRise(cellSize, false, false);
   const upland = stock?.landscape?.shoulder ? curvature(request) : 0;

@@ -239,6 +239,14 @@ Coordinates are signed cells, not metres. The start is included; the end is excl
 
 When an aligned road course stops exactly one cell from the boundary, **Extend** offers a single [endpoint edit](road-ends.ts). It never applies itself, guesses a diagonal or corner, replaces a pin, or clears a conflicting sample. **Undo edit** restores the exact previous course. Run `npx playwright test site-editor.spec.ts -g "explicit edge step"` for the phone-sized correction and reopening flow. The [estuary control](../../../../tests/integration/generation/director-translation/estuary.test.ts) compares this one explicit change with a separately authored, physically exercised request.
 
+With the optional [finite public alignment](../../../../asset-packs/settlement/site/regions/README.md#finite-public-approaches)
+edition, **Straight public approach limits** accepts two signed coordinates,
+for example `-65,11; -13,11` on an existing west road at row 11. Keep
+the full strip and its dry collar in one street district. This constrains
+the middle of that interval, with room to meet the original course at
+both ends. Leave it empty for the natural lateral variation. This is
+separate from the promenade on which building entrances face.
+
 ### Connected districts
 
 Select **World composer → Connected districts**. Define the kinds of places you want and

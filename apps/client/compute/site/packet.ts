@@ -30,6 +30,8 @@ import {
   installedPromenade,
   installedPromenadeWalk,
   installedUrbanContinuity,
+  installedPublicLead,
+  validPublicLead,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -180,6 +182,7 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.publicLead === undefined || validPublicLead(f.publicLead)) &&
             (f.continuity === undefined || f.continuity === true) &&
             (f.walkWidth === undefined ||
               (typeof f.walkWidth === "number" && f.walkWidth >= 0.9 && f.walkWidth < 2.5)) &&
@@ -350,6 +353,8 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     !installedPromenadeWalk(kit, catalog)
   )
     return false;
+  if (candidate.blockStreets?.some((g) => g.publicLead) && !installedPublicLead(kit, catalog))
+    return false;
   if (candidate.blockStreets?.some((g) => g.promenade) && !installedPromenade(kit, catalog))
     return false;
   if (candidate.blockStreets?.some((g) => g.spans) && !installedUrbanRims(kit, catalog))
@@ -450,6 +455,11 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (
+    v.request.frontages?.some((z) => z.publicLead) &&
+    !installedPublicLead(installation, v.catalog)
+  )
+    throw Error("Unlinked public alignment");
   if (
     v.request.frontages?.some((z) => z.continuity) &&
     !installedUrbanContinuity(installation, v.catalog)

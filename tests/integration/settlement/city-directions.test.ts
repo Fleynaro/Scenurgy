@@ -1,3 +1,11 @@
+import {
+  urbanLeadCatalog,
+  urbanLateralCatalog,
+} from "../../../apps/client/composition/site/urban-seam.edition";
+import { siteForLock } from "../../../apps/client/composition/site-installation";
+import { siteLayoutCapability } from "@scenurgy/settlement-pack/specialists";
+import { auditLeadDraws, inspectPublicLead } from "./lead-survey";
+import { payload } from "../../../apps/client/compute/site/packet";
 import { expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
@@ -101,8 +109,8 @@ function districtInput(): SiteSketch {
     ],
   };
 }
-async function world(input: SiteSketch, seed: number) {
-  const kit = await bundledSite(),
+async function world(input: SiteSketch, seed: number, catalog?: string) {
+  const kit = catalog ? await siteForLock(catalog) : await bundledSite(),
     vocabulary = sketchVocabulary(kit);
   const request = readSiteSketch(canonicalJson(input), vocabulary);
   const genesis = {
@@ -117,9 +125,13 @@ async function world(input: SiteSketch, seed: number) {
   const raw = canonicalJson(siteDraft(genesis, request));
   expect(sketchCandidate(raw, vocabulary)?.frontages).toEqual(request.frontages);
   const journal = new WorldJournal(genesis);
-  const host = await installedWorldGeneration({});
+  const host = await installedWorldGeneration({}, catalog ? [siteLayoutCapability(kit)] : []);
+  const fresh = journal.snapshot();
   const result = await host.handle(journal, raw, signal);
-  if (result.kind !== "Committed") throw Error(canonicalJson(result));
+  if (result.kind !== "Committed") {
+    expect(journal.snapshot()).toEqual(fresh);
+    throw Error(canonicalJson(result));
+  }
   const archive = journal.captureRootCheckpoint();
   const cold = WorldJournal.recover(genesis, structuredClone(archive));
   const restored = await restoreSite(cold, undefined, kit);
@@ -230,3 +242,163 @@ it.each([70112, 4532])(
   },
   60000,
 );
+
+function commissioned(both: boolean): SiteSketch {
+  const input = districtInput();
+  return {
+    ...input,
+    frontages:
+      input.frontages?.map((z) =>
+        z.id === "goods"
+          ? {
+              ...z,
+              publicLead: [
+                [-65, 11],
+                [-13, 11],
+              ] as const,
+            }
+          : both && z.id === "flats"
+            ? {
+                ...z,
+                publicLead: [
+                  [88, 11],
+                  [36, 11],
+                ] as const,
+              }
+            : z,
+      ) ?? [],
+  };
+}
+
+it.each([
+  { seed: 70112, both: true },
+  { seed: 4532, both: false },
+])(
+  "holds a finite public axis, leaving unrelated outlets intact ($seed)",
+  async ({ seed, both }) => {
+    const before = await world(districtInput(), seed, urbanLateralCatalog);
+    const input = commissioned(both);
+    const { field, plots, plan, request, kit, streets } = await world(
+      input,
+      seed,
+      urbanLeadCatalog,
+    );
+    expect(plots).toEqual(before.plots);
+    const limited = [
+      [-70, 11],
+      [-13, 11],
+    ] as const;
+    // The line is syntactically valid, but one of the taper collars
+    // would cut outside the director's grant. Tamper with BOTH sides.
+    const short = {
+      ...request,
+      frontages:
+        request.frontages?.map((z) => (z.id === "goods" ? { ...z, publicLead: limited } : z)) ?? [],
+    };
+    const claimed = {
+      ...plan,
+      blockStreets: streets.map((r) =>
+        r.publicLead?.[0][0] === -65 ? { ...r, publicLead: limited } : r,
+      ),
+    };
+    expect(checkDistricts(short, claimed, kit)).toBe(false);
+    expect(planSiteFrontier(short, claimed, kit.stock, kit).kind).toBe("Unresolved");
+    expect(plan.placed).toEqual(before.plan.placed);
+    expect(field.ports.filter((p) => p.lead)).toHaveLength(both ? 2 : 1);
+    for (const p of field.ports) {
+      if (!p.lead) {
+        expect(p).toEqual(before.field.ports.find((q) => q.id === p.id));
+        for (const i of [5, 7, 8])
+          expect(buildFrontierBlock(field, [i, 1]).geometry).toEqual(
+            buildFrontierBlock(before.field, [i, 1]).geometry,
+          );
+        continue;
+      }
+      const read = await inspectPublicLead(before.field, field, p);
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+        console.log("LEADS", seed, p.id, field.plan.seed, JSON.stringify(read));
+    }
+    for (const lot of plots) await inspectMetricFront(field, lot);
+    const packet = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      plan,
+      request,
+      cell: [-5, 1],
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(packet, kit).op).toBe("frontier");
+    expect(() => payload(packet, { ...kit })).toThrow();
+    expect(() => payload({ ...packet, catalog: before.kit.metadata.lock }, before.kit)).toThrow();
+    const stripped = streets.map((row) => {
+      const copy = { ...row };
+      delete copy.publicLead;
+      return copy;
+    });
+    expect(checkDistricts(request, { ...plan, blockStreets: stripped }, kit)).toBe(false);
+    expect(checkDistricts(before.request, plan, kit)).toBe(false);
+    expect(checkDistricts(request, plan, before.kit)).toBe(false);
+    const blocked = plots.map((p, i) =>
+      i === 0 ? { ...p, item: { ...p.item, at: [-42, 11] as const } } : p,
+    );
+    expect(checkDistricts(request, { ...plan, districts: blocked }, kit)).toBe(false);
+  },
+  60000,
+);
+
+it("refuses a finite public axis over a live river and preserves the original edition", async () => {
+  const base = districtInput();
+  const west: SiteSketch = {
+    ...base,
+    rivers: 1,
+    courses: [
+      {
+        id: "main",
+        layer: "road",
+        vertices: [
+          [0, 11],
+          [22, 11],
+        ],
+      },
+      {
+        id: "river",
+        layer: "water",
+        vertices: [
+          [0, 19],
+          [22, 19],
+        ],
+      },
+    ],
+    frontages:
+      base.frontages?.filter((z) => z.min[0] < 0).map((z) => ({ ...z, end: [-4, 25] as const })) ??
+      [],
+  };
+  const kit = await siteForLock(urbanLeadCatalog),
+    prior = await siteForLock(urbanLateralCatalog);
+  expect(() =>
+    readSiteSketch(canonicalJson(commissioned(true)), sketchVocabulary(prior)),
+  ).toThrow();
+  const aligned = (at: Cell, end: Cell): SiteSketch => ({
+    ...west,
+    frontages:
+      west.frontages?.map((z) =>
+        z.id === "goods" ? { ...z, publicLead: [at, end] as const } : z,
+      ) ?? [],
+  });
+  for (const bad of [aligned([-65, 11], [-13, 12]), aligned([-18, 11], [-13, 11])])
+    expect(() => readSiteSketch(canonicalJson(bad), sketchVocabulary(kit))).toThrow();
+  const control = await world(west, 70112, urbanLeadCatalog);
+  const river = control.field.ports.find((p) => p.kind === "river" && p.out[0] === -1);
+  if (!river) throw Error("Missing public river");
+  // Derive the attempted axis from a measured procedural outlet, not from
+  // a seed-specific guess or a painted strip which may not reach a port.
+  const wet = river.at[1];
+  expect(control.field.sample(-42, wet).water).toBe(true);
+  await expect(world(aligned([-65, wet], [-13, wet]), 70112, urbanLeadCatalog)).rejects.toThrow(
+    "Unresolved",
+  );
+}, 60000);
+
+it("preserves finite public joins for every heading and available swing", () => {
+  expect(auditLeadDraws()).toBe(1152);
+});

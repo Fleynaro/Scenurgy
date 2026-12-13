@@ -1,4 +1,8 @@
-import { exactSeamPitch } from "@scenurgy/settlement-pack/frontier";
+import {
+  exactSeamPitch,
+  validPublicLead,
+  type PublicLead,
+} from "@scenurgy/settlement-pack/frontier";
 import {
   ContractFault,
   decodeStrictJson,
@@ -341,6 +345,7 @@ export function readSiteSketch(
           ...(vocabulary.sideSeams ? ["sideSeam"] : []),
           ...(vocabulary.pageSeams ? ["pageSeam"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
+          ...(vocabulary.publicLeads ? ["publicLead"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
@@ -402,6 +407,20 @@ export function readSiteSketch(
         min = signed("min"),
         end = signed("end");
       const box = { min, end };
+      let publicLead: PublicLead | undefined;
+      if (row.publicLead !== undefined) {
+        const line = list(row.publicLead, 2, path + "/publicLead");
+        const axis = [signed("publicLead/0", line[0]), signed("publicLead/1", line[1])] as const;
+        if (
+          !validPublicLead(axis) ||
+          axis.some(([x, z]) => x < min[0] || x >= end[0] || z < min[1] || z >= end[1])
+        )
+          return invalid(
+            path + "/publicLead",
+            "Use two signed points in this district on one public outlet axis 10–128 cells apart.",
+          );
+        publicLead = axis;
+      }
       let promenade: Promenade | undefined;
       if (row.promenade !== undefined) {
         const line = list(row.promenade, 2, path + "/promenade");
@@ -503,6 +522,8 @@ export function readSiteSketch(
           "Shared districts must agree on the cross-street lane width.",
         );
       const same = frontages.filter((z) => z.min[0] === min[0] && z.min[1] === min[1]);
+      if (publicLead && same.some((z) => z.publicLead))
+        return invalid(path + "/publicLead", "One projected public approach per district.");
       const other = same.find((z) => z.promenade)?.promenade;
       if (promenade && other && !samePromenade(promenade, other))
         return invalid(
@@ -520,6 +541,7 @@ export function readSiteSketch(
           "An oblique walking street cannot also carry motor lanes.",
         );
       frontages.push({
+        ...(publicLead && { publicLead }),
         ...(row.continuity && { continuity: true as const }),
         ...(row.walkWidth !== undefined && {
           walkWidth: number(row.walkWidth, 0.9, 2.5, path + "/walkWidth"),

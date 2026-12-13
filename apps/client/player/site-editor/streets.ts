@@ -322,6 +322,18 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const lead = element("input");
+  lead.maxLength = 58;
+  lead.placeholder = "-65,11; -13,11";
+  if (vocabulary.publicLeads)
+    optional.append(
+      labeled("Straight public approach limits (x,z; x,z)", lead),
+      element(
+        "p",
+        "Optional. Mark two stations on the outward axis of a dry public outlet in this district. Use 10–128 cells. Each end keeps a join, a straight tangent and two transition rows.",
+        "site-intro",
+      ),
+    );
   const sidewalk = element("input");
   if (vocabulary.urbanWalks) {
     sidewalk.type = "number";
@@ -495,6 +507,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Use up to 24 signed integer x,z pairs separated by semicolons.";
       return;
     }
+    const [start, end] = currentRing(lead, 2) ?? [];
+    if (lead.value.trim() && (!start || !end)) {
+      feedback.textContent =
+        "Enter two signed public approach coordinates separated by a semicolon.";
+      return;
+    }
     const [a, b] = currentRing(axis, 2) ?? [];
     if (axis.value.trim() && (!a || !b)) {
       feedback.textContent = "Enter two signed x,z coordinate pairs separated by a semicolon.";
@@ -519,6 +537,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     const draft: Zone = {
       ...(vocabulary.urbanContinuity && continuity.checked && { continuity: true as const }),
       ...(vocabulary.urbanWalks && sidewalk.value.trim() && { walkWidth: sidewalk.valueAsNumber }),
+      ...(start && end && { publicLead: [start, end] as const }),
       ...(a && b && { promenade: [a, b] as const }),
       ...(outline.length > 0 && { outline }),
       id: name.value.trim(),
@@ -587,6 +606,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
     sidewalk.value = zone?.walkWidth === undefined ? "" : String(zone.walkWidth);
+    lead.value = zone?.publicLead?.map((v) => v.join(",")).join("; ") ?? "";
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     continuity.checked = !!zone?.continuity;
@@ -606,6 +626,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       seam.checked ||
       continuity.checked ||
       zone?.walkWidth !== undefined ||
+      !!zone?.publicLead ||
       !!zone?.promenade ||
       !!zone?.outline ||
       !!zone?.style ||
@@ -697,6 +718,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               (zone.walkWidth !== undefined
                 ? " · " + String(zone.walkWidth) + " m sidewalks"
                 : "") +
+              (zone.publicLead ? " · aligned approach" : "") +
               (zone.promenade ? " · oblique promenade" : "") +
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.sideSeam ? " · front or side cut" : zone.pageSeam ? " · front cut" : "") +

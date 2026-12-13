@@ -286,6 +286,7 @@ function prepare(
       c.op === "urbanpairs:seam" ||
       c.op === "urbanpairs:lateral" ||
       c.op === "urbanpairs:subdivide" ||
+      c.op === "urbanrims:lead" ||
       c.op === "urbanrims:continuity" ||
       c.op === "urbanrims:sidewalk" ||
       c.op === "urbanrims:promenade" ||

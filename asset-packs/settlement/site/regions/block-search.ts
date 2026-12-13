@@ -60,6 +60,7 @@ function grid(
     zone: zone.id,
     ...(zone.subdivide && { subdivide: true as const }),
     port: port.id,
+    ...(zone.publicLead && { publicLead: zone.publicLead }),
     rows,
     columns,
     ...(zone.collectorLane !== undefined && { collectorLane: zone.collectorLane }),
@@ -85,10 +86,18 @@ export function tryBlockStreets(
   const selected: BlockStreets[] = [];
   const sectors = blockDomains(zones);
   const pressure = infillDemand(context, zones);
-  let area = 0;
+  let area = 0,
+    leadCharge = 0;
   for (const zone of sectors) {
     const cells = (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
+    // A projected outlet has its own transverse proof on every trial and
+    // on both whole-graph reads. Max swing = 2 plus one collar each side.
+    const lead = zone.publicLead;
+    const work = lead
+      ? 7 * (3 + Math.abs(lead[0][0] - lead[1][0]) + Math.abs(lead[0][1] - lead[1][1]))
+      : 0;
     area += cells;
+    leadCharge += work;
     budget.spend(cells);
     if (
       !zone.promenade &&
@@ -118,7 +127,7 @@ export function tryBlockStreets(
         if (zone.outline) budget.spend(cells * 3);
         const candidate = grid(context, zone, p, attempt, pressure.has(zone.id));
         if (!candidate) continue;
-        budget.spend(cells * 3);
+        budget.spend(cells * 3 + work);
         if (readBlockStreets(context, zones, [candidate])) {
           route = candidate;
           break;
@@ -129,7 +138,7 @@ export function tryBlockStreets(
     selected.push(route);
   }
   if (!selected.length) return;
-  budget.spend(area * 3);
+  budget.spend(area * 3 + leadCharge);
   const next = readBlockStreets(context, zones, selected);
   if (!next) return;
   context.decisions?.record("route_alternative");
@@ -140,7 +149,7 @@ export function tryBlockStreets(
     audit ? (plots) => audit({ ...next.plan, districts: plots }) : undefined,
   );
   if (result.kind !== "Planned") return result.reason === "NoFrontage" ? undefined : result;
-  budget.spend(area * 3);
+  budget.spend(area * 3 + leadCharge);
   if (!readBlockStreets(context, zones, selected, result.plots)) return;
   return { ...result, blockStreets: freezeData(selected) };
 }

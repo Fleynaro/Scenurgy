@@ -16,6 +16,7 @@ export function promenadeGraph(zone: FrontageZone, port: FrontierPort): BlockStr
   return {
     zone: zone.id,
     port: port.id,
+    ...(zone.publicLead && { publicLead: zone.publicLead }),
     promenade,
     ...(zone.walkWidth !== undefined && { walkWidth: zone.walkWidth }),
     ...(zone.subdivide && { subdivide: true as const }),

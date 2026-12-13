@@ -448,6 +448,14 @@ export function regionalDraft(
       constraints.push(
         author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
       );
+    if (zone.publicLead !== undefined) {
+      const path = key + "Lead";
+      shapes[path] = {
+        kind: "path",
+        vertices: zone.publicLead.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+      };
+      constraints.push(author.require(path, "urbanrims:lead", zone.id, author.shape(path)));
+    }
     if (zone.promenade !== undefined) {
       const path = key + "Promenade";
       shapes[path] = {
@@ -540,6 +548,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
   const outlines = new Map<string, readonly Cell[]>();
+  const leads = new Map<string, readonly [Cell, Cell]>();
   const axes = new Map<string, readonly [Cell, Cell]>();
   // Region shapes in the common IR are metric, even west/north of the
   // survey origin. Reject off-grid vertices rather than silently snapping.
@@ -561,10 +570,11 @@ export function projectRegions(ir: GenerationIR, step: number) {
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
-    if (t.op === "urbanrims:promenade") {
+    if (t.op === "urbanrims:promenade" || t.op === "urbanrims:lead") {
+      const lines = t.op === "urbanrims:lead" ? leads : axes;
       const key = label(t.args[0]),
         ref = t.args[1];
-      ensure(!axes.has(key) && ref?.kind === "shape");
+      ensure(!lines.has(key) && ref?.kind === "shape");
       const path = ir.shapes[ref.shape];
       ensure(path?.kind === "path" && path.vertices.length === 2);
       const station = (v: number) => {
@@ -574,7 +584,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       };
       const [a, b] = path.vertices.map(([x, z]) => [station(x), station(z)] as const);
       ensure(a && b);
-      axes.set(key, [a, b]);
+      lines.set(key, [a, b]);
       continue;
     }
     if (t.op === "urbanrims:boundary") {
@@ -681,6 +691,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(!seams.has(z.id) || subdivisions.has(z.id));
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
+    const publicLead = leads.get(z.id);
+    leads.delete(z.id);
     const promenade = axes.get(z.id);
     axes.delete(z.id);
     const outline = outlines.get(z.id);
@@ -696,6 +708,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     return {
       ...z,
       ...(walkWidth !== undefined && { walkWidth }),
+      ...(publicLead && { publicLead }),
       ...(promenade && { promenade }),
       ...(outline && { outline }),
       ...(continuity.delete(z.id) && { continuity: true as const }),
@@ -711,6 +724,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   });
   ensure(
     sidewalks.size === 0 &&
+      leads.size === 0 &&
       axes.size === 0 &&
       outlines.size === 0 &&
       continuity.size === 0 &&
@@ -732,4 +746,26 @@ export function projectRegions(ir: GenerationIR, step: number) {
 export const urbanSupportSitePack: SiteProviderPack = freezeData({
   ...urbanContinuitySitePack,
   version: "1.4.0",
+});
+
+/** A director may require the projection of a public outlet through a
+ * surveyed district. This is a finite geometric demand, NOT an instruction
+ * to change the world's general road randomness or an existing save. */
+export const urbanLeadSitePack: SiteProviderPack = freezeData({
+  ...urbanSupportSitePack,
+  version: "1.5.0",
+  symbols: [
+    ...urbanSupportSitePack.symbols,
+    {
+      id: "urbanrims:lead",
+      kind: "operation",
+      label: "Hold a public road on its outlet axis between signed limits",
+      signature: { args: [text, { kind: "geometry" }], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanSupportSitePack.usage,
+    "urbanrims:lead":
+      "One existing public approach in this street district. Two signed station centres on its projected axis, 6–128 cells apart, with dry shoulders in the district. First and last two rows are transition allowances. Do not use to make a new outlet or edit a retained road.",
+  },
 });
