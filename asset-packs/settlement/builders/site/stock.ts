@@ -137,6 +137,9 @@ export interface SiteStockRecipe {
   readonly type: string;
   /** Optional explicit authored design pin for this resolver. */
   readonly design?: string;
+  /** Exact pack capability that must be available in every occupied cell.
+   * Independent of finish, wealth, build performance or a consumer's name. */
+  readonly requiresTechnology?: string;
   /** Optional, catalog-pinned signature (entity,graph) -> boolean. When
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */

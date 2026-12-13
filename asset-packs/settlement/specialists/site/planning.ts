@@ -34,6 +34,11 @@ import {
 import type { SiteItem, SiteLink, SiteRequest, SiteStyle } from "@scenurgy/settlement-pack";
 import { ensure, ProjectionFault, Survey, type ProjectionBudget } from "./survey";
 import {
+  projectRegionalTechnology,
+  regionalTechnologySitePack,
+  technologyAvailability,
+} from "./technology";
+import {
   paletteScalar,
   projectSitePalette,
   rolePaletteAxis,
@@ -171,6 +176,14 @@ function prepare(
     ensure(value);
     return value;
   };
+  const technology = catalog.packPin(regionalTechnologySitePack.namespace)
+    ? projectRegionalTechnology(
+        ir,
+        survey,
+        new Set(stock.rows.flatMap((r) => (r.requiresTechnology ? [r.requiresTechnology] : []))),
+        budget,
+      )
+    : undefined;
   const regionPalette = projectSitePalette(calls, shape, survey, budget);
   const spatialPalette = supportsSpatialPalette(catalog) ? regionPalette : undefined;
   const {
@@ -277,6 +290,7 @@ function prepare(
   const zones = projectZonePaint(calls, shape, survey);
   for (const c of calls) {
     if (
+      (technology && c.op === technologyAvailability) ||
       regionPalette?.consumed.has(c) ||
       zones?.has(c) ||
       consumed.has(c) ||
@@ -383,6 +397,45 @@ function prepare(
     ...(d?.region && { region: d.region }),
     floors: d?.floors ?? item.floors,
   });
+  const constrainTechnology = (item: SiteItem, capability?: string) => {
+    if (!capability) return item;
+    ensure(technology, "IncompleteContext");
+    const permit = technology.forRequirement(capability);
+    const [x0, z0, x1, z1] = item.region ?? [0, 0, survey.size - 1, survey.size - 1];
+    const debit = () => {
+      if (budget) ensure(--budget.remaining >= 0, "BudgetExceeded");
+    };
+    const within = (i: number) => {
+      debit();
+      const x = i % survey.size,
+        z = Math.floor(i / survey.size);
+      return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    };
+    const cells = (item.allowedCells ?? permit.cells).filter(
+      (i) => within(i) && permit.permitted.has(i),
+    );
+    if (item.pin) {
+      const pinned = item.pin[1] * survey.size + item.pin[0];
+      ensure(
+        cells.includes(pinned),
+        permit.denied.has(pinned) ? "RejectedAssignment" : "IncompleteContext",
+      );
+    } else if (cells.length === 0) {
+      // An explicitly denied candidate and an unsurveyed one both fail
+      // closed, but only the former constitutes a disproved assignment.
+      const check = (i: number) => {
+        debit();
+        ensure(permit.denied.has(i), "IncompleteContext");
+      };
+      if (item.allowedCells) {
+        for (const i of item.allowedCells) if (within(i)) check(i);
+      } else {
+        for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) check(z * survey.size + x);
+      }
+      throw new ProjectionFault("RejectedAssignment");
+    }
+    return { ...item, allowedCells: cells };
+  };
   const ranks = new Map(stock.rows.map((row, index) => [row.form, index]));
   const supportedRoles = new Set(services.flatMap(({ from, to }) => [from, to]));
   let offerGap: "Unsupported" | "IncompleteContext" | undefined;
@@ -445,7 +498,7 @@ function prepare(
         if (!acceptsGraph(recipe, topology)) return "RejectedAssignment";
         if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
           return "RejectedAssignment";
-        const item = refine(
+        const baseItem = refine(
           {
             form: recipe.form,
             ...(topology && { topology }),
@@ -459,6 +512,16 @@ function prepare(
           },
           demand,
         );
+        let item: SiteItem;
+        try {
+          item = constrainTechnology(baseItem, recipe.requiresTechnology);
+        } catch (error) {
+          if (error instanceof ProjectionFault && error.reason !== "BudgetExceeded")
+            return error.reason === "IncompleteContext"
+              ? "IncompleteContext"
+              : "RejectedAssignment";
+          throw error;
+        }
         if (
           !Number.isInteger(item.floors) ||
           item.floors < (recipe.parcel?.minFloors ?? 1) ||
@@ -563,7 +626,9 @@ function prepare(
             item.floors <= recipe.maxFloors,
           "RejectedAssignment",
         );
-        return [item];
+        // Effects can narrow the authored region but never recover cells
+        // where the independently declared technology was unavailable.
+        return [constrainTechnology(item, recipe.requiresTechnology)];
       });
       for (const bound of limits)
         ensure(

@@ -1,3 +1,4 @@
+import { regionalTechnologySitePack, technologyAvailability } from "./technology";
 import { projectRegionalContinuation, supportsRegionalContinuation } from "./regional-continuation";
 import { projectRegions } from "./regional";
 import { frontageScopesConflict, frontageZoneLimit } from "../../site/regions/contracts";
@@ -130,6 +131,16 @@ function countedRelationalInventory(
  * @returns Whether a paired measurement needs the exact replayable closure. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
   const successor = hasRetainedSourceCore(kit.metadata);
+  if (kit.metadata.packPin(regionalTechnologySitePack.namespace))
+    ensure(
+      revision === 0 &&
+        !ir.rules.some((rule) =>
+          rule.derive.some(
+            (term) =>
+              term.expression.kind === "call" && term.expression.op === technologyAvailability,
+          ),
+        ),
+    );
   const decks = ir.constraints.some(
     (c) => c.expression.kind === "call" && c.expression.op === "reach:cross",
   );

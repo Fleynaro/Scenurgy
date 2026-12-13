@@ -54,3 +54,22 @@ Default envelope (X × Y × Z): 890.0 × 1870.0 × 808.0 mm. Pick families: `cab
 | 0   |      2224 |       114720 |     6 |            44 |
 | 1   |       720 |        33120 |     6 |            44 |
 | 2   |       300 |        12744 |     4 |            17 |
+
+## Placing refrigeration in a generated World
+
+The [optional powered kitchen request](../../../../apps/client/player/examples/powered-kitchen.json)
+is editable through **Custom presets → Import**. It asks for the capability
+`props:Refrigeration`, a fitted home that serves it, and an explicit
+`technology:availableIn` declaration for `props:PoweredCooling` within a
+surveyed polygon. Installations can opt into other pack-owned technologies
+through the same operation without adding appliance-specific branches to the planner.
+
+Every cell occupied by the placed cabinet must be fully authorized. A denial
+can cut into the interior of a cell even if it misses the centre; a missing
+declaration is not evidence of power. Keeping the same support and increasing
+richness, changing coatings or choosing a recent period cannot override this.
+The fitted room separately verifies the real cabinet base and actual room
+floor, and **Continue** checks the original entered policy again. This is
+static availability for an exact imported edition, not a live power-grid or
+temperature simulation. Standard, old fitted houses, and the gallery builder
+keep their existing behavior.

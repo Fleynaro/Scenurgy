@@ -4,52 +4,16 @@ import {
   sitePalette,
   type SiteAssetOffer,
   type SiteFabrication,
-  type SiteGeometry,
   type SiteStyle,
 } from "@scenurgy/settlement-pack";
 import { homewareSlot } from "./home/construct";
 import type { Article } from "./home/design";
 import { at } from "./home/forge";
 import { materialId, response } from "./home/materials";
+import { bearsSiteDatum } from "./site-bearing";
 import hamper from "./housekeeping/laundry-basket";
 import pail from "./housekeeping/bucket";
 import coffer from "./decor/tabletop-chest";
-
-/** @param mesh - Actual transformed stock, not nominal envelope metadata.
- * @returns Whether the local datum has observable bearing area under the
- * centre of mass. A hanging ornament or a low vertex cannot prove support. */
-function bears(mesh: SiteGeometry) {
-  if (mesh.bounds.min[1] < -0.002 || mesh.bounds.min[1] > 0.00001) return false;
-  let area = 0;
-  let left = Infinity,
-    right = -Infinity,
-    front = -Infinity,
-    back = Infinity;
-  for (const { indices, positions } of mesh.batches) {
-    for (let i = 0; i < indices.length; i += 3) {
-      const point = (n: number) => {
-        const k = indices[n];
-        if (k === undefined) throw RangeError("Unmeasured homeware triangle");
-        const x = positions[k * 3],
-          y = positions[k * 3 + 1],
-          z = positions[k * 3 + 2];
-        if (x === undefined || y === undefined || z === undefined)
-          throw RangeError("Missing homeware corner");
-        return { x, y, z };
-      };
-      const a = point(i),
-        b = point(i + 1),
-        c = point(i + 2);
-      if (Math.max(Math.abs(a.y), Math.abs(b.y), Math.abs(c.y)) > 0.00001) continue;
-      area += Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2;
-      left = Math.min(left, a.x, b.x, c.x);
-      right = Math.max(right, a.x, b.x, c.x);
-      front = Math.max(front, a.z, b.z, c.z);
-      back = Math.min(back, a.z, b.z, c.z);
-    }
-  }
-  return area > 0.0005 && left < 0 && right > 0 && back < 0 && front > 0;
-}
 
 /** Native stock adapters do not invent a mounting or force an abstract service.
  * Both the parcel and any surface family are owned by the installed offer. */
@@ -124,10 +88,11 @@ export function siteStaticArticle(
         ...(substrateFamilies && { substrateFamilies }),
       };
     },
-    inspect: (_item, mesh) => bears(mesh),
+    inspect: (_item, mesh) => bearsSiteDatum(mesh),
   };
 }
-const pack = siteAssetPack("props", "1.0.0", {}, [
+/** Original Homeware offers can be shared by a separately pinned extension. */
+export const household: readonly SiteAssetOffer[] = [
   siteStaticArticle(hamper, "Hamper", (s, p) => ({
     body: p.cut,
     accent: p.wood,
@@ -155,5 +120,5 @@ const pack = siteAssetPack("props", "1.0.0", {}, [
     pins: Math.round(4 * s.richness),
     crown: Math.round(52 - 30 * s.period),
   })),
-]);
-export default pack;
+];
+export default siteAssetPack("props", "1.0.0", {}, household);

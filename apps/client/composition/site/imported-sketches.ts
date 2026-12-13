@@ -3,6 +3,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { WorldJournal } from "@scenurgy/world";
 import type { ComputePool } from "../../compute/compute-pool";
 import { plazaTargetCatalog } from "./plaza-target.edition";
+import { poweredCoolingCatalog } from "./powered-cooling.edition";
 import { residentRoomsCatalog } from "./resident-rooms.edition";
 import { rootedHabitatCatalog } from "./rooted-habitat.edition";
 import { walkApproachCatalog } from "./walk-approach.edition";
@@ -36,6 +37,7 @@ export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze
   Object.freeze({ catalog: rootedHabitatCatalog }),
   Object.freeze({ catalog: residentRoomsCatalog }),
   Object.freeze({ catalog: plazaTargetCatalog }),
+  Object.freeze({ catalog: poweredCoolingCatalog, expectedRevision: 0 }),
   Object.freeze({
     catalog: walkApproachCatalog,
     expectedRevision: 0,

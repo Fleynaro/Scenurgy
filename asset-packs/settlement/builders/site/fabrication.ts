@@ -63,6 +63,8 @@ export interface SiteAssetOffer {
   readonly label: string;
   /** Fully qualified capabilities that may also be requested as unary uses. */
   readonly services: readonly string[];
+  /** Technical capability required in the verified placement region. */
+  readonly requiresTechnology?: string;
   /** Existing concrete supertypes that this more specific family implements. */
   readonly parents?: readonly string[];
   /** Clear, graded area. Never inferred from a gallery camera or bounding sphere. */
@@ -424,6 +426,9 @@ export function siteAssetPack(
       water: false,
       entrance: !!(offer.frontage || offer.walkApproach),
       useApproach: offer.useApproach ?? false,
+      ...(offer.requiresTechnology !== undefined && {
+        requiresTechnology: offer.requiresTechnology,
+      }),
       ...(offer.walkApproach && {
         walkApproach: offer.walkApproach,
         verifySlots: "native/v1" as const,

@@ -58,6 +58,8 @@ interface Recipe<T extends Axes> {
 /** Typed inspection result for callers that also need raw semantic and proxy evidence. */
 export interface ArticleBuilder extends GalleryBuilder {
   build(values: GalleryValues): ArticleModel;
+  /** The same native constructor with sparse controls, not a named preset. */
+  buildNative(edits: GalleryValues, level: 1 | 2): ArticleModel;
 }
 /** Derive controls, checked recipes and public construction from a single design.
  * @param recipe Independent part graph with explicit authoring dimensions.
@@ -93,6 +95,14 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     description,
     values: checkedGalleryValues({ fields }, { ...baseline, ...changes }),
   }));
+  function build(values: GalleryValues) {
+    // All registered fields here are numeric ranges. SDK admission checks every key,
+    // interval and increment before narrowing the public untrusted editor dictionary.
+    const p = checkedGalleryValues({ fields }, values) as Controls<T>;
+    const plan = new Workshop();
+    recipe.make(plan, p);
+    return plan.realize(recipe.id, p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2, p.size, p);
+  }
   return {
     id: recipe.id,
     category: recipe.category,
@@ -101,13 +111,9 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
     tags: [recipe.category, recipe.name, "Indoor"],
     fields,
     presets,
-    build(values) {
-      // All registered fields here are numeric ranges. SDK admission checks every key,
-      // interval and increment before narrowing the public untrusted editor dictionary.
-      const p = checkedGalleryValues({ fields }, values) as Controls<T>;
-      const plan = new Workshop();
-      recipe.make(plan, p);
-      return plan.realize(recipe.id, p.lod === 0 ? 0 : p.lod === 1 ? 1 : 2, p.size, p);
+    build,
+    buildNative(edits, level) {
+      return build({ ...baseline, ...edits, lod: level });
     },
   };
 }

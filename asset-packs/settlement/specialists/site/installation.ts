@@ -74,6 +74,7 @@ import {
 import type { LinkedSemantics } from "@scenurgy/generation/planning";
 import { standardServices, type SiteUse, type ServiceContact } from "../../semantics/services";
 import type { SiteSurveySpecialist } from "../../site/assessment";
+import { regionalTechnologySitePack } from "./technology";
 import { siteMeasuredLimit } from "../../site/measured";
 import {
   canonicalHash,
@@ -277,6 +278,19 @@ export async function installSiteProviders(
       "Site physical provider or measurement limit exceeded",
     );
   const relationReaders = paths.filter((p) => p.namespace === relationalSourceSitePack.namespace);
+  const technology = paths.filter((p) => p.namespace === regionalTechnologySitePack.namespace);
+  const requiresTechnology = paths.some((p) =>
+    p.recipes.some((r) => r.requiresTechnology !== undefined),
+  );
+  // Only the exact opt-in compiler combines placement masks with an
+  // independently authenticated typed source on both birth and restore.
+  if (
+    technology.some((p) => p !== regionalTechnologySitePack) ||
+    technology.length !== Number(requiresTechnology) ||
+    (requiresTechnology && relationReaders.length !== 1)
+  )
+    fault("Regional technology requires its exact compiled source reader");
+
   if (
     relationReaders.length > 1 ||
     (sourceCore !== undefined && relationReaders.length > 0) ||
@@ -604,6 +618,11 @@ export async function installSiteProviders(
         !row.form.startsWith(ns) ||
         !row.version ||
         row.pavedSill !== undefined ||
+        (row.requiresTechnology !== undefined &&
+          (!row.requiresTechnology.startsWith(ns) ||
+            !p.symbols.some(
+              (symbol) => symbol.id === row.requiresTechnology && symbol.kind === "value",
+            ))) ||
         (row.walkApproach !== undefined &&
           (!validWalkApproach(row.walkApproach) ||
             row.water ||
