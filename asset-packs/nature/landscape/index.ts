@@ -27,3 +27,4 @@ export { coverLedger, readCover, isCoverLedger } from "./ground-cover";
 export type { CoverBank, CoverSite } from "./ground-cover";
 export { residentTree } from "../builders/tree/growth/resident";
 export type { CrownTraits } from "../builders/tree/growth/resident";
+export { sideGrowth, shoulderLift, type CrownSector } from "./shoulder";

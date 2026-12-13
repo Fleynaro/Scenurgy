@@ -1,5 +1,12 @@
+import { fittedWinding } from "./fitted-winding";
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
-import { residentTree, hillsideCrown } from "@scenurgy/nature-pack/landscape";
+import {
+  residentTree,
+  hillsideCrown,
+  sideGrowth,
+  shoulderLift,
+  type CrownSector,
+} from "@scenurgy/nature-pack/landscape";
 import { grass, rock, shrub } from "@scenurgy/nature-pack/understory";
 import type { PlantTier, SitePlant } from "./plant";
 import { mix, noise, type SiteMaterial, type SitePoint, type Stock } from "./stream";
@@ -26,6 +33,7 @@ function material(medium: string | undefined): SiteMaterial {
  * @param id - Signed station namespace. @param radius - Reserved plan radius.
  * @param height - Metres above the root collar. @param thin - Grass optics.
  * @param indexed - Retain bounded shoot or full resident tree indices on capable sinks.
+ * @param sector - Optional dry ground fan for the whole tree, including wood.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
@@ -39,8 +47,9 @@ export function transplant(
   height: number,
   thin = false,
   indexed?: "sprays" | "tree",
+  sector?: CrownSector,
 ) {
-  const { positions, normals, colors, indices, surfaces } = source.batch;
+  const { positions, normals, colors, indices: raw, surfaces } = source.batch;
   if (!colors) throw Error("Missing Nature pigment");
   let r2 = 0,
     top = 0;
@@ -59,20 +68,36 @@ export function transplant(
   // inverse for Y; use its inverse-transpose *before* the rigid yaw, otherwise
   // long grass and flattened outcrops acquire incorrect lighting.
   for (let i = 0, k = 0; i < positions.length; i += 3, k += 4) {
-    points.push(
-      s.point([
-        Number(positions[i]) * sx,
-        Number(positions[i + 1]) * sy,
-        Number(positions[i + 2]) * sx,
-      ]),
-    );
+    const y0 = Number(positions[i + 1]) * sy;
+    const pos = s.point([Number(positions[i]) * sx, y0, Number(positions[i + 2]) * sx]);
     const x = Number(normals[i]) / sx,
       y = Number(normals[i + 1]) / sy,
       z = Number(normals[i + 2]) / sx;
-    const n = Math.hypot(x, y, z);
-    shading.push([(s.cos * x + s.sin * z) / n, y / n, (s.cos * z - s.sin * x) / n]);
+    if (sector) {
+      const bend = shoulderLift(sector, pos[0] - s.origin[0], pos[2] - s.origin[2], y0, height);
+      // For T=(x,Y(x,y,z),z), T^-T n subtracts the two horizontal
+      // partials times n.y/Yy. Use the identical deformation for every
+      // endpoint to keep joined bark, limbs and optical fans continuous.
+      const dy = bend ? y / bend.yy : y,
+        dx = s.cos * x + s.sin * z - (bend ? bend.xx * dy : 0),
+        dz = s.cos * z - s.sin * x - (bend ? bend.zz * dy : 0);
+      const n = bend ? Math.hypot(dx, dy, dz) : Math.hypot(x, y, z);
+      // Front-face revalidation sees the same Float32 coordinates as the
+      // resident stream, eliminating a second array pass and round-off flips.
+      points.push([
+        Math.fround(pos[0]),
+        Math.fround(bend ? s.origin[1] + bend.height : pos[1]),
+        Math.fround(pos[2]),
+      ]);
+      shading.push([Math.fround(dx / n), Math.fround(dy / n), Math.fround(dz / n)]);
+    } else {
+      const n = Math.hypot(x, y, z);
+      points.push(pos);
+      shading.push([(s.cos * x + s.sin * z) / n, y / n, (s.cos * z - s.sin * x) / n]);
+    }
     tints.push((rgb(k) << 16) | (rgb(k + 1) << 8) | rgb(k + 2));
   }
+  const indices = sector ? fittedWinding(raw, points, shading) : raw;
   for (const { slot, firstIndex, indexCount } of surfaces) {
     const part = id + slot + (thin ? ":blade" : "");
     const mat = material(source.media.get(slot));
@@ -134,6 +159,7 @@ const growthSeed = (seed: number) => 1 + (seed % 999999);
  * @param tier - Inspection / resident / distant. @param id - Stable prefix.
  * @param clustered - Resolve compact shoots, solid lobes or perforated leaf fans.
  * @param rise - Effective local uplift in metres under this growth envelope.
+ * @param sector - Directional pressure for the actual physical and optical branches.
  * The habit merely weights continuous axes. Every specimen gets independent
  * pigment, depth, asymmetric crown and leader variation, without selecting
  * a gallery preset or redrawing the distribution at a different LOD. */
@@ -144,6 +170,7 @@ export function naturePlant(
   id: string,
   clustered: boolean | "plumes" = false,
   rise = 0,
+  sector?: CrownSector,
 ) {
   const { form, radius, height } = p;
   const seed = growthSeed(p.seed),
@@ -184,7 +211,7 @@ export function naturePlant(
     pale = form === "birch";
   const step = (base: number, spread: number, lane: number) =>
     Math.round(100 * (base + spread * draw(lane))) / 100;
-  const traits = hillsideCrown(
+  const traits = (sector ? sideGrowth : hillsideCrown)(
     height,
     rise,
     step(needle ? 0.13 : pale ? 0.33 : 0.24, 0.12, 1),
@@ -216,7 +243,7 @@ export function naturePlant(
   // stem outside the 32-vertex patch envelope; index only its sprays.
   const index =
     clustered === "plumes" && tier === 1 ? "tree" : clustered && tier !== 2 ? "sprays" : undefined;
-  transplant(s, source, id, radius * traits.width, traits.height, false, index);
+  transplant(s, source, id, radius * traits.width, traits.height, false, index, sector);
 }
 
 /** @param s - Outcrop frame. @param id - Signed station namespace.

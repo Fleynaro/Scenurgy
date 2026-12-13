@@ -371,6 +371,7 @@ export {
   contourSitePack,
   seatedSitePack,
   hillsideSitePack,
+  shoulderSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

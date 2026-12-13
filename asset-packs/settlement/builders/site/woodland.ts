@@ -1,6 +1,6 @@
 import { type ContourField, contourLift } from "./contour";
 import { natureOutcrop } from "./nature";
-import { habitatFinish } from "@scenurgy/nature-pack/landscape";
+import { habitatFinish, type CrownSector } from "@scenurgy/nature-pack/landscape";
 import type { Cell, SitePlan, SiteTile } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
 import { plant, type SitePlant } from "./plant";
@@ -37,6 +37,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param finish - Immutable plant edition shared by retained and signed draws.
  * @param contours - Absolute dry support law in this same local frame.
  * @param crownFit - Response strength applied to the actual upslope rise around the collar.
+ * @param crownFan - Optional shape of the local directional ground stencil.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -51,6 +52,7 @@ export function woodland(
   finish: NonNullable<SiteGroundProvider["finish"]>,
   contours?: ContourField,
   crownFit?: number,
+  crownFan?: SiteGroundProvider["crownFan"],
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -93,7 +95,8 @@ export function woodland(
       : Math.min(pitch * 2.35, 10.6) * (form === "oak" ? 0.67 : 0.79) * (0.8 + 0.46 * draw(9));
     const radius = Math.min(pitch * (0.29 + 0.118 * draw(10)), height * (shrub ? 0.78 : 0.5));
     const stem = root(11, 0.069);
-    let rise = 0;
+    let rise = 0,
+      sector: CrownSector | undefined;
     if (crownFit && !shrub) {
       // Bound the uphill pressure with a square around the unadapted disc.
       // On an uncut slope, affine facets can peak at the summit, a corner,
@@ -113,8 +116,24 @@ export function woodland(
       // Radius plus jitter is below half a station. Even on a shore the
       // reservation and the one-owner cover decision stay inside the cell.
       rise = Math.max(0, high - stem.origin[1]) * crownFit;
+      if (crownFan && !anchored && rise > 0) {
+        // Inside a half-station square every incident dry profile is
+        // piecewise affine. A centre and eight offsets represent all planes,
+        // including an unsplit diagonal (two sectors then agree exactly).
+        const edges: number[] = [];
+        for (let j = -1; j <= 1; ++j)
+          for (let i = -1; i <= 1; ++i)
+            edges.push(((grade(x + i / 2, z + j / 2) - t.y) * 2) / pitch);
+        sector = {
+          edges,
+          x: (a - x) * pitch,
+          z: (b - z) * pitch,
+          above: t.y - stem.origin[1],
+          gain: crownFit,
+        };
+      }
     }
-    plant(stem, { at: key, form, height, radius, seed: f.key }, tier, finish, rise);
+    plant(stem, { at: key, form, height, radius, seed: f.key }, tier, finish, rise, sector);
     return;
   }
   if (t.rock > 0 && draw(14) < t.rock * 0.72) {

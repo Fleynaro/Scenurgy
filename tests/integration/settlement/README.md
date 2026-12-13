@@ -2,6 +2,13 @@
 
 [Integration suite map](../README.md)
 
+[Directional growth](shoulder.test.ts) compares the previous exact
+canopy with the [new dry fan](../../../asset-packs/settlement/builders/site/README.md#directional-growth-on-dry-slopes).
+[Transferred faces](shoulder-read.ts) and [Babylon picks](shoulder-pick.ts)
+check actual skirt height, orientation and ownership on both tiers.
+[Hard sinks](shoulder-guard.test.ts) distinguish a recovered pin from an
+unresolved intrusion and reject mismatched assessment seals.
+
 [Hillside growth](slope.test.ts) checks lake and river canopies against the
 [actual indexed surface](slope-evidence.ts), including both [far river
 windows](slope-range.ts). [Steep dry controls](slope-guard.test.ts) require a

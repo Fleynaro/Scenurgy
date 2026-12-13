@@ -1,3 +1,4 @@
+import type { CrownSector } from "@scenurgy/nature-pack/landscape";
 import { naturePlant } from "./nature";
 import type { Cell } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
@@ -471,13 +472,15 @@ function grass(s: Stock, p: SitePlant, tier: PlantTier): void {
 /** @param s - Plant-local origin at the accepted ground interface.
  * @param p - Growth habit and dimensions. @param tier - Requested geometry only.
  * @param finish - Pinned woodland contract; never selected from camera distance.
- * @param rise - Effective incident rise across the unscaled crown, in metres. */
+ * @param rise - Effective incident rise across the unscaled crown, in metres.
+ * @param sector - Optional local support and pressure under each limb. */
 export function plant(
   s: Stock,
   p: SitePlant,
   tier: PlantTier,
   finish: NonNullable<SiteGroundProvider["finish"]>,
   rise = 0,
+  sector?: CrownSector,
 ): void {
   const { form, seed, height: h, radius: r } = p;
   if (finish === "woodland/v3" || finish === "woodland/v4" || finish === "woodland/v5") {
@@ -488,6 +491,7 @@ export function plant(
       label(p),
       finish === "woodland/v5" ? "plumes" : finish === "woodland/v4",
       rise,
+      sector,
     );
     return;
   }

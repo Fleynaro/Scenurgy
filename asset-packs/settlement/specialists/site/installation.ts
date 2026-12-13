@@ -1,3 +1,4 @@
+import { shoulderAssessment } from "./hillside";
 import { portalSitePack } from "./portals";
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
@@ -36,6 +37,7 @@ import {
   contourSitePack,
   seatedSitePack,
   hillsideSitePack,
+  shoulderSitePack,
 } from "./habitat";
 import { tributaryPermit } from "./tributary";
 import { blockPremisesLimit } from "../../site/regions/contracts";
@@ -246,7 +248,8 @@ export async function installSiteProviders(
         !paths.includes(plumeSitePack) &&
         !paths.includes(contourSitePack) &&
         !paths.includes(seatedSitePack) &&
-        !paths.includes(hillsideSitePack)) ||
+        !paths.includes(hillsideSitePack) &&
+        !paths.includes(shoulderSitePack)) ||
       !paths.includes(regionalSitePack))
   )
     fault("Signed tributaries require the exact graded field and a sealed regional permit");
@@ -431,6 +434,12 @@ export async function installSiteProviders(
   const usage: Record<string, string> = { ...siteUsage };
   for (const p of extensions) {
     const ns = p.namespace + ":";
+    // The optional assessment replays the full contour gradient and the
+    // directional growth contract on both tiers. Reject crossed seals in
+    // either direction; a verifier for another profile is not a delegation.
+    const directional = p.assessments.some((a) => a.project === shoulderAssessment.project);
+    if (directional !== (p.landscape?.crownFan !== undefined))
+      fault("Directional crown profile and assessment must agree");
     if (p.landscape) {
       const { version, provider, sample } = p.landscape;
       const declared = p.symbols.find((s) => s.kind === "provider" && s.id === provider);
@@ -448,6 +457,10 @@ export async function installSiteProviders(
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||
             !p.landscape.finish)) ||
+        (p.landscape.crownFan !== undefined &&
+          (!Object.is(p.landscape.crownFan, "sectors/v1") ||
+            p.landscape.crownFit !== 1 ||
+            p.landscape.contour !== 1)) ||
         (p.landscape.crownFit !== undefined &&
           (!Number.isFinite(p.landscape.crownFit) ||
             p.landscape.crownFit < 0 ||
@@ -565,6 +578,7 @@ export async function installSiteProviders(
             ...(p.landscape.contour !== undefined && { contour: p.landscape.contour }),
             ...(p.landscape.rootSeat && { rootSeat: p.landscape.rootSeat }),
             ...(p.landscape.crownFit !== undefined && { crownFit: p.landscape.crownFit }),
+            ...(p.landscape.crownFan && { crownFan: p.landscape.crownFan }),
             ...(p.landscape.cascade && { cascade: p.landscape.cascade }),
           },
         }),

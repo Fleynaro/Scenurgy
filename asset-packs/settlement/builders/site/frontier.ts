@@ -208,7 +208,17 @@ function writeFrontierBlock(
       if (address(gx, gz, n) >= 0) continue;
       const t = local.tiles[z * size + x];
       if (!t) throw Error("Missing signed station");
-      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours, seat, frontier.crownFit);
+      // Halved owner quads have a different angular subdivision. Preserve
+      // the exact undirected response until a matching split fan is known.
+      const fan =
+        frontier.crownFan &&
+        !divided(x, baseX) &&
+        !divided(x - 1, baseX) &&
+        !divided(z, baseZ) &&
+        !divided(z - 1, baseZ)
+          ? frontier.crownFan
+          : undefined;
+      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours, seat, frontier.crownFit, fan);
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);
       const collector = issuedCollector(frontier, gx, gz);

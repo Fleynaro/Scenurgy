@@ -54,6 +54,7 @@ export interface SiteFrontier {
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
   /** Same continuous uphill response as the original field. */
   readonly crownFit?: SiteGroundProvider["crownFit"];
+  readonly crownFan?: SiteGroundProvider["crownFan"];
   /** Previously admitted caps must include new exterior offers. */
   readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
@@ -213,6 +214,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
     ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
+    ...(stock?.landscape?.crownFan && { crownFan: stock.landscape.crownFan }),
     ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (

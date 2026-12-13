@@ -163,3 +163,13 @@ second species catalogue. Zero pressure returns the historical dimensions.
 weights this rise by the installed `crownFit` in [0, 1] and checks extreme
 retained dry pockets separately. No emergency tree thinning, pin movement,
 new camera-dependent growth or field modification is authorised here.
+
+[Directional growth](shoulder.ts) also accepts a metric dry fan: the
+horizontal root offset and clearance, plus the 3×3 half-cell endpoint
+gradients. Within a sector, the two incident heights give a plane, not a
+bilinear average of unrelated slopes. The local lift vanishes at the root
+and at the leader tip; the vertical derivative stays positive. Both
+resident tiers read the same fan. [Habitat 1.11](../../settlement/builders/site/README.md#directional-growth-on-dry-slopes)
+uses the same pressure to change branching and lift each exposed uphill
+tip, including its physical limb. It preserves previous growth where the
+dry stencil does not describe the whole cut.

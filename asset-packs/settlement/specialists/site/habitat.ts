@@ -1,4 +1,4 @@
-import { hillsideAssessment } from "./hillside";
+import { hillsideAssessment, shoulderAssessment } from "./hillside";
 import { habitatStation, highlandStation } from "@scenurgy/nature-pack/landscape";
 import { siteRoot } from "../../semantics/site-stock";
 import type { SiteProviderPack } from "./installation";
@@ -206,5 +206,25 @@ export const hillsideSitePack: SiteProviderPack = {
     contour: 1,
     rootSeat: "halves/v1",
     crownFit: 1,
+  },
+};
+
+/** Opt-in 1.11 dry fan. The public canopy limits are unchanged. */
+export const shoulderSitePack: SiteProviderPack = {
+  ...hillsideSitePack,
+  version: "1.11.0",
+  assessments: [shoulderAssessment],
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.11.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
+    crownFan: "sectors/v1",
   },
 };

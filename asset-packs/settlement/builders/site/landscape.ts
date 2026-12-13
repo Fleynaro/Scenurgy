@@ -177,7 +177,8 @@ export function land(
  * @param contours - Same local dry fan used by the actual support mesh.
  * @param seat - Base dry elevation before a fan displacement. A signed
  * installation may need the same half-cells as its clipped ground.
- * @param crownFit - Optional metric slope response of the installed tree cohort. */
+ * @param crownFit - Optional metric slope response of the installed tree cohort.
+ * @param crownFan - Direction-aware growth where the incident facets are known. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -189,9 +190,10 @@ export function cover(
   contours?: ContourField,
   seat = elevation,
   crownFit?: number,
+  crownFan?: SiteGroundProvider["crownFan"],
 ): void {
   if (finish) {
-    woodland(s, p, x, z, tile, keyCell, seat, finish, contours, crownFit);
+    woodland(s, p, x, z, tile, keyCell, seat, finish, contours, crownFit, crownFan);
     return;
   }
   const cs = p.cellSize,
@@ -523,6 +525,7 @@ export function surfaceFeatures(
         contours,
         elevation,
         registry.landscape?.crownFit,
+        registry.landscape?.crownFan,
       );
       if (tile.road)
         road(

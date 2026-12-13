@@ -669,6 +669,46 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Directional growth on dry slopes
+
+[Optional habitat 1.11](../../specialists/site/habitat.ts) keeps the same
+trees and dry contacts as 1.10, but a high bank no longer lifts an entire
+branch tier equally. [Woodland](woodland.ts) reads the eight half-cell
+endpoints incident to the planted station. [Nature](../../../nature/landscape/shoulder.ts)
+uses those measured planes to lift the uphill limbs while leaving room
+for a fuller downhill skirt. The bottom ring stays on its measured support.
+The deformation applies to wood **and** optical foliage. Its inverse-transpose
+adjusts normals; [front-face checks](fitted-winding.ts) use the final
+Float32 triangles without changing their identity or count. The existing
+water, road, survey edge and split-owner stencils retain the 1.10 response.
+
+[Two cold comparisons](../../../../tests/integration/settlement/shoulder.test.ts)
+inspect only trees with leaf face centres over both rising and falling
+ground in both editions for each measurement below. The numerator counts
+skirts lowered by **more than 25 cm** at the lowest leaf face centre. None
+of the measured leaf vertices or face centres across all trees went below
+the delivered ground or water by more than 1 mm.
+
+| Request | Near / far lower skirts | Mean downhill centre drop, near / far | Near / far transfer, either edition |
+| --- | ---: | ---: | ---: |
+| Paired lakes, 4.25 m pitch | 139/221 · 135/220 | 0.75 / 0.75 m | 5,226,288 / 3,693,624 B |
+| Lake and outlet, 2.91 m pitch | 112/219 · 105/211 | 0.45 / 0.48 m | 5,961,074 / 4,360,622 B |
+
+Transfer sizes, draw counts and native input sizes are unchanged in these
+pairs, not the contact digests or cost of generating a branch. The same
+two 5×5 [signed windows](../../../../tests/integration/settlement/slope-range.ts)
+described below retain wet seams and measured coverage. [Babylon rays](../../../../tests/integration/settlement/shoulder-pick.ts)
+pick the displaced low face at both tiers through the real inspector; Havok
+checks the near paired basin, not every far tree. This is geometry evidence,
+not a new WebGL frame, a full intersection proof or a mobile benchmark.
+
+**What if the pin is still too severe?** On the two former
+[hard sink refusals](../../../../tests/integration/settlement/shoulder-guard.test.ts),
+7918357 now reopens with its original terrain and tree. In 7918353 the
+near leaves still intersect by 30.4 cm, so the request remains unsupported.
+The assessment must match its installed contour and directional profile.
+Neither archived saves nor Standard opt into this edition implicitly.
+
 ### Measured uphill crowns
 
 **Optional, not the default.** The [1.10 habitat](../../specialists/site/habitat.ts)
@@ -701,8 +741,8 @@ These are unedited outputs of the paired near packets, not gallery models.
 ![Optional hillside growth: exposed trunks and lifted lower limbs](hillside-after.jpg)
 
 **Visual limitation:** some stems on very steep slopes look too tall and
-thin. Avoid claiming realistic cliffs. A future asymmetric canopy could keep
-more of the low, downhill foliage. Woody collision changes with the measured
+thin. Avoid claiming realistic cliffs. The [directional alternative](#directional-growth-on-dry-slopes) keeps
+more of the low, downhill foliage on uncut dry slopes. Woody collision changes with the measured
 growth; ground contacts and tree identities stay fixed. A separate near
 Havok/vision probe checks six surface classes, including sight through
 non-solid foliage, not native cooking of every distant tree.

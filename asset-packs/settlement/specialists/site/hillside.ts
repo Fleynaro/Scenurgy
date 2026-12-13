@@ -17,12 +17,13 @@ type CrownIssue =
   | { readonly reason: "BudgetExceeded"; readonly cause: "CanopyInspection"; readonly at: Cell };
 
 /** @param p - Complete retained post-state, never a partly rendered page.
+ * @param fan - Direction-aware dry domain if installed.
  * @returns First observed severe dry pocket outside the 1.10 growth envelope.
  * The plan doesn't carry a licence to turn an authored forest into bare
  * rock. Reject the proposal instead of silently removing a resident.
  * This narrow screen does NOT certify arbitrary coverage over a water cut,
  * all triangle interiors, or autonomous pages not yet requested. */
-export function hillsideIssue(p: SitePlan): CrownIssue | undefined {
+export function hillsideIssue(p: SitePlan, fan?: "sectors/v1"): CrownIssue | undefined {
   const { size: n, tiles, cellSize: pitch } = p;
   const contours = contourField(p, 1);
   // A station spans at most .408 pitch before adaptation; either incident
@@ -68,7 +69,7 @@ export function hillsideIssue(p: SitePlan): CrownIssue | undefined {
           null,
           [0, 0, 0],
         );
-        woodland(stock, p, x, z, t, at, elevation, "woodland/v5", contours, 1);
+        woodland(stock, p, x, z, t, at, elevation, "woodland/v5", contours, 1, fan);
         if (depth > 0.001)
           return { reason: "Unsupported", cause: "BuriedCrown", at, detail, depth };
       }
@@ -77,18 +78,25 @@ export function hillsideIssue(p: SitePlan): CrownIssue | undefined {
 }
 
 /** The ordinary shared proof gate sees exactly the same independent
- * rejection during generation and receipt readback. No candidate edits. */
-export const hillsideAssessment: SiteSurveySpecialist = {
-  id: "habitat:canopy",
-  version: "1.0.0",
-  description: "Check both resident tiers in extreme dry crown pockets",
-  project(_request, plan) {
-    const issue = hillsideIssue(plan);
-    if (!issue) return;
-    return {
-      goals: [],
-      methods: new Map(),
-      check: () => ({ kind: "Unresolved", reason: issue.reason }),
-    };
-  },
-};
+ * rejection during generation and receipt readback. No candidate edits.
+ * @param version - Historical lock or current directional reader.
+ * @param fan - Sector law used by the same resident edition. */
+function inspection(version: string, fan?: "sectors/v1"): SiteSurveySpecialist {
+  return {
+    id: "habitat:canopy",
+    version,
+    description: "Check both resident tiers in extreme dry crown pockets",
+    project(_request, plan) {
+      const issue = hillsideIssue(plan, fan);
+      if (!issue) return;
+      return {
+        goals: [],
+        methods: new Map(),
+        check: () => ({ kind: "Unresolved", reason: issue.reason }),
+      };
+    },
+  };
+}
+
+export const hillsideAssessment = inspection("1.0.0");
+export const shoulderAssessment = inspection("1.1.0", "sectors/v1");
