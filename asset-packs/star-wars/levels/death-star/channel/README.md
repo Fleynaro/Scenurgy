@@ -1,5 +1,15 @@
 # Death Star · Light gallery
 
+## HD inspection
+
+![Narrow side walkway beside a luminous shaft through the gallery](../hd/death-star-light-gallery.jpg)
+
+**Death Star · Light gallery** · LOD 0 · 3,708 triangles · 11 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 ![Luminous channel, guarded deck and open threshold](ribbon.jpg)
 
 `buildLightGallery(lod, edits)` is a catwalk with a distinct transverse

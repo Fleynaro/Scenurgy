@@ -1,5 +1,15 @@
 # Death Star · Hangar sector
 
+## HD inspection
+
+![View from the connected upper overlook through glass into the flight bay below](../hd/death-star-deck.jpg)
+
+**Death Star · Hangar sector** · LOD 1 · 110,824 triangles · 27 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 ![Looking through the east observation window at the real lower hangar](window.jpg)
 
 The [Death Star](https://www.starwars.com/databank/death-star) is the setting.

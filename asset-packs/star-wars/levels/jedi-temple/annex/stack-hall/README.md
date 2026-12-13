@@ -1,5 +1,15 @@
 # Jedi Archives · Stack Hall
 
+## HD inspection
+
+![Aisle between tall green stacks with an arched portal at its far end](../../hd/jedi-temple-stack-hall.jpg)
+
+**Jedi Archives · Stack Hall** · LOD 0 · 45,764 triangles · 20 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: зал хранилище](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%B7%D0%B0%D0%BB%20%D1%85%D1%80%D0%B0%D0%BD%D0%B8%D0%BB%D0%B8%D1%89%D0%B5)
 
 Freestanding four-faced record banks, not the existing two-storey reading gallery. The source explicitly says the floor texture failed to load: a continuous stone slab runs under all aisles. The visible contents identify archive stacks, not a specific Holocron Vault.

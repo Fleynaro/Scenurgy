@@ -1,5 +1,15 @@
 # Jedi Temple Hangar · flight aperture
 
+## HD inspection
+
+![Elliptical opening, metal rim and projecting threshold on the hangar gate](../../hd/jedi-temple-flight-aperture.jpg)
+
+**Jedi Temple · Flight aperture** · LOD 0 · 1,760 triangles · 8 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Room](../README.md) · [Builder](index.ts) · [Fields](../controls.ts)
 
 ![Wide apron and taller copper reveal, real Babylon views](presets.jpg)

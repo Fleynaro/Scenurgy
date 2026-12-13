@@ -1,5 +1,15 @@
 # Jedi Temple · Council Seat
 
+## HD inspection
+
+![Council seat with a red cushion and separate dark base](../../hd/jedi-temple-council-seat.jpg)
+
+**Jedi Temple · Council Seat** · LOD 0 · 1,120 triangles · 7 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Parameters, defaults and limits (first 14 rows)](../README.md#controls) · [Chamber](../council/README.md) · [Implementation](index.ts)
 
 ![Independent council seat](seat.jpg)

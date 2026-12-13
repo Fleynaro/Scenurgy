@@ -1,5 +1,15 @@
 # Jedi Temple · Window gallery
 
+## HD inspection
+
+![Paired columns and bronze ceiling motifs seen along the window gallery](../../hd/jedi-temple-window-gallery.jpg)
+
+**Jedi Temple · Window gallery** · LOD 0 · 19,052 triangles · 13 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Corridor kit, algorithms and seams](../README.md) · [Builder](index.ts) · [Reference folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/corridor-1)
 
 Fourteen risers lead to an upper exit 2.17 m above the entrance. A pair of cut-glass arcades, circular stone borders, copper runner and patterned roof establish the main rhythm. The last level bay is solid-sided to admit its wall panels.

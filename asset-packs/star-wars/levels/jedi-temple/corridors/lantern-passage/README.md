@@ -1,5 +1,15 @@
 # Jedi Temple · Lantern passage
 
+## HD inspection
+
+![Bronze lanterns alternating with fluted pilasters in a short passage](../../hd/jedi-temple-lantern-passage.jpg)
+
+**Jedi Temple · Lantern passage** · LOD 0 · 3,480 triangles · 9 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Corridor kit, algorithms and seams](../README.md) · [Builder](index.ts) · [Reference folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/corridor-4)
 
 The first bay opens east. At the far end the illuminated wall and −X side door are physically closed; the door is not a fictitious exit. Clear blindEnd and endDoor to continue straight, or edit the opposite return independently.

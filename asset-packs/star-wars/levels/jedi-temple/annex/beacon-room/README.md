@@ -1,5 +1,15 @@
 # Jedi Temple · Beacon Room
 
+## HD inspection
+
+![Circular pad, blue floor strips and a bank of wall consoles](../../hd/jedi-temple-beacon-room.jpg)
+
+**Jedi Temple · Beacon Room** · LOD 0 · 4,414 triangles · 18 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: комната 1](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%BA%D0%BE%D0%BC%D0%BD%D0%B0%D1%82%D0%B0%201)
 
 The opposing stations, twin screens, and raised central walkway match the footprint labelled **Beacon room** on the Movie Battles II map. This is a visual inference about a fan map, not a claim about the canonical position of a scene.

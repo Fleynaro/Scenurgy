@@ -1,5 +1,15 @@
 # Jedi Temple · Terminal Colonnade
 
+## HD inspection
+
+![Workstations and dark piers framing a striped white passage](../../hd/jedi-temple-terminal-colonnade.jpg)
+
+**Jedi Temple · Terminal Colonnade** · LOD 0 · 3,718 triangles · 19 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: коридор 1](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%BA%D0%BE%D1%80%D0%B8%D0%B4%D0%BE%D1%80%201)
 
 A descriptive name for the silver passage with dark posts, curved feet, path indicators, side terminals and a secondary door. The unobstructed end sockets permit the same room to be reused in many arrangements.

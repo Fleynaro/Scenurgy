@@ -1,5 +1,15 @@
 # Jedi Temple Hangar · downlight
 
+## HD inspection
+
+![Pendant housing and circular diffuser viewed from below](../../hd/jedi-temple-downlight.jpg)
+
+**Jedi Temple · Hangar downlight** · LOD 0 · 1,696 triangles · 6 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Room](../README.md) · [Builder](index.ts) · [Fields](../controls.ts)
 
 ![Cool shaft and dry amber fitting, actual Babylon captures](presets.jpg)

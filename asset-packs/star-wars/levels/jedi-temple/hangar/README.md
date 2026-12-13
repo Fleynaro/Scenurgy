@@ -1,5 +1,15 @@
 # Jedi Temple Hangar
 
+## HD inspection
+
+![Two parked LAAT/i flank the marked centreline under the hangar lamps](../hd/jedi-temple-hangar.jpg)
+
+**Jedi Temple · Hangar** · LOD 0 · 104,932 triangles · 91 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple modules](../README.md) · [Controls](controls.ts) · [Gallery cards](index.ts) · [Integration tests](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tests/integration/assets/jedi-temple-hangar.test.ts)
 
 ![The flight opening from outside, with both gunships and the crew door on axis](approach.jpg)

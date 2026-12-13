@@ -1,5 +1,15 @@
 # Venator · Crew Companionway
 
+## HD inspection
+
+![Lit treads leading between the two guard posts to an upper landing](../../hd/venator-companionway.jpg)
+
+**Venator · Crew Companionway** · LOD 0 · 4,570 triangles · 15 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Compartments and measured costs](../README.md) · [Builder](index.ts) · [Inputs](../../passages/controls.ts)
 
 ![Illuminated stair nosings leading to the service landing](preview.jpg)

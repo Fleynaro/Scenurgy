@@ -1,5 +1,15 @@
 # Venator command bridge
 
+## HD inspection
+
+![Command station, side trenches and forward observation windows](../hd/venator-command-bridge.jpg)
+
+**Venator · Command bridge** · LOD 0 · 24,968 triangles · 11 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Venator levels](../README.md) · [Turbolift](../lift/README.md) · [Builder contracts](../../../../AGENTS.md)
 
 ![Command walkway between the crew pits, looking forward through the nine real windows](bridge.jpg)

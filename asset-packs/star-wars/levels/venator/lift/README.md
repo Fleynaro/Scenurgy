@@ -1,5 +1,15 @@
 # Venator bridge turbolift
 
+## HD inspection
+
+![Lift doors framed by horizontal light strips and a call panel](../hd/venator-turbolift.jpg)
+
+**Venator · Bridge turbolift** · LOD 0 · 3,516 triangles · 8 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Venator levels](../README.md) · [Command bridge](../bridge/README.md) · [Builder contracts](../../../../AGENTS.md)
 
 ![Boarding: lower opening, cabin, far cabin doors and separate illuminated controls](lift.jpg)

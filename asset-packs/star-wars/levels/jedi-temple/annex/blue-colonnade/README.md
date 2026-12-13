@@ -1,5 +1,15 @@
 # Jedi Temple · Blue-Runner Colonnade
 
+## HD inspection
+
+![Blue runner and raised column bases at the edge of the aisle](../../hd/jedi-temple-blue-colonnade.jpg)
+
+**Jedi Temple · Blue-Runner Colonnade** · LOD 0 · 3,324 triangles · 20 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: коридор 2](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%BA%D0%BE%D1%80%D0%B8%D0%B4%D0%BE%D1%80%202)
 
 A descriptive name for the blue carpet, fluted black shafts, pale stone footings and wall lanterns. The textile pigment is a parameter rather than a blue style switch.

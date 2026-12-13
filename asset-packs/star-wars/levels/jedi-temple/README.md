@@ -1,5 +1,23 @@
 # Jedi Temple · Coruscant
 
+## HD inspection
+
+The first view is from inside the connected Temple, not an isolated hall. Open the module guides below for the Archives, towers, hangar, annex, stairs and fittings.
+
+![Processional aisle in the connected Temple, looking through a joined threshold](hd/jedi-temple-assembly.jpg)
+
+**Jedi Temple · Connected interior** · LOD 1 · 283,568 triangles · 492 draw calls in this view.
+
+The [22-view capture plan](hd-review.json) selects **HD + context** in the Babylon Models viewer. Geometry LOD stays independent: the assembly uses LOD 1 and individual cards use LOD 0. The camera and the two local lights come from the shared inspection rig. These are 1536 × 864 Chromium captures, not light maps or mobile performance measurements.
+
+From the repository root, choose a new output directory. Inspect the resulting images before replacing the reviewed files in `hd/`.
+
+```sh
+node tools/provider-fixtures/asset-review.mjs .review-jedi-temple asset-packs/star-wars/levels/jedi-temple/hd-review.json
+```
+
+<!-- End of HD inspection -->
+
 [Star Wars levels](../README.md) · [Standard Levels](../../../levels/README.md) · [Original reference folders](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple)
 
 The original nine model builders are independent: the Jedi Archives, a skylight hall and a processional hall; the High Council Chamber and Star Map Rotunda; the Window Gallery, Processional Stair, Gilded Arcade and Lantern Passage. The [Star Wars Databank](https://www.starwars.com/databank/jedi-temple) identifies Coruscant's Jedi Temple. Architecture without a confirmed official room name uses a descriptive model name. The reference images inform the defaults; they are not baked textures and their room placement is not assumed.

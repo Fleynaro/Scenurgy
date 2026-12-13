@@ -1,5 +1,15 @@
 # Jedi Temple · connected interior
 
+## HD inspection
+
+![Processional aisle in the connected Temple, looking through a joined threshold](../hd/jedi-temple-assembly.jpg)
+
+**Jedi Temple · Connected interior** · LOD 1 · 283,568 triangles · 492 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple modules](../README.md) · [Assembly API](index.ts) · [Gallery preset strip](presets.jpg) · [Camera definitions](https://github.com/Fleynaro/Scenurgy/blob/f3a6da568a728ff39ef9c130d2c5a420919aa7a4/tools/provider-fixtures/jedi-temple.ts)
 
 ![View from the front, across the blue hall to the Archives, high Council wing and two LAAT/i berths](gallery/temple.jpg)

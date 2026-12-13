@@ -1,5 +1,15 @@
 # Jedi Temple · Laboratory
 
+## HD inspection
+
+![Suspended instruments and the central laboratory column](../../hd/jedi-temple-analysis-room.jpg)
+
+**Jedi Temple · Laboratory** · LOD 0 · 6,392 triangles · 22 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: комната 4](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%BA%D0%BE%D0%BC%D0%BD%D0%B0%D1%82%D0%B0%204)
 
 The architectural label **Laboratory** follows the MBII map. “Analysis room” describes the static instruments above the illuminated recessed work area; no specific character, droid model or film location is implied.

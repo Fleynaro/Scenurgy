@@ -1,5 +1,23 @@
 # Venator flight decks
 
+## HD inspection
+
+### Main hangar
+
+![Long dorsal flight deck, recessed side bays and open roof](../hd/venator-main-hangar.jpg)
+
+**Venator · Main hangar** · LOD 0 · 18,682 triangles · 13 draw calls in this view.
+
+### Aft hangar
+
+![Aft hangar deck markings and a lateral aperture opening to space](../hd/venator-aft-hangar.jpg)
+
+**Venator · Aft hangar** · LOD 0 · 4,968 triangles · 14 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Venator interiors](../README.md) · [Star Wars levels](../../README.md) · [Exterior ship](../../../spacecraft/ships/venator/README.md) · [Levels connection contract](../../../../levels/plan/connection.ts)
 
 Two independently buildable, empty architectural shells. The long **Main hangar** opens through the dorsal deck; the **Aft hangar** opens laterally below the bridge. The latter name describes the room's location, not a gate facing the engines. Neither model spawns aircraft, scenery props, characters or moving hardware. The contour, lighting hardware and relative proportions are interpretations of the [supplied front-deck images and ангар folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Venator-class%20Star%20Destroyer). The references are not imported as textures.

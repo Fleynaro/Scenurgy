@@ -1,5 +1,15 @@
 # Jedi Temple · Star Map Rotunda
 
+## HD inspection
+
+![Star chart above a circular floor medallion and curved glazing](../../hd/jedi-temple-star-map-rotunda.jpg)
+
+**Jedi Temple · Star Map Rotunda** · LOD 0 · 9,336 triangles · 26 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Tower kit and all 59 controls](../README.md#controls) · [Implementation](index.ts)
 
 ![Internal projection and glazed tower bays](interior.jpg)

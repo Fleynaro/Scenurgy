@@ -1,5 +1,15 @@
 # Jedi Temple · Council lift
 
+## HD inspection
+
+![Council lift entrance with gold inlay, door indicators and a separate landing control](../hd/jedi-temple-lift.jpg)
+
+**Jedi Temple · Council lift** · LOD 0 · 8,730 triangles · 22 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple modules](../README.md) · [Connected interior](../assembly/README.md) · [Builder](index.ts) · [Plan and settings](plan.ts)
 
 ![The lower landing with both pairs of open leaves and one parked cabin](lower.jpg)

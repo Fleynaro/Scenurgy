@@ -1,5 +1,15 @@
 # Jedi Temple · High Council Chamber
 
+## HD inspection
+
+![Ring of upholstered Council seats around the sunburst inlay](../../hd/jedi-temple-high-council-chamber.jpg)
+
+**Jedi Temple · High Council Chamber** · LOD 0 · 23,208 triangles · 26 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Tower kit and all 59 controls](../README.md#controls) · [Seat builder](../seat/README.md) · [Implementation](index.ts)
 
 ![Inside the chamber from the entrance](interior.jpg)

@@ -1,5 +1,15 @@
 # Jedi Temple · Gilded arcade
 
+## HD inspection
+
+![Gilded crossbeams and sconces leading to the diamond door](../../hd/jedi-temple-gilded-arcade.jpg)
+
+**Jedi Temple · Gilded arcade** · LOD 0 · 6,666 triangles · 9 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Corridor kit, algorithms and seams](../README.md) · [Builder](index.ts) · [Reference folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/corridor-3)
 
 The entrance turns west through the first bay. The opposite end is dressed with a shut pair of leaves. The triangular capital supports, dark fluted shafts and deep yellow roof ribs are separately adjustable; the Silver forum preset opens all four ways.

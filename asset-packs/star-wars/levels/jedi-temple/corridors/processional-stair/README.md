@@ -1,5 +1,15 @@
 # Jedi Temple · Processional stair
 
+## HD inspection
+
+![Blue runner rising between stone piers and warm wall lamps](../../hd/jedi-temple-processional-stair.jpg)
+
+**Jedi Temple · Processional stair** · LOD 0 · 8,272 triangles · 11 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Corridor kit, algorithms and seams](../README.md) · [Builder](index.ts) · [Reference folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/corridor-2)
 
 Three flights of six steps climb 2.70 m under dressed beams. The blue inlay follows both the treads and the vertical riser faces. Change the number of horizontal landings without losing the intermediate floors.

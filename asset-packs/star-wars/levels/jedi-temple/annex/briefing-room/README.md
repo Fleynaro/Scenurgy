@@ -1,5 +1,15 @@
 # Jedi Temple · Briefing Room
 
+## HD inspection
+
+![Tiered curved benches surrounding the central projection ring](../../hd/jedi-temple-briefing-room.jpg)
+
+**Jedi Temple · Briefing Room** · LOD 0 · 7,882 triangles · 19 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [All annex modules](../README.md) · [Builder](index.ts) · [Reference: комната 3](https://github.com/Fleynaro/WorldGen/tree/a17834101dbbf5533b5fd8a75cae2d107bd874bb/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5/%D0%BA%D0%BE%D0%BC%D0%BD%D0%B0%D1%82%D0%B0%203)
 
 The map’s **Briefing room** has the characteristic fan-shaped seating. The supplied three views show the ascending side banks, bronze light surrounds, transparent display and projected sphere. This is not labelled the Temple war room or assigned to a film scene.

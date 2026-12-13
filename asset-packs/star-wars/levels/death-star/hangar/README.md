@@ -1,5 +1,15 @@
 # Death Star · Hangar
 
+## HD inspection
+
+![Marked landing area and stepped platform inside the open flight bay](../hd/death-star-flight-bay.jpg)
+
+**Death Star · Hangar** · LOD 0 · 13,792 triangles · 12 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 ![Twin crew doors, apron, gantries and inspection platform](apron.jpg)
 
 The two small rear doors lead to the crew network. The rounded open rim in the

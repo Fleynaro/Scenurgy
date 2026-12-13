@@ -1,5 +1,15 @@
 # Death Star · Hangar overlook
 
+## HD inspection
+
+![Long glazed walkway along the hangar wall](../hd/death-star-flight-overlook.jpg)
+
+**Death Star · Hangar overlook** · LOD 0 · 2,100 triangles · 7 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 ![Standalone upper observation gallery looking along the windows](overlook.jpg)
 
 `buildFlightOverlook(lod, edits)` builds an independent room. The floor is

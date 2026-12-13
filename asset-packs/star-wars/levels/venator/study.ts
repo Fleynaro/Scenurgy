@@ -45,9 +45,11 @@ export function crewStudy(c: GalleryValues): GalleryStage {
     sky: glass ? "stars" : "none",
     ...(width > 11 && {
       camera: [
-        -width * 0.216,
+        // Rising routes have guard posts just outside the tread edges. Stay
+        // inside that clear span instead of looking at the stairs through a post.
+        rise > 0 ? -Number(c.spread) * 0.18 : -width * 0.216,
         1.86,
-        -depth * 0.374,
+        -depth * (rise > 0 ? 0.438 : 0.374),
         width * 0.05,
         1.64 + rise * 0.7,
         depth * 0.08,

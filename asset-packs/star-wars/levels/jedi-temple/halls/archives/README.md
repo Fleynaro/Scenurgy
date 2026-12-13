@@ -1,5 +1,15 @@
 # Jedi Archives
 
+## HD inspection
+
+![Upper gallery looking across illuminated stacks beneath the vaulted ceiling](../../hd/jedi-archives.jpg)
+
+**Jedi Archives** · LOD 0 · 134,208 triangles · 25 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple halls](../README.md) · [Reference folder](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/archives) · [Jocasta Nu, Star Wars Databank](https://www.starwars.com/databank/jocasta-nu)
 
 ![Upper gallery, luminous data banks, oculus and reading aisle](interior.jpg)

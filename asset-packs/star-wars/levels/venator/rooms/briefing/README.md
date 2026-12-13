@@ -1,5 +1,15 @@
 # Venator · Briefing Room
 
+## HD inspection
+
+![Low briefing table and perimeter displays beneath the light panels](../../hd/venator-briefing.jpg)
+
+**Venator · Briefing Room** · LOD 0 · 5,432 triangles · 17 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Compartments and measured costs](../README.md) · [Builder](index.ts) · [Inputs](../../passages/controls.ts)
 
 ![Meeting table, fixed seating, observation panes and instrument bank](preview.jpg)

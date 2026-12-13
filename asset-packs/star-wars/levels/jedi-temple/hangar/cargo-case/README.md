@@ -1,5 +1,15 @@
 # Jedi Temple Hangar · cargo case
 
+## HD inspection
+
+![Metal case with a recessed pull and paired brass latches](../../hd/jedi-temple-cargo-case.jpg)
+
+**Jedi Temple · Hangar cargo case** · LOD 0 · 168 triangles · 6 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Room](../README.md) · [Builder](index.ts) · [Fields](../controls.ts)
 
 ![Slate transit case and shallow ochre case, actual Babylon captures](presets.jpg)

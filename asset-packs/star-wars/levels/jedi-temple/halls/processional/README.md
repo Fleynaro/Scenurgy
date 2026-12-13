@@ -1,5 +1,15 @@
 # Jedi Temple · Processional Hall
 
+## HD inspection
+
+![Red stone colonnade, bronze footings and inlaid floor rings](../../hd/jedi-temple-processional-hall.jpg)
+
+**Jedi Temple · Processional Hall** · LOD 0 · 48,910 triangles · 21 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple halls](../README.md) · [Reference: hall-2](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/hall-2)
 
 ![Draped standards, bronze bowls and elevated colonnade from the side aisle](interior.jpg)

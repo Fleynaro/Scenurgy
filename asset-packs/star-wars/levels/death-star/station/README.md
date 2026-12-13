@@ -1,5 +1,65 @@
 # Death Star · pedestrian station kit
 
+## HD inspection
+
+### Side corridor
+
+![Dark inset panels and a recessed side opening beside the end doors](../hd/death-star-station-corridor.jpg)
+
+**Death Star · Side corridor** · LOD 0 · 4,014 triangles · 8 draw calls in this view.
+
+### Stair flight
+
+![Handrails lead up between perforated light panels](../hd/death-star-station-stair.jpg)
+
+**Death Star · Stair flight** · LOD 0 · 2,708 triangles · 7 draw calls in this view.
+
+### Service spine
+
+![Opposing side doors and repeated wall light slots along the spine](../hd/death-star-station-spine.jpg)
+
+**Death Star · Service spine** · LOD 0 · 5,284 triangles · 7 draw calls in this view.
+
+### Briefing room
+
+![Circular briefing console under a suspended light ring](../hd/death-star-station-briefing.jpg)
+
+**Death Star · Briefing room** · LOD 0 · 7,464 triangles · 8 draw calls in this view.
+
+### Operations room
+
+![Raised operations platform with nested screens and a bank of indicators](../hd/death-star-station-operations.jpg)
+
+**Death Star · Operations room** · LOD 0 · 4,678 triangles · 9 draw calls in this view.
+
+### Instrument vestibule
+
+![Instrument racks framed by two amber light grilles](../hd/death-star-station-instrument.jpg)
+
+**Death Star · Instrument vestibule** · LOD 0 · 4,914 triangles · 8 draw calls in this view.
+
+### Control room
+
+![Glowing control table encircled by illuminated wall grilles](../hd/death-star-station-control.jpg)
+
+**Death Star · Control room** · LOD 0 · 8,262 triangles · 9 draw calls in this view.
+
+### Utility gallery
+
+![Pipe banks above the maintenance aisle with flush floor grating](../hd/death-star-station-service.jpg)
+
+**Death Star · Utility gallery** · LOD 0 · 8,028 triangles · 8 draw calls in this view.
+
+### Central light well
+
+![Guarded bridge between tall service columns in the central well](../hd/death-star-station-shaft.jpg)
+
+**Death Star · Central light well** · LOD 0 · 18,410 triangles · 10 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 Nine editable builders share one shell vocabulary, one set of finish controls and one
 Levels connector. The 23 Gallery assignments are **recipes**, not style switches.
 A passage becomes an elbow, tee or cross by changing the available exits, not by

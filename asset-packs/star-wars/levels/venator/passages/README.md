@@ -1,5 +1,23 @@
 # Venator · Crew Passage & Deck Junction
 
+## HD inspection
+
+### Crew Passage
+
+![Continuous pressure passage with rib lamps and overhead rings](../hd/venator-passage.jpg)
+
+**Venator · Crew Passage** · LOD 0 · 5,920 triangles · 15 draw calls in this view.
+
+### Deck Junction
+
+![Multiple crew openings meeting under one junction diffuser](../hd/venator-junction.jpg)
+
+**Venator · Deck Junction** · LOD 0 · 2,098 triangles · 15 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Connected Decks](../layout/README.md) · [Rooms](../rooms/README.md) · [Builder](index.ts) · [Typed controls](controls.ts)
 
 ![A clear pressure run with rib lights and ceiling rings](passage.jpg)

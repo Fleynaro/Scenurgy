@@ -1,5 +1,15 @@
 # Jedi Temple · Skylight Hall
 
+## HD inspection
+
+![Arc of doors and two narrow skylights above the blue landing](../../hd/jedi-temple-skylight-hall.jpg)
+
+**Jedi Temple · Skylight Hall** · LOD 0 · 38,728 triangles · 23 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Temple halls](../README.md) · [Reference: hall-1](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/hall-1)
 
 ![Glazed roof slots, proscenium and raised rear landing](interior.jpg)

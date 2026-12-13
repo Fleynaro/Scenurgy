@@ -225,13 +225,25 @@ export function hangarFitting(edits: GalleryValues): GalleryStage {
     return fittingStudy(2 * edits.radius, Number(edits.drop), 2 * edits.radius, true);
   const width = Number(edits.width),
     height = Number(edits.height),
-    x = width * 0.18;
+    x = width * 0.13;
   return {
-    ...interiorStage({ width, height, depth: width, glow: 1.14, tint: Number(edits.lamp) }),
+    // A thin gate has no enclosed volume. Turn the shared rig sideways,
+    // in front of the wings: a light placed behind the plate would do
+    // nothing for the metal facing the camera.
+    ...interiorStage({
+      width: height,
+      height,
+      depth: width * 1.56,
+      center: [0, -height * 0.15, -height * 0.53],
+      heading: Math.PI / 2,
+      glow: 1.93,
+      accent: 0xfff0dc,
+      tint: 0xd2e1ff,
+    }),
     profile: "deck",
     floor: "none",
     sky: "stars",
-    intensity: 1.27,
-    camera: [x, 0.81 * height, -0.95 * width, 0, 0.3 * height, 0, 0.72],
+    intensity: 1.53,
+    camera: [x, 0.73 * height, -0.916 * width, 0, 0.3 * height, 0, 0.71],
   };
 }
