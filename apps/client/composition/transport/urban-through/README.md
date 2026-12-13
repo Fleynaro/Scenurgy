@@ -72,3 +72,42 @@ traffic lanes with space beneath them. The unchanged exterior collectors
 have sidewalks; the upper stock is a single continuous paved strip, not
 a new pair of lanes or sidewalks. There are no turning movements, traffic,
 remote edits, land reshaping or arbitrary interchange guarantees.
+
+## Ask for the connection without naming a station
+
+[reviewThroughEnvelope](discover.ts) is a bounded read-only Director
+helper on this same edition, not a new operation or an authority source.
+It takes the exact physical requirements above. Omit `station` and/or
+`lowerAxis` to search along existing occupied public outlets. Supply
+`spanMm` as an exact span or an inclusive pair; if omitted the existing
+8–24 m stock in 2 m steps is eligible. Explicit station, orientation,
+width, headroom, grade ceiling and other bounds always remain hard. Bad
+or unrecognised fields fail rather than becoming default offers.
+
+The scan starts at genuine signed road ports serving occupied blocks,
+not names, preset coordinates, stroke order or the nearest empty tile.
+It follows continuous level approaches and nominates opposed free ends.
+Each candidate pair needs independently measured native and visible
+pavement collars. Options are ranked by their steeper approach using
+the original Float32 rims. Ties use shorter span, lower axis, X, Z.
+The rank cannot waive a support, clearance, census or grade check.
+
+There is one shared limit of eight nominated pairs and nine exact
+reviews (optionally less), not a fresh allowance for every arm. An
+overflow returns `BudgetExceeded`, never a claim that nothing can fit.
+`NoVerifiedMatch` means no candidate passed the exact receiver. No
+world write or hidden fallback happens in either case. A success returns
+the selection and the already reviewed **exact** command. Submit only
+that command via the normal host if approved. A stale source, later
+head or inherited child cannot start a new discovery against the old
+snapshot. Cold readback never re-ranks.
+
+[Discovery tests](../../../../../tests/integration/spatial/urban-through-discovery.test.ts)
+show that the first survey above, without a station or axis pin, accepts
+a 12 m span after rejecting a 10 m span. A different Z-directed outlet
+with four independent feeder strokes and two opposed pairs selects
+`[12,14]` (108.92‰ on both ramps) over the earlier `[12,7]` (137.50‰).
+With the latter station explicitly pinned, 145‰ works and 125‰ fails
+even though the other pair would fit. Both successful cold worlds retain
+their surveyed plots, landings and signed collector footways. The tests
+read both new grades directly from the indexed draw and contact vertices.
