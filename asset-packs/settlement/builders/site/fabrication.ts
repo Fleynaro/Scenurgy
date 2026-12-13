@@ -58,12 +58,16 @@ export interface SiteAssetOffer {
   /** A load-bearing interface such as a rail bed or parking apron, charged
    * to the same owner and verified with the same independently measured mesh. */
   readonly support?: (frame: Stock) => void;
-  /** Build a single distance tier using the pack's own numerical algorithms. */
+  /** Build a single tier using the pack's own numerical algorithms.
+   * The final values are the allotted pad in metres, not scale
+   * factors. A builder may size an unspecified subassembly to fit. */
   readonly survey: (
     style: SiteStyle,
     floors: number,
     seed: number,
     level: 1 | 2,
+    widthMetres: number,
+    depthMetres: number,
   ) => SiteFabrication;
   /** Independent indexed readback of required ground contacts and feature names. */
   readonly inspect: (item: SiteItem, geometry: SiteGeometry) => boolean;
@@ -359,10 +363,10 @@ export function siteAssetPack(
       water: false,
       entrance: !!offer.frontage,
       useApproach: offer.useApproach ?? false,
-      build(frame, item, _width, depth, seed, access) {
+      build(frame, item, width, depth, seed, access) {
         // The whole-site tiers use the native middle and distant meshes. LOD0
         // with fine interiors remains independently resident in the native pack.
-        const native = survey(item.style, item.floors, seed, frame.fine ? 1 : 2);
+        const native = survey(item.style, item.floors, seed, frame.fine ? 1 : 2, width, depth);
         if (access && offer.frontage)
           paveFrontage(frame, native, offer.frontage, depth / item.depth, depth, offer.support);
         else offer.support?.(frame);

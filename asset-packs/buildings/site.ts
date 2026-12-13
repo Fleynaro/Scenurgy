@@ -100,6 +100,31 @@ const front: SiteAssetOffer["inspect"] = (item, geometry) => {
   return false;
 };
 
+/** @param style - Exact individually resolved architectural intensities.
+ * @param floors - Requested storeys. @param seed - Stable native feature key.
+ * @returns The same low-level shape dials in both Site editions. */
+export function siteDwellingParameters(style: SiteStyle, floors: number, seed: number) {
+  const { architecture, richness, variation } = design(style, seed);
+  return decodeHouse({
+    ...architecture,
+    width: 9 + variation,
+    depth: 9,
+    floors,
+    plinth: 0,
+    porch: 0,
+    balcony: 0,
+    rhythm: 0.16 + variation * 0.37,
+    ornament: richness,
+    glazing: 0.2 + style.period * 0.64,
+    shutters: architecture.medieval,
+    overhang: 0.32 + 0.22 * variation,
+    pitch: 0.24 + variation * 0.55,
+    chimney: 1 - style.period,
+    dormer: richness * (1 - style.period),
+    roof: style.period > 0.74 ? "flat" : variation < 0.45 ? "hip" : "gable",
+  });
+}
+
 /** The compact 9 m minimum plan reserves up to 1.5 m per side for eaves,
  * ornament and the door landing. Larger storey counts belong to another family.
  * The standard site house remains eligible for a smaller or obstructed parcel. */
@@ -113,26 +138,22 @@ const home: SiteAssetOffer = {
   inspect: front,
   frontage: doorway,
   survey(style, floors, seed, level) {
-    const { architecture, richness, variation } = design(style, seed);
-    const p = decodeHouse({
-      ...architecture,
-      width: 9 + variation,
-      depth: 9,
-      floors,
-      plinth: 0,
-      porch: 0,
-      balcony: 0,
-      rhythm: 0.16 + variation * 0.37,
-      ornament: richness,
-      glazing: 0.2 + style.period * 0.64,
-      shutters: architecture.medieval,
-      overhang: 0.32 + 0.22 * variation,
-      pitch: 0.24 + variation * 0.55,
-      chimney: 1 - style.period,
-      dormer: richness * (1 - style.period),
-      roof: style.period > 0.74 ? "flat" : variation < 0.45 ? "hip" : "gable",
-    });
+    const p = siteDwellingParameters(style, floors, seed);
     return finish(dwelling(p, seed, level), domestic.substances(p), domestic.palette(p));
+  },
+};
+
+/** The successor fits the native roof shade against the actual reserved pad,
+ * leaving the original Site recipe and its catalog-version lock available. */
+const boundedHome: SiteAssetOffer = {
+  ...home,
+  survey(style, floors, seed, level, width, depth) {
+    const p = siteDwellingParameters(style, floors, seed);
+    return finish(
+      dwelling(p, seed, level, true, { halfWidth: width / 2, front: depth / 2 }),
+      domestic.substances(p),
+      domestic.palette(p),
+    );
   },
 };
 
@@ -246,40 +267,45 @@ function works(
 
 /** Each family can be discovered through an abstract role or a conjunction
  * of uses. In particular a factory isn't a worktop and doesn't invoke seating. */
+const uses = {
+  Housing: "Residential housing",
+  MultiFamily: "Multi-family housing",
+  Business: "Business premises",
+  Retail: "Retail premises",
+  Assembly: "Public assembly building",
+  Industry: "Industrial premises",
+  Production: "Manufacturing",
+  Warehouse: "Bulk storage",
+};
+const otherOffers = [
+  block,
+  publicBuilding("Shop", "Shop premises", ["built:Business", "built:Retail", "site:Trade"], "shop"),
+  publicBuilding("Office", "Office building", ["built:Business"], "office"),
+  publicBuilding("Hall", "Civic building", ["built:Assembly", "site:Gather"], "civic"),
+  works("Factory", "Production hall", ["built:Industry", "built:Production"], "factory"),
+  works(
+    "Depot",
+    "Distribution warehouse",
+    ["built:Industry", "built:Warehouse", "site:Storage"],
+    "warehouse",
+  ),
+];
+
+/** Original Site fabricator, pinned for all older reads. */
 export const siteBuildings = siteAssetPack(
   "built",
   "1.0.0",
-  {
-    Housing: "Residential housing",
-    MultiFamily: "Multi-family housing",
-    Business: "Business premises",
-    Retail: "Retail premises",
-    Assembly: "Public assembly building",
-    Industry: "Industrial premises",
-    Production: "Manufacturing",
-    Warehouse: "Bulk storage",
-  },
-  [
-    home,
-    block,
-    publicBuilding(
-      "Shop",
-      "Shop premises",
-      ["built:Business", "built:Retail", "site:Trade"],
-      "shop",
-    ),
-    publicBuilding("Office", "Office building", ["built:Business"], "office"),
-    publicBuilding("Hall", "Civic building", ["built:Assembly", "site:Gather"], "civic"),
-    works("Factory", "Production hall", ["built:Industry", "built:Production"], "factory"),
-    works(
-      "Depot",
-      "Distribution warehouse",
-      ["built:Industry", "built:Warehouse", "site:Storage"],
-      "warehouse",
-    ),
-  ],
-  // All seven offers inspect the same rigid local slab and first-storey
-  // entrance. They never inspect an address, yaw, neighbour or final pose;
-  // those are measured separately at each signed placement and page cook.
+  uses,
+  [home, ...otherOffers],
+  "rigid-exterior/v1",
+);
+
+/** Optional successor that sizes the shade before any indexed geometry is built.
+ * The rigid local proof key already includes the exact metric reservation. */
+export const boundedSiteBuildings = siteAssetPack(
+  "built",
+  "1.1.0",
+  uses,
+  [boundedHome, ...otherOffers],
   "rigid-exterior/v1",
 );
