@@ -32,3 +32,28 @@ missing Dwelling, different terrain packet and retired lease refuse. This is a
 headless Babylon/Havok check for the historical level, straight two-page route
 and its attached house; it does not authorize unheld areas, automatic road
 creation, the newer split/graded road editions, or claim mobile performance.
+
+## Two independently retained neighbors
+
+A second [exact catalog declaration](regional-companion.edition.ts) reads two
+separately approved incident grants and their two native road bindings. The
+original normalized scope comes from both retained grant records, never from
+the camera location or a newer recipe. The ordinary
+[paired road verifier](regional-split-frontage.ts) must re-open both independent
+publication events and their mutually measured terminal before either is
+presented. It reports every source page and each real owner; the
+[shared page projection](regional-companion-mesh.ts) rebases an already
+terminated one-page half unchanged and clips only a genuinely spanning owner
+at an authenticated page boundary. A render or collision sample on one side
+does not substitute for the other owner's proof.
+
+The [paired Continue test](../../../../tests/integration/settlement/site-paired-road-continue.test.ts)
+uses a different signed far region and authors the upper side first. Both
+owners display with normal picking attribution and separate live Havok
+contacts in the same 25-page bookmark window. Rays at three positions across
+the pavement and 15 and 80 mm either side of the authenticated terminal hit
+the correct owner at 125 mm levelling. An honestly incomplete one-road world
+and a structurally decoded archive with a changed terminal receipt both refuse.
+No intervening pages are requested and neither the prior grants nor the saved
+World change. This remains explicitly retained, level native road stock, not
+arbitrary junction commissioning or automatic additional grants.

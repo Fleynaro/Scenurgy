@@ -1,66 +1,9 @@
-import { canonicalJson } from "@scenurgy/contracts";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
-import { WorldJournal, type WorldGenesis } from "@scenurgy/world";
-import type { SiteCompanionReader } from "./companion-read";
+import { reopenCompanionRoot, type SiteCompanionReader } from "./companion-read";
 import { restoreRegionalLot } from "./regional-lot";
 import { retainedRoadForLot } from "./regional-lot-stock";
 import { houseRole } from "./regional-lot-binding";
 import { regionalHomeCompanion, regionalRoadCompanions } from "./regional-companion-mesh";
-
-/** The regional hold reader historically only opens exact roots. Rebuild
- * precisely the authenticated parent's complete short prefix for its
- * read-only use. Never expose the private journal or rerun a writer. */
-function exactParent(journal: WorldJournal) {
-  const head = journal.head(),
-    p = head.parent;
-  if (
-    !p ||
-    p.revision !== 4 ||
-    p.revision !== head.revision ||
-    p.nextSequence !== head.nextSequence ||
-    p.commandCursor !== head.commandCursor ||
-    p.commandCursor > 16 ||
-    head.writerEpoch < 2
-  )
-    return;
-  const batches = journal.batches(undefined, 16),
-    receipts = journal.commandReceipts(undefined, 16);
-  if (
-    batches.length !== p.revision ||
-    receipts.length !== p.commandCursor ||
-    [...batches, ...receipts].some(
-      (row) =>
-        row.catalog !== head.catalog || row.world !== head.world || row.timeline !== p.timeline,
-    )
-  )
-    return;
-  if (
-    batches.some((batch) => {
-      const terminal = journal.inheritedReceipt(p.timeline, batch.outcome.commandId);
-      return (
-        terminal?.kind !== "Committed" ||
-        !terminal.admission ||
-        terminal.firstSequence !== batch.firstSequence ||
-        canonicalJson(terminal.outcome) !== canonicalJson(batch.outcome)
-      );
-    })
-  )
-    return;
-  const genesis: WorldGenesis = {
-    world: head.world,
-    timeline: p.timeline,
-    seed: head.seed,
-    catalog: head.catalog,
-    writerEpoch: 1,
-    revision: 0,
-    nextSequence: 1,
-  };
-  return WorldJournal.recover(genesis, {
-    head: { ...genesis, ...p, writerEpoch: head.writerEpoch - 1 },
-    batches,
-    receipts,
-  });
-}
 
 /** Trusted archived receiver: both independent native objects plus all of the
  * original held claims. The precise slots are checked by the ordinary F11
@@ -74,8 +17,8 @@ export const readRegionalCompanions: SiteCompanionReader = async (
   const snap = journal.snapshot(),
     current = () => !signal.aborted && journal.head() === snap.head && journal.read() === snap.view;
   if (!options.services || !current()) return;
-  const reader = exactParent(journal);
-  if (!reader || !current()) return;
+  const reader = reopenCompanionRoot(journal);
+  if (reader?.head().revision !== 4 || !current()) return;
   const owner = reader.batchAtRevision(4)?.outcome.bindings[houseRole];
   if (!owner) return;
   const home = await restoreRegionalLot(reader, kit, owner, options.services, signal);

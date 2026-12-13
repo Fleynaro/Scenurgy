@@ -16,6 +16,7 @@ import {
   captureSettlementDemand,
   discoverySide,
   regionalSettlementCapability,
+  siteDiscoveryPartition,
   trialRegionalSettlement,
   verifyRegionalSettlement,
   type DiscoveryScope,
@@ -27,7 +28,7 @@ import {
   type SiteInstallation,
   type SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists";
-import type { WorldJournal } from "@scenurgy/world";
+import { WorldFault, type WorldJournal } from "@scenurgy/world";
 import {
   measuredRegionalClaim,
   readRegionalReservation,
@@ -493,4 +494,104 @@ export async function readNeighborRoadGrants(
   // Claim digests cover the whole independently observed plan, including
   // exact sub-cell rectangle, role and shared terminal witness.
   return { ...prepared, ...issued, requested: input.requested };
+}
+
+const dataObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** Recover the original bounded read policy from both *existing* grants,
+ * never derive it from a camera address, a new demand, or their envelopes.
+ * This is only input to the ordinary independent two-grant/F11 recheck.
+ * @param journal - Verified root view. @param kit - Producing exact edition.
+ * @param signal - Attached viewport lifetime. @returns Captured read request,
+ * or no pair; the result itself is neither authorization nor a native receipt. */
+export async function archivedNeighborRoadSelection(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  signal: AbortSignal,
+) {
+  const before = journal.snapshot();
+  if (
+    before.head.parent ||
+    before.head.catalog !== kit.metadata.lock ||
+    !current(journal, before, signal)
+  )
+    return undefined;
+  // This version's verified writer supports exactly one Terrain with these
+  // two incident, one-rectangle grants. An extra or missing beneficiary
+  // must never disappear from the reader's declared census.
+  let observed;
+  try {
+    observed = before.view.occupancy(siteFrame, 8);
+  } catch (error) {
+    if (error instanceof WorldFault && error.code === "BudgetExceeded") return undefined;
+    throw error;
+  }
+  const scopeIds = new Set(observed.reservations.map(({ obligation }) => obligation));
+  if (
+    scopeIds.size !== 2 ||
+    observed.reservations.length !== scopeIds.size ||
+    observed.assets.length !== 1 + scopeIds.size
+  )
+    return undefined;
+  const verified = await Promise.all(
+    [...scopeIds].map((id) => readRegionalReservation(journal, id, kit.metadata)),
+  );
+  const lower = verified.find((grant) => grant?.proof.half === "lower"),
+    upper = verified.find((grant) => grant?.proof.half === "upper");
+  if (
+    !lower ||
+    !upper ||
+    lower.proof.edition !== edition ||
+    upper.proof.edition !== edition ||
+    typeof lower.proof.cut !== "string" ||
+    upper.proof.cut !== lower.proof.cut ||
+    !current(journal, before, signal)
+  )
+    return undefined;
+  const input = lower.proof.input,
+    counterpart = upper.proof.input;
+  if (
+    !dataObject(input) ||
+    !dataObject(counterpart) ||
+    input.edition !== edition ||
+    canonicalJson(input) !== canonicalJson(counterpart) ||
+    !dataObject(input.scope) ||
+    !dataObject(input.scope.edge) ||
+    !dataObject(input.demand) ||
+    typeof input.widthMm !== "number"
+  )
+    return undefined;
+  const scope = input.scope as unknown as DiscoveryScope;
+  const anchor = {
+    world: before.head.world,
+    frame: siteFrame,
+    catalog: before.head.catalog,
+    seed: before.head.seed,
+  };
+  const policy: RegionalSelectionPolicy = {
+    discovery: {
+      ...anchor,
+      partition: siteDiscoveryPartition,
+      capability: regionalSettlementCapability,
+      mode: "discover",
+      regions: scope.regions,
+      blocked: scope.blocked,
+      maxSamples: scope.maxSamples,
+      maxPages: scope.maxPages,
+      maxBytes: scope.maxBytes,
+    },
+    demand: input.demand as unknown as RegionalSettlementDemand,
+    pavementWidthMm: input.widthMm,
+  };
+  const [x, z] = Array.isArray(scope.edge.lower) ? scope.edge.lower : [];
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(z) || !Array.isArray(scope.edge.upper))
+    return undefined;
+  const region = scope.edge.lower;
+  const reconciled = await pairedRegionalScope(policy.discovery, anchor, region, signal);
+  return reconciled.kind === "Scoped" &&
+    canonicalJson(reconciled) === canonicalJson(scope) &&
+    current(journal, before, signal)
+    ? { policy, region }
+    : undefined;
 }

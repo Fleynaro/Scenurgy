@@ -198,8 +198,8 @@ function boundPose(asset: AssetBinding, origin: Cell, turn: Turn) {
  * indexed solids. @param origin - Exact source station origin in signed mm.
  * @param pitchMm - Proven signed station width. @param pages - Original
  * physically checked addresses, never a hull-derived list.
- * @returns Two page-local fragments of the same durable owner, only if both
- * contact and optical seam cross-sections coincide. */
+ * @returns One verified containing page, or two page-local fragments of
+ * the same durable owner whose optical and solid seam sections coincide. */
 export function regionalRoadCompanions(
   asset: AssetBinding,
   draws: readonly (readonly GeometryBatch[])[],
@@ -212,14 +212,53 @@ export function regionalRoadCompanions(
     !boundPose(asset, origin, 0) ||
     draws.length !== 2 ||
     contacts.length !== 2 ||
-    pages.length !== 2 ||
+    (pages.length !== 1 && pages.length !== 2) ||
     !Number.isSafeInteger(pitchMm) ||
     pitchMm < 1000 ||
     pitchMm > 10000
   )
     return;
   const [a, b] = pages;
-  if (!a || !b) return;
+  if (!a) return;
+  const slots = validatePreparedAsset(asset.recipe).construction.slots;
+  // Reuse indexed PBR attribution across all scoped pages of each tier.
+  const painted = draws.map(
+    (tier) =>
+      roadDraws(
+        { members: tier.map((geometry) => ({ owner: asset.owner, geometry, slots })) },
+        maxScopeBytes,
+      ).batches,
+  );
+  const paint = (detail: number) => {
+    const batch = painted[detail];
+    if (!batch?.length) throw Error("Missing native road draw");
+    return batch;
+  };
+  const forPage = (page: SignedPage, near: Indexed["near"], far: Indexed["far"]) => ({
+    asset,
+    cell: page.cell,
+    indexed: { near, far },
+    bytes:
+      geometryBytes(near.batches) +
+      geometryBytes(far.batches) +
+      contactBytes(near.collision) +
+      contactBytes(far.collision),
+  });
+  if (!b) {
+    // A separately terminated owner already has a real measured end.
+    // Rebase existing faces, not a clipped strip with an invented cap.
+    const [first, second] = contacts;
+    if (!first || !second) return;
+    const near = posed(first, origin, a.nativeMm, 0);
+    const far = first === second ? near : posed(second, origin, a.nativeMm, 0);
+    return [
+      forPage(
+        a,
+        { batches: paint(0).map((draw) => posed(draw, origin, a.nativeMm, 0)), collision: near },
+        { batches: paint(1).map((draw) => posed(draw, origin, a.nativeMm, 0)), collision: far },
+      ),
+    ];
+  }
   const along = horizontal.find((i) => b.cell[i] - a.cell[i] === 1);
   if (along === undefined || b.cell[1 - along] !== a.cell[1 - along]) return;
   const axis = along === 0 ? 0 : 2,
@@ -232,34 +271,17 @@ export function regionalRoadCompanions(
   const point = (cut - origin[along]) / 1000,
     low = (cut - a.nativeMm[along]) / 1000,
     high = (cut - b.nativeMm[along]) / 1000;
-  const slots = validatePreparedAsset(asset.recipe).construction.slots;
   const fragments = [a, b].map((page, index) => {
     const read = (detail: number) => {
-      const geometry = draws[detail],
-        collision = contacts[detail];
-      if (!geometry || !collision) throw Error("Missing actual road tier");
-      const { batches } = roadDraws(
-        { members: geometry.map((part) => ({ owner: asset.owner, geometry: part, slots })) },
-        maxScopeBytes,
-      );
+      const collision = contacts[detail];
+      if (!collision) throw Error("Missing actual road contact");
       const plane: Plane = { axis, point, sign: index === 0 ? -1 : 1 };
-      const owned = batches
+      const batches = paint(detail)
         .map((mesh) => sliceRoad(mesh, plane, origin, page.nativeMm))
         .filter((m) => m.indices.length > 0);
-      const solid = sliceRoad(collision, plane, origin, page.nativeMm);
-      return { batches: owned, collision: solid };
+      return { batches, collision: sliceRoad(collision, plane, origin, page.nativeMm) };
     };
-    const indexed: Indexed = { near: read(0), far: read(1) };
-    return {
-      asset,
-      cell: page.cell,
-      indexed,
-      bytes:
-        geometryBytes(indexed.near.batches) +
-        geometryBytes(indexed.far.batches) +
-        contactBytes(indexed.near.collision) +
-        contactBytes(indexed.far.collision),
-    };
+    return forPage(page, read(0), read(1));
   });
   const [lo, hi] = fragments;
   if (!lo || !hi) return;

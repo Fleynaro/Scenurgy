@@ -511,12 +511,22 @@ async function independentlyGrantedSides(
     }
   }
   const own = prepared.requested === "lower" ? lower : upper;
+  const frames = (half: RegionalRoadHalf) => {
+    const { originMm, pages } = prepared.physical[half].evidence;
+    return { originMm, pages };
+  };
   return current(journal, before, signal)
     ? {
         own,
         hold: prepared[prepared.requested].edge,
         retained,
         seam: prepared.seam,
+        source: prepared.physical.source.owner,
+        pages: {
+          lower: frames("lower"),
+          upper: frames("upper"),
+        },
+        claims: [...prepared.lower.claims, ...prepared.upper.claims],
       }
     : undefined;
 }
@@ -604,6 +614,13 @@ export async function readIndependentlyGrantedRoadPair(
   );
   const [lower, upper] = known?.retained ?? [];
   return known && lower && upper && lower.used.obligation !== upper.used.obligation
-    ? { lower, upper, seam: known.seam }
+    ? {
+        lower,
+        upper,
+        seam: known.seam,
+        source: known.source,
+        pages: known.pages,
+        claims: known.claims,
+      }
     : undefined;
 }

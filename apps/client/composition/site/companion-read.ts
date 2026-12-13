@@ -1,5 +1,10 @@
 import { canonicalJson, type DurableId } from "@scenurgy/contracts";
-import type { AssetBinding, PlanarReservation, WorldJournal } from "@scenurgy/world";
+import {
+  WorldJournal,
+  type AssetBinding,
+  type PlanarReservation,
+  type WorldGenesis,
+} from "@scenurgy/world";
 import {
   siteFrame,
   type SiteInstallation,
@@ -64,6 +69,63 @@ export type SiteCompanionReader = (
     readonly services?: SiteCompanionServices;
   },
 ) => Promise<SiteCompanionProjection | undefined>;
+
+/** The regional hold reader historically only opens exact roots. Rebuild
+ * precisely the authenticated parent's complete short prefix for its
+ * read-only use. Never expose the private journal or rerun a writer. */
+export function reopenCompanionRoot(journal: WorldJournal) {
+  const head = journal.head(),
+    p = head.parent;
+  if (
+    !p ||
+    !Number.isSafeInteger(p.revision) ||
+    p.revision < 1 ||
+    p.revision > 16 ||
+    p.revision !== head.revision ||
+    p.nextSequence !== head.nextSequence ||
+    p.commandCursor !== head.commandCursor ||
+    p.commandCursor > 16 ||
+    head.writerEpoch < 2
+  )
+    return;
+  const batches = journal.batches(undefined, 16),
+    receipts = journal.commandReceipts(undefined, 16);
+  if (
+    batches.length !== p.revision ||
+    receipts.length !== p.commandCursor ||
+    [...batches, ...receipts].some(
+      (row) =>
+        row.catalog !== head.catalog || row.world !== head.world || row.timeline !== p.timeline,
+    )
+  )
+    return;
+  if (
+    batches.some((batch) => {
+      const terminal = journal.inheritedReceipt(p.timeline, batch.outcome.commandId);
+      return (
+        terminal?.kind !== "Committed" ||
+        !terminal.admission ||
+        terminal.firstSequence !== batch.firstSequence ||
+        canonicalJson(terminal.outcome) !== canonicalJson(batch.outcome)
+      );
+    })
+  )
+    return;
+  const genesis: WorldGenesis = {
+    world: head.world,
+    timeline: p.timeline,
+    seed: head.seed,
+    catalog: head.catalog,
+    writerEpoch: 1,
+    revision: 0,
+    nextSequence: 1,
+  };
+  return WorldJournal.recover(genesis, {
+    head: { ...genesis, ...p, writerEpoch: head.writerEpoch - 1 },
+    batches,
+    receipts,
+  });
+}
 
 const issued = new WeakMap<
   SiteCompanionProjection,
