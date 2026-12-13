@@ -51,6 +51,33 @@ benchmark.
 | Rooms and vegetation | [Signed Levels turns](../tests/integration/settlement/room-turns.test.ts) restore an 11-room furnished graph with two loops and one traversed curved passage. [Slope contacts](../tests/integration/settlement/shoulder.test.ts) preserve lower branches on the downhill side without adding triangles or bytes in the measured cases. | The curve is one terminal connection; no arbitrary curved graph. Asymmetric tree shaping still needs a reviewed capture, CPU comparison and device evidence. |
 | Far world and retained intent | [Continue](../tests/integration/settlement/site-paired-road-continue.test.ts) opens two existing owners in 25 chunks; shared source reuse lowers input bytes from 218,839 to 166,174 in that case, with resident size unchanged. [Ranked raised pair](../tests/integration/settlement/site-regional-selection.test.ts) separately accepts an existing hold and atomically births a verified road and house, then cold-reconstructs the transition. | [Optional flight review](../tests/integration/settlement/site-flight-region.test.ts) now selects one bounded window from the viewport and reads the saved hard continuation declaration; missing intent does not grant default permission. G still streams terrain. Eligible live roots can now explicitly approve a hold and separately publish the pair. The old live viewport is not updated immediately; ordinary Continue → Free flight → G reopens the verified pair at the far bookmark with 25 terrain pages and actual native support. No generic automatic distant metropolis or all-world Continue yet. |
 
+Follow-up checks use distinct, explicitly installed editions and local native
+receivers. None silently changes the default or adds a release attestation.
+
+- [District crossing](../tests/integration/spatial/urban-overpass-world.test.ts):
+  two retained apartment-and-shop districts, in different orientations, keep
+  their verified lower roads and their owners. Each admits a separate 16 m
+  deck with 3.955 m of measured clearance. A 4 m requirement and an unrelated
+  road are refused. This does not yet provide an upper approach or a connected
+  driving interchange.
+- [Three-storey rooms](../tests/integration/player/interior-relays.test.ts):
+  the experimental relay edition restores nine furnished rooms, two selected
+  curves and two distinct stair flights. Native walking after recovery covers
+  all 62 risers in each direction without a position reset. The public
+  two-storey option is unchanged.
+- [Two far writes on one timeline](../tests/integration/settlement/site-regional-sequence.test.ts):
+  independently reviewed reserve and build commands publish two road-and-home
+  pairs 576 m apart, both over 7,700 km from the start, without generating the
+  intervening chunks. Both recover together; overlap, edited evidence and
+  out-of-budget history are refused. No default Continue renderer or flight
+  writer reads this experimental sequence yet.
+- [Native terrain](../tests/integration/settlement/signed-basin.test.ts) and
+  [derived services](../tests/integration/generation/site-relational-treatment.test.ts):
+  separate local integrations exercise a remote exterior basin and a retained
+  local cavern, and verify an exact native alternative after a real
+  first-provider refusal. Neither proves a remote excavation or an unrestricted
+  semantic search.
+
 The focused release preflight still reports seven blockers: the release manifest,
 assertion mapping and local suite profiles, plus independent architecture,
 physical mobile, reviewed visual and configured text-adapter evidence.
