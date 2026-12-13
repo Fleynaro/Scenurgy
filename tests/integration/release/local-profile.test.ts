@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import {
+  localChainedClosure,
   localCrossPackComposition,
   localSignedFeedback,
   localStage1Profile,
@@ -166,41 +167,44 @@ it("selects only the four original production cases for the named source feedbac
   }
 });
 
-it("limits the cross-pack evidence run to the named cases and one worker", () => {
-  const candidate = checkout();
-  try {
-    const result = candidate.run("--profile", localCrossPackComposition.profile);
-    expect(result).toMatchObject({
-      exit: 1,
-      report: {
-        ...scope,
-        assertion: localCrossPackComposition.assertion,
-        profile: localCrossPackComposition.profile,
-        status: "failed",
-        passedCases: 0,
-        cases: localCrossPackComposition.fixtures.map((c) => ({ ...c, status: "not-run" })),
-      },
-    });
-    // Escaped exact test titles and checked files are the complete child
-    // scope. The deliberately empty runner cannot attest any of them.
-    const args: unknown = JSON.parse(readFileSync(candidate.called, "utf8"));
-    if (!Array.isArray(args)) throw Error("Missing bounded child arguments");
-    const flags: readonly unknown[] = args;
-    expect(flags).toContain("--minWorkers=1");
-    expect(flags).toContain("--maxWorkers=1");
-    expect(flags).toContain("--no-file-parallelism");
-    const pattern = flags[flags.indexOf("--testNamePattern") + 1];
-    if (typeof pattern !== "string") throw Error("Missing checked-in title filter");
-    const filter = new RegExp(pattern, "u");
-    for (const { title } of localCrossPackComposition.fixtures) {
-      expect(filter.test(title)).toBe(true);
-      expect(filter.test(title + " edited")).toBe(false);
+it.each([localCrossPackComposition, localChainedClosure])(
+  "$profile runs only named cases on one worker",
+  (selected) => {
+    const candidate = checkout();
+    try {
+      const result = candidate.run("--profile", selected.profile);
+      expect(result).toMatchObject({
+        exit: 1,
+        report: {
+          ...scope,
+          assertion: selected.assertion,
+          profile: selected.profile,
+          status: "failed",
+          passedCases: 0,
+          cases: selected.fixtures.map((c) => ({ ...c, status: "not-run" })),
+        },
+      });
+      // Escaped exact test titles and checked files are the complete child
+      // scope. The deliberately empty runner cannot attest any of them.
+      const args: unknown = JSON.parse(readFileSync(candidate.called, "utf8"));
+      if (!Array.isArray(args)) throw Error("Missing bounded child arguments");
+      const flags: readonly unknown[] = args;
+      expect(flags).toContain("--minWorkers=1");
+      expect(flags).toContain("--maxWorkers=1");
+      expect(flags).toContain("--no-file-parallelism");
+      const pattern = flags[flags.indexOf("--testNamePattern") + 1];
+      if (typeof pattern !== "string") throw Error("Missing checked-in title filter");
+      const filter = new RegExp(pattern, "u");
+      for (const { title } of selected.fixtures) {
+        expect(filter.test(title)).toBe(true);
+        expect(filter.test(title + " edited")).toBe(false);
+      }
+      expect(flags.slice(flags.indexOf("--testNamePattern") + 2)).toEqual([
+        ...new Set(selected.fixtures.map(({ file }) => file)),
+      ]);
+      expect(candidate.git("status", "--porcelain")).toBe("");
+    } finally {
+      rmSync(candidate.cwd, { recursive: true, force: true });
     }
-    expect(flags.slice(flags.indexOf("--testNamePattern") + 2)).toEqual([
-      ...new Set(localCrossPackComposition.fixtures.map(({ file }) => file)),
-    ]);
-    expect(candidate.git("status", "--porcelain")).toBe("");
-  } finally {
-    rmSync(candidate.cwd, { recursive: true, force: true });
-  }
-});
+  },
+);

@@ -16,6 +16,13 @@ After `npm ci` on the exact Node version in `.nvmrc`, choose one checked-in
 | GD04 signed frontage feedback        | `npm run verify:stage1:local -- --profile node-single-worker-signed-frontage-feedback-v1` | Four real [signed district cases](../../tests/integration/player/p20-district-floor-retry.test.ts): measured refusal then a legal storey on the same lot, byte-exact old cold replay, fixed-storey refusal without publication, and closed frontage distinct from native stock refusal.                                                                                                                                                                                                     |
 | GD03 cross-pack regression support   | `npm run verify:stage1:local -- --profile node-single-worker-cross-pack-composition-v1`   | Five already reviewed source cases: a [mixed Standard publication and atomic refusal](../../tests/integration/player/p20-composed-world.test.ts), [an independently fitted apartment walk](../../tests/integration/settlement/shared-infill.test.ts), [a fitted house recovered in the ordinary Player](../../tests/integration/player/p20-fitted-home.test.ts), and a [cold market with independently supported native fixtures](../../tests/integration/player/p20-verge-market.test.ts). |
 
+For GD01 source witnesses, run
+`npm run verify:stage1:local -- --profile node-single-worker-chained-native-closure-v1`.
+Four exact cases cover [inferred functions and locally derived treatment](../../tests/integration/generation/site-composition.test.ts)
+and [physical fallback, cold replay and atomic refusal](../../tests/integration/generation/site-relational-treatment.test.ts).
+The latter two use the explicitly linked relational edition. This neither
+enables it in Standard nor closes the complete GD01 production gate.
+
 These GD03 cases exercise different known production boundaries; they do not
 claim a single city with every pack or replace novel scoped composition,
 precommitted unseen properties, or any release assertion. One Vitest worker

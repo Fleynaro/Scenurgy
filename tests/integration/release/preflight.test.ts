@@ -342,6 +342,15 @@ it("runs the actual CLI against a clean candidate without modifying Git, snapsho
         "npm run verify:stage1:local -- --profile node-single-worker-cross-pack-composition-v1",
       expectedCases: 5,
     },
+    {
+      scope: "local-stage1-source",
+      releaseAuthority: false,
+      assertion: "goal-driven/GD01/local-chained-closure",
+      profile: "node-single-worker-chained-native-closure-v1",
+      reproduce:
+        "npm run verify:stage1:local -- --profile node-single-worker-chained-native-closure-v1",
+      expectedCases: 4,
+    },
   ]);
   for (const code of [
     "AssertionCatalogIncomplete",

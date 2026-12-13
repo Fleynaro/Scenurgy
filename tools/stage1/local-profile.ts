@@ -112,7 +112,48 @@ export const localCrossPackComposition = {
   ] as const satisfies readonly (ExactVitestCase & { readonly id: string })[],
 } as const;
 
-const localProfiles = [localStage1Profile, localSignedFeedback, localCrossPackComposition] as const;
+const composition = "tests/integration/generation/site-composition.test.ts";
+const relational = "tests/integration/generation/site-relational-treatment.test.ts";
+
+/** Source witnesses for differently scoped derivation, followed by physical
+ * fallback and refusal. This is not the complete GD01 production gate. */
+export const localChainedClosure = {
+  assertion: "goal-driven/GD01/local-chained-closure",
+  profile: "node-single-worker-chained-native-closure-v1",
+  reproduce:
+    "npm run verify:stage1:local -- --profile node-single-worker-chained-native-closure-v1",
+  fixtures: [
+    {
+      id: "inferred-roles-from-world-only-needs",
+      file: composition,
+      title:
+        "Director requirements through production admission, goal closure and replay 01 supplies functions without any authored roles",
+    },
+    {
+      id: "local-treatment-of-inferred-visitors",
+      file: composition,
+      title:
+        "independent recombinations 17 applies a typed local finish to the inferred users of a work surface",
+    },
+    {
+      id: "cold-exact-native-branch-after-first-refusal",
+      file: relational,
+      title: "replays the exact transitive treatment after a native symbolic alternative fails",
+    },
+    {
+      id: "preserve-an-authored-finish-atomically",
+      file: relational,
+      title: "cannot erase a hard authored finish or publish a partially satisfied chain",
+    },
+  ] as const satisfies readonly (ExactVitestCase & { readonly id: string })[],
+} as const;
+
+const localProfiles = [
+  localStage1Profile,
+  localSignedFeedback,
+  localCrossPackComposition,
+  localChainedClosure,
+] as const;
 
 /** @param argv - Empty for the preserved default, otherwise one known profile key.
  * @returns A checked-in exact fixture list. No flag, selector, shell command or
