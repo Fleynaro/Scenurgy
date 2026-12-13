@@ -153,6 +153,8 @@ export function embedCircuit(
   propagation?: {
     probe?: TrialProbe | undefined;
     allowance?: number;
+    /** One optional receiver axis, in existing lateral stations. */
+    landingColumn?: number;
     /** Optional compatible second-flight destinations, computed from incidence.
      * No secondary search may reset the same station account. */
     nextFlights?: (primary: BoundedGraph["edges"][number]) => BoundedGraph["edges"];
@@ -195,6 +197,8 @@ export function embedCircuit(
         start >= 5 &&
         start < 10 &&
         start !== 7 &&
+        (propagation?.landingColumn === undefined ||
+          stations[start]?.[0] === propagation.landingColumn) &&
         (a !== undefined || !used.has(start)) &&
         (b === undefined ? !used.has(start + 5) : b === start + 5)
       );

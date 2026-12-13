@@ -200,6 +200,7 @@ function closureRoot(
  * @param selector - Only this edition may accept explicit edge labels.
  * @param measuredPitch - Installed structural pitch, not a reported mesh extent.
  * @param relay - Allow exactly one further flight in a distinct column.
+ * @param outlet - A separate receiving proof owns this one extra sweep at the upper landing.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
 export function verifyCirculation(
@@ -210,6 +211,7 @@ export function verifyCirculation(
   selector?: string,
   measuredPitch?: number | TierPitches,
   relay = false,
+  outlet?: { edge: string; run: string },
 ) {
   const tiers = typeof measuredPitch === "object" ? measuredPitch : undefined;
   const lower = typeof measuredPitch === "number" ? measuredPitch : tiers?.[0];
@@ -264,6 +266,7 @@ export function verifyCirculation(
   // A face without a physical support slot cannot discharge an edge. The
   // named floor inventory also rules out an extra, unrequested shortcut.
   const spans = new Set(["stem", "entry", ...topology.graph.edges.map((e) => edgeId(e.id))]);
+  if (outlet) spans.add(outlet.run);
   for (const batch of mesh.batches)
     for (const range of batch.parts) {
       if (!range.part.endsWith(".floor.deck") && !range.part.endsWith(".tread.deck")) continue;
@@ -383,6 +386,7 @@ export function verifyCirculation(
       return false;
   }
   const upper = rises.get(1);
+  if (outlet && upper?.id !== edgeId(outlet.edge)) return false;
   return verifyWing(
     true,
     item,

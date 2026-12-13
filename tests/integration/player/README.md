@@ -57,6 +57,16 @@ rejects a changed target, a transposed pair of rises and a one-ULP shift
 of the upper landing on the far stream.
 Run `npx vitest run tests/integration/player/relay-circuit.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Paired upper passages](raised-receiver.test.ts) binds a directed graph
+edge to a second owner's raised deck using an optional
+[Levels edition](../../../asset-packs/levels/site/README.md#paired-upper-passages).
+The two independently surveyed rectangles meet on an exact uploaded sill
+and crown. A cold Babylon/Havok walk covers both halves in both directions.
+Tests also remove a support, shift a lip, insert an overhead obstruction,
+drop a contact on the far tier after save, cancel the local search, and
+refuse unmatched, closed and incorrectly directed requests atomically.
+Run `npx vitest run tests/integration/player/raised-receiver.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Neighbouring venues](neighbouring-rooms.test.ts) joins a cyclic hub to a
 branching annex. They reuse local node and edge names; their entrances,
 desk-and-chair pair and hamper remain owner-scoped. One cold actor walks

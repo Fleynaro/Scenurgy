@@ -50,6 +50,7 @@ function nested(fit: Fit, graph: BoundedGraph, primary: Edge, accepts?: Eligible
  * @param seed - Only breaks ties between second flights.
  * @param probe - Existing shared domain and trial meter.
  * @param accepts - Optional independent socket obligations from the sweep.
+ * @param landingColumn - Installed physical receiver, if the flight has an external mate.
  * @returns One joint assignment on the existing three-row envelope. Both
  * longitudinal bands are elongated, so the upper landing and all returns
  * agree even when the ascent feeds a network with no single-socket end.
@@ -60,13 +61,27 @@ function paired(
   seed: number,
   probe?: TrialProbe,
   accepts?: Eligible,
+  landingColumn?: number,
 ) {
   const byAddress = (a: Edge, b: Edge) =>
     fraction(seed, "rise/upper/" + a.id) - fraction(seed, "rise/upper/" + b.id);
   return embedCircuit(graph, seed, 3, () => fit, {
     probe,
+    ...(landingColumn !== undefined && { landingColumn }),
     nextFlights: (first) => nested(fit, graph, first, accepts).sort(byAddress),
   });
+}
+
+/** @param edge - Exact authored ascent whose arrival must serve a port.
+ * @param column - Installed column on the free boundary of the station domain.
+ * @returns A constrained embedding, not a sequence of restarts that could
+ * spend a fresh budget for every candidate stair. */
+export function arrivingAt(edge: string, column: number): CircuitFit {
+  return (graph, seed, floors, probe) => {
+    const fit = supportedNetwork(graph);
+    if (floors !== 3 || !fit) throw RangeError("Expected three connected levels");
+    return paired(graph, fit, seed, probe, (_, second) => second.id === edge, column);
+  };
 }
 
 /** A larger parcel is offered only when three levels are requested.

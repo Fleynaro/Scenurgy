@@ -68,7 +68,7 @@ export function curved({ at, rim }: Fan) {
 /** @param id - Stable semantic path of this module and its connector.
  * @param a - Landing centre. @param b - End-room centre at the same elevation.
  * @param mesh - Independent transfer. @param source - Portal owner.
- * @param target - Opposing room, not a connector-local endpoint.
+ * @param target - Opposing room, or null when another owner receives the outer plane.
  * @returns Each shoulder and the centreline must cross three contiguous,
  * correctly oriented surfaces: landing, sweep, then room. In addition, reject
  * ANY obstacle entering the entire walk prism, not only one of the three rays.
@@ -79,7 +79,7 @@ export function reachable(
   b: Vec3,
   mesh: SiteGeometry,
   source = "rear",
-  target = id,
+  target: string | null = id,
 ) {
   const dx = b[0] - a[0],
     dz = b[2] - a[2],
@@ -100,7 +100,7 @@ export function reachable(
           ? 0
           : range.part.startsWith("link." + id + ".") && range.part.endsWith(".floor.deck")
             ? 1
-            : range.part === "cell." + target + ".floor.deck"
+            : target !== null && range.part === "cell." + target + ".floor.deck"
               ? 2
               : -1;
       for (let i = 3 * range.firstFace; i < 3 * (range.firstFace + range.faceCount); i += 3) {
@@ -150,7 +150,7 @@ export function reachable(
       z = span.to;
       prior = span.region;
     }
-    if (prior !== 2 || z < length - tolerance) return false;
+    if (prior !== (target === null ? 1 : 2) || z < length - tolerance) return false;
   }
   return true;
 }

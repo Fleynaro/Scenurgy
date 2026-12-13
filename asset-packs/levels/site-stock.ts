@@ -2,6 +2,7 @@ import type {
   SiteProviderLink,
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
+import { connectRelay } from "./site/exchange";
 import { calibrateRelay } from "./site/calibration";
 import { clearWidth, nativeStorey, serviceFloor, stairCount } from "./site/plan";
 import { buildWing } from "./site/project";
@@ -562,4 +563,21 @@ export const stackedRooms: SiteProviderPack = {
  * elevations; neither a shape nor a retained command changes the pitch. */
 export function calibratedRooms(lowerM: number, upperM: number): SiteProviderPack {
   return calibrateRelay(stackedRooms, stackedInterior, lowerM, upperM);
+}
+
+/** @param lowerM - Lower rise in metres. @param upperM - Upper rise in metres.
+ * @param column - Signed lateral station, relative to the host front.
+ * @returns A closed-by-default installation offering a matched external
+ * landing. The old ground access contract and historical locks are unchanged. */
+export function linkedRooms(
+  lowerM: number,
+  upperM: number,
+  column: -2 | -1 | 1 | 2,
+): SiteProviderPack {
+  return connectRelay(
+    calibratedRooms(lowerM, upperM),
+    stackedInterior.form,
+    [lowerM, upperM],
+    column,
+  );
 }

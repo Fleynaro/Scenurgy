@@ -23,10 +23,17 @@ function middle(a: Vec3, b: Vec3): Vec3 {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 }
 
+interface Handoff {
+  readonly owner: string;
+  readonly part: string;
+  readonly passage: string;
+}
+
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
  * packet. @param host - Signed room graph and measured exterior pose.
  * @param allEnds - Also probe each simple terminal for a sealed far wall.
  * @param risers - Independently expected per-step rises, in order from the street.
+ * @param handoff - Optional independently owned plateau beyond one selected upper flight.
  * @returns The departure and a reusable excursion from a live foot pose.
  * Read targets from delivered fans and ring chords, then submit ordinary
  * finite movement commands to the near controller only.
@@ -37,17 +44,21 @@ export function roomCircuit(
   host: SitePlacement,
   allEnds = false,
   risers?: readonly [number, number],
+  handoff?: Handoff,
 ) {
   const topology = host.topology;
   if (!topology) throw Error("Missing graph");
   const { nodes, edges } = topology.graph;
   const root = nodes.find((n) => edges.every((e) => e.to !== n));
   if (!root) throw Error("Missing source");
+  let destination: Vec3 | undefined;
   const landings = new Map<string, Vec3>();
   const bays = new Map<string, { from: Vec3; to: Vec3 }[]>();
   const inventory = new Set<string>();
   for (const b of mesh.batches)
     for (const run of b.parts) {
+      if (handoff && run.owner === handoff.owner && run.part === handoff.part)
+        destination = point(b, 3 * run.firstFace);
       if (run.owner !== host.id) continue;
       if (/\.(?:tread|floor)\.deck$/u.test(run.part)) inventory.add(run.part);
       const name = /^cell\.n_([^.]+)\.floor\.deck$/u.exec(run.part)?.[1];
@@ -109,7 +120,7 @@ export function roomCircuit(
     const retreat = new Set<string>();
     const hit = (path: Vec3) => surfaces.inspect(path, [0, -1, 0], 1);
     expect(hit(c.snapshot()?.centre ?? start)).toMatchObject({ owner: null, part: "path" });
-    function move(target: Vec3, slot: string, group: Set<string>, wall = false) {
+    function move(target: Vec3, slot: string, group: Set<string>, wall = false, level?: number) {
       for (;;) {
         const before = c.snapshot();
         if (!before || ++ticks > 6000) throw Error("No complete route");
@@ -149,6 +160,15 @@ export function roomCircuit(
             "Interior borrowed another owner's support " +
               JSON.stringify({ s, pose: m.pose, slot, ticks }),
           );
+        if (level !== undefined && handoff) {
+          if (
+            (s.owner !== host.id && s.owner !== handoff.owner) ||
+            Math.abs(m.pose.centre[1] - level) > 0.0001
+          )
+            throw Error("External crossing left the supported plateau");
+          if (s.owner === handoff.owner && s.part === handoff.passage)
+            group.add(handoff.owner + ":" + handoff.passage);
+        }
         if (s.owner === host.id) {
           group.add(s.part);
         }
@@ -173,7 +193,7 @@ export function roomCircuit(
         visited.add(edge.id);
         const branch = bays.get(edge.id);
         const path = [floor(id)];
-        if (branch && topology?.selection?.edges.includes(edge.id)) {
+        if (!handoff && branch && topology?.selection?.edges.includes(edge.id)) {
           for (const ring of branch) path.push(ring.from);
           const last = branch.at(-1);
           if (!last) throw Error("Empty passage");
@@ -183,7 +203,23 @@ export function roomCircuit(
         path.push(end);
         for (const target of path.slice(1)) move(target, edge.id, onward);
         const bent = topology?.selection?.edges.includes(edge.id);
-        if (
+        if (bent && handoff) {
+          if (!destination || destination[1] !== end[1])
+            throw Error("Absent or sloped external deck");
+          const origin = c.snapshot();
+          if (!origin) throw Error("Missing departure");
+          move(destination, edge.id, onward, false, origin.centre[1]);
+          const reached = c.snapshot();
+          if (!reached) throw Error("No receiver");
+          expect(reached.centre[1]).toBeCloseTo(origin.centre[1], 5);
+          expect(reached.support).toBe("site:" + handoff.owner);
+          expect(hit(reached.centre)).toMatchObject({ owner: handoff.owner, part: handoff.part });
+          move(end, edge.id, retreat, false, origin.centre[1]);
+          for (const group of [onward, retreat])
+            expect(group.has(handoff.owner + ":" + handoff.passage)).toBe(true);
+          expect(hit(c.snapshot()?.centre ?? start)?.owner).toBe(host.id);
+          checked.add(edge.id);
+        } else if (
           bent ||
           (allEnds && !edges.some((e) => e !== edge && (e.from === edge.to || e.to === edge.to)))
         ) {
@@ -229,14 +265,16 @@ export function roomCircuit(
 
 /** @param plan - Checked survey. @param mesh - Its transferred stock.
  * @param host - Named modular Level. @param risers - Expected dyadic service steps.
+ * @param handoff - Named far end of an optional exterior transfer.
  * @returns Its standalone walk length. */
 export function walkRooms(
   plan: SitePlan,
   mesh: SiteGeometry,
   host: SitePlacement,
   risers?: readonly [number, number],
+  handoff?: Handoff,
 ) {
-  const { run, start } = roomCircuit(plan, mesh, host, false, risers);
+  const { run, start } = roomCircuit(plan, mesh, host, false, risers, handoff);
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const spawn = ground.controller.reset(ground.current(), start);
     expect(spawn, JSON.stringify(spawn)).toMatchObject({

@@ -408,6 +408,41 @@ entry. The street is still the sole exit. Existing 1.13 worlds keep their
 uniform rises and pins. This is an optional installed survey contract,
 not a change to the default or to an imported draft.
 
+### Paired upper passages
+
+Install [linkedRooms](exchange.ts) instead of the closed pack for a new
+**1.15.0** World. `linkedRooms(lowerM, upperM, column)` keeps the pitch
+rules above. The last argument selects a lateral station on the host's
+rear boundary, in units of 8 m (−2, −1, 1 or 2). The internal solver
+assigns the requested upper arrival to that column under the same 1,024
+trial account. It does not infer an opening from a neighbouring parcel.
+
+1. Give a three-storey interior the usual `rooms:circulation` graph.
+   Add `rooms:upperExit(host, selection)`, where the shape is a directed
+   subgraph containing **one** existing edge with the same ID and endpoints.
+   Its arrival must be the second flight's upper landing. No selection
+   means the original closed post-state, not a guessed outgoing link.
+2. Ask for another entity of type `rooms:Annex`. This is an independently
+   graded receiving chamber with no ground entrance. Place the two dry
+   parcels so the raised departure (local −Z) and receiving (+Z) planes
+   meet. The chamber has its own survey identity, collision and materials.
+   They share no floor, wall, height offset or mutable provider state.
+3. [Measured readback](read-exchange.ts) checks each real floor fan,
+   the 2.5 × 2.625 m transfer's deck, roof, plinths, and three clearance
+   cuts in both tiers. A mandatory survey check pairs the two outer planes
+   one-to-one in the actual rigid frame. Normals oppose and the sill and
+   crown match at uploaded Float32 precision and on the external 0.5 mm
+   lattice. This check applies even without a requested absolute datum.
+
+The [public command and cold walk](../../../tests/integration/player/raised-receiver.test.ts)
+use 4 m stations. The 11 × 21 and 3 × 3 parcels meet at Z = −38 m,
+with the chamber displaced 8 m laterally. The visitor climbs two real
+flights, crosses at Y = 6 m to the second owner and returns without a reset.
+An orphan, competing receipt or blocked passage rejects the candidate.
+This is a parcel-to-parcel transfer in a single survey, **not** a second
+street terminal, a ground cut, a cave, arbitrary routing or a change to
+the default Player. Existing 1.13 and 1.14 receipts stay closed.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

@@ -233,7 +233,7 @@ function support(
  * @param pairedPanels - Compact only the separate envelope receipts.
  * @param seed - Stable variation address. Foundations follow the real polygon
  * or tread, so an upper room and stairs are never floating above the terrain. */
-function mount(
+export function mount(
   frame: SiteStockFrame,
   module: AssemblyModule,
   seed: number,
@@ -292,6 +292,7 @@ function mount(
  * @param native - Explicit slot contract including the plinth and sill.
  * @param steps - Bind actual floor fan and stair surfaces to measured walking.
  * @param relay - Admit two flights with independent lower and upper fans.
+ * @param complete - Install a verified outward socket before emitting any faces.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
@@ -304,6 +305,7 @@ export function buildWing(
   native = false,
   steps = false,
   relay: boolean | TierPitches = false,
+  complete?: (wing: ReturnType<typeof planWing>, depth: number) => void,
 ): SiteStockRecipe["build"] {
   const pitch = typeof relay === "boolean" ? nativeStorey : relay;
   const lower = typeof pitch === "number" ? pitch : pitch[0];
@@ -322,6 +324,7 @@ export function buildWing(
       steps ? pitch : undefined,
       Boolean(relay),
     );
+    complete?.({ cells, runs, entry }, depth);
     // A graph can change which ending, orientation and floor carries
     // the vertical link. Resolve only after the bounded station solver;
     // never parse node names or rebuild the plan to recover that choice.
