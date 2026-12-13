@@ -1,3 +1,4 @@
+import type { ColdDistrictMeasurements } from "./cold-measurement";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { tryBlockStreets } from "./block-search";
 import { readBlockStreets } from "./block-streets";
@@ -287,12 +288,14 @@ export function populateDistricts(
  * proposal scores or trial order. The returned field has no parcel grading:
  * a proposed building cannot flatten the site to establish its own validity.
  * @param request - Immutable signed purposes. @param field - Verified raw field.
- * @param kit - Independently installed authority. @returns Admitted dry graph
+ * @param kit - Independently installed authority. @param coldGeometry - Optional exact cold measurements.
+ * @returns Admitted dry graph
  * or no authorized projection. */
 export function checkedNetwork(
   request: SiteRequest,
   field: SiteFrontier,
   kit: AuthorizedKit,
+  coldGeometry?: ColdDistrictMeasurements,
 ): SiteFrontier | undefined {
   const { plan } = field;
   try {
@@ -321,7 +324,7 @@ export function checkedNetwork(
           );
     if (!source) return;
     return verifyDistrictNetwork(
-      authorized(kit, source),
+      { ...authorized(kit, source), ...(coldGeometry && { coldGeometry }) },
       request.frontages,
       plan.districts,
       plan.avenue,
@@ -336,6 +339,7 @@ export function checkedNetwork(
 /** @param request - Immutable application demands. @param plan - Candidate
  * complete layout. @param kit - Trusted resolver and source of authorization.
  * @param dense - Optional delivery-wide account and lifetime owned by the independent F11 caller.
+ * @param cold - Only the exact previously measured rigid bodies in this cold invocation.
  * @returns Independent physical, grant and type readback. No search is repeated
  * on replay. Unrequested details are rejected even on an enabled installation. */
 export function checkDistricts(
@@ -343,6 +347,7 @@ export function checkDistricts(
   plan: SitePlan,
   kit: AuthorizedKit,
   dense?: { readonly budget: SpatialBudget; readonly signal: AbortSignal },
+  cold?: ColdDistrictMeasurements,
 ): boolean {
   if (
     plan.blockStreets !== undefined &&
@@ -372,7 +377,10 @@ export function checkDistricts(
   }
   try {
     const field = planSiteFrontier(request, plan, kit.stock);
-    return field.kind === "Planned" && !!checkedNetwork(request, field, kit);
+    return (
+      field.kind === "Planned" &&
+      !!checkedNetwork(request, field, kit, cold?.covers(request, plan, kit) ? cold : undefined)
+    );
   } catch {
     return false;
   }

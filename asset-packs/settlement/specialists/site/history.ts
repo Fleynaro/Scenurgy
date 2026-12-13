@@ -1,3 +1,4 @@
+import { ColdDistrictMeasurements } from "../../site/regions/cold-measurement";
 import { checkDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
 import {
@@ -240,16 +241,18 @@ export async function prepareBatch(
   return freezeData({ ...retained, proposal, assets });
 }
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
+ * @param cold - Optional independently measured readback of the same frozen restore.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
 export function matches(
   view: WorldView,
   trial: CheckedSite,
   installation: SiteInstallation,
   observe?: ReturnType<typeof collectReadback>["observe"],
+  cold?: ColdDistrictMeasurements,
 ) {
   if (
     !verifySite(trial.request, trial.plan, installation.stock, undefined, observe) ||
-    !checkDistricts(trial.request, trial.plan, installation)
+    !checkDistricts(trial.request, trial.plan, installation, undefined, cold)
   )
     return false;
   for (const event of trial.proposal.events) {
@@ -296,10 +299,12 @@ export async function restoreSite(
   const survey = siteHistory(view, journal);
   if (!survey) throw Error("Missing site root");
   let checked: CheckedSite | undefined;
+  let cold: ColdDistrictMeasurements | undefined;
   for (const entry of survey.entries) {
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
-    validateRecord(entry.data, kit);
+    cold = ColdDistrictMeasurements.open(entry.data.request, entry.data.plan, kit);
+    validateRecord(entry.data, kit, cold);
     const prior = checked;
     if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit))
       await checkSiteSource(
@@ -369,7 +374,7 @@ export async function restoreSite(
   }
   const current = () => journal.read() === view && journal.head().writerEpoch === head.writerEpoch;
   const delivery = demand && checked && collectReadback(checked, head.catalog, demand, current);
-  if (!checked || !matches(view, checked, kit, delivery?.observe) || !current()) {
+  if (!checked || !matches(view, checked, kit, delivery?.observe, cold) || !current()) {
     delivery?.check();
     throw Error("Site readback failed");
   }
@@ -654,8 +659,9 @@ function recordServiceFacts(before: SiteRecord, facts: readonly RelationRecord[]
   };
 }
 /** @param data - One retained complete survey. @param kit - Independently pinned evidence.
+ * @param cold - Memo for the exact immutable record in one cold reader invocation.
  * Validate actual geometry, finite role coverage, durable type membership and service interfaces. */
-function validateRecord(data: SiteRecord, kit: SiteInstallation) {
+function validateRecord(data: SiteRecord, kit: SiteInstallation, cold?: ColdDistrictMeasurements) {
   const { metadata, stock } = kit;
   if (
     !Array.isArray(data.edges) ||
@@ -663,7 +669,7 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation) {
     Object.hasOwn(data.plan, "siteSource") ||
     Object.hasOwn(data.request, "siteSource") ||
     !verifySite(data.request, data.plan, stock) ||
-    !checkDistricts(data.request, data.plan, kit) ||
+    !checkDistricts(data.request, data.plan, kit, undefined, cold) ||
     !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
   )
     throw Error("Invalid site survey");

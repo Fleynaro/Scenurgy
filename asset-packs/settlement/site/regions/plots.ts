@@ -152,7 +152,7 @@ export function districtProof(context: RegionContext) {
   const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
   const angles = active && installedStreetFronts(context.kit, context.grant.catalog);
   const sizes = new Map<string, { bytes: number; envelope: FrontEnvelope | undefined }>();
-  return (
+  const proof = (
     p: SitePlacement,
     spend: () => void,
     size: (bytes: number, angle?: Cell) => void,
@@ -206,6 +206,7 @@ export function districtProof(context: RegionContext) {
     } else size(bytes);
     return true;
   };
+  return context.coldGeometry?.wrap(context, proof) ?? proof;
 }
 
 /** Per-candidate physical verification. Both emitted tiers must fit the same

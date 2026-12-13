@@ -1,3 +1,4 @@
+import type { ColdDistrictMeasurements } from "./cold-measurement";
 import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
@@ -164,6 +165,8 @@ export interface RegionContext {
   readonly grant: RegionalGrant;
   /** Trusted descriptors, type graph and local implementation registry. */
   readonly kit: RegionKit;
+  /** Optional one-reopen native proof memo, never supplied by the wire or planner. */
+  readonly coldGeometry?: ColdDistrictMeasurements;
 }
 
 /** A classified refusal is atomic. A partially assembled district is never returned. */
