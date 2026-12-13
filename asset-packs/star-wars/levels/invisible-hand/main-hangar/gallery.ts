@@ -1,9 +1,4 @@
-import {
-  checkedGalleryValues,
-  type GalleryMesh,
-  type GalleryBuilder,
-  type GalleryPreset,
-} from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryBuilder, type GalleryPreset } from "@scenurgy/asset-sdk";
 import {
   mainHangarFields,
   recipe,
@@ -12,74 +7,10 @@ import {
   type HangarLod,
 } from "./controls";
 import { buildMainHangar, buildMainHangarPart } from "./assembly";
-import { speck } from "./material";
+import { starfieldCard as mainHangarBackdrop } from "../../shared/preview-sky";
 
-/** @param lod - Requested preview resolution. @param seed - Stellar sample.
- * @returns A camera-relative backdrop in the flight direction, deliberately
- * excluded from the room SDK model. It is not a second collision plane or an
- * opaque impostor over the atmospheric screen. Attach an external cosmos
- * instead by omitting this optional Models-only drawing. */
-export function mainHangarBackdrop(lod: HangarLod = 0, seed = 37): GalleryMesh {
-  const n = ([1024, 512, 256] as const)[lod],
-    h = n / 2,
-    rgba = new Uint8Array(n * h * 4);
-  const smooth = (x: number) => x * x * (3 - 2 * x);
-  const noise = (a: number, b: number) => {
-    const i = Math.floor(a),
-      j = Math.floor(b),
-      u = smooth(a - i),
-      v = smooth(b - j);
-    const at = (k: number) => speck(seed, k) + u * (speck(seed, k + 1) - speck(seed, k));
-    const k = 419 * j + i;
-    return at(k) * (1 - v) + at(k + 419) * v;
-  };
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < n; x++) {
-      const u = x / n,
-        v = y / h,
-        k = 4 * (x + n * y);
-      const cloud =
-        noise(14 * u, 7 * v) * 0.55 + noise(37 * u, 18 * v) * 0.27 + noise(107 * u, 54 * v) * 0.18;
-      const d = v - 0.45 - 0.212 * Math.sin(u * 6.28 + 0.45) - 0.08 * (cloud - 0.5);
-      const mist = (cloud * cloud) / (1 + 37 * d * d);
-      const rim = 1 / (1 + 388 * (v - 0.66 + 0.6 * u - 0.21) ** 2 + 53 * (u - 0.39) ** 2);
-      const sparkle = speck(seed + 1, k) * 4;
-      rgba[k] = Math.min(247, 3 + mist * 50 + rim * 110 + sparkle);
-      rgba[k + 1] = Math.min(234, 5 + mist * 43 + rim * 76 + sparkle);
-      rgba[k + 2] = Math.min(246, 11 + mist * 107 + rim * 82 + sparkle);
-      rgba[k + 3] = 255;
-    }
-  // Splats include the occasional bright outlier. One mesh and one pixel
-  // field cover the vista, not one object or draw call per luminous point.
-  for (let i = 0; i < n * 3; i++) {
-    const x = Math.floor(speck(seed, i * 3) * n),
-      y = Math.floor(speck(seed, i * 3 + 1) * h),
-      v = speck(seed, i * 3 + 2);
-    for (let j = -1; j <= 1; j++)
-      for (let k = -1; k <= 1; k++) {
-        const u = x + j,
-          t = y + k;
-        if (u < 0 || u >= n || t < 0 || t >= h) continue;
-        const lum = (68 + v * v * 186) / (1 + (j * j + k * k) * (6 + 31 * (1 - v)));
-        for (let a = 0; a < 3; a++) {
-          const q = 4 * (u + n * t) + a;
-          rgba[q] = Math.min(255, (rgba[q] ?? 0) + lum * (0.87 + a * 0.064));
-        }
-      }
-  }
-  return {
-    part: "optical.sky",
-    material: "main.preview",
-    color: [1, 1, 1],
-    unlit: true,
-    background: true,
-    positions: new Float32Array([
-      -1.63, -0.815, -1, 1.63, -0.815, -1, 1.63, 0.815, -1, -1.63, 0.815, -1,
-    ]),
-    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
-    surfaceMap: { width: n, height: h, rgba, uv: new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]) },
-  };
-}
+export { mainHangarBackdrop };
+
 type Variant = readonly [string, string, MainEdits];
 const examples: Record<MainKind, readonly Variant[]> = {
   room: [

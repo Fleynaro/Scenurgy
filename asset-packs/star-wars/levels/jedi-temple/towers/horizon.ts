@@ -1,4 +1,4 @@
-import { bridgeSky } from "../../invisible-hand/bridge-sky";
+import { starfieldDome } from "../../shared/preview-sky";
 import type { TowerLod, TowerSettings } from "./controls";
 
 /** @param lod - Sampling density for the wrap. @param c - Editable preview
@@ -7,7 +7,7 @@ import type { TowerLod, TowerSettings } from "./controls";
  * Recolour the low cloud bank around a longitude-periodic horizon instead of
  * putting a fixed photograph over the panes. No background enters residency. */
 export function horizon(lod: TowerLod, c: TowerSettings) {
-  const sky = bridgeSky(lod, c.seed),
+  const sky = starfieldDome(lod, c.seed),
     map = sky.surfaceMap;
   if (!map) throw RangeError("Missing tower preview atlas");
   if (!c.haze) return sky;

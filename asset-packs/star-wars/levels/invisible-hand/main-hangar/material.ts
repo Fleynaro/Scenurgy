@@ -1,13 +1,9 @@
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 import type { HangarLod, MainHangarControls } from "./controls";
 import type { Coating } from "./identity";
-/** An integer field rather than a PRNG: raising LOD on another assembly
- * cannot shift the tarnish on this one. @returns Unit scalar. */
-export function speck(seed: number, i: number) {
-  let n = Math.imul(i ^ seed, 0x27d4eb2d);
-  n = Math.imul(n ^ (n >>> 15), 0x85ebca6b);
-  return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
-}
+import { previewSpeck as speck } from "../../shared/preview-sky";
+
+export { speck };
 /** @param c - Global finish palette. @returns Low-cost coatings used by
  * every independent module. The gallery has no interior bounce lighting.
  * Use a pigment-relative fill for the reflected light of the apron. This

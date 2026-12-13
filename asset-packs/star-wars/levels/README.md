@@ -24,3 +24,7 @@ The [Theed Palace hangar](naboo/theed-palace/hangar/README.md) uses a vault bay,
 [General’s Quarters](invisible-hand/generals-quarters/README.md) is the flagship’s observation room, not the command bridge. Its panoramic hull, [observation deck kit](invisible-hand/kit/README.md), rear Levels connection and [furnishings](../props/invisible-hand/README.md) are independently configurable. The room is a metre-space interior model, not a modification of the existing ship exterior or a claim that both are automatically colocated in World.
 
 The [Observation Route](invisible-hand/observation-route/README.md) joins the quarters to the turbolift lobby by reusable [transfer corridors](invisible-hand/transfer-corridors/README.md). The [turbolift modules](invisible-hand/turbolifts/README.md) can be built and configured independently.
+
+## [Jedi Temple](jedi-temple/README.md)
+
+Coruscant’s halls, tower interiors and corridors are separate Models builders with native Levels passage mouths. They share a threshold convention, not a palace layout; an authored composition can place them independently.

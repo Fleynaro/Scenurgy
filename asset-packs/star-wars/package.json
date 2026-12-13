@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -12,6 +12,7 @@
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",
     "./levels/jedi-temple/corridors": "./levels/jedi-temple/corridors/index.ts",
+    "./levels/jedi-temple/halls": "./levels/jedi-temple/halls/index.ts",
     "./levels/jedi-temple/towers": "./levels/jedi-temple/towers/index.ts",
     "./levels/naboo-hangar": "./levels/naboo/theed-palace/hangar/index.ts",
     "./levels/invisible-hand/generals-quarters": "./levels/invisible-hand/generals-quarters/index.ts",

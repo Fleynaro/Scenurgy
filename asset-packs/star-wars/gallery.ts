@@ -1,4 +1,7 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { templeCorridorCards } from "./levels/jedi-temple/corridors";
+import { jediHallCards } from "./levels/jedi-temple/halls";
+import { jediTowerCards } from "./levels/jedi-temple/towers";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -66,6 +69,9 @@ export default [
   ...escapePodCards(starWarsManifest),
   expressTurboliftGallery,
   shipLayoutGallery,
+  ...templeCorridorCards,
+  ...jediHallCards(starWarsManifest),
+  ...jediTowerCards,
   ...broadsideCards(starWarsManifest),
   ...broadsidePropCards(starWarsManifest),
   ...bridgeShellCards,
