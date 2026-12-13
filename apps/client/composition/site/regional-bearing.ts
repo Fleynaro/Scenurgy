@@ -25,12 +25,21 @@ import {
   literalScale,
   literalTick,
 } from "@scenurgy/settlement-pack/transport/literal-exact";
+import {
+  observeGroundBand,
+  readEmbeddedBearingLimits,
+  selectEmbeddedSection,
+  verifyEmbeddedSlab,
+  type EmbeddedBearingLimits,
+  type ObservedGroundBand,
+} from "@scenurgy/settlement-pack/transport/embedded-bearing";
 import { measurePavementEnd } from "@scenurgy/settlement-pack/transport/pavement-end";
 import { materializeNativeRoadStrip } from "@scenurgy/settlement-pack/transport/native-road-span";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
+import { hasEmbeddedBearing, regionalEmbeddedEdition } from "./regional-grade";
 import { measureRegionalThroughSeam, type RegionalRoadHalf } from "./regional-seam";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { fingerprint } from "../../rendering/site/display-hash";
@@ -87,6 +96,8 @@ export interface RegionalBearingRead {
   readonly lotSource?: true;
   /** Require pinned real reciprocal cut proof without creating another asset. */
   readonly through?: true;
+  /** Explicit limited embed approval. Not an implied lot or through-road join. */
+  readonly embedded?: EmbeddedBearingLimits;
 }
 type Refusal = "IncompleteContext" | "BudgetExceeded" | "Stale" | "Unsupported" | "Obstructed";
 const unresolved = (reason: Refusal) => ({ kind: "Unresolved", reason }) as const;
@@ -290,6 +301,47 @@ function inPage(stock: Sheet, from: Cell, to: Cell): Sheet {
   return { geometry: shift(stock.geometry), collision: shift(stock.collision) };
 }
 
+/** Convert the complete held rectangle into the same small native frame as
+ * the emitted slab before checking its closed topology. Per-page soil stays unchanged. */
+function localStrip(
+  { from, to, originMm, widthMm }: NonNullable<Exclude<ReturnType<typeof profile>, string>>,
+  axis: Axis,
+) {
+  const dx = (x: number) => (x - originMm[0]) / 1000;
+  const dz = (z: number) => (z - originMm[1]) / 1000;
+  return axis === 0
+    ? {
+        x0: dx(from[0]),
+        x1: dx(to[0]),
+        z0: dz(from[1] - widthMm / 2),
+        z1: dz(from[1] + widthMm / 2),
+      }
+    : {
+        x0: dx(from[0] - widthMm / 2),
+        x1: dx(from[0] + widthMm / 2),
+        z0: dz(from[1]),
+        z1: dz(to[1]),
+      };
+}
+
+/** Test both opaque and colliding source obstacles against the actual
+ * final occupied height and headroom, not a previously nominated datum. */
+function obstructed(
+  obstacles: ObservedSoil["obstacles"],
+  rect: HorizontalPatch,
+  bottom: number,
+  top: number,
+) {
+  return obstacles.some(
+    ({ span, preserveProjection }) =>
+      span.min[0] < rect.x1 &&
+      span.max[0] > rect.x0 &&
+      span.min[2] < rect.z1 &&
+      span.max[2] > rect.z0 &&
+      (preserveProjection || (span.min[1] < top && span.max[1] > bottom)),
+  );
+}
+
 /** The common complete rectangle verifier bounds admitted covering faces.
  * Partition the long strip at deterministic local distances instead of
  * weakening that bound when the same native deck has a fine longitudinal LOD. */
@@ -326,7 +378,12 @@ export async function inspectHeldSettlementBearing(
   let status: "ok" | "error" = "error";
   try {
     signal.throwIfAborted();
-    if (!supportedWidth(widthMm)) {
+    const embedded = readEmbeddedBearingLimits(frontage?.embedded);
+    if (
+      !supportedWidth(widthMm) ||
+      (frontage?.embedded !== undefined &&
+        (!embedded || !hasEmbeddedBearing(kit) || frontage.through || frontage.lotSource))
+    ) {
       span.setAttribute("site.bearing.outcome", "Unresolved");
       span.setAttribute("site.bearing.reason", "Unsupported");
       status = "ok";
@@ -355,6 +412,8 @@ export async function inspectHeldSettlementBearing(
             held.scope.maxBytes,
             undefined,
             frontage?.through,
+            undefined,
+            embedded,
           )
         : held;
     span.setAttribute("site.bearing.outcome", result.kind);
@@ -418,7 +477,8 @@ export function inspectRegionalCandidateBearing(
  * @param allowance - Cumulative memory charge available to this candidate.
  * @param reader - Optional same-capture signed delivery; old hold callers need not share it.
  * @param through - Require independent actual terrain seam proof when pinned.
- * @param half - Build only one physical owner, terminating at the shared cut. */
+ * @param half - Build only one physical owner, terminating at the shared cut.
+ * @param embedded - Explicit minimum-waste retaining section within the measured substrate, never implicit grading. */
 async function prepareBearing<T extends object>(
   kit: SiteInstallation,
   held: RegionalBearingSource,
@@ -433,6 +493,7 @@ async function prepareBearing<T extends object>(
   reader?: RegionalTerrainReader,
   through?: true,
   half?: RegionalRoadHalf,
+  embedded?: EmbeddedBearingLimits,
 ) {
   signal.throwIfAborted();
   if (!supportedWidth(widthMm)) return unresolved("Unsupported");
@@ -461,7 +522,12 @@ async function prepareBearing<T extends object>(
     charge = 0,
     examinedFaces = 0;
   const reviewedDatum = Math.fround(choice.bearingM);
-  const observed = [];
+  const observed: (ObservedSoil & {
+    readonly size: number;
+    readonly hash: string;
+    readonly band?: ObservedGroundBand;
+    readonly bed?: Exclude<ReturnType<typeof measuredGround>, string>;
+  })[] = [];
   for (const piece of plan.pieces) {
     signal.throwIfAborted();
     if (!current()) return unresolved("Stale");
@@ -498,30 +564,55 @@ async function prepareBearing<T extends object>(
     const contact = contacts.contacts[0];
     const ground = contact && splitGroundSheet(geometry, contact);
     if (!ground) return unresolved("IncompleteContext");
-    const obstacles = observeRoadObstructions(geometry, contacts.contacts, signal);
+    const obstacles = observeRoadObstructions(
+      geometry,
+      contacts.contacts,
+      signal,
+      false,
+      !!embedded,
+    );
     if (!obstacles || typeof obstacles === "string")
       return unresolved(obstacles ?? "IncompleteContext");
-    // Overhead and cover may occupy a previously dry area. Conservatively
-    // test native AND opaque stock envelopes; never despawn an old object.
-    if (
-      obstacles.some(
-        ({ span }) =>
-          span.min[0] < piece.local.x1 &&
-          span.max[0] > piece.local.x0 &&
-          span.min[2] < piece.local.z1 &&
-          span.max[2] > piece.local.z0 &&
-          span.min[1] < reviewedDatum + thicknessMm / 1000 + 2 &&
-          span.max[1] > reviewedDatum,
-      )
-    )
-      return unresolved("Obstructed");
     pageBytes += size;
     charge += size + sheetBytes(ground);
     if (charge > allowance) return unresolved("BudgetExceeded");
-    const bed = measuredGround(ground, piece.local, reviewedDatum, maxSourceFaces - examinedFaces);
-    if (typeof bed === "string") return unresolved(bed);
-    examinedFaces += bed.testedFaces;
-    observed.push({ ...piece, ground, obstacles, size, bed, hash: actualHash });
+    if (embedded) {
+      const rect = patchTicks(piece.local);
+      if (!rect) return unresolved("Unsupported");
+      let low = Infinity,
+        high = -Infinity;
+      for (const stream of streams) {
+        signal.throwIfAborted();
+        const faces = literalFaces(ground[stream], rect, maxSourceFaces - examinedFaces);
+        if (typeof faces === "string")
+          return unresolved(faces === "BudgetExceeded" ? faces : "IncompleteContext");
+        examinedFaces += faces.examined;
+        const band = observeGroundBand(faces.faces, rect);
+        if (typeof band === "string") return unresolved(band);
+        low = Math.min(low, band.lower);
+        high = Math.max(high, band.upper);
+      }
+      observed.push({
+        ...piece,
+        ground,
+        obstacles,
+        size,
+        band: { lower: low, upper: high },
+        hash: actualHash,
+      });
+    } else {
+      if (obstructed(obstacles, piece.local, reviewedDatum, reviewedDatum + thicknessMm / 1000 + 2))
+        return unresolved("Obstructed");
+      const bed = measuredGround(
+        ground,
+        piece.local,
+        reviewedDatum,
+        maxSourceFaces - examinedFaces,
+      );
+      if (typeof bed === "string") return unresolved(bed);
+      examinedFaces += bed.testedFaces;
+      observed.push({ ...piece, ground, obstacles, size, bed, hash: actualHash });
+    }
   }
   const sourcePages = observed.map(({ cell, nativeMm, hash, size }) => ({
     cell,
@@ -530,7 +621,7 @@ async function prepareBearing<T extends object>(
     size,
   }));
   const common = freezeData({
-    edition,
+    edition: embedded ? regionalEmbeddedEdition : edition,
     ...provenance,
     ...(half && { half }),
     edge: scope.edge,
@@ -544,24 +635,45 @@ async function prepareBearing<T extends object>(
     examinedFaces,
     stationScans: held.terrain.sampled,
   });
-  if (observed.some((p) => p.bed.changed)) {
+  // Reviews either authorize the historic exact-level bed or name an
+  // explicit bounded retaining envelope. A failed fit cannot choose the
+  // other interpretation and never authorizes replacement of this soil.
+  const section =
+    embedded &&
+    selectEmbeddedSection(
+      {
+        lower: Math.min(...observed.map(({ band }) => band?.lower ?? Infinity)),
+        upper: Math.max(...observed.map(({ band }) => band?.upper ?? -Infinity)),
+      },
+      embedded,
+    );
+  if ((embedded && !section) || observed.some((p) => p.bed?.changed)) {
     return {
       kind: "NeedsEarthworks" as const,
       evidence: common,
       datumM: reviewedDatum,
-      // Whole touching triangles, so the extrema are conservative. The
-      // counterexample itself uses the exact polygon clip on the footprint.
-      lowerM: Math.min(...observed.map((p) => p.bed.minM)),
-      upperM: Math.max(...observed.map((p) => p.bed.maxM)),
+      // Historic range is conservative whole touching triangles, whereas
+      // the embedded branch records the exact clipped-source dyadic range.
+      lowerM: Math.min(
+        ...observed.map((p) => p.bed?.minM ?? (p.band?.lower ?? Infinity) / literalScale),
+      ),
+      upperM: Math.max(
+        ...observed.map((p) => p.bed?.maxM ?? (p.band?.upper ?? -Infinity) / literalScale),
+      ),
     };
   }
-  const bedMm = Math.round(reviewedDatum * 1000);
-  if (bedMm / 1000 !== reviewedDatum) return unresolved("Unsupported");
-  const localTop = (p: Cell): Vec3 => [
-    p[0] - plan.originMm[0],
-    bedMm + thicknessMm,
-    p[1] - plan.originMm[1],
-  ];
+  const bedMm = section?.soleMm ?? Math.round(reviewedDatum * 1000);
+  const topMm = section?.topMm ?? bedMm + thicknessMm;
+  if (!section && bedMm / 1000 !== reviewedDatum) return unresolved("Unsupported");
+  if (
+    section &&
+    observed.some(({ obstacles, local }) =>
+      obstructed(obstacles, local, bedMm / 1000, topMm / 1000 + 2),
+    )
+  )
+    return unresolved("Obstructed");
+  const embeddedProof = section ? { limits: embedded, section } : undefined;
+  const localTop = (p: Cell): Vec3 => [p[0] - plan.originMm[0], topMm, p[1] - plan.originMm[1]];
   const key = await canonicalHash({ ...common, bedMm });
   if (!current()) return unresolved("Stale");
   const candidate = parseDurableId("regional-draft:" + key, "");
@@ -578,7 +690,7 @@ async function prepareBearing<T extends object>(
         toMm: localTop(plan.to),
         widthMm,
         lod: level,
-        section: { thickness: thicknessMm / 1000, lanes: 1 },
+        section: { thickness: (topMm - bedMm) / 1000, lanes: 1 },
       },
       signal,
     );
@@ -592,21 +704,30 @@ async function prepareBearing<T extends object>(
         0,
       );
     if (charge > allowance) return unresolved("BudgetExceeded");
-    for (const piece of observed) {
-      const layer = inPage(stock.layer, plan.originMm, piece.nativeMm);
-      for (const part of deckPatches(piece.local, scope.edge.axis)) {
-        const patch = patchTicks(part);
-        if (
-          !patch ||
-          !supportedNativeDeck(
-            { id: candidate, frame: carrier.frame, ...layer },
-            { id: carrier.owner, frame: carrier.frame, ...piece.ground },
-            patch,
-            reviewedDatum,
-            signal,
-          )
-        )
+    if (section) {
+      const local = localStrip(plan, scope.edge.axis);
+      const full = patchTicks(local);
+      if (!full) return unresolved("Unsupported");
+      for (const stream of streams)
+        if (!verifyEmbeddedSlab(stock.layer[stream], full, section, signal))
           return unresolved("IncompleteContext");
+    } else {
+      for (const piece of observed) {
+        const layer = inPage(stock.layer, plan.originMm, piece.nativeMm);
+        for (const part of deckPatches(piece.local, scope.edge.axis)) {
+          const patch = patchTicks(part);
+          if (
+            !patch ||
+            !supportedNativeDeck(
+              { id: candidate, frame: carrier.frame, ...layer },
+              { id: carrier.owner, frame: carrier.frame, ...piece.ground },
+              patch,
+              reviewedDatum,
+              signal,
+            )
+          )
+            return unresolved("IncompleteContext");
+        }
       }
     }
     layouts.push({ level, stock, digest: await sheetHashes(stock.layer) });
@@ -619,9 +740,11 @@ async function prepareBearing<T extends object>(
         plan.originMm,
         widthMm,
         bedMm,
+        topMm,
         observed,
         layouts,
         signal,
+        embedded,
       )
     : undefined;
   if (aperture && !port) return unresolved("IncompleteContext");
@@ -657,6 +780,7 @@ async function prepareBearing<T extends object>(
   const digest = await canonicalHash({
     ...common,
     bedMm,
+    ...(embeddedProof && { embedded: embeddedProof }),
     layouts: layouts.map(({ level, digest, stock }) => [level, digest, stock.native.recipe.digest]),
   });
   signal.throwIfAborted();
@@ -670,6 +794,7 @@ async function prepareBearing<T extends object>(
     evidence: common,
     charge,
     bedMm,
+    ...(embeddedProof && { embedded: embeddedProof }),
     candidate,
     layouts,
     plots: choice.plots,
@@ -863,14 +988,15 @@ async function proveFrontage(
   originMm: Cell,
   widthMm: number,
   bedMm: number,
+  topMm: number,
   observed: readonly ObservedSoil[],
   layouts: readonly PreparedTier[],
   signal: AbortSignal,
+  embedded?: EmbeddedBearingLimits,
 ): Promise<VerifiedRegionalFrontage | undefined> {
   const along = held.scope.edge.axis,
     across = along === 0 ? 1 : 0;
-  const bedM = bedMm / 1000,
-    topMm = bedMm + thicknessMm;
+  const bedM = bedMm / 1000;
   for (const { front, item } of held.choice.plots) {
     signal.throwIfAborted();
     if (front[along] !== item.at[along] || front[across] === item.at[across]) continue;
@@ -898,18 +1024,7 @@ async function proveFrontage(
       const low = (0.5 - frontierSide / 2) * p,
         high = low + p * frontierSide;
       if ([box.x0, box.z0].some((v) => v < low) || [box.x1, box.z1].some((v) => v > high)) continue;
-      if (
-        piece.obstacles.some(
-          ({ span }) =>
-            span.min[0] < box.x1 &&
-            span.max[0] > box.x0 &&
-            span.min[2] < box.z1 &&
-            span.max[2] > box.z0 &&
-            span.min[1] < (topMm + frontageHeadroomMm) / 1000 &&
-            span.max[1] > bedM,
-        )
-      )
-        continue;
+      if (obstructed(piece.obstacles, box, bedM, (topMm + frontageHeadroomMm) / 1000)) continue;
       const measured = [];
       let bytes = 0;
       for (const tier of layouts) {
@@ -921,6 +1036,7 @@ async function proveFrontage(
             widthMm: frontageWidthMm,
             headroomMm: frontageHeadroomMm,
             bedM,
+            ...(embedded && { embedded }),
           },
           inPage(tier.stock.layer, originMm, piece.nativeMm),
           piece.ground,

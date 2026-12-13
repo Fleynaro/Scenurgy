@@ -29,6 +29,7 @@
     "./hall-shell": "./hall-shell/index.ts",
     "./hall-stair": "./hall-stair/index.ts",
     "./transport/bearing": "./transport/bearing.ts",
+    "./transport/embedded-bearing": "./transport/embedded-bearing.ts",
     "./transport/bearing-chain": "./transport/bearing-chain.ts",
     "./transport/bearing-positions": "./transport/bearing-positions.ts",
     "./transport/bearing-offers": "./transport/bearing-offers.ts",

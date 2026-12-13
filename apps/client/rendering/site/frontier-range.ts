@@ -179,7 +179,7 @@ async function prepare(
         triangles += b.indices.length / 3;
       }
     for (const b of companion?.display ?? []) {
-      const mesh = new Mesh("companion:" + (companion?.owner ?? ""), host.scene);
+      const mesh = new Mesh("companion:" + (b.parts[0]?.owner ?? ""), host.scene);
       meshes.set(mesh, b);
       mesh.setEnabled(false);
       host.upload(mesh, b, host.material(b.material));

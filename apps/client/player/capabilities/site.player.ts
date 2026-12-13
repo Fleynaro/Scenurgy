@@ -496,6 +496,7 @@ const sitePresentation: {
         ? await readPlayerSiteCompanions(this, journal, signal, {
             ...(courseOption && { course: courseOption }),
             ...(readback && { readback }),
+            services: { pool: preparation(), telemetry, trace },
           })
         : undefined;
       if (companions && !companion)

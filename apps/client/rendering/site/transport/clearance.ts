@@ -21,6 +21,8 @@ interface Obstruction {
   /** Null means an attributed part of the terrain carrier, not an unobserved owner. */
   readonly owner: string | null;
   readonly span: Span;
+  /** No new embedded owner may cover original paving or wet strata from above. */
+  readonly preserveProjection?: true;
 }
 
 export interface RoadClearanceProfile {
@@ -82,12 +84,16 @@ function corners(span: Span, mesh: RouteMesh, from: number, end: number): boolea
  * @param signal - Host read lifetime. @returns Owner envelopes from both streams.
  * Missing or excessive stock invalidates this optional proof, not the existing road mouth.
  * Do not treat all of the ownerless collider as an obstruction: its paved and soil
- * faces use distinct downstream semantics and retain their own native indices. */
+ * faces use distinct downstream semantics and retain their own native indices.
+ * @param wetCourse - Include existing water/bank stock in a separate receiver.
+ * @param preservePavementAndWater - Embedded profiles cannot bury an originally
+ * signed pavement, bank or water surface even if it is below their structural sole. */
 export function observeRoadObstructions(
   geometry: SiteGeometry,
   contacts: readonly SiteContactSource[],
   signal: AbortSignal,
   wetCourse = false,
+  preservePavementAndWater = false,
 ): ObstructionRead {
   const nativeRoot = contacts.find(({ owner }) => owner === null);
   if (!nativeRoot) return undefined;
@@ -102,12 +108,16 @@ export function observeRoadObstructions(
       const behavior = siteRangeBehavior(batch, part);
       const end = root + 3 * part.faceCount;
       const ownerlessSolid = part.owner === null && behavior.solid;
+      const wet =
+        (wetCourse || preservePavementAndWater) &&
+        (part.part === "bank" || isWetCourseSurface(batch.material, part.part));
+      const preserveProjection =
+        preservePavementAndWater && part.owner === null && (part.part === "path" || wet);
       const substrate =
         part.owner === null &&
-        (part.part === "ground" ||
-          part.part === "path" ||
-          (wetCourse && (part.part === "bank" || isWetCourseSurface(batch.material, part.part))));
-      if (!substrate && (behavior.opaque || behavior.solid)) {
+        !preserveProjection &&
+        (part.part === "ground" || part.part === "path" || (wetCourse && wet));
+      if (!substrate && (preserveProjection || behavior.opaque || behavior.solid)) {
         const span = (part.owner !== null && owners.get(part.owner)) || empty();
         if (
           !corners(span, batch, 3 * part.firstFace, 3 * (part.firstFace + part.faceCount)) ||
@@ -117,7 +127,7 @@ export function observeRoadObstructions(
         if (part.owner !== null) owners.set(part.owner, span);
         else {
           if (rows.length === 2048) return "BudgetExceeded";
-          rows.push({ owner: null, span });
+          rows.push({ owner: null, span, ...(preserveProjection && { preserveProjection: true }) });
         }
       }
       if (ownerlessSolid) root = end;

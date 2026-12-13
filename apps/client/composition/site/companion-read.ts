@@ -1,11 +1,20 @@
 import { canonicalJson, type DurableId } from "@scenurgy/contracts";
-import { type AssetBinding, type WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, PlanarReservation, WorldJournal } from "@scenurgy/world";
 import {
   siteFrame,
   type SiteInstallation,
   type restoreSite,
 } from "@scenurgy/settlement-pack/specialists";
-import { siteRoot, type Cell, type NativeGroundBuild } from "@scenurgy/settlement-pack";
+import {
+  siteRoot,
+  type Cell,
+  type NativeGroundBuild,
+  type SiteBatch,
+} from "@scenurgy/settlement-pack";
+
+import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
+import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
+import type { SiteCompute } from "../../compute/site";
 
 export type RetainedSite = Awaited<ReturnType<typeof restoreSite>>;
 export type SiteViewportReadback = Parameters<typeof restoreSite>[4];
@@ -13,17 +22,36 @@ export type SiteViewportCourse = Parameters<typeof restoreSite>[3];
 
 /** Independent verified asset. The renderer will resolve the actual signed
  * native page and re-charge both forms under its own bound. */
-export interface SiteCompanionMember {
+interface Member {
   readonly asset: AssetBinding;
   readonly cell: Cell;
-  readonly native: Readonly<{ near: NativeGroundBuild; far: NativeGroundBuild }>;
   readonly bytes: number;
 }
-
+interface IndexedMember {
+  readonly batches: readonly SiteBatch[];
+  readonly collision: RouteMesh;
+}
+export type SiteCompanionMember = Member &
+  (
+    | {
+        readonly native: Readonly<{ near: NativeGroundBuild; far: NativeGroundBuild }>;
+        readonly indexed?: never;
+      }
+    | {
+        readonly native?: never;
+        readonly indexed: Readonly<{ near: IndexedMember; far: IndexedMember }>;
+      }
+  );
+export interface SiteCompanionServices {
+  readonly pool: SiteCompute;
+  readonly telemetry: Telemetry;
+  readonly trace: TraceCarrier;
+}
 export interface SiteCompanionProjection {
   readonly site: RetainedSite;
   readonly source: DurableId;
   readonly members: readonly SiteCompanionMember[];
+  readonly holds?: readonly PlanarReservation[];
   current(): boolean;
 }
 export type SiteCompanionReader = (
@@ -33,6 +61,7 @@ export type SiteCompanionReader = (
   options: {
     readonly readback?: SiteViewportReadback;
     readonly course?: SiteViewportCourse;
+    readonly services?: SiteCompanionServices;
   },
 ) => Promise<SiteCompanionProjection | undefined>;
 
@@ -64,30 +93,39 @@ export async function openVerifiedCompanion(
   if (site?.id !== out.source || site.status !== "live" || other) return;
   if (!original || original.frame !== siteFrame || original.recipe.catalog !== snap.head.catalog)
     return;
-  const pages = new Set<string>();
+  const pages = new Map<string, Set<DurableId>>();
+  let charge = 0;
   const all = new Set([out.source, ...out.site.plan.placed.map(({ id }) => "site:" + id)]);
   for (const m of out.members) {
     const { asset, cell, bytes } = m,
       old = snap.view.asset(asset.owner);
+    const key = cell.join(":");
+    const page = pages.get(key) ?? new Set<DurableId>();
+    charge += bytes;
     if (
       !old ||
       asset.frame !== original.frame ||
       asset.recipe.catalog !== original.recipe.catalog ||
       canonicalJson(old) !== canonicalJson(asset) ||
-      all.has(asset.owner) ||
+      asset.owner === out.source ||
+      out.site.plan.placed.some(({ id }) => "site:" + id === asset.owner) ||
       snap.view.entity(asset.owner)?.status !== "live" ||
       !Number.isSafeInteger(bytes) ||
       bytes <= 0 ||
       !cell.every(Number.isSafeInteger) ||
-      pages.has(cell.join(":"))
+      page.has(asset.owner) ||
+      page.size >= (m.indexed ? 2 : 1) ||
+      charge > 6 * 1024 * 1024
     )
       return;
-    pages.add(cell.join(":"));
+    page.add(asset.owner);
+    pages.set(key, page);
     all.add(asset.owner);
   }
   const actual = snap.view.occupancy(original.frame, 100);
   if (
-    actual.reservations.length ||
+    canonicalJson([...actual.reservations].sort((a, b) => a.id.localeCompare(b.id))) !==
+      canonicalJson([...(out.holds ?? [])].sort((a, b) => a.id.localeCompare(b.id))) ||
     actual.assets.length !== all.size ||
     actual.assets.some(({ owner }) => !all.has(owner))
   )
@@ -95,6 +133,7 @@ export async function openVerifiedCompanion(
   const projection = Object.freeze({
     site: out.site,
     source: out.source,
+    ...(out.holds && { holds: Object.freeze([...out.holds]) }),
     members: Object.freeze(
       out.members.map((m) => Object.freeze({ ...m, cell: Object.freeze([...m.cell] as Cell) })),
     ),

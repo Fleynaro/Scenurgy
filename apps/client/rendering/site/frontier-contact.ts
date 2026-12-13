@@ -31,7 +31,7 @@ import { frontierBasis, inFrontierBasis, type FrontierBasis } from "./frontier-b
 import type { SignedRoadAnchor, stageRoadMembers } from "./transport/anchor";
 import {
   companionPageCurrent,
-  expectedCompanion,
+  expectedCompanions,
   type PreparedCompanionPage,
 } from "./companion-page";
 import { inspectBank, signedWindowCentre } from "./transport/window";
@@ -242,8 +242,16 @@ export async function prepareFrontierSolids(
       twinScopes.set(roads, twins);
     }
     if (roads && road && cell) maxContactBytes = road.roadContactLimit(geometry, maxContactBytes);
-    const expected = expectedCompanion(field, cell);
-    if (expected ? !companion || companion.owner !== expected.asset.owner : !!companion)
+    const expected = expectedCompanions(field, cell);
+    if (
+      expected.length
+        ? !companion ||
+          companion.contacts.length !== expected.length ||
+          expected.some(
+            ({ asset }) => !companion.contacts.some(({ owner }) => owner === asset.owner),
+          )
+        : !!companion
+    )
       throw Error("Incomplete signed companion contact census");
     if (companion && (!geometry || roads || !companionPageCurrent(companion, field, geometry)))
       throw Error("Foreign signed companion contact");
@@ -359,20 +367,20 @@ export async function prepareFrontierSolids(
     }
     if (companion) {
       const phaseBytes = basis?.shift.some((v) => v !== 0)
-        ? companion.contact.positions.byteLength
+        ? companion.contacts.reduce((n, s) => n + s.contact.positions.byteLength, 0)
         : 0;
       const required = companion.contactBytes + phaseBytes;
       if (
         !geometry ||
         !companionPageCurrent(companion, field, geometry) ||
-        solids.some(({ owner }) => owner === companion.owner) ||
+        companion.contacts.some(({ owner }) => solids.some((s) => s.owner === owner)) ||
         (maxContactBytes !== undefined && bytes + required > maxContactBytes)
       )
         throw Error("Expired or oversized signed companion");
-      const source = basis
-        ? inFrontierBasis(companion.contact, basis, "preserve")
-        : companion.contact;
-      solids.push(Object.freeze({ owner: companion.owner, shape: bakeSiteShape(scene, source) }));
+      for (const { owner, contact } of companion.contacts) {
+        const source = basis ? inFrontierBasis(contact, basis, "preserve") : contact;
+        solids.push(Object.freeze({ owner, shape: bakeSiteShape(scene, source) }));
+      }
       bytes += required;
     }
     if (attachment) {
@@ -603,8 +611,11 @@ export function frontierContacts(
       // before comparing the actual vector to this possibly different World.
       if (plots.length === 1 && !b.witness) throw Error(missingBearing);
       check(b);
-      const owner = expectedCompanion(field, b.cell)?.asset.owner;
-      if (owner && b.solids.filter((s) => s.owner === owner).length !== 1)
+      if (
+        expectedCompanions(field, b.cell).some(
+          ({ asset }) => b.solids.filter((s) => s.owner === asset.owner).length !== 1,
+        )
+      )
         throw Error("Saved companion absent from the resident page");
       if (
         b.witnesses.length !== plots.length ||

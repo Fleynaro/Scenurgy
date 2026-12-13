@@ -17,6 +17,43 @@ authorized landings and support before attempting World publication.
 underside and a separate surveyed pad. Both visible and collision meshes must close
 the load path, and the installed support must respect reserved volumes.
 
+[Embedded bearing](embedded-bearing.ts) fits a bounded rectangular native slab
+to continuous dry, uneven original terrain **without replacing it**. It
+clips the original indexed visual and solid triangles independently in
+their small local metric frames, proves complete horizontal coverage,
+and retains a conservative exact elevation band. The original field and
+its signed boundary triangles stay unchanged. Only the new solid intersects
+the substrate: the nearest two 125 mm section planes keep at least 125 mm
+of the slab above and below the observed band. A provider may ask for
+independent `maxExposedMm` and `maxBuriedMm` ceilings in 125 mm increments
+from 125 to 1,000 mm; the entire native section may not exceed 1,500 mm.
+Every physical and visible representation must be one closed indexed slab
+with complete actual top and sole coverage. Missing facets are unknown,
+not holes the constructor is allowed to cover.
+
+The [scoped frontage review](../../../apps/client/composition/site/regional-frontage.ts)
+uses this fitting contract with the existing Routes stock, bounded signed
+page delivery, a named reviewed v2 hold, and the ordinary World/F11 writer.
+It does not replace terrain, overwrite a prior pavement/wet projection,
+claim a vacant lot, or turn camera residency into authority. Its separate
+`RaisedPavementSide` port confirms a real pavement-edge collar but intentionally
+cannot mate a legacy at-grade lot/ramp automatically. A later verified
+transition must supply that independent connection. This is a static
+geometry fit, not structural capacity or arbitrary sloped street topology.
+
+The [held-out native and analytic regressions](../../../tests/integration/settlement/site-regional-bearing.test.ts)
+exercise two distant axes, explicit too-tight approvals, a removed actual
+slab facet, and 128 exact plane-clipping oracles. Cold recovery rechecks
+both original page fingerprints, exact shared terrain heights and actual
+Babylon/Havok contact either side of the boundary. The two checked routes
+span 52 × 2 m and 58.5 × 2.5 m at roughly 6,772 and 7,723 km from the start.
+Each proof inspects 512 candidate stations, reads just two signed pages
+(40,552 and 53,568 B), and charges 151,768 and 177,456 B respectively.
+No new Worker, intervening page, retained Terrain recipe change or implicit
+authoring action is involved. The detached road-and-lot ranker retains its
+level-only proof until an independently measured raised transition can
+actually reach a building.
+
 [Road proposal](proposal.ts) negotiates a local topology over finite station and junction
 centre domains supplied by a surveyed area. Fixed positions are singleton domains.
 Given a centre, the planner derives cardinal junction ports rather than requiring

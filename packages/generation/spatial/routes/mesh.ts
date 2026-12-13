@@ -119,8 +119,19 @@ export function isClosedIndexedShell(faces: readonly Face[]) {
   for (const [i, f] of faces.entries()) {
     const [a, b, c] = f.points;
     // Six times the signed tetrahedral volume about the frame origin.
-    // Individual terms at the frame limit can exceed Number's exact range.
-    for (const k of [0, 1, 2] as const) volume += BigInt(a[k]) * BigInt(f.normal[k]);
+    // Reconstruct its cross product exactly from the vertices: finer
+    // indexed stream decoders can retain only the signs of their normals.
+    const x = BigInt(b[0] - a[0]),
+      y = BigInt(b[1] - a[1]),
+      z = BigInt(b[2] - a[2]),
+      u = BigInt(c[0] - a[0]),
+      v = BigInt(c[1] - a[1]),
+      w = BigInt(c[2] - a[2]);
+    const nx = y * w - z * v,
+      ny = z * u - x * w,
+      nz = x * v - y * u;
+    if (nx === 0n && ny === 0n && nz === 0n) return false;
+    volume += BigInt(a[0]) * nx + BigInt(a[1]) * ny + BigInt(a[2]) * nz;
     for (const [p, q] of [
       [a, b],
       [b, c],
@@ -267,6 +278,23 @@ function clippedPatch(face: Face, p: HorizontalPatch): readonly HPoint[] {
     if (!poly.length) break;
   }
   return poly;
+}
+
+/** @param face - Exact indexed triangle. @param patch - Closed XZ rectangle in the same ticks.
+ * @returns Outward integer bounds for the actual clipped elevation, including shared edges,
+ * or no intersection. Homogeneous denominators stay positive. One tick of outward rounding
+ * is conservative; it is never written back into the source. */
+export function clippedPatchElevation(face: Face, patch: HorizontalPatch) {
+  const range = clippedPatch(face, patch);
+  if (!range.length) return undefined;
+  const floor = (n: bigint, d: bigint) => n / d - BigInt(n < 0n && n % d !== 0n);
+  let min = Infinity,
+    max = -Infinity;
+  for (const [, y, , w] of range) {
+    min = Math.min(min, Number(floor(y, w)));
+    max = Math.max(max, Number(-floor(-y, w)));
+  }
+  return { min, max };
 }
 
 function hasProjectedArea(poly: readonly HPoint[]) {

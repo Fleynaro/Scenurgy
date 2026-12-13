@@ -8,6 +8,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import { restoreBookmarkedPlayer } from "../../../apps/client/player/checkpoint";
 import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
@@ -23,13 +24,18 @@ import { native } from "../physics/static-contact-scene";
 
 /** Headless storage seam only. Every renderer and journal proof below is the
  * ordinary application implementation; no mock packet, terrain or Asset.Bind. */
-async function continueSaved(saved: WorldReplayCheckpoint) {
+export async function continueSaved(saved: WorldReplayCheckpoint, viewpoint?: GroundViewpoint) {
   const immutable = structuredClone(saved);
   const digest = await canonicalHash(immutable);
   const open = await restoreBookmarkedPlayer({
     readSlot(slot) {
       expect(slot).toBe("player.terrain");
-      return Promise.resolve({ digest, head: immutable.head, generation: 1 });
+      return Promise.resolve({
+        digest,
+        head: immutable.head,
+        generation: 1,
+        ...(viewpoint && { viewpoint }),
+      });
     },
     async restore(key, original, child) {
       expect(key).toBe(digest);

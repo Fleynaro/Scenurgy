@@ -19,6 +19,10 @@ import {
 import type { GenerationExecution, GenerationSnapshot } from "@scenurgy/generation";
 import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
 import {
+  readEmbeddedBearingLimits,
+  type EmbeddedBearingLimits,
+} from "@scenurgy/settlement-pack/transport/embedded-bearing";
+import {
   siteAuthority,
   siteContext,
   siteGeneration,
@@ -39,6 +43,7 @@ import { settlementHoldSitePack } from "../settlement-hold";
 import { routeConnect } from "../transport/native-connect-contract";
 import { bindNativeConnection } from "../transport/native-connect-stock";
 import { inspectHeldSettlementBearing, type RegionalBearingServices } from "./regional-bearing";
+import { hasEmbeddedBearing, raisedPavementSide, regionalEmbeddedEdition } from "./regional-grade";
 import { regionalThroughSeamSitePack } from "./regional-seam";
 
 const namespace = "regionfrontage";
@@ -98,11 +103,20 @@ async function measure(
   widthMm: number,
   services: RegionalBearingServices,
   signal: AbortSignal,
-  restored?: AssetBinding,
-  lotSource?: true,
-  companion?: AssetBinding,
+  {
+    restored,
+    lotSource,
+    companion,
+    embedded,
+  }: {
+    readonly restored?: AssetBinding;
+    readonly lotSource?: true;
+    readonly companion?: AssetBinding;
+    readonly embedded?: EmbeddedBearingLimits;
+  } = {},
 ) {
-  if (!current(journal, before, signal)) return;
+  if (!current(journal, before, signal) || (embedded && (!hasEmbeddedBearing(kit) || lotSource)))
+    return;
   const through = kit.metadata
     .packPin(regionalThroughSeamSitePack.namespace)
     ?.version.startsWith(regionalThroughSeamSitePack.version + "-");
@@ -111,6 +125,7 @@ async function measure(
     ...(lotSource && { lotSource }),
     ...(through && { through: true }),
     ...(companion && { companion }),
+    ...(embedded && { embedded }),
   });
   if (!current(journal, before, signal) || stock.kind !== "BearingCandidate") return;
   const { frontage, liveClaims, tract, evidence, seam } = stock;
@@ -159,7 +174,7 @@ async function measure(
     id: attachment,
     part: pavement,
     version: 1,
-    contract,
+    contract: embedded ? raisedPavementSide : contract,
     required: true,
     tolerance: 0.001,
     pose: {
@@ -172,7 +187,7 @@ async function measure(
     },
   };
   const proof = await canonicalHash({
-    edition,
+    edition: embedded ? regionalEmbeddedEdition : edition,
     bearing: stock.digest,
     frontage,
     bounds,
@@ -227,6 +242,8 @@ async function bind(
   const pin = kit.metadata.packPin(routeConnect.namespace);
   if (!pin) return;
   const { owner, near, far, source, stock, frontage, port, claims, bounds, proof, seam } = checked;
+  const profile = stock.embedded;
+  const retainedEdition = profile ? regionalEmbeddedEdition : edition;
   const course = await bindNativeConnection(
     head,
     intent,
@@ -238,10 +255,11 @@ async function bind(
       source: source.owner,
       sourceRecipe: source.recipe.digest,
       demand: {
-        edition,
+        edition: retainedEdition,
         hold,
         widthMm,
         frontage,
+        ...(profile && { embedded: profile.limits }),
         ...(seam && { seam: { shared: seam.shared, edge: seam.edge, originMm: seam.originMm } }),
       },
       witness: proof,
@@ -284,11 +302,12 @@ async function bind(
   // its original terrain owner, with the real road asset and typed aperture
   // bound atomically in the same batch rather than granting a dummy entity.
   const data = freezeData({
-    edition,
+    edition: retainedEdition,
     hold,
     owner,
     road: asset.recipe.digest,
     frontage,
+    ...(profile && { embedded: profile }),
     proof,
     ...(seam && { seam }),
   });
@@ -311,7 +330,17 @@ async function bind(
       { kind: "Constraint.Append", constraint: witness },
     ],
   };
-  return { ...course, asset, used, proposal, witness, pin, frontage, seam };
+  return {
+    ...course,
+    asset,
+    used,
+    proposal,
+    witness,
+    pin,
+    frontage,
+    seam,
+    ...(profile && { embedded: profile }),
+  };
 }
 
 /** Exact host-held approval; typing or copying its command is not permission. */
@@ -350,7 +379,9 @@ export interface PreparedRegionalRoad
 }
 
 /** Verify routes and occupancy before requesting explicit approval, then
- * fence the exact same snapshot and remeasure during independent F11. */
+ * fence the exact same snapshot and remeasure during independent F11.
+ * The optional retaining envelope needs its own immutable catalog and
+ * exact numeric limits. Omission keeps the historic level profile. */
 export function reviewRegionalFrontage(
   journal: WorldJournal,
   kit: SiteInstallation,
@@ -359,14 +390,27 @@ export function reviewRegionalFrontage(
   commandId: DurableId,
   services: RegionalBearingServices,
   signal: AbortSignal,
+  retaining?: EmbeddedBearingLimits,
 ) {
+  const embedded = readEmbeddedBearingLimits(retaining);
+  if (retaining !== undefined && (!embedded || !hasEmbeddedBearing(kit)))
+    return Promise.resolve(unsupported);
   return reviewVerifiedRegionalRoad(
     journal,
     kit,
     hold,
     commandId,
     async (before, checkSignal) => {
-      const checked = await measure(journal, kit, before, hold, widthMm, services, checkSignal);
+      const checked = await measure(
+        journal,
+        kit,
+        before,
+        hold,
+        widthMm,
+        services,
+        checkSignal,
+        embedded && { embedded },
+      );
       return (
         checked && {
           ...checked,
@@ -553,19 +597,20 @@ export async function restoreRegionalFrontage(
   if (!object(stored) || !object(stored.routeConnect) || !object(stored.routeConnect.demand))
     return;
   const { edition: type, widthMm, hold } = stored.routeConnect.demand;
-  if (type !== edition || hold !== used.obligation || typeof widthMm !== "number") return;
-  const checked = await measure(
-    journal,
-    kit,
-    before,
-    used.obligation,
-    widthMm,
-    services,
-    signal,
-    bound,
-    lotSource,
-    companion,
-  );
+  if (hold !== used.obligation || typeof widthMm !== "number") return;
+  const embedded = readEmbeddedBearingLimits(stored.routeConnect.demand.embedded);
+  if (
+    type === edition
+      ? stored.routeConnect.demand.embedded !== undefined
+      : type !== regionalEmbeddedEdition || !embedded || lotSource
+  )
+    return;
+  const checked = await measure(journal, kit, before, used.obligation, widthMm, services, signal, {
+    restored: bound,
+    ...(lotSource && { lotSource }),
+    ...(companion && { companion }),
+    ...(embedded && { embedded }),
+  });
   if (!checked) return;
   const prior = { ...head, revision: born.priorRevision };
   const input = regionalFrontageDraft(prior, born.outcome.commandId, used.obligation, checked);
@@ -589,6 +634,7 @@ export async function restoreRegionalFrontage(
           liveClaims: checked.stock.liveClaims,
           roadTiers: [checked.near.stock.layer, checked.far.stock.layer] as const,
           roadOriginMm: checked.stock.evidence.originMm,
+          roadPages: checked.stock.evidence.pages,
         }),
     };
   return undefined;

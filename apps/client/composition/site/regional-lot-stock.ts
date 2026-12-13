@@ -213,6 +213,13 @@ function supportsLot(surface: Sheet, b: NonNullable<ReturnType<typeof aabb>>, si
   return true;
 }
 
+type RetainedRoad = NonNullable<Awaited<ReturnType<typeof restoreRegionalFrontage>>>;
+const reopenedRoad = new WeakMap<object, RetainedRoad>();
+
+/** The same authenticated source already measured by a cold lot read.
+ * Normal authoring never caches a candidate as retained road evidence. */
+export const retainedRoadForLot = (checked: object) => reopenedRoad.get(checked);
+
 /**
  * Reopen the exact committed edge, select only its authenticated held plot,
  * instantiate the actual installed supplier and meet that port with an
@@ -266,9 +273,10 @@ export async function measureRegionalLot(
     current,
     signal,
   );
-  return result.kind === "Measured"
-    ? { ...result, road: retained.asset, old: retained.used, claims: liveClaims }
-    : result;
+  if (result.kind !== "Measured") return result;
+  const measured = { ...result, road: retained.asset, old: retained.used, claims: liveClaims };
+  if (recovered && current()) reopenedRoad.set(measured, retained);
+  return measured;
 }
 
 type ProposedBearing = Extract<

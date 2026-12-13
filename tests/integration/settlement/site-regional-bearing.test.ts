@@ -4,8 +4,21 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
 import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { assert, expect, it } from "vitest";
+import { validatePreparedAsset } from "@scenurgy/asset-sdk";
 import { parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
-import type { SiteGeometry, SiteSketch } from "@scenurgy/settlement-pack";
+import { frontierSide, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  literalFaces,
+  literalScale,
+  literalTick,
+} from "@scenurgy/settlement-pack/transport/literal-exact";
+import {
+  observeGroundBand,
+  selectEmbeddedSection,
+  verifyEmbeddedSlab,
+} from "@scenurgy/settlement-pack/transport/embedded-bearing";
+import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
+import type { Cell, SiteGeometry, SiteSketch } from "@scenurgy/settlement-pack";
 import {
   regionalSettlementCapability,
   siteDiscoveryPartition,
@@ -29,6 +42,20 @@ import {
 import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
 import { inspectHeldSettlementBearing } from "../../../apps/client/composition/site/regional-bearing";
 import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
+import {
+  regionalFrontageSitePack,
+  restoreRegionalFrontage,
+  reviewRegionalFrontage,
+  submitRegionalFrontage,
+} from "../../../apps/client/composition/site/regional-frontage";
+import {
+  raisedPavementSide,
+  regionalEmbeddedBearingSitePack,
+} from "../../../apps/client/composition/site/regional-grade";
+import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
+import { openFrontierReader } from "../../../apps/client/compute/site";
+import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { bakeSiteShape } from "../../../apps/client/rendering/site/native-ground";
 import { transport } from "../assets/site-transport";
 import { native } from "../physics/static-contact-scene";
@@ -339,3 +366,328 @@ it("never treats a shifted ground face or untouched relief as a valid level bed"
     telemetry.finish(span, "ok");
   }
 }, 25_000);
+
+/** Actual unpainted native relief, automatic choice within the same v2
+ * policy, explicit bounded structural consent and ordinary F11 publication.
+ * The archived Terrain and its original neighboring pages never move. */
+it.each([
+  {
+    seed: 1121231,
+    pitch: 4,
+    relief: 0.75,
+    edge: [
+      [-91_001, 54_000],
+      [-91_000, 54_000],
+    ] as const,
+    width: 2000,
+    axis: 0,
+  },
+  {
+    seed: 472913,
+    pitch: 4.5,
+    relief: 0.53,
+    edge: [
+      [64_100, -86_000],
+      [64_100, -85_999],
+    ] as const,
+    width: 2500,
+    axis: 1,
+  },
+] as const)(
+  "builds a shallow embedded roadway on untouched signed relief ($seed)",
+  async ({ seed, pitch, relief, edge, width, axis }) => {
+    const kit = await installPinnedSiteProviders(nativeStandardPins, [
+      settlementHoldSitePack,
+      nativeConnectSitePack,
+      regionalFrontageSitePack,
+      regionalEmbeddedBearingSitePack,
+    ]);
+    const telemetry = new Telemetry("test.embedded-regional-bearing", false);
+    const span = telemetry.start("held.embedded.road");
+    const lane = transport(telemetry, kit);
+    const coldLane = transport(telemetry, kit);
+    const service = (channel: typeof lane) => ({
+      pool: channel.pool,
+      trace: telemetry.inject(span),
+      telemetry,
+    });
+    try {
+      const { world, root, permitted, held } = await open(
+        kit,
+        seed,
+        pitch,
+        edge,
+        relief,
+        axis === 1,
+      );
+      const [ground] = world.read().occupancy(siteFrame, 20).assets;
+      const claims = world.read().occupancy(siteFrame, 20).reservations;
+      assert(ground && claims.length > 1);
+      const limits = { maxExposedMm: 750, maxBuriedMm: 750 } as const;
+      const tight = { maxExposedMm: 125, maxBuriedMm: 125 } as const;
+      const measure = (request?: typeof limits | typeof tight) =>
+        inspectHeldSettlementBearing(
+          world,
+          kit,
+          permitted.edge,
+          width,
+          service(lane),
+          signal,
+          request && { embedded: request },
+        );
+      const strict = await measure();
+      assert(strict.kind === "NeedsEarthworks", JSON.stringify(strict));
+      await expect(measure(tight)).resolves.toMatchObject({ kind: "NeedsEarthworks" });
+      const support = await measure(limits);
+      assert(
+        support.kind === "BearingCandidate" && support.embedded && support.frontage,
+        JSON.stringify({
+          kind: support.kind,
+          evidence: "evidence" in support ? support.evidence : support,
+        }),
+      );
+      const { section } = support.embedded;
+      expect(section.upper - section.lower).toBeGreaterThan(literalScale * 0.01);
+      expect(section.soleMm).toBeLessThan((section.lower / literalScale) * 1000);
+      expect(section.topMm).toBeGreaterThan((section.upper / literalScale) * 1000);
+      expect(support.evidence.pages).toEqual(strict.evidence.pages);
+      expect(support.evidence.pages).toHaveLength(2);
+      expect(support.evidence.stationScans).toBe(512);
+      expect(support.charge).toBeLessThan(1_800_000);
+      const review = (command: string, profile?: typeof limits | typeof tight) =>
+        reviewRegionalFrontage(
+          world,
+          kit,
+          permitted.edge,
+          width,
+          id(command),
+          service(lane),
+          signal,
+          profile,
+        );
+      await expect(review("level-refuses")).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "IncompleteContext",
+      });
+      const approval = await review("embedded-road", limits);
+      assert(approval.kind === "Review", JSON.stringify(approval));
+      expect(world.captureRootCheckpoint()).toEqual(held);
+      const accepted = await submitRegionalFrontage(world, approval, signal);
+      assert(accepted.kind === "Committed", JSON.stringify(accepted));
+      const saved = world.captureRootCheckpoint();
+      expect(saved.batches.at(-1)?.events.map(({ kind }) => kind)).toEqual([
+        "Reservation.Use",
+        "Entity.Genesis",
+        "Asset.Bind",
+        "Constraint.Append",
+      ]);
+      expect(saved.head.revision).toBe(3);
+      expect(world.read().asset(ground.owner)).toBe(ground);
+      for (const claim of claims) expect(world.read().reservation(claim.id)).toBe(claim);
+      await expect(review("another-embedding", limits)).resolves.toMatchObject({
+        kind: "Unresolved",
+      });
+
+      const cold = WorldJournal.recover(root, structuredClone(saved));
+      const retained = await restoreRegionalFrontage(
+        cold,
+        kit,
+        approval.owner,
+        service(coldLane),
+        signal,
+      );
+      assert(retained && retained.embedded && retained.contacts[0]);
+      expect(retained.embedded).toEqual(support.embedded);
+      expect(retained.asset).toEqual(world.read().asset(approval.owner));
+      expect(retained.used).toEqual(world.read().reservationUse(approval.owner));
+      expect(retained.witness.data.embedded).toEqual(support.embedded);
+      expect(retained.frontage.worldMm[1]).toBe(section.topMm);
+      const construction = validatePreparedAsset(retained.asset.recipe).construction;
+      expect(construction.attachments[0]?.contract).toBe(raisedPavementSide);
+      expect(construction.lods.map(({ ports }) => ports)).toEqual([["frontage"], ["frontage"]]);
+      await expect(
+        restoreRegionalFrontage(cold, kit, approval.owner, service(coldLane), signal, true),
+      ).resolves.toBeUndefined();
+
+      // Independently reopen both genuine old signed pages and compare their
+      // full original fingerprints, not only the slope beneath the new asset.
+      const base = await restoreSite(cold, undefined, kit);
+      const field = planSiteFrontier(base.request, base.plan, kit.stock, kit);
+      assert(field.kind === "Planned", JSON.stringify(field));
+      const read = await openFrontierReader(
+        coldLane.pool,
+        base.request,
+        field,
+        telemetry,
+        telemetry.inject(span),
+        kit.metadata.lock,
+      );
+      const soils: { mesh: RouteMesh; origin: Cell }[] = [];
+      for (const page of support.evidence.pages) {
+        const { geometry } = await read(page.cell, signal);
+        assert(geometry);
+        expect(await fingerprint(geometry)).toBe(page.hash);
+        const physical = await readSiteSurfaces(
+          geometry,
+          { size: frontierSide, cellSize: pitch, placed: [] },
+          signal,
+        );
+        assert(physical?.contacts[0]);
+        soils.push({ mesh: physical.contacts[0], origin: page.nativeMm });
+      }
+      const { originMm, fromMm, toMm } = support.evidence;
+      const [x, z] = originMm;
+      const roadMesh = retained.contacts[0];
+      const seam =
+        (Math.max(...soils.map(({ origin }) => origin[axis])) - originMm[axis]) / 1000 +
+        (0.5 - frontierSide / 2) * pitch;
+      // The independently decoded pieces still have exactly the same
+      // original triangle vertices all along their shared nonlevel boundary.
+      const boundary = ({ mesh, origin }: (typeof soils)[number]) => {
+        const lateral = axis === 0 ? 1 : 0;
+        const share = new Set<string>();
+        for (const corner of mesh.indices) {
+          const q = 3 * corner;
+          if (
+            Number(mesh.positions[q + 2 * axis]) + (origin[axis] - originMm[axis]) / 1000 ===
+            seam
+          )
+            share.add(
+              JSON.stringify([
+                mesh.positions[q + 1],
+                Number(mesh.positions[q + 2 * lateral]) +
+                  (origin[lateral] - originMm[lateral]) / 1000,
+              ]),
+            );
+        }
+        return [...share].sort();
+      };
+      const [first, last] = soils;
+      assert(first && last);
+      expect(boundary(first).length).toBeGreaterThan(2);
+      expect(boundary(first)).toEqual(boundary(last));
+      const low = literalTick((fromMm[axis] - originMm[axis]) / 1000);
+      const high = literalTick((toMm[axis] - originMm[axis]) / 1000);
+      const half = literalTick(width / 2000);
+      assert(low !== undefined && high !== undefined && half !== undefined);
+      const local =
+        axis === 0
+          ? { x0: low, x1: high, z0: -half, z1: half }
+          : { x0: -half, x1: half, z0: low, z1: high };
+      const damaged = { ...roadMesh, indices: roadMesh.indices.slice(3) };
+      expect(verifyEmbeddedSlab(damaged, local, section, signal)).toBe(false);
+      await native((scene, physics) => {
+        const allocated = [
+          { mesh: roadMesh, dx: 0, dz: 0, owner: approval.owner },
+          ...soils.map(({ mesh, origin }) => ({
+            mesh,
+            dx: (origin[0] - x) / 1000,
+            dz: (origin[1] - z) / 1000,
+            owner: ground.owner,
+          })),
+        ].map(({ mesh, owner, dx, dz }) => {
+          const node = new TransformNode(owner, scene);
+          node.position.set(dx, 0, dz);
+          const shape = bakeSiteShape(scene, { ...mesh, owner });
+          const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+          body.shape = shape;
+          return { node, body, shape };
+        });
+        try {
+          const originalSlope = [];
+          const point = (along: number, side: number, y: number) =>
+            axis === 0 ? new Vector3(seam + along, y, side) : new Vector3(side, y, seam + along);
+          for (const along of [-6, -0.18, 0.18, 6]) {
+            const roadHit = physics.raycast(point(along, 0, 2), point(along, 0, -1));
+            expect(roadHit.body).toBe(allocated[0]?.body);
+            expect(roadHit.hitPointWorld.y).toBeCloseTo(section.topMm / 1000, 5);
+            const side = width / 2000 + 0.5;
+            const soilHit = physics.raycast(point(along, side, 2), point(along, side, -1));
+            expect(allocated.slice(1).some(({ body }) => soilHit.body === body)).toBe(true);
+            originalSlope.push(soilHit.hitPointWorld.y);
+          }
+          expect(Math.max(...originalSlope) - Math.min(...originalSlope)).toBeGreaterThan(0.01);
+        } finally {
+          for (const { node, shape, body } of allocated) {
+            body.dispose();
+            shape.dispose();
+            node.dispose();
+          }
+        }
+        return Promise.resolve();
+      });
+      expect(cold.captureRootCheckpoint()).toEqual(saved);
+      if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+        console.log("embedded unpainted road", {
+          origin: support.evidence.originMm,
+          section,
+          clippedM: [section.lower / literalScale, section.upper / literalScale],
+          charge: support.charge,
+          bytes: support.evidence.pageBytes,
+          pages: support.evidence.pages.map(({ cell }) => cell),
+        });
+    } finally {
+      lane.pool.dispose();
+      coldLane.pool.dispose();
+      telemetry.finish(span, "ok");
+    }
+  },
+  30_000,
+);
+
+/** Two indexed facets on an analytically known inclined plane. The
+ * clipping receiver must not use adjacent outside corners as bed extrema. */
+it("measures clipped regional bearing bands across signed translation and unequal slopes", () => {
+  const limits = { maxExposedMm: 1000, maxBuriedMm: 1000 };
+  const levelM = Array.from({ length: 161 }, (_, i) => (i - 80) / 8);
+  let invalid = 0;
+  for (let i = 0; i < 128; ++i) {
+    const x = (i % 11) - 6;
+    const z = (i % 17) - 8;
+    const offset = (i - 64) / 16;
+    const slopeX = ((i % 9) - 4) / 16;
+    const slopeZ = ((i % 13) - 6) / 16;
+    const y = (a: number, b: number) => offset + slopeX * (a - x) + slopeZ * (b - z);
+    const ground = {
+      positions: Float32Array.from([
+        ...[x, y(x, z), z],
+        ...[x, y(x, z + 4), z + 4],
+        ...[x + 4, y(x + 4, z + 4), z + 4],
+        ...[x + 4, y(x + 4, z), z],
+      ]),
+      indices: Uint16Array.from([0, 1, 2, 0, 2, 3]),
+    };
+    const box = {
+      x0: literalScale * (x + 0.25),
+      x1: literalScale * (x + 1.75),
+      z0: literalScale * (z + 0.75),
+      z1: literalScale * (z + 3.5),
+    };
+    const values = [x + 0.25, x + 1.75].flatMap((a) =>
+      [z + 0.75, z + 3.5].map((b) => y(a, b) * literalScale),
+    );
+    const expected = { lower: Math.min(...values), upper: Math.max(...values) };
+    const actual = literalFaces(ground, box, 2);
+    assert(typeof actual !== "string");
+    expect(observeGroundBand(actual.faces, box)).toEqual(expected);
+    expect(observeGroundBand(actual.faces.slice(1), box)).toBe("IncompleteContext");
+    const section = selectEmbeddedSection(expected, limits);
+    // A small exhaustive oracle tests both feasible and steep refusals
+    // independently of how the interval selector chooses its lattice planes.
+    const lo = expected.lower / literalScale;
+    const hi = expected.upper / literalScale;
+    const possible = levelM.some(
+      (bottom) =>
+        lo - bottom >= 0.125 &&
+        hi - bottom <= 1 &&
+        levelM.some((top) => top - hi >= 0.125 && top - lo <= 1 && top - bottom <= 1.5),
+    );
+    expect(!!section).toBe(possible);
+    if (section) {
+      expect(section.soleMm / 1000).toBeLessThan(lo);
+      expect(section.topMm / 1000).toBeGreaterThan(hi);
+    } else ++invalid;
+  }
+  expect(invalid).toBeGreaterThan(0);
+  expect(invalid).toBeLessThan(128);
+});

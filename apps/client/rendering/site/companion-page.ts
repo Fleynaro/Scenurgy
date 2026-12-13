@@ -32,7 +32,7 @@ const fields = new WeakMap<
   SiteFrontier,
   {
     readonly projection: SiteCompanionProjection;
-    readonly pages: ReadonlyMap<string, SiteCompanionMember>;
+    readonly pages: ReadonlyMap<string, readonly SiteCompanionMember[]>;
   }
 >();
 const id = (p: Cell) => p.join(":");
@@ -44,22 +44,32 @@ const id = (p: Cell) => p.join(":");
 export function planCompanionField(projection: SiteCompanionProjection, kit: SiteInstallation) {
   if (!companionCurrent(projection, kit)) throw Error("Foreign signed companion viewport");
   const field = planSiteFrontier(projection.site.request, projection.site.plan, kit.stock, kit);
-  if (field.kind === "Planned")
-    fields.set(field, {
-      projection,
-      pages: new Map(projection.members.map((m) => [id(m.cell), m])),
-    });
+  if (field.kind === "Planned") {
+    const pages = new Map<string, SiteCompanionMember[]>();
+    for (const m of projection.members) {
+      const k = id(m.cell),
+        old = pages.get(k);
+      if (old) old.push(m);
+      else pages.set(k, [m]);
+    }
+    fields.set(field, { projection, pages });
+  }
   return field;
 }
 
-export function expectedCompanion(field: SiteFrontier, cell?: Cell) {
-  return cell && fields.get(field)?.pages.get(id(cell));
+export function expectedCompanions(field: SiteFrontier, cell?: Cell) {
+  return (cell && fields.get(field)?.pages.get(id(cell))) ?? [];
 }
-
-export interface PreparedCompanionPage {
+interface ContactMember {
   readonly owner: DurableId;
-  readonly display: readonly SiteBatch[];
   readonly contact: SiteContactSource;
+}
+export interface PreparedCompanionPage {
+  /** First owner retained as a singleton convenience; native activation uses every member. */
+  readonly owner: DurableId;
+  readonly contact: SiteContactSource;
+  readonly contacts: readonly ContactMember[];
+  readonly display: readonly SiteBatch[];
   readonly drawBytes: number;
   readonly contactBytes: number;
   verify(): Promise<boolean>;
@@ -126,27 +136,30 @@ function boxContacts(member: SiteCompanionMember, pose: LocalPose): SiteContactS
   };
 }
 
-const displayHash = (geometry: SiteGeometry, contact: SiteContactSource) =>
+const displayHash = (batches: readonly SiteBatch[], contacts: readonly ContactMember[]) =>
   fingerprint({
-    ...geometry,
     batches: [
-      ...geometry.batches,
-      {
-        material: "stone",
-        positions: contact.positions,
-        indices: contact.indices,
-        normals: new Float32Array(0),
-        colors: new Float32Array(0),
-        parts: [],
-      },
+      ...batches,
+      ...contacts.map(
+        ({ owner, contact }): SiteBatch => ({
+          material: "stone",
+          positions: contact.positions,
+          indices: contact.indices,
+          normals: new Float32Array(0),
+          colors: new Float32Array(0),
+          parts: [
+            { owner, part: "checked-contact", firstFace: 0, faceCount: contact.indices.length / 3 },
+          ],
+        }),
+      ),
     ],
   });
 
 /** @param field - Same retained signed field as the active resident window.
- * @param cell - Exact requested page. @param geometry - Worker's assembled terrain page.
- * @param max - Existing resource allowance for this page after its terrain payload.
- * @param signal - Request lifetime. @returns An independently validated prepared
- * companion, never edits or an overlay on pages that do not explicitly own one. */
+ * @param cell - Exact requested page. @param geometry - Worker's signed terrain.
+ * @param max - Remaining ordinary page allowance. @param signal - Current lease.
+ * @returns One small complete attributed companion group, not a second
+ * renderer or signed-terrain substitute. */
 export async function prepareCompanionPage(
   field: SiteFrontier,
   cell: Cell,
@@ -155,8 +168,8 @@ export async function prepareCompanionPage(
   signal: AbortSignal,
 ) {
   const projection = fields.get(field)?.projection,
-    member = expectedCompanion(field, cell);
-  if (!member) return;
+    members = expectedCompanions(field, cell);
+  if (!members.length) return;
   const live = () => !signal.aborted && !!projection && companionCurrent(projection);
   if (
     !geometry ||
@@ -164,45 +177,74 @@ export async function prepareCompanionPage(
     !Number.isSafeInteger(max) ||
     max < 0 ||
     geometry.owners.length ||
-    field.growth?.plots(cell).length !== 0
+    (field.growth?.plots(cell).length ?? 0) > 0
   )
     throw Error("Unverified page for saved companion");
   const original = buildFrontierBlock(field, cell, geometry.detail).geometry;
   if (!original || (await fingerprint(original)) !== (await fingerprint(geometry)) || !live())
     throw Error("Saved companion received a different signed page");
   const [x, z] = frontierOrigin(field.plan, cell),
-    world = member.asset.pose;
-  const pose: LocalPose = {
-    ...world,
-    position: [world.position[0] - x, world.position[1], world.position[2] - z],
-  };
-  const asset = geometry.detail === "near" ? member.native.near : member.native.far;
-  if (canonicalJson(asset.construction) !== canonicalJson(member.asset.recipe.construction))
-    throw Error("Saved companion SDK preparation changed");
-  const draw = nativeGroundDraw(asset, member.asset.owner, pose, max),
-    contact = boxContacts(member, pose);
-  const radius = (field.plan.cellSize * frontierSide) / 2;
-  if (
-    !draw ||
-    !contact ||
-    [draw.bounds.min, draw.bounds.max].some(
-      ([x, , z]) => Math.max(Math.abs(x), Math.abs(z)) >= radius,
-    )
-  )
-    throw Error("Saved companion does not fit its certified page");
-  const drawBytes = geometryBytes(draw.batches),
-    contactBytes = contact.positions.byteLength + contact.indices.byteLength;
-  const key = await displayHash(draw, contact);
-  if (!live() || drawBytes + contactBytes + key.length * 2 > max)
+    radius = (field.plan.cellSize * frontierSide) / 2;
+  const display: SiteBatch[] = [],
+    contacts: ContactMember[] = [];
+  let drawBytes = 0,
+    contactBytes = 0;
+  for (const member of members) {
+    const owner = member.asset.owner;
+    let batches: readonly SiteBatch[], contact: SiteContactSource | undefined;
+    if (member.native) {
+      const world = member.asset.pose;
+      const pose: LocalPose = {
+        ...world,
+        position: [world.position[0] - x, world.position[1], world.position[2] - z],
+      };
+      const asset = member.native[geometry.detail];
+      if (canonicalJson(asset.construction) !== canonicalJson(member.asset.recipe.construction))
+        throw Error("Saved companion SDK preparation changed");
+      const draw = nativeGroundDraw(asset, owner, pose, max - drawBytes - contactBytes);
+      contact = boxContacts(member, pose);
+      if (
+        !draw ||
+        !contact ||
+        [draw.bounds.min, draw.bounds.max].some(
+          ([x, , z]) => Math.max(Math.abs(x), Math.abs(z)) >= radius,
+        )
+      )
+        throw Error("Saved companion does not fit its certified page");
+      batches = draw.batches;
+    } else {
+      const tier = member.indexed[geometry.detail];
+      const min = -radius + field.plan.cellSize / 2,
+        max = radius + field.plan.cellSize / 2;
+      contact = { owner, ...tier.collision };
+      batches = tier.batches;
+      if (
+        !batches.length ||
+        !contact.indices.length ||
+        batches.some((b) => b.parts.some((p) => p.owner !== owner)) ||
+        [...batches, contact].some((m) =>
+          m.positions.some((n, i) => !Number.isFinite(n) || (i % 3 !== 1 && (n < min || n > max))),
+        )
+      )
+        throw Error("Indexed companion leaves its signed page");
+    }
+    display.push(...batches);
+    contacts.push({ owner, contact });
+    drawBytes += geometryBytes(batches);
+    contactBytes += contact.positions.byteLength + contact.indices.byteLength;
+  }
+  const first = contacts[0],
+    key = await displayHash(display, contacts);
+  if (!first || !live() || drawBytes + contactBytes + key.length * 2 > max)
     throw Error("Saved companion page budget");
   const page: PreparedCompanionPage = Object.freeze({
-    owner: member.asset.owner,
-    display: draw.batches,
-    contact,
+    ...first,
+    display: Object.freeze(display),
+    contacts: Object.freeze(contacts),
     drawBytes: drawBytes + key.length * 2,
     contactBytes,
     async verify() {
-      return live() && (await displayHash(draw, contact)) === key && live();
+      return live() && (await displayHash(display, contacts)) === key && live();
     },
   });
   certain.set(page, { field, original: geometry, live });

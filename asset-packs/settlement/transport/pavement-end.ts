@@ -2,6 +2,12 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { covers } from "@scenurgy/generation/routes/coverage";
 import { obstructs, respectsPatchHeight } from "@scenurgy/generation/routes/mesh";
 import type { Face, HorizontalPatch, RouteMesh } from "@scenurgy/generation/routes/mesh";
+import {
+  fitsEmbeddedBand,
+  observeGroundBand,
+  readEmbeddedBearingLimits,
+  type EmbeddedBearingLimits,
+} from "./embedded-bearing";
 import { literalFaces, literalScale, literalTick } from "./literal-faces";
 
 type Axis = 0 | 2;
@@ -19,8 +25,11 @@ export interface PavementEndProfile {
   /** Exact clear transverse width and vertical clearance in millimetres. */
   readonly widthMm: number;
   readonly headroomMm: number;
-  /** Candidate dry terrain level in metres; checked from both indexed sheets. */
+  /** Candidate dry terrain level (flat) or buried sole (embedded profile), in metres. */
   readonly bedM: number;
+  /** An explicit retaining section does not offer an external terrain join.
+   * Its collar keeps the original continuous substrate inside the stated band. */
+  readonly embedded?: EmbeddedBearingLimits;
 }
 
 const collar = literalScale / 8;
@@ -91,7 +100,7 @@ export function measurePavementEnd(
   signal?: AbortSignal,
 ): PavementEndProof {
   signal?.throwIfAborted();
-  const { rimM, bedM, axis, outward, widthMm, headroomMm } = profile;
+  const { rimM, bedM, axis, outward, widthMm, headroomMm, embedded } = profile;
   const [x, y, z] = rimM.map(literalTick),
     bed = literalTick(bedM);
   if (
@@ -100,6 +109,7 @@ export function measurePavementEnd(
     z === undefined ||
     bed === undefined ||
     bed >= y ||
+    (embedded !== undefined && !readEmbeddedBearingLimits(embedded)) ||
     ![0, 2].includes(axis) ||
     ![-1, 1].includes(outward) ||
     !Number.isSafeInteger(widthMm) ||
@@ -172,16 +182,29 @@ export function measurePavementEnd(
     const actual = literalFaces(soil[stream], footprint, remaining);
     if (typeof actual === "string") return { kind: "Rejected", reason: actual, stream };
     remaining -= actual.examined;
-    const seat = covers(actual.faces, { ...cover, plane: bed, u0: full[0], u1: full[1] });
-    if (
-      seat !== "Covered" ||
-      actual.faces.some((f) => !respectsPatchHeight(f, footprint, bed, "atMost"))
-    )
-      return {
-        kind: "Rejected",
-        reason: seat === "Budget" ? "BudgetExceeded" : "NoGround",
-        stream,
-      };
+    if (embedded) {
+      const band = observeGroundBand(actual.faces, footprint);
+      if (
+        typeof band === "string" ||
+        !fitsEmbeddedBand(band, embedded, { soleMm: bedM * 1000, topMm: rimM[1] * 1000 })
+      )
+        return {
+          kind: "Rejected",
+          reason: band === "BudgetExceeded" ? band : "NoGround",
+          stream,
+        };
+    } else {
+      const seat = covers(actual.faces, { ...cover, plane: bed, u0: full[0], u1: full[1] });
+      if (
+        seat !== "Covered" ||
+        actual.faces.some((f) => !respectsPatchHeight(f, footprint, bed, "atMost"))
+      )
+        return {
+          kind: "Rejected",
+          reason: seat === "Budget" ? "BudgetExceeded" : "NoGround",
+          stream,
+        };
+    }
 
     const path = excerpt(faces.faces),
       support = excerpt(actual.faces);
