@@ -90,6 +90,28 @@ The physical viewer requires near geometry; far is not a collision receipt. Repr
 both transposed cuts and worker transfer checks with
 `npm test -- tests/integration/settlement/site-frontier.test.ts`.
 
+[Dry cut readback](dry-pad-cut.ts) is a detached geometric question,
+**not** a signed placement capability. For a trusted complete bare page,
+`measureDryPadCut` verifies all 81 stations, the 128 directed triangles,
+the provider's exact local verification and the four single-coverage rim
+intervals. It only accepts one interior, level, unoccupied cut with an
+entire one-panel collar and the extra outward approach support. It rejects
+wet, covered, road, excluded or graded-district pages and retained roles.
+Whole-face candidate ordinals are scoped to the exact input draw. Neither
+the source nor any native lease is changed. The two streams and the local
+registry must already come from the same trusted source; these observations
+do not authenticate a seed, a remote caller or a transfer.
+
+The [isolated contact rehearsal](../../../../tests/integration/settlement/dry-pad-cut.test.ts)
+keeps the 112 outside triangles and filters only the 16 retired ones for
+a 3 × 5 candidate, without another terrain emitter. Picking the original
+indexed visual buffers and cooking the selected physical faces give matching
+ramp depth. Leaving the lid in place gives ground instead. An inward shift
+of less than one micrometre passes the local envelope check but fails the
+exact common boundary. Any actual issuance still requires a host-owned
+reservation, protected substrate, versioned receiver, paired draw/contact
+generation and cold readback. No signed writer consumes this report.
+
 [Dry approach readback](frontier-support.ts) derives the two half-arm frames
 from each measured road outlet and the signed block address. Each half has
 two panels. Every panel needs complementary upward triangles of actual

@@ -13,6 +13,7 @@ export { dryConnection } from "./builders/site/avenue-support";
 export { supportsDryApproaches } from "./builders/site/feeder-support";
 export { verifyFrontierStock } from "./builders/site/frontier-stock";
 export { materializeMeasuredPlacedStock } from "./builders/site/placed-stock";
+export { measureDryPadCut } from "./builders/site/dry-pad-cut";
 export * from "./builders/site/frontier";
 export * from "./builders/site/frontier-resources";
 export {
