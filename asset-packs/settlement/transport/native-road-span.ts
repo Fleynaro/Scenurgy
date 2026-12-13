@@ -1,5 +1,5 @@
 import { canonicalHash } from "@scenurgy/contracts";
-import type { DurableId } from "@scenurgy/contracts";
+import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import { buildRoadway, roadSection, roadSettings } from "@scenurgy/routes-pack/roadway";
 import type { RoadEdits } from "@scenurgy/routes-pack/roadway";
 import type { Point } from "@scenurgy/routes-pack/core";
@@ -124,34 +124,22 @@ function retainTerminal(t: RetainedRoadTerminal): RetainedRoadTerminal | undefin
   };
 }
 
-/** Materialize an independently installed Routes course between retained same-level
- * cardinal terminals. Check both streams and required directions with the original
- * signed transport verifier. No registration of new World authority, support under
- * the connector away from its landing edges, or widening of an old road is implied.
- * Explicit low-level edits are never silently clamped: an unsupported strip refuses.
- * @param input - Requested fit and two host-authenticated terminal leases.
- * @param signal - Cancellation fence for the owning preparation request. */
-export async function proposeNativeRoadSpan(
-  input: NativeRoadSpan,
+/** Owner-local native materialization only; no source read, geometry acceptance or
+ * Write authority is implied. All downstream verifiers see the same two real streams. */
+export async function materializeNativeRoadStrip(
+  input: {
+    readonly fromMm: Vec3;
+    readonly toMm: Vec3;
+    readonly frame: DurableId;
+    readonly widthMm: number;
+    readonly lod: 0 | 1 | 2;
+    readonly section?: RoadEdits;
+  },
   signal?: AbortSignal,
-): Promise<NativeRoadProposal> {
+) {
   signal?.throwIfAborted();
-  const { frame, owner, snapshot, widthMm, headroomMm, traffic, lod } = input;
-  const { from: first, to: last } = input;
-  if (
-    !frame ||
-    !owner ||
-    !digestPattern.test(snapshot) ||
-    ![first, last].every(
-      (p) => p.snapshot === snapshot && p.mesh.frame === frame && digestPattern.test(p.source),
-    ) ||
-    first.owner === last.owner ||
-    first.stop.id === last.stop.id
-  )
-    return { kind: "Rejected", reason: "Scope" };
-  const a = first.stop.atMm,
-    b = last.stop.atMm,
-    alongX = a[0] !== b[0] && a[2] === b[2],
+  const { fromMm: a, toMm: b, frame, widthMm, lod } = input;
+  const alongX = a[0] !== b[0] && a[2] === b[2],
     alongZ = a[2] !== b[2] && a[0] === b[0],
     axis = alongX ? 0 : 2,
     run = b[axis] - a[axis];
@@ -162,18 +150,11 @@ export async function proposeNativeRoadSpan(
     !Number.isSafeInteger(widthMm) ||
     widthMm < 1800 ||
     widthMm > maxWidthMm ||
-    !Number.isSafeInteger(headroomMm) ||
-    headroomMm < 1000 ||
-    headroomMm > maxWidthMm ||
     Math.abs(run) < 2000 ||
     Math.abs(run) > maxRunMm ||
-    !["forward", "both"].includes(traffic) ||
     ![0, 1, 2].includes(lod)
   )
-    return { kind: "Rejected", reason: "Profile" };
-  const from = retainTerminal(first),
-    to = retainTerminal(last);
-  if (!from || !to) return { kind: "Rejected", reason: "Budget" };
+    return { kind: "Rejected", reason: "Profile" } as const;
   const at: Point = [a[0] / 1000, a[1] / 1000, a[2] / 1000],
     sign = run < 0 ? -1 : 1;
   const transform = ([x, y, z]: Point): Point =>
@@ -204,12 +185,12 @@ export async function proposeNativeRoadSpan(
       ...input.section,
     });
   } catch (error) {
-    if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" };
+    if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" } as const;
     throw error;
   }
   const section = roadSection(settings);
   if (section.width * 1000 !== widthMm || settings.walkLeft || settings.walkRight)
-    return { kind: "Rejected", reason: "Profile" };
+    return { kind: "Rejected", reason: "Profile" } as const;
   let native: Native;
   try {
     // Compute at origin in +Z before exact sign/swizzle. Passing 90° through
@@ -217,19 +198,71 @@ export async function proposeNativeRoadSpan(
     native = await buildRoadway({ length: Math.abs(run) / 1000 }, settings, lod, signal);
   } catch (error) {
     signal?.throwIfAborted();
-    if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" };
+    if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" } as const;
     throw error;
   }
   const geometry = toVisible(native.meshes, transform),
     collision = toCollision(native.contact, transform);
-  if (!geometry || !collision) return { kind: "Rejected", reason: "Budget" };
+  if (!geometry || !collision) return { kind: "Rejected", reason: "Budget" } as const;
   const layer: RampLayer = { frame, geometry, collision };
+  return { kind: "Built" as const, native, layer, placement, gradeLimit: settings.gradeLimit };
+}
+
+/** Materialize an independently installed Routes course between retained same-level
+ * cardinal terminals. Check both streams and required directions with the original
+ * signed transport verifier. No registration of new World authority, support under
+ * the connector away from its landing edges, or widening of an old road is implied.
+ * Explicit low-level edits are never silently clamped: an unsupported strip refuses.
+ * @param input - Requested fit and two host-authenticated terminal leases.
+ * @param signal - Cancellation fence for the owning preparation request. */
+export async function proposeNativeRoadSpan(
+  input: NativeRoadSpan,
+  signal?: AbortSignal,
+): Promise<NativeRoadProposal> {
+  signal?.throwIfAborted();
+  const { frame, owner, snapshot, widthMm, headroomMm, traffic, lod } = input;
+  const { from: first, to: last } = input;
+  if (
+    !frame ||
+    !owner ||
+    !digestPattern.test(snapshot) ||
+    ![first, last].every(
+      (p) => p.snapshot === snapshot && p.mesh.frame === frame && digestPattern.test(p.source),
+    ) ||
+    first.owner === last.owner ||
+    first.stop.id === last.stop.id
+  )
+    return { kind: "Rejected", reason: "Scope" };
+  if (
+    !Number.isSafeInteger(headroomMm) ||
+    headroomMm < 1000 ||
+    headroomMm > maxWidthMm ||
+    !["forward", "both"].includes(traffic)
+  )
+    return { kind: "Rejected", reason: "Profile" };
+  // Retain both old source buffers before the new fabricator can yield.
+  const from = retainTerminal(first),
+    to = retainTerminal(last);
+  if (!from || !to) return { kind: "Rejected", reason: "Budget" };
+  const built = await materializeNativeRoadStrip(
+    {
+      fromMm: from.stop.atMm,
+      toMm: to.stop.atMm,
+      frame,
+      widthMm,
+      lod,
+      ...(input.section && { section: input.section }),
+    },
+    signal,
+  );
+  if (built.kind === "Rejected") return built;
+  const { native, layer, placement, gradeLimit } = built;
   const evidence = verifyDistrictTerminals(
     {
       frame,
       widthMm,
       headroomMm,
-      gradePermille: Math.floor(settings.gradeLimit * 1000),
+      gradePermille: Math.floor(gradeLimit * 1000),
       stops: [from.stop, to.stop],
       links: [
         { id: owner, from: from.stop.id, to: to.stop.id, mode: "level", traffic, mesh: layer },

@@ -10,7 +10,11 @@ import { recoverCourseTerminals } from "../course/terminals";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
-import type { GenerationCoordinatorOptions, GenerationUnresolved } from "@scenurgy/generation";
+import type {
+  GenerationCoordinatorOptions,
+  GenerationExecution,
+  GenerationUnresolved,
+} from "@scenurgy/generation";
 import { siteRoot, supportRelation, verifySite, preservesSite } from "@scenurgy/settlement-pack";
 import type { SiteObservation, SitePlan, SiteRequest, SiteResult } from "@scenurgy/settlement-pack";
 import { strongerTrialFailure } from "@scenurgy/solver";
@@ -63,6 +67,9 @@ export async function siteGeneration(
     /** Only the installed writer may authorize persistent constraints on an existing subject.
      * A geometry operation or director request can never opt itself into this grant. */
     recordConstraints?: boolean;
+    /** An explicit host-composed edition can add an independently admitted
+     * execution without opening a second World writer for the same lock. */
+    compose?: (site: GenerationExecution) => GenerationExecution;
   } = {},
 ) {
   const kit = options.installation ?? (await installedSite());
@@ -427,5 +434,10 @@ export async function siteGeneration(
       );
     },
   });
-  return new GenerationCoordinator(protocol, journal, execution, options);
+  return new GenerationCoordinator(
+    protocol,
+    journal,
+    options.compose?.(execution) ?? execution,
+    options,
+  );
 }

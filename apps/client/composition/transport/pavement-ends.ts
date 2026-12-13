@@ -1,5 +1,5 @@
 import { canonicalHash, ContractFault, freezeData, type DurableId } from "@scenurgy/contracts";
-import { siteRoot, type Cell } from "@scenurgy/settlement-pack";
+import { siteRoot, type Cell, type SitePlan } from "@scenurgy/settlement-pack";
 import {
   decodeIndexedLiteralSiteAperture,
   nominateIndexedLiteralSiteAperture,
@@ -91,6 +91,37 @@ function pair(value: unknown): Choice | undefined {
   ];
 }
 
+/** One existing free end and its potential exact stock station. Measurement
+ * and proposed joins remain separate, and this nomination can't write. */
+export function nominateSitePavementEnd(
+  plan: SitePlan,
+  station: Cell,
+  widthMm: number,
+  headroomMm: number,
+  gradePermille = 1000,
+) {
+  const address = nominateIndexedLiteralSiteAperture(plan, {
+    station,
+    widthMm,
+    headroomMm,
+    gradePermille,
+    landingMm: 1000,
+  });
+  const aperture = address && decodeIndexedLiteralSiteAperture(address.key);
+  if (!aperture) return;
+  const selected = projectIndexedLiteralSiteAperture(plan, aperture, gradePermille);
+  if (!selected) return;
+  const profile: PavementEndProfile = {
+    rimM: selected.literal.fromM,
+    axis: axis(aperture.turn),
+    outward: outward(aperture.turn),
+    bedM: selected.literal.bedM,
+    widthMm,
+    headroomMm,
+  };
+  return { profile, nextMm: selected.literal.toMm };
+}
+
 /** Read two actual owner-local ends of an ordinary committed Standard road
  * without choosing a connecting path. No fabricated land, foreign owner drop
  * or implicit permission to create or move a lane. Reissue on replay rather
@@ -157,25 +188,9 @@ export async function observeStandardPavementEnds(
     async function read(station: Cell) {
       // Reuse the existing bounded literal nomination; it only establishes a
       // potential address. It cannot prove continuity, grade, clearance or soil.
-      const address = nominateIndexedLiteralSiteAperture(plan, {
-        station,
-        widthMm,
-        headroomMm,
-        gradePermille: 1000,
-        landingMm: 1000,
-      });
-      const aperture = address && decodeIndexedLiteralSiteAperture(address.key);
-      if (!aperture) return refuse("Profile");
-      const selected = projectIndexedLiteralSiteAperture(plan, aperture, 1000);
-      if (!selected) return refuse("Profile");
-      const profile: PavementEndProfile = {
-        rimM: selected.literal.fromM,
-        axis: axis(aperture.turn),
-        outward: outward(aperture.turn),
-        bedM: selected.literal.bedM,
-        widthMm,
-        headroomMm,
-      };
+      const candidate = nominateSitePavementEnd(plan, station, widthMm, headroomMm);
+      if (!candidate) return refuse("Profile");
+      const { profile } = candidate;
       const proof = measurePavementEnd(profile, sheets.path, sheets.ground, signal);
       if (proof.kind !== "Measured")
         return refuse(proof.reason === "BudgetExceeded" ? "BudgetExceeded" : "Blocked");

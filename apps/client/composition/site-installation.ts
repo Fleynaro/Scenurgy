@@ -32,21 +32,24 @@ const retiredModules = Object.values(
 let stock: Promise<readonly SiteProviderPack[]> | undefined;
 const suppliers = () =>
   (stock ??= Promise.all(modules.map((load) => load())).then((items) => items.flat()));
+/** Build a separate opt-in catalog using the same provider/semantic linkage
+ * as Standard. Extra records never enter the active registry or prior readers. */
+export async function installStandardSiteWith(extra: readonly SiteProviderPack[]) {
+  const { installedSite, installSiteProviders, siteContext } = await import(
+    "@scenurgy/settlement-pack/specialists/input"
+  );
+  const [packs, programs] = await Promise.all([
+    suppliers(),
+    installation.semantics(siteContext.setting),
+  ]);
+  return packs.length || programs.length || extra.length
+    ? installSiteProviders([...packs, ...extra], programs)
+    : installedSite();
+}
 let current: Promise<SiteInstallation> | undefined;
 /** @returns The completely linked, verified edition for this deployment. */
 export function bundledSite(): Promise<SiteInstallation> {
-  return (current ??= (async () => {
-    const { installedSite, installSiteProviders, siteContext } = await import(
-      "@scenurgy/settlement-pack/specialists/input"
-    );
-    const [packs, programs] = await Promise.all([
-      suppliers(),
-      installation.semantics(siteContext.setting),
-    ]);
-    return packs.length || programs.length
-      ? installSiteProviders(packs, programs)
-      : installedSite();
-  })());
+  return (current ??= installStandardSiteWith([]));
 }
 
 /** @returns The exact built-in installation before independent site packs were linked.

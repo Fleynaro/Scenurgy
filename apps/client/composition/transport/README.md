@@ -187,3 +187,41 @@ recipes.
 cover differently oriented, differently sized roads and native stock in the
 same real Worlds, exact detached and cold reads, absent native pavement,
 duplicate/through ends, and an actual unsupported ground slope with no write.
+
+
+## Opt in to one native level road append
+
+[The native Route deployment](native-connect.ts) adds a versioned, separately
+linked provider and `routeconnect:connect` to the same ordinary Site inputs.
+A host explicitly opens [the aggregate World dispatcher](../installed.ts) with
+this deployment and creates a new World under that exact catalog. The normal
+Standard default, saved kinds and the old literal/graded writers do not
+change. One coordinator checks the admitted Site or transport command and
+passes a separately scoped grant through the existing F11 writer. There is no
+second writer for the same edition.
+
+The successful command appends just **one** Road entity with a sealed SDK
+binding containing two literal transition parts and the actual central Routes
+roadway. Both original free ends still belong to the unchanged Site terrain
+asset. Required input is the two original station addresses, clear width and
+headroom in millimetres, and maximum approach grade in parts per thousand.
+The first edition accepts one straight opposed pair on the same flat dry
+ground, over at most 64 m, on a fresh local survey. It will not fill water,
+alter grade or cut a building, and it has no lifted deck, ramps to a different
+level, intersection search, traffic or default player control.
+
+The old Float32 rims and the entire original soil remain in place. The native
+ends and the 125 mm approach tops use exact measured seams; independent
+coverage checks use the original Float32 frame and don't snap intermediate
+tessellation. Both ground and all constructed contact and visible streams,
+foreign occupancy, old pavement and headroom are checked under the original
+snapshot again at publication. The cold reader re-admits the exact scalar
+command, rebuilds every part and compares the entire original batch and binding.
+It handles the single immediate append, not arbitrary subsequent Worlds.
+A rendering/physics mount of this detached binding and maintenance of any
+superseded opt-in catalog are separate shipping steps.
+
+[Integration](../../../../tests/integration/spatial/native-connect-world.test.ts)
+checks two actual ordinary authoring paths, perpendicular orientations, two
+pitches, non-lattice native intermediate vertices, cold receipt replay,
+unavailable bedding, stale commands and a stopped F11 write.
