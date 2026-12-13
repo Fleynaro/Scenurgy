@@ -1,6 +1,12 @@
-import { parseSymbol, type LocalId, type Vec2 } from "@scenurgy/contracts";
+import {
+  parseSymbol,
+  type LocalId,
+  type PackPin,
+  type QualifiedSymbol,
+  type Vec2,
+} from "@scenurgy/contracts";
 import type { BuiltAsset } from "./geometry";
-import type { PreparedAsset } from "./provider";
+import type { AssetRecipeRecord, PreparedAsset } from "./provider";
 
 /** A right-handed seat with +Y up and +Z into the room. The recipient's
  * actual rear faces oppose +Z and are normalised to zero in its port frame. */
@@ -21,4 +27,21 @@ export interface VerticalMountCandidate {
   readonly far: BuiltAsset;
   readonly port: LocalId;
   readonly bearing: VerticalPatch;
+}
+
+/** Exact reference output alongside the two independent port-preserving tiers. */
+export interface VerticalMountReference extends VerticalMountCandidate {
+  readonly reference: BuiltAsset;
+}
+
+/** Trusted provider-owned reconstruction of its exact pinned recipe. This is
+ * not script or geometry supplied by the Director and grants no World writes. */
+export interface VerticalMountMaterializer {
+  readonly provider: QualifiedSymbol;
+  readonly output: QualifiedSymbol;
+  readonly pin: PackPin;
+  reopen(
+    recipe: AssetRecipeRecord,
+    signal?: AbortSignal,
+  ): Promise<VerticalMountReference | undefined>;
 }

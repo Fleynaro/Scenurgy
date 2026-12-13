@@ -1,4 +1,5 @@
 import {
+  canonicalAssetRecipe,
   sealAssetRecipe,
   verticalBearing,
   verticalBearingRecipeField,
@@ -8,15 +9,19 @@ import {
   type GalleryValues,
   type GeometryBatch,
   type VerticalMountCandidate,
+  type VerticalMountMaterializer,
+  type VerticalMountReference,
 } from "@scenurgy/asset-sdk";
 import {
   canonicalJson,
+  ContractFault,
   parseLocalId,
   parseSymbol,
   type PackPin,
   type Vec3,
 } from "@scenurgy/contracts";
 import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
+import type { ArticleModel } from "../../technical/plan";
 import sconce from "./index";
 
 const namespace = "wall-fixtures";
@@ -37,6 +42,13 @@ export const nativeSconceMountStock: SiteProviderPack = {
   ],
   recipes: [],
   externalStock: [{ provider, output, version: "sconce-rear-seat/v1" }],
+};
+
+/** New optional measured seat, not a rewrite of the retained two-tier recipe. */
+export const nativeSconceSeatStock: SiteProviderPack = {
+  ...nativeSconceMountStock,
+  version: "1.1.0",
+  externalStock: [{ provider, output, version: "sconce-reference-seat/v1" }],
 };
 
 /** @param batches - Original model geometry. @returns Actual extremes of
@@ -69,12 +81,43 @@ function backplate(batches: readonly GeometryBatch[]) {
  * or renaming the original Gallery geometry. The dedicated same-leaf backing
  * is inside the plate's machined cap; the loose whole-body collider cannot
  * substitute for this evidence. Its position is not a claim of load strength. */
-export async function prepareWallSconceMount(
+export function prepareWallSconceMount(
   pin: PackPin,
   catalog: string,
   edits: GalleryValues,
 ): Promise<VerticalMountCandidate> {
-  if (pin.namespace !== namespace || !pin.version.startsWith("1.0.0-"))
+  return prepare(pin, catalog, { ...edits });
+}
+
+/** @param pin - Exact reference-seat edition. @param catalog - Its receiving lock.
+ * @param edits - Independent native controls. @returns The same native article
+ * with a rear seat cut from the actual common machined cap, including LOD0. */
+export async function prepareWallSconceSeat(
+  pin: PackPin,
+  catalog: string,
+  edits: GalleryValues,
+): Promise<VerticalMountReference> {
+  const controls = { ...edits };
+  const reference = sconce.buildNative(controls, 0);
+  const mounted = await prepare(pin, catalog, controls, reference);
+  return {
+    ...mounted,
+    reference: {
+      schemaVersion: 1,
+      level: 0,
+      recipe: mounted.recipe.digest,
+      geometry: reference.geometry,
+    },
+  };
+}
+
+async function prepare(
+  pin: PackPin,
+  catalog: string,
+  edits: GalleryValues,
+  reference?: ArticleModel,
+): Promise<VerticalMountCandidate> {
+  if (pin.namespace !== namespace || !pin.version.startsWith(reference ? "1.1.0-" : "1.0.0-"))
     throw RangeError("Unlinked wall sconce mount");
   const controls = Object.freeze({ ...edits });
   const near = sconce.buildNative(controls, 1);
@@ -95,21 +138,30 @@ export async function prepareWallSconceMount(
   )
     throw Error("Backplate seat is not in its original axial group");
 
-  const centre: Vec3 = [
-    (plate.min[0] + plate.max[0]) / 2,
-    (plate.min[1] + plate.max[1]) / 2,
-    plate.z,
-  ];
+  const machined = reference && backplate(reference.geometry);
+  if (
+    machined &&
+    (machined.z !== plate.z ||
+      machined.front !== plate.front ||
+      canonicalJson(near.construction) !== canonicalJson(reference.construction))
+  )
+    throw RangeError("Reference plate is not the same native bearing stock");
+  // LOD0 breaks the edges on this casting. The flat rear cap is smaller
+  // than the lower-tier plate. Seal only the rectangle present in all tiers:
+  // the independent verifier still checks its entire indexed coverage.
+  const lower = machined
+    ? ([Math.max(plate.min[0], machined.min[0]), Math.max(plate.min[1], machined.min[1])] as const)
+    : plate.min;
+  const upper = machined
+    ? ([Math.min(plate.max[0], machined.max[0]), Math.min(plate.max[1], machined.max[1])] as const)
+    : plate.max;
+  const centre: Vec3 = [(lower[0] + upper[0]) / 2, (lower[1] + upper[1]) / 2, plate.z];
   const delta: Vec3 = [
     centre[0] - leaf.pose.position[0],
     centre[1] - leaf.pose.position[1],
     centre[2] - leaf.pose.position[2],
   ];
-  const span: Vec3 = [
-    plate.max[0] - plate.min[0],
-    plate.max[1] - plate.min[1],
-    plate.front - plate.z,
-  ];
+  const span: Vec3 = [upper[0] - lower[0], upper[1] - lower[1], plate.front - plate.z];
   // A drafted wall socket uses an interior rectangle, with reserve at the
   // machine bevel and a backing slab no deeper than half the actual plate.
   const hx = span[0] / 2 - 0.002,
@@ -147,7 +199,7 @@ export async function prepareWallSconceMount(
     outputType: output,
     packageDigest: pin.digest,
     catalog,
-    recipeVersion: 1,
+    recipeVersion: reference ? 2 : 1,
     dependencyFingerprint: pin.digest,
     controls,
     construction,
@@ -159,5 +211,69 @@ export async function prepareWallSconceMount(
     bearing,
     near: { schemaVersion: 1, level: 1, recipe: recipe.digest, geometry: near.geometry },
     far: { schemaVersion: 1, level: 2, recipe: recipe.digest, geometry: far.geometry },
+  };
+}
+
+/** @param pin - Original linked optional sconce stock. @param catalog - Exact retained lock.
+ * @returns A pinned read-only native reconstruction, not an installed World operation.
+ * Archived controls can request only existing low-level parameters; the original
+ * preparation must recreate every canonical field before any output is returned. */
+export function wallSconceMountMaterializer(
+  pin: PackPin,
+  catalog: string,
+): VerticalMountMaterializer {
+  return {
+    pin,
+    provider,
+    output,
+    async reopen(record, signal) {
+      signal?.throwIfAborted();
+      const version = pin.version.startsWith("1.1.0-") ? 2 : 1;
+      if (
+        record.catalog !== catalog ||
+        record.provider !== provider ||
+        record.outputType !== output ||
+        record.packageDigest !== pin.digest ||
+        record.recipeVersion !== version
+      )
+        return;
+      try {
+        const saved = canonicalAssetRecipe(record);
+        // canonicalAssetRecipe has already established a bounded data-only value.
+        const raw: unknown = Object.entries(record).find(([key]) => key === "controls")?.[1];
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+        const values: Record<string, string | number | boolean> = {};
+        for (const [key, value] of Object.entries(raw)) {
+          if (
+            !sconce.fields.some((field) => field.key === key) ||
+            (typeof value !== "number" && typeof value !== "boolean" && typeof value !== "string")
+          )
+            return;
+          values[key] = value;
+        }
+        if (version === 2) {
+          const exact = await prepareWallSconceSeat(pin, catalog, values);
+          signal?.throwIfAborted();
+          return canonicalAssetRecipe(exact.recipe) === saved ? exact : undefined;
+        }
+        const mounted = await prepareWallSconceMount(pin, catalog, values);
+        signal?.throwIfAborted();
+        if (canonicalAssetRecipe(mounted.recipe) !== saved) return;
+        const reference = sconce.buildNative(values, 0);
+        return {
+          ...mounted,
+          reference: {
+            schemaVersion: 1,
+            level: 0,
+            recipe: mounted.recipe.digest,
+            geometry: reference.geometry,
+          },
+        };
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof RangeError || error instanceof ContractFault) return;
+        throw error;
+      }
+    },
   };
 }

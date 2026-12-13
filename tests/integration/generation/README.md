@@ -126,3 +126,10 @@ and separate forward and working clearance. Actual glass, doorway and
 occupied-space controls refuse the candidate, as do geometrically forged
 rear/support records. This is a detached physical prerequisite, not a
 published wall fixture or an illumination/collision simulation.
+
+The exact optional reference-seat variant also rejects the old
+coarse-only backing at the real LOD0 bevel, and checks the composed
+asset-root pose and full solid envelope on opposed native walls.
+The isolated optical check uses actual LOD0 opaque plate indices, not
+a World-wide exposure claim. Neither this probe nor its cold read commits
+a recipient or relationship.

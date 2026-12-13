@@ -2,15 +2,23 @@ import {
   hashAssetRecipe,
   validateBuiltAsset,
   type AssetBounds,
+  type BuiltAsset,
   type LocalPose,
   type VerticalMountCandidate,
   type VerticalPatch,
   verticalBearing,
   verticalBearingRecipeField,
 } from "@scenurgy/asset-sdk";
-import { canonicalJson, ContractFault, type LocalId, type Vec3 } from "@scenurgy/contracts";
+import {
+  canonicalJson,
+  ContractFault,
+  type DurableId,
+  type LocalId,
+  type Vec3,
+} from "@scenurgy/contracts";
 import { covers, maxCoverFaces } from "./routes/coverage";
 import type { Face } from "./routes/mesh";
+import { checkPrimitivePlacement } from "./primitive-placement";
 
 /** Exact three corners of one attributed emitter triangle. */
 export type NativeFaceTriangle = readonly [Vec3, Vec3, Vec3];
@@ -119,12 +127,16 @@ const limits = { maxRecords: 512, maxTriangles: 12_000, maxBytes: 2_500_000 };
 
 /** @param candidate - Exact native output and nominated rear frame.
  * @param signal - Lifetime of the physical measurement.
+ * @param placement - Optional exact reference transfer and real placement frame.
+ * In this stronger mode also checks every solid primitive in the whole body,
+ * not just the required backing plate. It does not declare any floor.
  * @returns A real mount patch in both tiers, not a measured load or World authority.
  * An envelope collider is insufficient: the exact same leaf must provide the
  * rear face, its own positive backing, and a stable normalised datum. */
 export async function measureVerticalMount(
   candidate: VerticalMountCandidate,
   signal?: AbortSignal,
+  placement?: { readonly frame: DurableId; readonly reference: BuiltAsset },
 ): Promise<VerticalMountRead> {
   signal?.throwIfAborted();
   const { recipe, near, far, port, bearing } = candidate;
@@ -135,16 +147,28 @@ export async function measureVerticalMount(
       far.level !== 2 ||
       near.recipe !== digest ||
       far.recipe !== digest ||
+      (placement && (placement.reference.level !== 0 || placement.reference.recipe !== digest)) ||
       !Object.hasOwn(wire, verticalBearingRecipeField) ||
       canonicalJson(Object.entries(wire).find(([k]) => k === verticalBearingRecipeField)?.[1]) !==
         canonicalJson({ port, bearing })
     )
       return refuse("ForeignRecipe");
-    const bounds = [
-      validateBuiltAsset(recipe, near, limits).bounds,
-      validateBuiltAsset(recipe, far, limits).bounds,
-    ];
-    if (!bounds[0] || !bounds[1]) return refuse("MissingContact");
+    const outputs = placement ? [near, far, placement.reference] : [near, far];
+    let bytes = limits.maxBytes,
+      triangles = limits.maxTriangles;
+    const bounds: AssetBounds[] = [];
+    for (const output of outputs) {
+      signal?.throwIfAborted();
+      const validated = validateBuiltAsset(
+        recipe,
+        output,
+        placement ? { ...limits, maxBytes: bytes, maxTriangles: triangles } : limits,
+      );
+      if (!validated.bounds) return refuse("MissingContact");
+      bounds.push(validated.bounds);
+      bytes -= validated.bytes;
+      triangles -= validated.triangles;
+    }
     const { construction } = recipe;
     const datum = construction.attachments.find((p) => p.id === port);
     if (
@@ -155,8 +179,8 @@ export async function measureVerticalMount(
       datum.tolerance > 0.001 ||
       !axial(datum.pose) ||
       construction.body.kind !== "static" ||
-      [1, 2].some(
-        (tier) =>
+      outputs.some(
+        ({ level: tier }) =>
           !construction.lods[tier]?.ports.includes(port) ||
           !construction.lods[tier]?.exactParts.includes(datum.part),
       )
@@ -216,8 +240,9 @@ export async function measureVerticalMount(
       min: [Number(plateCentre[0]) - slabSize[0] / 2, Number(plateCentre[1]) - slabSize[1] / 2],
       max: [Number(plateCentre[0]) + slabSize[0] / 2, Number(plateCentre[1]) + slabSize[1] / 2],
     };
-    const skins = [new Set<number>(), new Set<number>()] as const;
-    for (const [tier, output] of ([near, far] as const).entries()) {
+    const skins: Set<number>[] = [];
+    for (const output of outputs) {
+      const frontFaces = new Set<number>();
       const cap = new Map<number, NativeFaceTriangle[]>();
       for (const { indices, positions, surfaces } of output.geometry) {
         signal?.throwIfAborted();
@@ -246,28 +271,60 @@ export async function measureVerticalMount(
         if (z < front) continue;
         const cover = coverVerticalPatch(faces, z, 1, proxy);
         if (cover === "Budget") return refuse("BudgetExceeded");
-        if (cover === "Covered") skins[tier]?.add(z);
+        if (cover === "Covered") frontFaces.add(z);
       }
+      skins.push(frontFaces);
     }
     // A loose box extending behind a thin disc is not a physical plate.
     // Require the independently measured *same part* on both sides.
-    if (![...skins[0]].some((z) => skins[1].has(z))) return refuse("MissingContact");
-    const low = bounds[0].min,
-      high = bounds[0].max,
-      other = bounds[1];
-    if (Math.min(low[2], other.min[2]) !== centre[2]) return refuse("MissingContact");
+    const first = skins[0];
+    if (!first || ![...first].some((z) => skins.every((tier) => tier.has(z))))
+      return refuse("MissingContact");
+    const min: [number, number, number] = [Infinity, Infinity, Infinity];
+    const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    for (const envelope of bounds)
+      for (const i of axes) {
+        min[i] = Math.min(min[i], envelope.min[i]);
+        max[i] = Math.max(max[i], envelope.max[i]);
+      }
+    if (min[2] !== centre[2]) return refuse("MissingContact");
+    // Some exact solids (and the old conservative whole-article collider)
+    // go beyond tessellated radial extrema. Reserve the declared envelope as
+    // well at the stronger gate; no relief is allowed behind the actual seat.
+    const box = placement ? construction.bounds : { min, max };
     const body: AssetBounds = {
-      min: [
-        Math.min(low[0], other.min[0]) - centre[0],
-        Math.min(low[1], other.min[1]) - centre[1],
-        0,
-      ],
+      min: [Math.min(min[0], box.min[0]) - centre[0], Math.min(min[1], box.min[1]) - centre[1], 0],
       max: [
-        Math.max(high[0], other.max[0]) - centre[0],
-        Math.max(high[1], other.max[1]) - centre[1],
-        Math.max(high[2], other.max[2]) - centre[2],
+        Math.max(max[0], box.max[0]) - centre[0],
+        Math.max(max[1], box.max[1]) - centre[1],
+        Math.max(max[2], box.max[2]) - centre[2],
       ],
     };
+    if (placement) {
+      // In the actual seat basis the whole emitted body is the surveyed
+      // convex envelope. A nonbacking proxy cannot protrude behind the rear
+      // seat or outside this clearance even when the reference mesh fits.
+      let remaining = 4096;
+      const solid = checkPrimitivePlacement(
+        parts,
+        construction.colliders,
+        {
+          frame: placement.frame,
+          scope: body,
+          pose: { position: [-centre[0], -centre[1], -centre[2]], rotation: [0, 0, 0, 1] },
+        },
+        // Covers the native Float32/analytic construction comparison only.
+        1e-7,
+        () => {
+          if ((remaining & 63) === 0) signal?.throwIfAborted();
+          return remaining-- > 0;
+        },
+      );
+      if (solid) {
+        if (solid.kind === "RejectedAssignment") return refuse("MissingContact");
+        return refuse(solid.reason === "BudgetExceeded" ? "BudgetExceeded" : "Unsupported");
+      }
+    }
     const witness: VerticalMountRead = {
       kind: "Witness",
       recipe: digest,

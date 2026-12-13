@@ -1,27 +1,36 @@
 import { assert, expect, it } from "vitest";
 import {
+  applyPose,
   sealAssetRecipe,
+  type LocalPose,
   type PreparedAsset,
   type VerticalMountCandidate,
 } from "@scenurgy/asset-sdk";
 import { fitDwelling } from "@scenurgy/buildings-pack/fit-out";
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
 import { tabletopFurniture } from "@scenurgy/furniture-pack/site-tabletop";
 import { InstalledLayoutRegistry, measureVerticalMount } from "@scenurgy/generation";
 import {
   nativeSconceMountStock,
+  nativeSconceSeatStock,
+  prepareWallSconceSeat,
   prepareWallSconceMount,
+  wallSconceMountMaterializer,
 } from "@scenurgy/indoor-props-pack/wall-sconce-mount";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import {
   inspectSiteWallMount,
+  inspectSeatedSiteWall,
   installSiteProviders,
   restoreSite,
   siteDraft,
   siteLayoutCapability,
   type SiteWallMountDemand,
+  type SiteWallSeatDemand,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal, type WorldGenesis } from "@scenurgy/world";
+import { captureTriangles } from "../../../apps/client/perception/geometry";
+import { intersect } from "../../../apps/client/perception/intersections";
 
 const key = (v: string) => parseDurableId(v, "");
 const signal = new AbortController().signal;
@@ -29,6 +38,11 @@ const installed = installSiteProviders([
   fitDwelling(partitions),
   tabletopFurniture,
   nativeSconceMountStock,
+]);
+const installedSeat = installSiteProviders([
+  fitDwelling(partitions),
+  tabletopFurniture,
+  nativeSconceSeatStock,
 ]);
 const short = {
   size: 0.86,
@@ -56,8 +70,8 @@ const broad = {
 
 /** @returns The ordinary World at its exact first durable fitted interior,
  * before any unauthorised wall or lighting recipient could exist. */
-async function fixture() {
-  const kit = await installed;
+async function fixture(seated = false) {
+  const kit = await (seated ? installedSeat : installed);
   const pin = kit.metadata.packPin("wall-fixtures");
   assert(pin);
   const root: WorldGenesis = {
@@ -238,4 +252,265 @@ it("refuses actual glazing, a doorway, displaced backing, near-only plates and o
   }
   expect(world.read()).toBe(observer);
   expect(world.captureRootCheckpoint()).toEqual(before);
+}, 45_000);
+
+it("reopens exact native recipes and checks the asset origins and opaque indexed surfaces on opposed sidewalls", async () => {
+  const { world, root, kit, pin, home, demand } = await fixture(true);
+  const original = await installed;
+  const oldPin = original.metadata.packPin("wall-fixtures");
+  assert(oldPin);
+  const old = await prepareWallSconceMount(oldPin, original.metadata.lock, short);
+  const oldNative = await wallSconceMountMaterializer(oldPin, original.metadata.lock).reopen(
+    old.recipe,
+    signal,
+  );
+  assert(oldNative);
+  expect((await measureVerticalMount(oldNative, signal)).kind).toBe("Witness");
+  // The old wide, valid LOD1/2 rear seat actually falls over LOD0's bevel.
+  expect(
+    await measureVerticalMount(oldNative, signal, {
+      reference: oldNative.reference,
+      frame: home.frame,
+    }),
+  ).toEqual({
+    kind: "Refused",
+    reason: "MissingContact",
+  });
+  const checkpoint = world.captureRootCheckpoint();
+  const recovered = WorldJournal.recover(root, structuredClone(checkpoint));
+  const reader = wallSconceMountMaterializer(pin, kit.metadata.lock);
+  const { world: id, timeline, catalog, revision, writerEpoch, commandCursor } = world.head();
+  const before = { world: id, timeline, catalog, revision, writerEpoch, commandCursor };
+  const positive: SiteWallSeatDemand[] = [];
+  for (const [name, side, donorTurn, edits] of [
+    ["left", -1, 1, short],
+    ["right", 1, 3, broad],
+  ] as const) {
+    const recipe = (await prepareWallSconceSeat(pin, kit.metadata.lock, edits)).recipe;
+    const material = await reader.reopen(recipe, signal);
+    assert(material);
+    const native = await measureVerticalMount(material, signal, {
+      reference: material.reference,
+      frame: home.frame,
+    });
+    assert(native.kind === "Witness", canonicalJson(native));
+
+    // These are the actual native side-pier interior faces of the stored
+    // doorway/webbed façade, picked before creating either recipient.
+    const wall: SiteWallMountDemand = {
+      ...demand,
+      part: name + ".f0.pier0.wall",
+      turn: donorTurn,
+      origin: [side * 5.443999767303467, side === -1 ? 1.63 : 1.88, side * 6.04],
+      keepClear: [{ min: [-0.16, -0.6, 0.65], max: [0.17, 0.06, 0.95] }],
+    };
+    const [x, y, z] = home.pose.position;
+    // Stored building yaw = 180°; the two outward asset normals face
+    // opposite directions in the common frame. The origin compensates the
+    // real (negative) rear plate offset, not the asset's visual centre.
+    const plane: Vec3 = [x - wall.origin[0], y + wall.origin[1], z - wall.origin[2]];
+    const pose: LocalPose = {
+      position: [
+        plane[0] - side * native.centre[2],
+        plane[1] - native.centre[1],
+        plane[2] + side * native.centre[0],
+      ],
+      rotation: [0, side * Math.SQRT1_2, 0, Math.SQRT1_2],
+    };
+    const request: SiteWallSeatDemand = {
+      version: 1,
+      before,
+      wall,
+      sourceRecipe: home.recipe.digest,
+      proposed: {
+        schemaVersion: 1,
+        owner: key("workshop:provisional." + name),
+        frame: home.frame,
+        pose,
+        recipe,
+      },
+    };
+    positive.push(request);
+    const seated = await inspectSeatedSiteWall(world, kit, request, reader, { signal });
+    if (seated.kind !== "Witness") throw Error(canonicalJson(seated));
+    expect(seated.contact.plane).toEqual(plane);
+    expect(seated.contact.thickness).toBeCloseTo(0.24, 5);
+    expect(seated.contact.source).toBe(home.owner);
+    expect(seated.contact.recipe).toBe(recipe.digest);
+    expect(seated.proposed.owner).not.toBe(home.owner);
+    expect(world.read().asset(seated.proposed.owner)).toBeUndefined();
+    const portWorld = applyPose(native.centre, seated.proposed.pose);
+    for (const axis of [0, 1, 2] as const) expect(portWorld[axis]).toBeCloseTo(plane[axis], 10);
+    expect(seated.reference.level).toBe(0);
+    expect(
+      await inspectSeatedSiteWall(recovered, kit, structuredClone(request), reader, { signal }),
+    ).toEqual(seated);
+
+    // Isolated CPU facet evidence from the exact mounted recipient. Do not
+    // grant complete World visibility or substitute the stock collider.
+    const triangles = captureTriangles([
+      {
+        id: seated.proposed.owner,
+        prepared: seated.prepared,
+        built: seated.reference,
+        pose: seated.proposed.pose,
+        thinSheets: [],
+      },
+    ]);
+    const ray = {
+      origin: [
+        plane[0] + side * 0.04,
+        plane[1] + 0.013,
+        plane[2] - side * ((0.4 * edits.size * edits.plateWidth) / 1000),
+      ],
+      direction: [-side, 0, 0],
+      length: 0.05,
+    } as const;
+    const rear = triangles.flatMap((face) => {
+      if (face.face.part !== "plate.back") return [];
+      const hit = intersect(ray, face);
+      return hit && !hit.uncertain && Math.abs(hit.distance - 0.04) < 1e-7 ? [hit] : [];
+    });
+    expect(
+      rear.map(({ triangle }) => ({ face: triangle.face, response: triangle.response })),
+    ).toContainEqual({
+      face: { instance: seated.proposed.owner, part: "plate.back", slot: "plate.back" },
+      response: { kind: "opaque" },
+    });
+  }
+  const left = positive[0],
+    right = positive[1];
+  assert(left && right);
+  const pose = left.proposed.pose;
+  for (const [request, reason] of [
+    [
+      {
+        ...left,
+        proposed: { ...left.proposed, pose: { ...pose, rotation: right.proposed.pose.rotation } },
+      },
+      "RejectedAssignment",
+    ],
+    [{ ...left, wall: right.wall }, "RejectedAssignment"],
+    [
+      {
+        ...left,
+        proposed: { ...left.proposed, pose: { ...pose, rotation: [0, 0.5, 0, Math.sqrt(0.75)] } },
+      },
+      "RejectedAssignment",
+    ],
+    [
+      {
+        ...left,
+        proposed: {
+          ...left.proposed,
+          pose: {
+            ...pose,
+            position: [pose.position[0] + 0.001, pose.position[1], pose.position[2]],
+          },
+        },
+      },
+      "RejectedAssignment",
+    ],
+    [{ ...left, proposed: { ...left.proposed, owner: home.owner } }, "IncompleteContext"],
+    [
+      { ...left, sourceRecipe: world.read().asset(key("site:bench"))?.recipe.digest ?? "" },
+      "IncompleteContext",
+    ],
+    [
+      { ...left, before: { ...left.before, commandCursor: left.before.commandCursor + 1 } },
+      "Stale",
+    ],
+  ] as const) {
+    expect(await inspectSeatedSiteWall(world, kit, request, reader, { signal })).toEqual({
+      kind: "Unresolved",
+      reason,
+    });
+  }
+  // Same legitimate mounting orientation and exact rear datum, moved onto
+  // the actual fitted divider where it would hit a real return lining.
+  expect(
+    await inspectSeatedSiteWall(
+      world,
+      kit,
+      {
+        ...left,
+        wall: {
+          ...left.wall,
+          part: "left.f0.pier1.wall",
+          origin: [left.wall.origin[0], left.wall.origin[1], -2.18],
+        },
+        proposed: {
+          ...left.proposed,
+          pose: {
+            ...pose,
+            position: [pose.position[0], pose.position[1], home.pose.position[2] + 2.18],
+          },
+        },
+      },
+      reader,
+      { signal },
+    ),
+  ).toMatchObject({
+    kind: "Unresolved",
+    reason: "RejectedAssignment",
+    obstruction: { owner: home.owner, part: "cell.core.face.0.return.0.0.lining.wall" },
+  });
+  // A valid hash and real rear seat do not excuse an enlarged whole-article
+  // solid or let an untrusted reconstruction pretend to be native stock.
+  const real = await reader.reopen(left.proposed.recipe, signal);
+  assert(real);
+  const { digest: oldDigest, ...payload } = real.recipe;
+  const forged = await sealAssetRecipe({
+    ...payload,
+    construction: {
+      ...real.recipe.construction,
+      colliders: real.recipe.construction.colliders.map((c) =>
+        c.response === "solid" && c.id === "envelope"
+          ? {
+              ...c,
+              pose: {
+                ...c.pose,
+                position: [
+                  c.pose.position[0],
+                  c.pose.position[1],
+                  c.pose.position[2] - 0.035,
+                ] as const,
+              },
+            }
+          : c,
+      ),
+    },
+  });
+  expect(forged.digest).not.toBe(oldDigest);
+  const sameMeshes = {
+    ...real,
+    recipe: forged,
+    near: { ...real.near, recipe: forged.digest },
+    far: { ...real.far, recipe: forged.digest },
+    reference: { ...real.reference, recipe: forged.digest },
+  };
+  expect((await measureVerticalMount(sameMeshes, signal)).kind).toBe("Witness");
+  expect(
+    await measureVerticalMount(sameMeshes, signal, {
+      reference: sameMeshes.reference,
+      frame: home.frame,
+    }),
+  ).toEqual({
+    kind: "Refused",
+    reason: "MissingContact",
+  });
+  expect(
+    await inspectSeatedSiteWall(
+      world,
+      kit,
+      {
+        ...left,
+        proposed: { ...left.proposed, recipe: forged },
+      },
+      reader,
+      { signal },
+    ),
+  ).toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+  expect(world.captureRootCheckpoint()).toEqual(checkpoint);
+  expect(recovered.captureRootCheckpoint()).toEqual(checkpoint);
 }, 45_000);

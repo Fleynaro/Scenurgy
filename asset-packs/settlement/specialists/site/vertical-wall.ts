@@ -1,8 +1,18 @@
-import type { AssetBounds, VerticalMountCandidate, VerticalPatch } from "@scenurgy/asset-sdk";
+import {
+  canonicalAssetRecipe,
+  type AssetBounds,
+  type BuiltAsset,
+  type LocalPose,
+  type PreparedAsset,
+  type VerticalMountCandidate,
+  type VerticalMountMaterializer,
+  type VerticalPatch,
+} from "@scenurgy/asset-sdk";
 import {
   canonicalJson,
   ContractFault,
   freezeData,
+  parseDurableId,
   type DurableId,
   type Vec3,
 } from "@scenurgy/contracts";
@@ -12,7 +22,7 @@ import {
   type GenerationUnresolved,
   type NativeFaceTriangle,
 } from "@scenurgy/generation";
-import { WorldFault, WorldJournal } from "@scenurgy/world";
+import { WorldFault, WorldJournal, type AssetBinding, type WorldHead } from "@scenurgy/world";
 import { stockExtents, type StockObservation } from "../../builders/site/stock";
 import { hasFrontage } from "../../builders/site/frontage";
 import { siteRoot } from "../../semantics/site-stock";
@@ -196,12 +206,29 @@ function wallThickness(
  * @param candidate - Exact opt-in native plate and its two retained representations.
  * @param options - Bounded clearance work and cancellation.
  * @returns Geometry only. No new edge, occupancy, simulated loads or light is registered. */
-export async function inspectSiteWallMount(
+export function inspectSiteWallMount(
   journal: WorldJournal,
   kit: SiteInstallation,
   demand: SiteWallMountDemand,
   candidate: VerticalMountCandidate,
   options: SiteFloorClearanceOptions = {},
+): Promise<SiteWallMountRead> {
+  return inspectWall(journal, kit, demand, candidate, options);
+}
+
+interface SeatedReference {
+  readonly frame: DurableId;
+  readonly reference: BuiltAsset;
+  readonly pose: LocalPose;
+}
+
+async function inspectWall(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  demand: SiteWallMountDemand,
+  candidate: VerticalMountCandidate,
+  options: SiteFloorClearanceOptions,
+  seated?: SeatedReference,
 ): Promise<SiteWallMountRead> {
   options.signal?.throwIfAborted();
   if (!(journal instanceof WorldJournal)) return unresolved("IncompleteContext");
@@ -245,7 +272,7 @@ export async function inspectSiteWallMount(
     !kit.metadata.hasActiveProviderOutput(provider, outputType, siteContext)
   )
     return unresolved("Unsupported");
-  const measured = await measureVerticalMount(candidate, options.signal);
+  const measured = await measureVerticalMount(candidate, options.signal, seated);
   if (!current()) return unresolved("Stale");
   if (measured.kind !== "Witness")
     return unresolved(
@@ -303,6 +330,8 @@ export async function inspectSiteWallMount(
     const placement = sitePose(native, plan.cellSize);
     const worldTurn = ((turn + placement.turn) & 3) as Turn;
     const plane = add([placement.x, native.y, placement.z], yaw(yaw(anchor, turn), placement.turn));
+    if (seated && !sameSeatedPose(plane, worldTurn, measured.centre, seated.pose))
+      return unresolved("RejectedAssignment");
     const worldPoint = (p: Vec3) => add(plane, yaw(p, worldTurn));
     const body = transformedBox(measured.body, worldPoint);
     const keepClear = requested.keepClear.map((box) => transformedBox(box, worldPoint));
@@ -345,4 +374,132 @@ export async function inspectSiteWallMount(
       return unresolved(error.code === "BudgetExceeded" ? "BudgetExceeded" : "IncompleteContext");
     throw error;
   }
+}
+
+const turns: readonly LocalPose["rotation"][] = [
+  [0, 0, 0, 1],
+  [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+  [0, 1, 0, 0],
+  [0, -Math.SQRT1_2, 0, Math.SQRT1_2],
+];
+
+/** @param seat - Independently observed positive-facing contact centre in site metres.
+ * @param turn - Its exact world quarter-turn. @param datum - Measured model-local rear centre.
+ * @param pose - The proposed *asset* pose, not the port pose or a point near the wall.
+ * @returns Whether its canonical quaternion and complete origin align without snapping. */
+function sameSeatedPose(seat: Vec3, turn: Turn, datum: Vec3, pose: LocalPose): boolean {
+  const q = turns[turn];
+  const delta = yaw(datum, turn);
+  return (
+    [4].includes(pose.rotation.length) &&
+    [3].includes(pose.position.length) &&
+    ([0, 1, 2, 3] as const).every((i) => pose.rotation[i] === q?.[i]) &&
+    axes.every((i) => pose.position[i] === seat[i] - delta[i])
+  );
+}
+
+type Boundary = Pick<
+  WorldHead,
+  "world" | "timeline" | "catalog" | "revision" | "writerEpoch" | "commandCursor"
+>;
+
+/** Optional detached placement probe over one existing wall and one unowned receiver.
+ * Copies of these plain inputs never confer a lease, relation or publication permission. */
+export interface SiteWallSeatDemand {
+  readonly version: 1;
+  readonly before: Boundary;
+  /** Identifies which original retained recipe owns the selected wall part. */
+  readonly sourceRecipe: string;
+  readonly wall: SiteWallMountDemand;
+  readonly proposed: AssetBinding;
+}
+
+export type SiteWallSeatRead =
+  | GenerationUnresolved
+  | {
+      readonly kind: "Witness";
+      readonly version: 1;
+      readonly before: Boundary;
+      readonly contact: Extract<SiteWallMountRead, { kind: "Witness" }>;
+      /** Asset identity and pose are still provisional; no extra World owner exists. */
+      readonly proposed: AssetBinding;
+      /** Exact reference buffers for isolated attributed optical testing, not world-wide coverage. */
+      readonly prepared: PreparedAsset;
+      readonly reference: BuiltAsset;
+    };
+
+/** @param journal - Actual live/ordinary recovered World. @param kit - Its exact catalog.
+ * @param demand - Explicit wall, provisional owner, unmodified pose and original read frontier.
+ * @param materializer - Trusted linked native operation, never selected by a receipt function.
+ * @param options - Same bounded source/access work as the native wall read.
+ * @returns Read-only composed geometry under the exact source/current view. No writer or lease. */
+export async function inspectSeatedSiteWall(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  demand: SiteWallSeatDemand,
+  materializer: VerticalMountMaterializer,
+  options: SiteFloorClearanceOptions = {},
+): Promise<SiteWallSeatRead> {
+  options.signal?.throwIfAborted();
+  if (!(journal instanceof WorldJournal)) return unresolved("IncompleteContext");
+  const { head, view } = journal.snapshot();
+  let captured: SiteWallSeatDemand;
+  try {
+    canonicalAssetRecipe(demand);
+    captured = freezeData(structuredClone(demand));
+    parseDurableId(captured.proposed.owner, "/mount/recipient");
+  } catch (error) {
+    if (error instanceof ContractFault) return unresolved("Unsupported");
+    throw error;
+  }
+  const { before, wall, proposed } = captured;
+  if (
+    ![1].includes(captured.version) ||
+    before.world !== head.world ||
+    before.timeline !== head.timeline ||
+    before.catalog !== head.catalog ||
+    before.revision !== head.revision ||
+    before.writerEpoch !== head.writerEpoch ||
+    before.commandCursor !== head.commandCursor
+  )
+    return unresolved("Stale");
+  const pin = kit.metadata.packPin(materializer.pin.namespace);
+  if (
+    head.catalog !== kit.metadata.lock ||
+    !pin ||
+    canonicalJson(pin) !== canonicalJson(materializer.pin) ||
+    view.entity(wall.owner)?.status !== "live" ||
+    view.asset(wall.owner)?.recipe.digest !== captured.sourceRecipe ||
+    ![1].includes(proposed.schemaVersion) ||
+    view.entity(proposed.owner) ||
+    view.asset(proposed.owner) ||
+    proposed.frame !== wall.scope.frame ||
+    proposed.recipe.catalog !== head.catalog ||
+    proposed.recipe.provider !== materializer.provider ||
+    proposed.recipe.outputType !== materializer.output ||
+    proposed.recipe.packageDigest !== pin.digest
+  )
+    return unresolved("IncompleteContext");
+  const current = () => journal.head() === head && journal.read() === view;
+  const rebuilt = await materializer.reopen(proposed.recipe, options.signal);
+  options.signal?.throwIfAborted();
+  if (!current()) return unresolved("Stale");
+  if (!rebuilt || canonicalAssetRecipe(rebuilt.recipe) !== canonicalAssetRecipe(proposed.recipe))
+    return unresolved("RejectedAssignment");
+  const contact = await inspectWall(journal, kit, wall, rebuilt, options, {
+    frame: proposed.frame,
+    reference: rebuilt.reference,
+    pose: proposed.pose,
+  });
+  if (!current()) return unresolved("Stale");
+  if (contact.kind !== "Witness") return contact;
+  return {
+    kind: "Witness",
+    version: 1,
+    before,
+    contact,
+    proposed,
+    prepared: rebuilt.recipe,
+    reference: rebuilt.reference,
+  };
 }

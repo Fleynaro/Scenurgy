@@ -73,3 +73,21 @@ with `npx vitest run tests/integration/generation/site-native-wall-mount.test.ts
 Two native branch/size combinations and their actual wall survive a cold
 authenticated read. Real glazing, door cutout, corner obstruction,
 whole-object-only backing, shifted datum and near-only plate are refused.
+
+### Optional reference-seat edition
+
+The retained two-tier seat is intentionally not a reference pose proof:
+at LOD0 the plate is chamfered and that earlier backing crosses its bevel.
+The separate `wall-fixtures` 1.1 stock measures the _common_ native rear cap
+including LOD0; it does not rewrite the old construction or change Gallery
+triangles. A pinned materializer recreates and compares the complete
+recipe before offering any buffers. The composed placement test checks
+the complete analytic solids against the surveyed reference envelope
+and the exact canonical asset-root pose against the actual receiver:
+the port frame and the model origin differ by millimetres.
+
+The read binds the original source recipe and current World receipt
+frontier, with a distinctly named but still unowned candidate.
+An isolated CPU facet probe verifies stable opaque rear-plate attribution
+on both opposing held-out poses after cold recovery. It does not prove
+whole-scene visibility, runtime mounting, light or any World publication.

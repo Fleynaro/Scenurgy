@@ -59,7 +59,7 @@ interface Recipe<T extends Axes> {
 export interface ArticleBuilder extends GalleryBuilder {
   build(values: GalleryValues): ArticleModel;
   /** The same native constructor with sparse controls, not a named preset. */
-  buildNative(edits: GalleryValues, level: 1 | 2): ArticleModel;
+  buildNative(edits: GalleryValues, level: 0 | 1 | 2): ArticleModel;
 }
 /** Derive controls, checked recipes and public construction from a single design.
  * @param recipe Independent part graph with explicit authoring dimensions.

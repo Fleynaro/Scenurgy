@@ -138,6 +138,9 @@ export {
 } from "./tabletop";
 export {
   inspectSiteWallMount,
+  inspectSeatedSiteWall,
   type SiteWallMountDemand,
   type SiteWallMountRead,
+  type SiteWallSeatDemand,
+  type SiteWallSeatRead,
 } from "./vertical-wall";
