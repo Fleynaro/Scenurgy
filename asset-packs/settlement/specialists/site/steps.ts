@@ -64,21 +64,30 @@ const tolerance = 0.00003;
 
 /** @param owner - Exact stock provider instance. @param count - Pinned riser count.
  * @param flight - Consecutive plate pair. @param slots - Non-overlapping parts.
+ * @param inset - A retained plate has two exact triangles, not a room fan.
  * @returns Reconstructed placement. All dimensions come from the actual first
  * tread, lower riser edge and final riser. No client-supplied elevation. */
-function trace(owner: string, count: number, flight: number, slots: Map<string, Span>) {
+function trace(
+  owner: string,
+  count: number,
+  flight: number,
+  slots: Map<string, Span>,
+  inset?: number,
+) {
   const prefix = "stride." + String(flight) + ".";
+  const suffix = inset === undefined ? "" : ".floor";
+  const limit = inset === undefined ? 12 : 6;
   function section(i: number, kind: string) {
     const part: Span = {
       points: [],
-      limit: i === count ? 12 : 6,
+      limit: i === count ? limit : 6,
       upstairs: kind === "riser" || i > 0,
     };
-    slots.set(prefix + kind + "." + String(i), part);
+    slots.set(prefix + kind + "." + String(i) + (i === count ? suffix : ""), part);
     return part;
   }
-  const origin: Span = { points: [], limit: 12, upstairs: false };
-  slots.set(prefix + "origin", origin);
+  const origin: Span = { points: [], limit, upstairs: false };
+  slots.set(prefix + "origin" + suffix, origin);
   const treads = Array.from({ length: count + 1 }, (_, i) => section(i, "tread"));
   const rises = Array.from({ length: count }, (_, i) => section(i, "riser"));
   return () => {
@@ -112,6 +121,17 @@ function trace(owner: string, count: number, flight: number, slots: Map<string, 
     });
     const base = Object.freeze({ flight: spec, lower: true }),
       upper = Object.freeze({ flight: spec, lower: false });
+    if (inset !== undefined) {
+      const feet = extent(origin.points, v);
+      const receiving = treads[count];
+      if (
+        !receiving ||
+        Math.abs(feet.centre - x.centre) > tolerance ||
+        Math.abs(feet.width - width - 2 * inset) > tolerance ||
+        Math.abs(extent(receiving.points, v).width - feet.width) > tolerance
+      )
+        throw Error("Unseated stair panel");
+    }
     const approach = extent(origin.points, u),
       edge = direction > 0 ? approach.max : approach.min;
     if (
@@ -163,7 +183,8 @@ export function collectFlights(
   const probes: (() => SiteFlight)[] = [];
   let steps = 0;
   for (const item of plan.placed) {
-    const count = stock.form(item.form)?.stepsPerStorey;
+    const recipe = stock.form(item.form),
+      count = recipe?.stepsPerStorey;
     if (count === undefined) continue;
     if (
       !Number.isSafeInteger(item.floors) ||
@@ -180,7 +201,8 @@ export function collectFlights(
       },
     });
     hosts.set(item.id, { slots, point: (p) => frame.point(p) });
-    for (let i = 0; i < item.floors - 1; i++) probes.push(trace(item.id, count, i, slots));
+    for (let i = 0; i < item.floors - 1; i++)
+      probes.push(trace(item.id, count, i, slots, recipe?.stepPanelInsetM));
   }
   if (!probes.length) return;
   return {

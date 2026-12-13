@@ -111,6 +111,15 @@ separate furniture to a particular floor and cell. Neither includes lift
 service, multi-wing plans or arbitrary towers. The Gallery and
 exterior-only editions do not use this opening policy.
 
+The [stepped editions](../README.md#stepped-apartment-wings) partition
+the [ground finish](slab.ts) around a single tread rather than laying a
+second surface over a solid plinth. The tread fills the centre; the host
+keeps both 290 mm edge strips, underside and rim. On the upper floors
+the original slab ends are the landings. Each end supplies the two
+triangles of an actual floor panel, not an extra cap. The [reader](measure-core.ts)
+checks their extent against the slab, its cut and the guest's ground
+tread. The cutaway below shows the earlier incline edition.
+
 ![CPU cutaway of the cold-restored apartment wing](shared-core-cut.jpg)
 
 CPU diagnostic cutaway of the cold-restored three-storey test wing: the

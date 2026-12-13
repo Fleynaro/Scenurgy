@@ -3,6 +3,10 @@ import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy
 import { WorldJournal } from "@scenurgy/world";
 import {
   buildSiteGeometry,
+  parcelCells,
+  stockExtents,
+  siteFlights,
+  siteRangeBehavior,
   verifySite,
   type SiteItem,
   type SitePlacement,
@@ -18,8 +22,9 @@ import {
 import { furnishApartments, fitApartments } from "@scenurgy/buildings-pack/shared-fit-out";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { vertical } from "@scenurgy/levels-pack/stack-fit-out";
-import { commonAccess, privateCells } from "@scenurgy/levels-pack/shared-fit-out";
+import { commonAccess, privateCells, steppedCells } from "@scenurgy/levels-pack/shared-fit-out";
 import furniture from "@scenurgy/furniture-pack/site-stock";
+import { walkSteps } from "./walk-steps";
 import { walkFittedPath } from "./gallery-walk";
 import { apartmentWalk } from "./apartment-walk";
 import { altered } from "./site-source";
@@ -265,3 +270,165 @@ it("requires the exact local opening and keeps a failed reader distinct from a m
     expect(journal.head().revision).toBe(0);
   }
 }, 20000);
+
+it("retains furnished floorplates and visits both upper chests via actual discrete common stairs", async () => {
+  const risers = 18;
+  const provider = furnishApartments(partitions, vertical, steppedCells(risers));
+  const { journal, root, result } = await publish(
+    [
+      { id: "lower", unit: "2.left.1" },
+      // Also specify a director pin with clearance to walk round all
+      // four sides. A plain storage constraint allows a back against a wall.
+      { id: "upper", unit: "3.right.1", pin: [8, 9] },
+    ],
+    provider,
+  );
+  expect(result, JSON.stringify(result)).toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  await expect(restoreSite(cold, undefined, await install())).rejects.toThrow();
+  const kit = await install(provider);
+  for (const detail of ["near", "far"] as const) {
+    const { plan, request, readback } = await restoreSite(cold, undefined, kit, undefined, {
+      detail,
+      signal,
+      maxBytes: 8 * 1024 * 1024,
+    });
+    const host = plan.placed.find((p) => p.id === "wing");
+    if (!host) throw Error("Missing apartment wing");
+    expect(host).toMatchObject({ turn: 1, floors: 3, form: "built:CommonApartments" });
+    const mesh = buildSiteGeometry(plan, detail, 0, plan.size, undefined, kit.stock);
+    const proof = readback?.open(request, plan, root.catalog, detail, signal);
+    if (!proof) throw Error("Missing signed delivery");
+    proof.accept(0, mesh);
+    proof.finish(mesh);
+    const bindings = siteFlights(mesh, plan);
+    expect(bindings?.flights).toHaveLength(2);
+    const seats = new Map<string, number>();
+    for (const batch of mesh.batches)
+      for (const r of batch.parts) {
+        if (r.owner !== host.id) continue;
+        expect(r.part).not.toMatch(/^link\.rise\d+\.bay\.\d+\.floor\.deck$/u);
+        if (!r.part.startsWith("stride.") || !r.part.endsWith(".floor")) continue;
+        expect(siteRangeBehavior(batch, r)).toMatchObject({ opaque: true, solid: true });
+        const body = bindings?.member(r);
+        expect(body?.flight.owner).toBe(host.id);
+        expect(body?.lower).toBe(r.part.endsWith(".origin.floor"));
+        seats.set(r.part, (seats.get(r.part) ?? 0) + r.faceCount);
+      }
+    expect(Object.fromEntries(seats)).toEqual({
+      "stride.0.origin.floor": 2,
+      "stride.0.tread.18.floor": 2,
+      "stride.1.origin.floor": 2,
+      "stride.1.tread.18.floor": 2,
+    });
+    const y = bindings?.flights[0]?.first[1];
+    if (y === undefined) throw Error("No approach");
+    for (const [id, address, level] of [
+      ["lower", "2.left.1", 1],
+      ["upper", "3.right.1", 2],
+    ] as const) {
+      const item = plan.placed.find((p) => p.id === id);
+      expect(item).toMatchObject({ form: "furnish:LinenChest", socket: { name: address } });
+      const f = bindings?.flights[level - 1];
+      if (!f) throw Error("No top bearing");
+      expect(item?.y).toBeCloseTo(f.first[1] + f.rise * f.count, 5);
+      if (!item) throw Error("No chest");
+      const moved = plan.placed.map((p) => (p === item ? { ...item, y } : p));
+      expect(verifySite(request, { ...plan, placed: moved }, kit.stock)).toBe(false);
+    }
+    const path = apartmentWalk(plan, mesh, host, 4).map((p) => p.point);
+    if (detail === "near")
+      expect(await walkSteps(plan, mesh, host, path, risers, ["lower", "upper"])).toBeGreaterThan(
+        700,
+      );
+  }
+}, 30000);
+
+it("refuses an unbound plate, a duplicated ground tread or a far-only optical landing before late publication", async () => {
+  const guest = steppedCells(20);
+  const pieces = [{ id: "chest", unit: "2.left.1" }];
+  for (const error of ["missing", "duplicate", "ghost"] as const) {
+    const raw = furnishApartments(partitions, vertical, guest);
+    let touched = 0;
+    const offer: SiteProviderPack = {
+      ...raw,
+      recipes: raw.recipes.map((row) =>
+        !row.stepPanelInsetM
+          ? row
+          : {
+              ...row,
+              version: row.version + "." + error,
+              build(frame, ...args) {
+                const mesh = frame.mesh,
+                  write = mesh.face.bind(mesh);
+                if (!frame.fine)
+                  mesh.face = (...a) => {
+                    if (error === "duplicate" && a[1] === "stride.0.tread.0") {
+                      write(...a);
+                      touched++;
+                    } else if (error !== "duplicate" && a[1] === "stride.1.tread.20.floor") {
+                      touched++;
+                      if (error === "missing") return;
+                      a[9] = false;
+                    }
+                    write(...a);
+                  };
+                try {
+                  row.build(frame, ...args);
+                } finally {
+                  mesh.face = write;
+                }
+              },
+            },
+      ),
+    };
+    const { journal, result } = await publish(pieces, offer);
+    expect(touched, error).toBeGreaterThan(0);
+    expect(result.kind, error).toBe("Unresolved");
+    expect(journal.head().revision, error).toBe(0);
+  }
+  const wrong = furnishApartments(partitions, vertical, {
+    ...guest,
+    stepSeat: { count: 18, insetM: 0.29 },
+  });
+  const { journal, result } = await publish(pieces, wrong);
+  expect(result.kind).not.toBe("Committed");
+  expect(journal.head().revision).toBe(0);
+}, 30000);
+
+it("seats independent riser counts on two to four occupied plates across different room partitions", async () => {
+  for (const [count, period, richness, floors] of [
+    [17, 0.13, 0.79, 2],
+    [18, 0.83, 0.12, 3],
+    [20, 0.6, 0.66, 4],
+    [24, 0.1, 0.2, 2],
+    [21, 1, 1, 4],
+    [19, 0, 0, 4],
+  ] as const) {
+    const supplier = steppedCells(count);
+    const tiers: string[] = [];
+    const provider = furnishApartments(partitions, vertical, {
+      ...supplier,
+      verify(h, cut, mesh) {
+        const verified = supplier.verify(h, cut, mesh);
+        if (verified) tiers.push(mesh.detail);
+        return verified;
+      },
+    });
+    const { stock } = await installSiteProviders([provider]);
+    const row = stock.form("built:CommonApartments");
+    if (!row) throw Error("Missing candidate");
+    const pitch = 2.4;
+    const item: SiteItem = {
+      id: "house",
+      form: row.form,
+      support: "land",
+      style: { period, richness, hue: 91 },
+      floors,
+      entrance: true,
+      ...parcelCells(row, pitch),
+    };
+    expect(stockExtents(item, pitch, 531 + count, undefined, stock)).toBeDefined();
+    expect(tiers).toEqual(["near", "far"]);
+  }
+}, 15000);

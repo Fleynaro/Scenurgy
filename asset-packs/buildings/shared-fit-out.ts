@@ -35,7 +35,18 @@ export function fitApartments(
     typeof part.verify !== "function"
   )
     throw RangeError("Unbound shared access");
-  const version = "1.3.0",
+  const seat = part.stepSeat && Object.freeze({ ...part.stepSeat });
+  if (
+    seat !== undefined &&
+    (!Number.isSafeInteger(seat.count) ||
+      seat.count < 2 ||
+      seat.count > 32 ||
+      !Number.isFinite(seat.insetM) ||
+      seat.insetM <= 0 ||
+      seat.insetM >= 1)
+  )
+    throw RangeError("Invalid shared stair seat");
+  const version = seat ? "1.3.1" : "1.3.0",
     type = "built:CommonApartments",
     provider = "built:build.CommonApartments";
   const service = "built:SharedAccess",
@@ -45,6 +56,7 @@ export function fitApartments(
     form: type,
     provider,
     version: [version, part.contract, id, part.version].join("/"),
+    ...(seat && { stepsPerStorey: seat.count, stepPanelInsetM: seat.insetM }),
     services: ["built:Housing", "built:MultiFamily", service, "site:Shelter"],
     width: 1,
     depth: 1,
@@ -56,8 +68,8 @@ export function fitApartments(
     parcel: { widthM: 31, depthM: 25, minFloors: 2 },
     build(frame, item, _width, depth, seed, access) {
       if (item.support !== "land") throw RangeError("No dry bearing");
-      const p = sharedWing(item.style, seed, item.floors),
-        h = sharedSection(p, depth);
+      const p = sharedWing(item.style, seed, item.floors, seat?.count),
+        h = sharedSection(p, depth, seat);
       const cut = part.reserve(h);
       mountWing(frame, p, h, cut, seed, depth / item.depth, !!access);
       part.build(frame, h, cut, item.style, seed);
@@ -83,10 +95,10 @@ export function fitApartments(
         return false;
       // Host variation can reflect the shaft. Readback receives the
       // transferred geometry, not a trusted author-supplied handedness.
-      const controls = sharedWing(item.style, 0, item.floors);
+      const controls = sharedWing(item.style, 0, item.floors, seat?.count);
       for (const stairSide of ["left", "right"] as const) {
         const p = { ...controls, stairSide };
-        const h = sharedSection(p, depth),
+        const h = sharedSection(p, depth, seat),
           cut = part.reserve(h);
         if (acceptsCut(h, cut) && measuredCore(p, h, cut, mesh) && part.verify(h, cut, mesh))
           return true;
@@ -128,8 +140,9 @@ export function fitApartments(
     uses: [...(old.uses ?? []), { type: service, operation }],
     usage: {
       ...old.usage,
-      [service]:
-        "Two to four floors with a dry common entrance, connected sloped passages and private room banks. No dedicated furnishing surface.",
+      [service]: seat
+        ? "Two to four floors with a dry entrance, retained shared landings and measured stair access."
+        : "Two to four floors with a dry common entrance, connected sloped passages and private room banks. No dedicated furnishing surface.",
     },
   };
 }
@@ -148,9 +161,10 @@ export function furnishApartments(
   const part = Object.freeze({ ...fitted });
   if (typeof part.locate !== "function") throw RangeError("No private cell grants");
   const old = fitApartments(flat, vertical, part);
+  const seat = part.stepSeat && Object.freeze({ ...part.stepSeat });
   const operation = "built:inUnit",
     service = "built:SharedAccess",
-    version = "1.4.0";
+    version = part.stepSeat ? "1.4.1" : "1.4.0";
   return {
     ...old,
     version,
@@ -198,7 +212,11 @@ export function furnishApartments(
             version: version + "/" + row.version,
             socketOperation: operation,
             locateSocket(item, depth, seed, address) {
-              const h = sharedSection(sharedWing(item.style, seed, item.floors), depth);
+              const h = sharedSection(
+                sharedWing(item.style, seed, item.floors, seat?.count),
+                depth,
+                seat,
+              );
               return part.locate(h, address);
             },
           },

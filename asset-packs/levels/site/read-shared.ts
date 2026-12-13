@@ -3,6 +3,7 @@ import { sitePedestrian, type SiteGeometry } from "@scenurgy/settlement-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Slot } from "./stack-fit-out";
 import { addLane, connected, measure, type Lane } from "./read-stack";
+import { stairProbe } from "./read-steps";
 import { point, radius, tolerance as tol } from "./readback";
 
 /** A required rectangular primary face. Its render-only reverse,
@@ -91,7 +92,7 @@ function evidence(h: SiteDeckStack, well: Slot) {
     for (const [j, x] of [axis - span / 2, axis + span / 2].entries())
       panel("flank" + String(j), x, x, -d, d, -1);
     const next = h.storeys[i + 1];
-    if (next) {
+    if (next && !well.steps) {
       const grade = (y - next[0]) / (2 * d);
       addLane(lanes, axis, -d, d, (y + next[0]) / 2, grade);
     }
@@ -148,22 +149,32 @@ function fills(f: Panel, tri: Vec3[]) {
 
 /** @param h - Declared bounds and support slots. @param well - Approved cut.
  * @param mesh - Actual one-tier body including host, guest and pavement.
- * @returns Complete slopes and clear support paths. Check every nearby
+ * @returns Complete flights and clear support paths. Check every nearby
  * triangle, even an unknown slot, against the walker prism. The host checks
  * both slab skins and all reveals; a portal name alone grants no support. */
 export function readShared(h: SiteDeckStack, well: Slot, mesh: SiteGeometry): boolean {
   const { lanes, panels } = evidence(h, well);
   const support = new Set([...h.surfaces, ...h.approach.map(([slot]) => slot)]);
   const { span, halfRun: d, axis } = well;
-  const rises = h.storeys.slice(1).map(([top], i) => {
-    const bottom = h.storeys[i]?.[0];
-    if (bottom === undefined) throw RangeError("Invalid height schedule");
-    return { base: (top + bottom) / 2, grade: (bottom - top) / (2 * d), area: 0 };
-  });
+  const steps = stairProbe(well, h);
+  if (steps && h.seat)
+    for (let i = 0; i < h.storeys.length - 1; i++) {
+      const root = "stride." + String(i) + ".";
+      support.add(root + "origin.floor");
+      support.add(root + "tread." + String(h.seat.count) + ".floor");
+    }
+  const rises = steps
+    ? []
+    : h.storeys.slice(1).map(([top], i) => {
+        const bottom = h.storeys[i]?.[0];
+        if (bottom === undefined) throw RangeError("Invalid height schedule");
+        return { base: (top + bottom) / 2, grade: (bottom - top) / (2 * d), area: 0 };
+      });
   for (const batch of mesh.batches)
     for (const run of batch.parts) {
       const panel = panels.get(run.part);
       const ramp = /^link\.rise(\d+)\.bay\.\d+\.floor\.deck$/u.exec(run.part);
+      if (ramp && steps) return false;
       const rise = ramp ? rises[Number(ramp[1])] : undefined;
       const bearing = !!rise || support.has(run.part);
       for (let i = 3 * run.firstFace; i < 3 * (run.firstFace + run.faceCount); i += 3) {
@@ -178,6 +189,7 @@ export function readShared(h: SiteDeckStack, well: Slot, mesh: SiteGeometry): bo
           low = Math.min(a[1], b[1], c[1]),
           high = Math.max(a[1], b[1], c[1]);
         const upward = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+        if (steps && !steps.read(run.part, tri, left, right, rear, front)) return false;
         if (panel && !fills(panel, tri)) return false;
         if (rise) {
           if (
@@ -211,6 +223,7 @@ export function readShared(h: SiteDeckStack, well: Slot, mesh: SiteGeometry): bo
       }
     }
   return (
+    (steps?.complete() ?? true) &&
     [...panels.values()].every((p) => p.corners === 15) &&
     rises.every((r) => Math.abs(r.area - (span - 0.58) * 2 * d) < tol * (span + 2 * d)) &&
     connected(lanes)

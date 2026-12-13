@@ -1,4 +1,5 @@
-import type { SiteCoreCut, SiteDeckStack } from "@scenurgy/settlement-pack/fit-out";
+import { platePitch } from "../houses/open-slab";
+import type { SiteStepSeat, SiteCoreCut, SiteDeckStack } from "@scenurgy/settlement-pack/fit-out";
 import {
   projectSiteAsset,
   roadSection,
@@ -18,12 +19,18 @@ import { survey } from "./survey";
 
 /** @param style - Inherited dimensional, material and era controls.
  * @param seed - Variation for façade details and reflected plans, never the contract dimensions.
+ * @param steps - Optional aligned step count.
  * @param floors - Authored occupied levels. @returns One empty, straight wing.
  * At most four 26 × 20 m floors keep the exterior in a volumetric tier of
  * the native facade even on distant requests. Never use its high-rise sheet
  * proxy as a room wall. A broader wing allows two independent room banks
  * and space for a common landing on either side of the connecting well. */
-export function sharedWing(style: SiteStyle, seed: number, floors: number): Apartment {
+export function sharedWing(
+  style: SiteStyle,
+  seed: number,
+  floors: number,
+  steps?: number,
+): Apartment {
   if (!Number.isSafeInteger(floors) || floors < 2 || floors > 4)
     throw RangeError("Unsupported storey schedule");
   const { architecture, variation, richness } = design(style, seed);
@@ -33,7 +40,7 @@ export function sharedWing(style: SiteStyle, seed: number, floors: number): Apar
     floors,
     width: 23 + 3 * richness,
     depth: 18 + 2 * richness,
-    storeyHeight: 2.95 + 0.35 * richness,
+    storeyHeight: platePitch(richness, steps),
     doorWidth: 1.28 + 0.44 * richness,
     hallWidth: 1.8 + 0.3 * richness,
     stairWidth: 1.09 + 0.18 * richness,
@@ -60,10 +67,11 @@ export function sharedWing(style: SiteStyle, seed: number, floors: number): Apar
 
 /** @param p - One straight residential section in its native local frame.
  * @param depth - Depth of the graded parcel, NOT the facade.
+ * @param seat - Explicit request for end panels on the retained plate.
  * @returns The public SDK port, granted bearing, and clear piers.
  * The native slab starts at y=0. Translate by the path lift as a rigid
  * body, not by moving the first floor independently of the door. */
-export function sharedSection(p: Apartment, depth: number): SiteDeckStack {
+export function sharedSection(p: Apartment, depth: number, seat?: SiteStepSeat): SiteDeckStack {
   const halfWidth = p.width / 2,
     halfDepth = p.depth / 2;
   const mouth = halfDepth + p.wallThickness;
@@ -83,6 +91,12 @@ export function sharedSection(p: Apartment, depth: number): SiteDeckStack {
   if (!first) throw RangeError("No ground-floor slab");
   return {
     ownership: "host-decks",
+    ...(seat && {
+      seat: {
+        ...seat,
+        ends: surfaces.map((_, i) => halfDepth + p.wallThickness + (i ? p.ledge : 0.08)),
+      },
+    }),
     socket: houses.key("entry"),
     entry,
     halfWidth,
@@ -139,6 +153,7 @@ export function mountWing(
   const { d, entries } = survey(p, seed, frame.fine ? 1 : 2, 0, undefined, {
     stops,
     cut: { x0, x1, z0, z1 },
+    ...(h.seat && { seat: h.seat }),
   });
   const e = entries[0];
   if (

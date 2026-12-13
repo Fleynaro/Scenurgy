@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import type { SiteOpenStack } from "@scenurgy/settlement-pack/fit-out";
+import type { SiteOpenStack, SiteDeckStack } from "@scenurgy/settlement-pack/fit-out";
 import { sitePedestrian } from "@scenurgy/settlement-pack";
 import type { Slot } from "./stack-fit-out";
 import { tolerance as tol, radius } from "./readback";
@@ -67,9 +67,11 @@ function accept(p: Panel, v: Vec3[]) {
  * @returns A linear read of all actual steps, plus a clearance test on
  * every other triangle near the through lane. The bounding line used to
  * reject collisions does NOT supply support or govern motion. */
-export function stairProbe(slot: Slot, h: SiteOpenStack) {
+export function stairProbe(slot: Slot, h: SiteOpenStack | SiteDeckStack) {
   const { steps: n, axis, halfRun: d, span } = slot;
   if (!n) return;
+  const seat = h.ownership === "host-decks" ? h.seat : undefined;
+  const suffix = seat ? ".floor" : "";
   const width = span - 0.58,
     going = (2 * d) / n;
   if (!(going >= 0.3 && going <= 0.4 && width > 2 * radius && h.halfDepth - d > going))
@@ -95,24 +97,24 @@ export function stairProbe(slot: Slot, h: SiteOpenStack) {
       panels.set(prefix + "tread." + String(j), { ...body, Y: low, Z: edge + going });
       panels.set(prefix + "riser." + String(j), { ...body, Y: low + rise, Z: edge });
     }
-    panels.set(prefix + "origin", {
+    panels.set(prefix + "origin" + suffix, {
       x: axis - span / 2,
       X: axis + span / 2,
       y,
       Y: y,
       z: d,
-      Z: h.halfDepth,
-      landing: true,
+      Z: seat ? Number(seat.ends[i]) : h.halfDepth,
+      landing: !seat,
       seen: 0,
     });
-    panels.set(prefix + "tread." + String(n), {
+    panels.set(prefix + "tread." + String(n) + suffix, {
       x: axis - span / 2,
       X: axis + span / 2,
       y: top,
       Y: top,
-      z: -h.halfDepth,
+      z: seat ? -Number(seat.ends[i + 1]) : -h.halfDepth,
       Z: -d,
-      landing: true,
+      landing: !seat,
       seen: 0,
     });
     // Ascending lift starts one going back and can be caught up to one
@@ -134,6 +136,17 @@ export function stairProbe(slot: Slot, h: SiteOpenStack) {
       if (p) return accept(p, v);
       if (part.startsWith("stride.")) return false;
       if (left > axis + radius || right < axis - radius || rear >= d - tol || front <= -d + tol)
+        return true;
+      // Only a complete host-verified ground sheet may run underneath
+      // the first vertical face. Its edge meets, but never overlaps, the
+      // lower tread. Do not exempt an arbitrary coplanar obstacle.
+      if (
+        seat &&
+        h.ownership === "host-decks" &&
+        part === h.surfaces[0] &&
+        front <= d - going + tol &&
+        v.every((q) => Math.abs(q[1] - Number(h.storeys[0]?.[0])) <= tol)
+      )
         return true;
       for (const { y, top, rise, slope, clearance } of runs) {
         if (

@@ -5,12 +5,11 @@ import type {
   SiteSharedFitOut,
 } from "@scenurgy/settlement-pack/fit-out";
 import { slabPort } from "./fit-out";
-import { bands, flights } from "./stack-fit-out";
+import { bands, flights, requireRisers, projectFlights } from "./stack-fit-out";
 import { lining } from "./plan";
 import { project } from "./project";
 import { readShared } from "./read-shared";
 import { Skin } from "../shell/surface";
-import { corridor } from "../shell/corridor";
 import { opening } from "../shell/opening";
 import { cell, type Socket } from "../plan/spatial";
 import { matchPassageEndpoint } from "../plan/connection";
@@ -35,7 +34,14 @@ function seat(h: SiteDeckStack, cut?: SiteCoreCut) {
   const stops = [...h.stations, h.halfDepth];
   if (stops.some((z, i) => !Number.isFinite(z) || z - (stops[i - 1] ?? -h.halfDepth) < 3))
     throw RangeError("No backed partition");
-  for (const band of bands(h)) {
+  if (
+    h.seat &&
+    (h.seat.insetM !== 0.29 ||
+      h.seat.ends.length !== h.storeys.length ||
+      h.seat.ends.some((end) => !(end >= h.halfDepth && end <= h.halfDepth + 2)))
+  )
+    throw RangeError("Inconsistent landing grant");
+  for (const band of bands(h, h.seat?.count)) {
     const x0 = band.axis - band.span / 2,
       x1 = band.axis + band.span / 2;
     if (x0 - L < 1.8 || R - x1 < 1.8) continue;
@@ -163,11 +169,7 @@ export const commonAccess: SiteSharedFitOut = {
       }
       project(frame, skin);
     }
-    for (const link of links) {
-      const skin = new Skin("link." + link.id, link.finish, lod, seed);
-      corridor(skin, link, true);
-      project(frame, skin);
-    }
+    projectFlights(frame, links, seed);
   },
   verify(h, cut, mesh) {
     return readShared(h, seat(h, cut).band, mesh);
@@ -210,3 +212,34 @@ export const privateCells: SiteFittedDeck = {
     };
   },
 };
+
+/** @param count - Uniform riser count for each occupied plate pair.
+ * @returns An independent common-core provider. The plate owner grants
+ * actual SDK landing faces; Levels closes just the first tread's footprint
+ * in the ground finish and supplies the remaining steps through the void. */
+export function steppedCells(count = 18): SiteFittedDeck {
+  // Share the empty-shell supplier's range and count validation, but
+  // the host agreement here is strictly a retained deck, never a shell.
+  requireRisers(count);
+  const valid = (h: SiteDeckStack) => h.seat?.count === count && h.seat.insetM === 0.29;
+  return {
+    ...privateCells,
+    provider: "levels:stepCells",
+    version: "1.0.0",
+    stepSeat: Object.freeze({ count, insetM: 0.29 }),
+    locate(h, address) {
+      return valid(h) ? privateCells.locate(h, address) : undefined;
+    },
+    reserve(h) {
+      if (!valid(h)) throw RangeError("Missing native stair panels");
+      return commonAccess.reserve(h);
+    },
+    build(frame, h, cut, style, seed) {
+      if (!valid(h)) throw RangeError("Changed landing grant");
+      commonAccess.build(frame, h, cut, style, seed);
+    },
+    verify(h, cut, mesh) {
+      return valid(h) && commonAccess.verify(h, cut, mesh);
+    },
+  };
+}

@@ -137,6 +137,9 @@ export interface SiteStockRecipe {
   /** An opt-in contact vocabulary for measured straight vertical links.
    * The host must prove one such flight per inter-storey aperture. */
   readonly stepsPerStorey?: number;
+  /** Plate-backed edition: rectangular SDK floor slots for both ends.
+   * A missing value retains the original four-triangle room fans. */
+  readonly stepPanelInsetM?: number;
   /** Internal construction capability of the installed stock shell, not a foreign offer flag. */
   readonly pavedSill?: true;
   /** Optional metre-based minimum and selection context, sealed into the installation. */
@@ -238,6 +241,9 @@ export function siteStockRegistry(
       (!recipe.verify || !Number.isSafeInteger(steps) || steps < 2 || steps > 32)
     )
       throw RangeError("Unbound stock flight");
+    const margin = recipe.stepPanelInsetM;
+    if (margin !== undefined && (!steps || !Number.isFinite(margin) || margin <= 0 || margin >= 1))
+      throw RangeError("Unbound stair panel");
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
@@ -375,7 +381,12 @@ export function stockExtents(
     const frame = new Stock(
       {
         detail,
-        observeSlots: inspect?.slotDetail === "both" || inspect?.slotDetail === detail,
+        // Native landing panels must attest their actual SDK collision
+        // and optical policy even on a placement without furniture.
+        observeSlots:
+          recipe.stepPanelInsetM !== undefined ||
+          inspect?.slotDetail === "both" ||
+          inspect?.slotDetail === detail,
         face(owner, part, material, tint, points, normals, colors, approachOnly, optical, solid) {
           try {
             spend?.();

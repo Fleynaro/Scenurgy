@@ -99,6 +99,8 @@ function bounds(ring: readonly Point[]) {
  * @param ring - Outer visible slab boundary, including fascia allowance.
  * @param holes - Actual stair and shaft reservations in the same unrotated circulation frame.
  * @param bearings - Optional output for static contact strips on the reference pass only.
+ * @param seat - Opt-in upper-skin partition for a co-axial stepped guest.
+ * Its first panel replaces a patch of finish, not an entire bearing slab.
  * Simple orthogonal tiles use exact boxes. A curved edge is conservatively covered
  * by strips at most 0.65 m deep, cut AFTER the openings so no proxy can bridge a well. */
 export function slab(
@@ -109,6 +111,7 @@ export function slab(
   ring: readonly Point[],
   holes: readonly Well[],
   bearings: Bearing[] = [],
+  seat?: { readonly well: Well; readonly count: number; readonly insetM: number },
 ) {
   const top = floor * p.storeyHeight,
     base = top - deck;
@@ -132,6 +135,7 @@ export function slab(
   // A single rectangular contact and draw suffices when the slab has no wells.
   // With holes, preserve one uninterrupted outer fascia and avoid internal cap faces.
   if (
+    !seat &&
     pieces.length === 1 &&
     ring.length === 4 &&
     edges(ring).every(([a, b]) => Math.abs((a[0] - b[0]) * (a[1] - b[1])) < 1e-7)
@@ -139,6 +143,42 @@ export function slab(
     const box = stock(bounds(ring));
     d.box(id, type, finish, box.center, box.size, { parent, solid: true });
     return;
+  }
+  if (seat) {
+    // A private room keeps its single native supporting rectangle on
+    // either side. The two end pieces belong to this very slab but
+    // expose *distinct* contact slots consumed by each adjacent link.
+    const { x0: left, x1: right, z0: rear, z1: front } = bounds(ring);
+    const { x0, x1, z0, z1 } = seat.well;
+    const topFace = (a: number, b: number, c: number, e: number, name = id) => {
+      if (!(a < b && c < e)) throw RangeError("Collapsed stair bearing");
+      d.face(
+        name,
+        type,
+        !floor && name === id ? "stone" : "floor",
+        [0, 1, 0],
+        [
+          [a, top, c],
+          [a, top, e],
+          [b, top, e],
+          [b, top, c],
+        ],
+        options,
+      );
+    };
+    topFace(left, x0, rear, front);
+    topFace(x1, right, rear, front);
+    if (!floor) {
+      // Ground has NO through-hole. Its underside, perimeter and core
+      // all remain. The first guest tread closes the only remaining
+      // opening in the top skin between these narrow bearing cheeks.
+      const edge = z1 - (z1 - z0) / seat.count;
+      topFace(x0, x1, rear, edge);
+      topFace(x0, x0 + seat.insetM, edge, z1);
+      topFace(x1 - seat.insetM, x1, edge, z1);
+    } else
+      topFace(x0, x1, rear, z0, "stride." + String(floor - 1) + ".tread." + String(seat.count));
+    topFace(x0, x1, z1, front, floor + 1 === p.floors ? id : "stride." + String(floor) + ".origin");
   }
   for (const piece of pieces) {
     const polygon = hull(piece);
@@ -159,7 +199,7 @@ export function slab(
     // floor finish instead of the fascia's bright metallic paint. Sharing the
     // exact boundary avoids a second coplanar mesh around the wells.
     const surface = p.interior && floor < p.floors ? "floor" : finish;
-    d.face(id, type, surface, [0, 1, 0], points(top), options);
+    if (!seat) d.face(id, type, surface, [0, 1, 0], points(top), options);
     d.face(id, type, finish, [0, -1, 0], points(base), options);
   }
   const side = (a: Point, b: Point) => {

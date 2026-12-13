@@ -128,6 +128,14 @@ still rehearses the actual indexed route. There is no stair list in a
 World command, save or worker reply. Other providers retain ordinary
 ordinal and optical verification without a coordinate witness.
 
+A host can instead bind `stepPanelInsetM` together with the count.
+In this case `stride.i.origin.floor` and `stride.i.tread.N.floor` are
+rectangles made of exactly two complementary native slab triangles each,
+not fans. The receiver measures the inset to both tread edges and
+requires solid and opaque endpoints. This [shared core](../../../levels/site/README.md#stepped-common-core)
+uses the same contact receipt and resident controller as the fan version;
+a missing panel does not select an alternate landing rule.
+
 ## Service truth and versioning
 
 A role declared as shelter can acquire a second hard gathering use. The planner indexes this obligation before matching the gathering rule or looking for another venue. The same named role may then cover a scope-wide gathering request. The physical offer must implement both interfaces. Removing that use from a plain shelter removes its seating requirement. A [service edge](../../semantics/site-stock.ts) requires a compatible directed interface pair at the chosen implementations. A stone next to a work surface cannot supply a rest point. Each service is checked again against stored stock on cold readback. The light interface proves presence and proximity only. It does not measure illuminance.

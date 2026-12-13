@@ -72,12 +72,24 @@ export interface SiteStackFitOut extends Omit<SiteFitOut, "contract" | "build" |
   readonly verify: (shell: SiteOpenStack, geometry: SiteGeometry) => boolean;
 }
 
+/** A stepped guest can request two rectangular landings on the host’s
+ * actual plates. The plinth lends only the top skin of the starting
+ * tread; both side margins and the ground soffit remain with the host. */
+export interface SiteStepSeat {
+  readonly count: number;
+  /** Distance from the approved aperture side to the walking edge. */
+  readonly insetM: number;
+}
+
 /** A host with its own floor/soffit skins. This is NOT an empty stack.
  * The only legal subtraction is one co-axial cut in intermediate slabs.
  * A bank is a backed partition line running in Z, with an interior cell
  * between it and the nearest outer wall. Stations divide both banks. */
 export interface SiteDeckStack extends Omit<SiteOpenStack, "ownership"> {
   readonly ownership: "host-decks";
+  /** Absent in the plain aperture contract. Each approved end is the
+   * actual edge of that plate, including any projected fascia. */
+  readonly seat?: SiteStepSeat & { readonly ends: readonly number[] };
   /** Opposed X stations at which front and rear piers are both solid. */
   readonly banks: readonly [left: number, right: number];
   /** Native horizontal support slot for each level (the roof is not a level).
@@ -93,6 +105,7 @@ export type SiteCoreCut = readonly [left: number, right: number, rear: number, f
  * No extra horizontal infill is allowed over a host's bearing surface. */
 export interface SiteSharedFitOut {
   readonly contract: "deck-stack/v1";
+  readonly stepSeat?: SiteStepSeat;
   readonly provider: string;
   readonly version: string;
   /** Small deterministic request, not a second geometry generation. */

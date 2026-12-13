@@ -74,25 +74,54 @@ export function measuredCore(p: Apartment, h: SiteDeckStack, cut: SiteCoreCut, m
       l = h.halfDepth + margin;
     const Y = ground + i * p.storeyHeight,
       y = Y - deck;
-    if (!i || roof) {
+    if ((!i && !h.seat) || roof) {
       box(id, -w, w, y, Y, -l, l);
       continue;
     }
-    // Only the underside and top are split. The four exterior fascias
-    // and the four inward-facing well reveals close a continuous manifold.
-    for (const [a, b, c, d] of [
-      [-w, x, -l, l],
-      [X, w, -l, l],
-      [x, X, -l, z],
-      [x, X, Z, l],
-    ] as const) {
-      panel(id, 1, 1, [a, Y, c], [b, Y, d]);
-      panel(id, 1, -1, [a, y, c], [b, y, d]);
+    const seat = h.seat;
+    if (
+      seat &&
+      (!Number.isFinite(seat.ends[i]) ||
+        Math.abs(Number(seat.ends[i]) - l) > tol ||
+        X - x <= 2 * seat.insetM)
+    )
+      return false;
+    if (!i && seat) {
+      // The guest fills one patch of the top skin. Checking that exact
+      // patch here prevents a mistaken guest verifier from accepting a
+      // missing first tread or a duplicate floor over the entrance pad.
+      const top = (a: number, b: number, c: number, e: number, key = id) => {
+        panel(key, 1, 1, [a, Y, c], [b, Y, e]);
+      };
+      const first = Z - (Z - z) / seat.count;
+      top(-w, x, -l, l);
+      top(X, w, -l, l);
+      top(x, X, -l, first);
+      top(x, x + seat.insetM, first, Z);
+      top(X - seat.insetM, X, first, Z);
+      top(x + seat.insetM, X - seat.insetM, first, Z, "stride.0.tread.0");
+      top(x, X, Z, l, "stride.0.origin");
+      panel(id, 1, -1, [-w, y, -l], [w, y, l]);
+    } else {
+      // Only the underside and top are split. The four exterior fascias
+      // and the four inward-facing well reveals close a continuous manifold.
+      const rear = seat ? "stride." + String(i - 1) + ".tread." + String(seat.count) : id;
+      const front = seat && i + 1 < p.floors ? "stride." + String(i) + ".origin" : id;
+      for (const [a, b, c, d, key] of [
+        [-w, x, -l, l, id],
+        [X, w, -l, l, id],
+        [x, X, -l, z, rear],
+        [x, X, Z, l, front],
+      ] as const) {
+        panel(key, 1, 1, [a, Y, c], [b, Y, d]);
+        panel(id, 1, -1, [a, y, c], [b, y, d]);
+      }
     }
     for (const [u, v, r, s, normal] of [
       [-w, w, -l, l, 1],
       [x, X, z, Z, -1],
     ] as const) {
+      if (!i && normal === -1) continue; // No hole in the ground soffit.
       panel(id, 0, -normal, [u, y, r], [u, Y, s]);
       panel(id, 0, normal, [v, y, r], [v, Y, s]);
       panel(id, 2, -normal, [u, y, r], [v, Y, r]);
@@ -111,7 +140,9 @@ export function measuredCore(p: Apartment, h: SiteDeckStack, cut: SiteCoreCut, m
       return [x, y, z];
     };
     for (const run of batch.parts) {
-      const needed = faces.get(run.part.slice(0, run.part.lastIndexOf(".")));
+      const needed = faces.get(
+        run.part === "stride.0.tread.0" ? run.part : run.part.slice(0, run.part.lastIndexOf(".")),
+      );
       if (!needed) continue;
       for (let i = 3 * run.firstFace; i < 3 * (run.firstFace + run.faceCount); i += 3) {
         const a = point(i),

@@ -276,13 +276,22 @@ function fit(
     room(name("aisle"), (side * (X + b)) / 2, 0, X - b, 2 * Z, [], () => false);
   }
   project(frame, shaft);
+  projectFlights(frame, links, seed);
+}
+
+/** @param frame - One native receiving stock owner. @param links - Already
+ * fitted vertical runs, in ascending plate order. @param seed - Finish seed.
+ * This is the same indexed detail and slot policy for an empty shell or
+ * a building that owns each deck and lends its end patches. */
+export function projectFlights(frame: SiteStockFrame, links: readonly Run[], seed: number) {
+  const lod = frame.fine ? 1 : 2;
   for (const [i, link] of links.entries()) {
     const part = new Skin("link." + link.id, link.finish, lod, seed);
     corridor(part, link, true);
     project(
       frame,
       part,
-      well.steps
+      link.steps
         ? (slot) => {
             // These are the same structural, visible surfaces made by corridor,
             // not painted navigation labels on a second floor stream.
@@ -320,13 +329,19 @@ export const vertical: SiteStackFitOut = {
   },
 };
 
+/** @param count - Panel count supported by the native corridor and
+ * resident. A separate aggregate check applies to all the placed flights. */
+export function requireRisers(count: number) {
+  if (!Number.isSafeInteger(count) || count < 17 || count > 24)
+    throw RangeError("Unsupported stair count");
+}
+
 /** @param count - Exact steps per storey, also debited against the
  * shared resident's maximum of 64 steps. The count enters the wire pin.
  * @returns A separate provider over the same native floor slots.
  * Existing open stacks continue to supply inclines. */
 export function stepped(count = 18): SiteStackFitOut {
-  if (!Number.isSafeInteger(count) || count < 17 || count > 24)
-    throw RangeError("Unsupported stair count");
+  requireRisers(count);
   return {
     ...vertical,
     provider: "levels:steps",

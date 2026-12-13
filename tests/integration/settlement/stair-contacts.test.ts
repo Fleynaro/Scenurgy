@@ -3,7 +3,6 @@ import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenu
 import { WorldJournal } from "@scenurgy/world";
 import {
   buildSiteGeometry,
-  sitePose,
   siteFlights,
   siteRangeBehavior,
   type SiteGeometry,
@@ -21,8 +20,7 @@ import type { SiteStackFitOut } from "@scenurgy/settlement-pack/fit-out";
 import { fitStoreys } from "@scenurgy/buildings-pack/stack-fit-out";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { stepped, vertical } from "@scenurgy/levels-pack/stack-fit-out";
-import { withGalleryGround } from "./gallery-walk";
-import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { walkSteps } from "./walk-steps";
 
 const signal = new AbortController().signal;
 const install = (guest = stepped()) =>
@@ -96,16 +94,6 @@ function centre(mesh: SiteGeometry, key: string): Vec3 {
 }
 
 async function walk(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement, n: number) {
-  const measured = siteFlights(mesh, plan);
-  if (!measured) throw Error("Missing mechanical receipt");
-  const p = sitePose(host, plan.cellSize),
-    half = (plan.size * plan.cellSize) / 2,
-    d = ((host.depth + 1) * plan.cellSize) / 2;
-  const start: Vec3 = [
-    p.x - half + (p.turn === 1 ? d : 0),
-    host.y + 1.15,
-    p.z - half + (p.turn === 0 ? d : 0),
-  ];
   const order = ["cell.front.floor.deck"];
   for (let i = 0; i < host.floors - 1; i++) {
     const next = String(i + 1);
@@ -118,74 +106,7 @@ async function walk(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement, n: 
     );
   }
   const path = order.map((k) => centre(mesh, k));
-  return withGalleryGround(plan, mesh, (ground, surfaces) => {
-    const { controller } = ground;
-    const entry = controller.reset(ground.current(), start);
-    expect(entry, JSON.stringify(entry)).toMatchObject({
-      kind: "Placed",
-      pose: { support: "survey:land" },
-    });
-    let ticks = 0,
-      moves = 0;
-    for (const sign of [1, -1]) {
-      let climbs = 0,
-        wait = 0;
-      const seen = new Set<string>();
-      for (const [X, Y, Z] of sign === 1 ? path : [...path.slice(0, -1).reverse(), start]) {
-        for (;;) {
-          const prior = controller.snapshot();
-          if (!prior) throw Error("No planted state");
-          const [x, y, z] = prior.centre;
-          const dx = X - x,
-            dz = Z - z;
-          if (Math.hypot(dx, dz) < 0.0001) break;
-          if (Math.min(Math.abs(dx), Math.abs(dz)) > 0.0001 || ++ticks > 5000)
-            throw Error("Invalid walk " + JSON.stringify({ prior, X, Y, Z }));
-          const input = (a: number) =>
-            Math.abs(a) < 0.0001
-              ? 0
-              : Math.sign(a) * Math.min(1, Math.abs(a) / siteWalker.stepMetres);
-          ground.advance();
-          const move = controller.step(ground.current(), [input(dx), input(dz)]);
-          if (move.kind === "Idle") {
-            wait++;
-            continue;
-          }
-          if (move.kind !== "Moved")
-            throw Error("Failed walk: " + JSON.stringify({ prior, move, X, Y, Z, ticks }));
-          moves++;
-          const delta = move.pose.centre[1] - y;
-          if (Math.abs(delta) > 0.1) {
-            const hit = surfaces.inspect(move.pose.centre, [0, -1, 0], 1);
-            expect(hit?.owner).toBe(host.id);
-            expect(hit?.part).toMatch(/^stride\.\d+\.tread\.\d+$/u);
-            if (hit) seen.add(hit.part);
-            expect(wait).toBeGreaterThanOrEqual(3);
-            expect(delta * sign).toBeCloseTo(measured.flights[0]?.rise ?? -1, 4);
-            expect(move.pose.support.startsWith("flight:")).toBe(!hit?.part.endsWith(".tread.0"));
-            climbs++;
-          }
-          wait = 0;
-        }
-        if (Y !== start[1]) {
-          const pose = controller.snapshot();
-          if (!pose) throw Error("No stance");
-          const part = surfaces.inspect(pose.centre, [0, -1, 0], 1)?.part;
-          // Legacy room interiors cook on this backend's 1/512 m
-          // local grid. Actual flight surfaces retain their stricter
-          // independent support agreement in the controller itself.
-          const tolerance = part?.startsWith("stride.") ? 0.000021 : 0.001;
-          expect(
-            Math.abs(pose.centre[1] - Y - siteWalker.height / 2 - siteWalker.skinMetres),
-          ).toBeLessThan(tolerance);
-        }
-      }
-      expect(climbs).toBe((host.floors - 1) * n);
-      expect(seen.size).toBe(climbs);
-    }
-    expect(controller.snapshot()?.support).toBe("survey:land");
-    return moves;
-  });
+  return walkSteps(plan, mesh, host, path, n);
 }
 
 it("climbs and descends each physical tread from the street under the unmodified resident controller", async () => {

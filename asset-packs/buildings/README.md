@@ -110,6 +110,22 @@ accepts only a cut that leaves both landings and grants one entrance for
 the whole building. The [World test](../../tests/integration/settlement/shared-infill.test.ts)
 walks the resulting building after restoring it from the journal.
 
+### Stepped apartment wings
+
+To keep private room addresses but climb via discrete stairs, use
+`furnishApartments(partitions, vertical, steppedCells(18))`. Import
+`steppedCells` from `@scenurgy/levels-pack/shared-fit-out`. The host
+and Levels agree on the tread count and the seat on the
+[native opening](apartments/README.md#site-shared-core) before building.
+The count is part of the installation lock, not a replacement for the
+director's floor or furniture requirements below.
+
+This selects `built:1.4.1`; the same guest with `fitApartments` selects
+`built:1.3.1` without furniture sockets. The [supplier](../levels/site/README.md#stepped-common-core)
+accepts 17–24 risers per storey subject to the shared rehearsal budget,
+clearance and measured bearing. The incline editions remain separate;
+neither Standard nor saved installations switch automatically.
+
 ### Furnishing a private cell
 
 For a separate furniture role on an upper storey, install the optional

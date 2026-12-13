@@ -100,7 +100,11 @@ export function survey(
   level: number,
   cut = 0,
   signal?: AbortSignal,
-  infill?: { readonly stops: readonly Point[]; readonly cut: Well },
+  infill?: {
+    readonly stops: readonly Point[];
+    readonly cut: Well;
+    readonly seat?: { readonly count: number; readonly insetM: number };
+  },
 ) {
   const sections = wings(p),
     d = new Draft(level, seed),
@@ -186,7 +190,16 @@ export function survey(
         prev ? hull([...ring, ...prev]) : ring,
         p.wallThickness + projection,
       );
-      slab(local, q, parent, i, footprint, holes, records);
+      slab(
+        local,
+        q,
+        parent,
+        i,
+        footprint,
+        holes,
+        records,
+        infill?.seat && { ...infill.seat, well: infill.cut },
+      );
       terrace(local, q, parent, footprint, i);
       for (const [j, [a, b]] of edges(ring).entries()) {
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);

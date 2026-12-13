@@ -412,6 +412,16 @@ detail tiers prove the real [retained decks](../../../asset-packs/buildings/apar
 A blocked far room, sealed landing, oversized cut or unsupported height
 must not publish a partial result. Cold replay refuses a changed supplier.
 
+The [stepped apartment case](private-units.test.ts) restores two
+independent chests in opposite banks: an automatic position in
+`2.left.1` and an exact pin in `3.right.1`. The [near Havok walk](walk-steps.ts)
+starts on the street, climbs two 18-riser flights, reaches both chests
+and descends to the street without a reset. Near and far readback bind
+the original plate ends. A missing or optical-only far panel, repeated
+ground tread or wrong supplier count must not advance the journal.
+Six more two- to four-storey variants check both stock tiers, not
+additional controller walks.
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20

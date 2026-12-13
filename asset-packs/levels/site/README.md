@@ -259,6 +259,22 @@ the reverse optical faces, openings and clear room interiors. The
 keeps responsibility for the exterior and every deck. No private
 furnishing surface or arbitrary interior graph is implied.
 
+### Stepped common core
+
+[steppedCells](shared-fit-out.ts) takes an explicit riser count and uses
+the same straight flights as the discrete house supplier. In a
+[shared apartment wing](../../buildings/README.md#stepped-apartment-wings)
+the guest instead requests a seat on the host's own floor panels.
+Levels fills the approach tread left out by the ground finish. The first
+and last bearings are existing slab ends; subsequent flights use the
+retained upper plate, never a second floor. No incline is emitted.
+
+[Shared readback](read-shared.ts) still checks partitions, room access and
+the sides of the well. The [stair probe](read-steps.ts) measures the
+rectangular bearings and every intervening tread and riser in both tiers.
+A missing, doubled or optical-only bearing fails before publication.
+`commonAccess` and `privateCells` retain their incline contracts.
+
 ### Local room addresses
 
 [privateCells](shared-fit-out.ts) extends the common access supplier with
