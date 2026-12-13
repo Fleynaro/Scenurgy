@@ -23,6 +23,8 @@ export {
 } from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
+export { exactSeamPitch } from "./site/regions/page-seam";
+export { measuredStreetCuts } from "./builders/site/promenade";
 export { promenadeFrame, type PromenadeFrame } from "./site/regions/promenade";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";
 export { executeSiteOperation } from "./specialists/site/operation";
@@ -45,6 +47,7 @@ export {
   installedStreetLanes,
   installedStreetJunctions,
   installedSharedGrade,
+  installedPageSeam,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,

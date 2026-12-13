@@ -22,6 +22,8 @@ import {
   installedStreetLanes,
   installedStreetJunctions,
   installedSharedGrade,
+  installedPageSeam,
+  exactSeamPitch,
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
@@ -187,6 +189,8 @@ function request(v: unknown): v is SiteRequest {
             (f.outline === undefined ||
               (array(f.outline, 24) && f.outline.length >= 3 && f.outline.every(signedCell))) &&
             (f.sharedGrade === undefined || (f.sharedGrade === true && f.subdivide === true)) &&
+            (f.pageSeam === undefined ||
+              (f.pageSeam === true && f.subdivide === true && exactSeamPitch(v.cellSize))) &&
             (f.subdivide === undefined || f.subdivide === true) &&
             (f.collectorLane === undefined ||
               (typeof v.cellSize === "number" && fitsCollectorLane(v.cellSize, f.collectorLane))) &&
@@ -454,6 +458,8 @@ export function payload(
     !installedSharedGrade(installation, v.catalog)
   )
     throw Error("Unlinked shared grade");
+  if (v.request.frontages?.some((z) => z.pageSeam) && !installedPageSeam(installation, v.catalog))
+    throw Error("Unlinked split foundation");
   if (v.request.frontages && !validPromenadeWalks(v.request.frontages, v.request.cellSize))
     throw Error("Invalid sidewalk profile");
   if (

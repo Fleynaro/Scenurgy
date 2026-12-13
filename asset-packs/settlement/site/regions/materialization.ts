@@ -1,3 +1,4 @@
+import { foundationCut } from "./page-seam";
 import { promenadeBand, promenadeFrame, type PromenadeBand } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
@@ -15,6 +16,7 @@ import {
   installedDensePages,
   installedUrbanPairs,
   installedPromenadeWalk,
+  installedPageSeam,
 } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
@@ -95,10 +97,18 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
         ...(pavedEntry !== undefined && { pavedEntry }),
       },
     });
-    const key = districtBlock(snapshot.item.at);
-    const plots = grouped.get(key);
-    if (plots) plots.push(snapshot);
-    else grouped.set(key, [snapshot]);
+    const cut = foundationCut(snapshot.item);
+    if (cut === false || (cut && !installedPageSeam(kit, kit?.metadata.lock)))
+      throw Error("Unlinked signed foundation split");
+    const attach = (key: string) => {
+      const plots = grouped.get(key);
+      if (plots) plots.push(snapshot);
+      else grouped.set(key, [snapshot]);
+    };
+    attach(districtBlock(snapshot.item.at));
+    // Both sparse lookups return the SAME immutable owner. No second asset,
+    // receipt, provider draw, service count, or ownership by the camera.
+    if (cut) attach(cut.peer.join(":"));
   }
   for (const plots of grouped.values()) {
     plots.sort((a, b) => (a.item.id < b.item.id ? -1 : 1));
@@ -118,6 +128,12 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
 // Mark the projection only *after* independent proof. This capability
 // cannot cross a transfer: a receiving realm must measure its own field.
 const signedSources = new WeakMap<SiteFrontier, RegionKit>();
+/** @param field - Independently verified source in this realm.
+ * @returns Whether native page fragments may be built from that authority. */
+export function issuedPageSeams(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return installedPageSeam(kit, kit?.metadata.lock);
+}
 // One shared section per grid. Resolve sparse positions in O(1) without
 // walking the route, consulting page residency, or trusting a packet flag.
 const promenades = new WeakMap<SiteFrontier, ReadonlyMap<string, PromenadeBand>>();
@@ -130,6 +146,16 @@ export function issuedPromenade(
   z: number,
 ): PromenadeBand | undefined {
   return promenades.get(field)?.get(String(x) + ":" + String(z));
+}
+// Keep author intents beside the issued section. A raster contact window
+// may cover thousands of stations but must not re-scan all district owners
+// on each probe. Never infer a second grant from the presence of an apron.
+const landingMasks = new WeakMap<SiteFrontier, ReadonlyMap<string, number>>();
+/** @param field - Validated street projection.
+ * @param x - Signed column. @param z - Signed row.
+ * @returns All authorized landing bits at this cut, or zero. */
+export function promenadeLandings(field: SiteFrontier, x: number, z: number) {
+  return landingMasks.get(field)?.get(String(x) + ":" + String(z)) ?? 0;
 }
 const collectors = new WeakMap<SiteFrontier, ReadonlyMap<string, MotorStation>>();
 /** @param field - Verified resident, not a shallow copy. @param x - Signed X. @param z - Signed Z.
@@ -348,6 +374,12 @@ export function planSiteFrontier(
         }
       }
       promenades.set(owned, table);
+      const masks = new Map<string, number>();
+      for (const { front, item } of plan.districts) {
+        const key = front.join(":");
+        if (table.has(key)) masks.set(key, (masks.get(key) ?? 0) | (1 << (item.turn + 2) % 4));
+      }
+      landingMasks.set(owned, masks);
     }
     if (plan.blockStreets.some((g) => g.collectorLane !== undefined)) {
       const table = new Map<string, MotorStation>();

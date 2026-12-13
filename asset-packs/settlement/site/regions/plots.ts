@@ -1,3 +1,4 @@
+import { foundationCut, seamCharge } from "./page-seam";
 import { commonGrade, gradeScopes } from "./side-grade";
 import { promenadeNormal } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
@@ -74,7 +75,7 @@ export function visitPad(
  * search's cheaper capacity hint. This does not read lanes, terrain or grants.
  * @param zone - Original half-open district. @param n - Retained survey side.
  * @param p - Complete odd footprint and quarter turn. @returns Whether its
- * grading apron fits and its foundation has one signed owner. */
+ * grading apron fits the permitted page partition for this single owner. */
 export function fitsDistrictFootprint(
   zone: FrontageZone,
   n: number,
@@ -82,12 +83,13 @@ export function fitsDistrictFootprint(
 ): boolean {
   const hx = ((turn % 2 ? depth : width) + 1) / 2;
   const hz = ((turn % 2 ? width : depth) + 1) / 2;
+  const cut = foundationCut({ at: [x, z], turn, width, depth });
   return (
     containsStation(zone, x - hx, z - hz) &&
     containsStation(zone, x + hx, z + hz) &&
     fitsRim(zone.outline, x, z, hx, hz) &&
     (x + hx < -1 || x - hx > n || z + hz < -1 || z - hz > n) &&
-    districtBlock([x - hx + 1, z - hz + 1]) === districtBlock([x + hx - 1, z + hz - 1])
+    (cut === undefined || (!!cut && zone.pageSeam === true && zone.subdivide === true))
   );
 }
 
@@ -369,10 +371,20 @@ export function verifyDistricts(
       )
         return false;
       const b = districtBlock(p.at);
+      const cut = foundationCut(p);
+      if (
+        cut === false ||
+        (cut && rigidVariant(context.kit.stock, p, context.field.plan.seed) === undefined)
+      )
+        return false;
+      const peerKey = cut?.peer.join(":");
       const domain = paired.get(lot.zone);
       const capacity = legacy || domain !== undefined ? densePageOwnerLimit : 1;
       const page = owned.get(b) ?? { count: 0, bytes: 0, domain };
       if (page.domain !== domain || page.count >= capacity) return false;
+      const peer = peerKey ? (owned.get(peerKey) ?? { count: 0, bytes: 0, domain }) : undefined;
+      if (peer && (domain === undefined || peer.domain !== domain || peer.count >= capacity))
+        return false;
       if (
         !visitPad(p, (x, z, foundation) => {
           const key = [x, z].join(":");
@@ -401,7 +413,11 @@ export function verifyDistricts(
           },
           (size, angle, advance) => {
             advanceMm = advance;
-            page.bytes += size;
+            if (peer) {
+              const charge = seamCharge(size);
+              peer.bytes += charge;
+              page.bytes += charge;
+            } else page.bytes += size;
             normal = angle;
           },
           streetChord(context, effective, lot),
@@ -414,11 +430,16 @@ export function verifyDistricts(
             lot.frontNormal[0] !== normal[0] ||
             lot.frontNormal[1] !== normal[1]
           : lot.frontNormal !== undefined) ||
+        (peer && peer.bytes > stockPageBytes) ||
         page.bytes > stockPageBytes
       )
         return false;
       page.count++;
       owned.set(b, page);
+      if (peer && peerKey) {
+        peer.count++;
+        owned.set(peerKey, peer);
+      }
       counts.set(zone.id, (counts.get(zone.id) ?? 0) + 1);
     }
     const ready =

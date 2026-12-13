@@ -83,12 +83,22 @@ function pad(lot: StreetPlot, pitch: number) {
 
 /** @param field - Independently recovered ordinary signed world.
  * @param lot - One required address with a separately measured building pose.
+ * @param doorStation - Station on the actual entry fragment for split foundations.
  * @returns The actual indexed front door plane along the native normal. */
-export async function inspectMetricFront(field: SiteFrontier, lot: StreetPlot) {
+export async function inspectMetricFront(
+  field: SiteFrontier,
+  lot: StreetPlot,
+  doorStation: Cell = lot.item.at,
+) {
   const { frontNormal: n, item } = lot;
   if (!n) throw Error("Missing metric facade");
   const road = await observe(field, lot, lot.front, null);
-  const { walk, body, doors, touches, mesh, page } = await observe(field, lot, item.at, item.id);
+  const { walk, body, doors, touches, mesh, page } = await observe(
+    field,
+    lot,
+    doorStation,
+    item.id,
+  );
   const { exceed } = pad(lot, field.plan.cellSize);
   expect(walk).toHaveLength(12);
   expect(doors.length).toBeGreaterThan(0);

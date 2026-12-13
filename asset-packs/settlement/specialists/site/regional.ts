@@ -233,6 +233,27 @@ export const urbanGradeSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Two exact native page fragments, one stable receipt and one service
+ * owner. Both pages separately spend the unchanged physical allowance. */
+export const urbanSeamSitePack: SiteProviderPack = freezeData({
+  ...urbanGradeSitePack,
+  version: "1.2.0",
+  symbols: [
+    ...urbanGradeSitePack.symbols,
+    {
+      id: "urbanpairs:seam",
+      kind: "operation",
+      label: "Allow the front foundation strip to cross one signed page seam",
+      signature: { args: [text], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanGradeSitePack.usage,
+    "urbanpairs:seam":
+      "Signed frontage group key. Also request urbanpairs:subdivide for this role. Station pitch must be a multiple of 1/32768 m (e.g. 7.5 m). Allow one row of a measured building foundation across a signed boundary towards its entrance. The doorway must stay whole. Both pages pay for the owner and may refuse it. Does not require crossing.",
+  },
+});
+
 /** Restrict a grant with an ordinary region shape, independent of services,
  * floor counts, relative abundance, style or assumed landmark identities. */
 export const urbanRimSitePack: SiteProviderPack = freezeData({
@@ -428,6 +449,10 @@ export function regionalDraft(
       ensure(Object.is(zone.sharedGrade, true) && Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Sidegrade", "urbanpairs:sidegrade", zone.id));
     }
+    if (zone.pageSeam !== undefined) {
+      ensure(Object.is(zone.pageSeam, true) && Object.is(zone.subdivide, true));
+      constraints.push(author.require(key + "Seam", "urbanpairs:seam", zone.id));
+    }
     if (zone.subdivide !== undefined) {
       ensure(Object.is(zone.subdivide, true));
       constraints.push(author.require(key + "Subdivide", "urbanpairs:subdivide", zone.id));
@@ -500,6 +525,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   };
   const continuity = new Set<string>();
   const grades = new Set<string>();
+  const seams = new Set<string>();
   const subdivisions = new Set<string>();
   const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
@@ -549,6 +575,12 @@ export function projectRegions(ir: GenerationIR, step: number) {
       const key = label(t.args[0]);
       ensure(!grades.has(key));
       grades.add(key);
+      continue;
+    }
+    if (t.op === "urbanpairs:seam") {
+      const key = label(t.args[0]);
+      ensure(!seams.has(key));
+      seams.add(key);
       continue;
     }
     if (t.op === "urbanpairs:subdivide") {
@@ -613,6 +645,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   }
   const frontages = zones.map((z) => {
     ensure(!grades.has(z.id) || subdivisions.has(z.id));
+    ensure(!seams.has(z.id) || subdivisions.has(z.id));
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
     const promenade = axes.get(z.id);
@@ -634,6 +667,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(outline && { outline }),
       ...(continuity.delete(z.id) && { continuity: true as const }),
       ...(grades.delete(z.id) && { sharedGrade: true as const }),
+      ...(seams.delete(z.id) && { pageSeam: true as const }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
       ...(collectorLane !== undefined && { collectorLane }),
       ...(transverseLane !== undefined && { transverseLane }),
@@ -647,6 +681,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       outlines.size === 0 &&
       continuity.size === 0 &&
       grades.size === 0 &&
+      seams.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&
       floors.size === 0 &&

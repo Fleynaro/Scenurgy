@@ -1,3 +1,10 @@
+import { urbanSeamCatalog } from "../../../apps/client/composition/site/urban-seam.edition";
+import {
+  inspectPriorLane,
+  inspectSplit,
+  inspectSplitContacts,
+  occupiedPages,
+} from "./street-seams";
 import { inspectContinuity } from "./street-continuity";
 import { inspectGrade } from "./street-grade";
 import { inspectPromenade } from "./street-promenade";
@@ -33,7 +40,11 @@ import {
   verifyFrontierStock,
   visitPad,
 } from "@scenurgy/settlement-pack/frontier";
-import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
+import {
+  restoreSite,
+  siteDraft,
+  siteLayoutCapability,
+} from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
 import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
 import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
@@ -49,6 +60,7 @@ import {
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanGradeSitePack,
+  urbanSeamSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -67,7 +79,11 @@ import { inspectMetricFront, forcedOverrun } from "./street-fronts";
 import { inspectStreetSection } from "./street-section";
 import { expect, it } from "vitest";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
-import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import {
+  bundledSite,
+  retainedSites,
+  siteForLock,
+} from "../../../apps/client/composition/site-installation";
 const signal = new AbortController().signal;
 const sample: SiteSketch = {
   size: 23,
@@ -102,8 +118,9 @@ const sample: SiteSketch = {
     { id: "work", type: "built:Shop", min: [-50, -12], end: [-2, 34], count: [4, 6] },
   ],
 };
-async function generate(input: SiteSketch, seed = 11902) {
-  const kit = await bundledSite();
+async function generate(input: SiteSketch, seed = 11902, lock?: string) {
+  const bundled = await bundledSite();
+  const kit = lock ? await siteForLock(lock) : bundled;
   const root = {
     world: parseDurableId("urban:districts", ""),
     timeline: parseDurableId("road:survey", ""),
@@ -113,7 +130,14 @@ async function generate(input: SiteSketch, seed = 11902) {
     nextSequence: 1,
     seed: parseWorldSeed(seed),
   };
-  const host = await installedWorldGeneration();
+  // The capability belongs to this trusted host, never to the wire.
+  // Keep ordinary and historic dispatch intact. In particular the terrain
+  // receiver alone must not install a writer for every new World.
+  const extension =
+    lock === urbanSeamCatalog &&
+    kit !== bundled &&
+    !(await retainedSites()).some((s) => s.metadata.lock === lock);
+  const host = await installedWorldGeneration({}, extension ? [siteLayoutCapability(kit)] : []);
   const journal = new WorldJournal(root);
   const before = journal.snapshot();
   const result = await host.handle(journal, canonicalJson(siteDraft(root, input)), signal);
@@ -2082,4 +2106,158 @@ it("frontage continuity keeps the hard prefix before optional infill, even witho
     expect(n).toBeGreaterThanOrEqual(z.count[0]);
     expect(n).toBeLessThanOrEqual(z.count[1]);
   }
+}, 45000);
+
+const priorStreetCatalog = "2a0a9be7a65192904d6b8eaeeb7a7ccf7be2ca7c10e219dba84d69182d9b1110";
+function alongSeam(spec: SiteSketch): SiteSketch {
+  return {
+    ...spec,
+    frontages:
+      spec.frontages?.map((z, i) => ({
+        ...z,
+        subdivide: true as const,
+        pageSeam: true as const,
+        ...(!i && { continuity: true as const }),
+      })) ?? [],
+  };
+}
+
+it.each([
+  [11902, measuredLine(false), 0],
+  [447, gradeAxis(), 1],
+] as const)(
+  "joint native foundation on a signed page seam, seed %i",
+  async (seed, spec, axis) => {
+    const vocabulary = sketchVocabulary(await siteForLock(urbanSeamCatalog));
+    const input = readSiteSketch(canonicalJson(alongSeam(spec)), vocabulary);
+    const data = await generate(input, seed, urbanSeamCatalog);
+    const { field, plan, kit, request, grid, plots } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    const all = plots.filter((p) => occupiedPages(p.item).length > 1);
+    expect(all.length).toBeGreaterThan(0);
+    const proofs = [];
+    const houses = new Set<string>();
+    for (const lot of plots) {
+      expect(
+        visitPad(lot.item, (x, z, foundation) => {
+          const t = field.sample(x, z),
+            key = [x, z].join(":");
+          if (t.y !== lot.item.y || t.excluded || t.water || t.bridge) return false;
+          if (foundation) {
+            if (houses.has(key) || t.road) return false;
+            houses.add(key);
+          }
+          return true;
+        }),
+      ).toBe(true);
+    }
+    for (const lot of all) {
+      const proof = await inspectSplit(field, lot, slabAreas);
+      proofs.push(proof);
+      expect(proof.axis).not.toBe(axis);
+      expect(plots.filter((p) => p.item.id === lot.item.id)).toHaveLength(1);
+      const withdrawn = {
+        ...request,
+        frontages:
+          request.frontages?.map((row) => {
+            if (row.id !== lot.zone) return row;
+            const plain = { ...row };
+            delete plain.pageSeam;
+            return plain;
+          }) ?? [],
+      };
+      expect(checkDistricts(withdrawn, plan, kit)).toBe(false);
+      expect(planSiteFrontier(withdrawn, plan, kit.stock, kit).kind).toBe("Unresolved");
+      expect(checkDistricts(request, { ...plan, districts: [...plots, lot] }, kit)).toBe(false);
+    }
+    const first = proofs[0];
+    if (!first) throw Error("Missing joint lot");
+    const peak = await inspectSplitContacts(field, first);
+    expect(peak).toBeLessThanOrEqual(densePageBytes);
+    const after = inspectContinuity(field, axis, slabAreas);
+    // Both services had subdivision rights in BOTH runs. Only the
+    // optional seam grant changes. Otherwise a better gap might be
+    // explained by two owners on one page, not a native cross-page slab.
+    const control = {
+      ...input,
+      frontages: (input.frontages ?? []).map((z) => {
+        const row = { ...z };
+        delete row.pageSeam;
+        return row;
+      }),
+    };
+    const prior = await read(await generate(control, seed, priorStreetCatalog));
+    const before = inspectContinuity(prior.field, axis, slabAreas);
+    if (seed === 11902) {
+      const unchanged = await read(await generate(control, seed, urbanSeamCatalog));
+      expect(unchanged.plots).toEqual(prior.plots);
+      await inspectPriorLane(prior.field, unchanged.field, first.home);
+    }
+    expect(prior.plots.every((p) => occupiedPages(p.item).length === 1)).toBe(true);
+    expect(prior.plan.placed).toEqual(plan.placed);
+    expect(prior.grid).toEqual(grid);
+    expect(plots.length).toBe(prior.plots.length);
+    expect(after.length).toBe(before.length);
+    expect(after.worst).toBeLessThan(before.worst);
+    expect(after.total).toBeGreaterThan(before.total);
+    expect(after.plates).toBeGreaterThan(0);
+    for (const z of spec.frontages ?? [])
+      expect(plots.filter((p) => p.zone === z.id)).toHaveLength(z.count[0]);
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: first.peer,
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(() => payload(bind, { ...kit })).toThrow();
+  },
+  60000,
+);
+
+it("a signed page seam needs the exact local reader, explicit subdivision and an exact shared phase", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+    siteBuildings,
+  ];
+  const prior = await installSiteProviders([...base, urbanGradeSitePack, urbanContinuitySitePack]);
+  for (const providers of [
+    [...base, urbanGradeSitePack, urbanSeamSitePack],
+    [...base, { ...urbanSeamSitePack }],
+  ])
+    await expect(installSiteProviders(providers)).rejects.toThrow();
+  const requested = alongSeam(measuredLine(false));
+  const vocabulary = sketchVocabulary(await siteForLock(urbanSeamCatalog));
+  expect(() => readSiteSketch(canonicalJson(requested), sketchVocabulary(prior))).toThrow();
+  const exclusive = {
+    ...requested,
+    frontages:
+      requested.frontages?.map((z) => {
+        const row = { ...z };
+        delete row.subdivide;
+        return row;
+      }) ?? [],
+  };
+  expect(() => readSiteSketch(canonicalJson(exclusive), vocabulary)).toThrow();
+  await expect(generate(exclusive, 11902, urbanSeamCatalog)).rejects.toThrow("Unsupported");
+  const bad = { ...requested, cellSize: 7.49 };
+  expect(() => readSiteSketch(canonicalJson(bad), vocabulary)).toThrow();
+  const { result, journal, before } = await generate(bad, 11902, urbanSeamCatalog);
+  expect(result.kind).not.toBe("Committed");
+  expect(journal.snapshot()).toEqual(before);
+  await expect(generate(requested, 11902, priorStreetCatalog)).rejects.toMatchObject({
+    code: "UnknownVocabulary",
+  });
 }, 45000);

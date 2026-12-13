@@ -1,3 +1,4 @@
+import { exactSeamPitch } from "@scenurgy/settlement-pack/frontier";
 import {
   ContractFault,
   decodeStrictJson,
@@ -337,6 +338,7 @@ export function readSiteSketch(
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
           ...(vocabulary.sharedGrades ? ["sharedGrade"] : []),
+          ...(vocabulary.pageSeams ? ["pageSeam"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
@@ -353,6 +355,14 @@ export function readSiteSketch(
         return invalid(
           path + "/sharedGrade",
           "Set subdivision on this role first, then opt in to lateral grading with another consenting role.",
+        );
+      if (
+        row.pageSeam !== undefined &&
+        (row.pageSeam !== true || row.subdivide !== true || !exactSeamPitch(cellSize))
+      )
+        return invalid(
+          path + "/pageSeam",
+          "Enable subdivision here and use an exactly representable station pitch (whole, half or quarter metres work).",
         );
       if (row.subdivide !== undefined && row.subdivide !== true)
         return invalid(
@@ -511,6 +521,7 @@ export function readSiteSketch(
         ...(promenade && { promenade }),
         ...(outline && { outline }),
         ...(row.sharedGrade && { sharedGrade: true as const }),
+        ...(row.pageSeam && { pageSeam: true as const }),
         ...(row.subdivide && { subdivide: true as const }),
         ...(lane !== undefined && { collectorLane: lane }),
         ...(transverse !== undefined && { transverseLane: transverse }),

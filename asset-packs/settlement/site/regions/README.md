@@ -1326,3 +1326,102 @@ Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'fron
 with the 1.3 reader. Coverage includes cold indexed readback, eligibility
 of the protected recess, service reordering, immutable pins, malformed
 or duplicate claims and older reader refusal.
+
+### One building across a signed page seam (`urbanpairs` 1.2.0)
+
+A station page is a streaming boundary, not necessarily a property line.
+The [opt-in reader](../../../../apps/client/composition/site/urban-seam.edition.ts)
+uses exact lock `75ac9fc40b738f2adaff5150ef5b54aaab00f04cc7037c8c973ddebad74d93ee`.
+A host must explicitly grant its Site layout capability. Discovering the
+reader does not change the default World writer. For **each** consenting
+frontage role, request `subdivide: true` and `pageSeam: true`
+(`urbanpairs:subdivide(key)`, `urbanpairs:seam(key)`). This permits, but
+does not demand, one street-facing foundation row across an 8×8 boundary.
+A full, ordinary single-page fit remains legal. Shared lateral grading
+and the preference for continuity are independent permissions.
+
+The [cut](page-seam.ts) follows the original cardinal foundation and
+street landing, not the oblique facade normal. The centre and front edge
+must occupy two neighbouring pages on one axis. No side, rear or corner
+cut, detached overhang, proxy foundation or bisected approach qualifies.
+The pitch must be an exact multiple of 1/32768 m within the normal station
+range (7.5 m qualifies, 7.49 m does not). This keeps the half-station
+residual and both local cuts representable as native Float32. No input
+snapping or rounding changes the requested geometry.
+
+- The solver reserves the entire dry pad and its grading ring once. Both
+  pages independently consume one owner position, with the same domain
+  requirement and a maximum of two positions per authorised page.
+  A failed branch rolls back both debits. One immutable plot and one
+  World receipt, not a duplicate building, supply both sparse lookups.
+- Each affected page reserves the conservative **estimate**
+  `ceil(wholeStockBytes × 256 / 180)` inside the existing 1.5 MiB stock
+  allowance: an attributed triangle can clip to a four-vertex, two-face
+  polygon. The 300,000 native measurement credits and separate 300,000
+  indexed page audit credits are unchanged. The actual whole page must
+  additionally fit its 3 MiB transfer, display and physical budget.
+- The [native sink](../../builders/site/split-stock.ts) constructs the
+  same variant in centre-page coordinates on either visit. It clips
+  solid and visible facets at the same plane, tracks shading attributes
+  and retains coplanar faces only at home. It never adds a cut wall.
+  A real near-grade solid face must span at least one metre of seam
+  and reach at least 10 cm into both pieces. The landing remains complete
+  on the street page. Each piece is cooked locally; reporting counts
+  the durable owner once when both are resident.
+- On a diagonal measured walk a reserved station may be mostly bare
+  soil. The physical reader probes an interior triangle and the actual
+  positive-edge interval of the issued panels rather than assuming
+  the middle of every reserved cell is stone. Independent indexed
+  pavement and landing verification remains mandatory.
+
+#### Controlled comparison
+
+Both runs use the same seed, 7.5 m pitch, ten owners (six homes and four
+apartment buildings), fixed beacon, unchanged street and two clear 1.18 m
+walks. Both allow subdivision and request shorter frontage gaps. **Only**
+the seam permission is new in the second request. The earlier reader is
+the exact `2a0a9be7…` Standard. On seed 11902 the same no-seam command on
+the new reader matched all 25 old page owner bounds, material slots,
+semantic runs and position, normal, colour and index buffers byte for byte.
+The original reader still rejects the new operation.
+
+| Seed / side | Eligible tangent | Owners | Longest empty interval | Projected facade |
+| ----------- | ---------------: | -----: | ---------------------: | ---------------: |
+| 11902 / −Z  |         355.24 m |  4 → 5 |       182.38 → 99.34 m |  55.52 → 66.50 m |
+| 11902 / +Z  |         355.24 m |  6 → 5 |        61.45 → 76.86 m |  75.47 → 64.73 m |
+| 447 / −X    |         357.36 m |  5 → 4 |       122.29 → 91.03 m |  64.98 → 56.38 m |
+| 447 / +X    |         357.36 m |  5 → 6 |       123.02 → 81.92 m |  65.82 → 75.31 m |
+
+Whole lengths with the original transitions are 385.27 and 387.41 m.
+No park was deducted. As above the intervals include each tangent end and
+measure actual ground-floor masonry, not the width of a nominal lot.
+The longest gap on the +Z side of 11902 **increased**. Total facade grew
+only from 130.99 to 131.23 m and 130.80 to 131.69 m. Structural ground
+slabs, excluding landing and grading, changed from 1,552.02 to 1,552.19 m²
+and 1,549.59 to 1,557.68 m². Minimum native body distance beyond the clear
+walk changed from 5.39 to 5.33 m and 6.53 to 6.52 m. This improves placement
+choices across streaming boundaries; it does not establish downtown density.
+
+The [independent checks](../../../../tests/integration/settlement/street-seams.ts)
+recovered the following physical partitions, including both directions on X:
+
+| Seed  | Home → street page | Actual structural area at home + peer | Matching seam edges |
+| ----- | ------------------ | ------------------------------------: | ------------------: |
+| 11902 | (−5,−3) → (−5,−2)  |                     182.60 + 75.13 m² |                 242 |
+| 447   | (2,−3) → (3,−3)    |                      57.69 + 33.90 m² |                 170 |
+| 447   | (4,−6) → (3,−6)    |                      54.69 + 33.21 m² |                 170 |
+
+The near and far requests retain the same signed compact exterior detail.
+Per-fragment identity, cut positions, normals, colours and material slots
+matched exactly. Summed absolute surface-area error versus the independently
+rebuilt uncut template was under 0.001 m² per owner. A fresh 5×5 Havok
+window around the first split of each seed checked grade and overhead
+owner hits on and either side of the joint. Peak measured packet + display
+key + cooked charge within these windows was **1,529,828** and **1,641,098**
+bytes per page, respectively. These are measured page charges, not
+device memory or frame-time estimates. A missing peer, duplicate home,
+8 mm torn base, unlinked receiver or missing grant cannot pass the check.
+
+Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'signed page seam'`.
+
+![Cold signed promenade, seed 11902; the three-storey apartment spans two chunks.](../../builders/site/site-split-frontage.jpg)

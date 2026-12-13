@@ -39,6 +39,7 @@ export interface SketchVocabulary {
   readonly streetJunctions?: true;
   /** Opt-in lateral earthwork sharing per role. */
   readonly sharedGrades?: true;
+  readonly pageSeams?: true;
   /** Explicit opt-in block subdivision. */ readonly urbanPairs?: true;
   /** Author a simple cadastral ring inside a signed grant. */ readonly urbanRims?: true;
   /** Prefer a balanced distribution of entrances across the measured walk. */ readonly urbanContinuity?: true;
@@ -256,6 +257,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.streetLanes && { streetLanes: true as const }),
     ...(kit.streetJunctions && { streetJunctions: true as const }),
     ...(kit.sharedGrades && { sharedGrades: true as const }),
+    ...(kit.pageSeams && { pageSeams: true as const }),
     ...(kit.urbanPairs && { urbanPairs: true as const }),
     ...(kit.urbanContinuity && { urbanContinuity: true as const }),
     ...(kit.urbanWalks && { urbanWalks: true as const }),

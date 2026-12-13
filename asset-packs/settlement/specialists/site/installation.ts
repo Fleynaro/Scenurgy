@@ -12,6 +12,7 @@ import {
   streetLaneSitePack,
   streetJunctionSitePack,
   urbanGradeSitePack,
+  urbanSeamSitePack,
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
@@ -132,6 +133,7 @@ export interface SiteInstallation {
   readonly streetJunctions?: true;
   /** Separate consent to lateral grading in a subdivided volume. */
   readonly sharedGrades?: true;
+  readonly pageSeams?: true;
   /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
   /** Prefer smaller gaps on both sides of a measured walking street. */ readonly urbanContinuity?: true;
@@ -331,14 +333,16 @@ export async function installSiteProviders(
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
-  const sharedGrades = paths.includes(urbanGradeSitePack);
+  const pageSeams = paths.includes(urbanSeamSitePack);
+  const sharedGrades = pageSeams || paths.includes(urbanGradeSitePack);
   const subdivision = sharedGrades || paths.includes(urbanPairSitePack);
   if (
     paths.some(
       (p) =>
         p.namespace === urbanPairSitePack.namespace &&
         p !== urbanPairSitePack &&
-        p !== urbanGradeSitePack,
+        p !== urbanGradeSitePack &&
+        p !== urbanSeamSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanPairSitePack.namespace).length > 1
   )
@@ -799,6 +803,7 @@ export async function installSiteProviders(
     ...(lanes && { streetLanes: true as const }),
     ...(junctions && { streetJunctions: true as const }),
     ...(sharedGrades && { sharedGrades: true as const }),
+    ...(pageSeams && { pageSeams: true as const }),
     ...(subdivision && { urbanPairs: true as const }),
     ...(urbanContinuity && { urbanContinuity: true as const }),
     ...(urbanWalks && { urbanWalks: true as const }),
@@ -854,6 +859,7 @@ export async function installSiteProviders(
                               ? "urban-blocks"
                               : "block-streets",
       sharedGrades,
+      pageSeams,
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

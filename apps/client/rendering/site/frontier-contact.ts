@@ -9,6 +9,7 @@ import {
   frontierSide as side,
   insideFrontier,
   issuedDensePages,
+  measuredStreetCuts,
   dryConnection,
   roadSection,
   roadSurface,
@@ -749,7 +750,7 @@ export function frontierContacts(
       }
       if (!now().covered) throw Error("Expired regional contacts");
       const ray = createSolidRayQuery(scene, now, 1, siteWalker.endpointError);
-      const districtOwners: { id: string; measured: boolean }[] = [];
+      const measuredDistricts = new Map<string, boolean>();
       let roads = 0,
         water = 0,
         joined = 0;
@@ -796,7 +797,11 @@ export function frontierContacts(
             if (hit.kind !== "Hit" || hit.owner !== bearing.id)
               throw Error("Missing signed owner contact");
           }
-          districtOwners.push({ id: bearing.id.slice("district:".length), measured });
+          // A shared foundation has two independently cooked pieces and two
+          // required local probes, but a single durable identity. A verified
+          // physical hit on either covered piece establishes owner presence.
+          const id = bearing.id.slice("district:".length);
+          measuredDistricts.set(id, measured || measuredDistricts.get(id) === true);
         }
         for (let j = 0; j < side; j++)
           for (let i = 0; i < side; i++) {
@@ -807,7 +812,17 @@ export function frontierContacts(
             // Subtract integer origins before multiplying to retain sub-metre precision.
             const x = (u + 0.5 - (centre[0] + 0.5) * side) * pitch + shift[0],
               z = (v + 0.5 - (centre[1] + 0.5) * side) * pitch + shift[1];
-            probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
+            const measured =
+              t.road && field.plan.blockStreets ? measuredStreetCuts(field, u, v) : undefined;
+            if (!measured)
+              probe(x, z, t.road ? roadSurface(t.y, false) : t.y, t.road ? owner : undefined);
+            else if (measured.station)
+              probe(
+                x + measured.station[0],
+                z + measured.station[1],
+                roadSurface(t.y, false),
+                owner,
+              );
             if ((!approaches && !dryCuts) || (i !== side - 1 && j !== side - 1)) continue;
             // East and south only: every visible block edge is visited once.
             for (const [dx, dz] of [
@@ -833,9 +848,17 @@ export function frontierContacts(
                 continue;
               const other = blockOwner(b.cell[0] + dx, b.cell[1] + dz);
               const top = roadSurface(t.y, false);
-              for (const lane of [-inner, 0, inner]) {
-                const a = x + dx * pitch * 0.5 + dz * lane,
-                  c = z + dz * pitch * 0.5 - dx * lane;
+              // A raster cell can contain only a sliver of the physical walk,
+              // or none at all. Probe both owners and the cut itself across
+              // the real joined interval, never across an empty dry setback.
+              // Every panel remains mandatory in supportsDryApproaches.
+              const interval = dx ? measured?.east : measured?.south;
+              if (interval === null) continue;
+              const mid = interval ? (interval[0] + interval[1]) / 2 : 0;
+              const radius = interval ? Math.min(inner, (interval[1] - interval[0]) / 4) : inner;
+              for (const lane of [-radius, 0, radius]) {
+                const a = x + dx * pitch * 0.5 + dz * (mid + lane),
+                  c = z + dz * pitch * 0.5 + dx * (mid - lane);
                 // Five millimetres separates the ownership probes from
                 // the quantized cut. A tie is valid ONLY on the cut itself.
                 probe(a - dx * 0.005, c - dz * 0.005, top, owner);
@@ -895,6 +918,7 @@ export function frontierContacts(
       if (carry && !accept(ground, origin, carry)) throw Error("Unverified carried support");
       if (bank && (!proof?.matches() || !bank.current())) throw Error("Retired road candidate");
       if (!bank && !now().covered) throw Error("Expired regional contacts");
+      const districtOwners = Array.from(measuredDistricts, ([id, measured]) => ({ id, measured }));
       districtOwners.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return {
         ground,

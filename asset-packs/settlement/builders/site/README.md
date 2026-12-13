@@ -257,6 +257,11 @@ throughput measurement on a phone or proof of photorealistic needles.
 
 ## Measured frontages
 
+![Babylon.js close view of the three-storey building across a signed page seam](site-split-frontage.jpg)
+
+The optional split-frontage reader reconstructs this real three-storey building from two chunk fragments. The Babylon.js frame shows the same signed World output used by the geometry check, not a fully built-up city.
+
+
 Native building and vehicle offers register a [door or landing](frontage.ts),
 not a guessed setback. Both local measurements include the maximum connected
 footprint. The readback checks the six indexed walking vertices against the

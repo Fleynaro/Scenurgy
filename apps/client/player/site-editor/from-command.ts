@@ -443,6 +443,7 @@ export function sketchCandidate(
           outline: ring.vertices.map(([x, z]) => [grid(x / step), grid(z / step)] as const),
         }),
         ...(extra("urbanpairs:sidegrade") && { sharedGrade: true as const }),
+        ...(extra("urbanpairs:seam") && { pageSeam: true as const }),
         ...(extra("urbanpairs:subdivide") && { subdivide: true as const }),
         ...(collector && { collectorLane: scalar(collector[1]) }),
         ...(transverse && { transverseLane: scalar(transverse[1]) }),

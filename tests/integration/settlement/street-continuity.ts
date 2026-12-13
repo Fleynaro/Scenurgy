@@ -1,3 +1,4 @@
+import { occupiedPages } from "./street-seams";
 import { expect } from "vitest";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
@@ -63,18 +64,6 @@ export function inspectContinuity(
   let plates = 0,
     minClear = Infinity;
   for (const { item } of field.plan.districts ?? []) {
-    const page: Cell = [
-      Math.floor(item.at[0] / frontierSide),
-      Math.floor(item.at[1] / frontierSide),
-    ];
-    const { geometry } = buildFrontierBlock(field, page);
-    if (!geometry) throw Error("Missing measured frontage");
-    expect(frontierPacketBytes(geometry)).toBeLessThan(densePageBytes);
-    expect(verifyFrontierStock(field, page, geometry)).toBe(true);
-    plates += slabs(geometry, item.id).ground;
-    // Subtract the signed anchor in station units first. Start and end
-    // transitions are not counted as a buildable commercial frontage.
-    const origin = (d: 0 | 1) => (page[d] * frontierSide + (frontierSide - 1) / 2 - a[d]) * pitch;
     let first = Infinity,
       last = -Infinity,
       doorMin = Infinity,
@@ -82,32 +71,42 @@ export function inspectContinuity(
     let near = Infinity,
       far = -Infinity;
     const side = Math.sign(item.at[cross] - a[cross] - slope * (item.at[axis] - a[axis] - 2));
-    for (const batch of geometry.batches)
-      for (const part of batch.parts) {
-        if (part.owner !== item.id || part.part.startsWith("frontage.")) continue;
-        const wall = /^(front\.f0\.pier\d+\.|w0\.f0\.e0\.(?:pier\d+|end)\.wall$)/.test(part.part);
-        const door =
-          part.part.includes(".f0.") &&
-          (/\.entry\.(left|right)\.(glass|panel|wood)$/.test(part.part) ||
-            part.part.includes(".door.leaf."));
-        for (const q of corners(batch, part)) {
-          const u = q[axis === 0 ? 0 : 2] + origin(axis) - 2 * pitch,
-            v = q[cross === 0 ? 0 : 2] + origin(cross);
-          const along = (u + v * slope) / norm - scale / 2;
-          const across = (side * (v - u * slope)) / norm;
-          minClear = Math.min(minClear, across - (0.247 * pitch + 0.12 + graph.walkWidth));
-          if (wall) {
-            first = Math.min(first, along);
-            last = Math.max(last, along);
-            near = Math.min(near, across);
-            far = Math.max(far, across);
-          }
-          if (door) {
-            doorMin = Math.min(doorMin, along);
-            doorMax = Math.max(doorMax, along);
+    for (const page of occupiedPages(item)) {
+      const { geometry } = buildFrontierBlock(field, page);
+      if (!geometry) throw Error("Missing measured frontage");
+      expect(frontierPacketBytes(geometry)).toBeLessThan(densePageBytes);
+      expect(verifyFrontierStock(field, page, geometry)).toBe(true);
+      plates += slabs(geometry, item.id).ground;
+      // Subtract the signed anchor in station units first. Start and end
+      // transitions are not counted as a buildable commercial frontage.
+      const origin = (d: 0 | 1) => (page[d] * frontierSide + (frontierSide - 1) / 2 - a[d]) * pitch;
+      for (const batch of geometry.batches)
+        for (const part of batch.parts) {
+          if (part.owner !== item.id || part.part.startsWith("frontage.")) continue;
+          const wall = /^(front\.f0\.pier\d+\.|w0\.f0\.e0\.(?:pier\d+|end)\.wall$)/.test(part.part);
+          const door =
+            part.part.includes(".f0.") &&
+            (/\.entry\.(left|right)\.(glass|panel|wood)$/.test(part.part) ||
+              part.part.includes(".door.leaf."));
+          for (const q of corners(batch, part)) {
+            const u = q[axis === 0 ? 0 : 2] + origin(axis) - 2 * pitch,
+              v = q[cross === 0 ? 0 : 2] + origin(cross);
+            const along = (u + v * slope) / norm - scale / 2;
+            const across = (side * (v - u * slope)) / norm;
+            minClear = Math.min(minClear, across - (0.247 * pitch + 0.12 + graph.walkWidth));
+            if (wall) {
+              first = Math.min(first, along);
+              last = Math.max(last, along);
+              near = Math.min(near, across);
+              far = Math.max(far, across);
+            }
+            if (door) {
+              doorMin = Math.min(doorMin, along);
+              doorMax = Math.max(doorMax, along);
+            }
           }
         }
-      }
+    }
     expect(first < doorMin && doorMin < doorMax && doorMax < last).toBe(true);
     // The actual front is a thin facing wall, not a side of a rotated hull.
     expect(far - near).toBeLessThan(0.5);

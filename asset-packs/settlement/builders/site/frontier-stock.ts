@@ -1,3 +1,5 @@
+import { foundationCut } from "../../site/regions/page-seam";
+import { splitStock } from "./split-stock";
 import type { Cell } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import { buildAngledStock } from "./oblique-front";
@@ -7,6 +9,7 @@ import {
   issuedUrbanBlocks,
   issuedBlockStreets,
   issuedDensePages,
+  issuedPageSeams,
 } from "../../site/regions/materialization";
 import { buildSiteStock } from "./stock";
 import {
@@ -28,7 +31,7 @@ function pageOwners(field: SiteFrontier, cell: Cell) {
 /** @param mesh - Batch sink or an independent indexed-stream observer.
  * @param field - Authorized field with original stock linkage.
  * @param cell - Signed station block. Its owners are sorted by stable plot
- * identity and assigned by foundation centres, never frustum or draw order. */
+ * identity and assigned by checked foundation coverage, never frustum or draw order. */
 export function buildFrontierStock(
   mesh: Pick<SiteMesh, "face" | "detail">,
   field: SiteFrontier,
@@ -53,13 +56,17 @@ export function buildFrontierStock(
   for (const { item, frontNormal, advanceMm } of plots) {
     // Subtract integer stations before applying the non-integral pitch. Neither
     // the renderer nor Havok should ever see a million-station absolute transform.
+    const cut = foundationCut(item);
+    if (cut === false || (cut && !issuedPageSeams(field))) throw Error("Unlinked joint foundation");
+    const split = cut ? splitStock(exterior, cut, cell, pitch, item) : undefined;
+    const origin = cut?.home ?? cell;
     const frame = new Stock(
-      exterior,
+      split?.sink ?? exterior,
       item.id,
       [
-        (item.at[0] - cell[0] * side + 0.5 - side / 2) * pitch,
+        (item.at[0] - origin[0] * side + 0.5 - side / 2) * pitch,
         item.y,
-        (item.at[1] - cell[1] * side + 0.5 - side / 2) * pitch,
+        (item.at[1] - origin[1] * side + 0.5 - side / 2) * pitch,
       ],
       (item.turn * Math.PI) / 2,
     );
@@ -67,6 +74,7 @@ export function buildFrontierStock(
       const variant = rigidVariant(growth.stock, item, plan.seed);
       if (variant === undefined || !issuedStreetFronts(field)) throw Error("Unlinked metric front");
       buildAngledStock(frame, item, pitch, frontNormal, variant, growth.stock, advanceMm);
+      split?.check();
       continue;
     }
     buildSiteStock(
@@ -80,6 +88,7 @@ export function buildFrontierStock(
       growth.stock,
       true,
     );
+    split?.check();
   }
 }
 

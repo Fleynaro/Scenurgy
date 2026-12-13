@@ -1,3 +1,4 @@
+import { foundationCut, seamCharge } from "./page-seam";
 import { continuityOrder } from "./continuity";
 import { gradeScopes, commonGrade } from "./side-grade";
 import { promenadeSetback } from "./promenade";
@@ -41,6 +42,7 @@ export { verifyDistricts, visitPad } from "./plots";
 interface Offer {
   /** The candidate committed if the entire search succeeds. */ readonly plot: StreetPlot;
   /** Exact signed block taking the stock geometry. */ readonly block: string;
+  /** Additional peer pays for its clipped geometry, not another role. */ readonly peer?: string;
   /** Grading and foundation station keys, including the access station. */ readonly apron: readonly string[];
   /** Other legal storeys of this exact provider, if the drawn one fails measurement. */
   readonly floorRange?: Cell;
@@ -160,6 +162,8 @@ export function planDistricts(
               const plot: StreetPlot = { zone: zone.id, front, item, port: t.port };
               if (!fitsDistrict(context, zone, plot)) continue;
               const block = districtBlock(at);
+              const cut = zone.pageSeam && foundationCut(item);
+              if (cut && !shared) continue;
               if (possible && possibleCount < zone.count[0]) {
                 let entries = possible.get(block);
                 if (!entries) possible.set(block, (entries = new Set()));
@@ -190,6 +194,7 @@ export function planDistricts(
               offers.push({
                 plot,
                 block,
+                ...(cut && { peer: cut.peer.join(":") }),
                 apron,
                 ...(lo < hi && { floorRange: [lo, hi] as const }),
                 score:
@@ -292,7 +297,7 @@ export function planDistricts(
         item,
         spend,
         (size, frontNormal, advanceMm) => {
-          bytes = size;
+          bytes = offer.peer ? seamCharge(size) : size;
           if (frontNormal)
             plot = { ...plot, frontNormal, ...(advanceMm !== undefined && { advanceMm }) };
         },
@@ -339,7 +344,11 @@ export function planDistricts(
       const domain = paired.get(offer.plot.zone);
       const capacity = admitted && (legacy || domain !== undefined) ? densePageOwnerLimit : 1;
       const page = blocks.get(offer.block) ?? { owners: 0, bytes: 0, domain };
+      const peer = offer.peer
+        ? (blocks.get(offer.peer) ?? { owners: 0, bytes: 0, domain })
+        : undefined;
       if (
+        (peer && (domain === undefined || peer.domain !== domain || peer.owners >= capacity)) ||
         page.domain !== domain ||
         page.owners >= capacity ||
         offer.apron.some((k) => {
@@ -352,7 +361,7 @@ export function planDistricts(
       const match = checkedOffer(offer);
       if (!match) return false;
       const { bytes, plot } = match;
-      if (page.bytes + bytes > stockPageBytes) {
+      if (page.bytes + bytes > stockPageBytes || (peer && peer.bytes + bytes > stockPageBytes)) {
         decisions?.record("page_allowance");
         fitState.resourceRefused = true;
         return false;
@@ -360,6 +369,11 @@ export function planDistricts(
       page.owners++;
       page.bytes += bytes;
       blocks.set(offer.block, page);
+      if (offer.peer && peer) {
+        peer.owners++;
+        peer.bytes += bytes;
+        blocks.set(offer.peer, peer);
+      }
       for (const k of offer.apron) {
         if (occupied.has(k)) sharedSamples.add(k);
         else occupied.set(k, plot);
@@ -373,6 +387,12 @@ export function planDistricts(
       if (!page || !match) throw Error("Missing signed page reservation");
       if (--page.owners === 0) blocks.delete(offer.block);
       else page.bytes -= match.bytes;
+      if (offer.peer) {
+        const peer = blocks.get(offer.peer);
+        if (!peer) throw Error("Missing joint page reservation");
+        if (--peer.owners === 0) blocks.delete(offer.peer);
+        else peer.bytes -= match.bytes;
+      }
       selected.pop();
       for (const k of offer.apron) if (!sharedSamples.delete(k)) occupied.delete(k);
     };

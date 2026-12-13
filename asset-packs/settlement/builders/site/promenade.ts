@@ -1,3 +1,5 @@
+import { issuedPromenade, promenadeLandings } from "../../site/regions/materialization";
+import type { SiteFrontier } from "../../site/frontier";
 import { promenadeCuts, type PromenadeBand } from "../../site/regions/promenade";
 import { roadSection } from "../../site/road-profile";
 import type { Cell } from "../../site/model";
@@ -150,4 +152,55 @@ export function promenadePanels(
       [v, near],
     ]);
   }
+}
+
+/** @param field - Independently reopened street field; not a mesh claim.
+ * @param x - Signed column. @param z - Signed row.
+ * @returns A local XZ probe in an actual issued panel (or null for entirely
+ * unpaved reserve) and intervals across positive page edges, in transverse
+ * metres relative to this station. Undefined leaves the historical square
+ * hub probe unchanged. This does not replace full contact/mesh readback. */
+export function measuredStreetCuts(field: SiteFrontier, x: number, z: number) {
+  const band = issuedPromenade(field, x, z);
+  if (band?.walkWidth === undefined) return;
+  const pitch = field.plan.cellSize,
+    edge = pitch / 2;
+  const east = [Infinity, -Infinity] as [number, number],
+    south = [Infinity, -Infinity] as [number, number];
+  let best = 0;
+  // The station is a conservative raster grant, not a claim that its centre
+  // is paved. Use a barycentre strictly inside its largest real triangle.
+  const witness: { station: Cell | null } = { station: null };
+  const landing = promenadeLandings(field, x, z);
+  promenadePanels(band, pitch, x, z, 0, landing, ({ points }) => {
+    const a = points[0];
+    if (!a) throw Error("Empty issued promenade panel");
+    for (let i = 2; i < points.length; i++) {
+      const b = points[i - 1],
+        c = points[i];
+      if (!b || !c) throw Error("Truncated issued promenade panel");
+      const size = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      if (size > best) {
+        best = size;
+        witness.station = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3];
+      }
+    }
+    // Each cut intersects a contiguous strip. Landing wings with no
+    // neighbouring road are never used as an inter-page connection.
+    for (const p of points) {
+      if (p[0] === edge) {
+        east[0] = Math.min(east[0], p[2]);
+        east[1] = Math.max(east[1], p[2]);
+      }
+      if (p[2] === edge) {
+        south[0] = Math.min(south[0], p[0]);
+        south[1] = Math.max(south[1], p[0]);
+      }
+    }
+  });
+  return {
+    station: witness.station,
+    east: east[1] > east[0] ? east : null,
+    south: south[1] > south[0] ? south : null,
+  };
 }

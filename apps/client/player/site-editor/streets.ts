@@ -371,6 +371,17 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const seam = element("input");
+  seam.type = "checkbox";
+  if (vocabulary.pageSeams)
+    optional.append(
+      labeled("Allow a foundation across one page edge", seam),
+      element(
+        "p",
+        "This group only. Requires subdivision and exact pitch (e.g. 7.5 m). A lot can extend one row towards the street. Its doorway stays on the street side. Both pages must have room.",
+        "site-intro",
+      ),
+    );
   let current: Zone | undefined,
     selected: (typeof sides)[number] | undefined = "West";
   const sideBar = element("div", undefined, "site-actions");
@@ -482,6 +493,10 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Allow subdivision on this group before sharing a side margin.";
       return;
     }
+    if (seam.checked && !subdivide.checked) {
+      feedback.textContent = "Allow subdivision on this group before crossing a page boundary.";
+      return;
+    }
     if (sidewalk.validity.badInput) {
       feedback.textContent = "Enter a width in metres or clear the field.";
       return;
@@ -496,6 +511,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       ...endpoints(),
       count: [count[0].valueAsNumber, count[1].valueAsNumber],
       ...(vocabulary.sharedGrades && common.checked && { sharedGrade: true as const }),
+      ...(vocabulary.pageSeams && seam.checked && { pageSeam: true as const }),
       ...(vocabulary.urbanPairs && subdivide.checked && { subdivide: true as const }),
       ...(vocabulary.streetLanes && twoWay.checked && { collectorLane: lane.valueAsNumber }),
       ...(vocabulary.streetJunctions &&
@@ -559,6 +575,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     continuity.checked = !!zone?.continuity;
     common.checked = !!zone?.sharedGrade;
+    seam.checked = !!zone?.pageSeam;
     subdivide.checked = !!zone?.subdivide;
     paired.checked = zone?.transverseLane !== undefined;
     transverse.value = String(zone?.transverseLane ?? 3);
@@ -569,6 +586,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     richness.value = String(style.richness);
     hue.value = String(style.hue);
     optional.open =
+      seam.checked ||
       continuity.checked ||
       zone?.walkWidth !== undefined ||
       !!zone?.promenade ||
