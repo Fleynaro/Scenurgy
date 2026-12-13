@@ -142,6 +142,26 @@ supply an authenticated signed outlet.
 
 ### Explicit edge and footprint hold (opt-in, not built)
 
+New reviewed holds require the centered `regionhold` 2.0 edition.
+A physical station is centered at `(i + 0.5 - size/2) × pitch`; its
+cell boundaries omit the half station. The [metric chart](../metric-chart.ts)
+keeps the survey origin in exact signed millimetres and adds it before
+converting addressed station bounds to metres. It never rewrites the
+page-local vertex buffer or copies the camera origin. A non-millimetre
+pitch, half-millimetre centered cell edge, or nonidentity carrier pose
+is unsupported, not vacant. There is no rounding or expansion into the
+neighbor's reservation.
+
+The legacy 1.0 chart recorded zero-origin logical intervals under
+the Site frame name, before the centered world transform was checked.
+For 25 stations at 4.125 m pitch these bounds differ from the physical
+chart by 51.5625 m on **each** axis. The original lock, ordered batch,
+receipt and rectangles retain their exact bytes and exclusion effect.
+The current application refuses all new issuance on that edition.
+Old data is not a basis for `Reservation.Use`; a future migration must
+be explicitly reviewed under the corrected physical scope and cannot
+silently relocate or release old claims.
+
 An embedding host can opt into the [reviewed hold](../../../../apps/client/composition/settlement-hold.ts)
 on an exact, matching installation. The policy and previously checked
 alternative are reverified against the unchanged retained carrier, and
@@ -163,9 +183,15 @@ a refused one-shot review terminates with a command receipt and no World
 delta, leaving checkpoints available.
 
 The [cold regression](../../../../tests/integration/settlement/site-regional-hold.test.ts)
-holds the two checked lots and their 72-station road/lot footprint in
-either neighbour order. Both orders finalize the same batch once and
-reopen exactly the same hold from the actual World log. An independently
+holds two checked lots and their 76-station road/lot footprint in the
+24-station, 4.125 m survey with a −49.5 m chart origin on each axis.
+Both neighbour orders finalize the same batch once and reopen exactly
+the same hold from the actual World log. Two real signed pages, x < −4,000 km
+and z > 4,000 km, replay in opposite order with identical mesh bytes.
+Their indexed ground vertices and optical queries agree with the
+centered cell bounds, not the old chart. Native Havok reports the
+same local support within 0.23 mm vertically. No distant coordinates
+enter the Float32 mesh or physics body. An independently
 held 0.125 × 0.125 m dry rectangle blocks the whole claim; 100 unrelated
 live holds plus the terrain carrier exceed the current frame inventory
 and leave the proposed edge unclaimed. The existing carrier and signed

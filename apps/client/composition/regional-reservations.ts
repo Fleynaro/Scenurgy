@@ -309,7 +309,9 @@ export function withMeasuredRegionalClaim(
   };
 }
 
-/** Cold read of the exact same-batch witness, not of a newly guessed layout. */
+/** Cold read of the exact same-batch witness, not of a newly guessed layout.
+ * Generic claim receipts are historical evidence, never placement authority
+ * or proof that their provider assigned the right physical coordinate chart. */
 export async function readRegionalReservation(
   journal: WorldJournal,
   id: DurableId,

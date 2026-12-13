@@ -2,6 +2,7 @@ import {
   ContractFault,
   GenerationGateway,
   canonicalJson,
+  freezeData,
   type DurableId,
 } from "@scenurgy/contracts";
 import {
@@ -11,7 +12,7 @@ import {
   type GenerationUnresolved,
 } from "@scenurgy/generation";
 import { siteRoot } from "@scenurgy/settlement-pack";
-import { planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import { centeredSiteClaimChart, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
 import {
   captureSettlementDemand,
   planRegionalDiscoveryScope,
@@ -45,7 +46,10 @@ const unsupported = { kind: "Unresolved", reason: "Unsupported" } as const;
 
 /** Nonactivating application metadata. Host setup may opt in by linking this
  * vocabulary and an explicit review; standard generation never selects it. */
-export const settlementHoldSitePack = regionalReservationVocabulary;
+export const settlementHoldSitePack = freezeData({
+  ...regionalReservationVocabulary,
+  version: "2.0.0",
+});
 
 /** Review-only view of one reserved-not-built possibility. Facts and the
  * captured exact source verification remain inside the host. */
@@ -128,7 +132,14 @@ export async function reviewSettlementHold(
   signal: AbortSignal,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   signal.throwIfAborted();
-  if (!kit.metadata.packPin(settlementHoldSitePack.namespace)) return unsupported;
+  // The historical vocabulary deliberately remains available for replay,
+  // but its zero-origin chart is not authority for any new physical hold.
+  // The Site linker suffixes the declared version with its resolved
+  // descriptor digest. The exact resulting lock is still checked below.
+  const version = kit.metadata.packPin(settlementHoldSitePack.namespace)?.version;
+  const prefix = settlementHoldSitePack.version + "-";
+  if (!version?.startsWith(prefix) || !/^[a-f0-9]{64}$/u.test(version.slice(prefix.length)))
+    return unsupported;
   const input = captureSettlementDemand(demand);
   if (!input) return unsupported;
   const snapshot = journal.snapshot(),
@@ -143,6 +154,13 @@ export async function reviewSettlementHold(
   const binding = await currentSource(journal, kit, snapshot, signal);
   if (binding.kind !== "Source") return binding;
   const { carrier, source } = binding;
+  const chart = centeredSiteClaimChart(source.plan);
+  if (
+    !chart ||
+    carrier.pose.position.some((n) => n !== 0) ||
+    carrier.pose.rotation.some((n, i) => n !== Number(i === 3))
+  )
+    return unsupported;
   const result = await trialRegionalSettlement(
     scope,
     source,
@@ -183,9 +201,9 @@ export async function reviewSettlementHold(
       carrierRecipe: carrier.recipe.digest,
       partition: scope.partition,
       edge: [scope.edge.axis, ...scope.edge.lower],
-      envelope: latticeBounds(scope.bounds.min, scope.bounds.end, pitch),
-      rectangles: latticeFootprint(cells, pitch),
-      evidence: { scope, demand: input, candidate: result.digest, choice },
+      envelope: latticeBounds(scope.bounds.min, scope.bounds.end, pitch, chart.originMm),
+      rectangles: latticeFootprint(cells, pitch, chart.originMm),
+      evidence: { scope, demand: input, candidate: result.digest, choice, chart },
     };
     reviewed = await measuredRegionalClaim(snapshot, authority, commandId, material);
   } catch (error) {
@@ -213,6 +231,9 @@ export async function reviewSettlementHold(
         current.kind === "Source" &&
         current.carrier.recipe.digest === material.carrierRecipe &&
         current.source.plan.cellSize === pitch &&
+        current.carrier.pose === carrier.pose &&
+        canonicalJson(centeredSiteClaimChart(current.source.plan) ?? null) ===
+          canonicalJson(chart) &&
         (await verifyRegionalSettlement(
           scope,
           current.source,

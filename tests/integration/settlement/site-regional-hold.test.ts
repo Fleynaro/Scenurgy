@@ -1,19 +1,33 @@
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { readFileSync } from "node:fs";
 import { assert, expect, it } from "vitest";
 import {
+  canonicalHash,
+  defaultInputLimits,
   GenerationGateway,
   parseDurableId,
   parseWorldSeed,
   type PlanarBounds,
 } from "@scenurgy/contracts";
 import { latticeBounds, latticeFootprint } from "@scenurgy/generation";
-import { siteRoot, type SiteSample, type SiteSketch } from "@scenurgy/settlement-pack";
-import { planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import { siteRoot, type Cell, type SiteSample, type SiteSketch } from "@scenurgy/settlement-pack";
+import {
+  centeredSiteClaimChart,
+  frontierOrigin,
+  frontierSide,
+  planSiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
 import {
   regionalSettlementCapability,
   siteDiscoveryPartition,
   type DiscoveryEdgeInput,
   type RegionalDiscoveryPolicy,
   type RegionalSettlementDemand,
+  type SettlementAlternative,
 } from "@scenurgy/settlement-pack/regional-discovery";
 import {
   restoreSite,
@@ -21,10 +35,13 @@ import {
   siteDraft,
   siteFrame,
   siteGeneration,
+  type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import { WorldFault, WorldJournal } from "@scenurgy/world";
+import { Telemetry } from "@scenurgy/telemetry";
+import { WorldFault, WorldJournal, type WorldReplayCheckpoint } from "@scenurgy/world";
 import {
   readRegionalReservation,
+  regionalReservationVocabulary,
   measuredRegionalClaim,
   withMeasuredRegionalClaim,
   type RegionalClaimMaterial,
@@ -36,11 +53,23 @@ import {
 } from "../../../apps/client/composition/settlement-hold";
 import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
 import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
+import { openFrontierReader } from "../../../apps/client/compute/site";
+import { frontierPacketBytes } from "../../../apps/client/compute/site/packet";
+import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
+import { bakeSiteShape } from "../../../apps/client/rendering/site/native-ground";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { transport } from "../assets/site-transport";
+import { native } from "../physics/static-contact-scene";
 
-it("holds one reviewed canonical edge and its exact footprint, without materializing either a road or a plot", async () => {
-  const signal = new AbortController().signal;
-  const kit = await installPinnedSiteProviders(nativeStandardPins, [settlementHoldSitePack]);
-  const id = (name: string) => parseDurableId("regional-hold-test:" + name, "");
+const id = (name: string) => parseDurableId("regional-hold-test:" + name, "");
+const pitch = 4.125;
+const demand: RegionalSettlementDemand = { type: "built:Housing", count: [2, 3], floors: [1, 2] };
+const edge: DiscoveryEdgeInput = [
+  [-73_993, 62_500],
+  [-73_992, 62_500],
+];
+
+async function createTerrain(kit: SiteInstallation, size: number, signal: AbortSignal) {
   const root = {
     world: id("world"),
     timeline: id("main"),
@@ -52,8 +81,6 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
   };
   const world = new WorldJournal(root);
   const starting = await siteGeneration(world, undefined, { installation: kit });
-  const size = 25,
-    pitch = 4.125;
   const samples: SiteSample[] = [];
   for (let i = 1; i < size - 1; i++)
     for (const [x, z] of [
@@ -80,9 +107,6 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
   const initial = await starting.handle(siteDraft(root, sketch), signal);
   assert(initial.kind === "Committed", JSON.stringify(initial));
   const original = world.captureRootCheckpoint();
-  const [carrier] = world.read().occupancy(siteFrame, 2).assets;
-  assert(carrier);
-  const carrierOwner = carrier.owner;
   const policy: RegionalDiscoveryPolicy = {
     world: root.world,
     frame: siteFrame,
@@ -97,11 +121,16 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
     maxPages: 4,
     maxBytes: 1_800_000,
   };
-  const demand: RegionalSettlementDemand = { type: "built:Housing", count: [2, 3], floors: [1, 2] };
-  const edge: DiscoveryEdgeInput = [
-    [-73_993, 62_500],
-    [-73_992, 62_500],
-  ];
+  return { world, root, original, policy };
+}
+
+it("holds one reviewed canonical edge and its exact footprint, without materializing either a road or a plot", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [settlementHoldSitePack]);
+  const { world, root, original, policy } = await createTerrain(kit, 24, signal);
+  const [carrier] = world.read().occupancy(siteFrame, 2).assets;
+  assert(carrier);
+  const carrierOwner = carrier.owner;
   const commandId = id("approved");
   const front = await reviewSettlementHold(world, kit, policy, edge, demand, commandId, signal);
   const back = await reviewSettlementHold(
@@ -176,7 +205,12 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
   expect(read.claims.length).toBeGreaterThan(1);
   expect(copy.read().occupancy(siteFrame, 20).assets).toEqual([carrier]);
   expect((await restoreSite(copy, undefined, kit)).plan.placed).toHaveLength(0);
-  const measurement = read.proof.choice as { footprintStations: number };
+  const measurement = read.proof.choice as SettlementAlternative;
+  const chart = centeredSiteClaimChart((await restoreSite(copy, undefined, kit)).plan);
+  assert(chart);
+  const { originMm } = chart;
+  expect(originMm).toEqual([-49_500, -49_500]);
+  expect(read.proof.chart).toEqual(chart);
   const occupied = read.claims.reduce(
     (n, { bounds }) => n + (bounds.max[0] - bounds.min[0]) * (bounds.max[1] - bounds.min[1]),
     0,
@@ -189,6 +223,145 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
       stations: measurement.footprintStations,
       eventBytes: new TextEncoder().encode(JSON.stringify(rawBatch)).length,
     });
+
+  // Use two actual signed page replies, retaining the *old* unpainted
+  // geometry: the new claim may reserve its cell but may not reshape land.
+  // The witness visits the selected across-boundary approach, not a camera.
+  const telemetry = new Telemetry("test.centered-world-claim", false);
+  const span = telemetry.start("signed.claim.chart");
+  const firstTransport = transport(telemetry, kit);
+  const coldTransport = transport(telemetry, kit);
+  try {
+    const terrain = await restoreSite(world, undefined, kit);
+    const restored = await restoreSite(copy, undefined, kit);
+    const signed = planSiteFrontier(terrain.request, terrain.plan, kit.stock, kit);
+    const coldField = planSiteFrontier(restored.request, restored.plan, kit.stock, kit);
+    assert(signed.kind === "Planned" && coldField.kind === "Planned");
+    const makeReader = (
+      sender: ReturnType<typeof transport>,
+      field: typeof signed,
+      request: typeof terrain.request,
+    ) =>
+      openFrontierReader(
+        sender.pool,
+        request,
+        field,
+        telemetry,
+        telemetry.inject(span),
+        kit.metadata.lock,
+      );
+    const first = await makeReader(firstTransport, signed, terrain.request);
+    const reverse = await makeReader(coldTransport, coldField, restored.request);
+    const stations = new Map<string, { at: Cell; page: Cell }>();
+    for (const at of measurement.spine) {
+      const page: Cell = [Math.floor(at[0] / frontierSide), Math.floor(at[1] / frontierSide)];
+      if (!stations.has(page.join(":"))) stations.set(page.join(":"), { at, page });
+    }
+    expect(stations.size).toBe(2);
+    const requests = [...stations.values()];
+    const seen = new Map<string, string>();
+    let maximumContactYError = 0;
+    await native(async (scene, physics) => {
+      for (const { at, page } of requests) {
+        const block = await first(page, signal);
+        assert(block.geometry);
+        const geometry = block.geometry;
+        expect(frontierPacketBytes(geometry)).toBeLessThan(1_000_000);
+        const sample = signed.sample(...at);
+        expect(sample.water || sample.road || sample.excluded).toBe(false);
+        const fromPage = (axis: 0 | 1) =>
+          (at[axis] + 0.5 - (page[axis] + 0.5) * frontierSide) * pitch;
+        const x = fromPage(0),
+          z = fromPage(1);
+        // Look up an indexed vertex from actual labelled ground triangles.
+        // A station label, mesh bounding box or world/double approximation is not a witness.
+        const height = geometry.batches.flatMap(({ parts, indices, positions }) =>
+          parts
+            .filter((part) => part.part === "ground")
+            .flatMap(({ firstFace, faceCount }) => {
+              for (let i = firstFace * 3; i < (firstFace + faceCount) * 3; i++) {
+                const j = Number(indices[i]) * 3;
+                if (positions[j] === x && positions[j + 2] === z) return [Number(positions[j + 1])];
+              }
+              return [];
+            }),
+        )[0];
+        assert(height !== undefined);
+        const oldChart = latticeBounds(at, [at[0] + 1, at[1] + 1], pitch);
+        const worldCell = latticeBounds(at, [at[0] + 1, at[1] + 1], pitch, originMm);
+        const [originX, originZ] = frontierOrigin(terrain.plan, page);
+        const worldX = originX + x,
+          worldZ = originZ + z;
+        expect(worldX).toBeLessThan(-4_000_000);
+        expect(worldZ).toBeGreaterThan(4_000_000);
+        expect([worldX, worldZ]).toEqual(worldCell.min.map((m) => m + pitch / 2));
+        expect(worldX).toBeLessThan(oldChart.min[0] - 40);
+        expect(worldZ).toBeLessThan(oldChart.min[1] - 40);
+        expect(
+          read.claims.some(
+            ({ bounds }) =>
+              bounds.min[0] < worldX &&
+              bounds.max[0] > worldX &&
+              bounds.min[1] < worldZ &&
+              bounds.max[1] > worldZ,
+          ),
+        ).toBe(true);
+
+        const surface = await readSiteSurfaces(
+          geometry,
+          { size: frontierSide, cellSize: pitch, placed: [] },
+          signal,
+        );
+        expect(surface?.inspect([x, height + 0.4, z], [0, -1, 0], 1)?.part).toBe("ground");
+        const contact = surface?.contacts[0];
+        assert(contact?.owner === null);
+        const node = new TransformNode("local signed claim check", scene);
+        const shape = bakeSiteShape(scene, contact);
+        const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+        body.shape = shape;
+        try {
+          const hit = physics.raycast(
+            new Vector3(x, height + 0.4, z),
+            new Vector3(x, height - 0.4, z),
+          );
+          expect(hit.hasHit).toBe(true);
+          const yError = Math.abs(hit.hitPointWorld.y - height);
+          // The native cooker can quantize Y. The XZ transform above is
+          // exact; the independent contact must still agree sub-millimetre.
+          expect(yError).toBeLessThan(0.00025);
+          maximumContactYError = Math.max(maximumContactYError, yError);
+        } finally {
+          body.dispose();
+          shape.dispose();
+          node.dispose();
+        }
+        seen.set(page.join(":"), await fingerprint(geometry));
+      }
+    });
+    for (const { page } of [...requests].reverse()) {
+      const block = await reverse(page, signal);
+      assert(block.geometry);
+      expect(await fingerprint(block.geometry)).toBe(seen.get(page.join(":")));
+    }
+    for (const sender of [firstTransport, coldTransport]) {
+      // The explicitly linked fixture may miss its compact source memo. The
+      // empty response does not build an extra page; one exact retry is bounded.
+      expect(sender.packets.filter((n) => n > 0)).toHaveLength(2);
+      expect(sender.packets.length).toBeLessThanOrEqual(3);
+      expect(sender.detached()).toBe(true);
+    }
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("signed claim chart", {
+        maximumContactYError,
+        transferBytes: firstTransport.packets,
+      });
+    expect(world.captureRootCheckpoint()).toEqual(checkpoint);
+    expect(copy.captureRootCheckpoint()).toEqual(checkpoint);
+  } finally {
+    firstTransport.pool.dispose();
+    coldTransport.pool.dispose();
+    span.end();
+  }
 
   // Control for the actual union operation: no box is filled through a hole.
   const gap = latticeFootprint(
@@ -244,7 +417,11 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
       ],
     };
     const stations = rectangles.map(
-      ({ min: [rx, rz] }) => [Math.floor(rx / pitch), Math.floor(rz / pitch)] as const,
+      ({ min: [rx, rz] }) =>
+        [
+          Math.floor((rx - originMm[0] / 1000) / pitch),
+          Math.floor((rz - originMm[1] / 1000) / pitch),
+        ] as const,
     );
     const claim = await measuredRegionalClaim(before, authority, id(localId), {
       owner: carrierOwner,
@@ -363,3 +540,51 @@ it("holds one reviewed canonical edge and its exact footprint, without materiali
     max: [-4_853_871.1, 4_100_000],
   });
 }, 35_000);
+
+it("replays the original chart-only archive exactly and refuses v1 or fractional physical hold issuance", async () => {
+  const signal = new AbortController().signal;
+  const old = await installPinnedSiteProviders(nativeStandardPins, [regionalReservationVocabulary]);
+  const { root, original, policy } = await createTerrain(old, 25, signal);
+  const saved = JSON.parse(
+    readFileSync(new URL("./fixtures/regionhold-v1.json", import.meta.url), "utf8"),
+  ) as WorldReplayCheckpoint & { readonly before: string };
+  expect(await canonicalHash(original, { ...defaultInputLimits, maxBytes: 2 * 1024 * 1024 })).toBe(
+    saved.before,
+  );
+  const checkpoint = {
+    head: saved.head,
+    batches: [...original.batches, ...saved.batches],
+    receipts: [...original.receipts, ...saved.receipts],
+  };
+  const recovered = WorldJournal.recover(root, structuredClone(checkpoint));
+  expect(recovered.captureRootCheckpoint()).toEqual(checkpoint);
+  const event = saved.batches[0]?.events.find((event) => event.kind === "Reservation.Claim");
+  assert(event);
+  const historical = await readRegionalReservation(recovered, event.reservation.id, old.metadata);
+  expect(historical?.claims[0]).toEqual(event.reservation);
+  expect(historical?.proof.chart).toBeUndefined();
+  expect(recovered.read().asset(event.reservation.id)).toBeUndefined();
+  await expect(
+    reviewSettlementHold(recovered, old, policy, edge, demand, id("old-new"), signal),
+  ).resolves.toEqual({ kind: "Unresolved", reason: "Unsupported" });
+  expect(recovered.captureRootCheckpoint()).toEqual(checkpoint);
+
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [settlementHoldSitePack]);
+  const fractional = await createTerrain(kit, 25, signal);
+  expect(
+    centeredSiteClaimChart((await restoreSite(fractional.world, undefined, kit)).plan),
+  ).toBeUndefined();
+  expect(centeredSiteClaimChart({ size: 25, cellSize: 4.1255 })).toBeUndefined();
+  await expect(
+    reviewSettlementHold(
+      fractional.world,
+      kit,
+      fractional.policy,
+      edge,
+      demand,
+      id("half-tick"),
+      signal,
+    ),
+  ).resolves.toEqual({ kind: "Unresolved", reason: "Unsupported" });
+  expect(fractional.world.captureRootCheckpoint()).toEqual(fractional.original);
+}, 20_000);
