@@ -1,4 +1,5 @@
 import { demandedLandings } from "./landings";
+import { interiorPhases } from "./interior-phase";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import { strongerTrialFailure } from "@scenurgy/solver";
@@ -622,56 +623,61 @@ function assign(
         locked = fixed?.turn ?? exact,
         turns = locked === undefined ? ([0, 1, 2, 3] as const) : [locked];
       const [left, back, right, front] = next.region ?? [0, 0, size - 1, size - 1];
-      for (let z = parent.at[1] - hz; z <= parent.at[1] + hz; z++)
-        for (let x = parent.at[0] - hx; x <= parent.at[0] + hx; x++) {
-          budget.spend();
-          if (
-            (pin && (x !== pin[0] || z !== pin[1])) ||
-            x < left ||
-            x > right ||
-            z < back ||
-            z > front ||
-            !admitsCentre(next.centreMask, x + size * z) ||
-            (next.allowedCells && !allowed.get(next.id)?.has(x + size * z))
-          )
-            continue;
-          for (const turn of turns) {
-            if (budget.used >= until) return;
-            budget.spend(1 + others.length + floor.obstacles.length);
-            if (next.joint) {
-              const peer = choices.get(next.joint.peer)?.placed;
-              const [dx, dz] = directions[turn];
-              if (
-                peer &&
-                (peer.at[0] !== x - dx || peer.at[1] !== z - dz || (peer.turn + 2) % 4 !== turn)
-              )
-                continue;
-            }
-            const placed: SitePlacement = {
-              ...next,
-              at: [x, z],
-              turn,
-              y: parent.y + floor.y - bounds.min[1],
-            };
-            if (!fitsInterior(placed, parent, others, floor, extents, r)) continue;
-            // Prune an overfull projection before choosing the next unrelated
-            // body. The final reader independently rebuilds the entire group.
-            const group = projected.get(next.id);
+      // Retain the whole-cell search order. A second pass under a
+      // measured grant pays for every anchor and every orientation
+      // against the same trial allowance, never a fresh nested quota.
+      for (const inset of interiorPhases(next, registry, fixed))
+        for (let z = parent.at[1] - hz; z <= parent.at[1] + hz; z++)
+          for (let x = parent.at[0] - hx; x <= parent.at[0] + hx; x++) {
+            budget.spend();
             if (
-              group &&
-              !coversFloor(
-                group,
-                (id) => (id === next.id ? placed : choices.get(id)?.placed),
-                extents,
-                r,
-                registry,
-                budget,
-              )
+              (pin && (x !== pin[0] || z !== pin[1])) ||
+              x < left ||
+              x > right ||
+              z < back ||
+              z > front ||
+              !admitsCentre(next.centreMask, x + size * z) ||
+              (next.allowedCells && !allowed.get(next.id)?.has(x + size * z))
             )
               continue;
-            yield { placed, body: [], level: [], port: -1, wet: [] };
+            for (const turn of turns) {
+              if (budget.used >= until) return;
+              budget.spend(1 + others.length + floor.obstacles.length);
+              if (next.joint) {
+                const peer = choices.get(next.joint.peer)?.placed;
+                const [dx, dz] = directions[turn];
+                if (
+                  peer &&
+                  (peer.at[0] !== x - dx || peer.at[1] !== z - dz || (peer.turn + 2) % 4 !== turn)
+                )
+                  continue;
+              }
+              const placed: SitePlacement = {
+                ...next,
+                at: [x, z],
+                turn,
+                y: parent.y + floor.y - bounds.min[1],
+                ...(inset && { interiorInset: true as const }),
+              };
+              if (!fitsInterior(placed, parent, others, floor, extents, r)) continue;
+              // Prune an overfull projection before choosing the next unrelated
+              // body. The final reader independently rebuilds the entire group.
+              const group = projected.get(next.id);
+              if (
+                group &&
+                !coversFloor(
+                  group,
+                  (id) => (id === next.id ? placed : choices.get(id)?.placed),
+                  extents,
+                  r,
+                  registry,
+                  budget,
+                )
+              )
+                continue;
+              yield { placed, body: [], level: [], port: -1, wet: [] };
+            }
           }
-        }
       return;
     }
     if (fixed) {
@@ -787,7 +793,7 @@ export function solveSite(
         reason: "RejectedAssignment",
         detail: "Retained survey differs from the requested field",
       };
-    const domains = stationDomains(request, paint, budget);
+    const domains = stationDomains(request, paint, budget, registry);
     if (!domains)
       return {
         kind: "Unresolved",

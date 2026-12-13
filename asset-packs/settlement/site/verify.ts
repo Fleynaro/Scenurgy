@@ -23,6 +23,7 @@ import {
 import { centreRoundoff, checkStations, siteCentre, siteFrontTurn } from "./contact";
 import type { Cell, SiteItem, SitePlacement, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
+import { admitsInset } from "./interior-phase";
 import { siteIssue, measuredBay } from "./lattice";
 
 /** Equality of copied semantic inputs is separate from measured location and support.
@@ -161,6 +162,12 @@ function measure(
   if (
     plan.tiles.length !== area ||
     plan.placed.length !== r.items.length ||
+    // Reject a worker-supplied phase on all other bindings (including
+    // legacy rooms) before using its pose in any observed contact.
+    plan.placed.some(
+      (p) =>
+        "interiorInset" in p && (!Object.is(p.interiorInset, true) || !admitsInset(p, registry)),
+    ) ||
     !list(plan.rivers) ||
     plan.rivers.length !== r.rivers ||
     !list(plan.lakes) ||

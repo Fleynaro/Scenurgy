@@ -277,6 +277,16 @@ compare per-part face streams, exercise changing graph incidence and names,
 and walk from a signed street through a furnished cold world and back.
 They do not claim arbitrary multilevel embeddings or automatic routing.
 
+## Sampling independent furnishings
+
+`sampledRooms` **1.11.0** is opt-in. It reuses the 1.10 geometry and
+declares [quarter-cell sampling](../../settlement/site/interior-phase.ts)
+on its independent, physically bearing floor grants. The wall, entry and
+centre aisle are not reduced. This is an installation contract, not an
+extra Director transform or an automatic change to the Player catalogue.
+The [forest walk](../../../tests/integration/player/forest-wing-route.test.ts)
+replays and measures the same unpaired furnishing on a 5.3 m survey.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

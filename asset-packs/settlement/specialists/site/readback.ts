@@ -1,3 +1,4 @@
+import { collectInteriorReceipt } from "./interior-receipt";
 import { collectFlights } from "./steps";
 import type { SitePlan, SiteRequest, SitePlacement } from "../../site/model";
 import type { SiteDetail } from "../../builders/site/stream";
@@ -68,6 +69,7 @@ export function collectReadback(
   const issued = new Map(placed.map((row) => [row.id, row]));
   const stairs = collectFlights(plan, stock, detail);
   const remaining = maxBytes - (stairs?.bytes ?? 0);
+  const interiors = collectInteriorReceipt(plan, stock, detail, remaining);
   const ledger = siteOrdinals(source, remaining);
   const optics = siteOptics(remaining);
   let failure: Error | undefined;
@@ -103,6 +105,7 @@ export function collectReadback(
           faceCount: points.length - 2,
         });
         stairs?.record(binding.id, part, points, flightRole);
+        interiors?.record(binding.id, material, points);
         if (optical) optics.observe(binding.id, material, part, points.length - 2, optical, solid);
       } catch (error) {
         // Keep the reason even if a failing supplier is classified by verifySite.
@@ -118,7 +121,7 @@ export function collectReadback(
     check();
     const bindSteps = stairs?.seal();
     const cursor = ledger.seal();
-    const labels = optics.seal(cursor.bytes);
+    const labels = optics.seal(cursor.bytes + (interiors?.bytes ?? 0));
     let used = false;
     return Object.freeze({
       open(
@@ -158,8 +161,10 @@ export function collectReadback(
             check();
             cursor.finish(source);
             const issueSteps = bindSteps?.(joined);
+            const issueInteriors = interiors?.bind(joined);
             const bytes = labels.finish(joined);
             issueSteps?.();
+            issueInteriors?.();
             return bytes + (stairs?.bytes ?? 0);
           },
         };

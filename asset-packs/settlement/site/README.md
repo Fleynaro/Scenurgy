@@ -154,6 +154,17 @@ wall margin, clear height and longitudinal aisle width in metres. The target
 and its physically mated partner occupy their supplier's floor. Only the host
 reserves terrain. A dead end can reopen an earlier pose, a shell or a stock choice.
 
+A registered, unsocketed service with native bearing can opt in to
+[quarter-cell sampling](interior-phase.ts). Try existing whole-cell
+centres first, then one local setback of one quarter of the survey pitch,
+along the negative facing axis for each permitted orientation. Each
+candidate spends the same bounded probes as a whole-cell trial. A result
+stores only the optional marker, not a free offset. The complete body
+must stay in its integer reservation and satisfy the same host, aisle,
+sibling and both-detail bearing checks. Existing members keep their
+original phase. Joint, entrance, socket, pin and unrelated roles cannot
+acquire one. This is not continuous packing or an extra room survey.
+
 The [packed contact](../specialists/site/venue.ts) distinguishes bodies from
 occupied cells. Count and density still refer to distinct identities. For
 `site:coverage`, union the positive-area cells of each member's transformed

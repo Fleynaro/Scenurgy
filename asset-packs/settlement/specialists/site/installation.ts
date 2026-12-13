@@ -79,6 +79,7 @@ import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
 import { siteRoot } from "../../semantics/site-stock";
 import { sitePedestrian } from "../../site/model";
+import { quarterInset } from "../../site/interior-phase";
 import { nativeFloorBearing } from "../../site/floor-bearing";
 import { usePorts } from "../../site/contact";
 import { siteStock, siteUses } from "../../semantics/site-stock";
@@ -867,6 +868,11 @@ export async function installSiteProviders(
             interior.coverage !== undefined ||
             interior.aisle <= 0 ||
             !recipes.some((r) => r.services.includes(parent) && r.socketOperation))) ||
+        (interior.sampling !== undefined &&
+          (!Object.is(interior.sampling, quarterInset) ||
+            interior.bearing !== nativeFloorBearing ||
+            interior.scope !== undefined ||
+            interior.coverage !== undefined)) ||
         (interior.coverage !== undefined && !Object.is(interior.coverage, "floor-union/v1")) ||
         (interior.bearing !== undefined && !Object.is(interior.bearing, nativeFloorBearing)) ||
         !interior.surface.trim() ||

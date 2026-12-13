@@ -176,6 +176,7 @@ export type {
 export { siteOrdinals } from "./builders/site/attribution";
 export type { Delivered as OrdinalDelivery, OrdinalSource } from "./builders/site/attribution";
 export type { SiteReadback } from "./specialists/site/readback";
+export { checkInteriorReceipt } from "./specialists/site/interior-receipt";
 export { siteFlights, type SiteFlight, type SiteStepBody } from "./specialists/site/steps";
 export { siteRangeBehavior } from "./builders/site/optics";
 export {

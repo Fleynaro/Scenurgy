@@ -160,6 +160,10 @@ export interface SiteRequest {
 /** Centre of a footprint of odd dimensions and direction of its outward +Z.
  * Quarter turns rotate +Z to +X, -Z, -X. */
 export interface SitePlacement extends SiteItem {
+  /** A verified result, not an input offset. When present the unpinned
+   * dependent is one quarter of a station behind its own forward axis.
+   * Its integer station still owns its whole physical footprint. */
+  readonly interiorInset?: true;
   readonly at: Cell;
   readonly turn: SiteTurn;
   readonly y: number;

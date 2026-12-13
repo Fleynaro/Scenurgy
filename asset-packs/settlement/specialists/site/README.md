@@ -201,6 +201,15 @@ still rehearses the actual indexed route. There is no stair list in a
 World command, save or worker reply. Other providers retain ordinary
 ordinal and optical verification without a coordinate witness.
 
+An independently placed interior setback also requires a
+[local receiver](interior-receipt.ts). It compares the actual indexed
+Float32 corners for the moved object, host and all other dependents of
+that host against cold observations, by owner and material, for the
+requested detail. It charges its short blocks against the existing shared
+limit. The physical reader checks those buffers again before use. Mesh
+copies, replaced owner poses and later vertex edits cannot borrow the
+receipt. A room without an inset keeps the previous readback protocol.
+
 An optional `stepSlots: "named-fans/v1"` recipe keeps its semantic part
 names and associates each with one local stair role. This requires native
 slot evidence, not a matching string. The [join](../../builders/site/flight.ts)

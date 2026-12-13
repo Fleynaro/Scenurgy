@@ -6,6 +6,8 @@ import {
   type Difference,
   type Interval,
 } from "@scenurgy/spatial-solver";
+import { admitsInset, phaseFraction } from "./interior-phase";
+import type { SiteStockRegistry } from "../builders/site/stock";
 import { requiredAccessTurn } from "./contact";
 import { admitsCentre, centreBounds } from "./centres";
 import { address, directions } from "./lattice";
@@ -18,12 +20,14 @@ type Rect = readonly [number, number, number, number];
  * @param request - One resolved offer per role, including any contact offsets.
  * @param paint - Checked hard fields in the common survey frame.
  * @param budget - Shared probe allowance, including failed passes.
+ * @param stock - Exact service contact capabilities for loose furniture.
  * @returns Conservative inclusive raw anchor bounds, or no domain for this assignment.
  */
 export function stationDomains(
   request: SiteRequest,
   paint: readonly Paint[],
   budget: SpatialBudget,
+  stock?: SiteStockRegistry,
 ): ReadonlyMap<string, Rect> | undefined {
   const spans = new Map<
     string,
@@ -50,7 +54,9 @@ export function stationDomains(
     }
     // A joint is oriented later. Propagate continuous centre coordinates
     // with the full offset in either direction, never a guessed facing.
-    const slack = (item.joint?.inset ?? 0) / request.cellSize;
+    const slack = admitsInset(item, stock)
+      ? phaseFraction
+      : (item.joint?.inset ?? 0) / request.cellSize;
     const [cx, cz, cu, cv] = item.centreMask
       ? centreBounds(item.centreMask, request.size)
       : [x, z, u, v];

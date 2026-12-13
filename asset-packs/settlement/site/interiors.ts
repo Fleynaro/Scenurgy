@@ -280,6 +280,19 @@ export function fitsInterior(
   )
     return false;
   const body = envelope(p, bounds, step);
+  // A second phase is entirely private to one existing station. Moving
+  // its pivot alone must never give it another cell's space, zoning or
+  // stream membership. Pin, joint and policy checks happen before fit.
+  if (
+    p.interiorInset &&
+    (body.left < p.at[0] * step ||
+      body.right > (p.at[0] + 1) * step ||
+      body.back < p.at[1] * step ||
+      body.front > (p.at[1] + 1) * step ||
+      Math.abs(owner.at[0] - p.at[0]) > (owner.turn % 2 ? owner.depth : owner.width) / 2 ||
+      Math.abs(owner.at[1] - p.at[1]) > (owner.turn % 2 ? owner.width : owner.depth) / 2)
+  )
+    return false;
   const centre = sitePose(owner, step),
     sideways = centre.turn % 2 === 1;
   // A room can lie far from the host origin. Rotate its local centre

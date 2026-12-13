@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
   siteRangeBehavior,
   siteFlights,
+  checkInteriorReceipt,
   type SiteFlight,
   type SiteStepBody,
 } from "@scenurgy/settlement-pack";
@@ -135,6 +136,7 @@ async function readIndexedSurfaces(
   const count = geometry.batches.reduce((sum, b) => sum + b.indices.length / 3, 0);
   // This local viewer activates every nominated solid or none. Never skip a body to fit a quota.
   if (count < 1 || count > 600_000 || geometry.batches.length > 512) return;
+  if (requireGround) checkInteriorReceipt(geometry, plan);
   const measured = requireGround ? siteFlights(geometry, plan) : undefined;
   let processed = 0,
     nextYield = 4096;

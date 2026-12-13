@@ -1,6 +1,7 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement, SiteTurn } from "./model";
 export { usePorts } from "../semantics/services";
 
+import { phaseFraction } from "./interior-phase";
 import { matchesSocket } from "./socket";
 import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 
@@ -168,10 +169,11 @@ export function siteFrontTurn(p: SitePlacement): SiteTurn {
  * @param step - Cell spacing in metres.
  * @returns The asset pose in survey metres. The approach is behind a paired
  * piece. Its use face points towards the shared interface, independently of
- * grid scale. This conversion is shared across the writer and both render LODs. */
+ * grid scale. A loose interior inset never flips the asset or implies an
+ * opposing mate. This conversion is shared across the writer and both LODs. */
 export function sitePose(p: SitePlacement, step: number) {
   const [dx, dz] = facing[p.turn],
-    shift = p.joint?.inset ?? 0;
+    shift = p.joint?.inset ?? (p.interiorInset ? step * phaseFraction : 0);
   return {
     x: (p.at[0] + 0.5) * step - dx * shift,
     z: (p.at[1] + 0.5) * step - dz * shift,
@@ -182,9 +184,9 @@ export function sitePose(p: SitePlacement, step: number) {
 /** @param p - Concrete pose. @param step - Grid spacing.
  * @returns Actual subcell centre in lattice units, for distances after joint placement. */
 export function siteCentre(p: SitePlacement, step: number): Cell {
-  if (!p.joint) return p.at;
+  if (!p.joint && !p.interiorInset) return p.at;
   const [dx, dz] = facing[p.turn],
-    shift = p.joint.inset / step;
+    shift = p.joint ? p.joint.inset / step : phaseFraction;
   return [p.at[0] - dx * shift, p.at[1] - dz * shift];
 }
 

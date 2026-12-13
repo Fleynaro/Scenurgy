@@ -457,3 +457,20 @@ export const relayRooms: SiteProviderPack = {
     },
   ],
 };
+
+/** Same modular bodies as 1.10, separate verified support contract. Do not
+ * replace an older reader or silently reinterpret an archived chair pose. */
+export const sampledRooms: SiteProviderPack = {
+  ...relayRooms,
+  version: "1.11.0",
+  contacts: (relayRooms.contacts ?? []).map((contact) => ({
+    ...contact,
+    ...(contact.interior && {
+      interior: {
+        ...contact.interior,
+        bearing: "native-floor/v1" as const,
+        sampling: "quarter-inset/v1" as const,
+      },
+    }),
+  })),
+};

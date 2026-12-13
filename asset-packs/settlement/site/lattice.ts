@@ -115,6 +115,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
   for (const item of r.items) {
     // Only an independently registered metric reservation may exceed nine cells.
     // Reject compromised dimensions before allocating or iterating a projected area.
+    if ("interiorInset" in item) return "Interior sampling is a placement outcome";
     const row = stock?.form(item.form);
     if (
       row?.approaches === "opposed/v1" &&

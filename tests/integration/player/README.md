@@ -26,10 +26,12 @@ The ordinary Standard writer chooses the wing station and all road cells.
 After cold restore, the test checks real chair-to-floor contact and walks
 between the two actual entry slabs and back under Havok. These are distinct
 Director requests: 35 × 4.7 m preserves the 31 × 5.3 m field's coverage but
-rounds the old [6,14] pin to [7,16]; only the original grid with an explicit
-desk/seat pairing keeps that first pin. A loose chair cannot reach a legal
-whole-cell station on the original grid. No automatic grid conversion or
-independent subcell placement is implied.
+rounds the old [6,14] pin to [7,16]. On the original grid, an explicit
+desk/seat pairing keeps the first pin; a loose chair cannot reach a legal
+whole-cell station. A separate opt-in [registered grant](../../../asset-packs/levels/site/README.md#sampling-independent-furnishings)
+keeps the same five identities, 5.3 m pitch and [6,14] pin without the
+desk. It checks near and far native floor/seat contact before walking the
+original approaches. No automatic grid conversion or menu change.
 
 [The held-out watershed](p20-nature.test.ts) goes through installed Standard, cold recovery,
 real transfer buffers under local scheduling and [independent material probes](p20-nature-probe.ts).
