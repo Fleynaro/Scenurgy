@@ -2,6 +2,15 @@
 
 [Integration suite map](../README.md)
 
+[Mixed daylight](site-glazing.test.ts) publishes a two-storey Levels wing
+with a separately furnished dressing table. After cold recovery, original
+and rebased Babylon depth submissions must include the mirror but not
+the window on their shared material page. A real signed 25-page window
+independently checks both Havok owners, picks and nearest-opaque sight.
+NullEngine observes depth submissions before shader compilation, not GPU
+pixels, reflected images or a mobile performance measurement. Run
+`npm exec -- vitest run tests/integration/settlement/site-glazing.test.ts tests/integration/settlement/site-signed-shadows.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Signed basin](signed-basin.test.ts) checks the distinction between a
 local underground placement and [authority to replace a signed pad](../../../asset-packs/settlement/site/regions/README.md#local-stock-and-signed-substrate-authority).
 The [two-order window](signed-basin.ts) uses independent in-process

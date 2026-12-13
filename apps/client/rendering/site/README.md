@@ -368,8 +368,17 @@ Each transition costs one additional indexed subdraw. The original survey
 reserves twice the shared Site owner limit and refuses excessive transitions
 before allocating an engine. A mixed page keeps the original mesh, face
 order and vertex buffers. One scene-owned MultiMaterial borrows the two
-shared finishes. No change to contact meshes, signed shadow filtering,
-uploaded worker buffers or moving LOD handoffs is implied.
+shared finishes. No change to contact meshes, uploaded worker buffers or
+moving LOD handoffs is implied.
+
+The [signed daylight pass](signed-shadows.ts) keeps that split through
+rebasing. It checks the mounted draw, native index identity, submeshes and
+live material routing once per handoff. The existing shadow map submits
+only opaque ranges; transparent glazing is still solid to Havok. Each
+opaque submission costs a page and the full mesh's triangles are charged
+once. Invalid routing or a transparent depth pass defers the entire shadow
+map rather than casting a false solid silhouette. This is a retained
+surface policy, not a new signed building supplier or reflected imagery.
 
 The [cold lorry check](../../../../tests/integration/assets/site-optics.ts)
 uses Babylon NullEngine ray picks, verifies both material modes, original

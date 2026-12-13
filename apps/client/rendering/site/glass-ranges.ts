@@ -1,5 +1,6 @@
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import { siteOwnerLimit, siteRangeBehavior, type SiteBatch } from "@scenurgy/settlement-pack";
@@ -8,6 +9,54 @@ import { siteOwnerLimit, siteRangeBehavior, type SiteBatch } from "@scenurgy/set
 // policy is a survey-wide ceiling, not an assumption about any provider.
 const reserve = 2 * siteOwnerLimit;
 type Span = { readonly first: number; readonly opaque: boolean };
+
+// This is a receipt for the smaller, already bounded upload plan. Do not
+// rescan potentially thousands of terminal face runs at every origin shift
+// or let another (identically named) mesh inherit an opaque finish.
+const mounted = new WeakMap<
+  AbstractMesh,
+  {
+    readonly source: SiteBatch;
+    readonly spans: readonly Span[];
+    readonly glazing: PBRMaterial;
+    readonly coating: PBRMaterial;
+  }
+>();
+
+/** @param mesh - Existing live display participant.
+ * @param batch - Same retained draw as the original glass upload.
+ * @returns Number of opaque depth submissions. Zero for ordinary glass;
+ * undefined for a previously coated carrier whose routing changed. */
+export function glassDepthDraws(
+  mesh: AbstractMesh,
+  batch: Pick<SiteBatch, "material" | "parts">,
+): number | undefined {
+  const proof = mounted.get(mesh);
+  if (!proof) return 0;
+  const { source, spans, coating, glazing } = proof;
+  if (
+    source !== batch ||
+    mesh.getIndices() !== source.indices ||
+    mesh.subMeshes.length !== spans.length
+  )
+    return;
+  let count = 0;
+  for (const [i, span] of spans.entries()) {
+    const section = mesh.subMeshes[i];
+    const end = spans[i + 1]?.first ?? source.indices.length;
+    const expected = span.opaque ? coating : glazing;
+    if (
+      !section ||
+      section.indexStart !== span.first ||
+      section.indexCount !== end - span.first ||
+      section.getMaterial() !== expected ||
+      expected.needAlphaBlendingForMesh(mesh) === span.opaque
+    )
+      return;
+    if (span.opaque) count++;
+  }
+  return count;
+}
 
 /** Set only Site's categorical glass presentation. SDK transmission does
  * not specify raster opacity. Keep the existing blend on transmissive and
@@ -63,6 +112,7 @@ export function retainedGlass(batches: readonly SiteBatch[], allowance = reserve
     if (coating.getScene() !== scene) throw Error("Foreign glass scene");
     if (spans.length === 1) {
       mesh.material = coating;
+      mounted.set(mesh, { source, spans, glazing, coating });
       return;
     }
     if (!pair) {
@@ -87,6 +137,7 @@ export function retainedGlass(batches: readonly SiteBatch[], allowance = reserve
         mesh,
       );
     }
+    mounted.set(mesh, { source, spans, glazing, coating });
   }
   return { extra, apply };
 }

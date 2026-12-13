@@ -5,6 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { SiteBatch, SitePoint } from "@scenurgy/settlement-pack";
 import type { ResidentFootprint } from "../atmosphere/horizon";
+import { glassDepthDraws } from "./glass-ranges";
 
 type Draw = Pick<SiteBatch, "material" | "parts">;
 
@@ -84,6 +85,7 @@ export function signedShadows(
       const casters: AbstractMesh[] = [];
       let low = Infinity,
         high = -Infinity,
+        draws = 0,
         count = 0;
       for (const [mesh, batch] of batches) {
         if (
@@ -91,7 +93,6 @@ export function signedShadows(
           !mesh.isEnabled() ||
           !mesh.isVisible ||
           !mesh.visibility ||
-          batch.material === "glass" ||
           batch.material === "water"
         )
           continue;
@@ -99,6 +100,15 @@ export function signedShadows(
         // not visit vertices or confuse local and logical window coordinates.
         const { minimumWorld: a, maximumWorld: b } = mesh.getBoundingInfo().boundingBox;
         if (b.x < x - w || a.x > x + w || b.z < z - d || a.z > z + d) continue;
+        // Babylon classifies the original indexed submeshes for us. Its
+        // normal depth pass drops blended subdraws, not entire substrates.
+        // Never include a clear pane via a stale split or transparent pass.
+        const depth = batch.material === "glass" ? glassDepthDraws(mesh, batch) : 1;
+        if (depth === 0) continue;
+        if (depth === undefined || (batch.material === "glass" && shadows.transparencyShadow)) {
+          off();
+          return;
+        }
         // Receivers count toward the measured vertical depth interval too.
         low = Math.min(low, a.y);
         high = Math.max(high, b.y);
@@ -108,8 +118,11 @@ export function signedShadows(
           sheets.set(batch, receiver);
         }
         if (receiver) continue;
+        // Charge each opaque submission, but keep the conservative whole-
+        // page triangle charge even when only one strip of glass casts.
+        draws += depth;
         count += mesh.getTotalIndices() / 3;
-        if (casters.length >= pages || count > triangles) {
+        if (draws > pages || count > triangles) {
           off();
           return;
         }
