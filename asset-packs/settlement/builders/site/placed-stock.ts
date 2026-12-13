@@ -1,7 +1,7 @@
 import type { SiteItem } from "../../site/model";
 import { siteOptics } from "./optics";
 import { SiteMesh, Stock, stockSeed, type SiteDetail } from "./stream";
-import { buildSiteStock, type SiteStockRegistry } from "./stock";
+import { buildSiteStock, observedSlot, type SiteStockRegistry } from "./stock";
 
 /**
  * Reuse the installed, independently inspected stock emitter for one exact
@@ -37,14 +37,23 @@ export function materializeMeasuredPlacedStock(
     return;
   const draw = new SiteMesh(detail, { firstSurface: 0, maxBytes, finitePositions: true });
   const optics = siteOptics(maxBytes);
+  const survey = { invalid: false };
   const frame = new Stock(
     {
       detail,
       observeSlots: true,
       face(owner, part, material, tint, points, normals, colors, _approachOnly, optical, solid) {
-        if (draw.full) return;
+        if (survey.invalid || draw.full) return;
         draw.face(owner, part, material, tint, points, normals, colors);
-        if (optical && owner !== null)
+        if (row.verifySlots) {
+          survey.invalid = true;
+          if (
+            owner !== item.id ||
+            !observedSlot(optics, item.id, material, part, points.length - 2, optical, solid)
+          )
+            return;
+          survey.invalid = false;
+        } else if (optical && owner !== null)
           optics.observe(owner, material, part, points.length - 2, optical, solid);
       },
     },
@@ -61,12 +70,15 @@ export function materializeMeasuredPlacedStock(
       registry,
       true,
     );
+    if (survey.invalid) return;
     if (draw.full) return "BudgetExceeded" as const;
     const geometry = draw.finish({ size: 1, cellSize: pitch, firstRow: 0, endRow: 1 });
-    if (!row.verify(item, geometry)) return;
+    // Earlier issuers retain nominal verification before the policy join.
+    if (!row.verifySlots && !row.verify(item, geometry)) return;
     const placement = optics.seal(0);
     placement.accept(geometry);
     const slotBytes = placement.finish(geometry);
+    if (row.verifySlots && !row.verify(item, geometry)) return;
     return { geometry, slotBytes };
   } catch {
     // Missing or incompatible exact geometry must not publish an envelope.

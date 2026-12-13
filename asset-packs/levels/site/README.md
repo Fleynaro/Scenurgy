@@ -161,6 +161,36 @@ checks their measured dimensions. Reproduce the new checks with
 `npx vitest run tests/integration/settlement/room-stations.test.ts` and
 `npx vitest run tests/integration/player/p20-circulation.test.ts -t "measures six|measures eleven|four internal"`.
 
+## Curved terminal approaches
+
+To require a bend without assigning room positions, install `turningRooms`
+from `@scenurgy/levels-pack/site-stock` **instead of** the normal rooms pack
+in a new installation. This opt-in **1.7.0** edition retains the 1.6 offers.
+Request `rooms:Interior` with `uses: ["rooms:use.Curved"]` and supply the
+usual `rooms:circulation` graph. Default installations and their saved
+worlds still use the same exact readers. Dropping the curved requirement
+allows a straight fit; a hard requirement never straightens to save space.
+
+The [fitter](turn.ts) reserves one free horizontal terminal distinct from
+the flight. The same bounded station search places all other rooms, loops
+and junctions. It selects a free approach, then moves its round receiving
+room 1.6–2.1 m sideways, pointing into the parcel at the boundary. Solving
+the circular arc against the receiving apothem gives both length and final
+tangent; the native corridor and doorway meet on a real oblique chord.
+The same 3–15 room, 22 link and one- or two-storey limits apply. Only **one**
+terminal swings. A closed ring with no leaf, or a terminal consumed by the
+only legal stair, cannot supply this capability.
+
+The [receiver](read-turn.ts) measures both landing chords, every shared
+corner and every intermediate heading from the indexed floor faces. A chain
+of clearance prisms follows those chords rather than cutting through the
+inside wall. [Native slot evidence](../../settlement/builders/site/README.md#native-verification-slots)
+is required before the local verifier accepts the floor.
+The [World test](../../../tests/integration/settlement/room-turns.test.ts)
+checks an east-facing furnished route with eleven rooms, several forks,
+two loops and a flight on both cold tiers. A Havok resident walks the bend
+in both directions, not the whole network.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

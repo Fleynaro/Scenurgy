@@ -427,6 +427,13 @@ ground tread or wrong supplier count must not advance the journal.
 Six more two- to four-storey variants check both stock tiers, not
 additional controller walks.
 
+[Curved room circuits](room-turns.test.ts) recover eleven named rooms and
+twelve spans across two elevations, then walk a non-axial approach in both
+directions. The negative controls displace an interior chord, lower the
+ceiling and change only optical or contact evidence. A required bend cannot
+silently consume a stair or cut an edge out of a closed ring. See the
+[opt-in edition](../../../asset-packs/levels/site/README.md#curved-terminal-approaches).
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20

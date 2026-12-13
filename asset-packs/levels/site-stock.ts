@@ -14,7 +14,8 @@ import {
   stationCapacity,
   supportedNetwork,
 } from "./site/circuit";
-import { rooted } from "./site/circulation";
+import { planTurns, turningNetwork } from "./site/turn";
+import { rooted, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
 export { planInteriorStations };
@@ -208,8 +209,12 @@ const connected: SiteProviderLink = {
     rooted(graph) || circuit(graph)
       ? undefined
       : "Use a directed tree of 3–8 rooms or one even loop with branches. Start every name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
-  build: buildWing(true, true, 0, circulationOperation, (graph, seed, floors) =>
-    embedCircuit(graph, seed, floors),
+  build: buildWing(
+    true,
+    true,
+    0,
+    circulationOperation,
+    treeFirst((graph, seed, floors) => embedCircuit(graph, seed, floors)),
   ),
   verify: (item, mesh) => verifyCirculation(item, mesh, circuit),
 };
@@ -233,8 +238,12 @@ const linked: SiteProviderLink = {
     rooted(graph) || network(graph)
       ? undefined
       : "Use a directed tree or a connected network of even loops. Use 3–8 rooms, at most 8 links and one entry reaching all rooms. Start names with a letter and use up to 20 ASCII letters, digits, underscores or hyphens.",
-  build: buildWing(true, true, 0, circulationOperation, (graph, seed, floors) =>
-    embedCircuit(graph, seed, floors, network),
+  build: buildWing(
+    true,
+    true,
+    0,
+    circulationOperation,
+    treeFirst((graph, seed, floors) => embedCircuit(graph, seed, floors, network)),
   ),
   verify: (item, mesh) => verifyCirculation(item, mesh, network),
 };
@@ -259,7 +268,7 @@ const supported: SiteProviderLink = {
     supportedNetwork(graph)
       ? undefined
       : "Use 3–15 named rooms, up to 22 directed links and one entry that reaches every room. Loops must be even. Name rooms and links with up to 20 ASCII letters, digits, underscores or hyphens, starting with a letter.",
-  build: buildWing(true, true, 0, circulationOperation, planInteriorStations),
+  build: buildWing(true, true, 0, circulationOperation, treeFirst(planInteriorStations)),
   verify: (item, mesh) => verifyCirculation(item, mesh, supportedNetwork),
 };
 const current: SiteProviderPack = {
@@ -273,3 +282,58 @@ const current: SiteProviderPack = {
   recipes: [...legacyRoomsV12.recipes, supported],
 };
 export default current;
+
+/** Orthogonal and curved providers share one graph operation. This is a
+ * constraint on the route without encoding geometry into node names.
+ * A director can require the capability without naming its implementation. */
+const turned: SiteProviderLink = {
+  ...supported,
+  form: "rooms:Swept",
+  type: "rooms:Curved",
+  provider: "rooms:build.Swept",
+  version: "1.7.0",
+  services: [...supported.services, "rooms:Curved"],
+  graphIssue: (graph) =>
+    turningNetwork(graph)
+      ? undefined
+      : "A swept route needs a terminal chamber outside any loops and an independent horizontal approach.",
+  verifySlots: "native/v1",
+  build: buildWing(true, true, 0, circulationOperation, planTurns, true),
+  verify: (item, mesh) => verifyCirculation(item, mesh, turningNetwork, true),
+};
+/** Optional additional capability. Without it the same 1.6 catalog and all
+ * earlier named readers remain available byte-for-byte for pinned worlds. */
+export const turningRooms: SiteProviderPack = {
+  ...current,
+  version: "1.7.0",
+  symbols: [
+    ...current.symbols,
+    {
+      id: turned.type,
+      kind: "type",
+      label: "Modular circulation with a curved approach",
+      parents: ["rooms:Branching"],
+    },
+    {
+      id: "rooms:use.Curved",
+      kind: "operation",
+      label: "Require a curved room connection",
+      signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+    },
+    {
+      id: turned.provider,
+      kind: "provider",
+      label: "Turn into a terminal chamber",
+      outputs: [turned.type],
+    },
+  ],
+  uses: [...(current.uses ?? []), { type: turned.type, operation: "rooms:use.Curved" }],
+  usage: {
+    ...current.usage,
+    [turned.type]:
+      "A named network with a curved horizontal passage. Include rooms:circulation and a one-socket terminal separate from the stairs.",
+    "rooms:use.Curved":
+      "Require a non-axial chamber approach in the supplied circulation graph. The planner chooses the free horizontal terminal, handedness and angle.",
+  },
+  recipes: [...current.recipes, turned],
+};

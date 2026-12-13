@@ -3,6 +3,8 @@ import { sitePedestrian, siteRangeBehavior } from "@scenurgy/settlement-pack";
 import { curved, fans, reachable } from "./branches";
 import type { circuit } from "./circuit";
 import { edgeId, nodeId, rooted } from "./circulation";
+import { turned } from "./read-turn";
+import { swing } from "./turn";
 import { datum, storey } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
 
@@ -53,6 +55,7 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
  * @param measured - Resolved floor centres and their actual outlines.
  * @param floors - One level or a single rise.
  * @param admit - This recipe’s structural contract, never a seeded solver.
+ * @param sweep - Require exactly one laterally displaced free terminal.
  * @returns A legal street junction measured from the transferred arrangement.
  * No seeded search, intended orientation, or chosen riser is known here.
  * Distinct lattice stations plus one-step cardinal connections rule out a
@@ -63,6 +66,7 @@ function closureRoot(
   measured: NonNullable<ReturnType<typeof fans>>,
   floors: number,
   admit: typeof circuit,
+  sweep: boolean,
 ) {
   const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
@@ -71,17 +75,23 @@ function closureRoot(
   const placed = new Map<string, readonly [number, number]>();
   const occupied = new Set<number>();
   let root: (typeof graph.nodes)[number] | undefined;
+  let bend: string | undefined;
   for (const name of graph.nodes) {
     const fan = measured.get(nodeId(name));
     if (!fan) return;
     const [x, y, z] = fan.at;
-    const j = rows.findIndex((gap) => Math.abs(front - z - gap) <= tolerance);
+    // Only a degree-one circular endpoint may leave its nominal station.
+    // Its travel is under half a pitch, so the recovered address is unique;
+    // no connected neighbour can slide or use the vacated slot.
+    const mobile = sweep && curved(fan) === true;
+    const limit = tolerance + (mobile ? swing.max : 0);
+    const j = rows.findIndex((gap) => Math.abs(front - z - gap) <= limit);
     const i = Math.round(x / 8);
     const address = 5 * j + i + 2;
     if (
       j < 0 ||
       Math.abs(i) > 2 ||
-      Math.abs(i * 8 - x) > tolerance ||
+      Math.abs(i * 8 - x) > limit ||
       occupied.has(address) ||
       // Half of the largest permitted cell is 2.6 m. A circumscribed
       // 48-sided drum adds under 6 mm. Never accept an oversized room
@@ -90,33 +100,49 @@ function closureRoot(
       Math.min(Math.abs(y - datum), Math.abs(y - datum - storey)) > tolerance
     )
       return;
+    if (mobile) {
+      const row = rows[j];
+      if (row === undefined || bend || allowed.neighbours.get(name)?.length !== 1) return;
+      const u = Math.abs(front - z - row),
+        v = Math.abs(i * 8 - x);
+      if (Math.min(u, v) > tolerance || Math.max(u, v) < swing.min - tolerance) return;
+      bend = name;
+    }
     if (i === 0 && j === 0) root = name;
     occupied.add(address);
     placed.set(name, [i, j]);
   }
-  if (!root || !allowed.roots.includes(root)) return;
+  if (!root || !allowed.roots.includes(root) || (sweep && !bend)) return;
   for (const { from, to } of graph.edges) {
     const a = placed.get(from),
       b = placed.get(to);
     if (!a || !b || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return;
   }
-  return { root, allowed };
+  return { root, allowed, bend };
 }
 
 /** @param item - Durable named obligations, not a solved placement.
  * @param mesh - Single owner's independently indexed detail.
- * @param closure - Installed predicate for non-tree graphs, if this edition has one.
+ * @param closure - Installed predicate for named graphs, if this edition has one.
+ * @param sweep - Admit the bent socket reader instead of a direct horizontal chord.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
-export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure?: typeof circuit) {
+export function verifyCirculation(
+  item: SiteItem,
+  mesh: SiteGeometry,
+  closure?: typeof circuit,
+  sweep = false,
+) {
   const topology = item.topology;
   if (topology?.operation !== circulationOperation) return false;
-  const tree = rooted(topology.graph);
+  const tree = sweep ? undefined : rooted(topology.graph);
   if (!tree && !closure) return false;
   const measured = fans(mesh, /^cell\.((?!core\.)[^.]+)\.floor\.deck$/u);
   if (!measured) return false;
   const closed =
-    !tree && closure ? closureRoot(topology.graph, measured, item.floors, closure) : undefined;
+    !tree && closure
+      ? closureRoot(topology.graph, measured, item.floors, closure, sweep)
+      : undefined;
   const root = tree?.root ?? closed?.root;
   if (!root) return false;
   const first = measured.get(nodeId(root));
@@ -167,8 +193,19 @@ export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure?: 
     if (!a || !b) return false;
     const x = b.at[0] - a.at[0],
       z = b.at[2] - a.at[2];
-    const axis =
-      Math.abs(z) < tolerance ? Math.sign(x) : Math.abs(x) < tolerance ? 2 * Math.sign(z) : 0;
+    if (edge.from === closed?.bend) return false;
+    const bend = edge.to === closed?.bend;
+    const cross = Math.min(Math.abs(x), Math.abs(z));
+    const gap = Math.max(Math.abs(x), Math.abs(z));
+    if (
+      bend &&
+      (cross < swing.min - tolerance ||
+        cross > swing.max + tolerance ||
+        Math.min(Math.abs(gap - 8), Math.abs(gap - 14.7)) > tolerance)
+    )
+      return false;
+    const limit = tolerance + (bend ? swing.max : 0);
+    const axis = Math.abs(z) < limit ? Math.sign(x) : Math.abs(x) < limit ? 2 * Math.sign(z) : 0;
     const p = from + "/" + String(axis),
       q = to + "/" + String(-axis);
     if (!axis || mouths.has(p) || mouths.has(q)) return false;
@@ -176,10 +213,12 @@ export function verifyCirculation(item: SiteItem, mesh: SiteGeometry, closure?: 
     mouths.add(q);
     const dy = b.at[1] - a.at[1];
     if (Math.abs(dy) <= tolerance) {
-      if (!reachable(id, a.at, b.at, mesh, from, to)) return false;
+      if (!(bend ? turned(id, a, b, mesh) : reachable(id, a.at, b.at, mesh, from, to)))
+        return false;
     } else {
       if (
         top ||
+        bend ||
         edge.from !== root ||
         (closed && !closed.allowed.flights.some((f) => f.id === edge.id)) ||
         Math.abs(dy - storey) > tolerance ||

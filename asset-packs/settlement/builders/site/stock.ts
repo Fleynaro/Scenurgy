@@ -9,6 +9,7 @@ import { AssessmentGap, type SiteSurveySpecialist } from "../../site/assessment"
 import { acceptsGraph, topologySize, validGraphLimits } from "../../site/topology";
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
+import { siteOptics } from "./optics";
 import { sitePalette, type Palette } from "./palette";
 import { buildShell, pavedSill } from "./shell";
 import { furniture, lamp } from "./joinery";
@@ -40,6 +41,38 @@ export type StockObservation = ((
  * geometry without a pavement connection. The unplaced stock envelope
  * and its separately verified door apron are never authored by this read. */
 export type SupportDelivery = "without-frontage";
+
+/** @param optics - Local optical receipt or an observation-only pass.
+ * @param owner - Authorized identity. @param material - Material batch.
+ * @param part - Source surface. @param faces - Fan triangle count.
+ * @param optical - Native ray policy. @param solid - Mechanical membership.
+ * @returns True only with both supplied. In particular, a stone colour
+ * cannot fill in a missing contact declaration on a structural surface. */
+export function observedSlot(
+  optics: ReturnType<typeof siteOptics> | undefined,
+  owner: string,
+  material: SiteMaterial,
+  part: string,
+  faces: number,
+  optical?: OpticalSurface,
+  solid?: boolean,
+) {
+  if (
+    typeof solid !== "boolean" ||
+    !optical ||
+    (optical.kind !== "opaque" &&
+      optical.kind !== "ignored" &&
+      !(
+        Object.is(optical.kind, "transmissive") &&
+        Number.isFinite(optical.transmittance) &&
+        optical.transmittance >= 0 &&
+        optical.transmittance <= 1
+      ))
+  )
+    return false;
+  optics?.observe(owner, material, part, faces, optical, solid);
+  return true;
+}
 
 type Shape = (
   s: Stock,
@@ -169,6 +202,10 @@ export interface SiteStockRecipe {
      * surface is emitted. Local exhaustion is not an unsupported asset. */
     probe?: (phase: "trial" | "exhausted") => void,
   ) => void;
+  /** The local verifier requires explicit optical and mechanical membership
+   * on every emitted face, joined before it sees the indexed draw. Omission
+   * preserves legacy readers whose local checks use material defaults. */
+  readonly verifySlots?: "native/v1";
   /** Independently inspect actual local triangles and attributed part ranges at this detail. */
   readonly verify?: (item: SiteItem, geometry: SiteGeometry) => boolean;
 }
@@ -235,6 +272,11 @@ export function siteStockRegistry(
           )))
     )
       throw RangeError("Unbound host socket");
+    if (
+      recipe.verifySlots !== undefined &&
+      (!Object.is(recipe.verifySlots, "native/v1") || typeof recipe.verify !== "function")
+    )
+      throw RangeError("Unbound stock slot reader");
     const steps = recipe.stepsPerStorey;
     if (
       steps !== undefined &&
@@ -378,12 +420,25 @@ export function stockExtents(
         throw error;
       }
     }
+    // The existing 65,536-face ceiling remains in force. For opted-in
+    // verifiers also cap transient slot receipts to 64 bytes per allowed
+    // face on average. Bill one operation for every receipt allocation,
+    // not just successful rooms; a caller abort cannot become a retry.
+    let slotBytes = 65536 * 64;
+    const slots =
+      mesh && recipe.verifySlots
+        ? siteOptics(slotBytes, (bytes) => {
+            slotBytes -= bytes;
+            debit(slotBytes < 0 ? "exhausted" : "trial");
+          })
+        : undefined;
     const frame = new Stock(
       {
         detail,
         // Native landing panels must attest their actual SDK collision
         // and optical policy even on a placement without furniture.
         observeSlots:
+          recipe.verifySlots !== undefined ||
           recipe.stepPanelInsetM !== undefined ||
           inspect?.slotDetail === "both" ||
           inspect?.slotDetail === detail,
@@ -407,6 +462,17 @@ export function stockExtents(
           ) {
             measured.valid = false;
             return;
+          }
+          if (recipe.verifySlots) {
+            try {
+              if (!observedSlot(slots, owner, material, part, points.length - 2, optical, solid)) {
+                measured.valid = false;
+                return;
+              }
+            } catch (error) {
+              measured.valid = false;
+              throw error;
+            }
           }
           try {
             inspect?.(part, points, detail, material, approachOnly, optical, solid);
@@ -438,11 +504,15 @@ export function stockExtents(
       );
       if ("cause" in interrupted) throw interrupted.cause;
       if (!measured.valid || !measured.faces) return;
-      if (
-        mesh &&
-        !recipe.verify?.(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
-      )
-        return;
+      if (mesh) {
+        const geometry = mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 });
+        if (slots) {
+          const receipt = slots.seal(0);
+          receipt.accept(geometry);
+          receipt.finish(geometry);
+        }
+        if (!recipe.verify?.(item, geometry)) return;
+      }
     } catch (error) {
       if ("cause" in interrupted) throw interrupted.cause;
       // Refuse this offer. An unrelated installed constructor can still

@@ -96,6 +96,24 @@ representation without rounding the road to millimetres, accepting a free
 error band or changing any generated vertices. See the
 [projection and triangulation controls](../../../../tests/integration/settlement/site-frontier-support.test.ts).
 
+## Native verification slots
+
+A stock recipe may opt into `verifySlots: "native/v1"` with a required
+`verify` function. Each emitted face must then carry an explicit native
+optical policy **and** a boolean collision policy. Neither a stone tint nor
+a material default certifies a walkable deck. The recipe flag participates
+in the installation lock; omission retains previous nominal verification.
+
+Both [local stock](stock.ts) and [placed stock](placed-stock.ts) join the
+[slot receipts](optics.ts) to the exact ranges of the finished index stream
+before the verifier sees it. Missing, contradictory or unbound policies
+refuse the assignment. For local reads, the existing 65,536-face limit is
+supplemented by at most 4 MiB of transient slot metadata per tier, billed
+against the delivery budget. Placed reads use their caller's byte limit.
+The receipt is local to those buffers, not a second copy of geometry in the
+command. [Curved circulation](../../../levels/site/README.md#curved-terminal-approaches)
+uses this to reject optical-only floors as well as broken portal geometry.
+
 ## Woodland cover
 
 Install `basinSitePack` for the exact 1.0 profile or `habitatSitePack` for

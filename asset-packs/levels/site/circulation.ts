@@ -1,4 +1,5 @@
 import type { BoundedGraph } from "@scenurgy/contracts";
+import { swingTo } from "./turn";
 import { fraction } from "../plan/search";
 import type { Passage, Profile, Room } from "../plan/spec";
 
@@ -21,6 +22,8 @@ export interface Arrangement {
   /** Single circular terminal, or a two-socket round room in a loop. */
   readonly drum: string;
   readonly through: boolean;
+  /** Optional signed transverse travel, metres, of the single-cut terminal. */
+  readonly deflection?: number;
 }
 export type TrialProbe = (phase: "trial" | "exhausted") => void;
 export type CircuitFit = (
@@ -128,6 +131,18 @@ function embed(tree: NonNullable<ReturnType<typeof rooted>>, seed: number, probe
   return { cells, edges, primary, drum, root, order, through: false };
 }
 
+/** @param fallback - Optional larger solver retained by the edition.
+ * @returns Earlier editions first place the original branching trees,
+ * including their seeded portal order and finite trial accounting. */
+export function treeFirst(fallback?: CircuitFit): CircuitFit {
+  return (graph, seed, floors, probe) => {
+    const tree = rooted(graph);
+    const pattern = tree ? embed(tree, seed, probe) : fallback?.(graph, seed, floors, probe);
+    if (!pattern) throw RangeError("Unsupported component graph");
+    return pattern;
+  };
+}
+
 /** @param graph - Sparse explicit topology, free of placement presets.
  * @param seed - Native planner seed. @param floors - Number of elevations.
  * @param width - Inner sweep width, metres. @param height - Doorway height.
@@ -145,12 +160,10 @@ export function circulation(
   height: number,
   aperture: Profile,
   rise: number,
-  close?: CircuitFit,
+  close: CircuitFit = treeFirst(),
   probe?: TrialProbe,
 ) {
-  const tree = rooted(graph);
-  const pattern = tree ? embed(tree, seed, probe) : close?.(graph, seed, floors, probe);
-  if (!pattern) throw RangeError("Unsupported component graph");
+  const pattern = close(graph, seed, floors, probe);
   const { cells, edges, primary, root, drum, through } = pattern;
   const rooms = pattern.order.map((id): Room => {
     // Two adjacent wall cuts consume less than 90 degrees each if
@@ -202,7 +215,9 @@ export function circulation(
       from: nodeId(e.from),
       to: nodeId(e.to),
       bearing,
-      run: gap - radius(e.from) - radius(e.to),
+      ...(pattern.deflection !== undefined && e.to === drum
+        ? swingTo(gap - radius(e.from), radius(e.to), pattern.deflection)
+        : { run: gap - radius(e.from) - radius(e.to) }),
       ...(climb && { stairs: true, rise, finish: { overhead: 0 } }),
       profile,
       endProfile: profile,

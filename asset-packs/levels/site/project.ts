@@ -172,16 +172,48 @@ export function project(
 /** @param frame - Same pose as the finished shell. @param part - Module path.
  * @param tint - Exterior footing. @param a - Actual top edge start.
  * @param b - End. @returns A closed riser down to the survey datum, not
- * a second walkable plane. This also supports irregular circular walls. */
-function support(frame: SiteStockFrame, part: string, tint: number, a: Vec3, b: Vec3) {
-  frame.face(part, "stone", tint, a, b, [b[0], 0, b[2]], [a[0], 0, a[2]]);
+ * a second walkable plane. This also supports irregular circular walls.
+ * @param native - Newer readers measure the footing's own slot, not a
+ * declaration inferred from its colour. Preserve the old nominal stream. */
+function support(
+  frame: SiteStockFrame,
+  part: string,
+  tint: number,
+  a: Vec3,
+  b: Vec3,
+  native: boolean,
+) {
+  if (!native) {
+    frame.face(part, "stone", tint, a, b, [b[0], 0, b[2]], [a[0], 0, a[2]]);
+    return;
+  }
+  const quad: Vec3[] = [a, b, [b[0], 0, b[2]], [a[0], 0, a[2]]];
+  frame.mesh.face(
+    frame.owner,
+    part,
+    "stone",
+    tint,
+    quad.map((v) => frame.point(v)),
+    undefined,
+    undefined,
+    undefined,
+    { kind: "opaque" },
+    true,
+  );
 }
 
 /** @param frame - Planner or worker frame. @param module - Fitted cell or sweep.
  * @param fitPanels - Keep the lining edition local to its offered recipe.
+ * @param native - Require explicit footing policy.
  * @param seed - Stable variation address. Foundations follow the real polygon
  * or tread, so an upper room and stairs are never floating above the terrain. */
-function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitPanels: boolean) {
+function mount(
+  frame: SiteStockFrame,
+  module: AssemblyModule,
+  seed: number,
+  fitPanels: boolean,
+  native: boolean,
+) {
   const prefix = address(module),
     skin = new Skin(prefix, module.finish, frame.fine ? 1 : 2, seed);
   const part = prefix + ".base",
@@ -191,7 +223,7 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
     for (const [i, a] of module.outline.entries()) {
       const b = module.outline[(i + 1) % module.outline.length];
       if (!b) throw RangeError("Open Levels footprint");
-      support(frame, part, tint, [a[0], module.at[1], a[1]], [b[0], module.at[1], b[1]]);
+      support(frame, part, tint, [a[0], module.at[1], a[1]], [b[0], module.at[1], b[1]], native);
     }
   } else {
     corridor(skin, module, fitPanels);
@@ -205,8 +237,8 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
         if (!p || !q) throw RangeError("Missing Levels edge");
         // The two parallel plinth edges have opposite exterior normals.
         const end: Vec3 = module.steps ? [q[0], p[1], q[2]] : q;
-        if (index === 0) support(frame, part, tint, p, end);
-        else support(frame, part, tint, end, p);
+        if (index === 0) support(frame, part, tint, p, end, native);
+        else support(frame, part, tint, end, p, native);
       }
       a = b;
     }
@@ -219,6 +251,7 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
  * @param degree - Required number of sockets at the branch landing.
  * @param graphOperation - Input authority for an explicit topology, if installed.
  * @param close - Optional bounded closure support, never set by authored data.
+ * @param native - Explicit slot contract including the plinth and sill.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
@@ -228,6 +261,7 @@ export function buildWing(
   degree: Junction = 0,
   graphOperation?: string,
   close?: CircuitFit,
+  native = false,
 ): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access, probe) => {
     if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
@@ -242,8 +276,8 @@ export function buildWing(
       close,
       probe,
     );
-    for (const cell of cells) mount(frame, cell, seed, fitPanels);
-    for (const run of runs) mount(frame, run, seed, fitPanels);
+    for (const cell of cells) mount(frame, cell, seed, fitPanels, native);
+    for (const run of runs) mount(frame, run, seed, fitPanels, native);
     const [x, , z] = entry.b.at;
     const inner = entry.b.width / 2;
     support(
@@ -252,6 +286,7 @@ export function buildWing(
       entry.finish.deck,
       [x + inner, datum, z],
       [x - inner, datum, z],
+      native,
     );
     if (!access) return;
     const outer = roadSection(depth / item.depth).pathHalf;
