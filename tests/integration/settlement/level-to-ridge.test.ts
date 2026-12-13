@@ -1,3 +1,4 @@
+import { readFaces } from "@scenurgy/generation/routes/mesh";
 import { assert, expect, it } from "vitest";
 import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
@@ -8,6 +9,7 @@ import {
   materializeThrough,
   verifySite,
   siteFlights,
+  siteRangeBehavior,
   type SiteSketch,
   type SiteGeometry,
   type SitePlan,
@@ -136,6 +138,33 @@ async function publish(exit: "front" | "rear" | "upper" = "front") {
   }
 }
 
+function upperDatum(mesh: SiteGeometry, floor: number) {
+  // A legal Grade + Levels rise does not imply a route-kernel datum.
+  // Test the real terminal fan, not a rounded survey or the requested step.
+  const xyz: number[] = [];
+  for (const batch of mesh.batches)
+    for (const run of batch.parts) {
+      if (run.owner !== "lodge" || run.part !== "cell.n_d.floor.deck") continue;
+      expect(siteRangeBehavior(batch, run)).toMatchObject({ solid: true, opaque: true });
+      for (const i of batch.indices.subarray(
+        run.firstFace * 3,
+        (run.firstFace + run.faceCount) * 3,
+      ))
+        xyz.push(...batch.positions.subarray(i * 3, i * 3 + 3));
+    }
+  const positions = new Float32Array(xyz);
+  const indices = Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
+  assert(indices.length >= 3 && positions.every((v, k) => k % 3 !== 1 || v === floor));
+  expect(Number.isInteger(floor * 2000)).toBe(false);
+  const x = Number(positions[0]),
+    z = Number(positions[2]);
+  expect(readFaces({ positions, indices }, [Math.trunc(x) * 2000, 0, Math.trunc(z) * 2000])).toBe(
+    "InvalidMesh",
+  );
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.info("Measured sealed datum in m", floor);
+}
+
 function witness(plan: SitePlan, mesh: SiteGeometry) {
   const lodge = plan.placed.find((m) => m.id === "lodge"),
     cave = plan.placed.find((m) => m.id === "gap"),
@@ -169,6 +198,7 @@ function witness(plan: SitePlan, mesh: SiteGeometry) {
     rear: rear.length,
   });
   expect(rooms.floor("d")[1] - rooms.floor("a")[1]).toBeCloseTo((31 * 53) / 512, 5);
+  upperDatum(mesh, rooms.floor("d")[1]);
   return { street, rooms, shaft };
 }
 

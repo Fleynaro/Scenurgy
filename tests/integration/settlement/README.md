@@ -536,6 +536,39 @@ without a committed batch. This is not a direct upper-floor tunnel,
 automatic navigation, a default tool or a release gate.
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/level-to-ridge.test.ts --maxWorkers=1 --minWorkers=1`.
 
+### Raised Levels port vs. installed terminal
+
+[Detached socket survey](raised-module.test.ts) uses an unmodified
+`buildModule` cell at +3 m with a named `cell.loft.port.adit` attachment,
+an 8 m Levels run and the tested Nature subtractive volume. The terrain
+side supplies a measured Approach, **not** a Levels SDK port. Its test
+field has a fixture pin, not an excavation grant. This does not place a
+loft in a World or provide stairs to it.
+
+At LOD 0 and 2, only triangles provably disjoint from the complete
+17 × 0.7 × 1.8 m walk box may be skipped before the half-mm route reader.
+No vertex is snapped. Both joints and all three owned floor strips must
+pass independently on draw and contact triangles. Havok receives the
+**unfiltered** bodies, tests both directions, the owners either side of
+each joint and the rock roof. An intact wall in either stream fails its
+joint. An unrelated closed cell between the joints leaves both end strips
+clear but blocks the full transfer, including an attributed native hit.
+
+In contrast, the [actual cold terminal](level-to-ridge.test.ts) at
+4.258984088897705 m is sealed **and** its delivered floor is off the
+half-mm lattice on both tiers. Even granting a name would not make
+`readFaces` accept it. A real link needs:
+
+1. An external socket distinct from an internal Levels edge (owner,
+   terminal, pose, clear width and height) and a compatible measured
+   datum or a newly surveyed transition, never rounded existing vertices.
+2. A reserved transfer, independently supported for its full length and
+   clear against **every** intersecting owner, not two passing endpoints.
+3. A matching authorized cut and protected substrate receipt, replayed
+   together with the socket and two-tier transfer under their exact pins.
+
+Run `npm exec -- vitest run tests/integration/settlement/raised-module.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20
