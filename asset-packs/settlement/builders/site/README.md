@@ -964,6 +964,19 @@ There is no new authority to clear a station, move a root or use distant
 geometry as live collision. Wood remains solid under the land owner;
 leaves remain opaque but non-rigid. No default or prior save changes.
 
+![Same near shrub: a traced blade formerly behind the slope now clears it](thicket.png)
+
+CPU depth diagnostic, **not** a Babylon screenshot. Seed 971033,
+`plant:7:6:shrub:cane-2-leaf-0`, near indexed ground and that shrub
+only. The tracked leaf's highest corner is 814 mm below its own ground
+column before fitting and 693 mm above its new column afterwards. Its
+dashed footprint is a diagnostic overlay on the old occluded triangle
+projection; gold is an inspection colour. Both views are orthographic
+(2.65 m wide, 58° azimuth from +Z towards +X, 16° elevation, centred
+0.72 m above the unchanged collar). Vertex tints and normals use simple
+diffuse shading. Three sparse stems still read as a low-cost projection;
+this is attachment evidence, not validation of dense foliage or PBR.
+
 [Paired checks](../../../../tests/integration/settlement/thicket.test.ts)
 cover two remote river orientations and a retained lake slope using the
 same geometry path. They do not establish a mobile performance result.
