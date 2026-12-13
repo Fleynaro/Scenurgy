@@ -48,6 +48,7 @@ function shade(tint: number, axis: 0 | 1 | 2, vertices: readonly Vec3[]) {
  * Levels assembly, including its structural contact and optical partition.
  * @param addressSlot - Optional explicit matching address for an owned
  * contact. Neither positions nor contact/optical membership may change.
+ * @param pairedPanels - Emit outward triangles in bounded local batches.
  * Keep native slot addresses even when multiple paints share a Site draw.
  * Native Levels lining faces the visitor. A surveyed parcel can also be
  * inspected from outdoors, where a single-sided wall would disappear. */
@@ -55,6 +56,7 @@ export function project(
   frame: SiteStockFrame,
   skin: Skin,
   addressSlot?: (slot: string) => ContactFinish | undefined,
+  pairedPanels = false,
 ) {
   for (const [paint, group] of skin.groups) {
     const material = materials[substance(paint, skin.style)];
@@ -81,6 +83,28 @@ export function project(
     for (const { slot, firstIndex, indexCount, contactOffset } of group.surfaces) {
       const surface = addressSlot?.(slot);
       const role = surface?.flightRole ? ([surface.flightRole] as const) : noFlight;
+      const exterior =
+        contactOffset !== undefined && paint !== "deck" && !slot.endsWith(".riser.rib");
+      // The material writer joins *adjacent* owner/part runs. Alternating
+      // glass, outer.glass, glass, ... spent an optical receipt per triangle.
+      // Buffer at most 16 previously computed reverse faces of this same
+      // slot. Their winding, material, tint, collision flag and individual
+      // names remain exact, including on the independent cold projection.
+      const back: Vec3[][] | undefined = exterior && pairedPanels ? [] : undefined;
+      function reverse(points: Vec3[]) {
+        frame.mesh.face(
+          frame.owner,
+          "outer." + slot,
+          material,
+          tint,
+          points,
+          undefined,
+          undefined,
+          undefined,
+          optical,
+          false,
+        );
+      }
       for (let j = firstIndex; j < firstIndex + indexCount; j += 3) {
         const a = vertex(j),
           b = vertex(j + 1),
@@ -123,19 +147,15 @@ export function project(
         // needs an outward face. Give it a separate range so one glass
         // pane still has exactly one collision surface, and never replicate
         // the walking plane, hollow detail, lamps or interior trim.
-        if (contactOffset !== undefined && paint !== "deck" && !slot.endsWith(".riser.rib"))
-          frame.mesh.face(
-            frame.owner,
-            "outer." + slot,
-            material,
-            tint,
-            [A, C, B],
-            undefined,
-            undefined,
-            undefined,
-            optical,
-            false,
-          );
+        if (!exterior) continue;
+        if (!back) reverse([A, C, B]);
+        else {
+          back.push([A, C, B]);
+          if (back.length === 16 || j + 3 === firstIndex + indexCount) {
+            for (const tri of back) reverse(tri);
+            back.length = 0;
+          }
+        }
       }
     }
     if (corners.length) {
@@ -210,6 +230,7 @@ function support(
  * @param fitPanels - Keep the lining edition local to its offered recipe.
  * @param native - Require explicit footing policy.
  * @param roles - Optional mechanical join for an actual inter-storey flight.
+ * @param pairedPanels - Compact only the separate envelope receipts.
  * @param seed - Stable variation address. Foundations follow the real polygon
  * or tread, so an upper room and stairs are never floating above the terrain. */
 function mount(
@@ -219,6 +240,7 @@ function mount(
   fitPanels: boolean,
   native: boolean,
   roles?: ReadonlyMap<string, string>,
+  pairedPanels = false,
 ) {
   const prefix = address(module),
     skin = new Skin(prefix, module.finish, frame.fine ? 1 : 2, seed);
@@ -258,6 +280,7 @@ function mount(
           return flightRole ? { name: slot, flightRole } : undefined;
         }
       : undefined,
+    pairedPanels,
   );
 }
 
@@ -268,6 +291,7 @@ function mount(
  * @param close - Optional bounded closure support, never set by authored data.
  * @param native - Explicit slot contract including the plinth and sill.
  * @param steps - Bind actual floor fan and stair surfaces to measured walking.
+ * @param relay - Admit two flights with independent lower and upper fans.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
@@ -279,6 +303,7 @@ export function buildWing(
   close?: CircuitFit,
   native = false,
   steps = false,
+  relay = false,
 ): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access, probe) => {
     if (item.topology?.operation !== graphOperation) throw RangeError("Wrong topology authority");
@@ -293,27 +318,38 @@ export function buildWing(
       close,
       probe,
       steps ? nativeStorey : undefined,
+      relay,
     );
     // A graph can change which ending, orientation and floor carries
     // the vertical link. Resolve only after the bounded station solver;
     // never parse node names or rebuild the plan to recover that choice.
     let roles: Map<string, string> | undefined;
     if (steps && item.floors > 1) {
-      const climbs = runs.filter((run) => run.steps > 0);
-      const climb = climbs[0];
-      if (!climb || climbs.length !== 1) throw RangeError("Missing unique graph flight");
-      roles = new Map([
-        ["cell." + climb.from + ".floor.deck", "stride.0.origin"],
-        ["cell." + climb.to + ".floor.deck", "stride.0.tread." + String(climb.steps)],
-      ]);
-      for (let i = 0; i < climb.steps; i++) {
-        const bay = "link." + climb.id + ".bay." + String(i);
-        roles.set(bay + ".tread.deck", "stride.0.tread." + String(i));
-        roles.set(bay + ".riser.rib", "stride.0.riser." + String(i));
+      const climbs = runs.filter((run) => run.steps > 0).sort((a, b) => a.a.at[1] - b.a.at[1]);
+      if (climbs.length !== item.floors - 1 || (!relay && climbs.length !== 1))
+        throw RangeError("Missing graph flight");
+      roles = new Map();
+      for (const [floor, climb] of climbs.entries()) {
+        const prefix = "stride." + String(floor) + ".";
+        const origin = "cell." + climb.from + ".floor.deck",
+          end = "cell." + climb.to + ".floor.deck";
+        if (
+          roles.has(origin) ||
+          roles.has(end) ||
+          Math.abs(climb.a.at[1] - datum - floor * nativeStorey) > 0.00003
+        )
+          throw RangeError("Unbound graph landing");
+        roles.set(origin, prefix + "origin");
+        roles.set(end, prefix + "tread." + String(climb.steps));
+        for (let i = 0; i < climb.steps; i++) {
+          const bay = "link." + climb.id + ".bay." + String(i);
+          roles.set(bay + ".tread.deck", prefix + "tread." + String(i));
+          roles.set(bay + ".riser.rib", prefix + "riser." + String(i));
+        }
       }
     }
-    for (const cell of cells) mount(frame, cell, seed, fitPanels, native, roles);
-    for (const run of runs) mount(frame, run, seed, fitPanels, native, roles);
+    for (const cell of cells) mount(frame, cell, seed, fitPanels, native, roles, relay);
+    for (const run of runs) mount(frame, run, seed, fitPanels, native, roles, relay);
     const [x, , z] = entry.b.at;
     const inner = entry.b.width / 2;
     support(

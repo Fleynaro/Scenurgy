@@ -75,6 +75,7 @@ export type Junction = 0 | 3 | 4;
  * @param close - Optional bounded circuit planner from this provider edition.
  * @param probe - Optional shared search meter for registered component providers.
  * @param pitch - Exact structural pitch under the installed contact edition.
+ * @param relay - This recipe can assign a second independently landed flight.
  * @returns A connected instance of the normal Levels graph grammar. The
  * central, rectangular bay is the survey's measured furnishing host. Extra
  * cells grow independently at the two free ends of its required through aisle;
@@ -91,8 +92,13 @@ export function planWing(
   close?: CircuitFit,
   probe?: TrialProbe,
   pitch = storey,
+  relay = false,
 ) {
-  if (floors !== 1 && !(extended && floors === 2)) throw RangeError("Unserved deck count");
+  if (
+    floors !== 1 &&
+    !(extended && (floors === 2 || (relay && floors === 3 && graphDemand && close)))
+  )
+    throw RangeError("Unserved deck count");
   const finish = lining(style, seed);
   const aperture: Profile = fraction(seed, "vault") > style.period ? "arch" : "chamfer";
   const width = 2.64 + fraction(seed, "span") * 0.48;

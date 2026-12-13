@@ -81,7 +81,7 @@ function offsetDomain(pattern: Arrangement, branch: Edge, seed: number, floors: 
   const sign = Math.sign(inward) || (fraction(seed, "hand/" + branch.id) < 0.5 ? -1 : 1);
   const deflection =
     sign * (swing.min + (swing.max - swing.min) * fraction(seed, "swing/" + branch.id));
-  const z = 8 * b[1] - (floors === 2 && b[1] < 0 ? 6.7 : 0);
+  const z = 8 * b[1] - Math.min(floors - 1, -b[1]) * 6.7;
   return { id: branch.to, deflection, reversible: inward === 0, x: 8 * b[0], z, dx, dz };
 }
 
@@ -93,7 +93,7 @@ function offsetDomain(pattern: Arrangement, branch: Edge, seed: number, floors: 
  * exhaust the paired 2.61 m radial reserves. Try at most four combinations
  * without re-running the station search. The native solver still checks
  * every swept segment and fitted room by SAT after this cheap filter. */
-function bend(
+export function bend(
   pattern: Arrangement,
   branches: readonly Edge[],
   seed: number,

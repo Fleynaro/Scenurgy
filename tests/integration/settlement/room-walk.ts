@@ -167,7 +167,8 @@ export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePl
     ).toEqual([]);
     expect([...inventory].filter((id) => !retreat.has(id))).toEqual([]);
     for (const group of [onward, retreat]) expect(group.has("link.entry.approach")).toBe(true);
-    expect({ rise, down }).toEqual({ rise: 31, down: 31 });
+    const expected = 31 * (host.floors - 1);
+    expect({ rise, down }).toEqual({ rise: expected, down: expected });
     const last = c.snapshot();
     if (!last) throw Error("No return");
     expect(last.centre[0]).toBeCloseTo(start[0], 5);

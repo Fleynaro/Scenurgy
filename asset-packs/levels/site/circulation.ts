@@ -17,8 +17,10 @@ export interface Arrangement {
   readonly order: readonly string[];
   readonly cells: ReadonlyMap<string, Station>;
   readonly edges: readonly Edge[];
-  /** The only edge allowed to rise, and only for a two-floor request. */
+  /** First rising edge at the entrance; absent in a flat station fit. */
   readonly primary: Edge | undefined;
+  /** Only the opt-in cascading solver assigns a second independent flight. */
+  readonly secondary?: Edge;
   /** Single circular terminal, or a two-socket round room in a loop. */
   readonly drum: string;
   readonly through: boolean;
@@ -196,9 +198,11 @@ export function circulation(
     const a = cells.get(e.from),
       b = cells.get(e.to);
     if (!a || !b) throw Error("Unmeasured endpoint");
-    const climb = e === primary && floors === 2;
+    const climb = (e === primary && floors > 1) || e === pattern.secondary;
     const bearing = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    const gap = floors === 2 && a[1] !== b[1] && Math.max(a[1], b[1]) === 0 ? 14.7 : 8;
+    // Stretch the whole interval, not just the stair, so independent
+    // coplanar loops still close on the same sockets after the ascent.
+    const gap = a[1] !== b[1] && -Math.max(a[1], b[1]) < floors - 1 ? 14.7 : 8;
     // Give both sockets the same local cross section. A single flat layer
     // of facing over a twisted, short round-to-square adapter can sink into
     // its backing before reaching the next bay. Neighbouring arms still

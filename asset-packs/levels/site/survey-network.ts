@@ -16,6 +16,8 @@ export const circulationOperation = "rooms:circulation";
  * @param start - End of the bottom platform (-Z). @param end - Upper lip (+Z).
  * @param measuredPitch - Bind both triangles of every named tread and riser
  * for the resident edition without reinterpreting old floor-only checks.
+ * @param route - On a two-flight graph, independent axis, base elevation
+ * and the only other admitted stair ID. No other flight may lend a panel.
  * @returns Exact transverse coverage and ordered vertical progress of all
  * named treads. verifyWing separately measures continuous shoulder cuts and
  * the ceiling. An arbitrary staircase in a neighbouring branch is not proof. */
@@ -25,6 +27,7 @@ function flight(
   start: number,
   end: number,
   measuredPitch?: number,
+  route?: { x: number; y: number; peer: string },
 ) {
   const pitch = measuredPitch ?? storey;
   const steps = Math.ceil(pitch / (sitePedestrian.stepMetres - 0.001));
@@ -34,6 +37,7 @@ function flight(
       const riser = measuredPitch !== undefined && range.part.endsWith(".riser.rib");
       if (!riser && !range.part.endsWith(".tread.deck")) continue;
       const match = /^link\.([^.]+)\.bay\.(\d+)\.(?:tread\.deck|riser\.rib)$/u.exec(range.part);
+      if (route && match?.[1] === route.peer) continue;
       if (match?.[1] !== id || range.faceCount !== 2 || covered.has(range.part)) return false;
       covered.add(range.part);
       const i = Number(match[2]);
@@ -44,7 +48,7 @@ function flight(
         const { solid, opaque } = siteRangeBehavior(batch, range);
         if (!solid || !opaque) return false;
         const corners = Array.from({ length: 6 }, (_, j) => point(batch, 3 * range.firstFace + j));
-        const y = datum + (pitch * i) / steps;
+        const y = (route?.y ?? datum) + (pitch * i) / steps;
         const panel = {
           x: Math.min(...corners.map((v) => v[0])),
           X: Math.max(...corners.map((v) => v[0])),
@@ -59,8 +63,8 @@ function flight(
         // Here prove their winding and two diagonally complementary halves
         // from the graph's measured platform lips, not a declared role.
         if (
-          panel.x > -radius ||
-          panel.X < radius ||
+          panel.x > (route?.x ?? 0) - radius ||
+          panel.X < (route?.x ?? 0) + radius ||
           !acceptStepFace(panel, corners.slice(0, 3)) ||
           !acceptStepFace(panel, corners.slice(3)) ||
           panel.seen !== 15
@@ -93,7 +97,7 @@ function flight(
 
 /** @param graph - Mandatory endpoint pairs as independently admitted.
  * @param measured - Resolved floor centres and their actual outlines.
- * @param floors - One level or a single rise.
+ * @param floors - One elevation, a single flight, or two nested flights.
  * @param admit - This recipe’s structural contract, never a seeded solver.
  * @param sweep - Require a laterally displaced free terminal.
  * @param selected - Optional directed links whose terminal fans must move.
@@ -115,7 +119,7 @@ function closureRoot(
   const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
   const front = Math.max(...[...measured.values()].map((fan) => fan.at[2]));
-  const rows = floors === 2 ? [0, 14.7, 22.7] : [0, 8, 16];
+  const rows = floors === 3 ? [0, 14.7, 29.4] : floors === 2 ? [0, 14.7, 22.7] : [0, 8, 16];
   const placed = new Map<string, readonly [number, number]>();
   const occupied = new Set<number>();
   let root: (typeof graph.nodes)[number] | undefined;
@@ -141,7 +145,11 @@ function closureRoot(
       // 48-sided drum adds under 6 mm. Never accept an oversized room
       // reaching another station just because its centre was distinct.
       fan.rim.some((p) => Math.max(Math.abs(p[0] - x), Math.abs(p[2] - z)) > 2.61) ||
-      Math.min(Math.abs(y - datum), Math.abs(y - datum - pitch)) > tolerance
+      Math.min(
+        Math.abs(y - datum),
+        Math.abs(y - datum - pitch),
+        floors === 3 ? Math.abs(y - datum - 2 * pitch) : Infinity,
+      ) > tolerance
     )
       return;
     if (mobile) {
@@ -186,6 +194,7 @@ function closureRoot(
  * @param sweep - Admit the bent socket reader instead of a direct horizontal chord.
  * @param selector - Only this edition may accept explicit edge labels.
  * @param measuredPitch - Installed structural pitch, not a reported mesh extent.
+ * @param relay - Allow exactly one further flight in a distinct column.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
 export function verifyCirculation(
@@ -195,8 +204,11 @@ export function verifyCirculation(
   sweep = false,
   selector?: string,
   measuredPitch?: number,
+  relay = false,
 ) {
   const pitch = measuredPitch ?? storey;
+  const paired = item.floors === 3;
+  if (item.floors > 2 && (!paired || !relay || !measuredPitch || !sweep)) return false;
   const topology = item.topology;
   if (
     topology?.operation !== circulationOperation ||
@@ -259,7 +271,23 @@ export function verifyCirculation(
     if (shape) drums++;
   }
   const mouths = new Set<string>([nodeId(root) + "/2"]);
-  let top: string | undefined;
+  // Reconstruct vertical order from measured landing fans, never from
+  // solver iteration order or the name chosen for a stair. A connected
+  // graph with exactly one inter-deck edge at each grade proves each of
+  // those edges is a cut: an alternative path would change height too.
+  const rises = new Map<
+    number,
+    {
+      id: string;
+      x: number;
+      y: number;
+      upperZ: number;
+      lowerZ: number;
+      start: number;
+      end: number;
+      to: string;
+    }
+  >();
   for (const edge of topology.graph.edges) {
     const from = nodeId(edge.from),
       to = nodeId(edge.to),
@@ -292,28 +320,53 @@ export function verifyCirculation(
       if (!(bend ? turned(id, a, b, mesh) : reachable(id, a.at, b.at, mesh, from, to)))
         return false;
     } else {
+      const level = paired && Math.abs(a.at[1] - datum - pitch) <= tolerance ? 1 : 0;
       if (
-        top ||
+        rises.has(level) ||
         bend ||
-        edge.from !== root ||
-        (closed && !closed.allowed.flights.some((f) => f.id === edge.id)) ||
+        (level === 0
+          ? edge.from !== root || (closed && !closed.allowed.flights.some((f) => f.id === edge.id))
+          : Math.abs(a.at[0]) < 8 - tolerance ||
+            Math.abs(first.at[2] - a.at[2] - 14.7) > tolerance) ||
         Math.abs(dy - pitch) > tolerance ||
-        axis !== -2 ||
-        !flight(
-          mesh,
-          id,
-          Math.min(...a.rim.map((v) => v[2])),
-          Math.max(...b.rim.map((v) => v[2])),
-          measuredPitch,
-        )
+        axis !== -2
       )
         return false;
-      top = to;
+      rises.set(level, {
+        id,
+        x: a.at[0],
+        y: a.at[1],
+        upperZ: b.at[2],
+        lowerZ: a.at[2],
+        start: Math.min(...a.rim.map((v) => v[2])),
+        end: Math.max(...b.rim.map((v) => v[2])),
+        to,
+      });
     }
   }
-  return (
-    drums === (topology.selection?.edges.length ?? 1) &&
-    (item.floors === 2) === (top !== undefined) &&
-    verifyWing(true, item, mesh, top ?? nodeId(root), pitch)
+  if (drums !== (topology.selection?.edges.length ?? 1) || rises.size !== item.floors - 1)
+    return false;
+  for (const [level, span] of rises) {
+    const peer = rises.get(1 - level);
+    if (
+      !flight(
+        mesh,
+        span.id,
+        span.start,
+        span.end,
+        measuredPitch,
+        peer ? { x: span.x, y: span.y, peer: peer.id } : undefined,
+      )
+    )
+      return false;
+  }
+  const upper = rises.get(1);
+  return verifyWing(
+    true,
+    item,
+    mesh,
+    rises.get(0)?.to ?? nodeId(root),
+    pitch,
+    upper ? { x: upper.x, from: upper.upperZ, to: upper.lowerZ } : undefined,
   );
 }

@@ -138,7 +138,7 @@ export function planInteriorStations(
 }
 
 /** @param graph - A simple connected graph admitted by this edition.
- * @param seed - Addressed candidate order. @param floors - One or two.
+ * @param seed - Addressed candidate order. @param floors - Requested elevations.
  * @param admit - Installed structural policy, defaulting to the retained single circuit.
  * @param propagation - Optional larger search edition, with a caller-owned
  * debit hook and a local allowance that may only be lowered, never reset.
@@ -150,7 +150,13 @@ export function embedCircuit(
   seed: number,
   floors: number,
   admit = circuit,
-  propagation?: { probe?: TrialProbe | undefined; allowance?: number },
+  propagation?: {
+    probe?: TrialProbe | undefined;
+    allowance?: number;
+    /** Optional compatible second-flight destinations, computed from incidence.
+     * No secondary search may reset the same station account. */
+    nextFlights?: (primary: BoundedGraph["edges"][number]) => BoundedGraph["edges"];
+  },
 ): Arrangement {
   const geometry = admit(graph);
   if (!geometry) throw RangeError("Invalid circulation loop");
@@ -173,8 +179,31 @@ export function embedCircuit(
     }
     probe?.("trial");
   }
-  function fit(): boolean {
-    if (selected.size === graph.nodes.length) return true;
+  type Edge = (typeof graph.edges)[number];
+  let secondary: Edge | undefined;
+  // A second rise occupies the second longitudinal interval on one
+  // column. Its lower landing belongs exclusively to that flight, so
+  // it cannot reuse the first flight's receiving fan. Propagate while
+  // assigning cells rather than retrying a completed floor plan.
+  function fit(follow?: readonly Edge[]): boolean {
+    const viable = follow?.filter((e) => {
+      const a = selected.get(e.from),
+        b = selected.get(e.to);
+      if (a === undefined && b === undefined) return true;
+      const start = a ?? Number(b) - 5;
+      return (
+        start >= 5 &&
+        start < 10 &&
+        start !== 7 &&
+        (a !== undefined || !used.has(start)) &&
+        (b === undefined ? !used.has(start + 5) : b === start + 5)
+      );
+    });
+    if (viable && !viable.length) return false;
+    if (selected.size === graph.nodes.length) {
+      secondary = viable?.[0];
+      return true;
+    }
     const supported = refine?.(selected);
     if (refine && !supported) return false;
     let next: string | undefined,
@@ -212,7 +241,7 @@ export function embedCircuit(
       charge();
       selected.set(next, p);
       used.add(p);
-      if (fit()) return true;
+      if (fit(viable)) return true;
       selected.delete(next);
       used.delete(p);
     }
@@ -220,7 +249,7 @@ export function embedCircuit(
   }
   for (const root of roots.sort(byAddress("circuit/entry/"))) {
     const choices =
-      floors === 2
+      floors >= 2
         ? flights
             .filter((e) => e.from === root)
             .sort((a, b) => byAddress("circuit/rise/")(a.id, b.id))
@@ -237,7 +266,9 @@ export function embedCircuit(
         selected.set(primary.to, 7);
         used.add(7);
       }
-      if (!fit()) continue;
+      const follow = floors === 3 && primary ? propagation?.nextFlights?.(primary) : undefined;
+      if (floors === 3 && !follow) continue;
+      if (!fit(follow)) continue;
       const cells = new Map<string, readonly [number, number]>();
       for (const [id, i] of selected) {
         const station = stations[i];
@@ -260,6 +291,7 @@ export function embedCircuit(
         order: graph.nodes,
         edges: graph.edges,
         primary,
+        ...(secondary && { secondary }),
         drum,
         through: neighbours.get(drum)?.length === 2,
       };

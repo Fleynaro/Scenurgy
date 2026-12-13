@@ -250,6 +250,33 @@ over both levels and through both turns. Pushing beyond either sealed
 room must stop at the real wall before reversing. This is a bounded
 physical walk, not automatic pathfinding or certification of all graphs.
 
+### Two independently landed flights
+
+The optional `relayRooms` **1.10.0** offer is not a replacement for the
+1.9.0 Player tool or its saves. It accepts the same circulation graph,
+directed terminal selections and furnishing contracts, now with up to three
+storeys in a 39 × 84 m reservation. The address of the first staircase
+comes from an admissible entrance cut. A [low-link pass](relay.ts) then
+finds possible second cuts in the upper component. They share neither a
+landing fan nor a pinned terminal. [Station search](circuit.ts) narrows
+those choices as it fills the same 5 × 3 lattice, under the same 1,024
+trial limit. Both rise intervals are 14.7 m long across the entire floor
+plan, so adjoining circuits still close.
+
+The [receiver](survey-network.ts) recovers elevation and column from real
+floor fans. It independently checks both staircases, the adjoining
+clearances, tread and riser aliases, and all other seams on both details.
+Two independent 31-riser flights spend 62 of the 64 shared Site risers.
+A third flight, a shared landing or a bypass around a rise cannot fit.
+The 65,536-face and 4 MiB optical rehearsal caps are unchanged: the
+[projector](project.ts) groups at most 16 reverse faces of a single named
+panel so adjacent optical spans can coalesce without losing faces.
+
+The [held-out tests](../../../tests/integration/player/interior-relays.test.ts)
+compare per-part face streams, exercise changing graph incidence and names,
+and walk from a signed street through a furnished cold world and back.
+They do not claim arbitrary multilevel embeddings or automatic routing.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

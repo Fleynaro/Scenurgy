@@ -15,6 +15,7 @@ import {
   supportedNetwork,
 } from "./site/circuit";
 import { curveAt, planTurns, selectedTurns, turnLimit, turningNetwork } from "./site/turn";
+import { relayTurns } from "./site/relay";
 import { rooted, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
@@ -407,6 +408,48 @@ export const walkableRooms: SiteProviderPack = {
           0,
           circulationOperation,
           selection ? selectedTurns(selection.edges) : planTurns,
+          true,
+          true,
+        )(frame, item, ...args);
+      },
+    },
+  ],
+};
+
+/** A different parcel envelope and proof make this a new opt-in edition.
+ * Two longitudinal intervals of 14.7 m each fit behind the existing core.
+ * 4.2 (core) + 2.5 (apron) + 2.6 (entry) + 29.4 + 2.61 (rear rim)
+ * leaves 0.69 m in the 42 m half-depth. No old parcel borrows that space.
+ * The same graph, selector and stock slots still drive all three tiers. */
+export const relayRooms: SiteProviderPack = {
+  ...walkableRooms,
+  version: "1.10.0",
+  usage: {
+    ...walkableRooms.usage,
+    [circulationOperation]:
+      "Fit 3–15 rooms and up to 22 passages on three station rows. For three levels, require a curved interior and two nested cuts with separate landing rooms. Select only horizontal terminal turns. The planner chooses the flights and all poses.",
+  },
+  recipes: [
+    ...current.recipes,
+    {
+      ...selected,
+      version: "1.10.0",
+      maxFloors: 3,
+      parcel: { widthM: 39, depthM: 84 },
+      stepsPerStorey: stairCount,
+      stepSlots: "named-fans/v1",
+      verify: (item, mesh) =>
+        verifyCirculation(item, mesh, turningNetwork, true, curveAt, nativeStorey, true),
+      build(frame, item, ...args) {
+        const selection = item.topology?.selection;
+        if (selection && selection.operation !== curveAt) throw RangeError("Wrong edge authority");
+        buildWing(
+          true,
+          true,
+          0,
+          circulationOperation,
+          relayTurns(selection?.edges),
+          true,
           true,
           true,
         )(frame, item, ...args);

@@ -15,6 +15,11 @@ transfer harness, the cold journal restores against an independent install,
 and the foreground mesh drives a Havok walk along both turns and all steps
 back to the original street. Standard refuses the foreign command.
 
+[Held-out interiors](interior-relays.test.ts) checks a different graph with
+two hard street stations under that same tool. The optional three-storey
+provider is installed separately for the second walk, not added to the menu.
+Both walks start after checkpoint recovery and use the real stationary furniture.
+
 [The held-out watershed](p20-nature.test.ts) goes through installed Standard, cold recovery,
 real transfer buffers under local scheduling and [independent material probes](p20-nature-probe.ts).
 The [director brief](p20-nature-input.ts) contains only outlines, area and proximity goals,

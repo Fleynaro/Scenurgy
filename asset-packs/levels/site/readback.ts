@@ -53,6 +53,8 @@ export function cut(x: number, tri: Vec3[]): Section | undefined {
  * @param item - Hard placement and storey claims. @param mesh - One physical LOD.
  * @param arrival - Exact landing at the end of the street-to-floor route.
  * @param pitch - Exact storey height, independent of the delivered triangles.
+ * @param relay - Optional second flight's chamber centres. They identify
+ * a disjoint clearance strip but supply no floors or collision evidence.
  * @returns Evidence from real triangle spans along the through aisle. Blocker
  * bounds are deliberately conservative. An extra partition, absent tread,
  * unreachable upper floor or a changed sill cannot be accepted by slot count. */
@@ -62,6 +64,7 @@ export function verifyWing(
   mesh: SiteGeometry,
   arrival = "rear",
   pitch = storey,
+  relay?: { x: number; from: number; to: number },
 ): boolean {
   const { min, max } = mesh.bounds;
   const width = mesh.coverage.cellSize * item.width,
@@ -73,14 +76,21 @@ export function verifyWing(
     min[2] < -end - tolerance ||
     Math.abs(max[2] - end) > tolerance ||
     Math.abs(min[1]) > tolerance ||
-    max[1] > 9
+    max[1] > 9 + (relay ? pitch : 0) ||
+    (relay !== undefined &&
+      (item.floors !== 3 || relay.from >= relay.to || Math.abs(relay.x) < 2 * radius))
   )
     return false;
-  const rays = [-radius, 0, radius].map((x) => ({
-    x,
-    walls: [] as Section[],
-    floor: [] as Section[],
-  }));
+  const firstArrival = relay ? 1 : item.floors - 1;
+  const stations = (axis: number, upper: boolean) =>
+    [-radius, 0, radius].map((offset) => ({
+      x: axis + offset,
+      upper,
+      walls: [] as Section[],
+      floor: [] as Section[],
+    }));
+  const rays = stations(0, false);
+  if (relay) rays.push(...stations(relay.x, true));
   let start = 0,
     service = 0,
     rear = 0,
@@ -103,11 +113,15 @@ export function verifyWing(
           // The native room fan's first vertex is its physical centre.
           start = a[2];
           rear++;
-          if (Math.abs(a[1] - (datum + pitch * (item.floors - 1))) > tolerance) return false;
+          if (Math.abs(a[1] - (datum + pitch * firstArrival)) > tolerance) return false;
         }
         const left = Math.min(a[0], b[0], c[0]),
           right = Math.max(a[0], b[0], c[0]);
-        if (left > radius || right < -radius) continue;
+        if (
+          (left > radius || right < -radius) &&
+          (!relay || left > relay.x + radius || right < relay.x - radius)
+        )
+          continue;
         const low = Math.min(a[1], b[1], c[1]),
           high = Math.max(a[1], b[1], c[1]);
         if (floor) {
@@ -127,15 +141,24 @@ export function verifyWing(
     service !== 2 ||
     extended !== rear > 0 ||
     (extended && start >= 0) ||
-    (item.floors === 2 ? risers < 2 * Math.ceil(pitch / sitePedestrian.stepMetres) : risers !== 0)
+    (item.floors > 1
+      ? risers < (item.floors - 1) * 2 * Math.ceil(pitch / sitePedestrian.stepMetres)
+      : risers !== 0)
   )
     return false;
-  for (const { floor, walls } of rays) {
+  for (const { floor, walls, upper } of rays) {
     floor.sort((a, b) => a.from - b.from || a.to - b.to);
-    let z = start,
-      y = datum + pitch * (item.floors - 1);
+    // The upper interval ends *inside* its independently measured
+    // approach room. Its own fan must reach the centre; do not take
+    // that witness from the street aisle in the neighbouring column.
+    const second = upper ? relay : undefined;
+    const stop = second?.to ?? end;
+    let z = second?.from ?? start,
+      y = datum + pitch * (second ? 2 : firstArrival);
     for (const f of floor) {
       if (f.to <= z + tolerance) continue;
+      if (second && z >= stop - tolerance) break;
+      const until = second ? Math.min(f.to, stop) : f.to;
       if (
         f.from > z + tolerance ||
         Math.abs(y - f.high) > sitePedestrian.stepMetres + tolerance ||
@@ -147,15 +170,19 @@ export function verifyWing(
       for (const wall of walls)
         if (
           wall.to >= z &&
-          wall.from <= f.to &&
+          wall.from <= until &&
           wall.high > f.high + sitePedestrian.stepMetres + tolerance &&
           wall.low < f.low + sitePedestrian.height + sitePedestrian.skinMetres
         )
           return false;
-      z = f.to;
+      z = until;
       y = f.low;
     }
-    if (Math.abs(z - end) > tolerance || Math.abs(y - sitePathLiftM) > tolerance) return false;
+    if (
+      Math.abs(z - stop) > tolerance ||
+      Math.abs(y - (second ? datum + pitch : sitePathLiftM)) > tolerance
+    )
+      return false;
   }
   return true;
 }
