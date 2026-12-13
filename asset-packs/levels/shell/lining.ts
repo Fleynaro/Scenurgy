@@ -4,6 +4,10 @@ import { mix } from "./surface";
 import type { Skin, Paint } from "./surface";
 import type { WallMap } from "./window";
 
+// Rectangular room bays need no subdivision. Vaulted passages supply the
+// normalized heights where the transverse slope actually changes.
+type LiningMap = WallMap & { readonly knots?: readonly number[] };
+
 /** @param s - Layer writer. @param key - Part address. @param p - Bay
  * mapping. @param paint - Finish slot. @param u - Left fraction. @param v -
  * Foot fraction. @param U - Right fraction. @param V - Head fraction.
@@ -13,7 +17,7 @@ import type { WallMap } from "./window";
 function panel(
   s: Skin,
   key: string,
-  p: WallMap,
+  p: LiningMap,
   paint: Paint,
   u: number,
   v: number,
@@ -22,27 +26,39 @@ function panel(
   depth: number,
   bevel = 0,
 ) {
-  const corners = (d: number) => [p(u, v, d), p(U, v, d), p(U, V, d), p(u, V, d)] as const;
-  const front = corners(depth);
-  s.quad(key, paint, ...front);
-  if (!s.lod && bevel > 0) {
-    const back = corners(Math.max(0, depth - bevel));
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      const a = front[i],
-        b = front[j],
-        A = back[i],
-        B = back[j];
-      if (a && b && A && B) s.quad(key, paint, A, B, b, a);
+  // A single tall stone may span the entire height of an arch. Connecting
+  // the sill straight to the crown would pull that stone across the aisle.
+  // Split only the surface, not its material, part id, random sample or
+  // mortar. Internal cuts are not extra bevels visible from the side.
+  let bottom = v;
+  const strip = (top: number) => {
+    const corners = (d: number) =>
+      [p(u, bottom, d), p(U, bottom, d), p(U, top, d), p(u, top, d)] as const;
+    const front = corners(depth);
+    s.quad(key, paint, ...front);
+    if (!s.lod && bevel > 0) {
+      const back = corners(Math.max(0, depth - bevel));
+      for (let i = 0; i < 4; i++) {
+        if ((i === 0 && bottom !== v) || (i === 2 && top !== V)) continue;
+        const j = (i + 1) % 4;
+        const a = front[i],
+          b = front[j],
+          A = back[i],
+          B = back[j];
+        if (a && b && A && B) s.quad(key, paint, A, B, b, a);
+      }
     }
-  }
+    bottom = top;
+  };
+  if (p.knots) for (const t of p.knots) if (t > bottom && t < V) strip(t);
+  strip(V);
 }
 
 /** @param s - Scope. @param id - Bay. @param p - Chart. @param w -
  * Chord in metres. @param h - Usable height in metres. @param above -
  * Lowest reserved sill. @returns A running bond. Clip the two half units
  * at alternating ends; do not stretch the last block to make up the run. */
-function courses(s: Skin, id: string, p: WallMap, w: number, h: number, above: number) {
+function courses(s: Skin, id: string, p: LiningMap, w: number, h: number, above: number) {
   const f = s.style;
   const columns = Math.max(1, Math.round(w / f.blockLength));
   const gu = Math.min(0.2 / columns, f.mortar / (2 * w));
@@ -169,7 +185,7 @@ function niche(s: Skin, id: string, p: WallMap, bottom: number, height: number, 
  * Reserve a real sightline rather than letting a panel grow through glass.
  * @returns Independently selectable courses, recesses, coloured lining,
  * wall protection and trim. Settings can differ on adjacent modules. */
-export function lining(s: Skin, id: string, p: WallMap, w: number, h: number, glazed: boolean) {
+export function lining(s: Skin, id: string, p: LiningMap, w: number, h: number, glazed: boolean) {
   const f = s.style;
   if (w < 0.14) return;
   const top = glazed ? f.windowSill : 1;

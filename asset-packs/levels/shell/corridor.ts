@@ -17,10 +17,13 @@ function vertex(a: readonly Vec3[], i: number) {
   if (!p) throw new RangeError("Absent section vertex");
   return p;
 }
-/** @param skin - Assembly. @param run - Certified link. @returns Structural
+/** @param skin - Assembly. @param run - Certified link.
+ * @param fitPanels - Follow every profile bend when fitting the two inward
+ * banks. Historical standalone recipes retain their original face stream.
+ * @returns Structural
  * sweep and fittings. Stair treads replace the slope; triangular cheek walls
  * seal the residual cuts. Never put a ramp collider through a stair. */
-export function corridor(skin: Skin, run: Run) {
+export function corridor(skin: Skin, run: Run, fitPanels = false) {
   const n = divisions(run),
     f = skin.style;
   const stride = run.steps ? Math.max(1, Math.round((n * f.bay) / run.length)) : 1;
@@ -95,7 +98,15 @@ export function corridor(skin: Skin, run: Run) {
           Math.min(run.a.height, run.b.height),
           side === 1,
         );
-      lining(skin, key, map, chord, h, glazed);
+      // Each chart rises toward the crown, but a viewer sees the two banks
+      // with opposite winding. Reverse only the facing chart, not the ring,
+      // aperture, illumination sample or structural walk/contact geometry.
+      const facing = fitPanels
+        ? Object.assign((u: number, v: number, d?: number) => map(side === 1 ? 1 - u : u, v, d), {
+            knots: heights,
+          })
+        : map;
+      lining(skin, key, facing, chord, h, glazed);
     };
     wall(-1);
     const high = vertex(A, shoulder),

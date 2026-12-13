@@ -152,9 +152,10 @@ function support(frame: SiteStockFrame, part: string, tint: number, a: Vec3, b: 
 }
 
 /** @param frame - Planner or worker frame. @param module - Fitted cell or sweep.
+ * @param fitPanels - Keep the lining edition local to its offered recipe.
  * @param seed - Stable variation address. Foundations follow the real polygon
  * or tread, so an upper room and stairs are never floating above the terrain. */
-function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number) {
+function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitPanels: boolean) {
   const prefix = address(module),
     skin = new Skin(prefix, module.finish, frame.fine ? 1 : 2, seed);
   const part = prefix + ".base",
@@ -167,7 +168,7 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number) {
       support(frame, part, tint, [a[0], module.at[1], a[1]], [b[0], module.at[1], b[1]]);
     }
   } else {
-    corridor(skin, module);
+    corridor(skin, module, fitPanels);
     const n = divisions(module);
     let a = ring(module, 0);
     for (let i = 1; i <= n; i++) {
@@ -188,14 +189,15 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number) {
 }
 
 /** @param extended - Reserve space for attached modules and vertical circulation.
+ * @param fitPanels - Subdivide fitted trim at each bend of the actual tube.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
-export function buildWing(extended: boolean): SiteStockRecipe["build"] {
+export function buildWing(extended: boolean, fitPanels: boolean): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access) => {
     const { cells, runs, entry } = planWing(seed, item.style, item.floors, depth, extended);
-    for (const cell of cells) mount(frame, cell, seed);
-    for (const run of runs) mount(frame, run, seed);
+    for (const cell of cells) mount(frame, cell, seed, fitPanels);
+    for (const run of runs) mount(frame, run, seed, fitPanels);
     const [x, , z] = entry.b.at;
     const inner = entry.b.width / 2;
     support(

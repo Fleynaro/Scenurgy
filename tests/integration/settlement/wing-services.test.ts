@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { author, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
@@ -5,6 +6,7 @@ import {
   buildSiteGeometry,
   parcelCells,
   sitePose,
+  type SitePoint,
   siteRangeBehavior,
   siteStockRegistry,
   stockExtents,
@@ -16,7 +18,7 @@ import {
   siteDraft,
   siteGeneration,
 } from "@scenurgy/settlement-pack/specialists";
-import levels from "@scenurgy/levels-pack/site-stock";
+import levels, { legacyRoomsV1 } from "@scenurgy/levels-pack/site-stock";
 import furniture from "@scenurgy/furniture-pack/site-stock";
 import props from "@scenurgy/indoor-props-pack/site-stock";
 import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
@@ -257,3 +259,89 @@ it("admits every linked article at both tiers across independent style, pitch an
     }
   }
 }, 15000);
+type Face = readonly [SitePoint, SitePoint, SitePoint];
+const winding = ([a, b, c]: Face) => (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+
+/** @param face - Real triangle on one bank of a stair bay.
+ * @param y - Elevation. @param z - Local station.
+ * @returns Transverse intercept on that triangle. AABB depth alone would
+ * miss a flat diagonal plank crossing a bulging shoulder between rings. */
+function across(face: Face, y: number, z: number) {
+  const [a, b, c] = face,
+    den = winding(face);
+  if (!den) return;
+  const u = ((y - a[1]) * (c[2] - a[2]) - (z - a[2]) * (c[1] - a[1])) / den;
+  const v = ((b[1] - a[1]) * (z - a[2]) - (b[2] - a[2]) * (y - a[1])) / den;
+  if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) return;
+  return a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0]);
+}
+
+/** @param pack - Installed pin, not a requested style.
+ * @returns Independent mesh evidence from both LODs of a rising adapter.
+ * A single masonry course spans sill through crown on unglazed sections;
+ * a much shorter painted dado remains on the distant representation. */
+async function probeLining(pack: typeof levels) {
+  const { stock, metadata } = await installSiteProviders([pack]);
+  const r = pack.recipes.find((r) => r.form === "rooms:Wing");
+  if (!r) throw Error("Missing wing");
+  const banks = new Map<string, { wall: Face[]; facing: Face[] }>();
+  const digest = createHash("sha256");
+  const measured = stockExtents(
+    {
+      id: "venue",
+      form: r.form,
+      entrance: true,
+      floors: 2,
+      support: "land",
+      style: { period: 0.61, richness: 0.63, hue: 9 },
+      ...parcelCells(r, 3),
+    },
+    3,
+    387,
+    undefined,
+    stock,
+    (...args) => {
+      digest.update(JSON.stringify(args));
+      const [part, [a, b, c], detail, , , , solid] = args;
+      const segment = /^link\.rear\.bay\.\d+\.(left|right)\./u.exec(part)?.[0];
+      if (!segment || !a || !b || !c) return;
+      const key = detail + segment;
+      const bank = banks.get(key) ?? { wall: [], facing: [] };
+      if (solid) bank.wall.push([a, b, c]);
+      else if (part.includes(".block.") || part.endsWith(".dado.wainscot"))
+        bank.facing.push([a, b, c]);
+      banks.set(key, bank);
+    },
+  );
+  expect(measured).toBeDefined();
+  let reversals = 0,
+    drift = 0;
+  const counts = { near: 0, far: 0 };
+  for (const [key, bank] of banks)
+    for (const face of bank.facing) {
+      const centre = (axis: 0 | 1 | 2) => (face[0][axis] + face[1][axis] + face[2][axis]) / 3;
+      const x = centre(0),
+        y = centre(1),
+        z = centre(2);
+      if (winding(face) * x >= 0) reversals++;
+      const hits = bank.wall.map((w) => across(w, y, z)).filter((n) => n !== undefined);
+      if (!hits.length) throw Error("Missing support on " + key);
+      drift = Math.max(drift, Math.min(...hits.map((wall) => Math.abs(x - wall))));
+      counts[key.startsWith("near") ? "near" : "far"]++;
+    }
+  return { counts, reversals, drift, lock: metadata.lock, digest: digest.digest("hex") };
+}
+
+it("wraps trim around both banks of the measured stair without rewriting old room pins", async () => {
+  const before = await probeLining(legacyRoomsV1),
+    after = await probeLining(levels);
+  expect(before.digest).toBe("2d4ed4619877317b940bd39befa19893431b7e5853c9056584841c1dbe2d2563");
+  expect(before.lock).not.toEqual(after.lock);
+  expect(before.drift).toBeGreaterThan(0.3);
+  expect(before.reversals).toBeGreaterThan(0);
+  expect(after.reversals).toBe(0);
+  expect(after.counts.far).toBeGreaterThan(0);
+  expect(after.counts.near).toBeGreaterThan(after.counts.far);
+  // Facing at this palette is < 5 cm proud including grout and trim.
+  expect(after.drift).toBeLessThan(0.05);
+});

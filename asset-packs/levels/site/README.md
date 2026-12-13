@@ -27,3 +27,11 @@ Pass the items to `siteDraft`, append the constraints to the existing draft cons
 - The [projection](project.ts) uses the actual room cuts and stair sweep, not an overlapping ramp. Upward treads meet the Site pedestrian's step limit, and the final apron shares the live road cross section. Each single-sided wall or window has an outward render face without a second collider. Interiors use the Site batch palette, not all standalone material effects.
 - **site:Work**, **site:Rest**, **site:Storage**, **site:Sleep** and **site:Light** are possible dependent services. The [host](../../settlement/site/interiors.ts) fits them to the core floor, maintaining a 1.14 m aisle, 0.48 m perimeter margin and 2.26 m clear height. The upper landing is not a second furniture bay. [Furniture](../../furniture/README.md) and [indoor props](../../indoor-props/README.md) are separate optional providers; there is no implicit furniture list.
 - [Readback](readback.ts) intersects the actual walk triangles on the centreline and both sides of the pedestrian envelope, rejects gaps, steep steps, blocked headroom and missing elevations, then checks the shared entrance seam. It proves this constrained through route, not arbitrary off-axis navigation, multi-storey evacuation or mobile performance.
+
+## Interior and exterior survey
+
+![A connected wing, through aisle and stairs, three installed furnishings, street entrance, core floor and upper landing](wing.jpg)
+
+These Chromium/Babylon captures use the actual recovered near Site batches from the seed 387 integration request above, including the road to the well. They use the production mesh upload, glass and material-detail shaders with fixed inspection cameras and lights. The test harness does not attach input devices or render the full player environment. They are not mobile performance evidence.
+
+The default **rooms 1.1.0** edition fits each facing to the actual wall heights. A large dressed block no longer stretches from the foot of an arch to its crown as a free-standing diagonal slab. Both banks face the aisle. The named `legacyRoomsV1` export retains **1.0.0** geometry for existing pins. The mesh regression measures the transverse offset of every stair masonry and dado triangle centroid against the structural wall, checks winding on both banks and verifies the original surface stream's digest.
