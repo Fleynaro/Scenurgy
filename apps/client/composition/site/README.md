@@ -25,11 +25,17 @@ contains just ordinary requirements and two named graph shapes.
 [Imported walkable interiors](sampled-rooms.edition.ts) identifies a
 separate, exact release of Standard with the rooms slot upgraded to
 [1.11](../../../../asset-packs/levels/site/README.md#sampling-independent-furnishings).
-The [two imports](../../player/examples/README.md#import-walkable-interiors)
+The [Forest wing and Three decks imports](../../player/examples/README.md#import-walkable-interiors)
 use the existing sketch author, aggregate layout registration, worker
 reader and Continue path. They do not replace the 1.9 menu tool or make
 a saved 1.9 world eligible for new placements. No graph, title, filename
 or client-supplied fallback can select a different recipient.
+
+[Resident rooms](resident-rooms.edition.ts) keeps the remaining 30
+sampled companion pins. It pairs the [1.12 room graph](../../../../asset-packs/levels/site/README.md#resident-stairs-without-a-terminal-turn)
+with the 1.14 terrain supplier. Only the [separate explicit grant](imported-sketches.ts)
+gives this reader a lazy writer and an editable import. The [Ridge courts file](../../player/examples/ridge-courts.json)
+contains no stair poses, attachment registry or foreground route.
 
 ## Detached single-page excavation review
 

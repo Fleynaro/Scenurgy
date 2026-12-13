@@ -8,7 +8,7 @@ export const sampledRoomsCatalog =
 
 // Use fixed, explicit versions even for suppliers untouched by the room.
 // Adding tomorrow's default supplier must not invalidate a saved journal.
-const companions = [
+export const sampledRoomsCompanions = [
   ["blockstreet", "1.0.0"],
   ["built", "1.0.0"],
   ["civic-fixtures", "1.0.0"],
@@ -50,7 +50,7 @@ export async function loadSampledRooms() {
     import("../site-installation"),
     import("@scenurgy/levels-pack/site-stock"),
   ]);
-  return installPinnedSiteProviders(companions, [sampledRooms]);
+  return installPinnedSiteProviders(sampledRoomsCompanions, [sampledRooms]);
 }
 export default [
   { catalog: sampledRoomsCatalog, load: loadSampledRooms },

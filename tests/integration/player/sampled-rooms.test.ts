@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
-import { parseDurableId, canonicalJson } from "@scenurgy/contracts";
-import { allocatePlayerDraft } from "@scenurgy/player-sdk";
+import { canonicalJson } from "@scenurgy/contracts";
+import { rebindPlayerPreset } from "../../../apps/client/player/preset-files";
 import { Telemetry } from "@scenurgy/telemetry";
 import { WorldJournal } from "@scenurgy/world";
 import {
@@ -15,6 +15,10 @@ import {
   loadSampledRooms,
   sampledRoomsCatalog,
 } from "../../../apps/client/composition/site/sampled-rooms.edition";
+import {
+  loadResidentRooms,
+  residentRoomsCatalog,
+} from "../../../apps/client/composition/site/resident-rooms.edition";
 import { walkableRoomsCatalog } from "../../../apps/client/composition/site/walkable-rooms.edition";
 import {
   authoringTools,
@@ -29,27 +33,30 @@ import {
 } from "../../../apps/client/compute/site";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { transport } from "../assets/site-transport";
-import { walkRooms } from "../settlement/room-walk";
+import { walkRooms, tourRooms } from "../settlement/room-walk";
 import { continueSaved } from "../spatial/signed-companion-continue";
 import forest from "../../../apps/client/player/examples/forest-wing.json?raw";
 import decks from "../../../apps/client/player/examples/three-decks.json?raw";
+import ridge from "../../../apps/client/player/examples/ridge-courts.json?raw";
 import original from "../../../apps/client/player/examples/turning-courts.json?raw";
 
 // Same immutable namespace and loader as the production preset importer.
 // The attached packet supplies neither a module nor a preferred writer.
-const suffix = "eaf6c2ea-e943-4f69-a207-794c3147534b";
 const signal = new AbortController().signal;
 it.each([
-  { source: forest, graph: false },
-  { source: decks, graph: true },
+  { source: forest, graph: false, pair: false },
+  { source: decks, graph: true, pair: false },
+  { source: ridge, graph: true, pair: true },
 ])(
-  "imports, edits and cold-continues the same registered rooms lock (graph: $graph)",
-  async ({ source, graph }) => {
+  "imports, edits and cold-continues rooms (graph: $graph, paired: $pair)",
+  async ({ source, graph, pair }) => {
     const preset = readGenerationPreset(source);
-    expect(preset.lock).toBe(sampledRoomsCatalog);
-    const context = allocatePlayerDraft(preset.seed, suffix);
+    expect(preset.lock).toBe(pair ? residentRoomsCatalog : sampledRoomsCatalog);
+    const { request: context, capability } = await rebindPlayerPreset(source);
+    const suffix = context.identity.world.slice("player:world-".length);
     const recipient = await resolvePlayerCatalog(preset.lock, context);
-    const { capability, genesis } = recipient;
+    expect(recipient.capability).toBe(capability);
+    const { genesis } = recipient;
     const old = readGenerationPreset(original);
     expect(old.lock).toBe(walkableRoomsCatalog);
     const prior = await resolvePlayerCatalog(old.lock, context);
@@ -58,21 +65,21 @@ it.each([
     );
     expect(authoringTools(capability)).toBeUndefined();
     const { metadata, authority } = await capability.admission(context);
-    expect(metadata.packPin("rooms")?.version).toMatch(/^1\.11\.0-/u);
+    expect(metadata.packPin("rooms")?.version).toMatch(pair ? /^1\.12\.0-/u : /^1\.11\.0-/u);
     expect((await prior.capability.admission(context)).metadata.packPin("rooms")?.version).toMatch(
       /^1\.9\.0-/u,
     );
-    const rebound = await preset.rebind(
-      metadata,
-      authority,
-      parseDurableId("player:generate-" + suffix, ""),
-    );
-    const reviewed = await capability.review(context, rebound.command);
+    if (pair) {
+      expect(metadata.packPin("habitat")?.version).toMatch(/^1\.14\.0-/u);
+      const sampled = await resolvePlayerCatalog(sampledRoomsCatalog, context);
+      await expect(sampled.capability.review(context, context.command)).rejects.toThrow();
+    }
+    const reviewed = await capability.review(context, context.command);
     assert(reviewed.ir);
-    await expect(prior.capability.review(context, rebound.command)).rejects.toThrow();
-    await expect(site.review(context, rebound.command)).rejects.toThrow();
+    await expect(prior.capability.review(context, context.command)).rejects.toThrow();
+    await expect(site.review(context, context.command)).rejects.toThrow();
 
-    // A pure sketch has no detached requirements. The graph's two named
+    // A pure sketch has no detached requirements. All additional
     // directed shapes must be reattached by the original linked compiler.
     const basic = await capability.editFields?.recover(reviewed);
     const link = await capability.editFields?.link?.(reviewed);
@@ -117,9 +124,10 @@ it.each([
 
     const world = new WorldJournal(genesis),
       host = await installedWorldGeneration();
-    // The unedited survey exercises Generate from JSON. The room graph
-    // exercises Generate world after an edit in the restored sketch.
-    const committed = graph ? changed : reviewed;
+    // Both the plain survey and the paired venue file exercise Generate
+    // from JSON directly. Three decks exercises Generate world after
+    // an edit in the restored sketch; all three edits round-trip above.
+    const committed = graph && !pair ? changed : reviewed;
     const result = await host.handle(world, committed.command, signal);
     expect(result, canonicalJson(result).slice(0, 320)).toMatchObject({
       kind: "Committed",
@@ -129,7 +137,7 @@ it.each([
     expect(saved.capability).toBe(capability);
     const cold = saved.journal;
     expect(cold.head().parent?.revision).toBe(1);
-    const kit = await loadSampledRooms();
+    const kit = pair ? await loadResidentRooms() : await loadSampledRooms();
     expect(kit).not.toBe(await siteForLock(preset.lock));
     expect(kit.metadata.lock).toBe(cold.head().catalog);
     const telemetry = new Telemetry("test.rooms.imported", false),
@@ -173,6 +181,77 @@ it.each([
       expect(worker.detached()).toBe(true);
       const chair = plan.placed.find((p) => p.id === "seat");
       assert(chair);
+      if (pair) {
+        const hub = plan.placed.find((p) => p.id === "hub"),
+          annex = plan.placed.find((p) => p.id === "annex");
+        assert(hub && annex);
+        expect(hub).toMatchObject({
+          at: [11, 12],
+          turn: 1,
+          floors: 2,
+          form: "rooms:Swept",
+          style: { period: 0.79 },
+        });
+        expect(annex).toMatchObject({
+          at: [33, 27],
+          turn: 2,
+          floors: 2,
+          form: "rooms:Circulation",
+          style: { period: 0.16 },
+        });
+        expect(hub.topology?.selection?.edges).toEqual(["edge5", "edge6"]);
+        expect(annex.topology?.selection).toBeUndefined();
+        expect(chair.bay?.owner).toBe(hub.id);
+        expect(plan.placed.find((p) => p.id === "desk")?.bay?.owner).toBe(hub.id);
+        expect(plan.placed.find((p) => p.id === "goods")?.bay?.owner).toBe(annex.id);
+        expect(plan.style.hue).toBe(sketch.style.hue);
+        const flights = siteFlights(mesh, plan)?.flights;
+        assert(flights);
+        expect(flights).toHaveLength(2);
+        expect(flights.find((f) => f.owner === hub.id)).toMatchObject({
+          count: 31,
+          axis: "x",
+          direction: -1,
+        });
+        expect(flights.find((f) => f.owner === annex.id)).toMatchObject({
+          count: 31,
+          axis: "z",
+          direction: 1,
+        });
+
+        // A hard paint mark is not a visible outcrop by itself. Cast a
+        // vertical ray from open sky at an actual rock face centroid.
+        const at = plan.tiles[20 * plan.size + 24];
+        expect(at).toMatchObject({ rock: 0.96, water: false, road: false });
+        expect(at?.y).toBeCloseTo(1.7 * 0.95, 5);
+        const surfaces = await readSiteSurfaces(mesh, plan, signal);
+        assert(surfaces);
+        const rock = "outcrop:24:20:boulder";
+        const exposed = mesh.batches.some((batch) =>
+          batch.parts.some((p) => {
+            if (p.part !== rock) return false;
+            for (let f = p.firstFace; f < p.firstFace + p.faceCount; f++) {
+              const centre = (axis: number) => {
+                let s = 0;
+                for (let j = 0; j < 3; j++)
+                  s += Number(batch.positions[3 * Number(batch.indices[f * 3 + j]) + axis]);
+                return s / 3;
+              };
+              if (surfaces.inspect([centre(0), 12, centre(2)], [0, -1, 0], 15)?.part === rock)
+                return true;
+            }
+            return false;
+          }),
+        );
+        expect(exposed).toBe(true);
+        const trip = await tourRooms(plan, mesh, hub, annex);
+        expect(trip.first.blocked).toBe(2);
+        expect(trip.second.blocked).toBe(0);
+        expect(trip.stations).toBeGreaterThan(10);
+        if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+          console.info("Ridge courts", JSON.stringify({ trip, exposed }));
+        return;
+      }
       if (graph) {
         const hall = plan.placed.find((p) => p.id === "hall");
         assert(hall?.topology);

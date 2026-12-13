@@ -75,6 +75,16 @@ through the host storage seam and transfers its own plan and geometry
 using the Site worker. Native solids, optics and the two stair flights
 are exercised headlessly. This is not a browser or disk-persistence test.
 
+The same test imports [Ridge courts](../../../apps/client/player/examples/ridge-courts.json)
+through the production preset handler under its separate 1.12 + 1.14
+recipient. Re-edit and export keep both owners' shapes. Standard,
+Walkable interiors 1.9 and the 1.11 importer refuse the foreign request.
+The unchanged file goes through the aggregate World writer and Continue.
+On the transferred near packet, one resident climbs both flights via
+the intervening street. A vertical optical ray must also hit the actual
+rock at the raised exterior mark; checking the density alone would miss
+a buried or missing outcrop.
+
 [Pressure cases](sampled-pressure.test.ts) re-author both portable inputs.
 Each accepted row checks near/far solids and optical corners, the aisle and
 the exported survey, then compares live and cold renderer bytes. The

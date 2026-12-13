@@ -7,9 +7,6 @@ import {
   siteFlights,
   sitePose,
   type SiteSketch,
-  type SiteGeometry,
-  type SitePlacement,
-  type SitePlan,
 } from "@scenurgy/settlement-pack";
 import { siteDraft, siteGeneration, restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
@@ -25,9 +22,7 @@ import {
 } from "../../../apps/client/composition/site-installation";
 import { siteOutputBytes } from "../../../apps/client/compute/site";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
-import { roomCircuit } from "../settlement/room-walk";
-import { front, route } from "../settlement/site-footpath";
-import { withGalleryGround } from "../settlement/gallery-walk";
+import { tourRooms } from "../settlement/room-walk";
 const nonce = "c581857e-b2a0-49ab-b0da-acd39a936bfc",
   signal = new AbortController().signal;
 // Deliberately reuse local names, including two links with different
@@ -103,57 +98,6 @@ async function publish(floors: number, resident: boolean) {
   return { result, journal, before, genesis, east };
 }
 
-// Recover only cold published geometry and road stations. A single reset
-// at the first front is the entire course's only spawn.
-async function tour(plan: SitePlan, mesh: SiteGeometry, hub: SitePlacement, annex: SitePlacement) {
-  const a = roomCircuit(plan, mesh, hub, true),
-    b = roomCircuit(plan, mesh, annex, true);
-  const left = front(hub),
-    right = front(annex);
-  const path = [left, ...route(plan, left, right)];
-  return withGalleryGround(plan, mesh, (ground, surfaces) => {
-    const actor = ground.controller;
-    expect(actor.reset(ground.current(), a.start)).toMatchObject({
-      kind: "Placed",
-      pose: { support: "survey:land" },
-    });
-    let ticks = 0;
-    const join = (dir: 1 | -1) => {
-      for (let i = dir > 0 ? 1 : path.length - 2; i >= 0 && i < path.length; i += dir) {
-        const cell = path[i],
-          pose = actor.snapshot();
-        assert(cell && pose);
-        const [dx, dz] = cell.map(
-          (v, j) => (v + 0.5 - plan.size / 2) * plan.cellSize - Number(pose.centre[2 * j]),
-        );
-        assert(dx !== undefined && dz !== undefined);
-        const n = Math.ceil(Math.hypot(dx, dz) / siteWalker.stepMetres);
-        assert(n > 0 && n < 100);
-        for (let t = 0; t < n; t++) {
-          ground.advance();
-          const action = actor.step(ground.current(), [
-            dx / (n * siteWalker.stepMetres),
-            dz / (n * siteWalker.stepMetres),
-          ]);
-          if (action.kind !== "Moved") throw Error("street " + JSON.stringify({ i, t, action }));
-          expect(action.pose.support).toBe("survey:land");
-          ticks++;
-        }
-        const after = actor.snapshot();
-        assert(after);
-        expect(surfaces.inspect(after.centre, [0, -1, 0], 1.25)?.part).toBe("path");
-      }
-    };
-    const first = a.run(ground, surfaces);
-    join(1);
-    const second = b.run(ground, surfaces);
-    join(-1);
-    const end = actor.snapshot();
-    assert(end);
-    expect(Math.hypot(end.centre[0] - a.start[0], end.centre[2] - a.start[2])).toBeLessThan(0.0001);
-    return { first, second, ticks, stations: path.length };
-  });
-}
 it.each([false, true])(
   "walks both independently furnished cold graphs (resident %s)",
   async (resident) => {
@@ -199,7 +143,7 @@ it.each([false, true])(
         ]);
       }
       if (detail === "near") {
-        const trip = await tour(plan, mesh, a, b);
+        const trip = await tourRooms(plan, mesh, a, b);
         expect(trip.first.blocked).toBe(resident ? 2 : 3);
         expect(trip.second.blocked).toBe(3);
         expect(trip.stations).toBeGreaterThan(10);
@@ -371,7 +315,7 @@ it("walks an upstairs loop with no free terminal and a separate swept flight", a
       annex.positions[annex.x] = before;
     }
     if (detail === "near") {
-      const trip = await tour(plan, mesh, a, b);
+      const trip = await tourRooms(plan, mesh, a, b);
       expect(trip.first.blocked).toBe(2);
       expect(trip.second.blocked).toBe(0);
       if (process.env.SCENURGY_REPORT_SETTLEMENT === "1") console.info("Paired", { trip, bytes });

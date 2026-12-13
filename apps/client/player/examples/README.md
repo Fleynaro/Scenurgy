@@ -17,7 +17,7 @@ The [reviewed two-station view](workshop.png) comes from the production browser 
 
 ## Import walkable interiors
 
-Save either linked JSON file, then open **Custom presets → Open preset
+Save one of the linked JSON files, then open **Custom presets → Open preset
 file** on `/world.html`. Review the import and choose **Generate from JSON**.
 After the World opens, use **Save checkpoint** and **Continue** from the
 home screen. With an existing checkpoint the button instead reads
@@ -33,9 +33,18 @@ home screen. With an existing checkpoint the button instead reads
   **Edit spatial sketch** before changing form values so the map keeps
   the linked graph and furnishing requirements, then **Generate world**.
   Returning to the basic form instead starts a different draft.
+- [Ridge courts](ridge-courts.json) connects two two-storey venues.
+  Enter the east-facing hall past the desk and chair to climb towards
+  two curved side rooms. Follow the street to the north-facing annex:
+  its upstairs passages join back together without a spare terminal.
+  A painted outcrop lies beside the graded approaches. The road and
+  the room positions are generated, not supplied as a route.
+  **Edit spatial sketch** preserves both room graphs and the selected
+  turns. To change their connections use **Edit structured requirements**.
 
-These are import files for a [pinned edition](../../composition/site/sampled-rooms.edition.ts),
-not new menu tools. The **Walkable interiors** tool and **The turning
+The first two files retain the [sampled edition](../../composition/site/sampled-rooms.edition.ts).
+The third uses the [resident edition](../../composition/site/resident-rooms.edition.ts).
+These are import files, not new menu tools. The **Walkable interiors** tool and **The turning
 courts** keep their original catalogue. Use **Download custom preset**
 after editing; do not replace the digest in a file.
 

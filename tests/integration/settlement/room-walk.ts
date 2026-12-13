@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { assert, expect } from "vitest";
 import type { Vec3 } from "@scenurgy/contracts";
 import {
   sitePose,
@@ -13,6 +13,7 @@ import {
 } from "../../../apps/client/rendering/site/physical-surfaces";
 import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
+import { front, route } from "./site-footpath";
 
 function point(b: SiteBatch, i: number): Vec3 {
   const k = 3 * Number(b.indices[i]);
@@ -234,5 +235,64 @@ export function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePlacemen
       pose: { support: "survey:land" },
     });
     return run(ground, surfaces).moves;
+  });
+}
+
+/** @param plan - Independently decoded cold survey. @param mesh - Transferred
+ * near geometry with actual signed flight membership. @param hub - Origin.
+ * @param annex - Other connected venue. @returns One live round trip.
+ * One reset outside the first door is the entire course's only spawn. */
+export async function tourRooms(
+  plan: SitePlan,
+  mesh: SiteGeometry,
+  hub: SitePlacement,
+  annex: SitePlacement,
+) {
+  const a = roomCircuit(plan, mesh, hub, true),
+    b = roomCircuit(plan, mesh, annex, true);
+  const left = front(hub),
+    right = front(annex);
+  const path = [left, ...route(plan, left, right)];
+  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+    const actor = ground.controller;
+    expect(actor.reset(ground.current(), a.start)).toMatchObject({
+      kind: "Placed",
+      pose: { support: "survey:land" },
+    });
+    let ticks = 0;
+    const join = (dir: 1 | -1) => {
+      for (let i = dir > 0 ? 1 : path.length - 2; i >= 0 && i < path.length; i += dir) {
+        const cell = path[i],
+          pose = actor.snapshot();
+        assert(cell && pose);
+        const [dx, dz] = cell.map(
+          (v, j) => (v + 0.5 - plan.size / 2) * plan.cellSize - Number(pose.centre[2 * j]),
+        );
+        assert(dx !== undefined && dz !== undefined);
+        const n = Math.ceil(Math.hypot(dx, dz) / siteWalker.stepMetres);
+        assert(n > 0 && n < 100);
+        for (let t = 0; t < n; t++) {
+          ground.advance();
+          const action = actor.step(ground.current(), [
+            dx / (n * siteWalker.stepMetres),
+            dz / (n * siteWalker.stepMetres),
+          ]);
+          if (action.kind !== "Moved") throw Error("street " + JSON.stringify({ i, t, action }));
+          expect(action.pose.support).toBe("survey:land");
+          ticks++;
+        }
+        const after = actor.snapshot();
+        assert(after);
+        expect(surfaces.inspect(after.centre, [0, -1, 0], 1.25)?.part).toBe("path");
+      }
+    };
+    const first = a.run(ground, surfaces);
+    join(1);
+    const second = b.run(ground, surfaces);
+    join(-1);
+    const end = actor.snapshot();
+    assert(end);
+    expect(Math.hypot(end.centre[0] - a.start[0], end.centre[2] - a.start[2])).toBeLessThan(0.0001);
+    return { first, second, ticks, stations: path.length };
   });
 }
