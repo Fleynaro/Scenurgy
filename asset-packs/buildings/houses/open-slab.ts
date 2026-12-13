@@ -1,4 +1,8 @@
-import type { SiteOpenSlab, SiteOpenStack } from "@scenurgy/settlement-pack/fit-out";
+import {
+  steppedPitch,
+  type SiteOpenSlab,
+  type SiteOpenStack,
+} from "@scenurgy/settlement-pack/fit-out";
 import {
   projectSiteAsset,
   roadSection,
@@ -112,16 +116,7 @@ export function platePitch(richness: number, steps?: number) {
   // 1/512 m lattice. Select a buildable storey *before* manufacturing
   // walls and partitions. This is not a post-hoc foot or proxy offset.
   const target = 2.95 + 0.35 * richness;
-  if (steps !== undefined && (!Number.isSafeInteger(steps) || steps < 2 || steps > 32))
-    throw RangeError("Invalid stair pitch");
-  const module = steps ? steps / 512 : 0;
-  return module
-    ? module *
-        Math.max(
-          Math.ceil(2.95 / module),
-          Math.min(Math.floor(3.3 / module), Math.round(target / module)),
-        )
-    : target;
+  return steps === undefined ? target : steppedPitch(target, 2.95, 3.3, steps);
 }
 
 /** @param style - The same native façade controls as the one-storey offer.

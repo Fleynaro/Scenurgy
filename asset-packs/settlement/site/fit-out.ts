@@ -5,6 +5,27 @@ import type { Stock, SiteGeometry } from "../builders/site/stream";
 import type { ServiceContact } from "../semantics/services";
 import type { SiteStyle } from "./model";
 
+/** @param target - Desired storey pitch. @param low - Shortest viable pitch.
+ * @param high - Tallest viable pitch. @param steps - Equal riser count.
+ * @returns Nearest height whose every local nosing is a native triangle
+ * cooker station (1/512 m). Select the whole storey BEFORE fitting any
+ * modules; never lift a contact, actor, riser or single plate after baking. */
+export function steppedPitch(target: number, low: number, high: number, steps: number) {
+  if (
+    ![target, low, high].every(Number.isFinite) ||
+    low <= 0 ||
+    !Number.isSafeInteger(steps) ||
+    steps < 2 ||
+    steps > 32
+  )
+    throw RangeError("Invalid stair pitch");
+  const quantum = steps / 512;
+  const lower = Math.ceil(low / quantum);
+  const upper = Math.floor(high / quantum);
+  if (lower > upper) throw RangeError("Unbuildable stair pitch");
+  return quantum * Math.max(lower, Math.min(upper, Math.round(target / quantum)));
+}
+
 /** A supported opening in a *single* local stock frame, metres, +Y up.
  * The host owns the façade, bearing and its street walk. The guest owns
  * the top skin of the entire recess, soffits and internal partitions.

@@ -93,6 +93,7 @@ export function collectReadback(
       approachOnly,
       optical,
       solid,
+      flightRole,
     ) => {
       if (level !== detail || (approachOnly && !access)) return;
       try {
@@ -101,7 +102,7 @@ export function collectReadback(
           part,
           faceCount: points.length - 2,
         });
-        stairs?.record(binding.id, part, points);
+        stairs?.record(binding.id, part, points, flightRole);
         if (optical) optics.observe(binding.id, material, part, points.length - 2, optical, solid);
       } catch (error) {
         // Keep the reason even if a failing supplier is classified by verifySite.

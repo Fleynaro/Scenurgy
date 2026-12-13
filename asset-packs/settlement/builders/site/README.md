@@ -114,6 +114,13 @@ The receipt is local to those buffers, not a second copy of geometry in the
 command. [Curved circulation](../../../levels/site/README.md#curved-terminal-approaches)
 uses this to reject optical-only floors as well as broken portal geometry.
 
+A [named fan contact](flight.ts) associates an actual part with exactly
+one measured mechanical role. The local builder and placed stock reject
+missing contacts, duplicate bindings or non-bearing policies before
+publication. The [world receiver](../../specialists/site/steps.ts)
+repeats the evidence in the placed frame and checks actual index corners
+on use, not just extents. No role is supplied by the director or worker.
+
 ## Woodland cover
 
 Install `basinSitePack` for the exact 1.0 profile or `habitatSitePack` for

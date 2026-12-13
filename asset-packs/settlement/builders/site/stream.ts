@@ -375,6 +375,8 @@ export class Stock {
           approachOnly?: true,
           optical?: OpticalSurface,
           solid?: boolean,
+          // Independent mechanical role; never replaces the public label.
+          flightRole?: string,
         ]
       ): void;
     },

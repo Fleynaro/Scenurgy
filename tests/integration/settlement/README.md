@@ -449,6 +449,14 @@ terminal rooms even when each independently fits. Both tiers of an
 unqualified 1.7.0 route keep their exact attribute and buffer digest.
 See [pinning individual turns](../../../asset-packs/levels/site/README.md#pinning-individual-turns).
 
+The [resident graph walk](room-walk.ts) starts in an actual road slot,
+enters the furnished wing, crosses all ten links of a ten-room graph
+including two requested oblique turns and one raised loop, and returns to
+the original road. It runs once fresh and again after cold recovery with
+31 upward and 31 downward steps each. A push into each closed terminal
+must fail without changing the grounded pose. Invalid far mechanical
+roles, reversed risers and optical-only panels cannot commit.
+
 [Measured stair contacts](stair-contacts.test.ts) restore east- and
 south-facing homes and read the actual structural faces at both tiers.
 Starting in the street, a single near Havok resident climbs 18 or 2 × 20

@@ -19,7 +19,7 @@ interface Panel {
  * @returns Signed top (+Y) or riser (+Z, facing the lower landing).
  * A nonzero area sum alone could hide a duplicated half or a missing
  * quadrant. The upper landing uses a centre fan, all others two halves. */
-function accept(p: Panel, v: Vec3[]) {
+export function acceptStepFace(p: Panel, v: Vec3[]) {
   const [a, b, c] = v;
   if (!a || !b || !c || p.seen === 15) return false;
   const riser = p.y !== p.Y;
@@ -133,7 +133,7 @@ export function stairProbe(slot: Slot, h: SiteOpenStack | SiteDeckStack) {
      * @returns No missing structure or hidden diagonal surface. */
     read(part: string, v: Vec3[], left: number, right: number, rear: number, front: number) {
       const p = panels.get(part);
-      if (p) return accept(p, v);
+      if (p) return acceptStepFace(p, v);
       if (part.startsWith("stride.")) return false;
       if (left > axis + radius || right < axis - radius || rear >= d - tol || front <= -d + tol)
         return true;

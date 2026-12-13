@@ -151,6 +151,7 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     // allowance. Reject before generating even the first candidate mesh.
     if (
       row?.stepsPerStorey !== undefined &&
+      !(row.stepSlots && item.floors === 1) &&
       (item.floors < 2 ||
         (flights += item.floors - 1) > 8 ||
         (risers += (item.floors - 1) * row.stepsPerStorey) > 64)

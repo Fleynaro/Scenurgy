@@ -52,6 +52,7 @@ export function cut(x: number, tri: Vec3[]): Section | undefined {
 /** @param extended - Require a connected additional room beyond the furnishing bay.
  * @param item - Hard placement and storey claims. @param mesh - One physical LOD.
  * @param arrival - Exact landing at the end of the street-to-floor route.
+ * @param pitch - Exact storey height, independent of the delivered triangles.
  * @returns Evidence from real triangle spans along the through aisle. Blocker
  * bounds are deliberately conservative. An extra partition, absent tread,
  * unreachable upper floor or a changed sill cannot be accepted by slot count. */
@@ -60,6 +61,7 @@ export function verifyWing(
   item: SiteItem,
   mesh: SiteGeometry,
   arrival = "rear",
+  pitch = storey,
 ): boolean {
   const { min, max } = mesh.bounds;
   const width = mesh.coverage.cellSize * item.width,
@@ -101,7 +103,7 @@ export function verifyWing(
           // The native room fan's first vertex is its physical centre.
           start = a[2];
           rear++;
-          if (Math.abs(a[1] - (datum + storey * (item.floors - 1))) > tolerance) return false;
+          if (Math.abs(a[1] - (datum + pitch * (item.floors - 1))) > tolerance) return false;
         }
         const left = Math.min(a[0], b[0], c[0]),
           right = Math.max(a[0], b[0], c[0]);
@@ -125,13 +127,13 @@ export function verifyWing(
     service !== 2 ||
     extended !== rear > 0 ||
     (extended && start >= 0) ||
-    (item.floors === 2 ? risers < 2 * Math.ceil(storey / sitePedestrian.stepMetres) : risers !== 0)
+    (item.floors === 2 ? risers < 2 * Math.ceil(pitch / sitePedestrian.stepMetres) : risers !== 0)
   )
     return false;
   for (const { floor, walls } of rays) {
     floor.sort((a, b) => a.from - b.from || a.to - b.to);
     let z = start,
-      y = datum + storey * (item.floors - 1);
+      y = datum + pitch * (item.floors - 1);
     for (const f of floor) {
       if (f.to <= z + tolerance) continue;
       if (

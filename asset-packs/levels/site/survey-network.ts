@@ -8,34 +8,73 @@ import { swing, turnLimit } from "./turn";
 import { conflict } from "../plan/spatial";
 import { datum, storey } from "./plan";
 import { point, radius, tolerance, verifyWing } from "./readback";
+import { acceptStepFace } from "./read-steps";
 
 export const circulationOperation = "rooms:circulation";
 
 /** @param mesh - Actual transferred triangles. @param id - Authored stair edge.
  * @param start - End of the bottom platform (-Z). @param end - Upper lip (+Z).
+ * @param measuredPitch - Bind both triangles of every named tread and riser
+ * for the resident edition without reinterpreting old floor-only checks.
  * @returns Exact transverse coverage and ordered vertical progress of all
  * named treads. verifyWing separately measures continuous shoulder cuts and
  * the ceiling. An arbitrary staircase in a neighbouring branch is not proof. */
-function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
-  const steps = Math.ceil(storey / (sitePedestrian.stepMetres - 0.001));
+function flight(
+  mesh: SiteGeometry,
+  id: string,
+  start: number,
+  end: number,
+  measuredPitch?: number,
+) {
+  const pitch = measuredPitch ?? storey;
+  const steps = Math.ceil(pitch / (sitePedestrian.stepMetres - 0.001));
   const covered = new Set<string>();
   for (const batch of mesh.batches)
     for (const range of batch.parts) {
-      if (!range.part.endsWith(".tread.deck")) continue;
-      const match = /^link\.([^.]+)\.bay\.(\d+)\.tread\.deck$/u.exec(range.part);
+      const riser = measuredPitch !== undefined && range.part.endsWith(".riser.rib");
+      if (!riser && !range.part.endsWith(".tread.deck")) continue;
+      const match = /^link\.([^.]+)\.bay\.(\d+)\.(?:tread\.deck|riser\.rib)$/u.exec(range.part);
       if (match?.[1] !== id || range.faceCount !== 2 || covered.has(range.part)) return false;
       covered.add(range.part);
       const i = Number(match[2]);
       if (!Number.isInteger(i) || String(i) !== match[2] || i < 0 || i >= steps) return false;
       const high = start + ((end - start) * i) / steps,
         low = start + ((end - start) * (i + 1)) / steps;
+      if (measuredPitch !== undefined) {
+        const { solid, opaque } = siteRangeBehavior(batch, range);
+        if (!solid || !opaque) return false;
+        const corners = Array.from({ length: 6 }, (_, j) => point(batch, 3 * range.firstFace + j));
+        const y = datum + (pitch * i) / steps;
+        const panel = {
+          x: Math.min(...corners.map((v) => v[0])),
+          X: Math.max(...corners.map((v) => v[0])),
+          y,
+          Y: riser ? y + pitch / steps : y,
+          z: low,
+          Z: riser ? low : high,
+          seen: 0,
+          landing: false,
+        };
+        // The registered stock receiver pairs widths across all panels.
+        // Here prove their winding and two diagonally complementary halves
+        // from the graph's measured platform lips, not a declared role.
+        if (
+          panel.x > -radius ||
+          panel.X < radius ||
+          !acceptStepFace(panel, corners.slice(0, 3)) ||
+          !acceptStepFace(panel, corners.slice(3)) ||
+          panel.seen !== 15
+        )
+          return false;
+        continue;
+      }
       let left = Infinity,
         right = -Infinity,
         nearest = -Infinity,
         farthest = Infinity;
       for (let k = 3 * range.firstFace; k < 3 * (range.firstFace + range.faceCount); k++) {
         const [x, y, z] = point(batch, k);
-        if (Math.abs(y - datum - (storey * i) / steps) > tolerance) return false;
+        if (Math.abs(y - datum - (pitch * i) / steps) > tolerance) return false;
         left = Math.min(left, x);
         right = Math.max(right, x);
         nearest = Math.max(nearest, z);
@@ -49,7 +88,7 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
       )
         return false;
     }
-  return covered.size === steps;
+  return covered.size === steps * (measuredPitch === undefined ? 1 : 2);
 }
 
 /** @param graph - Mandatory endpoint pairs as independently admitted.
@@ -58,6 +97,7 @@ function flight(mesh: SiteGeometry, id: string, start: number, end: number) {
  * @param admit - This recipe’s structural contract, never a seeded solver.
  * @param sweep - Require a laterally displaced free terminal.
  * @param selected - Optional directed links whose terminal fans must move.
+ * @param pitch - Exact storey height required by the pinned recipe.
  * @returns A legal street junction measured from the transferred arrangement.
  * No seeded search, intended orientation, or chosen riser is known here.
  * Distinct lattice stations plus one-step cardinal connections rule out a
@@ -70,6 +110,7 @@ function closureRoot(
   admit: typeof circuit,
   sweep: boolean,
   selected?: readonly string[],
+  pitch = storey,
 ) {
   const allowed = admit(graph);
   if (!allowed || measured.size !== graph.nodes.length) return;
@@ -100,7 +141,7 @@ function closureRoot(
       // 48-sided drum adds under 6 mm. Never accept an oversized room
       // reaching another station just because its centre was distinct.
       fan.rim.some((p) => Math.max(Math.abs(p[0] - x), Math.abs(p[2] - z)) > 2.61) ||
-      Math.min(Math.abs(y - datum), Math.abs(y - datum - storey)) > tolerance
+      Math.min(Math.abs(y - datum), Math.abs(y - datum - pitch)) > tolerance
     )
       return;
     if (mobile) {
@@ -144,6 +185,7 @@ function closureRoot(
  * @param closure - Installed predicate for named graphs, if this edition has one.
  * @param sweep - Admit the bent socket reader instead of a direct horizontal chord.
  * @param selector - Only this edition may accept explicit edge labels.
+ * @param measuredPitch - Installed structural pitch, not a reported mesh extent.
  * @returns The observed floor graph, rejoined by stable endpoints, covers
  * every named edge. No assignment solver, seed or plans are used here. */
 export function verifyCirculation(
@@ -152,7 +194,9 @@ export function verifyCirculation(
   closure?: typeof circuit,
   sweep = false,
   selector?: string,
+  measuredPitch?: number,
 ) {
+  const pitch = measuredPitch ?? storey;
   const topology = item.topology;
   if (
     topology?.operation !== circulationOperation ||
@@ -172,6 +216,7 @@ export function verifyCirculation(
           closure,
           sweep,
           topology.selection?.edges,
+          pitch,
         )
       : undefined;
   const root = tree?.root ?? closed?.root;
@@ -252,9 +297,15 @@ export function verifyCirculation(
         bend ||
         edge.from !== root ||
         (closed && !closed.allowed.flights.some((f) => f.id === edge.id)) ||
-        Math.abs(dy - storey) > tolerance ||
+        Math.abs(dy - pitch) > tolerance ||
         axis !== -2 ||
-        !flight(mesh, id, Math.min(...a.rim.map((v) => v[2])), Math.max(...b.rim.map((v) => v[2])))
+        !flight(
+          mesh,
+          id,
+          Math.min(...a.rim.map((v) => v[2])),
+          Math.max(...b.rim.map((v) => v[2])),
+          measuredPitch,
+        )
       )
         return false;
       top = to;
@@ -263,6 +314,6 @@ export function verifyCirculation(
   return (
     drums === (topology.selection?.edges.length ?? 1) &&
     (item.floors === 2) === (top !== undefined) &&
-    verifyWing(true, item, mesh, top ?? nodeId(root))
+    verifyWing(true, item, mesh, top ?? nodeId(root), pitch)
   );
 }

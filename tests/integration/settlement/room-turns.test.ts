@@ -9,10 +9,15 @@ import {
   type Vec3,
 } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import rooms, { turningRooms, directedRooms } from "@scenurgy/levels-pack/site-stock";
+import rooms, {
+  turningRooms,
+  directedRooms,
+  walkableRooms,
+} from "@scenurgy/levels-pack/site-stock";
 import {
   buildSiteGeometry,
   siteRangeBehavior,
+  siteFlights,
   siteStockRegistry,
   stockExtents,
   verifySite,
@@ -26,6 +31,7 @@ import { installPinnedSiteProviders } from "../../../apps/client/composition/sit
 import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
 import { withGalleryGround } from "./gallery-walk";
+import { walkRooms } from "./room-walk";
 
 const signal = new AbortController().signal;
 const base = nativeStandardPins.filter(([namespace]) => namespace !== "rooms");
@@ -424,6 +430,123 @@ it("requires actual slot policies before both publication and placement, not sto
 }, 25000);
 
 const raised = "ab ac ad be bf eg fg eh cj fk";
+
+it("walks the complete furnished flight and two directed bends from a street and returns", async () => {
+  const { journal, root, result, graph } = await generate(
+    raised,
+    2,
+    false,
+    9171,
+    walkableRooms,
+    named("fk cj"),
+  );
+  expect(result, JSON.stringify(result).slice(0, 360)).toMatchObject({ kind: "Committed" });
+  const kit = await install(walkableRooms);
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  await expect(restoreSite(cold, undefined, await install(directedRooms))).rejects.toThrow();
+  const routes = [];
+  let ticks = 0;
+  for (const [world, detail] of [
+    [journal, "near"],
+    [cold, "near"],
+    [cold, "far"],
+  ] as const) {
+    const { request, plan, readback } = await restoreSite(world, undefined, kit, undefined, {
+      detail,
+      signal,
+      maxBytes: 8 * 1024 * 1024,
+    });
+    const host = plan.placed.find((p) => p.id === "courts");
+    if (!host?.topology) throw Error("Missing named circuit");
+    expect(host).toMatchObject({
+      turn: 1,
+      at: [13, 15],
+      floors: 2,
+      topology: { graph, selection: { operation: "rooms:curveAt", edges: ["cj", "fk"] } },
+    });
+    expect(plan.placed.find((p) => p.id === "books")?.bay?.owner).toBe(host.id);
+    const mesh = buildSiteGeometry(plan, detail, 0, plan.size, undefined, kit.stock);
+    const proof = readback?.open(request, plan, root.catalog, detail, signal);
+    if (!proof) throw Error("No joined readback");
+    proof.accept(0, mesh);
+    expect(proof.finish(mesh)).toBeGreaterThan(0);
+    const route = trace(mesh);
+    expect(route).toMatchObject({ nodes: 10, straight: 7, steps: 31 });
+    const [low, high] = route.bends.map((b) => Number(b.path[0]?.[1])).sort((a, b) => a - b);
+    expect(Number(high) - Number(low)).toBeCloseTo((31 * 53) / 512, 5);
+    routes.push(route);
+    const flight = siteFlights(mesh, plan);
+    expect(flight?.flights).toMatchObject([
+      { owner: host.id, axis: "x", direction: -1, count: 31 },
+    ]);
+    expect(flight?.flights[0]?.rise).toBeCloseTo(53 / 512, 6);
+    if (detail === "near") {
+      const actual = await walkRooms(plan, mesh, host);
+      if (ticks) expect(actual).toBe(ticks);
+      ticks = actual;
+      continue;
+    }
+    // A valid range ledger is not permission to move a labelled corner
+    // after inspection, even when that tier is not used for traversal.
+    const part = "link.e_ab.bay.15.tread.deck";
+    const batch = mesh.batches.find((b) => b.parts.some((r) => r.part === part));
+    const run = batch?.parts.find((r) => r.part === part);
+    if (!batch || !run) throw Error("No measured tread");
+    const offset = Number(batch.indices[3 * run.firstFace]) * 3 + 1;
+    batch.positions[offset] = Number(batch.positions[offset]) + 0.018;
+    expect(() => siteFlights(mesh, plan)).toThrow("Displaced stair contact");
+  }
+  expect(ticks).toBeGreaterThan(2200);
+  expect(routes[0]).toEqual(routes[1]);
+  expect(routes[1]).toEqual(routes[2]);
+}, 60000);
+
+it("keeps the physical role independent of the name and fails closed on a bad far flight", async () => {
+  const row = walkableRooms.recipes.find((r) => r.stepSlots);
+  if (!row) throw Error("No named stair reader");
+  const amend = (edit: typeof row) => ({
+    ...walkableRooms,
+    recipes: walkableRooms.recipes.map((r) => (r === row ? edit : r)),
+  });
+  const { stepSlots: flag, ...older } = row;
+  expect(flag).toBe("named-fans/v1");
+  expect((await install(amend(older))).metadata.lock).not.toEqual(
+    (await install(walkableRooms)).metadata.lock,
+  );
+  // The one-storey option of the same recipe has no flight to mint.
+  const flat = await generate("ab ac", 1, true, 109, walkableRooms);
+  expect(flat.result.kind).toBe("Committed");
+  for (const fault of ["misbound", "reversed", "air"] as const) {
+    let hit = false;
+    const bad: typeof row = {
+      ...row,
+      version: row.version + "." + fault,
+      build(frame, ...args) {
+        const emit = frame.mesh.face.bind(frame.mesh);
+        if (!frame.fine)
+          frame.mesh.face = (...params) => {
+            if (params[10] === "stride.0.riser.7") {
+              hit = true;
+              if (fault === "misbound") params[10] = "stride.0.tread.7";
+              else if (fault === "reversed") params[4] = [...params[4]].reverse();
+              else params[9] = false;
+            }
+            emit(...params);
+          };
+        try {
+          row.build(frame, ...args);
+        } finally {
+          frame.mesh.face = emit;
+        }
+      },
+    };
+    const { result, journal } = await generate("ab ac", 2, true, 109, amend(bad));
+    expect(hit, fault).toBe(true);
+    expect(result.kind, fault).toBe("Unresolved");
+    expect(journal.head().revision).toBe(0);
+  }
+}, 30000);
+
 it("recovers two pinned turns with independent end frames, not two arbitrary leaves", async () => {
   const target = named("fk cj");
   target.edges.reverse();

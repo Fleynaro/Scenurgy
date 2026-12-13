@@ -1,0 +1,181 @@
+import { expect } from "vitest";
+import type { Vec3 } from "@scenurgy/contracts";
+import {
+  sitePose,
+  type SitePlan,
+  type SitePlacement,
+  type SiteGeometry,
+  type SiteBatch,
+} from "@scenurgy/settlement-pack";
+import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { withGalleryGround } from "./gallery-walk";
+
+function point(b: SiteBatch, i: number): Vec3 {
+  const k = 3 * Number(b.indices[i]);
+  return [Number(b.positions[k]), Number(b.positions[k + 1]), Number(b.positions[k + 2])];
+}
+function middle(a: Vec3, b: Vec3): Vec3 {
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+}
+
+/** @param plan - A real decoded foreground survey. @param mesh - Joined
+ * near packet. @param host - Signed room graph and measured exterior pose.
+ * @returns Successful player ticks. Read navigation targets from delivered
+ * fans and ring chords, then submit only ordinary finite movement commands.
+ * A closed end is exercised from inside, with no reset before retreat. */
+export async function walkRooms(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
+  const topology = host.topology;
+  if (!topology) throw Error("Missing graph");
+  const { nodes, edges } = topology.graph;
+  const root = nodes.find((n) => edges.every((e) => e.to !== n));
+  if (!root) throw Error("Missing source");
+  const landings = new Map<string, Vec3>();
+  const bays = new Map<string, { from: Vec3; to: Vec3 }[]>();
+  const inventory = new Set<string>();
+  for (const b of mesh.batches)
+    for (const run of b.parts) {
+      if (run.owner !== host.id) continue;
+      if (/\.(?:tread|floor)\.deck$/u.test(run.part)) inventory.add(run.part);
+      const name = /^cell\.n_([^.]+)\.floor\.deck$/u.exec(run.part)?.[1];
+      const i = 3 * run.firstFace;
+      if (name) landings.set(name, point(b, i));
+      const bay = /^link\.e_([^.]+)\.bay\.(\d+)\.floor\.deck$/u.exec(run.part);
+      if (!bay?.[1]) continue;
+      const branch = bays.get(bay[1]) ?? [];
+      branch[Number(bay[2])] = {
+        from: middle(point(b, i), point(b, i + 1)),
+        to: middle(point(b, i + 2), point(b, i + 5)),
+      };
+      bays.set(bay[1], branch);
+    }
+  function floor(n: string) {
+    const p = landings.get(n);
+    if (!p) throw Error("Missing measured node " + n);
+    return p;
+  }
+  const p = sitePose(host, plan.cellSize),
+    half = (plan.size * plan.cellSize) / 2,
+    d = ((host.depth + 1) * plan.cellSize) / 2;
+  const yaw = (p.turn * Math.PI) / 2;
+  const start: Vec3 = [
+    p.x - half + Math.round(Math.sin(yaw)) * d,
+    host.y + 1.15,
+    p.z - half + Math.round(Math.cos(yaw)) * d,
+  ];
+  const street =
+    Math.floor((start[2] + half) / plan.cellSize) * plan.size +
+    Math.floor((start[0] + half) / plan.cellSize);
+  expect(plan.tiles[street]?.road).toBe(true);
+  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+    const c = ground.controller;
+    const spawn = c.reset(ground.current(), start);
+    expect(spawn, JSON.stringify(spawn)).toMatchObject({
+      kind: "Placed",
+      pose: { support: "survey:land" },
+    });
+    let ticks = 0,
+      moves = 0,
+      rise = 0,
+      down = 0;
+    const onward = new Set<string>();
+    const retreat = new Set<string>();
+    const hit = (path: Vec3) => surfaces.inspect(path, [0, -1, 0], 1);
+    expect(hit(c.snapshot()?.centre ?? start)).toMatchObject({ owner: null, part: "path" });
+    function move(target: Vec3, slot: string, group: Set<string>, wall = false) {
+      for (;;) {
+        const before = c.snapshot();
+        if (!before || ++ticks > 6000) throw Error("No complete route");
+        const dx = target[0] - before.centre[0],
+          dz = target[2] - before.centre[2];
+        const n = Math.hypot(dx, dz);
+        if (n < 0.0001) {
+          if (wall) throw Error("Crossed closed wall");
+          return;
+        }
+        const scale = Math.max(siteWalker.stepMetres, n);
+        ground.advance();
+        const m = c.step(ground.current(), [dx / scale, dz / scale]);
+        if (m.kind === "Idle") continue;
+        if (m.kind !== "Moved") {
+          if (wall && m.kind === "Blocked") {
+            expect(c.snapshot()).toEqual(before);
+            expect(m).toMatchObject({ reason: "obstacle", owner: "site:" + host.id });
+            return;
+          }
+          throw Error(
+            "Blocked " +
+              JSON.stringify({ slot, ticks, before, m, target, hit: hit(before.centre) }),
+          );
+        }
+        const s = hit(m.pose.centre);
+        if (!s) throw Error("No physical support");
+        if (s.owner === host.id) {
+          group.add(s.part);
+        }
+        const dy = m.pose.centre[1] - before.centre[1];
+        if (Math.abs(dy) > 0.1) {
+          expect(Math.abs(dy)).toBeCloseTo(53 / 512, 5);
+          expect(s.owner).toBe(host.id);
+          if (dy > 0) rise++;
+          else down++;
+        }
+        moves++;
+      }
+    }
+    const visited = new Set<string>();
+    const checked = new Set<string>();
+    // Edges, not just nodes: the same room can close a loop from two
+    // directions. Exercise each supplied connection in both directions.
+    function visit(id: string) {
+      for (const edge of edges) {
+        if (edge.from !== id || visited.has(edge.id)) continue;
+        visited.add(edge.id);
+        const branch = bays.get(edge.id);
+        const path = [floor(id)];
+        if (branch && topology?.selection?.edges.includes(edge.id)) {
+          for (const ring of branch) path.push(ring.from);
+          const last = branch.at(-1);
+          if (!last) throw Error("Empty passage");
+          path.push(last.to);
+        }
+        const end = floor(edge.to);
+        path.push(end);
+        for (const target of path.slice(1)) move(target, edge.id, onward);
+        if (topology?.selection?.edges.includes(edge.id)) {
+          const prior = path.at(-2);
+          if (!prior) throw Error("No approach");
+          const beyond: Vec3 = [
+            end[0] + 4 * (end[0] - prior[0]),
+            end[1],
+            end[2] + 4 * (end[2] - prior[2]),
+          ];
+          move(beyond, edge.id, onward, true);
+          move(end, edge.id, onward);
+          checked.add(edge.id);
+        }
+        visit(edge.to);
+        for (const target of path.slice(0, -1).reverse()) move(target, edge.id, retreat);
+      }
+    }
+    move(floor(root), "street", onward);
+    visit(root);
+    move(start, "street", retreat);
+    // Ascending, the capture band may start on the lower fan just
+    // before tread zero. Descending, every actual tread must be hit.
+    expect(
+      [...inventory].filter((id) => !onward.has(id) && !id.endsWith(".bay.0.tread.deck")),
+    ).toEqual([]);
+    expect([...inventory].filter((id) => !retreat.has(id))).toEqual([]);
+    for (const group of [onward, retreat]) expect(group.has("link.entry.approach")).toBe(true);
+    expect({ rise, down }).toEqual({ rise: 31, down: 31 });
+    const last = c.snapshot();
+    if (!last) throw Error("No return");
+    expect(last.centre[0]).toBeCloseTo(start[0], 5);
+    expect(last.centre[2]).toBeCloseTo(start[2], 5);
+    expect(hit(last.centre)).toMatchObject({ owner: null, part: "path" });
+    expect(visited.size).toBe(edges.length);
+    expect(c.snapshot()?.support).toBe("survey:land");
+    expect([...checked].sort()).toEqual(topology.selection?.edges);
+    return moves;
+  });
+}

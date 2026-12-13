@@ -136,6 +136,14 @@ still rehearses the actual indexed route. There is no stair list in a
 World command, save or worker reply. Other providers retain ordinary
 ordinal and optical verification without a coordinate witness.
 
+An optional `stepSlots: "named-fans/v1"` recipe keeps its semantic part
+names and associates each with one local stair role. This requires native
+slot evidence, not a matching string. The [join](../../builders/site/flight.ts)
+reserves one bounded name per role under the same readback allowance.
+The near and far receivers independently reject aliases, moved triangles,
+or a detached fan. One-deck instances allocate no flight. The original
+`stride.` vocabulary stays separate from named [Levels circulation](../../../levels/site/README.md#walk-a-named-graph-from-the-street).
+
 A host can instead bind `stepPanelInsetM` together with the count.
 In this case `stride.i.origin.floor` and `stride.i.tread.N.floor` are
 rectangles made of exactly two complementary native slab triangles each,

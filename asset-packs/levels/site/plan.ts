@@ -1,4 +1,5 @@
 import { sitePalette, sitePedestrian, type SiteStyle } from "@scenurgy/settlement-pack";
+import { steppedPitch } from "@scenurgy/settlement-pack/fit-out";
 import type { BoundedGraph } from "@scenurgy/contracts";
 import { circulation, type CircuitFit, type TrialProbe } from "./circulation";
 import { matchPassageEndpoint } from "../plan/connection";
@@ -10,6 +11,8 @@ import { cell, offset, seat, type Run, type Socket } from "../plan/spatial";
  * floor so a graded terrain triangle never fights the room surface. */
 export const datum = 0.09;
 export const storey = 3.2;
+export const stairCount = Math.ceil(storey / (sitePedestrian.stepMetres - 0.001));
+export const nativeStorey = steppedPitch(storey, storey - 0.02, storey + 0.02, stairCount);
 export const landing = 0.86;
 export const serviceFloor = "cell.core.floor.deck";
 export const clearWidth = 1.14;
@@ -71,6 +74,7 @@ export type Junction = 0 | 3 | 4;
  * @param graphDemand - Optional installed internal connectivity, not a road graph.
  * @param close - Optional bounded circuit planner from this provider edition.
  * @param probe - Optional shared search meter for registered component providers.
+ * @param pitch - Exact structural pitch under the installed contact edition.
  * @returns A connected instance of the normal Levels graph grammar. The
  * central, rectangular bay is the survey's measured furnishing host. Extra
  * cells grow independently at the two free ends of its required through aisle;
@@ -86,6 +90,7 @@ export function planWing(
   graphDemand?: BoundedGraph,
   close?: CircuitFit,
   probe?: TrialProbe,
+  pitch = storey,
 ) {
   if (floors !== 1 && !(extended && floors === 2)) throw RangeError("Unserved deck count");
   const finish = lining(style, seed);
@@ -106,7 +111,7 @@ export function planWing(
   // The Levels default (180 mm risers) is valid standalone, but exceeds
   // the Site pedestrian's smaller step. Reserve a full-depth run *before*
   // solving and refine only its longitudinal station count afterwards.
-  const steps = Math.ceil(storey / (sitePedestrian.stepMetres - 0.001));
+  const steps = stairCount;
   const add = (
     name: string,
     bearing: number,
@@ -129,7 +134,7 @@ export function planWing(
       bearing,
       run: climb ? steps * 0.3 : 2.8 + 2.5 * fraction(seed, name + ".run"),
       ...(climb && { finish: { overhead: 0 } }),
-      rise: climb ? storey : 0,
+      rise: climb ? pitch : 0,
       stairs: climb,
       profile: aperture,
       endProfile:
@@ -149,7 +154,7 @@ export function planWing(
       width,
       height,
       aperture,
-      storey,
+      pitch,
       close,
       probe,
     );

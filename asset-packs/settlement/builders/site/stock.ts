@@ -10,6 +10,7 @@ import { acceptsGraph, topologySize, validGraphLimits } from "../../site/topolog
 import type { SiteForm, SiteItem } from "../../site/model";
 import { siteBuilder, siteStock, siteType } from "../../semantics/site-stock";
 import { siteOptics } from "./optics";
+import { localFlight } from "./flight";
 import { sitePalette, type Palette } from "./palette";
 import { buildShell, pavedSill } from "./shell";
 import { furniture, lamp } from "./joinery";
@@ -35,6 +36,7 @@ export type StockObservation = ((
   approachOnly?: true,
   optical?: OpticalSurface,
   solid?: boolean,
+  flightRole?: string,
 ) => void) & { readonly slotDetail?: "near" | "far" | "both" };
 
 /** An independent physical observation of a posed owner's actual room
@@ -174,6 +176,9 @@ export interface SiteStockRecipe {
   /** An opt-in contact vocabulary for measured straight vertical links.
    * The host must prove one such flight per inter-storey aperture. */
   readonly stepsPerStorey?: number;
+  /** Optional native room fans: mechanical roles accompany the exact
+   * semantic part labels instead of replacing them with stride addresses. */
+  readonly stepSlots?: "named-fans/v1";
   /** Plate-backed edition: rectangular SDK floor slots for both ends.
    * A missing value retains the original four-triangle room fans. */
   readonly stepPanelInsetM?: number;
@@ -303,6 +308,14 @@ export function siteStockRegistry(
     )
       throw RangeError("Unbound stock flight");
     const margin = recipe.stepPanelInsetM;
+    if (
+      recipe.stepSlots !== undefined &&
+      (!Object.is(recipe.stepSlots, "named-fans/v1") ||
+        !steps ||
+        margin !== undefined ||
+        recipe.verifySlots !== "native/v1")
+    )
+      throw RangeError("Unbound step slots");
     if (margin !== undefined && (!steps || !Number.isFinite(margin) || margin <= 0 || margin >= 1))
       throw RangeError("Unbound stair panel");
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
@@ -428,6 +441,11 @@ export function stockExtents(
     // actual openings, semantic labels and surface normals, which an AABB cannot prove.
     const mesh = delivery === undefined && recipe.verify ? new SiteMesh(detail) : undefined;
     const measured = { valid: true, faces: 0 };
+    const flight =
+      recipe.stepSlots && recipe.stepsPerStorey && item.floors > 1
+        ? localFlight(item.id, recipe.stepsPerStorey, item.floors)
+        : undefined;
+    if (recipe.stepSlots && item.floors !== 1 && !flight) return;
     // Distinguish a broken external implementation from a caller-owned abort.
     // Neither the verifier nor the provider can reset the delivery's work limit.
     const interrupted: { cause?: unknown } = {};
@@ -447,7 +465,7 @@ export function stockExtents(
     // verifiers also cap transient slot receipts to 64 bytes per allowed
     // face on average. Bill one operation for every receipt allocation,
     // not just successful rooms; a caller abort cannot become a retry.
-    let slotBytes = 65536 * 64;
+    let slotBytes = 65536 * 64 - (flight?.bytes ?? 0);
     const slots =
       mesh && recipe.verifySlots
         ? siteOptics(slotBytes, (bytes) => {
@@ -465,7 +483,19 @@ export function stockExtents(
           recipe.stepPanelInsetM !== undefined ||
           inspect?.slotDetail === "both" ||
           inspect?.slotDetail === detail,
-        face(owner, part, material, tint, points, normals, colors, approachOnly, optical, solid) {
+        face(
+          owner,
+          part,
+          material,
+          tint,
+          points,
+          normals,
+          colors,
+          approachOnly,
+          optical,
+          solid,
+          flightRole,
+        ) {
           try {
             spend?.();
           } catch (error) {
@@ -479,12 +509,24 @@ export function stockExtents(
             return;
           }
           if (
-            recipe.stepsPerStorey !== undefined &&
-            part.startsWith("stride.") &&
+            (flightRole !== undefined ||
+              (recipe.stepsPerStorey !== undefined && part.startsWith("stride."))) &&
             (points.length !== 3 || approachOnly || optical?.kind !== "opaque" || solid !== true)
           ) {
             measured.valid = false;
             return;
+          }
+          if (flightRole !== undefined) {
+            if (!flight) {
+              measured.valid = false;
+              return;
+            }
+            try {
+              flight.record(part, flightRole, points);
+            } catch (error) {
+              measured.valid = false;
+              throw error;
+            }
           }
           if (recipe.verifySlots) {
             try {
@@ -498,7 +540,7 @@ export function stockExtents(
             }
           }
           try {
-            inspect?.(part, points, detail, material, approachOnly, optical, solid);
+            inspect?.(part, points, detail, material, approachOnly, optical, solid, flightRole);
           } catch (error) {
             interrupted.cause = error;
             throw error;
@@ -527,6 +569,7 @@ export function stockExtents(
       );
       if ("cause" in interrupted) throw interrupted.cause;
       if (!measured.valid || !measured.faces) return;
+      flight?.verify();
       if (mesh) {
         const geometry = mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 });
         if (slots) {

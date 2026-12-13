@@ -224,6 +224,27 @@ radii. They also splice two separately legal but mutually interfering
 solutions. Both emission orders refuse publication, including a mismatch
 on the far tier alone.
 
+### Walk a named graph from the street
+
+For **1.9.0**, install `walkableRooms` in place of `directedRooms`. The
+same circulation and optional directed-turn requirements apply. A two-floor
+sweep now supplies the actual two fan landings, 31 treads and 31 risers to
+the [shared stair receiver](../../settlement/specialists/site/steps.ts).
+Each panel keeps its original graph address. The additional mechanical
+role is local verification data, not another mesh, an incline or a saved
+navigation hint. A one-floor sweep has no such roles.
+
+Why the separate edition? A 3.2 m storey split into 31 equal rises did
+not survive native collision cooking within the existing foot tolerance.
+The [same calculation as Buildings](../../settlement/site/fit-out.ts) now
+chooses 31 rises of 53/512 m, i.e. 3.208984375 m, before fitting ceilings,
+walls, bends and landings. Older offers keep their geometry and contacts.
+The [round-trip test](../../../tests/integration/settlement/room-walk.ts)
+drives one controller from the signed street along the furnished aisle,
+over both levels and through both turns. Pushing beyond either sealed
+room must stop at the real wall before reversing. This is a bounded
+physical walk, not automatic pathfinding or certification of all graphs.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

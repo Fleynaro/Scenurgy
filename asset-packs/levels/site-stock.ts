@@ -2,7 +2,7 @@ import type {
   SiteProviderLink,
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
-import { clearWidth, serviceFloor } from "./site/plan";
+import { clearWidth, nativeStorey, serviceFloor, stairCount } from "./site/plan";
 import { buildWing } from "./site/project";
 import { verifyBranches } from "./site/branches";
 import { circulationOperation, verifyCirculation } from "./site/survey-network";
@@ -382,4 +382,35 @@ export const directedRooms: SiteProviderPack = {
       "Select one or two horizontal connections to single-socket rooms. Supply only their exact directed edges and endpoints from the same owner's rooms:circulation graph.",
   },
   recipes: [...current.recipes, selected],
+};
+
+/** A resident-capable edition of the same graph provider. Authored
+ * edge names stay intact in physics, optics and all render tiers. */
+export const walkableRooms: SiteProviderPack = {
+  ...directedRooms,
+  version: "1.9.0",
+  recipes: [
+    ...current.recipes,
+    {
+      ...selected,
+      version: "1.9.0",
+      stepsPerStorey: stairCount,
+      stepSlots: "named-fans/v1",
+      verify: (item, mesh) =>
+        verifyCirculation(item, mesh, turningNetwork, true, curveAt, nativeStorey),
+      build(frame, item, ...args) {
+        const selection = item.topology?.selection;
+        if (selection && selection.operation !== curveAt) throw RangeError("Wrong edge authority");
+        buildWing(
+          true,
+          true,
+          0,
+          circulationOperation,
+          selection ? selectedTurns(selection.edges) : planTurns,
+          true,
+          true,
+        )(frame, item, ...args);
+      },
+    },
+  ],
 };
