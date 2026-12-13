@@ -106,3 +106,32 @@ temporary local sheet and export it (only the PNG is tracked):
 SCENURGY_WRITE_LINK_PLAN=1 npx --no-install vitest run tests/integration/settlement/city-directions.test.ts -t 'public leads door' --maxWorkers=1 --minWorkers=1
 inkscape urban-link.svg --export-type=png --export-filename=asset-packs/settlement/site/regions/images/urban-link.png
 ```
+
+## Matched physical frontage readback
+
+![Matched orthographic detail of the same nine eastern premises and measured frontage gaps](urban-contact.png)
+
+These are two **offline CPU projections**, not Babylon screenshots.
+No extra building fills the gap in this comparison. Each plan has
+18 premises, nine along this eastern street. The same Director roles,
+floor counts, original two local pins, streets and seed apply to both.
+An unpinned house moves south from the middle of the right-hand side.
+The longest right-hand gap drops from 71.10 to 47.93 m; the left-hand
+one remains 49.04 m. This is redistribution, not a continuous street wall.
+
+The sloped dimensions mark the longest empty interval on each side of
+the 228.99 m straight section. End gaps count. Their endpoints come from
+the measured ground-floor masonry, not from the taller roofs visible
+here. Both images crop the same signed near pages at 16 px per 6.25 m
+station. The full independent readbacks submitted 685,185 and 684,342
+triangles, including the off-crop halos, one page at a time. These are
+not live frame budgets. The 1.12 case adds the 50 m hard limit,
+using the [uncut owner proof](../README.md#uncut-physical-index-proof-urbanrims-112-opt-in).
+
+From the repository root (Node 22, Inkscape), regenerate the untracked
+sheet and export its PNG:
+
+```sh
+SCENURGY_WRITE_CONTACT_PLAN=1 npx --no-install vitest run tests/integration/settlement/city-directions.test.ts -t 'retains signed contact width' --maxWorkers=1 --minWorkers=1
+inkscape urban-contact.svg --export-type=png --export-filename=asset-packs/settlement/site/regions/images/urban-contact.png
+```

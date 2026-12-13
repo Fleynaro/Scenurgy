@@ -1657,6 +1657,23 @@ it("retains signed contact width archives and shortens both streets without chan
     expect(a.plates).toBeGreaterThanOrEqual(b.plates - 1e-4);
     expect(a.length).toBe(b.length);
   }
+  if (process.env.SCENURGY_WRITE_CONTACT_PLAN === "1") {
+    const { buildSiteGeometry } = await import("@scenurgy/settlement-pack");
+    const { writeWallComparison } = await import("./street-bearing-plan");
+    const panel = (q: ColdSurvey, report: ReturnType<typeof gapRead>) => {
+      const east = q.streets.findIndex((street) => street.zone.startsWith("east"));
+      const endpoints = q.streets[east]?.promenade,
+        coverage = report.rows[east];
+      if (!endpoints || !coverage) throw Error("Expected a measured east arm");
+      return {
+        field: q.field,
+        original: buildSiteGeometry(q.plan, "near", 0, q.plan.size, undefined, q.kit.stock),
+        endpoints,
+        coverage,
+      };
+    };
+    console.log("CONTACT-CPU", writeWallComparison([panel(old, before), panel(current, after)]));
+  }
   if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
     console.log("BOOK:SAME", JSON.stringify([before, after]));
 }, 85000);

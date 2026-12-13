@@ -16,6 +16,7 @@ type Interval = readonly [number, number];
 function uncovered(spans: readonly Interval[], ranges: readonly Interval[]) {
   let occupied = 0,
     longest = 0,
+    from = 0,
     available = 0;
   for (const [first, last] of ranges) {
     let end = first;
@@ -24,13 +25,15 @@ function uncovered(spans: readonly Interval[], ranges: readonly Interval[]) {
       const lo = Math.max(first, a),
         hi = Math.min(last, b);
       if (hi <= lo) continue;
+      if (lo - end > longest) from = end;
       longest = Math.max(longest, lo - end);
       occupied += Math.max(0, hi - Math.max(lo, end));
       end = Math.max(end, hi);
     }
+    if (last - end > longest) from = end;
     longest = Math.max(longest, last - end);
   }
-  return { occupied, longest, available };
+  return { occupied, longest, from, available };
 }
 
 /** Independent QA for the indexed structural families in the fixture,

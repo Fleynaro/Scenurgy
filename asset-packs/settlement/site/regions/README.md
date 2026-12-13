@@ -2113,3 +2113,7 @@ on the last 1.12 request both exhaust the bounded search; neither
 silently removes a lot or proves global infeasibility. The old 1.11
 control still reproduces the original native near/far hashes of a
 single-owner area, a seam page and the transverse.
+
+[Matched CPU plans](images/urban-contact.png) show the same nine eastern
+premises before and after the 50 m constraint, **without** the two
+additional infill requests. [Reproduction and scale](images/README.md#matched-physical-frontage-readback).

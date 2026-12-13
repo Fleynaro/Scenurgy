@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import type { inspectContinuity } from "./street-continuity";
 import { crc32, deflateSync } from "node:zlib";
 import type { Cell, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
@@ -231,4 +232,73 @@ export function writeTwinPlans(boards: readonly Panel[]) {
     '<text x="24" y="1007">True indexed geometry   /   matching oblique views   /   6.25 m stations   /   local software diagnostic, not a gameplay screenshot</text></g></g></svg>';
   writeFileSync("urban-link.svg", header + pair + footer);
   return count;
+}
+
+type SurveyPrint = {
+  field: SiteFrontier;
+  original: SiteGeometry;
+  endpoints: readonly [Cell, Cell];
+  coverage: ReturnType<typeof inspectContinuity>;
+};
+/** @param panels - Same east arm from two fresh, cold worlds. Both keep
+ * the Director's two original pins and all nine east premises. The base
+ * images project submitted triangles, not abstract pad outlines.
+ * @returns Submitted triangle counts including the off-crop halo. */
+export function writeWallComparison(panels: readonly [SurveyPrint, SurveyPrint]) {
+  const out = [
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1060" height="1040" viewBox="0 0 1060 1040"><rect width="1060" height="1040" fill="#101b25"/><g fill="#f6f9f8" font-family="DejaVu Sans,sans-serif">',
+    '<text x="34" y="43" font-size="28" font-weight="bold">Same street, shorter gaps</text>',
+    '<text x="1026" y="41" font-size="17" fill="#b4c7d2" text-anchor="end">East district   /   9 premises   /   seed 34921</text>',
+  ];
+  const counts = [];
+  for (const [i, { field, original, endpoints, coverage }] of panels.entries()) {
+    const { png, faces, w, h, project } = raster(field, original, false);
+    counts.push(faces);
+    // Fixed 16 px/station crop in both images, still in source pixels.
+    const [cx, cy] = project(12, 0, -59);
+    const [a, b] = endpoints[0][1] < endpoints[1][1] ? endpoints : [endpoints[1], endpoints[0]];
+    const slope = (b[0] - a[0]) / (b[1] - a[1] - 4),
+      norm = Math.hypot(1, slope);
+    const x = 34 + i * 512;
+    const title = i ? "1.12   /   50 m hard limit" : "1.11   /   no gap limit";
+    const distance = (m: number) => m.toFixed(2) + " m";
+    out.push(`<g transform="translate(${String(x)} 0)">
+      <text y="90" font-size="20" font-weight="bold">${title}</text>
+      <text y="118" font-size="17" fill="#b4c7d2">Left gap ${distance(coverage.minus.all.longest)}   ·   Right gap ${distance(coverage.plus.all.longest)}</text>
+      <clipPath id="crop${String(i)}"><rect width="480" height="768" /></clipPath>
+      <g transform="translate(0 136)" clip-path="url(#crop${String(i)})">
+      <image x="-${String(cx)}" y="-${String(cy)}" width="${String(w)}" height="${String(h)}" xlink:href="data:image/png;base64,${png.toString("base64")}"/>`);
+    for (const side of [-1, 1]) {
+      const { longest, from } = side < 0 ? coverage.minus.all : coverage.plus.all;
+      // The readback's zero is half a station after the first two
+      // transition cells. Draw parallel to the street, not along the
+      // raster grid or a roof edge. The end ticks are perpendicular.
+      const point = (along: number, offset: number) => {
+        const t = 0.5 + along / (field.plan.cellSize * norm);
+        const normal = (side * 0.96 + offset) / norm;
+        const [px, py] = project(
+          a[0] + 0.5 + slope * t + normal,
+          0,
+          a[1] + 2.5 + t - normal * slope,
+        );
+        return (px - cx).toFixed(2) + " " + (py - cy).toFixed(2);
+      };
+      const path =
+        `M${point(from, 0)} L${point(from + longest, 0)}` +
+        [from, from + longest].map((d) => " M" + point(d, -0.34) + " L" + point(d, 0.34)).join("");
+      out.push(
+        `<path d="${path}" fill="none" stroke-linecap="round" stroke="#101b25" stroke-width="6"/><path d="${path}" fill="none" stroke-linecap="round" stroke="${side < 0 ? "#84f3e0" : "#ffcc62"}" stroke-width="3"/>`,
+      );
+    }
+    out.push("</g></g>");
+  }
+  out.push(
+    '<path d="M34 937H64" stroke="#84f3e0" stroke-width="4"/><text x="76" y="943" font-size="17">Left: unchanged</text>',
+    '<path d="M260 937H290" stroke="#ffcc62" stroke-width="4"/><text x="302" y="943" font-size="17">Right: shorter</text>',
+    '<path d="M824 937H952M824 931V943M952 931V943" stroke="#eaf1f3" stroke-width="2"/><text x="965" y="943" font-size="17">50 m</text>',
+    '<g fill="#b4c7d2" font-size="16"><text x="34" y="980">Longest gaps on the two 228.99 m sides, measured from ground-floor walls, including empty ends.</text>',
+    '<text x="34" y="1010">Cold geometry, CPU plan (not a Babylon viewport screenshot)   /   18 regional lots per run, one east home moved</text></g></g></svg>',
+  );
+  writeFileSync("urban-contact.svg", out.join(""));
+  return counts;
 }
