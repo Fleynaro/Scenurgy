@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "street-junctions"
   | "street-lanes"
   | "street-fronts"
   | "street-ribbons"
@@ -121,7 +122,13 @@ export function installedStreetFronts(kit: RegionKit | undefined, catalog: unkno
 /** @param kit - Locally sealed receiver. @param catalog - Exact linked edition.
  * @returns True only for a working signed two-way collector implementation. */
 export function installedStreetLanes(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "street-lanes");
+  return installed(kit, catalog, "street-lanes") || installedStreetJunctions(kit, catalog);
+}
+
+/** @param kit - Realm-local reader. @param catalog - Correlated request pin.
+ * @returns Authority to pair independently authored motor street widths. */
+export function installedStreetJunctions(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "street-junctions");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

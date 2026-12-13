@@ -43,6 +43,7 @@ export {
   streetRibbonSitePack,
   streetFrontSitePack,
   streetLaneSitePack,
+  streetJunctionSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

@@ -1,4 +1,5 @@
-import { collectorSection, type CollectorSection } from "./collector";
+import { collectorSection } from "./collector";
+import { junctionNetwork, type MotorStation } from "./junction-network";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import {
   installedUrbanBlocks,
@@ -6,6 +7,7 @@ import {
   installedStreetRibbons,
   installedStreetFronts,
   installedStreetLanes,
+  installedStreetJunctions,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -104,14 +106,14 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
 const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 // One shared section per grid. Resolve sparse positions in O(1) without
 // walking the route, consulting page residency, or trusting a packet flag.
-const collectors = new WeakMap<SiteFrontier, ReadonlyMap<string, CollectorSection>>();
+const collectors = new WeakMap<SiteFrontier, ReadonlyMap<string, MotorStation>>();
 /** @param field - Verified resident, not a shallow copy. @param x - Signed X. @param z - Signed Z.
- * @returns The checked cross-section on an actual authorized longitudinal collector. */
+ * @returns The checked cross-section on an authorized collector, transverse or shared junction. */
 export function issuedCollector(
   field: SiteFrontier,
   x: number,
   z: number,
-): CollectorSection | undefined {
+): MotorStation | undefined {
   return collectors.get(field)?.get(String(x) + ":" + String(z));
 }
 // Copy no survey or author-provided flags to the mesh DTO. A discarded field
@@ -298,7 +300,7 @@ export function planSiteFrontier(
     });
     sections.set(owned, domains);
     if (plan.blockStreets.some((g) => g.collectorLane !== undefined)) {
-      const table = new Map<string, CollectorSection>();
+      const table = new Map<string, MotorStation>();
       for (const route of plan.blockStreets) {
         if (route.collectorLane === undefined) continue;
         const p = owned.ports.find((v) => v.id === route.port);
@@ -316,6 +318,27 @@ export function planSiteFrontier(
               z = axis === 0 ? c : i;
             table.set(String(x) + ":" + String(z), section);
           }
+        if (route.transverseLane === undefined) continue;
+        const graph = junctionNetwork(route, axis, plan.cellSize);
+        if (!graph || !installedStreetJunctions(kit, kit.metadata.lock))
+          return {
+            kind: "Unresolved",
+            reason: "InvalidSource",
+            detail: "Unverified signed motor junction",
+          };
+        const { transverse, across } = graph;
+        const crossing = Object.freeze({ ...transverse, crosswalk: true as const });
+        for (const [row, junctions] of across) {
+          for (let c = transverse.first; c <= transverse.last; c++) {
+            const x = axis === 0 ? row : c,
+              z = axis === 0 ? c : row;
+            const onPath =
+              owned.sample(x + (axis === 0 ? 1 : 0), z + (axis === 1 ? 1 : 0)).road ||
+              owned.sample(x - (axis === 0 ? 1 : 0), z - (axis === 1 ? 1 : 0)).road;
+            const profile = junctions.get(c) ?? (onPath ? crossing : transverse);
+            table.set(String(x) + ":" + String(z), profile);
+          }
+        }
       }
       collectors.set(owned, table);
     }

@@ -1,4 +1,5 @@
-import type { CollectorSection } from "../../site/regions/collector";
+import type { MotorStation } from "../../site/regions/junction-network";
+import { junctionPanels } from "./motor-junction";
 import { roadSection } from "../../site/road-profile";
 import type { SitePoint } from "./stream";
 
@@ -24,7 +25,7 @@ interface CollectorPanel {
  * A pedestrian cross street or doorway is still a pedestrian opening.
  */
 export function collectorPanels(
-  section: CollectorSection,
+  section: MotorStation,
   pitch: number,
   x: number,
   z: number,
@@ -47,6 +48,10 @@ export function collectorPanels(
       h = Math.max(c, d);
     add({ part: name + key, tint, points: [point(u, v), point(u, h), point(w, h), point(w, v)] });
   }
+  if (section.junction) {
+    junctionPanels(section, rim, p, arms, panel);
+    return;
+  }
   const half = stripe / 2;
   for (const sign of [-1, 1]) {
     const side = sign < 0 ? "left" : "right";
@@ -55,8 +60,20 @@ export function collectorPanels(
       outer = sign * rim;
     // Assign each half of the inlay to its own labelled lane. The
     // full approved width is measurable from those two contiguous panels.
-    panel("lane." + side + ".divider", tints.divider, 0, sign * half, lo, hi);
-    panel("lane." + side, tints.road, sign * half, at, lo, hi);
+    function travel(start: number, end: number, cut: string) {
+      panel("lane." + side + ".divider" + cut, tints.divider, 0, sign * half, start, end);
+      panel("lane." + side + cut, tints.road, sign * half, at, start, end);
+    }
+    if (section.crosswalk) {
+      // The winding pedestrian artery already has a right to pass here.
+      // Keep the complete approach clear, interrupt the centre inlay and
+      // put the two white lines *outside* the public walking interval.
+      travel(lo, -p - stripe, ".before");
+      travel(p + stripe, hi, ".after");
+      panel("crossing." + side + ".entry", tints.paint, 0, at, -p - stripe, -p);
+      panel("crossing." + side + ".walk", tints.walk, 0, at, -p, p);
+      panel("crossing." + side + ".exit", tints.paint, 0, at, p, p + stripe);
+    } else travel(lo, hi, "");
     function margin(id: string, start: number, end: number) {
       if (end <= start) return;
       panel("kerb." + side + "." + id, tints.kerb, at, edge, start, end);
@@ -64,7 +81,7 @@ export function collectorPanels(
     }
     // World arm bits are +Z,+X,-Z,-X. A +X boulevard's right verge is -Z.
     const transverse = axis === 0 ? (sign < 0 ? 0 : 2) : sign < 0 ? 3 : 1;
-    if ((arms & (1 << transverse)) !== 0) {
+    if (section.crosswalk || (arms & (1 << transverse)) !== 0) {
       margin("before", lo, -p);
       panel("landing." + side + ".a", tints.walk, at, outer, -p, 0);
       panel("landing." + side + ".b", tints.walk, at, outer, 0, p);

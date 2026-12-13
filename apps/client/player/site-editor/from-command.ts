@@ -414,6 +414,7 @@ export function sketchCandidate(
       const extra = (key: string) =>
         wire.constraints.find((c) => c.op === key && c.args[0] === id)?.args;
       const collector = extra("streetlanes:collector"),
+        transverse = extra("streetjunctions:transverse"),
         levels = extra("regional:levels"),
         colors = extra("regional:palette");
       frontages.push({
@@ -423,6 +424,7 @@ export function sketchCandidate(
         end: [grid(box.max[0] / step), grid(box.max[2] / step)],
         count: [scalar(args[3]), scalar(args[4])],
         ...(collector && { collectorLane: scalar(collector[1]) }),
+        ...(transverse && { transverseLane: scalar(transverse[1]) }),
         ...(levels && { floors: [scalar(levels[1]), scalar(levels[2])] as const }),
         ...(colors && { style: palette(colors.slice(1)) }),
       });

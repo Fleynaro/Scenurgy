@@ -22,7 +22,35 @@ export interface CollectorSection {
   readonly stripe: number;
   /** Shared Routes material swatches; the signed render pass batches these
    * mineral finishes as stone, with no raised or non-solid decal geometry. */
-  readonly tints: Readonly<{ road: number; divider: number; kerb: number; walk: number }>;
+  readonly tints: Readonly<{
+    road: number;
+    divider: number;
+    kerb: number;
+    walk: number;
+    paint: number;
+  }>;
+}
+
+/** @param pitch - Canonical station span. @param lane - Per-lane width.
+ * @returns The same Routes profile for a straight span or clipped arm. */
+export function collectorSettings(pitch: number, lane: number) {
+  const walk = pitch / 2 - lane;
+  return roadSettings({
+    course: "concrete",
+    lanes: 2,
+    laneWidth: lane,
+    shoulder: 0,
+    walkLeft: walk,
+    walkRight: walk,
+    curb: 0,
+    edgeLine: 0,
+    reflectorPitch: 0,
+    doubleLine: 0,
+    stripe: 0.12,
+    gap: 0,
+    crackDensity: 0,
+    pavement: 0x62676c,
+  });
 }
 
 /** @param pitch - Survey station spacing. @param lane - Explicit metres per lane.
@@ -41,22 +69,7 @@ export function collectorSection(
   if (!fitsCollectorLane(pitch, lane) || first === undefined || last === undefined || last <= first)
     return;
   const walk = pitch / 2 - lane;
-  const settings = roadSettings({
-    course: "concrete",
-    lanes: 2,
-    laneWidth: lane,
-    shoulder: 0,
-    walkLeft: walk,
-    walkRight: walk,
-    curb: 0,
-    edgeLine: 0,
-    reflectorPitch: 0,
-    doubleLine: 0,
-    stripe: 0.12,
-    gap: 0,
-    crackDensity: 0,
-    pavement: 0x62676c,
-  });
+  const settings = collectorSettings(pitch, lane);
   const { running, half, width } = roadSection(settings),
     palette = roadPalette(settings);
   if (
@@ -73,8 +86,8 @@ export function collectorSection(
     settings,
   ).filter((p) => p.id.startsWith("start"));
   if (end.length !== 3 || !checkRoadJoin(end, start).ok) return;
-  const { road, divider, kerb, walk: foot } = palette;
-  if (!road || !divider || !kerb || !foot) return;
+  const { road, divider, kerb, walk: foot, paint } = palette;
+  if (!road || !divider || !kerb || !foot || !paint) return;
   return Object.freeze({
     axis,
     first,
@@ -87,6 +100,7 @@ export function collectorSection(
       divider: divider.color,
       kerb: kerb.color,
       walk: foot.color,
+      paint: paint.color,
     }),
   });
 }

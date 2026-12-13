@@ -36,6 +36,7 @@ export interface SketchVocabulary {
   readonly blockPremises?: number;
   /** Raw numeric collector widths round-trip only under the matching installation. */
   readonly streetLanes?: true;
+  readonly streetJunctions?: true;
   /** The installed implementation, not a namesake namespace, can route a missing dry street. */
   readonly feeders?: true;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
@@ -246,6 +247,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...(kit.mixedFrontages && { mixedFrontages: true as const }),
     ...(kit.blockPremises && { blockPremises: kit.blockPremises }),
     ...(kit.streetLanes && { streetLanes: true as const }),
+    ...(kit.streetJunctions && { streetJunctions: true as const }),
     ...(kit.feeders && { feeders: true as const }),
   });
 }

@@ -170,6 +170,27 @@ export const streetLaneSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** A transverse is an independently commissioned profile, never an inference
+ * from two touching pedestrian arms. It can be requested by a different
+ * service in the same footprint as the longitudinal collector grant. */
+export const streetJunctionSitePack: SiteProviderPack = freezeData({
+  namespace: "streetjunctions",
+  version: "1.0.0",
+  symbols: [
+    {
+      id: "streetjunctions:transverse",
+      kind: "operation",
+      label: "Two-way transverse streets: lane width in metres",
+      signature: { args: [text, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  recipes: [],
+  usage: {
+    "streetjunctions:transverse":
+      "Signed frontage group and width in metres per lane (2.8–3.75). Connect all collectors in this volume by opposed lanes along each interior cross street with at-grade T and four-way junctions. Requires a streetlanes:collector width for this volume. Allow at least another 1.12 m per side at each profile; terminal streets remain pedestrian.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -255,6 +276,15 @@ export function regionalDraft(
       constraints.push(
         author.require(key + "Collector", "streetlanes:collector", zone.id, zone.collectorLane),
       );
+    if (zone.transverseLane !== undefined)
+      constraints.push(
+        author.require(
+          key + "Transverse",
+          "streetjunctions:transverse",
+          zone.id,
+          zone.transverseLane,
+        ),
+      );
     if (zone.floors)
       constraints.push(author.require(key + "Levels", "regional:levels", zone.id, ...zone.floors));
     if (zone.style)
@@ -299,16 +329,18 @@ export function localSide(ir: GenerationIR, step: number) {
 export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
-  const collectors = new Map<string, number>();
+  const collectors = new Map<string, number>(),
+    transverses = new Map<string, number>();
   const styles = new Map<string, SiteStyle>(),
     floors = new Map<string, Cell>();
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
-    if (t.op === "streetlanes:collector") {
+    if (t.op === "streetlanes:collector" || t.op === "streetjunctions:transverse") {
       const key = label(t.args[0]);
-      ensure(!collectors.has(key));
-      collectors.set(key, number(t.args[1]));
+      const target = t.op === "streetlanes:collector" ? collectors : transverses;
+      ensure(!target.has(key));
+      target.set(key, number(t.args[1]));
       continue;
     }
     if (!t.op.startsWith("regional:")) continue;
@@ -357,6 +389,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const frontages = zones.map((z) => {
     const collectorLane = collectors.get(z.id);
     collectors.delete(z.id);
+    const transverseLane = transverses.get(z.id);
+    transverses.delete(z.id);
     const style = styles.get(z.id),
       levels = floors.get(z.id);
     styles.delete(z.id);
@@ -364,10 +398,11 @@ export function projectRegions(ir: GenerationIR, step: number) {
     return {
       ...z,
       ...(collectorLane !== undefined && { collectorLane }),
+      ...(transverseLane !== undefined && { transverseLane }),
       ...(style && { style }),
       ...(levels && { floors: levels }),
     };
   });
-  ensure(styles.size === 0 && floors.size === 0 && collectors.size === 0);
+  ensure(styles.size === 0 && floors.size === 0 && collectors.size === 0 && transverses.size === 0);
   return { size, frontages };
 }

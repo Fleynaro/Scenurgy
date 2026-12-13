@@ -9,6 +9,7 @@ import {
   streetRibbonSitePack,
   streetFrontSitePack,
   streetLaneSitePack,
+  streetJunctionSitePack,
 } from "./specialists/site/regional";
 import { plumeSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -37,6 +38,7 @@ export default [
   streetRibbonSitePack,
   streetFrontSitePack,
   streetLaneSitePack,
+  streetJunctionSitePack,
   karstSitePack,
   foldedSitePack,
   cleftSitePack,

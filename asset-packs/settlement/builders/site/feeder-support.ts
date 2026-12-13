@@ -154,7 +154,7 @@ function demands(field: SiteFrontier, block?: Cell) {
         }
         const paved = hasFootways(field, gx, gz);
         let roads = 0;
-        if (paved) for (const turn of arms.keys()) roads |= 1 << turn;
+        for (const turn of arms.keys()) roads |= 1 << turn;
         // Parcel-side paving cannot certify its own street-side landing.
         for (const turn of fronts?.get(z * n + x) ?? []) {
           if (arms.has(turn)) return;
@@ -168,6 +168,13 @@ function demands(field: SiteFrontier, block?: Cell) {
             b = (z + 0.5 - n / 2) * pitch;
           let bits = 0;
           for (const d of arms.keys()) bits |= 1 << d;
+          if (profile.junction) {
+            // Only actual, co-planar road neighbours can issue a motor
+            // socket. A door follows a separate permission below.
+            const legs = profile.junction.arms;
+            if ((roads & legs) !== legs) return;
+            for (const [turn, grade] of arms) if (legs & (1 << turn) && grade !== y) return;
+          }
           collectorPanels(profile, pitch, gx, gz, y, bits, ({ part, points, tint }) => {
             panels.push({
               part,

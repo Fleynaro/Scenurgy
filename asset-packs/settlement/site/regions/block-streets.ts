@@ -1,4 +1,5 @@
 import { collectorSection } from "./collector";
+import { junctionNetwork } from "./junction-network";
 import { frontierLane, type FrontierPort, type SiteFrontier } from "../frontier";
 import type { Cell } from "../model";
 import { needsAvenue, permitted } from "./avenue-reading";
@@ -33,6 +34,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
         ? {
             ...old,
             ...(z.collectorLane !== undefined && { collectorLane: z.collectorLane }),
+            ...(z.transverseLane !== undefined && { transverseLane: z.transverseLane }),
             count: [old.count[0] + z.count[0], old.count[1] + z.count[1]],
           }
         : z,
@@ -51,13 +53,21 @@ export function collectorAgreement(
   routes: readonly BlockStreets[] | undefined,
 ): boolean {
   const active = routes?.filter((g) => g.collectorLane !== undefined) ?? [];
-  if (!zones?.some((z) => z.collectorLane !== undefined)) return !active.length;
+  if (!zones?.some((z) => z.collectorLane !== undefined || z.transverseLane !== undefined))
+    return !active.length;
   const groups = blockDomains(zones);
+  if (groups.some((g) => g.transverseLane !== undefined && g.collectorLane === undefined))
+    return false;
   const required = groups.filter((g) => g.collectorLane !== undefined);
   return (
     required.length === active.length &&
     required.every((g) =>
-      active.some((r) => r.zone === g.id && r.collectorLane === g.collectorLane),
+      active.some(
+        (r) =>
+          r.zone === g.id &&
+          r.collectorLane === g.collectorLane &&
+          r.transverseLane === g.transverseLane,
+      ),
     )
   );
 }
@@ -84,7 +94,10 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
       if (!v || typeof v !== "object") return false;
       const r = v as Partial<BlockStreets>;
       return (
-        Object.keys(v).length === (r.collectorLane === undefined ? 4 : 5) &&
+        Object.keys(v).length ===
+          4 + Number(r.collectorLane !== undefined) + Number(r.transverseLane !== undefined) &&
+        (r.transverseLane === undefined ||
+          (r.collectorLane !== undefined && fitsCollectorLane(10, r.transverseLane))) &&
         (r.collectorLane === undefined || fitsCollectorLane(10, r.collectorLane)) &&
         typeof r.zone === "string" &&
         r.zone.length <= 32 &&
@@ -140,11 +153,14 @@ function trace(
     columns.some((c) => Math.abs(c - p.at[cross]) < p.swing + blockSeparation)
   )
     return false;
+  // Claims remain cheap to bound before any port or section iteration.
+  if (route.transverseLane !== undefined && !junctionNetwork(route, axis, field.plan.cellSize))
+    return false;
   const stations = new Set<string>();
   const cut = Math.min(3, field.plan.cellSize * 0.8);
   const land = (along: number, across: number): Cell =>
     axis === 0 ? [along, across] : [across, along];
-  const put = (x: number, z: number) => {
+  const put = (x: number, z: number, pedestrianCrossing = false) => {
     const key = [x, z].join(":");
     if (stations.has(key)) return true;
     if (map.streets.size >= streetLimit || map.streets.has(key)) return false;
@@ -160,11 +176,14 @@ function trace(
           raw.bridge ||
           !Number.isFinite(raw.y) ||
           Math.abs(raw.y - p.y) > cut ||
-          (raw.road && (raw.port !== route.port || (a === x && b === z)))
+          (raw.road && (raw.port !== route.port || (!pedestrianCrossing && a === x && b === z)))
         )
           return false;
         if (!raw.road) map.clearance.add([a, b].join(":"));
       }
+    // A transverse may cross the existing winding path but never grants
+    // ownership of it. Its grade, dry halo and public port were checked too.
+    if (pedestrianCrossing) return true;
     stations.add(key);
     map.streets.set(key, p);
     return true;
@@ -183,6 +202,9 @@ function trace(
     }
     for (const c of columns) if (!put(...land(i, c))) return false;
     if (!rungs.has(i)) continue;
+    if (route.transverseLane !== undefined && i > first && i < last)
+      for (let c = Math.max(lo, left); c <= Math.min(hi, right); c++)
+        if (!put(...land(i, c), true)) return false;
     for (let c = Math.min(left, lo); c <= Math.max(hi, right); ++c)
       if ((c < lo || c > hi) && !put(...land(i, c))) return false;
   }
@@ -226,6 +248,7 @@ export function readBlockStreets(
     if (
       !zone ||
       zone.collectorLane !== route.collectorLane ||
+      zone.transverseLane !== route.transverseLane ||
       (zone.collectorLane === undefined && !needsAvenue(field, zone)) ||
       !trace(context, zone, route, map, plots)
     )

@@ -329,9 +329,16 @@ export function readSiteSketch(
           "floors",
           "style",
           ...(vocabulary.streetLanes ? ["collectorLane"] : []),
+          ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
         ],
         path,
       );
+      const transverse = row.transverseLane;
+      if (transverse !== undefined && !fitsCollectorLane(cellSize, transverse))
+        return invalid(
+          path + "/transverseLane",
+          "Use 2.8–3.75 m per cross-street lane plus at least 1.12 m per side for a kerb and sidewalk.",
+        );
       const lane = row.collectorLane;
       if (lane !== undefined && !fitsCollectorLane(cellSize, lane))
         return invalid(
@@ -390,8 +397,23 @@ export function readSiteSketch(
         )
       )
         return invalid(path + "/collectorLane", "Shared districts must agree on the lane width.");
+      if (
+        transverse !== undefined &&
+        frontages.some(
+          (z) =>
+            z.transverseLane !== undefined &&
+            z.transverseLane !== transverse &&
+            z.min[0] === min[0] &&
+            z.min[1] === min[1],
+        )
+      )
+        return invalid(
+          path + "/transverseLane",
+          "Shared districts must agree on the cross-street lane width.",
+        );
       frontages.push({
         ...(lane !== undefined && { collectorLane: lane }),
+        ...(transverse !== undefined && { transverseLane: transverse }),
         id,
         min,
         end,
@@ -402,6 +424,14 @@ export function readSiteSketch(
       });
     }
   }
+  for (const z of frontages)
+    if (
+      z.transverseLane !== undefined &&
+      !frontages.some(
+        (g) => g.collectorLane !== undefined && z.min[0] === g.min[0] && z.min[1] === g.min[1],
+      )
+    )
+      return invalid("/frontages", "Cross streets need two-way collectors in the same district.");
   const roadside =
     root.roadside === undefined
       ? []

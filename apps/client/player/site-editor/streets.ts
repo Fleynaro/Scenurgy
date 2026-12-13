@@ -247,7 +247,21 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       road,
       element(
         "p",
-        "Allow 1.12 m beyond each lane for a kerb and sidewalk. Other links stay pedestrian.",
+        "Allow 1.12 m beyond each lane for a kerb and sidewalk. End streets stay pedestrian.",
+        "site-intro",
+      ),
+    );
+  const paired = element("input"),
+    transverse = numberInput(2.8, 3.75, 0.05, 3);
+  paired.type = "checkbox";
+  const cross = row(labeled("Width per cross-street lane (m)", transverse));
+  if (vocabulary.streetJunctions)
+    optional.append(
+      labeled("Connect collectors with two-way cross streets", paired),
+      cross,
+      element(
+        "p",
+        "Requires collectors in this district. Only interior streets carry through lanes; both sides keep their sidewalks.",
         "site-intro",
       ),
     );
@@ -284,6 +298,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     storeys.hidden = !ownLevels.checked;
     colors.hidden = !ownStyle.checked;
     road.hidden = !twoWay.checked;
+    cross.hidden = !paired.checked;
   };
   for (const side of sides)
     sideBar.append(
@@ -302,6 +317,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
   ownLevels.addEventListener("change", paint);
   ownStyle.addEventListener("change", paint);
   twoWay.addEventListener("change", paint);
+  paired.addEventListener("change", paint);
   const cancel = button("New district", () => {
     reset();
   });
@@ -314,6 +330,8 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       ...endpoints(),
       count: [count[0].valueAsNumber, count[1].valueAsNumber],
       ...(vocabulary.streetLanes && twoWay.checked && { collectorLane: lane.valueAsNumber }),
+      ...(vocabulary.streetJunctions &&
+        paired.checked && { transverseLane: transverse.valueAsNumber }),
       ...(ownLevels.checked && {
         floors: [levels[0].valueAsNumber, levels[1].valueAsNumber] as Cell,
       }),
@@ -368,13 +386,15 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     ownStyle.checked = !!zone?.style;
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
+    paired.checked = zone?.transverseLane !== undefined;
+    transverse.value = String(zone?.transverseLane ?? 3);
     levels[0].value = String(zone?.floors?.[0] ?? 1);
     levels[1].value = String(zone?.floors?.[1] ?? 3);
     const style = zone?.style ?? s.style;
     period.value = String(style.period);
     richness.value = String(style.richness);
     hue.value = String(style.hue);
-    optional.open = !!zone?.style || !!zone?.floors || twoWay.checked;
+    optional.open = !!zone?.style || !!zone?.floors || twoWay.checked || paired.checked;
     feedback.textContent = "";
     apply.textContent = zone ? "Save district" : "Add district";
     cancel.hidden = !zone;
@@ -459,6 +479,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.end.join(", ") +
               (zone.collectorLane !== undefined
                 ? " · 2 × " + String(zone.collectorLane) + " m"
+                : "") +
+              (zone.transverseLane !== undefined
+                ? " · cross streets 2 × " + String(zone.transverseLane) + " m"
                 : ""),
           ),
           buttons,

@@ -186,6 +186,16 @@ it("keeps the previous canopy reader and collector rights byte-exact", async () 
   expect(prior.metadata.packPin("streetlanes")).toEqual(active.metadata.packPin("streetlanes"));
 }, 20000);
 
+it("cannot grant transverse motor lanes to old collector worlds", async () => {
+  const priorLock = "97d018339225c09632b5ec9aa17b883ca428710eefb00ccfda3b08c41941a705";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("streetjunctions")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("streetjunctions")).toBeUndefined();
+  expect(prior.metadata.packPin("streetlanes")).toEqual(active.metadata.packPin("streetlanes"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

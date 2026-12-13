@@ -229,6 +229,7 @@ function prepare(
       zones?.has(c) ||
       consumed.has(c) ||
       c.op === "streetlanes:collector" ||
+      c.op === "streetjunctions:transverse" ||
       c.op.startsWith("regional:")
     )
       continue;

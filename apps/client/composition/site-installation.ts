@@ -501,6 +501,34 @@ const historical: readonly {
       "streetlanes",
     ],
   },
+  {
+    // Exact open woodland and collectors before commissioned transverse streets.
+    lock: "97d018339225c09632b5ec9aa17b883ca428710eefb00ccfda3b08c41941a705",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.7.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.3.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

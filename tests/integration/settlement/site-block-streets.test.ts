@@ -41,11 +41,13 @@ import {
   streetRibbonSitePack,
   streetFrontSitePack,
   streetLaneSitePack,
+  streetJunctionSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
 import { sketchCandidate } from "../../../apps/client/player/site-editor/from-command";
+import { inspectJunctions } from "./street-junctions";
 import { inspectLanes } from "./street-lanes";
 import { inspectBend } from "./street-bends";
 import { inspectMetricFront, forcedOverrun } from "./street-fronts";
@@ -925,6 +927,119 @@ it("refuses collector lane encroachment and conflicting mixed-use widths without
   ]) {
     expect(() => readSiteSketch(canonicalJson(input), vocabulary)).toThrow();
     const { result, journal, before } = await generate(input);
+    expect(result.kind).not.toBe("Committed");
+    expect(journal.snapshot()).toEqual(before);
+  }
+}, 45000);
+
+function junctions(axis: 0 | 1, through: number, cross: number) {
+  const base = collectors(axis, through);
+  return {
+    ...base,
+    frontages: (base.frontages ?? []).map((z, i) =>
+      i === 0 ? { ...z, transverseLane: cross } : z,
+    ),
+  };
+}
+
+it.each([
+  [0, 3.25, 2.95, 11902],
+  [1, 3.05, 3.35, 9582],
+] as const)(
+  "clips independent two-way profiles at T and four-way motor junctions on axis %i",
+  async (axis, through, cross, seed) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const input = readSiteSketch(canonicalJson(junctions(axis, through, cross)), vocabulary);
+    const data = await generate(input, seed);
+    const { field, plan, request, kit, grid } = await read(data);
+    const original = await read(await generate(collectors(axis, through), seed));
+    expect(grid).toEqual({ ...original.grid, transverseLane: cross });
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    const measures = await inspectJunctions(field, grid, axis, [through, cross], original.field);
+    // A legal low-relief grid must not be replayed over mountains. Keep
+    // the measured public mouth and compare raw, non-graded surroundings:
+    // this control is not contingent on the search budget or stock count.
+    const terrain = { ...plan };
+    delete terrain.districts;
+    delete terrain.blockStreets;
+    const steep = { ...request, relief: 40 };
+    const plain = { ...steep };
+    delete plain.frontages;
+    const boundary = planSiteFrontier(plain, terrain, kit.stock);
+    if (boundary.kind !== "Planned") throw Error("Missing raw surveyed field");
+    const port = boundary.ports.find((p) => p.id === grid.port);
+    if (!port) throw Error("Lost the original road outlet");
+    const offsets = grid.rows
+      .slice(1, -1)
+      .flatMap((r) =>
+        grid.columns.map((c) =>
+          Math.abs((axis === 0 ? boundary.sample(r, c) : boundary.sample(c, r)).y - port.y),
+        ),
+      );
+    expect(Math.max(...offsets)).toBeGreaterThan(3);
+    expect(checkDistricts(steep, plan, kit)).toBe(false);
+    expect(planSiteFrontier(steep, plan, kit.stock, kit).kind).toBe("Unresolved");
+    expect(measures.tees + measures.pluses).toBe((grid.rows.length - 2) * grid.columns.length);
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      cell: [-2, 2],
+      request,
+      plan,
+      catalog: kit.metadata.lock,
+    };
+    const witness = { kind: "Witness", work: 1, plan };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(siteReply(witness, request, kit, kit.metadata.lock).kind).toBe("Witness");
+    for (const corrupt of [original.grid, { ...grid, transverseLane: through }]) {
+      const candidate = { ...plan, blockStreets: [corrupt] };
+      expect(checkDistricts(request, candidate, kit)).toBe(false);
+      expect(planSiteFrontier(request, candidate, kit.stock, kit).kind).toBe("Unresolved");
+      expect(() => payload({ ...bind, plan: candidate }, kit)).toThrow();
+      expect(() =>
+        siteReply({ ...witness, plan: candidate }, request, kit, kit.metadata.lock),
+      ).toThrow();
+    }
+    expect(checkDistricts(original.request, plan, kit)).toBe(false);
+    const prior = [
+      regionalSitePack,
+      blockStreetSitePack,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      streetSectionSitePack,
+      streetRibbonSitePack,
+      streetFrontSitePack,
+    ];
+    await expect(installSiteProviders([...prior, streetJunctionSitePack])).rejects.toThrow();
+    await expect(
+      installSiteProviders([...prior, streetLaneSitePack, { ...streetJunctionSitePack }]),
+    ).rejects.toThrow();
+    const old = await installSiteProviders([...prior, streetLaneSitePack, siteBuildings]);
+    expect(() => readSiteSketch(canonicalJson(input), sketchVocabulary(old))).toThrow();
+    expect(() => payload({ ...bind, catalog: old.metadata.lock }, old)).toThrow();
+    expect(() => siteReply(witness, request, old, old.metadata.lock)).toThrow();
+    expect(checkDistricts(request, plan, old)).toBe(false);
+  },
+  45000,
+);
+
+it("refuses infeasible motor junction widths without a partial road or building commit", async () => {
+  const vocabulary = sketchVocabulary(await bundledSite());
+  const pair = junctions(1, 2.85, 3.55);
+  for (const input of [
+    // The longitudinal profile by itself fits 8.6 m. The wider transverse
+    // lacks the remaining sidewalk clearance, so removing it is not a fix.
+    { ...pair, cellSize: 8.6 },
+    { ...pair, frontages: pair.frontages.slice(0, 1) },
+    {
+      ...pair,
+      frontages: pair.frontages.map((z, i) => (i === 1 ? { ...z, transverseLane: 3.25 } : z)),
+    },
+  ]) {
+    expect(() => readSiteSketch(canonicalJson(input), vocabulary)).toThrow();
+    const { journal, before, result } = await generate(input, 12747);
     expect(result.kind).not.toBe("Committed");
     expect(journal.snapshot()).toEqual(before);
   }

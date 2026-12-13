@@ -53,6 +53,7 @@ function grid(
     rows,
     columns,
     ...(zone.collectorLane !== undefined && { collectorLane: zone.collectorLane }),
+    ...(zone.transverseLane !== undefined && { transverseLane: zone.transverseLane }),
   };
 }
 

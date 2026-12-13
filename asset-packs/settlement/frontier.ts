@@ -40,6 +40,7 @@ export { blockStreetShape, collectorAgreement } from "./site/regions/block-stree
 export {
   installedStreetFronts,
   installedStreetLanes,
+  installedStreetJunctions,
   installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,

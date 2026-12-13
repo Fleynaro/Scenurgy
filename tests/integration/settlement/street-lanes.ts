@@ -17,7 +17,7 @@ const pageOf = ([x, z]: Cell): Cell => [Math.floor(x / frontierSide), Math.floor
 type Point = readonly [number, number, number];
 type Mesh = SiteGeometry["batches"][number];
 
-function corners(batch: Mesh, run: Mesh["parts"][number]): Point[] {
+export function corners(batch: Mesh, run: Mesh["parts"][number]): Point[] {
   const result: Point[] = [];
   for (let i = run.firstFace * 3; i < (run.firstFace + run.faceCount) * 3; i++) {
     const v = 3 * Number(batch.indices[i]);

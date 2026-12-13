@@ -810,3 +810,44 @@ reject shortened, recoloured or relabelled lanes. No station, triangle
 or transfer budget is raised. The transverse streets and the original
 approach stay pedestrian; this is not a vehicle interchange, a routing
 graph for traffic or an installation of the vehicle pack.
+
+### At-grade collector junctions
+
+The optional `streetjunctions` 1.0.0 installation adds
+`streetjunctions:transverse(groupId, metresPerLane)`. In a sketch use
+`frontages[].transverseLane` or **Connect collectors with two-way cross
+streets**. A group in the same exact district must also request the
+longitudinal width. For example, two services can independently ask for
+3.25 m lanes along the collector and 2.95 m across it. Neither width is
+inferred from the other. The previous `streetlanes` reader cannot activate
+a junction. Without this request cross streets remain pedestrian.
+
+The [network reader](junction-network.ts) sends the actual signed
+collector and interior cross-street intersections to Routes in district
+coordinates. Each link is trimmed to the station boundary. Its road and
+both sidewalks must match the expected socket, including orientation,
+grade and width. The outermost collectors receive T junctions, interior
+ones receive four-way junctions. End rows keep their original pedestrian
+returns. The same [survey proof](block-streets.ts) rejects water, foreign
+ports, unavailable clearance and earthworks over 3 m. One volume must
+fit one Routes assembly: at least three rows and two columns, at most 96
+nodes and 128 spans, each endpoint within 1,024 m of the local origin.
+Nothing here authorizes overpasses, skew vehicle junctions or traffic.
+
+The [junction writer](../../builders/site/motor-junction.ts) fills each
+central box exactly once. Every open arm has a flush zebra crossing
+between opposing sidewalks, with an eight-centimetre outer lip preserving
+the lane and divider cuts at the page edge. The back of a T is a sidewalk
+or a real door landing. The winding public footpath retains marked crossing
+space; a footpath does not become an extra vehicle arm.
+
+The [independent station sweep](../../../../tests/integration/settlement/street-junctions.ts)
+checks indexed coverage without gaps or overlaps, compares each socket to
+its actual neighbour and checks an unmodified terminal page including
+native contact. Reversing the main axis, changing the seed and making
+the transverse **wider** (3.35 m versus 3.05 m) still produces eight T
+and eight four-way junctions. The two cold reads cover 52 cross-page
+junction arms; the larger measured draw plus contact is 1,714,030 bytes.
+The old grant cannot be replayed on high-relief terrain beyond the cut
+limit. A legal collector with an oversize transverse is refused, not
+narrowed. Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t "motor junction"`.

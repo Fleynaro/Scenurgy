@@ -4,6 +4,7 @@ import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
 import {
   installedStreetLanes,
+  installedStreetJunctions,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -58,6 +59,8 @@ export interface FrontageZone extends StationBox {
   readonly count: Cell;
   /** Hard, metric width per opposed lane on all longitudinal collectors in this box. */
   readonly collectorLane?: number;
+  /** Independent lane width between collectors, excluding terminal returns. */
+  readonly transverseLane?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -113,6 +116,8 @@ export interface BlockStreets {
   /** Canonical first obligation in an exact shared volume. */ readonly zone: string;
   /** Exact commissioned lane width. Omission preserves the original pedestrian route. */
   readonly collectorLane?: number;
+  /** Interior rows only. Both widths must fit, neither substitutes for the other. */
+  readonly transverseLane?: number;
   /** Original independently measured public road. */ readonly port: string;
   /** Stations along the arterial axis at which to run cross streets. */ readonly rows: readonly number[];
   /** Stations on the transverse axis at which to run parallel collectors. */ readonly columns: readonly number[];
@@ -243,6 +248,15 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
               old.collectorLane !== zone.collectorLane &&
               containsStation(old, ...zone.min),
           ))) ||
+      (zone.transverseLane !== undefined &&
+        (!installedStreetJunctions(kit, grant.catalog) ||
+          !fitsCollectorLane(field.plan.cellSize, zone.transverseLane) ||
+          seen.some(
+            (old) =>
+              old.transverseLane !== undefined &&
+              old.transverseLane !== zone.transverseLane &&
+              containsStation(old, ...zone.min),
+          ))) ||
       zone.count[0] < 1 ||
       zone.count[0] > zone.count[1] ||
       (zone.floors !== undefined &&
@@ -278,6 +292,16 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
       return "BudgetExceeded";
   }
+  // Mixed-use groups may provide the two axes independently. After the
+  // disjoint-or-identical scope proof, this minimum identifies one volume.
+  if (
+    seen.some(
+      (z) =>
+        z.transverseLane !== undefined &&
+        !seen.some((g) => g.collectorLane !== undefined && containsStation(g, ...z.min)),
+    )
+  )
+    return "InvalidZones";
   return undefined;
 }
 

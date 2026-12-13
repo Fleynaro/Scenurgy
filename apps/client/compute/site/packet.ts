@@ -15,6 +15,7 @@ import {
   verifyFrontierStock,
   installedStreetFronts,
   installedStreetLanes,
+  installedStreetJunctions,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -166,6 +167,9 @@ function request(v: unknown): v is SiteRequest {
             vec(f.count, 2) &&
             (f.collectorLane === undefined ||
               (typeof v.cellSize === "number" && fitsCollectorLane(v.cellSize, f.collectorLane))) &&
+            (f.transverseLane === undefined ||
+              (typeof v.cellSize === "number" &&
+                fitsCollectorLane(v.cellSize, f.transverseLane))) &&
             (f.floors === undefined || vec(f.floors, 2)) &&
             (f.style === undefined || style(f.style)),
         ))) &&
@@ -297,6 +301,11 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     !installedStreetLanes(kit, catalog)
   )
     return false;
+  if (
+    candidate.blockStreets?.some((g) => g.transverseLane !== undefined) &&
+    !installedStreetJunctions(kit, catalog)
+  )
+    return false;
   const run = candidate.tributary;
   return run
     ? run.catalog === catalog && installedTributary(kit, catalog)
@@ -398,6 +407,11 @@ export function payload(
     !installedStreetLanes(installation, v.catalog)
   )
     throw Error("Unlinked signed road profile");
+  if (
+    v.request.frontages?.some((z) => z.transverseLane !== undefined) &&
+    !installedStreetJunctions(installation, v.catalog)
+  )
+    throw Error("Unlinked signed motor junction");
   if (v.op === "plan") {
     const observed = v.observation;
     if (observed === undefined) return { op: "plan", request: v.request };
