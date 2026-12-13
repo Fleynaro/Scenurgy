@@ -11,7 +11,10 @@ import {
   insideFrontier,
   issuedDensePages,
   verifyFrontierStock,
+  installedUrbanBlocks,
   installedBlockStreets,
+  blockPremisesLimit,
+  frontageGroupLimit,
   blockStreetShape,
   installedConnector,
   siteFrontierVersion,
@@ -201,7 +204,7 @@ function plan(v: unknown, linked = false): v is SitePlan {
         v.feeders === undefined &&
         tributaryShape(v.tributary))) &&
     (v.districts === undefined ||
-      (array(v.districts, 48) &&
+      (array(v.districts, v.blockStreets === undefined ? frontageGroupLimit : blockPremisesLimit) &&
         v.districts.length > 0 &&
         v.districts.every(
           (d) =>
@@ -251,6 +254,11 @@ function signedCell(v: unknown): v is Cell {
  * neither historic sources nor sealed spring recipients may silently
  * cross the edition boundary. Full geometry still has to be proved. */
 function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: unknown) {
+  if (
+    (candidate.districts?.length ?? 0) > frontageGroupLimit &&
+    !installedUrbanBlocks(kit, catalog)
+  )
+    return false;
   if (candidate.blockStreets !== undefined && !installedBlockStreets(kit, catalog)) return false;
   const run = candidate.tributary;
   return run

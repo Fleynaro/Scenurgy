@@ -465,3 +465,27 @@ The [Standard gateway tests](../../../../tests/integration/settlement/site-block
 exercise cold replay, actual native stock and road contact streams, forged
 authorities, endpoints outside the grant, a transposed different architectural
 period and repeatable reads a million stations away from the retained site.
+
+### Bounded urban directory
+
+The optional `urbanblocks` edition depends on the exact `blockstreet`
+implementation above. It permits **128** signed addresses in aggregate,
+still at most **48 per service declaration**, with no increase in surveyed
+area, road length, face work, per-page ownership or mesh residency. It
+does not replace or relax the dense multipremise reader. Removing the
+extension restores the 48-address ceiling and original variation draws.
+
+In urban grids, providers explicitly promising a rigid exterior may draw
+one of ten repeatable native variants **per form, dimensions, architectural
+finish and storey count**. The planner charges the initial indexed verification
+once for identical, grade-matched draws in an attempt; the independent
+validator repopulates its own measurements. Only successful measurements
+qualify. The cache holds sizes, not geometry. All addresses still pay
+their own ground reservation, page bytes, approach, support and physical
+checks. Live pages rebuild and verify their own indexed, attributed streams.
+
+The four-district Standard test commits 110 addresses in one request, then
+walks **every** occupied page and checks its packet, solid contact input and
+display keys together against the existing 3 MiB limit. It is a bounded
+directory and reconstruction test, not a claim that all of those pages fit
+on screen at once or that every site admits 110 premises.

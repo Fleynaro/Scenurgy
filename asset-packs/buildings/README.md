@@ -34,3 +34,10 @@ The [site adapters](site.ts) bind four production construction families to indep
 The envelopes are in metres. A compact dwelling uses at least 12 × 12, a multi-family section 24 × 18, a public premises 28 × 24 and an industrial hall 22 × 28. The graded rectangle includes projections, not only walls. Each stock recipe uses the ordinary strict native parameter decoder, fabrication survey, indexed mesh and paints. It does not rescale a display model. The front entrance points along local +Z; the installation inspects actual attributed entry faces and a ground bearing before accepting the proposal. A closed door is a frontage, not evidence of an accessible room. This installation supplies static exteriors, not occupied floor plans or detached process yards.
 
 [World integration](../../tests/integration/assets/site-native.test.ts) exercises a dry route connecting a detached residence and an apartment building, independent industrial and retail uses, a blocked pin and a one-floor conflict. Run `npm exec vitest run tests/integration/assets/site-native.test.ts`. Whole-site near/far use native LOD1/LOD2. Standalone LOD0 remains available separately. The [projection contract](../settlement/builders/site/README.md#native-stock-projection) describes materials and residency limits.
+
+For [signed urban blocks](../settlement/site/regions/README.md#bounded-urban-directory)
+the site adapters explicitly allow repeated exterior draws. Given identical
+native inputs, geometry and inspection are independent of the address except
+for ownership labels. An owner-dependent attachment, support policy or layout
+must not opt into this contract. Standalone building presets and local site
+variation keys are unchanged.

@@ -32,6 +32,7 @@ export {
 } from "./habitat";
 export {
   avenueSitePack,
+  urbanBlocksSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

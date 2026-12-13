@@ -104,6 +104,15 @@ export const blockStreetSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Additional receiver for a larger address directory, not larger pages.
+ * Only explicitly owner-invariant native surveys can share envelope proofs. */
+export const urbanBlocksSitePack: SiteProviderPack = freezeData({
+  namespace: "urbanblocks",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({

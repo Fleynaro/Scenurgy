@@ -3,6 +3,7 @@ import {
   feederBranchesSitePack,
   feederSitePack,
   regionalSitePack,
+  urbanBlocksSitePack,
 } from "./specialists/site/regional";
 import { highlandSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -24,6 +25,7 @@ export default [
   feederSitePack,
   feederBranchesSitePack,
   blockStreetSitePack,
+  urbanBlocksSitePack,
   karstSitePack,
   foldedSitePack,
   scopedPaletteSitePack,

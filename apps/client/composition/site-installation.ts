@@ -153,6 +153,12 @@ const historical: readonly {
     versions: { ...firstOutdoorVersions, "street-fixtures": "1.1.0" },
     namespaces: [...firstOutdoorStock, "blockstreet"],
   },
+  {
+    // The first scoped-palette edition precedes native modular Levels and furniture.
+    lock: "501a5506c01c08488d4b85c63340c1670c1a9696748cb48ad8efa09736ab9273",
+    versions: { ...firstOutdoorVersions, "street-fixtures": "1.1.0" },
+    namespaces: [...firstOutdoorStock, "blockstreet", "palette"],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

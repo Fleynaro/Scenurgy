@@ -3,6 +3,7 @@ import { strataSitePack } from "./strata";
 import { walkNetworkSitePack } from "./walk-network";
 import {
   avenueSitePack,
+  urbanBlocksSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -14,6 +15,7 @@ import {
 } from "./regional";
 import { foothillSitePack, highlandSitePack } from "./habitat";
 import { tributaryPermit } from "./tributary";
+import { blockPremisesLimit } from "../../site/regions/contracts";
 import { bindTributary } from "../../site/regions/tributary-grant";
 import { packedVenueSitePack } from "./venue";
 import { promenadeSitePack } from "../course/demand";
@@ -98,6 +100,8 @@ export interface SiteInstallation {
   readonly densePages?: true;
   /** This exact zoning grammar can share a box across separately counted uses. */
   readonly mixedFrontages?: true;
+  /** Bounded aggregate street directory; local roles and per-page budgets do not change. */
+  readonly blockPremises?: number;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
   /** Separate capability for bounded transverse streets, never a legacy default. */
@@ -239,6 +243,10 @@ export async function installSiteProviders(
     fault("Block streets require the exact installed reader");
   if (streets && (!originalRegional || mixed || densePages || avenues || layeredRoads || spring))
     fault("Block streets require the original dry site field and signed zoning");
+  const urban = paths.includes(urbanBlocksSitePack);
+  if (paths.some((p) => p.namespace === urbanBlocksSitePack.namespace && p !== urbanBlocksSitePack))
+    fault("Urban blocks require the exact installed reader");
+  if (urban && !streets) fault("Urban blocks require a block street grant");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -531,6 +539,7 @@ export async function installSiteProviders(
     pin: core.pin,
     ...((originalRegional || mixed) && { regional: true as const }),
     ...((mixed || streets) && { mixedFrontages: true as const }),
+    ...(urban && { blockPremises: blockPremisesLimit }),
     ...(feeders && { feeders: true as const }),
     ...(densePages && { densePages: true as const }),
     ...(avenues && { avenues: true as const }),
@@ -551,7 +560,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
-  if (streets) noteBlockStreets(installation);
+  if (streets) noteBlockStreets(installation, urban);
   if (branches) noteFeederBranches(installation);
   if (densePages)
     noteDensePages(

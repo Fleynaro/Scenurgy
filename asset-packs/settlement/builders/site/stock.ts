@@ -216,6 +216,8 @@ export function buildSiteStock(
  * @param inspect - Optional local surface probe shared with support verification.
  * @param compactOnly - An explicitly linked exterior schedule only issues
  * the provider's final LOD. The provider verifier still consumes every face.
+ * @param variant - Optional rigid template seed from the local urban issuer;
+ * absence keeps the historic owner-specific draw.
  * @returns Union of actual local bounds across construction LODs. A provider with a readback
  * receives the attributed local triangle streams. No claimed envelope can bypass measurement. */
 export function stockExtents(
@@ -226,6 +228,7 @@ export function stockExtents(
   registry: SiteStockRegistry = defaultSiteStock,
   inspect?: StockObservation,
   compactOnly = false,
+  variant?: number,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
   if (
@@ -276,7 +279,7 @@ export function stockExtents(
         item,
         item.width * step,
         item.depth * step,
-        stockSeed(item.id, seed),
+        variant ?? stockSeed(item.id, seed),
         true,
       );
       if ("cause" in interrupted) throw interrupted.cause;

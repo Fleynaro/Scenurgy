@@ -31,6 +31,8 @@ export interface SketchVocabulary {
   readonly streetTypes?: Readonly<Record<string, string>>;
   /** An independently linked zoning edition permits one exact box for distinct uses. */
   readonly mixedFrontages?: true;
+  /** Shared sparse owner-directory ceiling on an installed street edition. */
+  readonly blockPremises?: number;
   /** The installed implementation, not a namesake namespace, can route a missing dry street. */
   readonly feeders?: true;
   /** Only an explicitly installed regional survey edition can accept these predicates. */
@@ -235,6 +237,7 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
     ...base,
     streetTypes,
     ...(kit.mixedFrontages && { mixedFrontages: true as const }),
+    ...(kit.blockPremises && { blockPremises: kit.blockPremises }),
     ...(kit.feeders && { feeders: true as const }),
   });
 }

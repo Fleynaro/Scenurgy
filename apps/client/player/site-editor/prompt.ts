@@ -227,6 +227,13 @@ export function createSitePromptField(vocabulary: SketchVocabulary): PromptField
                 : "Require a road to edge."),
           ]
         : []),
+      ...(vocabulary.blockPremises
+        ? [
+            "Street blocks: each group ≤48 premises, ≤" +
+              String(vocabulary.blockPremises) +
+              " across districts, ≤16,384 total signed stations counting shared boxes per group. Dense blocks need a public dry road, room for lanes and physical parcels.",
+          ]
+        : []),
       "zones:[{id,vertices:[[x,z],...]}], simple polygons at corners 0..size. courses:[{id,vertices,layer}], cell centres/water|road|clear|exclude. ≤16 each,≤64 points,unique IDs ≤120.",
       ...(vocabulary.strata
         ? [

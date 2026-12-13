@@ -1,6 +1,11 @@
 import type { Cell } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
-import { issuedBlockStreets, issuedDensePages } from "../../site/regions/materialization";
+import { rigidVariant } from "./rigid-variant";
+import {
+  issuedUrbanBlocks,
+  issuedBlockStreets,
+  issuedDensePages,
+} from "../../site/regions/materialization";
 import { buildSiteStock } from "./stock";
 import {
   Stock,
@@ -61,7 +66,9 @@ export function buildFrontierStock(
       item,
       item.width * pitch,
       item.depth * pitch,
-      stockSeed(item.id, plan.seed),
+      (plan.blockStreets && issuedUrbanBlocks(field)
+        ? rigidVariant(growth.stock, item, plan.seed)
+        : undefined) ?? stockSeed(item.id, plan.seed),
       growth.stock,
       true,
     );

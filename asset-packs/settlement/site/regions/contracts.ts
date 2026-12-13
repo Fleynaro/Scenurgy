@@ -2,7 +2,7 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
-import { installedMixedFrontages } from "./connection-identity";
+import { installedUrbanBlocks, installedMixedFrontages } from "./connection-identity";
 
 /** Increment the additive regional edition when placement, budgets or readback
  * semantics change. Historical closed surveys do not acquire a new default. */
@@ -15,6 +15,11 @@ export const avenueLimit = 256;
 /** @param zone - Previously admitted local district key.
  * @returns Distinct from any old road or river port; only one new street per zone. */
 export const avenueId = (zone: string) => "avenue:" + zone;
+/** Regional V1 bounds each service group independently. A signed street
+ * installation may amortise one sparse owner directory across districts.
+ * Neither count increases the measured work or transfer limit on any page. */
+export const frontageGroupLimit = 48;
+export const blockPremisesLimit = 128;
 /** Physical authoring grant, independent of free-flight addressing. */
 export const regionalLimitM = 2 ** 24;
 
@@ -211,7 +216,12 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     // for a different use. Mixed counts do not multiply any work budget.
     sites += (zone.end[0] - zone.min[0]) * (zone.end[1] - zone.min[1]);
     limit += zone.count[1];
-    if (sites > 16384 || limit > 48) return "BudgetExceeded";
+    if (
+      sites > 16384 ||
+      zone.count[1] > frontageGroupLimit ||
+      limit > (installedUrbanBlocks(kit, grant.catalog) ? blockPremisesLimit : frontageGroupLimit)
+    )
+      return "BudgetExceeded";
   }
   return undefined;
 }

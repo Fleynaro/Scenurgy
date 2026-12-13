@@ -2,6 +2,7 @@ import { paveFrontage, verifyFrontage, type SiteFrontage } from "./frontage";
 import type { GeometryBatch, OpticalSurface, SurfaceSlot } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseSymbol } from "@scenurgy/contracts";
 import type { SymbolDefinition } from "@scenurgy/contracts";
+import type { SiteStockRecipe } from "./stock";
 import type { SiteProviderPack } from "../../specialists/site/installation";
 import type { SiteItem, SiteStyle } from "../../site/model";
 import type { SiteParcel } from "../../site/parcel";
@@ -274,17 +275,34 @@ export function projectSiteAsset(
   }
 }
 
+// A received descriptor, copied version or independently supplied constructor
+// cannot silently opt out of per-owner fabrication. The exact registered
+// build and readback pair must survive linking in this JavaScript realm.
+const rigid = new WeakMap<SiteStockRecipe["build"], SiteStockRecipe["verify"]>();
+
+/** @param recipe - Locally linked implementation, never wire metadata.
+ * @returns True for a native exterior built purely in local space from its
+ * style, floor count, physical dimensions and variant seed. */
+export function rigidExterior(recipe: SiteStockRecipe): boolean {
+  return !!recipe.verify && rigid.get(recipe.build) === recipe.verify;
+}
+
 /** @param namespace - Separate site symbols, not the gallery's historical catalog.
  * @param version - Immutable physical implementation and vocabulary edition.
  * @param capabilities - Pack-local abstract roles and possible uses.
  * @param offers - Independent concrete suppliers. New families need registration
  * here, never new branches in the semantic coordinator, player, or worker.
+ * @param instances - Provider promises its inspection depends only on
+ * the measured local mesh, style, floors, dimensions and owner consistency,
+ * never on the spelling of an address or its World pose. An arbitrary support
+ * callback sees the frame and therefore cannot receive this authorization.
  * @returns A site package with lookup metadata and local executable bindings. */
 export function siteAssetPack(
   namespace: string,
   version: string,
   capabilities: Readonly<Record<string, string>>,
   offers: readonly SiteAssetOffer[],
+  instances?: "rigid-exterior/v1",
 ): SiteProviderPack {
   const prefix = namespace + ":";
   const symbols: SymbolDefinition[] = [];
@@ -354,6 +372,11 @@ export function siteAssetPack(
       },
     };
   });
+  if (instances)
+    for (const [i, recipe] of recipes.entries()) {
+      const offer = offers[i];
+      if (offer && !offer.support && !offer.slotNamespace) rigid.set(recipe.build, recipe.verify);
+    }
   return { namespace, version, symbols, uses, recipes };
 }
 

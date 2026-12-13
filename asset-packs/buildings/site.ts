@@ -278,4 +278,8 @@ export const siteBuildings = siteAssetPack(
       "warehouse",
     ),
   ],
+  // All seven offers inspect the same rigid local slab and first-storey
+  // entrance. They never inspect an address, yaw, neighbour or final pose;
+  // those are measured separately at each signed placement and page cook.
+  "rigid-exterior/v1",
 );

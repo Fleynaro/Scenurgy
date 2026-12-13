@@ -4,6 +4,7 @@ import { directions, noise } from "../lattice";
 import { densePageOwnerLimit, frontierSide } from "../frontier";
 import { parcelCells } from "../parcel";
 import {
+  frontageGroupLimit,
   plotId,
   regionIssue,
   type StreetPlot,
@@ -14,7 +15,7 @@ import {
 import {
   districtBlock,
   fitsDistrict,
-  measuredDistrict,
+  districtProof,
   serves,
   stockPageBytes,
   verifyDistricts,
@@ -76,6 +77,10 @@ export function planDistricts(
       { plan } = field;
     const admitted = pageFit && installedDenseAuthor(kit, kit.metadata.lock) ? pageFit : undefined;
     const capacity = admitted ? densePageOwnerLimit : 1;
+    // Large deliveries require a bounded exterior schedule on a real grid.
+    // The historical middle-tier residential meshes have no such reservation.
+    const large = zones.reduce((sum, z) => sum + z.count[1], 0) > frontageGroupLimit;
+    if (large && !field.plan.blockStreets) return { kind: "Unresolved", reason: "NoFrontage" };
     const fitState = { resourceRefused: false };
     const proposals = zones.map((zone) => {
       const available = kit.stock.rows.filter((r) => serves(context, zone, r));
@@ -180,6 +185,7 @@ export function planDistricts(
         if (group.pages.size < group.required) return { kind: "Unresolved", reason: "NoFrontage" };
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
+    const measure = districtProof(context);
     const checks = new Map<Offer, number | false>(),
       blocks = new Map<string, { owners: number; bytes: number }>(),
       occupied = new Set<string>();
@@ -192,7 +198,7 @@ export function planDistricts(
       let bytes = checks.get(offer);
       if (bytes === undefined) {
         let measured = 0;
-        bytes = measuredDistrict(context, offer.plot.item, spend, (size) => {
+        bytes = measure(offer.plot.item, spend, (size) => {
           measured = size;
         })
           ? measured
@@ -222,7 +228,7 @@ export function planDistricts(
     };
     const fit = () => admitted?.(selected) ?? "Fits";
     // Enumerate combinations, not permutations. No existing occupancy is
-    // rewritten during a backtrack. Bounds limit recursion to at most 64 calls.
+    // rewritten during a backtrack. At most 128 owners and 16 service groups bound the recursion.
     const place = (i: number, start: number, achieved: number): boolean => {
       const group = proposals[i];
       if (!group) {

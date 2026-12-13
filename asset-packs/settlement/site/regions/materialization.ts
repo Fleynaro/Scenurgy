@@ -1,5 +1,6 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import {
+  installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -14,19 +15,30 @@ import {
 import { checkedNetwork } from "./binding";
 import { needsTributary } from "./tributary-grant";
 import { openSpring } from "./tributary-binding";
-import type { RegionKit, StreetPlot } from "./contracts";
+import {
+  blockPremisesLimit,
+  frontageGroupLimit,
+  type RegionKit,
+  type StreetPlot,
+} from "./contracts";
 import { visitPad, districtBlock } from "./plots";
 
 const emptyPage: readonly StreetPlot[] = Object.freeze([]);
 
-/** @param input - Already checked plot descriptors, never a grant. @returns
+/** @param input - Already checked plot descriptors, never a grant.
+ * @param kit - Optional independently linked issuer, required only to
+ * reserve the larger multi-neighbourhood directory. @returns
  * One immutable owner index for both bounded page readers and older singleton
  * consumers. The current authorizing verifier still permits only one plot
  * per page. No reader may choose an arbitrary owner if that scope changes. */
-export function indexSignedPlots(input: readonly StreetPlot[]) {
+export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) {
   // Match the current signed admission limit, independent of the distance
   // between two pages, and never copy unowned extra fields from a receipt.
-  if (input.length > 48) throw RangeError("Signed plot allowance exceeded");
+  if (
+    input.length >
+    (installedUrbanBlocks(kit, kit?.metadata.lock) ? blockPremisesLimit : frontageGroupLimit)
+  )
+    throw RangeError("Signed plot allowance exceeded");
   const grouped = new Map<string, StreetPlot[]>(),
     seen = new Set<string>();
   for (const { zone, port, front, item } of input) {
@@ -88,6 +100,13 @@ export function issuedConnection(field: SiteFrontier) {
 export function issuedBlockStreets(field: SiteFrontier): boolean {
   const kit = signedSources.get(field);
   return !!kit && installedBlockStreets(kit, kit.metadata.lock);
+}
+
+/** @param field - Immutable authority for all poses in this signed grid.
+ * @returns Whether the indexed constructors may use rigid variants. */
+export function issuedUrbanBlocks(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return !!kit && installedUrbanBlocks(kit, kit.metadata.lock);
 }
 
 /** @param field - Exact independently issued projection, not serialized bits.
@@ -169,7 +188,10 @@ export function planSiteFrontier(
       reason: "InvalidSource",
       detail: "Unverified signed district or missing placement authority.",
     };
-  const growth = Object.freeze({ stock, ...indexSignedPlots(plan.districts) });
+  const growth = Object.freeze({
+    stock,
+    ...indexSignedPlots(plan.districts, streets ? kit : undefined),
+  });
   const pads = new Map<string, number>();
   for (const plot of plan.districts) {
     // A block on the other side of the apron reads the exact same heights.

@@ -6,7 +6,7 @@ import type { RegionKit } from "./contracts";
 // Catalog.lock is read-only in TypeScript. Remember its admission value
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
-type Capability = "paired" | "block-streets" | DenseEdition;
+type Capability = "paired" | "block-streets" | "urban-blocks" | DenseEdition;
 export const denseReadNamespace = "densepages",
   denseAuthorNamespace = "denseauthor";
 interface Identity {
@@ -68,15 +68,22 @@ export function installedMixedFrontages(kit: RegionKit | undefined, catalog: unk
 }
 
 /** @param kit - Locally linked reader and writer. An exterior street can
- * cross several signed pages, but never increases their owner allowance. */
-export function noteBlockStreets(kit: RegionKit): void {
-  note(kit, "block-streets");
+ * cross several signed pages, but never increases their owner allowance.
+ * @param urban - Separately installed instanced multi-neighbourhood reader. */
+export function noteBlockStreets(kit: RegionKit, urban = false): void {
+  note(kit, urban ? "urban-blocks" : "block-streets");
 }
 
 /** @param kit - Receiver, not a serialized kit. @param catalog - Correlated lock.
  * @returns Authority for an independently verified signed block grid. */
 export function installedBlockStreets(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "block-streets");
+  return installed(kit, catalog, "block-streets") || installedUrbanBlocks(kit, catalog);
+}
+
+/** @param kit - Actual installation. @param catalog - Correlated sender lock.
+ * @returns Authorization for an extended directory and verified rigid variants. */
+export function installedUrbanBlocks(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-blocks");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

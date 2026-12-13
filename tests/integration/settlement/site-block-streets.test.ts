@@ -3,6 +3,14 @@ import { buildSiteGeometry, type Cell, type SiteSketch } from "@scenurgy/settlem
 import {
   buildFrontierBlock,
   checkDistricts,
+  fitFrontierBlocks,
+  frontierContactBytes,
+  frontierDisplayKeyBytes,
+  frontierOwnerHeaderBytes,
+  installedUrbanBlocks,
+  regionIssue,
+  regionalVersion,
+  indexSignedPlots,
   densePageBytes,
   frontierPacketBytes,
   supportsDryApproaches,
@@ -15,6 +23,15 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
+import { readSiteSketch } from "../../../apps/client/player/site-editor/read";
+import { sketchVocabulary } from "../../../apps/client/player/site-editor/vocabulary";
+import { siteBuildings } from "@scenurgy/buildings-pack/site";
+import {
+  installSiteProviders,
+  blockStreetSitePack,
+  urbanBlocksSitePack,
+  regionalSitePack,
+} from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
 import { expect, it } from "vitest";
@@ -245,3 +262,120 @@ it("rotates to a distant positive axis; the local pin and interleaved signed pag
   const second = buildFrontierBlock(field, pageOf(page)).geometry;
   expect(second?.batches.map((b) => b.positions)).toEqual(first.batches.map((b) => b.positions));
 }, 45000);
+const metropolitan: SiteSketch = {
+  ...sample,
+  cellSize: 8,
+  relief: 1.65,
+  frontages: [
+    {
+      id: "apartments",
+      type: "built:MultiFamily",
+      min: [-50, -16],
+      end: [-2, 40],
+      count: [18, 20],
+      floors: [3, 6],
+    },
+    {
+      id: "merchants",
+      type: "built:Retail",
+      min: [26, -16],
+      end: [74, 40],
+      count: [21, 24],
+      floors: [1, 2],
+    },
+    {
+      id: "cottages",
+      type: "built:Dwelling",
+      min: [-98, -16],
+      end: [-50, 40],
+      count: [31, 33],
+      floors: [1, 2],
+      style: { period: 0.08, richness: 0.42, hue: 32 },
+    },
+    {
+      id: "garden",
+      type: "built:Dwelling",
+      min: [74, -16],
+      end: [122, 40],
+      count: [31, 33],
+      floors: [1, 2],
+      style: { period: 0.68, richness: 0.67, hue: 153 },
+    },
+  ],
+};
+it("commits a hundred independent addresses with bounded page residency", async () => {
+  const current = await bundledSite();
+  const input = readSiteSketch(canonicalJson(metropolitan), sketchVocabulary(current));
+  const { field, plots, plan, kit, request } = await read(await generate(input, 41208));
+  expect(plots).toHaveLength(110);
+  expect(plan.blockStreets).toHaveLength(4);
+  expect(new Set(plots.map(({ item }) => pageOf(item.at).join(":"))).size).toBe(plots.length);
+  const spans = new Map((input.frontages ?? []).map((g) => [g.id, g]));
+  const quantities = new Map<string, number>();
+  let peakBytes = 0;
+  const sizes = new Set<number>();
+  // Exercise every owner's actual stream and solid input, not a count times
+  // a sample's cost. Retain just one bounded page and a few scalars at a time.
+  for (const { item, zone } of plots) {
+    const target = spans.get(zone);
+    if (!target) throw Error("Undeclared street district");
+    quantities.set(zone, (quantities.get(zone) ?? 0) + 1);
+    expect(item.style).toEqual(target.style ?? input.style);
+    expect(item.floors).toBeGreaterThanOrEqual(target.floors?.[0] ?? 1);
+    expect(item.floors).toBeLessThanOrEqual(target.floors?.[1] ?? 12);
+    const page = pageOf(item.at);
+    const [one] =
+      fitFrontierBlocks(field, [page], densePageBytes - frontierOwnerHeaderBytes(1), signal, {
+        measuredExtents: true,
+      }) ?? [];
+    const mesh = one?.geometry;
+    if (!mesh) throw Error("Missing measured page");
+    expect(mesh.owners.map((o) => o.id)).toEqual([item.id]);
+    expect(verifyFrontierStock(field, page, mesh)).toBe(true);
+    const contact = frontierContactBytes(mesh, new Map([[item.id, item.y]]));
+    if (contact === undefined) throw Error("Missing native bearing");
+    peakBytes = Math.max(
+      peakBytes,
+      frontierPacketBytes(mesh) + contact + frontierDisplayKeyBytes(mesh),
+    );
+    sizes.add(
+      mesh.batches.reduce(
+        (n, b) => n + b.parts.reduce((m, p) => m + (p.owner === item.id ? p.faceCount : 0), 0),
+        0,
+      ),
+    );
+  }
+  for (const [id, zone] of spans) expect(quantities.get(id)).toBe(zone.count[1]);
+  expect(peakBytes).toBeLessThan(densePageBytes);
+  expect(sizes.size).toBeGreaterThan(10);
+  // A bounded directory is not a larger mesh permission. Historical zoning
+  // grammar, older decoders and arbitrary object copies cannot mint the grant.
+  const old = await installSiteProviders([regionalSitePack, blockStreetSitePack, siteBuildings]);
+  expect(installedUrbanBlocks(old, old.metadata.lock)).toBe(false);
+  expect(() => readSiteSketch(canonicalJson(metropolitan), sketchVocabulary(old))).toThrow();
+  expect(() => indexSignedPlots(plots, old)).toThrow();
+  expect(() =>
+    siteReply({ kind: "Witness", work: 1, plan }, request, old, old.metadata.lock),
+  ).toThrow();
+  expect(checkDistricts(request, plan, old)).toBe(false);
+  const context = {
+    kit,
+    field,
+    grant: {
+      catalog: kit.metadata.lock,
+      generation: regionalVersion,
+      min: [-200, -200],
+      end: [200, 200],
+      excluded: [],
+    },
+  } as const;
+  const overflow = (input.frontages ?? []).map((f) => ({ ...f, count: [33, 33] as const }));
+  expect(regionIssue(context, overflow)).toBe("BudgetExceeded");
+}, 60000);
+
+it("requires the authentic block reader and its urban extension together", async () => {
+  await expect(installSiteProviders([regionalSitePack, urbanBlocksSitePack])).rejects.toThrow();
+  await expect(
+    installSiteProviders([regionalSitePack, blockStreetSitePack, { ...urbanBlocksSitePack }]),
+  ).rejects.toThrow();
+});

@@ -1,10 +1,13 @@
-import { installedDensePages } from "./connection-identity";
+import { rigidVariant } from "../../builders/site/rigid-variant";
+import { installedUrbanBlocks, installedDensePages } from "./connection-identity";
 import { stockExtents, type SiteStockRecipe } from "../../builders/site/stock";
 import { directions } from "../lattice";
 import { densePageOwnerLimit, frontierSide } from "../frontier";
 import { matchesParcel } from "../parcel";
 import { sitePathLiftM, sitePedestrian, type Cell, type SitePlacement } from "../model";
 import {
+  blockPremisesLimit,
+  frontageGroupLimit,
   containsStation,
   plotId,
   regionIssue,
@@ -125,17 +128,68 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
 // shares it instead of doubling geometry or the native reservation.
 export const stockPageBytes = 1536 * 1024;
 
+/** @param context - Fixed stock, pitch and seed for one independent pass.
+ * @returns An attempt-local physical verifier. Separate instances share only
+ * measurements of the SAME native local-space prototype. Each address pays
+ * its own full page cost. Durability, other realms, readback, subsequent
+ * attempts and unrelated builders never inherit the cache. */
+export function districtProof(context: RegionContext) {
+  const { field, kit } = context;
+  const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
+  const sizes = new Map<string, number>();
+  return (p: SitePlacement, spend: () => void, size: (bytes: number) => void): boolean => {
+    const variant = active ? rigidVariant(kit.stock, p, field.plan.seed) : undefined;
+    if (variant === undefined) return measuredDistrict(context, p, spend, size);
+    // Y participates in absolute envelope limits. Translation in XZ and a
+    // quarter turn are rigid isometries; the solver always re-checks their
+    // actual apron, support, door, port and ownership independently.
+    const key = JSON.stringify([
+      p.form,
+      p.width,
+      p.depth,
+      p.floors,
+      p.style.period,
+      p.style.richness,
+      p.style.hue,
+      p.y,
+      variant,
+    ]);
+    let bytes = sizes.get(key);
+    if (bytes === undefined) {
+      let measured = 0;
+      if (
+        !measuredDistrict(
+          context,
+          p,
+          spend,
+          (n) => {
+            measured = n;
+          },
+          variant,
+        )
+      )
+        return false;
+      bytes = measured;
+      sizes.set(key, bytes);
+    }
+    size(bytes);
+    return true;
+  };
+}
+
 /** Per-candidate physical verification. Both emitted tiers must fit the same
  * rotated parcel. A recipe does not pass merely because its descriptor does.
  * @param context - Verified pitch, seed and installed construction functions.
  * @param p - Checked plot entry. @param spend - Independent bounded face charge.
  * @param size - Observe the conservative near charge, never a transport promise.
+ * @param variant - A local-space template variant, never a placement ID.
  * @returns True when all emitted vertices and the detail input fit the reservation. */
-export function measuredDistrict(
+function measuredDistrict(
   context: RegionContext,
   p: SitePlacement,
   spend: () => void,
-  size?: (nearBytes: number) => void,
+  size: (nearBytes: number) => void,
+  variant?: number,
 ): boolean {
   const { field, kit } = context,
     { cellSize, seed } = field.plan;
@@ -176,9 +230,10 @@ export function measuredDistrict(
       if (detail === "near" || compact) charge += 52 * points.length + 24 * (points.length - 2);
     },
     compact,
+    variant,
   );
   if (!bounds || !check.safe || charge > stockPageBytes) return false;
-  size?.(charge);
+  size(charge);
   const eps = cellSize * 0.2;
   return (
     bounds.min[0] >= -x - eps &&
@@ -215,13 +270,18 @@ export function verifyDistricts(
 ): boolean {
   try {
     const list = (x: unknown): boolean => Array.isArray(x);
-    if (regionIssue(context, zones) || !list(plots) || plots.length > 48) return false;
+    const limit =
+      context.field.plan.blockStreets && installedUrbanBlocks(context.kit, context.grant.catalog)
+        ? blockPremisesLimit
+        : frontageGroupLimit;
+    if (regionIssue(context, zones) || !list(plots) || plots.length > limit) return false;
     const capacity = installedDensePages(context.kit, context.kit.metadata.lock)
       ? densePageOwnerLimit
       : 1;
     const owned = new Map<string, { count: number; bytes: number }>(),
       locks = new Set<string>(),
       counts = new Map<string, number>();
+    const measure = districtProof(context);
     let faces = 0;
     for (const lot of plots) {
       const zone = zones.find((s) => s.id === lot.zone);
@@ -267,8 +327,7 @@ export function verifyDistricts(
       )
         return false;
       if (
-        !measuredDistrict(
-          context,
+        !measure(
           p,
           () => {
             if (++faces > 300_000) throw Error("Exceeded readback");

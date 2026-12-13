@@ -352,8 +352,12 @@ export function readSiteSketch(
       const count = range(row.count, path + "/count", false, 48);
       premises += count[1];
       stations += (end[0] - min[0]) * (end[1] - min[1]);
-      if (stations > 16384 || premises > 48)
-        return invalid(path, "All signed districts share 16,384 stations and 48 new premises");
+      const total = vocabulary.blockPremises ?? 48;
+      if (stations > 16384 || premises > total)
+        return invalid(
+          path,
+          "All signed districts share 16,384 stations and " + String(total) + " new premises",
+        );
       frontages.push({
         id,
         min,
