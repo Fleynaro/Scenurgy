@@ -7,7 +7,12 @@ import {
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import type { SitePlan, SiteRequest } from "./model";
 import type { SiteStockRegistry } from "../builders/site/stock";
-import { measuredSiteKey, type SiteMeasuredOperation, type SiteMeasuredTarget } from "./measured";
+import {
+  measuredSiteKey,
+  type SiteMeasuredOperation,
+  type SiteMeasuredTarget,
+  type SiteObservedGeometry,
+} from "./measured";
 
 /** Only measured data flows between independently linked operations. No worker handles,
  * meshes, reservations, mutation methods or execution grants may occur in a witness. */
@@ -48,6 +53,7 @@ export interface SiteSurveySpecialist {
 /** @param registry - Trusted immutable installation order and operation bindings. @param request - Effective survey.
  * @param plan - Measured candidate. @param budget - Optional worker budget shared with placement.
  * @param observe - Independent actual near and far geometry lookup for requested roles.
+ * @param inSurvey - Actual emitted geometry in one local survey frame for paired operands.
  * @returns True only if every applicable physical contract holds. Verification can recompute
  * readings, but never proposes another pose, chooses a different recipe or edits retained data. */
 export function assessSurvey(
@@ -56,6 +62,7 @@ export function assessSurvey(
   plan: SitePlan,
   budget?: SpatialBudget,
   observe?: (role: string) => SiteMeasuredTarget["bounds"] | undefined,
+  inSurvey?: (role: string) => SiteObservedGeometry | undefined,
 ) {
   if (!registry.assessments.length && !request.measurements) return true;
   const wanted = new Map<string, SiteMeasuredTarget[]>();
@@ -71,7 +78,12 @@ export function assessSurvey(
     if (!bounds) return missing("IncompleteContext");
     const key = measuredSiteKey(demand);
     const group = wanted.get(link.specialist) ?? [];
-    group.push({ ...demand, key, bounds });
+    if (demand.peer !== undefined) {
+      const owner = inSurvey?.(demand.role),
+        peer = inSurvey?.(demand.peer);
+      if (!owner || !peer) return missing("IncompleteContext");
+      group.push(Object.freeze({ ...demand, key, bounds, common: Object.freeze({ owner, peer }) }));
+    } else group.push({ ...demand, key, bounds });
     wanted.set(link.specialist, group);
     claims.set(key, link.specialist);
   }

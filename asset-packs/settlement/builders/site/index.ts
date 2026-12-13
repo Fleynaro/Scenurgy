@@ -1,6 +1,6 @@
 import { hasFrontage } from "./frontage";
 import { sitePose } from "../../site/contact";
-import type { SitePlan } from "../../site/model";
+import type { SitePlacement, SitePlan } from "../../site/model";
 import { buildSiteStock, defaultSiteStock, type SiteStockRegistry } from "./stock";
 export { buildSiteStock } from "./stock";
 import { land, surfaceFeatures } from "./landscape";
@@ -24,6 +24,21 @@ export type {
   SitePoint,
 } from "./stream";
 export { sitePartAtFace } from "./stream";
+
+/** @param plan - Checked survey frame. @param item - One checked owner.
+ * @param mesh - Detail-specific output or independent receiver.
+ * @returns Its exact emitted scene transform, including joined inset and
+ * the survey's centred render datum. Do not infer this from parcel bounds. */
+export function placedStockFrame(plan: SitePlan, item: SitePlacement, mesh: Stock["mesh"]) {
+  const pose = sitePose(item, plan.cellSize);
+  const centre = (plan.size * plan.cellSize) / 2;
+  return new Stock(
+    mesh,
+    item.id,
+    [pose.x - centre, item.y, pose.z - centre],
+    (pose.turn * Math.PI) / 2,
+  );
+}
 
 /** @param plan - Verified terrain and placements. @param detail - Requested construction detail.
  * @param begin - First selected station row. @param end - Exclusive station row.
@@ -59,14 +74,7 @@ function emitRows(
     if (mesh.full) break;
     if (item.at[1] < begin || item.at[1] >= end) continue;
     const seed = stockSeed(item.id, plan.seed),
-      pose = sitePose(item, plan.cellSize),
-      centre = (plan.size * plan.cellSize) / 2,
-      frame = new Stock(
-        mesh,
-        item.id,
-        [pose.x - centre, item.y, pose.z - centre],
-        (pose.turn * Math.PI) / 2,
-      );
+      frame = placedStockFrame(plan, item, mesh);
     buildSiteStock(
       frame,
       item,

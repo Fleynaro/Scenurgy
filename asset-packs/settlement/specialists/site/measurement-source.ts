@@ -41,24 +41,43 @@ export function projectSiteMeasurements(
   const required = new Map<string, SiteMeasuredDemand>();
   for (const { id, strength, expression } of ir.constraints) {
     if (expression.kind !== "call" || !known(expression)) continue;
-    const [target, raw] = expression.args;
-    const role = target?.kind === "role" ? roles.get(target.ref) : undefined;
+    const link = stock.measurement(expression.op);
+    const paired = link?.acceptsPeer !== undefined;
+    const [target, second, third] = expression.args;
+    const raw = paired ? third : second;
+    const reference = (term: Term | undefined) => {
+      ensure(term?.kind === "role" && !term.path.length);
+      const role = roles.get(term.ref);
+      ensure(
+        role &&
+          !role.subject &&
+          (occupied
+            ? role.reuse === "existing-only" && role.worldRef?.startsWith("site:")
+            : !role.worldRef &&
+              (role.reuse === "new" || (role.reuse === "bind-compatible" && supplied.has(id)))),
+      );
+      return term.ref;
+    };
     ensure(
       strength === "hard" &&
-        target?.kind === "role" &&
-        !target.path.length &&
-        role &&
-        !role.subject &&
-        (occupied
-          ? role.reuse === "existing-only" && role.worldRef?.startsWith("site:")
-          : !role.worldRef &&
-            (role.reuse === "new" || (role.reuse === "bind-compatible" && supplied.has(id)))) &&
+        expression.args.length === (paired ? 3 : 2) &&
         raw?.kind === "quantity" &&
         raw.value.unit === "m",
     );
+    // A local pair is a genesis-only direct authored requirement. A retained
+    // pair would need to authenticate *both* old aliases and fixed recipes.
+    ensure(!paired || (!occupied && !supplied.has(id)));
+    const role = reference(target),
+      peer = paired ? reference(second) : undefined;
+    ensure(peer !== role, "RejectedAssignment");
     const metres = raw.value.value;
     ensure(Number.isFinite(metres) && metres >= 0 && metres <= 1024);
-    const demand = { operation: expression.op, role: target.ref, metres };
+    const demand: SiteMeasuredDemand = {
+      operation: expression.op,
+      role,
+      ...(peer !== undefined && { peer }),
+      metres,
+    };
     required.set(measuredSiteKey(demand), demand);
     ensure(required.size <= siteMeasuredLimit, "BudgetExceeded");
   }
@@ -80,7 +99,9 @@ export function recoverSiteMeasurements(
   account?: { readonly remaining: number; readonly debit: (units: number) => void },
 ) {
   const { stock, metadata } = kit;
-  if (!stock.hasMeasuredRules) return projectSiteMeasurements(ir, stock);
+  const direct = projectSiteMeasurements(ir, stock);
+  const paired = direct.some(({ peer }) => peer !== undefined);
+  if (!stock.hasMeasuredRules && !paired) return { demands: direct };
   ensure(!request.populations?.length && !request.frontages?.length);
   const closure = siteConstructiveAuthority(stock).replay(
     ir,
@@ -115,7 +136,10 @@ export function recoverSiteMeasurements(
       edge.relation === supportRelation && expected.delete(canonicalJson([edge.from, edge.to])),
       "RejectedAssignment",
     );
-  return projectSiteMeasurements(closure.ir, stock, closure);
+  return {
+    demands: projectSiteMeasurements(closure.ir, stock, closure),
+    ...(paired && { closure }),
+  };
 }
 
 export interface RetainedMeasureSource {

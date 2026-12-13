@@ -15,9 +15,9 @@ type Binding = {
   readonly runs: ReadonlyMap<number, Entry>;
 };
 
-// Only terminal host readback can enroll a draw. Neither transfer data nor a
-// string on a range is evidence. Native-basis translation retains the original
-// index stream; optical re-tessellation resolves its provider batch first.
+// Only an exact stream joined to a local observation can gain slot policy.
+// Terminal readback publishes its joined draw; a private measurement may
+// instead inspect its locally emitted stream without transferring it.
 const published = new WeakMap<SiteBatch["indices"], Binding>();
 
 /** @param batch - Actual provider draw, not a copy of a page's index data.
@@ -46,11 +46,13 @@ export function siteRangeBehavior(
 /** A private supplement to one ordinal receipt. It owns no geometry and
  * publishes nothing until the last page, full ordinal proof and exact join.
  * @param allowance - Combined logical metadata budget, independent of buffers.
+ * @param charge - Optional probe accounting for a private synchronous observation.
  * @returns Local survey and delivery hooks. Never exported by the pack. */
-export function siteOptics(allowance: number) {
+export function siteOptics(allowance: number, charge?: (bytes: number) => void) {
   const measured = new Map<string, Map<string, Source>>();
   let bytes = 0;
   const debit = (cost: number) => {
+    charge?.(cost);
     bytes += cost;
     if (!Number.isSafeInteger(bytes) || bytes > allowance) throw Error("Site optical budget");
   };

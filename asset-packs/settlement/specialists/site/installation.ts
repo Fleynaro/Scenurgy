@@ -623,26 +623,33 @@ export async function installSiteProviders(
   const measuringPacks = new Map<string, string>();
   for (const p of extensions)
     for (const assessor of p.assessments)
-      for (const { operation, ownerType } of assessor.measures ?? []) {
+      for (const { operation, ownerType, peerType } of assessor.measures ?? []) {
         const entry = p.symbols.find(
           (symbol) => symbol.id === operation && symbol.kind === "operation",
         );
         const sig = entry?.signature;
+        const arity = peerType === undefined ? 2 : 3;
+        const quantity = sig?.args[arity - 1];
         if (
           !sig ||
           !operation.startsWith(p.namespace + ":") ||
           operations.has(operation) ||
-          sig.args.length !== 2 ||
+          sig.args.length !== arity ||
           sig.args[0]?.kind !== "entity" ||
-          sig.args[1]?.kind !== "number" ||
-          sig.args[1].dimension !== "length" ||
+          (arity === 3 && sig.args[1]?.kind !== "entity") ||
+          quantity?.kind !== "number" ||
+          quantity.dimension !== "length" ||
           sig.result.kind !== "boolean" ||
           sig.binder ||
           sig.connective ||
           sig.relation
         )
-          fault("Measured Site operation requires one owned (entity, length) Boolean signature");
+          fault(
+            "Measured Site operation requires one owned Boolean signature with its entity operands and length",
+          );
         metadata.resolve(ownerType, "type", context, "/site/measured/type");
+        if (peerType !== undefined)
+          metadata.resolve(peerType, "type", context, "/site/measured/peerType");
         operations.add(operation);
         measuringPacks.set(operation, p.namespace);
       }

@@ -4,21 +4,34 @@ import type { StockObservation } from "../builders/site/stock";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SitePlacement } from "./model";
 
-/** Closed local profile: one existing body and one length in metres. The
- * installed assessor (not this dispatcher) defines what physical claim it makes. */
+/** Installed local survey profile. The assessor owns the meaning of its
+ * hard length predicate; this link identifies the admissible bodies only. */
 export interface SiteMeasuredOperation {
-  /** Owned registered boolean operation taking (entity, length). */
+  /** Owned Boolean operation: (entity, length) or (entity, entity, length). */
   readonly operation: string;
   /** Type interface required of the actual selected owner. */
   readonly ownerType: string;
+  /** Second required type for an ordered two-body operation. Both entities
+   * must resolve to different actual owners in the same surveyed frame. */
+  readonly peerType?: string;
 }
 
 /** Canonical detached requirement, without a callback, grant or asserted observation. */
 export interface SiteMeasuredDemand {
   readonly operation: string;
   readonly role: string;
+  readonly peer?: string;
   readonly metres: number;
 }
+
+/** Bounds of referenced vertices in one actual emitted detail. Absence of
+ * native solid or opaque surfaces is distinct from a zero-width envelope. */
+export interface SiteObservedEnvelope {
+  readonly visible: SiteBounds;
+  readonly solid?: SiteBounds;
+  readonly opaque?: SiteBounds;
+}
+export type SiteObservedGeometry = Readonly<Record<"near" | "far", SiteObservedEnvelope>>;
 
 /** Stable demand paired with local emitted geometry observed at each provider LOD. */
 export interface SiteMeasuredTarget extends SiteMeasuredDemand {
@@ -26,12 +39,26 @@ export interface SiteMeasuredTarget extends SiteMeasuredDemand {
   readonly key: string;
   /** Complete actual stock envelope in each emitted local frame, excluding approach-only strips. */
   readonly bounds: Readonly<Record<"near" | "far", SiteBounds>>;
+  /** Optional ordered pair of real tier envelopes in the shared, centred
+   * survey frame, including the actual grade, orientation and joined inset.
+   * This is not a sweep or a proof of travel through an overlapping AABB. */
+  readonly common?: { readonly owner: SiteObservedGeometry; readonly peer: SiteObservedGeometry };
 }
 export const siteMeasuredLimit = 64;
+/** Combined bounded work for actual vertices, corners and local slot input. */
+export const siteMeasurementWork = 200_000;
 
 /** @param demand - Exact normalized declaration. @returns A collision-free job key. */
-export function measuredSiteKey({ operation, role, metres }: SiteMeasuredDemand): string {
-  return "site-measured/" + operation + "/" + role + "/" + String(metres);
+export function measuredSiteKey({ operation, role, peer, metres }: SiteMeasuredDemand): string {
+  return (
+    "site-measured/" +
+    operation +
+    "/" +
+    role +
+    "/" +
+    (peer === undefined ? "" : peer + "/") +
+    String(metres)
+  );
 }
 
 /** @param before - Prior obligations in their published order. @param more - Newly authorized
@@ -55,9 +82,12 @@ export function validSiteMeasurements(value: unknown): value is readonly SiteMea
     for (const entry of entries) {
       if (typeof entry !== "object" || !entry || Array.isArray(entry)) return false;
       const row = entry as Readonly<Record<string, unknown>>;
-      const { operation, role, metres } = row;
+      const { operation, role, peer, metres } = row;
+      const paired = Object.hasOwn(row, "peer");
       if (
-        Object.keys(row).length !== 3 ||
+        !["operation", "role", "metres"].every((key) => Object.hasOwn(row, key)) ||
+        Object.keys(row).length !== (paired ? 4 : 3) ||
+        (paired && peer === role) ||
         typeof metres !== "number" ||
         !Number.isFinite(metres) ||
         metres < 0 ||
@@ -67,6 +97,7 @@ export function validSiteMeasurements(value: unknown): value is readonly SiteMea
       const key = measuredSiteKey({
         operation: parseSymbol(operation, "/site/measurements/operation"),
         role: parseLocalId(role, "/site/measurements/role"),
+        ...(paired && { peer: parseLocalId(peer, "/site/measurements/peer") }),
         metres,
       });
       if (keys.has(key)) return false;
@@ -110,9 +141,19 @@ export function observeSiteMeasurements(
   const roles = new Map(
     wanted.map((row) => [row.role, { near: new Envelope(), far: new Envelope() }]),
   );
-  let remaining = 200_000;
+  let remaining = siteMeasurementWork;
   let exhausted = false;
+  function debit(units: number) {
+    if (exhausted || remaining < units) {
+      exhausted = true;
+      return false;
+    }
+    budget?.spend(units);
+    remaining -= units;
+    return true;
+  }
   return {
+    debit,
     /** @param placement - Checked local stock owner currently being reconstructed. @returns Combined leaf observer. */
     observe: (placement: SitePlacement): StockObservation | undefined => {
       const external = downstream?.(placement);
@@ -121,14 +162,7 @@ export function observeSiteMeasurements(
       const collect: StockObservation = (...args) => {
         external?.(...args);
         const [, points, detail, , approachOnly] = args;
-        if (approachOnly || exhausted) return;
-        if (remaining < points.length) {
-          exhausted = true;
-          return;
-        }
-        budget?.spend(points.length);
-        remaining -= points.length;
-        role[detail].add(points);
+        if (!approachOnly && debit(points.length)) role[detail].add(points);
       };
       if (external?.slotDetail !== undefined)
         Object.defineProperty(collect, "slotDetail", { value: external.slotDetail });

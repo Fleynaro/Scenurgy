@@ -169,17 +169,22 @@ export function siteStockRegistry(
     {
       readonly specialist: string;
       readonly accepts: (type: string) => boolean;
+      readonly acceptsPeer?: (type: string) => boolean;
     }
   >();
   for (const assessor of assessments)
     for (const declaration of assessor.measures ?? []) {
       if (!catalog || measurements.has(declaration.operation))
         throw RangeError("Unbound measured predicate");
+      const peer = declaration.peerType;
       measurements.set(
         declaration.operation,
         Object.freeze({
           specialist: assessor.id,
           accepts: (type: string) => catalog.isSubtype(type, declaration.ownerType),
+          ...(peer !== undefined && {
+            acceptsPeer: (type: string) => catalog.isSubtype(type, peer),
+          }),
         }),
       );
     }

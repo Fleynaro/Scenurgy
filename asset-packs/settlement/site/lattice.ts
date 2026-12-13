@@ -91,9 +91,18 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     if (!validSiteMeasurements(r.measurements)) return "Invalid measured Site requirements";
     const objects = new Map(r.items.map((item) => [item.id, item.form]));
     for (const m of r.measurements) {
-      const form = objects.get(m.role);
-      const type = form && stock?.form(form)?.type;
-      if (!type || !stock.measurement(m.operation)?.accepts(type))
+      const typeOf = (role: string) => {
+        const form = objects.get(role);
+        return form && stock?.form(form)?.type;
+      };
+      const link = stock?.measurement(m.operation);
+      const type = typeOf(m.role),
+        peer = m.peer === undefined ? undefined : typeOf(m.peer);
+      if (
+        !type ||
+        !link?.accepts(type) ||
+        (m.peer === undefined ? link.acceptsPeer !== undefined : !peer || !link.acceptsPeer?.(peer))
+      )
         return "Unlinked measured Site predicate";
     }
   }

@@ -189,6 +189,37 @@ proof. Constructive-policy measurements with occupied subjects are not
 supported. See the
 [native mixed-pack tests](../../../../tests/integration/generation/site-measured-operations.test.ts).
 
+### Measured pairs in one survey
+
+A separately installed assessor can add `peerType` to the same registration
+for an ordered `(entity, entity, length) → boolean` signature. The operands
+identify different fresh bodies in one local survey. Discovery checks the
+required type **of each operand**. It does not choose the peer from distance
+or a provider name. The length still normalizes in metres. Both bodies reach
+the physical checker before a provisional tuple can pass.
+
+The [posed receiver](../../site/measured-geometry.ts) builds the real visible,
+opaque and designated-solid envelopes from referenced float32 vertices in
+both emitted tiers, using the exact grade, facing, joint inset and verified
+approach. It reuses the ordinary native optical slot join and the existing
+probe account. Multiple clauses can share the same observed body within this
+verification only. A positive envelope separation is a conservative
+clearance proof; this contract is not a ray, geometric intersection solver,
+walkable passage or arbitrary triangle distance. Empty solid or opaque
+coverage remains absent, not a successful empty-space claim.
+
+[Two differently oriented cases](../../../../tests/integration/generation/site-paired-measurements.test.ts)
+rule out an initially feasible native chest and keep an independent compact
+alternative against the same desk and original points, facings and scoped
+finishes. The installed gateway writes only the winning joint batch. Cold
+replay selects the exact saved tuple within the original typed projection
+and rejects a different, physically possible peer or modified local palette.
+Missing reads and capped work are distinguishable from exhausted placement.
+There is no default activation. This edition handles direct hard genesis
+calls in a uniquely replayable local role graph; authoring with retained
+owners, rule-derived pairs, population rewrites, regional pages and hidden
+graph stock are not granted by it.
+
 ### Linking service policies
 
 A `site-stock.ts` module can declare additional `uses` (unary public operation,

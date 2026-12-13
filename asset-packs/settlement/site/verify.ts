@@ -3,6 +3,7 @@ import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
 import { observeSiteMeasurements, validSiteMeasurements } from "./measured";
+import { observeMeasuredPairs } from "./measured-geometry";
 import { observeRiverSpans } from "./crossings";
 import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
@@ -110,7 +111,16 @@ function verifyCandidate(
       if (budget) throw new AssessmentGap("BudgetExceeded");
       return false;
     }
-    return assessSurvey(registry, r, plan, budget, measured?.read);
+    const pairs =
+      measured && observeMeasuredPairs(r.measurements ?? [], plan, registry, measured.debit);
+    return assessSurvey(
+      registry,
+      r,
+      plan,
+      budget,
+      measured?.read,
+      pairs && ((role) => pairs.get(role)),
+    );
   } catch (error) {
     if (budget && error === budget.exhausted) throw budget.exhausted;
     if (budget && error instanceof AssessmentGap) throw error;

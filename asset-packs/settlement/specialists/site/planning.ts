@@ -226,12 +226,22 @@ function prepare(
   };
   const measured = projectSiteMeasurements(ir, stock, expanded, identities !== undefined);
   ensure(!stock.hasMeasuredRules || !frontages.length);
-  const forRole = new Map<string, Set<string>>();
-  for (const { operation, role: id } of measured) {
+  const forRole = new Map<string, Set<(type: string) => boolean>>();
+  /** Restrict each operand by its own installed interface, not the other role's provider. */
+  function requireMeasurementRole(id: string, accepts: (type: string) => boolean) {
     ensure(roles.has(id) && (!identities || identities.fixed.has(id)));
-    const interfaces = forRole.get(id) ?? new Set<string>();
-    interfaces.add(operation);
+    const interfaces = forRole.get(id) ?? new Set<(type: string) => boolean>();
+    interfaces.add(accepts);
     forRole.set(id, interfaces);
+  }
+  for (const { operation, role: id, peer } of measured) {
+    const link = stock.measurement(operation);
+    ensure(link);
+    requireMeasurementRole(id, link.accepts);
+    if (peer !== undefined) {
+      ensure(link.acceptsPeer);
+      requireMeasurementRole(peer, link.acceptsPeer);
+    }
   }
   const zones = projectZonePaint(calls, shape, survey);
   for (const c of calls) {
@@ -333,7 +343,7 @@ function prepare(
   const supportedRoles = new Set(services.flatMap(({ from, to }) => [from, to]));
   let offerGap: "Unsupported" | "IncompleteContext" | undefined;
   let offerCount = 0;
-  const domains = ir.entities.map((e) => {
+  const domains: readonly (readonly Offer[])[] = ir.entities.map((e) => {
     ensure(!e.subject && (identities || (!e.worldRef && e.reuse !== "existing-only")));
     const prior = identities?.fixed.get(e.id);
     const demand = demands.get(e.id);
@@ -378,8 +388,8 @@ function prepare(
           !capabilities.every((type) => catalog.isSubtype(offer.type, type))
         )
           return "RejectedAssignment";
-        for (const operation of measurements ?? [])
-          if (!stock.measurement(operation)?.accepts(offer.type)) return "RejectedAssignment";
+        for (const accepts of measurements ?? [])
+          if (!accepts(offer.type)) return "RejectedAssignment";
         if (e === ground) return e.design ? "RejectedAssignment" : { role: e.id, cost: 0 };
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";

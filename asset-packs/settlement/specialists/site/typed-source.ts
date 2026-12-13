@@ -11,7 +11,8 @@ import type { GenerationIR, WorldSeed } from "@scenurgy/contracts";
 import type { SiteRequest } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "./installation";
 import { siteContext, siteFrame } from "./catalog";
-import { ensure, ProjectionFault } from "./survey";
+import { projectSite, type Offer } from "./planning";
+import { ensure, ProjectionFault, type ProjectionBudget } from "./survey";
 import { requestedPassage } from "../course/demand";
 import { checkReachSource } from "./reach-source";
 import {
@@ -44,7 +45,8 @@ const limits = { ...defaultInputLimits, maxBytes: 64 * 1024 };
 /** @param ir - Original typed ticket. @param kit - Host admission capability.
  * Reject an oversized opt-in carrier before any worker or alternative search.
  * This budget applies to normalized typed data, not the length of input JSON.
- * @param revision - Generation's exact captured World head. */
+ * @param revision - Generation's exact captured World head.
+ * @returns Whether a paired measurement needs the exact replayable closure. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
   const decks = ir.constraints.some(
     (c) => c.expression.kind === "call" && c.expression.op === "reach:cross",
@@ -89,13 +91,10 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
       ),
     );
   const graphs = componentGraphs(ir, kit.metadata, kit.stock);
-  if (kit.stock.hasMeasurements && revision !== 0)
-    ensure(
-      ir.expectedRevision === revision &&
-        projectSiteMeasurements(ir, kit.stock, undefined, true).length > 0,
-      "RejectedAssignment",
-    );
-  else projectSiteMeasurements(ir, kit.stock);
+  const occupied = kit.stock.hasMeasurements && revision !== 0;
+  if (occupied) ensure(ir.expectedRevision === revision, "RejectedAssignment");
+  const measurements = projectSiteMeasurements(ir, kit.stock, undefined, occupied);
+  if (occupied) ensure(measurements.length > 0, "RejectedAssignment");
   if (
     !kit.promenades &&
     !kit.packedFloors &&
@@ -105,7 +104,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     !decks &&
     !graphs.size
   )
-    return;
+    return false;
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -113,6 +112,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
       throw new ProjectionFault("BudgetExceeded");
     throw error;
   }
+  return measurements.some(({ peer }) => peer !== undefined);
 }
 
 /** @param seed - Original World seed. @param providerVersion - Pinned terrain edition.
@@ -136,6 +136,7 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.packedFloors === true ||
     kit.walkNetworks === true ||
     kit.stock.hasMeasuredRules ||
+    request.measurements?.some(({ peer }) => peer !== undefined) === true ||
     request.crossings !== undefined ||
     request.items.some((i) => kit.stock.form(i.form)?.graphOperation !== undefined)
   );
@@ -155,6 +156,7 @@ export function needsSiteSource(request: SiteRequest, kit: SiteInstallation) {
  * @param account - Remaining logical work for this writer delivery, including discarded attempts.
  * @param retained - Exact previous checked physical state and this amendment’s receipt aliases.
  * @param kit - Pinned trusted installation, not a catalog supplied by the worker.
+ * @param survey - Cumulative projection account for independently rechecking a paired tuple.
  * Match the original unexpanded IR; only then replay the operators' projections.
  * No assignment, provider alternative or placement search runs on cold restore. */
 export async function checkSiteSource(
@@ -165,6 +167,7 @@ export async function checkSiteSource(
   edges: readonly RelationRecord[],
   account?: Parameters<typeof recoverSiteMeasurements>[5],
   retained?: RetainedMeasureSource,
+  survey?: ProjectionBudget,
 ) {
   if (!needsSiteSource(request, kit)) {
     ensure(source === undefined);
@@ -214,10 +217,40 @@ export async function checkSiteSource(
     kit.stock.hasMeasurements
   )
     ensure(priorRevision === 0);
-  ensure(
-    canonicalJson(recoverSiteMeasurements(ir, request, edges, ground, kit, account)) ===
-      canonicalJson(request.measurements ?? []),
-  );
+  const measured = recoverSiteMeasurements(ir, request, edges, ground, kit, account);
+  ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
+  if (measured.closure) {
+    // A measured pair may be physically valid after moving a pinned body or
+    // changing an axis. Recover only the exact saved offer tuple through the
+    // ordinary semantic projection. No provider, pose or style search.
+    const projected = projectSite(
+      measured.closure,
+      kit.metadata,
+      kit.stock,
+      [],
+      survey ?? { remaining: 2_000_000, regions: new WeakMap() },
+    );
+    if (projected.kind === "Unresolved") throw new ProjectionFault(projected.reason);
+    const items = new Map(request.items.map((piece) => [piece.id, piece]));
+    const rows: Offer[] = projected.domains.map((domain) => {
+      const id = domain[0]?.role;
+      const item = id && items.get(id);
+      const matches = domain.filter((row) => {
+        if (!item) return row.role === ground && !row.item;
+        const mask = item.centreMask,
+          other = row.palette?.centres;
+        return (
+          row.item?.form === item.form &&
+          mask?.length === other?.length &&
+          (!mask || mask.every((word, i) => word === other?.[i]))
+        );
+      });
+      ensure(matches.length === 1 && matches[0], "RejectedAssignment");
+      return matches[0];
+    });
+    const projectedRequest = projected.request(rows, request.seed);
+    ensure(canonicalJson(projectedRequest) === canonicalJson(request), "RejectedAssignment");
+  }
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);
   if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently

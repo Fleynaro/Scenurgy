@@ -164,6 +164,8 @@ export type {
   SiteMeasuredOperation,
   SiteMeasuredDemand,
   SiteMeasuredTarget,
+  SiteObservedEnvelope,
+  SiteObservedGeometry,
 } from "./site/measured";
 export { siteOrdinals } from "./builders/site/attribution";
 export type { Delivered as OrdinalDelivery, OrdinalSource } from "./builders/site/attribution";

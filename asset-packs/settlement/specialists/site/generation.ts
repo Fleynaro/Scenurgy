@@ -187,7 +187,8 @@ export async function siteGeneration(
           cost.grounding -= units;
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
-        admitSiteSource(ticket.ir, kit, snapshot.head.revision);
+        const pairedMeasurement = admitSiteSource(ticket.ir, kit, snapshot.head.revision);
+        const exactClosure = stock.hasMeasuredRules || pairedMeasurement;
         // The independent host must refuse an authoring bypass even if an
         // embedding supplies a successful placement for a reader-only lock.
         if (denseReadOnly(kit)) throw new ProjectionFault("Unsupported");
@@ -227,7 +228,7 @@ export async function siteGeneration(
           // Reserve room for different counts when a population also has many
           // potential service assignments. Both axes share the same delivery budget.
           const varying = inventory.groups.some((g) => g.min !== g.max);
-          const batch = stock.hasMeasuredRules
+          const batch = exactClosure
             ? (() => {
                 // Cold proof uses the exact receipt, not an inventory guess. Refuse an
                 // optional projection that rewrites those roots until it has its own reader.
@@ -393,6 +394,7 @@ export async function siteGeneration(
               bindings: ids.bindings,
               before: { ...ids.site.record, assets: ids.site.assets },
             },
+            account?.survey,
           );
         }
         const value = await prepareBatch(
