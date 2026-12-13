@@ -2,6 +2,7 @@ import type { siteLayoutCapability } from "@scenurgy/settlement-pack/specialists
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { WorldJournal } from "@scenurgy/world";
 import type { ComputePool } from "../../compute/compute-pool";
+import { bendSettlementCatalog } from "./bend-settlement.edition";
 import { plazaTargetCatalog } from "./plaza-target.edition";
 import { poweredCoolingCatalog } from "./powered-cooling.edition";
 import { residentRoomsCatalog } from "./resident-rooms.edition";
@@ -46,6 +47,7 @@ export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze
       return { walkApproach: walkApproachPort(current, session) };
     },
   }),
+  Object.freeze({ catalog: bendSettlementCatalog }),
 ]);
 
 /** @param catalog - A checked-in exact digest, not a capability name supplied by a file. */

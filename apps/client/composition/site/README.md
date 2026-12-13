@@ -102,6 +102,14 @@ ordinary writer. Neither an imported digest nor a read-only Worker link
 can grant publication. The older sampled-room grant stays under its
 original deployment.
 
+[Bend settlement](bend-settlement.edition.ts) uses resident Levels rooms
+and [habitat 1.16](../../../../asset-packs/settlement/site/README.md#freeboard-around-signed-bends)
+with the same 30 companion pins as the resident edition. The [mixed
+import](../../player/examples/upland-crossing.json) combines a connected
+neighbourhood and a signed river bend. No item, crossing, seed or region
+name grants access. The plain imported sketch uses no extra port or
+separate generation path.
+
 [Rooted habitat](rooted-habitat.edition.ts) combines district constraints
 and [habitat 1.14](../../../../asset-packs/settlement/specialists/site/README.md)
 for [imported terrain](../../player/examples/highland-brook.json). The

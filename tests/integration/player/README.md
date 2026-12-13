@@ -8,6 +8,21 @@ after geometry checks. Wrong seed/frame/catalog, duplicate keys and unsupported 
 never allocate substitute geometry or widen host authority. The [browser cases](../../browser/player-world.spec.ts)
 test lazy launch, editing, cancellation and cold checkpoint resume.
 
+[Upland crossing](upland-crossing.test.ts) reauthors the [same mixed
+survey](../../../apps/client/player/examples/upland-crossing.json) through
+the resident room and bend-aware catalogs separately. Both cold plans
+match. Retained near and far indexed corners match outside the revised
+mineral shells. The new Worker output has 522 Nature stations and a
+connected street with one deck. A single Havok walk visits the Levels
+approach, the deck twice and the shop approach on 1,476 native steps.
+
+Continue opens the actual 25-block upstream window on one Node Worker.
+At dry station [10, -6] the new ground is 41.68 cm above the old surface.
+The short native rays hit the raised corner, not the old level or the
+water at [11, -7]. The displayed water batch matches the old upstream
+packet. The check uses the storage seam and NullEngine, not a WebGL
+capture or a mobile performance claim.
+
 [Rooted upland](rooted-survey.test.ts) rebinds the actual
 [portable sketch](../../../apps/client/player/examples/highland-brook.json)
 and checks that unauthorized digests remain inert. In the initial 26 × 26

@@ -69,6 +69,21 @@ the checked field and camera. This [opt-in edition](../../composition/site/roote
 uses the actual dry facets to position eligible grass blades. It is not a
 new menu entry or an upgrade to an existing save.
 
+## Import an upland crossing
+
+Download [Upland crossing](upland-crossing.json). In `/world.html` choose
+**Custom presets → Open preset file**, then **Generate from JSON**.
+**Edit spatial sketch** lets you move the western shop or change the
+wood, ridge and river constraints before generating. The paved route,
+bridge position, furnished room and both homes are not pinned.
+
+Walk from the room approach through the trees to the shop across the
+brook. Use **Save checkpoint → Continue**, then **Free flight → Extend
+terrain (G)** near the northern outlet to inspect the upstream bend.
+This [optional edition](../../composition/site/bend-settlement.edition.ts)
+does not change Highland brook or Forest wing. It extends terrain and
+water outside this survey, not the local pedestrian road.
+
 ## Import a shaded walk
 
 Download [Shaded walk](shaded-walk.json). In `/world.html` choose
