@@ -814,3 +814,30 @@ the first physical commissioner, only the explicitly paired unpainted
 dry soil can be used, and a general occupied-world source index,
 earthworks, arbitrary cross-tile routing, and mobile performance remain
 outside this result.
+
+## Optional native lounge import
+
+The [native lounge edition](native-lounge.edition.ts) links the existing exact
+fitted Building/Levels, tabletop Furniture and lounge supply. This is an imported
+Site edition, not a new generator, default, or authoring tool. To use it in Player,
+open **Custom presets**, import
+[`native-lounge.json`](../../player/examples/native-lounge.json), review the
+editable requirements, then Generate. Its exact optional catalog is reused by
+Save and Continue. The file supplies declarative roles, independent style controls
+and floor relationships; it cannot choose executable builders or claim a new
+authority.
+
+The bundled Standard census at the time of this link exposed SpindleChair, Stool
+and WaitingSeats for rest; LeafTable and WritingDesk for work; PanelBed for
+sleep; Bookcase, LinenChest, Hamper, Pail and TravelChest for storage, plus a
+standalone Depot. Its eligible light output was StreetLight, not proof of interior
+illumination. An actual Standard Wing housed a Bookcase and Hamper and selected
+WaitingSeats for an abstract Rest role. No native sofa was selectable there.
+The optional edition leaves those same Standard providers and readers untouched.
+
+[The focused Player test](../../../../tests/integration/player/native-lounge.test.ts)
+round-trips the ordinary edited import, publishes two independently fitted
+homes, and reopens their genuine checkpoint through Continue. It checks the
+worker's transferred near and far contact and cushion geometry. A separate
+tight fitted room accepts abstract rest, but the exact sofa cannot be silently
+substituted. The headless bookmark seam does not test browser IndexedDB.

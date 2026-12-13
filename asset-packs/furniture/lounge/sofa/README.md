@@ -81,16 +81,17 @@ through the usual host installation:
 where `loungeSite` is exported by `@scenurgy/furniture-pack/site-lounge`.
 The checked lock is
 `f0cd440db08abdc0d22d69b859e7d9d90eafd8b75a275513550fbb5a328d6bb7`.
-An unmodified portable Standard Player cannot admit or open this optional
-lock; it is currently available through the programmatic Site registry.
+The exact optional link also admits the
+[editable lounge example](../../../../apps/client/player/examples/native-lounge.json)
+through Custom presets. It does not change Standard, the default provider
+roster, or the available authoring tools.
 
 The [focused generation test](../../../../tests/integration/generation/site-native-lounge.test.ts)
 recovers a two-bay and a four-bay sofa over separate retained fitted
 floors, checks their actual feet, both Site detail tiers, and independent
 Havok and optical cushion hits. A smaller occupied room zone accepts an
 abstract rest supplier, but will not substitute it for a hard sofa pin.
-This checks static rest furniture, not animation, sitting simulation or
-a new Player example.
+This checks static rest furniture, not animation or sitting simulation.
 
 Reproduce locally with
 `npx vitest run tests/integration/generation/site-native-lounge.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.

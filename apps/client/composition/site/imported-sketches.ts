@@ -12,6 +12,7 @@ import { rockLedgeCatalog } from "./rock-ledge.edition";
 import { rootedHabitatCatalog } from "./rooted-habitat.edition";
 import { metricRiftCatalog } from "./metric-rift.edition";
 import { walkApproachCatalog } from "./walk-approach.edition";
+import { nativeLoungeCatalog } from "./native-lounge.edition";
 
 type SitePorts = Pick<
   NonNullable<Parameters<typeof siteLayoutCapability>[2]>,
@@ -56,6 +57,7 @@ export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze
   }),
   Object.freeze({ catalog: shiftedHomesCatalog }),
   Object.freeze({ catalog: bendSettlementCatalog }),
+  Object.freeze({ catalog: nativeLoungeCatalog }),
 ]);
 
 /** @param catalog - A checked-in exact digest, not a capability name supplied by a file. */
