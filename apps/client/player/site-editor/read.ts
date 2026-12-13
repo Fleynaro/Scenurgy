@@ -1,6 +1,7 @@
 import {
   exactSeamPitch,
   validPublicLead,
+  crossLinks,
   type PublicLead,
 } from "@scenurgy/settlement-pack/frontier";
 import {
@@ -345,6 +346,7 @@ export function readSiteSketch(
           ...(vocabulary.sideSeams ? ["sideSeam"] : []),
           ...(vocabulary.pageSeams ? ["pageSeam"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
+          ...(vocabulary.urbanLink ? ["crossLink"] : []),
           ...(vocabulary.publicLeads ? ["publicLead"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
           ...(vocabulary.urbanWallShare ? ["wallShare"] : []),
@@ -409,6 +411,14 @@ export function readSiteSketch(
         min = signed("min"),
         end = signed("end");
       const box = { min, end };
+      let crossLink: PublicLead | undefined;
+      if (row.crossLink !== undefined) {
+        const line = list(row.crossLink, 2, path + "/crossLink");
+        const a = [signed("crossLink/0", line[0]), signed("crossLink/1", line[1])] as const;
+        if (!validPublicLead(a))
+          return invalid(path + "/crossLink", "Use two axial stations separated by 10–128 cells.");
+        crossLink = a;
+      }
       let publicLead: PublicLead | undefined;
       if (row.publicLead !== undefined) {
         const line = list(row.publicLead, 2, path + "/publicLead");
@@ -544,6 +554,7 @@ export function readSiteSketch(
           "An oblique walking street cannot also carry motor lanes.",
         );
       frontages.push({
+        ...(crossLink && { crossLink }),
         ...(publicLead && { publicLead }),
         ...(row.continuity && { continuity: true as const }),
         ...(row.maxWallGap !== undefined && {
@@ -573,6 +584,11 @@ export function readSiteSketch(
       });
     }
   }
+  if (!crossLinks(frontages))
+    return invalid(
+      "/frontages",
+      "Specify the same transverse once in each adjacent measured promenade district. Both straight public leads must extend at least five stations past their junction.",
+    );
   if (!validPromenadeWalks(frontages, cellSize, vocabulary.urbanBearing))
     return invalid(
       "/frontages",

@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-link"
   | "urban-gap"
   | "urban-bearing"
   | "urban-wall-share"
@@ -258,7 +259,13 @@ export function installedUrbanBearing(kit: RegionKit | undefined, catalog: unkno
 /** @param kit - Linked local policy. @param catalog - Sender's exact lock.
  * @returns Whether a command can limit the largest unbuilt frontage. */
 export function installedUrbanGap(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-gap");
+  return installed(kit, catalog, "urban-gap") || installedUrbanLink(kit, catalog);
+}
+
+/** @param kit - Exact received installation. @param catalog - Authoritative lock.
+ * @returns Permission to negotiate one mutual transverse public route. */
+export function installedUrbanLink(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-link");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

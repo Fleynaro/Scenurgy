@@ -62,6 +62,7 @@ export {
   installedUrbanWallShare,
   installedUrbanBearing,
   installedUrbanGap,
+  installedUrbanLink,
   installedPublicLead,
   installedUrbanBlocks,
   installedBlockStreets,
@@ -72,4 +73,5 @@ export {
   siteChartPointMm,
   type CenteredSiteClaimChart,
 } from "./site/metric-chart";
+export { crossLinks } from "./site/regions/cross-link";
 export { validPublicLead, type PublicLead } from "./site/regions/public-lead";

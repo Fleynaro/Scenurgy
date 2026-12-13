@@ -577,6 +577,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       return;
     }
     const draft: Zone = {
+      // A cross-district authorization is imported as a complete pair.
+      // Editing one local role cannot silently add or remove its peer.
+      ...(current?.crossLink && { crossLink: current.crossLink }),
       ...(vocabulary.urbanContinuity && continuity.checked && { continuity: true as const }),
       ...(vocabulary.urbanGap && maxGap.value.trim() && { maxWallGap: maxGap.valueAsNumber }),
       ...(vocabulary.urbanWallShare &&
@@ -766,6 +769,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.end.join(", ") +
               (zone.walkWidth !== undefined
                 ? " · " + String(zone.walkWidth) + " m sidewalks"
+                : "") +
+              (zone.crossLink
+                ? " · shared walk " + zone.crossLink.map((p) => p.join(",")).join(" to ")
                 : "") +
               (zone.publicLead ? " · aligned approach" : "") +
               (zone.promenade ? " · oblique promenade" : "") +

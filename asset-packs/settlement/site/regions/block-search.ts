@@ -98,6 +98,12 @@ export function tryBlockStreets(
       : 0;
     area += cells;
     leadCharge += work;
+    // Both grants pay for their share of the three-station survey on
+    // both complete reads. The nominal lead account remains unchanged.
+    if (zone.crossLink) {
+      const [a, b] = zone.crossLink;
+      leadCharge += 3 * (1 + Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]));
+    }
     budget.spend(cells);
     if (
       !zone.promenade &&

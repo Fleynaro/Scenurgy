@@ -4,6 +4,7 @@ import { collectorPanels } from "./collector";
 import {
   issuedCollector,
   issuedPromenade,
+  issuedCrossAxis,
   issuedBlockStreets,
   issuedConnection,
 } from "../../site/regions/materialization";
@@ -148,10 +149,17 @@ function demands(field: SiteFrontier, block?: Cell) {
           t = field.sample(gx, gz);
         if (!dryConnection(plan, t.port, t.port)) continue;
         if (!t.road || t.water) return;
+        const cross = issuedCrossAxis(field, gx, gz);
         const arms = new Map<number, number>();
         for (const [turn, [dx, dz]] of directions.entries()) {
           const peer = field.sample(gx + dx, gz + dz);
-          if (dryConnection(plan, t.port, peer.port) && peer.road && !peer.water)
+          // Authorization is for this adjacent half-arm pair only.
+          // Sharing a port elsewhere is not evidence for the transfer.
+          const joining =
+            cross !== undefined &&
+            cross === (dx ? 0 : 1) &&
+            issuedCrossAxis(field, gx + dx, gz + dz) === cross;
+          if ((dryConnection(plan, t.port, peer.port) || joining) && peer.road && !peer.water)
             arms.set(turn, roadSurface(peer.y, false));
         }
         const paved = hasFootways(field, gx, gz);
@@ -234,21 +242,28 @@ function demands(field: SiteFrontier, block?: Cell) {
           if (!panels) return;
           const a = (x + 0.5 - n / 2) * pitch,
             b = (z + 0.5 - n / 2) * pitch;
+          const level = (u: number, v: number) => {
+            if (cross === undefined) return y;
+            const d = cross === 0 ? u : v;
+            const turn = cross === 0 ? (d > 0 ? 1 : 3) : d > 0 ? 0 : 2;
+            const peer = arms.get(turn) ?? y;
+            return y + ((peer - y) * Math.max(0, Math.abs(d) - half)) / (pitch - 2 * half);
+          };
           footways(pitch, gx, gz, roads, mask, ({ part, x0, x1, z0, z1 }) => {
             panels.push({
               part,
               corners: new Float32Array([
                 a + x0,
-                y,
+                level(x0, z0),
                 b + z0,
                 a + x0,
-                y,
+                level(x0, z1),
                 b + z1,
                 a + x1,
-                y,
+                level(x1, z1),
                 b + z1,
                 a + x1,
-                y,
+                level(x1, z0),
                 b + z0,
               ]),
               mask: 0,

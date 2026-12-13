@@ -33,8 +33,10 @@ import {
   installedUrbanWallShare,
   installedUrbanBearing,
   installedUrbanGap,
+  installedUrbanLink,
   installedPublicLead,
   validPublicLead,
+  crossLinks,
   fitsCollectorLane,
   isStreetNormal,
   promenadeFrame,
@@ -225,6 +227,7 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.end) &&
             vec(f.count, 2) &&
             (f.publicLead === undefined || validPublicLead(f.publicLead)) &&
+            (f.crossLink === undefined || validPublicLead(f.crossLink)) &&
             (f.continuity === undefined || f.continuity === true) &&
             (f.maxWallGap === undefined ||
               (finite(f.maxWallGap) &&
@@ -401,6 +404,8 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     candidate.blockStreets?.some((g) => g.walkWidth !== undefined) &&
     !installedPromenadeWalk(kit, catalog)
   )
+    return false;
+  if (candidate.blockStreets?.some((g) => g.crossLink) && !installedUrbanLink(kit, catalog))
     return false;
   if (candidate.blockStreets?.some((g) => g.publicLead) && !installedPublicLead(kit, catalog))
     return false;
@@ -638,6 +643,11 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (
+    v.request.frontages?.some((z) => z.crossLink) &&
+    (!installedUrbanLink(installation, v.catalog) || !crossLinks(v.request.frontages))
+  )
+    throw Error("Unlinked or missing opposite public crossing");
   if (
     v.request.frontages?.some((z) => z.publicLead) &&
     !installedPublicLead(installation, v.catalog)

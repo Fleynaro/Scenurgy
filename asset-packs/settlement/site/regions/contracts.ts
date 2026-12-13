@@ -1,3 +1,4 @@
+import { crossLinks } from "./cross-link";
 import { validPublicLead, type PublicLead } from "./public-lead";
 import { exactSeamPitch } from "./page-seam";
 import type { SignedPlanTrace } from "./decision-trace";
@@ -29,6 +30,7 @@ import {
   installedUrbanWallShare,
   installedUrbanBearing,
   installedUrbanGap,
+  installedUrbanLink,
   installedPublicLead,
   installedUrbanBlocks,
   installedMixedFrontages,
@@ -78,6 +80,9 @@ export interface RegionalGrant extends StationBox {
  * be abstract; the requester need not name a recipe, a street or any coordinate
  * inside the supplied district. It grants no power over retained owners. */
 export interface FrontageZone extends StationBox {
+  /** Signed transverse between two actual public approaches. Requires
+   * a matching declaration inside the neighbouring district. */
+  readonly crossLink?: PublicLead;
   /** Bound the projected public alignment here; leave all other turns untouched. */ readonly publicLead?: PublicLead;
   /** Local identity; unrelated claims can be reordered without reseeding a plot. */
   readonly id: string;
@@ -177,6 +182,8 @@ export interface DryFeeder {
  * junction coordinates are read at each signed row, never extrapolated from
  * the first. All positions use the global signed station grid. */
 export interface BlockStreets {
+  /** Both recipients retain this exact transverse, never a guessed path. */
+  readonly crossLink?: PublicLead;
   /** Finite axial demand on this exact measured outlet. */ readonly publicLead?: PublicLead;
   /** With two surveyed pedestrian anchors, rows are the endpoint return
    * streets and columns their extrema, not orthogonal collector positions. */
@@ -334,6 +341,8 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.crossLink !== undefined &&
+        (!installedUrbanLink(kit, grant.catalog) || !validPublicLead(zone.crossLink))) ||
       (zone.publicLead !== undefined &&
         (!installedPublicLead(kit, grant.catalog) ||
           !validPublicLead(zone.publicLead) ||
@@ -447,6 +456,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
   )
     return "InvalidZones";
+  if (!crossLinks(seen)) return "InvalidZones";
   if (!validPromenadeWalks(seen, field.plan.cellSize, bearing)) return "InvalidZones";
   // Mixed-use groups may provide the two axes independently. After the
   // disjoint-or-identical scope proof, this minimum identifies one volume.

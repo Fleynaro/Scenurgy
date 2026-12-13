@@ -1,6 +1,7 @@
 import { validPublicLead, sameLead } from "./public-lead";
 import { leadBearing } from "./lead-bearing";
 import { fitsPromenadeWalk, promenadeFrame, samePromenade } from "./promenade";
+import { traceCrossLinks } from "./cross-link";
 import { tracePromenade } from "./promenade-network";
 import { fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
@@ -40,6 +41,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
             ...old,
             ...(z.walkWidth !== undefined && { walkWidth: z.walkWidth }),
             ...(z.publicLead && { publicLead: z.publicLead }),
+            ...(z.crossLink && { crossLink: z.crossLink }),
             ...(z.promenade && { promenade: z.promenade }),
             ...(z.outline && { outline: z.outline }),
             ...(z.subdivide && { subdivide: true as const }),
@@ -94,6 +96,7 @@ export function collectorAgreement(
           r.zone === g.id &&
           !!r.spans === (!!g.outline && !g.promenade) &&
           sameLead(r.publicLead, g.publicLead) &&
+          sameLead(r.crossLink, g.crossLink) &&
           samePromenade(r.promenade, g.promenade) &&
           r.walkWidth === g.walkWidth &&
           r.subdivide === g.subdivide &&
@@ -137,6 +140,7 @@ export function blockStreetShape(
             Number(r.transverseLane !== undefined) +
             Number(r.subdivide !== undefined) +
             Number(r.publicLead !== undefined) +
+            Number(r.crossLink !== undefined) +
             Number(r.promenade !== undefined) +
             Number(r.walkWidth !== undefined) +
             Number(r.spans !== undefined) &&
@@ -151,6 +155,11 @@ export function blockStreetShape(
         positions(r.rows) &&
         positions(r.columns) &&
         (r.publicLead === undefined || validPublicLead(r.publicLead)) &&
+        (r.crossLink === undefined ||
+          (r.publicLead !== undefined &&
+            r.promenade !== undefined &&
+            r.walkWidth !== undefined &&
+            validPublicLead(r.crossLink))) &&
         (r.walkWidth === undefined || fitsPromenadeWalk(r.promenade, 10, r.walkWidth, bearing)) &&
         (r.promenade === undefined ||
           (!!diagonal &&
@@ -199,7 +208,7 @@ function validSpans(
 }
 
 interface RoadMap {
-  readonly streets: Map<string, FrontierPort>;
+  readonly streets: Map<string, Pick<FrontierPort, "id" | "y">>;
   readonly clearance: Set<string>;
 }
 
@@ -355,6 +364,7 @@ export function readBlockStreets(
       !zone ||
       (!!zone.outline && !zone.promenade) !== !!route.spans ||
       !sameLead(route.publicLead, zone.publicLead) ||
+      !sameLead(route.crossLink, zone.crossLink) ||
       !samePromenade(route.promenade, zone.promenade) ||
       zone.walkWidth !== route.walkWidth ||
       zone.subdivide !== route.subdivide ||
@@ -370,6 +380,14 @@ export function readBlockStreets(
       return;
     domains.delete(route.zone);
   }
+  // Prospective one-domain trials know no neighbours. Full candidate
+  // reads and all received plans must recover every authorized handoff.
+  if (
+    (plots || routes.length > 1) &&
+    zones.some((z) => z.crossLink) &&
+    !traceCrossLinks(context, zones, routes, map, streetLimit)
+  )
+    return;
   // Single-domain trial probes need not cover neighbouring requests yet.
   // Once owners are present the collector obligation is indivisible.
   if (

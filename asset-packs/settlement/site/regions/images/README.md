@@ -81,3 +81,28 @@ Run from the repository root with Node 22.16.0:
 ```sh
 SCENURGY_WRITE_STREET_PLAN=1 npx --no-install vitest run tests/integration/settlement/city-directions.test.ts -t 'ties two nonparallel' --maxWorkers=1 --minWorkers=1
 ```
+
+## Connected core and edge
+
+[Same-scale comparison](urban-link.png), seed 34921. Each panel
+projects the live indexed near meshes of one independently reopened
+world. The left panel has taller eastern development and the right
+panel taller western development. The orange annotation follows the
+observed controller at each change of direction on a continuous
+door-to-door walk. It is not part of the street material. The
+[measurement table](../README.md#same-seed-core-and-edge-swap) separates
+observed floor area and slab heights from frontage coverage.
+
+This is an offline CPU projection with a fixed parallel camera: 12 px
+per 6.25 m station in X and the same physical scale in Z and elevation
+projected as 0.8 Z − 0.6 Y. Both panels share the original survey and
+fixed crop. Simple side lighting and vertex colours are diagnostic,
+not Babylon PBR, GPU timing or camera residency.
+
+From the repository root with Node 22 and Inkscape, regenerate the
+temporary local sheet and export it (only the PNG is tracked):
+
+```sh
+SCENURGY_WRITE_LINK_PLAN=1 npx --no-install vitest run tests/integration/settlement/city-directions.test.ts -t 'public leads door' --maxWorkers=1 --minWorkers=1
+inkscape urban-link.svg --export-type=png --export-filename=asset-packs/settlement/site/regions/images/urban-link.png
+```

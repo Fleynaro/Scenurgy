@@ -456,6 +456,14 @@ export function regionalDraft(
       constraints.push(
         author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
       );
+    if (zone.crossLink !== undefined) {
+      const path = key + "CrossLink";
+      shapes[path] = {
+        kind: "path",
+        vertices: zone.crossLink.map(([x, z]) => [(x + 0.5) * step, (z + 0.5) * step]),
+      };
+      constraints.push(author.require(path, "urbanrims:crossLink", zone.id, author.shape(path)));
+    }
     if (zone.publicLead !== undefined) {
       const path = key + "Lead";
       shapes[path] = {
@@ -556,6 +564,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const size = localSide(ir, step),
     zones: FrontageZone[] = [];
   const outlines = new Map<string, readonly Cell[]>();
+  const links = new Map<string, readonly [Cell, Cell]>();
   const leads = new Map<string, readonly [Cell, Cell]>();
   const axes = new Map<string, readonly [Cell, Cell]>();
   // Region shapes in the common IR are metric, even west/north of the
@@ -580,8 +589,13 @@ export function projectRegions(ir: GenerationIR, step: number) {
   let surveys = 0;
   for (const { expression: t } of ir.constraints) {
     if (t.kind !== "call") continue;
-    if (t.op === "urbanrims:promenade" || t.op === "urbanrims:lead") {
-      const lines = t.op === "urbanrims:lead" ? leads : axes;
+    if (
+      t.op === "urbanrims:crossLink" ||
+      t.op === "urbanrims:promenade" ||
+      t.op === "urbanrims:lead"
+    ) {
+      const lines =
+        t.op === "urbanrims:crossLink" ? links : t.op === "urbanrims:lead" ? leads : axes;
       const key = label(t.args[0]),
         ref = t.args[1];
       ensure(!lines.has(key) && ref?.kind === "shape");
@@ -711,6 +725,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     shares.delete(z.id);
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
+    const crossLink = links.get(z.id);
+    links.delete(z.id);
     const publicLead = leads.get(z.id);
     leads.delete(z.id);
     const promenade = axes.get(z.id);
@@ -730,6 +746,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
       ...(wallShare !== undefined && { wallShare }),
       ...(maxWallGap !== undefined && { maxWallGap }),
       ...(walkWidth !== undefined && { walkWidth }),
+      ...(crossLink && { crossLink }),
       ...(publicLead && { publicLead }),
       ...(promenade && { promenade }),
       ...(outline && { outline }),
@@ -748,6 +765,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     gaps.size === 0 &&
       shares.size === 0 &&
       sidewalks.size === 0 &&
+      links.size === 0 &&
       leads.size === 0 &&
       axes.size === 0 &&
       outlines.size === 0 &&
@@ -875,5 +893,26 @@ export const urbanGapSitePack: SiteProviderPack = freezeData({
     ...urbanBearingSitePack.usage,
     "urbanrims:maxWallGap":
       "Signed frontage group key and positive metres. Bound each blank interval of the full straight promenade tangent on EACH side, including both ends of that tangent. Count parks and protected gaps, never fill them without authorization. Excludes turning hubs and tapers. Require at least one measured ground-floor front on each side. Specify once per district with a measured sidewalk and exact counts for every service. Can combine with wallShare, which still uses the longer full street including both returns.",
+  },
+});
+
+/** Existing public lines remain independent until both grants name
+ * the same dry transverse. Never infer a crossing from proximity. */
+export const urbanLinkSitePack: SiteProviderPack = freezeData({
+  ...urbanGapSitePack,
+  version: "1.11.0",
+  symbols: [
+    ...urbanGapSitePack.symbols,
+    {
+      id: "urbanrims:crossLink",
+      kind: "operation",
+      label: "Shared walking route between two surveyed public leads",
+      signature: { args: [text, { kind: "geometry" }], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanGapSitePack.usage,
+    "urbanrims:crossLink":
+      "Signed frontage group key and two station centres 10–128 cells apart. Specify the same transverse in EACH neighbouring street district, once per district. Both must have measured promenades and parallel public leads. Join the straight public axes at least five stations inside both lead limits. The grants must abut, with a dry graded path and one free station either side. No water, traffic, bridge or retained-world edits.",
   },
 });

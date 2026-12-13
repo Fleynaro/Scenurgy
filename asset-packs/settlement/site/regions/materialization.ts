@@ -1,3 +1,4 @@
+import { linkChart } from "./cross-link";
 import { foundationCut } from "./page-seam";
 import { promenadeBand, promenadeFrame, type PromenadeBand } from "./promenade";
 import { commonRims, fitsRim } from "./urban-rim";
@@ -10,6 +11,7 @@ import {
   installedStreetRibbons,
   installedStreetFronts,
   installedUrbanBearing,
+  installedUrbanLink,
   installedStreetLanes,
   installedStreetJunctions,
   installedBlockStreets,
@@ -191,6 +193,14 @@ export function issuedCollector(
 // releases its at most sixteen verified scopes. Even spreading the original
 // field cannot move this right to an anonymous sampler.
 const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: FrontageZone }[]>();
+const crossings = new WeakMap<SiteFrontier, ReadonlyMap<string, 0 | 1>>();
+/** @param field - Exact frozen result of the independent network read.
+ * @param x - Signed column. @param z - Signed row.
+ * @returns Axis of a proved dry two-port link here, never permission
+ * to join every other coincident station with one of these port names. */
+export function issuedCrossAxis(field: SiteFrontier, x: number, z: number) {
+  return crossings.get(field)?.get([x, z].join(":"));
+}
 
 /** @param field - The locally validated projection.
  * @returns Whether its constructor can issue a metric building and joint. */
@@ -379,6 +389,15 @@ export function planSiteFrontier(
       return { port, zone: box };
     });
     sections.set(owned, domains);
+    if (installedUrbanLink(kit, kit.metadata.lock) && plan.blockStreets.some((r) => r.crossLink)) {
+      const axes = new Map<string, 0 | 1>();
+      for (const r of plan.blockStreets)
+        if (r.crossLink) {
+          const { axis, point, distance } = linkChart(r.crossLink);
+          for (let i = 0; i <= distance; i++) axes.set(point(i).join(":"), axis);
+        }
+      crossings.set(owned, axes);
+    }
     if (plan.blockStreets.some((r) => r.promenade)) {
       const table = new Map<string, PromenadeBand>();
       for (const route of plan.blockStreets) {

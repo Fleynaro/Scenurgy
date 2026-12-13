@@ -413,6 +413,13 @@ export function sketchCandidate(
       if (box?.kind !== "volume" || frontages.length >= 16) return;
       const extra = (key: string) =>
         wire.constraints.find((c) => c.op === key && c.args[0] === id)?.args;
+      const link = extra("urbanrims:crossLink");
+      const crossing = link && shape(link[1]);
+      if (link && (crossing?.kind !== "path" || crossing.vertices.length !== 2)) return;
+      const [u, v] =
+        crossing?.kind === "path"
+          ? crossing.vertices.map(([x, z]) => [grid(x / step - 0.5), grid(z / step - 0.5)] as const)
+          : [];
       const lead = extra("urbanrims:lead");
       const projected = lead && shape(lead[1]);
       if (lead && (projected?.kind !== "path" || projected.vertices.length !== 2)) return;
@@ -451,6 +458,7 @@ export function sketchCandidate(
         ...(share && { wallShare: scalar(share[1]) }),
         ...(gap && { maxWallGap: scalar(gap[1]) }),
         ...(sidewalk && { walkWidth: scalar(sidewalk[1]) }),
+        ...(u && v && { crossLink: [u, v] as const }),
         ...(a && b && { publicLead: [a, b] as const }),
         ...(start && end && { promenade: [start, end] as const }),
         ...(ring?.kind === "region" && {

@@ -1,5 +1,9 @@
 import { promenadePanels } from "./promenade";
-import { issuedCollector, issuedPromenade } from "../../site/regions/materialization";
+import {
+  issuedCollector,
+  issuedPromenade,
+  issuedCrossAxis,
+} from "../../site/regions/materialization";
 import { collectorPanels } from "./collector";
 import { ribbonCorner, ribbonPanels } from "./street-ribbon";
 import { roadSurface } from "../../site/road-profile";
@@ -305,7 +309,21 @@ function writeFrontierBlock(
           continue;
         }
       }
-      road(s, local, x, z, t, fronts, [gx, gz], undefined, undefined, undefined, undefined, paved);
+      road(
+        s,
+        local,
+        x,
+        z,
+        t,
+        fronts,
+        [gx, gz],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        paved,
+        issuedCrossAxis(frontier, gx, gz),
+      );
       // The old edge hub has no exterior neighbour in the closed plan. The first
       // station owns *only* that missing half-arm. Both meet at the same width and
       // exact grade; neither the hub nor its existing wheel tracks are duplicated.

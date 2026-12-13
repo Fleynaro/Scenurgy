@@ -7,6 +7,7 @@ import {
   urbanWallShareCatalog,
   urbanBearingCatalog,
   urbanGapCatalog,
+  urbanLinkCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -1338,3 +1339,262 @@ it("keeps an unrestricted draw and accepts a standalone maximum street-wall gap"
   if (!row) throw Error("Missing recovered gap");
   expect(row.worst).toBeLessThanOrEqual(42);
 }, 60000);
+
+// Same two independent groups, an original house pin and a beacon. Only
+// the client selects which service receives the high-rise floor grants.
+// Native planning must not infer a centre from cardinal position.
+function linkedRequest(row: number, flip: boolean, core: "west" | "east") {
+  const base = convergingBlock();
+  const local = exactSurvey(
+    { ...base, items: [...base.items, { id: "lookout", form: "house", pin: [6, 6] }] },
+    flip,
+  );
+  const station = (x: number): Cell => (flip ? [row, x] : [x, row]);
+  const pair = [station(4), station(18)] as const;
+  const frontages = (local.frontages ?? []).map((z) => {
+    const high = z.id.startsWith(core);
+    const levels =
+      z.type === "built:Office"
+        ? high
+          ? 12
+          : 3
+        : z.type === "built:Shop"
+          ? high
+            ? 5
+            : 1
+          : z.type === "built:MultiFamily"
+            ? high
+              ? 6
+              : 2
+            : 1;
+    return {
+      ...z,
+      ...(z.publicLead && {
+        crossLink: z.id.startsWith("east") ? ([pair[1], pair[0]] as const) : pair,
+      }),
+      floors: [levels, levels] as const,
+    };
+  });
+  return { ...local, frontages };
+}
+
+function withoutLink<T extends { readonly crossLink?: readonly [Cell, Cell] }>(record: T) {
+  const copy = { ...record };
+  Reflect.deleteProperty(copy, "crossLink");
+  return copy;
+}
+
+async function recordedDistricts(q: ColdSurvey, core: "west" | "east") {
+  const { throughDoors, compiledFloors } = await import("./street-link");
+  expect(q.plots).toHaveLength(18);
+  expect(q.plan.placed.find((p) => p.id === "beacon")?.at).toEqual([17, 5]);
+  expect(q.plan.placed.find((p) => p.id === "lookout")?.at).toEqual([6, 6]);
+  const { rows, work } = gapRead(q, 1);
+  const link = q.streets[0]?.crossLink;
+  if (!link) throw Error("Missing public handoff");
+  expect(q.streets).toHaveLength(2);
+  const measures = q.streets.map((s, i) => {
+    const role = q.request.frontages?.find((z) => z.id === s.zone);
+    const survey = rows[i];
+    if (!role || !s.crossLink || !survey) throw Error("Incomplete street");
+    const side = s.zone.startsWith("east") ? "east" : "west";
+    const high = side === core;
+    const { data, top, area, base } = compiledFloors(q.field, s.port);
+    const land = (role.end[0] - role.min[0]) * (role.end[1] - role.min[1]) * q.plan.cellSize ** 2;
+    const ratio = area / land;
+    expect(data).toHaveLength(9);
+    expect(new Set(data.map((p) => p.form)).size).toBe(4);
+    expect(data.map((p) => p.levels).sort((a, b) => a - b)).toEqual(
+      high ? [1, 1, 1, 5, 5, 5, 6, 6, 12] : [1, 1, 1, 1, 1, 1, 2, 2, 3],
+    );
+    expect(top).toBeCloseTo(high ? 41.8 : 7.6, 4);
+    expect(high ? ratio > 0.21 : ratio < 0.06).toBe(true);
+    expect(base).toBeCloseTo(survey.plates, 3);
+    const full = survey.whole + 2 * q.plan.cellSize;
+    const walls = [survey.minus.all, survey.plus.all].map((r) => r.occupied / full);
+    expect(Math.min(...walls)).toBeGreaterThanOrEqual(0.2);
+    return { side, top, area, base, ratio, land, walls, gap: survey.worst };
+  });
+  const access = await throughDoors(q.field, link);
+  expect(access.distance).toBeCloseTo(550.28, 1);
+  expect(access.ticks).toBeGreaterThan(5000);
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.log(
+      "LINK",
+      core,
+      JSON.stringify({
+        measures,
+        work,
+        steps: access.ticks,
+        distance: access.distance,
+        peak: access.peak,
+      }),
+    );
+  return { core, measures, access, field: q.field };
+}
+
+it("crosses two consenting public leads door to door and swaps measured core and edge", async () => {
+  const input = linkedRequest(-35, false, "east");
+  const prior = await world(
+    { ...input, frontages: input.frontages.map(withoutLink) },
+    34921,
+    urbanLinkCatalog,
+  );
+  const east = await world(input, 34921, urbanLinkCatalog);
+  const west = await world(linkedRequest(-35, false, "west"), 34921, urbanLinkCatalog);
+  // Original authoring / same-edition control: adding the mutually
+  // requested transfer changes only the street receipts in this case.
+  expect({ ...east.plan, blockStreets: east.streets.map(withoutLink) }).toEqual(prior.plan);
+  expect({ ...east.plan, districts: west.plots }).toEqual(west.plan);
+  expect(checkDistricts(east.request, prior.plan, east.kit)).toBe(false);
+  expect(checkDistricts(prior.request, east.plan, east.kit)).toBe(false);
+  expect(checkDistricts(west.request, east.plan, west.kit)).toBe(false);
+  const line = east.streets[0]?.crossLink;
+  if (!line) throw Error("Missing public link");
+  let added = 0;
+  for (let z = -61; z < 0; z++)
+    for (let x = -22; x < 45; x++) {
+      const t = east.field.sample(x, z),
+        before = prior.field.sample(x, z),
+        swapped = west.field.sample(x, z);
+      if (t.road || swapped.road) expect(t).toEqual(swapped);
+      if (z === -35 && x > 4 && x < 18) {
+        expect(t.road && !before.road).toBe(true);
+        expect(t.port).toBe(east.field.sample(x < 11 ? 4 : 18, z).port);
+        added++;
+      } else if (z < -36 || z > -34 || x <= 4 || x >= 18) {
+        if (JSON.stringify(t) !== JSON.stringify(before)) expect(t).toEqual(before);
+      }
+    }
+  expect(added).toBe(13);
+  const { inspectCrossSections } = await import("./street-link");
+  expect(await inspectCrossSections(east.field, prior.field, line)).toBe(5);
+  const a = await recordedDistricts(east, "east"),
+    b = await recordedDistricts(west, "west");
+  // Support queries on the same indexed pavement can differ by a
+  // binary32 ULP when the surrounding body census is different.
+  expect(a.access.trail.length).toBe(b.access.trail.length);
+  for (const [i, [x, y, z]] of a.access.trail.entries()) {
+    const point = b.access.trail[i];
+    if (!point) throw Error("Incomplete swapped traversal");
+    expect([point[0], point[2]]).toEqual([x, z]);
+    expect(Math.abs(point[1] - y)).toBeLessThan(1e-6);
+  }
+  const old = await siteForLock(urbanGapCatalog);
+  const packet = {
+    op: "frontier",
+    version: "site:frontier/v1",
+    request: east.request,
+    plan: east.plan,
+    cell: [1, -5],
+    catalog: east.kit.metadata.lock,
+  };
+  expect(payload(packet, east.kit).op).toBe("frontier");
+  expect(() => payload({ ...packet, catalog: old.metadata.lock }, old)).toThrow();
+  const torn = { ...east.plan, blockStreets: east.streets.map((r, i) => (i ? withoutLink(r) : r)) };
+  expect(checkDistricts(east.request, torn, east.kit)).toBe(false);
+  expect(() => payload({ ...packet, plan: torn }, east.kit)).toThrow();
+  if (process.env.SCENURGY_WRITE_LINK_PLAN === "1") {
+    const { buildSiteGeometry } = await import("@scenurgy/settlement-pack");
+    const { writeTwinPlans } = await import("./street-bearing-plan");
+    const original = buildSiteGeometry(
+      east.plan,
+      "near",
+      0,
+      east.plan.size,
+      undefined,
+      east.kit.stock,
+    );
+    console.log(
+      "LINK-CPU",
+      writeTwinPlans([
+        { ...a, original },
+        { ...b, original },
+      ]),
+    );
+  }
+}, 115000);
+
+it("turns the public transfer across the other axis without flattening the old outlets", async () => {
+  const input = linkedRequest(-32, true, "east");
+  const q = await world(
+    {
+      ...input,
+      frontages: input.frontages.map((z) => ({
+        ...z,
+        ...(z.wallShare && { wallShare: 0.1 }),
+        count: z.id.endsWith("office") ? z.count : ([2, 2] as const),
+      })),
+    },
+    729,
+    urbanLinkCatalog,
+  );
+  expect(q.plots).toHaveLength(14);
+  expect(gapRead(q, 0).work).toBeLessThan(denseProofWork);
+  const first = q.field.sample(-32, 4),
+    last = q.field.sample(-32, 18);
+  expect(first.port).not.toBe(last.port);
+  expect(last.y - first.y).toBeGreaterThan(1.17);
+  for (let z = 4; z <= 18; z++) {
+    const t = q.field.sample(-32, z);
+    expect(t.road && !t.bridge && !t.water).toBe(true);
+    expect(t.y).toBeCloseTo(
+      first.y + ((last.y - first.y) * Math.max(0, Math.min(12, z - 5))) / 12,
+      10,
+    );
+  }
+  const { verifyStreetWindow } = await import("./street-seams");
+  expect(await verifyStreetWindow(q.field, [-4, 1])).toBeLessThan(densePageBytes);
+}, 65000);
+
+it("refuses one-sided authority, intersecting shoulders and unfit public crossing scopes", async () => {
+  const input = linkedRequest(-35, false, "east");
+  const current = sketchVocabulary(await siteForLock(urbanLinkCatalog));
+  const old = sketchVocabulary(await siteForLock(urbanGapCatalog));
+  expect(() => readSiteSketch(canonicalJson(input), old)).toThrow(/Unknown sketch field/);
+  for (const side of ["west", "east"]) {
+    const one = {
+      ...input,
+      frontages: input.frontages.map((z) => (z.id.startsWith(side) ? withoutLink(z) : z)),
+    };
+    expect(() => readSiteSketch(canonicalJson(one), current)).toThrow(/adjacent/);
+  }
+  for (const other of [-52, -17]) {
+    expect(() =>
+      readSiteSketch(canonicalJson(linkedRequest(other, false, "east")), current),
+    ).toThrow(/straight public leads/);
+  }
+  // Only the neighbouring band is notched out; the actual centre
+  // station remains in the grant. The clipped-out shoulder is declared
+  // by a different service than the one that requested the crossing.
+  const clipped = {
+    ...input,
+    frontages: input.frontages.map((z) =>
+      z.id === "westresidents"
+        ? {
+            ...z,
+            outline: [
+              [-22, -61],
+              [11, -61],
+              [11, -37],
+              [9, -37],
+              [9, -35],
+              [11, -35],
+              [11, -8],
+              [-22, -8],
+            ] as const,
+          }
+        : z,
+    ),
+  };
+  const unlinked = await world(
+    { ...clipped, frontages: clipped.frontages.map(withoutLink) },
+    34921,
+    urbanLinkCatalog,
+  );
+  expect(unlinked.plots).toHaveLength(18);
+  await expect(world(clipped, 34921, urbanLinkCatalog)).rejects.toThrow('"kind":"Unresolved"');
+  await expect(world(linkedRequest(-35, true, "east"), 34921, urbanLinkCatalog)).rejects.toThrow(
+    '"reason":"BudgetExceeded"',
+  );
+}, 65000);

@@ -1,7 +1,7 @@
 import { directions } from "../../site/lattice";
 import type { SiteFrontier } from "../../site/frontier";
 import { permitsFootway, kerbWidth } from "../../site/regions/street-profile";
-import { issuedStreetSection } from "../../site/regions/materialization";
+import { issuedStreetSection, issuedCrossAxis } from "../../site/regions/materialization";
 import { roadSection } from "../../site/road-profile";
 
 export { kerbWidth };
@@ -23,13 +23,17 @@ export interface FootwayPanel {
 
 /** @param field - Immutable surveyed and graded field.
  * @param x - Signed station column. @param z - Signed station row.
- * @returns Full-width street authority only on a hard, level, dry link.
+ * @returns Full-width street authority only on a hard, dry, level link or
+ * a separately proved two-port ramp. No neighbour grants a port transfer.
  * The existing style transition at 0.39 retains dirt tracks on early sites.
  * Width below the two-sided clearance of an actual pedestrian is not pavement.
  * The existing road bed is clipped across the entire tile, including its
  * half-pitch rim, so the new level wings cannot disappear into the ground. */
 export function hasFootways(field: SiteFrontier, x: number, z: number): boolean {
-  return issuedStreetSection(field, x, z) && permitsFootway(field, x, z);
+  return (
+    issuedStreetSection(field, x, z) &&
+    (permitsFootway(field, x, z) || issuedCrossAxis(field, x, z) !== undefined)
+  );
 }
 
 /** @param pitch - Current survey step in metres.

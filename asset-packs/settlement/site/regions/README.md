@@ -1984,3 +1984,85 @@ but unattainable 1 mm limit without publishing a partial district.
 These are short mixed streets, not continuous downtown blocks.
 
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'maximum street-wall gap' --maxWorkers=1 --minWorkers=1`.
+
+## Joining separately authorized urban corridors (opt-in `urbanrims@1.11.0`)
+
+Two named districts can share a dry pedestrian connection without
+converting one into an extension of the other or repainting a local road.
+[The explicit installation](../../../../apps/client/composition/site/urban-seam.edition.ts)
+combines the measured walking network with `built@1.2.0` under the
+`urbanLinkCatalog` lock. This is not an update to Standard or an
+interpretation of a previous request. The older 1.10 reader rejects this
+new operation. No traffic, bridge, lane change, free-form curve or
+after-the-fact terrain edit is inferred.
+
+In a typed frontage request, two independently authorized groups may each
+specify `"crossLink": [[4,-35],[18,-35]]`. This is a pair of station
+centres in the same signed frame as their `publicLead` paths, not a
+builder selection. The corresponding command uses
+`urbanrims:crossLink(group, path)` in metres. Reversing either stroke
+is immaterial. A grant from only one side, competing links in one
+district, a gap between legal volumes, a mismatched orientation or a
+clipped shoulder vetoes the operation. The editor can import and
+preserve both strokes; no local editor control creates a second grant.
+
+[The common reader](cross-link.ts) checks the two existing public mouths
+and preserves their elevations, station ownership and ordinary routes.
+This tranche takes one 10–128 station transverse per adjacent pair of
+measured promenade districts. Both straight public axes must continue at
+least five stations past the junctions. A cross-section and its one-cell
+shoulders have to fit inside the effective grants, including a polygon
+defined by a different co-located service. Water, exclusions, existing
+pavement, excessive cut/fill or a grade over 5% on a hub-to-hub ramp
+stop the operation. Only the interior stations are added, charged to
+the existing street and planning budgets. Each side owns exactly its
+own part of that strip. The local immutable reader authorizes the
+inter-port join only at the two observed adjacent half-arms, never
+globally by port name. Pavement, 120 mm flush edges and both walks follow
+the actual ramp; the two end hubs and the neighboring plateaus remain
+level. The usual independent indexed-contact reader rejects missing
+walk labels and a lowered contact strip despite an intact visual road.
+
+### Same-seed core and edge swap
+
+[The recovered pair](images/urban-link.png) uses two **fresh** worlds
+with the same seed 34921, terrain, two public outlets, U-shaped local
+road, pinned house at [6,6] and light at [17,5]. Each has nine regional premises per
+district: three houses of one storey, two apartment buildings, three
+shops and one office. The Director assigns exact tall/low counts of
+6/2, 5/1 and 12/3 storeys respectively to the last three services; the
+runtime has **no** west/east or core/edge rule. Ordinary measured
+selection may move lots and change their ground plates. A third control
+with neither transverse grant preserves all 18 first-run buildings,
+the local plan and the original approaches. Only 13 new street stations
+appear between the two existing mouths, plus dry shoulder clearance.
+
+| Tall grant | District | Ground plates (m²) | Non-roof plates (m²) | Floor / land | Highest floor slab (m) | Wall share − / + | Worst gap (m) |
+| ---------- | -------- | -----------------: | -------------------: | -----------: | ---------------------: | ---------------: | ------------: |
+| East       | West     |           2,486.17 |             3,924.18 |      0.05744 |                   7.60 |  29.70% / 32.14% |         51.27 |
+| East       | East     |           2,511.95 |            15,662.08 |      0.22250 |                  41.80 |  27.58% / 31.53% |         71.10 |
+| West       | West     |           2,516.67 |            15,598.40 |      0.22831 |                  41.80 |  33.29% / 29.25% |         77.24 |
+| West       | East     |           2,523.69 |             3,972.57 |      0.05644 |                   7.60 |  27.58% / 31.71% |         53.97 |
+
+[The independent check](../../../../tests/integration/settlement/street-link.ts)
+sums indexed horizontal plates at every occupied level across actual
+split pieces. It counts one winding of the foundation for a one-storey
+house. The land denominators are the **entire** grants (68,320.31 m²
+west; 70,390.63 m² east), not the developed patches. Heights refer to
+the highest floor plate over its local foundation, not the roof.
+Wall shares use each full promenade side including returns. Gaps
+refer to the full straight tangent including empty ends. The core
+has more floor area but wider empty gaps; this is **not** dense infill.
+
+Both swaps cross the new 87.5 m link in a 550.28 m door-to-door walk
+between the two apartment approaches. A single original 5×5 contact
+window excludes the retained local U altogether. Each of 5,253 Havok
+steps is checked against actual indexed pavement or door geometry,
+with no reset in between. The 6.25 m transverse section has a 3.0875 m
+central path, two 120 mm edges and two 1.46125 m walking strips.
+Both LODs retain the material cuts at two page seams and a separate
+land boundary. Cold audits use 229,326 / 233,934 work units under
+unchanged ceilings. A transposed 14-building survey (729) also passes
+with a 1.1774 m elevation difference across the route; the full
+18-building transposition at 34921 still refuses the operation at
+the existing budget rather than dropping a premise.

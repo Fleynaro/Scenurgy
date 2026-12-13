@@ -291,7 +291,8 @@ export function cover(
  * must meet bare ground without a step at the outer edge of the reservation.
  * @param sills - Shared endpoint heights for paved shell approaches only.
  * @param profile - Exact survey stock profile. Exterior extensions add dry hubs or arms only.
- * @param sidewalk - Previously admitted level hardscape on signed stations only. */
+ * @param sidewalk - Previously admitted hardscape on signed stations only.
+ * @param crossAxis - Signed bilateral public link receiving a sloped walk. */
 export function road(
   s: Stock,
   p: SitePlan,
@@ -305,6 +306,7 @@ export function road(
   sills?: ReadonlyMap<string, number>,
   profile?: RoadSectionProfile,
   sidewalk = false,
+  crossAxis?: 0 | 1,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
@@ -374,8 +376,30 @@ export function road(
       arms |= bit;
       if (p.tiles[(z + dz) * p.size + x + dx]?.road) roads |= bit;
     }
+    // The square hub remains level. On the two graded arms continue
+    // its rim-to-rim plane all the way across the kerb and the shoulder.
+    // The old flat walk does not consult any extra neighbouring sample.
+    const corner = (u: number, v: number): SitePoint => {
+      if (crossAxis === undefined) return [u, y, v];
+      const d = crossAxis === 0 ? u : v;
+      if (Math.abs(d) <= half) return [u, y, v];
+      const peer = p.tiles[z * p.size + x + Math.sign(d) * (crossAxis === 0 ? 1 : p.size)];
+      // At either junction the transverse stops at the preserved public
+      // axis. Its closed outer half has no peer and stays flat.
+      if (!peer?.road) return [u, y, v];
+      const slope = (roadSurface(peer.y, false) - y) / (cs - 2 * half);
+      return [u, y + slope * (Math.abs(d) - half), v];
+    };
     footways(cs, keyCell[0], keyCell[1], roads, arms, ({ part, tint: shade, x0, x1, z0, z1 }) => {
-      ground.face(part, "stone", shade, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]);
+      ground.face(
+        part,
+        "stone",
+        shade,
+        corner(x0, z0),
+        corner(x0, z1),
+        corner(x1, z1),
+        corner(x1, z0),
+      );
     });
   }
   for (const [dx, dz] of dirs) {

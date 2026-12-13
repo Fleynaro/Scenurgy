@@ -30,7 +30,10 @@ export const urbanBearingCatalog =
   "71f390cf68bdbfdcf7cd2aad82af85fb17da35b85d9015828a2fadd3e692a253";
 /** Independent street-wall interruptions require an explicit new issue. */
 export const urbanGapCatalog = "19650f8381bd6d03661d1dae972ff775a281d1ffb6f4f9f37327eaa17dce3d87";
+/** Bilateral public handoff, not inferred by either adjoining scope. */
+export const urbanLinkCatalog = "de0c9a47dda317c0627cca725c77cebf423d7684586a4f96c4fb2f4a0040669e";
 type Survey =
+  | "link"
   | "gap"
   | "bearing"
   | "seam"
@@ -53,6 +56,7 @@ async function load(survey: Survey) {
       urbanWallShareSitePack,
       urbanBearingSitePack,
       urbanGapSitePack,
+      urbanLinkSitePack,
     },
   ] = await Promise.all([
     import("../site-installation"),
@@ -69,13 +73,21 @@ async function load(survey: Survey) {
     share: urbanWallShareSitePack,
     bearing: urbanBearingSitePack,
     gap: urbanGapSitePack,
+    link: urbanLinkSitePack,
   };
+  // A joint crossing needs no additional building budget. Use the
+  // separately measured compact commercial provider for this opt-in
+  // installation only; keep every previous materializer unchanged.
+  const linked =
+    survey === "link"
+      ? [(await import("@scenurgy/buildings-pack/site")).compactCommercialSiteBuildings]
+      : [];
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
   return installPinnedSiteProviders(
     [
       ["blockstreet", "1.0.0"],
-      ["built", "1.0.0"],
+      ...(survey === "link" ? [] : [["built", "1.0.0"] as const]),
       ["civic-fixtures", "1.0.0"],
       ["district", "1.0.0"],
       ["feeder", "1.0.0"],
@@ -108,7 +120,7 @@ async function load(survey: Survey) {
     ],
     survey === "seam"
       ? [urbanSeamSitePack]
-      : [survey === "support" ? urbanSeamSitePack : urbanLateralSitePack, rim[survey]],
+      : [survey === "support" ? urbanSeamSitePack : urbanLateralSitePack, rim[survey], ...linked],
   );
 }
 export default [
@@ -121,4 +133,5 @@ export default [
   { catalog: urbanWallShareCatalog, load: () => load("share") },
   { catalog: urbanBearingCatalog, load: () => load("bearing") },
   { catalog: urbanGapCatalog, load: () => load("gap") },
+  { catalog: urbanLinkCatalog, load: () => load("link") },
 ] satisfies readonly SiteEditionLink[];
