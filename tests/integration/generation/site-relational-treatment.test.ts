@@ -27,6 +27,7 @@ import {
   type SiteSketch,
 } from "@scenurgy/settlement-pack";
 import {
+  countedRelationalSourceSitePack,
   installSiteProviders,
   relationalSourceSitePack,
   restoreSite,
@@ -100,6 +101,12 @@ async function kits() {
     plain,
     installed: await installSiteProviders(providers, linked),
     linked: await installSiteProviders([relationalSourceSitePack, ...providers], linked),
+    counted: await installSiteProviders([countedRelationalSourceSitePack, ...providers], linked),
+    reopenCounted: () =>
+      installSiteProviders(
+        [...providers].reverse().concat(countedRelationalSourceSitePack),
+        linked,
+      ),
     reopen: () =>
       installSiteProviders([...providers].reverse().concat(relationalSourceSitePack), linked),
   };
@@ -108,8 +115,16 @@ async function kits() {
 /** @param kit - Real separately installed supplier and policy definitions.
  * @param explicit - Positive control: spell out the same complete obligations.
  * @param conflict - Retain a contradictory authored finish and disallow extra storage.
+ * @param count - Optional exact population containing both native storage positions.
+ * @param storageLimit - Independent concrete provider cap intersected with the population interval.
  * @returns Result and true local verifier observations, before independent F11. */
-async function run(kit: SiteInstallation, explicit: boolean, conflict = false) {
+async function run(
+  kit: SiteInstallation,
+  explicit: boolean,
+  conflict = false,
+  count?: readonly [number, number],
+  storageLimit?: number,
+) {
   const root = {
     world: parseDurableId("relational-treatment:world", ""),
     timeline: parseDurableId("relational-treatment:live", ""),
@@ -134,6 +149,16 @@ async function run(kit: SiteInstallation, explicit: boolean, conflict = false) {
       { id: seat, form: "bench", pin: [6, 6] },
       { id: distant, form: "furnish:LinenChest", pin: [12, 11] },
       { id: reachable, form: "props:Hamper", pin: [4, 5] },
+      ...(count
+        ? [
+            {
+              id: "shared-store",
+              form: "storage" as const,
+              amount: count,
+              include: [distant, reachable],
+            },
+          ]
+        : []),
     ],
   };
   const original = siteDraft(root, sketch);
@@ -142,6 +167,9 @@ async function run(kit: SiteInstallation, explicit: boolean, conflict = false) {
     constraints: [
       ...original.constraints,
       author.require("activate-work", "site:use.work", author.ref(work)),
+      ...(storageLimit === undefined
+        ? []
+        : [author.require("bound-stored-stock", "site:limit", "storage", storageLimit)]),
       ...(conflict
         ? [
             author.require(
@@ -359,6 +387,127 @@ it("cannot erase a hard authored finish or publish a partially satisfied chain",
     ),
   ).toBe(true);
   expect(denied.probes[0]).toMatchObject({ outcome: "RejectedAssignment", valid: false });
+  expect(denied.world.head()).toBe(denied.before.head);
+  expect(denied.world.read()).toBe(denied.before.view);
+  expect(denied.world.batches(undefined, 1)).toEqual([]);
+}, 18_000);
+
+it("never treats a counted inventory as the unchanged original source in edition 1.0", async () => {
+  const { linked, plain } = await kits();
+  const count = [3, 3] as const;
+  const explicit = await run(plain, true, false, count);
+  expect(explicit.result).toMatchObject({ kind: "Committed" });
+  const record = await restoreSite(
+    WorldJournal.recover(explicit.root, explicit.world.captureRootCheckpoint()),
+    undefined,
+    plain,
+  );
+  expect(record.request.populations).toHaveLength(1);
+  expect(record.request.populations?.[0]?.ids).toEqual([distant, reachable, "shared-store"]);
+  const previous = await run(linked, false, false, count);
+  expect(previous.result).toMatchObject({ kind: "Unresolved", reason: "Unsupported" });
+  expect(previous.probes).toHaveLength(0);
+  expect(previous.world.head()).toBe(previous.before.head);
+  expect(previous.world.batches(undefined, 1)).toEqual([]);
+}, 18_000);
+
+it("checks the exact counted stock roster before replaying a transitive service choice", async () => {
+  const { counted, reopenCounted, linked } = await kits();
+  expect(counted.metadata.lock).not.toBe(linked.metadata.lock);
+  const accepted = await run(counted, false, false, [4, 4]);
+  expect(accepted.result, canonicalJson(accepted.trace.slice(-8))).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1 },
+  });
+  expect(accepted.probes[0]).toMatchObject({ outcome: "RejectedAssignment", valid: false });
+  expect(accepted.probes[0]?.required.find((r) => r.id === distant)?.style).toEqual(finish);
+  // The third and fourth roles are created by the ordinary multiplicity kernel,
+  // not named in the Director request or chosen by the worker.
+  const saved = accepted.world.captureRootCheckpoint();
+  const another = await reopenCounted();
+  const cold = WorldJournal.recover(accepted.root, structuredClone(saved));
+  const scene = await restoreSite(cold, undefined, another);
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+  const group = scene.request.populations?.[0];
+  assert(group);
+  expect(group).toEqual({
+    role: "shared-store",
+    min: 4,
+    max: 4,
+    members: [distant, reachable],
+    ids: [distant, reachable, "shared-store", "population.1"],
+  });
+  expect(scene.plan.placed.find((r) => r.id === distant)).toMatchObject({
+    at: [12, 11],
+    form: "furnish:LinenChest",
+    style: base,
+  });
+  expect(scene.plan.placed.find((r) => r.id === reachable)).toMatchObject({
+    at: [4, 5],
+    form: "props:Hamper",
+    style: finish,
+  });
+  expect(scene.edges.map(({ from, to }) => from + "/" + to).sort()).toEqual([
+    "site:worktop/site:reading-seat",
+    "site:worktop/site:z-accessible",
+  ]);
+  expect(scene.plan.placed.filter((r) => r.style.hue === finish.hue).map(({ id }) => id)).toEqual([
+    reachable,
+  ]);
+  for (const detail of ["near", "far"] as const) {
+    const mesh = buildSiteGeometry(
+      scene.plan,
+      detail,
+      0,
+      scene.plan.size,
+      undefined,
+      another.stock,
+    );
+    const emitters = new Set(mesh.batches.flatMap(({ parts }) => parts.map(({ owner }) => owner)));
+    expect(group.ids.every((id) => emitters.has(id))).toBe(true);
+  }
+
+  // All three claims can keep the same geometry and physical role IDs. This
+  // still cannot change who's counted, the authored bound or drop the roster.
+  for (const populations of [
+    [{ ...group, ids: [distant, reachable, seat, "population.1"] }],
+    [{ ...group, max: 5 }],
+    [],
+  ]) {
+    const forged = await altered(saved, (r) => {
+      const request = { ...r.request, populations };
+      expect(verifySite(request, r.plan, another.stock)).toBe(true);
+      return { ...r, request };
+    });
+    await expect(
+      restoreSite(WorldJournal.recover(accepted.root, forged), undefined, another),
+    ).rejects.toThrow();
+  }
+}, 18_000);
+
+it("retains both endpoints of a ranged count and never spends the lower bound to fit", async () => {
+  const { counted } = await kits();
+  const accepted = await run(counted, false, false, [2, 3], 2);
+  expect(accepted.result, canonicalJson(accepted.trace.slice(-8))).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1 },
+  });
+  const recovered = await restoreSite(
+    WorldJournal.recover(accepted.root, accepted.world.captureRootCheckpoint()),
+    undefined,
+    counted,
+  );
+  expect(recovered.request.populations).toEqual([
+    {
+      role: "shared-store",
+      min: 2,
+      max: 3,
+      members: [distant, reachable],
+      ids: [distant, reachable],
+    },
+  ]);
+  const denied = await run(counted, false, false, [3, 4], 2);
+  expect(denied.result).toMatchObject({ kind: "Unresolved" });
   expect(denied.world.head()).toBe(denied.before.head);
   expect(denied.world.read()).toBe(denied.before.view);
   expect(denied.world.batches(undefined, 1)).toEqual([]);

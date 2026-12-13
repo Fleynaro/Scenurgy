@@ -10,9 +10,27 @@ export const relationalSourceSitePack = freezeData({
   recipes: [],
 } as const satisfies SiteProviderPack);
 
+/** An independently pinned reader for directly counted role inventories. */
+export const countedRelationalSourceSitePack = freezeData({
+  ...relationalSourceSitePack,
+  version: "1.1.0",
+} as const satisfies SiteProviderPack);
+
+const versionOf = (catalog: Catalog) =>
+  catalog.packPin(relationalSourceSitePack.namespace)?.version;
+const countedVersion = (version: string | undefined) =>
+  version?.startsWith(countedRelationalSourceSitePack.version + "-") === true;
+
+/** @param catalog - A Site installation whose loader reserves this marker.
+ * @returns Whether the source can replay a direct counted membership roster. */
+export const supportsCountedRelationalSiteSource = (catalog: Catalog) =>
+  countedVersion(versionOf(catalog));
+
 /** @param catalog - A Site installation whose loader reserves this marker.
  * @returns Whether this installation retains and re-verifies an exact agenda selection. */
-export const supportsRelationalSiteSource = (catalog: Catalog) =>
-  catalog
-    .packPin(relationalSourceSitePack.namespace)
-    ?.version.startsWith(relationalSourceSitePack.version + "-") === true;
+export function supportsRelationalSiteSource(catalog: Catalog) {
+  const version = versionOf(catalog);
+  return (
+    version?.startsWith(relationalSourceSitePack.version + "-") === true || countedVersion(version)
+  );
+}

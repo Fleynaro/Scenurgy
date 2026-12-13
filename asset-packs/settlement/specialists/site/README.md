@@ -94,11 +94,19 @@ an Indoor Props alternative within reach and checks the actual native finish
 at both LODs. It also preserves the previous exact archive and confirms
 that a contradictory director finish publishes no events.
 
-This is an opt-in genesis reader; no default catalog has changed. Counted
-or rewritten inputs, amendments and the separate constructive/paired
-measurement profile do not currently share this exact source carrier.
-The 32 world-trial ceiling stays in force, with live expansion and its source
-replay sharing the existing logical work account.
+This is an opt-in genesis reader; no default catalog has changed. The
+original 1.0 edition admits only unrewritten inputs. Use
+`countedRelationalSourceSitePack` **instead** for direct `site:count` and
+`site:include`. The recorded cardinality narrows the replay to one inventory:
+[the same population compiler](populations.ts) must independently recover the
+original bounds, named members and every generated instance ID before the
+selected branch is re-grounded. A physically valid body roster does not
+authorize moving a member into another group or widening its original count.
+
+The 32 world-trial ceiling stays in force. Live inventory/agenda expansion,
+exact count replay and the chosen branch all share the original logical work
+account. Density, coverage, network or journey rewrites, amendments and the
+separate constructive/paired measurement profile do not share this carrier.
 
 ## Live regional fields
 

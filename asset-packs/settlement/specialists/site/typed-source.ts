@@ -26,7 +26,11 @@ import {
 } from "./measurement-source";
 import type { RelationRecord } from "@scenurgy/world";
 import type { SiteDecision } from "./decisions";
-import { supportsRelationalSiteSource } from "./relational-source-edition";
+import {
+  supportsCountedRelationalSiteSource,
+  supportsRelationalSiteSource,
+} from "./relational-source-edition";
+import { sitePopulations } from "./populations";
 import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
 import type { ConstructiveChoice } from "@scenurgy/solver";
 
@@ -49,6 +53,62 @@ interface Origin {
   readonly seed: WorldSeed;
 }
 const limits = { ...defaultInputLimits, maxBytes: 64 * 1024 };
+const otherPopulationSources = new Set([
+  "site:density",
+  "site:coverage",
+  walkNetworkOperation,
+  "promenade:along",
+]);
+
+/** Direct counts and named members use the ordinary multiplicity compiler.
+ * Different survey-dependent or derived inventories need their own source agreement.
+ * @param ir - Exact admitted roots, or the original authenticated saved typed ticket. */
+function countedRelationalRoots(ir: GenerationIR) {
+  ensure(
+    !ir.constraints.some(
+      (c) => c.expression.kind === "call" && otherPopulationSources.has(c.expression.op),
+    ),
+  );
+}
+
+/** @param ir - Authenticated original command. @param request - The committed body roster.
+ * @param kit - Exact provider installation. @param budget - Shared survey projection work.
+ * @param debit - Shared logical work account.
+ * @returns One rebuilt inventory, not initially claimed keys, aliases, bounds or a search. */
+function countedRelationalInventory(
+  ir: GenerationIR,
+  request: SiteRequest,
+  kit: SiteInstallation,
+  budget: ProjectionBudget,
+  debit: (units: number) => void,
+) {
+  countedRelationalRoots(ir);
+  const groups = request.populations ?? [];
+  ensure(Array.isArray(groups) && groups.length <= 80, "RejectedAssignment");
+  const selected = new Map<string, number>();
+  for (const group of groups as readonly unknown[]) {
+    ensure(group && typeof group === "object", "RejectedAssignment");
+    const { role, ids } = group as Readonly<Record<string, unknown>>;
+    ensure(
+      typeof role === "string" &&
+        !selected.has(role) &&
+        Array.isArray(ids) &&
+        ids.length >= 1 &&
+        ids.length <= 80,
+      "RejectedAssignment",
+    );
+    debit(1);
+    selected.set(role, ids.length);
+  }
+  const candidate = sitePopulations(ir, kit.metadata, kit.stock, budget, debit, selected).next();
+  ensure(
+    !candidate.done &&
+      (candidate.value.groups.length > 0 || candidate.value.ir === ir) &&
+      canonicalJson(candidate.value.groups) === canonicalJson(groups),
+    "RejectedAssignment",
+  );
+  return candidate.value;
+}
 
 /** @param ir - Original typed ticket. @param kit - Host admission capability.
  * Reject an oversized opt-in carrier before any worker or alternative search.
@@ -124,6 +184,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
         !kit.stock.hasMeasuredRules &&
         !measurements.some(({ peer }) => peer !== undefined),
     );
+  if (supportsCountedRelationalSiteSource(kit.metadata)) countedRelationalRoots(ir);
   if (occupied) ensure(measurements.length > 0, "RejectedAssignment");
   if (
     !relational &&
@@ -261,23 +322,35 @@ export async function checkSiteSource(
     ensure(priorRevision === 0);
   const measured = recoverSiteMeasurements(ir, request, proof.edges, ground, kit, account);
   ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
-  const closure = relational
-    ? siteConstructiveAuthority(kit.stock).replay(
-        ir,
-        kit.metadata,
-        account?.remaining ?? siteLogicalLimit,
-        account?.debit ?? (() => undefined),
-        choices,
-      )
-    : measured.closure;
-  if (closure) {
+  if (relational || measured.closure) {
+    const projection = survey ?? { remaining: 2_000_000, regions: new WeakMap() };
+    const counted = supportsCountedRelationalSiteSource(kit.metadata);
     if (relational)
       ensure(
         priorRevision === 0 &&
-          !request.populations?.length &&
+          (counted || !request.populations?.length) &&
           !kit.stock.hasMeasuredRules &&
           !measured.closure,
       );
+    let remaining = account?.remaining ?? siteLogicalLimit;
+    const debit = (units: number) => {
+      remaining -= units;
+      account?.debit(units);
+      ensure(remaining >= 0, "BudgetExceeded");
+    };
+    const inventory = counted
+      ? countedRelationalInventory(ir, request, kit, projection, debit)
+      : undefined;
+    const closure = relational
+      ? siteConstructiveAuthority(kit.stock).replay(
+          inventory?.ir ?? ir,
+          kit.metadata,
+          remaining,
+          debit,
+          choices,
+        )
+      : measured.closure;
+    ensure(closure);
     // A measured pair may be physically valid after moving a pinned body or
     // changing an axis. Recover only the exact saved offer tuple through the
     // ordinary semantic projection. No provider, pose or style search.
@@ -285,8 +358,8 @@ export async function checkSiteSource(
       closure,
       kit.metadata,
       kit.stock,
-      [],
-      survey ?? { remaining: 2_000_000, regions: new WeakMap() },
+      inventory?.groups ?? [],
+      projection,
     );
     if (projected.kind === "Unresolved") throw new ProjectionFault(projected.reason);
     const items = new Map(request.items.map((piece) => [piece.id, piece]));

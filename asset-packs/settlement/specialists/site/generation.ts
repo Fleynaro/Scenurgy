@@ -11,7 +11,10 @@ import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
 import { courseDomain } from "../course/domain";
 import { recoverCourseTerminals } from "../course/terminals";
-import { supportsRelationalSiteSource } from "./relational-source-edition";
+import {
+  supportsCountedRelationalSiteSource,
+  supportsRelationalSiteSource,
+} from "./relational-source-edition";
 import { admitSiteSource, checkSiteSource, needsSiteSource, siteSeed } from "./typed-source";
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import { GenerationCoordinator } from "@scenurgy/generation";
@@ -86,6 +89,7 @@ export async function siteGeneration(
     operation ?? ((r, signal, observation) => executeSiteOperation(kit, r, signal, observation));
   const logic = siteConstructiveAuthority(stock);
   const relational = supportsRelationalSiteSource(metadata);
+  const countedRelational = supportsCountedRelationalSiteSource(metadata);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),
     canGenerate: !head.parent,
@@ -227,7 +231,14 @@ export async function siteGeneration(
           // Reserve room for different counts when a population also has many
           // potential service assignments. Both axes share the same delivery budget.
           const varying = inventory.groups.some((g) => g.min !== g.max);
-          if (relational && (inventory.groups.length || inventory.ir !== ticket.ir))
+          // An exact counted source can re-ground the canonical roster. No
+          // other rewrite (removed journey, invented scope or route) is admitted.
+          if (
+            relational &&
+            (inventory.groups.length
+              ? !countedRelational || basis !== ticket.ir
+              : inventory.ir !== ticket.ir)
+          )
             throw new ProjectionFault("Unsupported");
           const batch = exactClosure
             ? (() => {

@@ -1,6 +1,9 @@
 import { shoulderAssessment } from "./hillside";
 import { portalSitePack } from "./portals";
-import { relationalSourceSitePack } from "./relational-source-edition";
+import {
+  countedRelationalSourceSitePack,
+  relationalSourceSitePack,
+} from "./relational-source-edition";
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
 import { walkNetworkSitePack } from "./walk-network";
@@ -235,9 +238,11 @@ export async function installSiteProviders(
       "/site/installation",
       "Site package or offer limit exceeded",
     );
+  const relationReaders = paths.filter((p) => p.namespace === relationalSourceSitePack.namespace);
   if (
-    paths.some(
-      (p) => p.namespace === relationalSourceSitePack.namespace && p !== relationalSourceSitePack,
+    relationReaders.length > 1 ||
+    relationReaders.some(
+      (p) => p !== relationalSourceSitePack && p !== countedRelationalSourceSitePack,
     ) ||
     semantics.some(
       (p) =>
