@@ -41,6 +41,12 @@ separate, exact readers. Standard receives no new operation.
 
 ## Physical evidence and limits
 
+![Measured profile of the restored through crossing over the original road](urban-through-51191.png)
+
+The CPU section projects indexed vertices from the restored seed 51191 route
+and from the retained pavement. The lower clearance detail is at 1:1 scale.
+This is a geometry diagnostic, not a Babylon screenshot.
+
 The [World tests](../../../../../tests/integration/spatial/urban-through-world.test.ts)
 reopen both captured journals on child timelines. They retain the exact
 plot, landing, contact and outlet page hashes, test near/far lanes, kerbs,
