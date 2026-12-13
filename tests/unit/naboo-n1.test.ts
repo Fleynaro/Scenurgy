@@ -238,7 +238,9 @@ it("validates every gallery example, the opposite corners and mixed independent 
             : f.max
           : f.kind === "toggle"
             ? i % 3 !== 2
-            : "near",
+            : f.kind === "select"
+              ? f.options[0]?.value
+              : "",
       ]),
     );
     fixtures.push(checkedGalleryValues(g, values));

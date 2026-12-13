@@ -1,32 +1,130 @@
 # Naboo N-1 Starfighter
 
-![Naboo N-1 Starfighter · Naboo gold · Babylon HD, orbit](hd.jpg)
-
-Check the long nose highlights against the yellow body and both tapering nacelles. The polished finishes reflect the lighting rig, not a photograph of the backdrop.
-
-[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
-
-[Star Wars pack](../../../README.md) · [Controls](parameters.ts) · [Lofts](layout.ts) · [Provider](builder.ts) · [Checks](../../../../../tests/unit/naboo-n1.test.ts)
+![Naboo gold · R2 in the dorsal socket · Babylon HD](hd.jpg)
 
 Open **Models → Star Wars → Naboo N-1 Starfighter** or
-`/models.html?model=star-wars%2Fnaboo-n1-starfighter`. **Naboo gold** is the
-bright yellow and chromium default. **Theed hangar** follows the supplied
-reference's dark ochre lacquer, bronze rings, silver canopy and dark dome inlays.
-Both fit the same alcove. **Pearl study** and **Cobalt study** demonstrate
-independent proportion and colour edits, not additional named ships.
+`/models.html?model=star-wars%2Fnaboo-n1-starfighter`. The existing card now
+shows a fitted cockpit and an independently replaceable astromech. Compare
+the [previous exterior](before.jpg) from the same camera.
 
-![Naboo gold, near, from the Model Browser](naboo-gold.png)
+[Star Wars pack](../../../README.md) · [Cockpit](cockpit.ts) · [Dimensions and well](refit-layout.ts) · [Refit provider](refit.ts) · [Geometry checks](../../../../../tests/integration/assets/n1-refit.test.ts)
 
-![Theed finish under the same studio light](theed.png)
+## Boarding and inspection
+
+**Naboo gold** has a closed, transparent hood and a red-enamel R2.
+**Theed hangar** raises the hood 77° for boarding, switches off the drives
+and installs a blue R2. **Pearl study** changes the wing and cowling
+proportions and fits an R5. **Cobalt study** removes both the resident
+and the collar to expose the rectangular service aperture.
+
+![Forward hinge and exposed pilot station](boarding.jpg)
+
+![At the seated eye: three blue displays, twin hand grips and side controls](instruments.jpg)
+
+The cockpit is an opening in the fuselage, not an insert placed over a
+solid shell. The glazing and its bronze arch rotate together about a forward
+hinge; the sill and seat stay on the airframe. A tilted proxy follows the
+roof. The seated eye looks along +Z, above the instrument panel. The three
+screens, graduated bezels, switches, foot pedals, padded seat, hand grips
+and their caps have their own semantic ranges. The geometry is static:
+no pilot character, boarding animation, flying controls or simulation.
+
+![Closed canopy and raised R-series bearing](canopy.jpg)
+
+[Resident and bearing close-up](resident.jpg) · [Open cockpit, port side](details.jpg)
+
+![Aft view with blue resident and ring-shaped drive outlets](rear.jpg)
+
+### Controls specific to Models
+
+Combine any [airframe dimensions](#independent-parameters) with the
+[refit controls](refit-controls.ts). `pinstripes` still controls the fine
+hood arch. Do **not** send the old `dome`, `domeColor` or `domeSize`
+settings to the new provider: the resident's head belongs to the droid.
+
+| Keys                                      | Range and effect                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `opening`, `opacity`                      | Static hood rotation 0–84°, glazing opacity 4–90%; optical transmission is its complement.                            |
+| `interior`, `seatSlide`, `recline`        | Fit or remove the station, slide −5…8 cm, recline 4–13°. Removing it leaves a hollow tub without seat or eye anchors. |
+| `readout`, `instruments`, `exhaust`       | Dial diameter 82–105%; independent display and drive emission 0–100%. No light or reflection is baked into paint.     |
+| `seatColor`, `displayColor`, `driveColor` | Separate packed sRGB8 colours for upholstery, phosphor and exhaust.                                                   |
+| `rise`, `collar`                          | Socket datum 6–18 cm above the aft spine reference. Remove the annular insert to expose the full service opening.     |
+| `astromech`, `droidSeries`                | Gallery composition switch and independent R2–R9 chassis. No half-dome remains on an empty ship.                      |
+| `domeTurn`, `customEnamel`, `droidAccent` | Head yaw −160…160°. Optionally override the chosen resident's enamel with a packed sRGB8 colour.                      |
+
+![Removable shroud and droid removed; the service floor is visible](service.jpg)
+
+The [shared fighter contract](../../shared/astromech-well.ts) locates
+the sole plane 0.765 m below the nominal lip at 11 m ship length. The
+0.87 × 0.62 m service aperture continues above that datum to clear the
+shoulders under the detachable collar. Its bore surrounds the rotating
+head. The [resident composer](../../shared/astromech-bay.ts) verifies
+the independent R-series contact and bounds before positioning the complete
+unit. Uniform `length / 11` scaling applies to both participants, never a
+different squeeze for each replacement. The ship's `berth` port still
+names its **tail**, not its droid socket.
+
+```ts
+import {
+  decodeN1Refit,
+  n1Anchors,
+  nabooN1Gallery,
+} from "@scenurgy/star-wars-pack/spacecraft/naboo-n1-starfighter";
+
+const controls = { opening: 77, recline: 11, rise: 15 };
+const { seat, eye, astromech, lip } = n1Anchors(decodeN1Refit(controls));
+const view = await nabooN1Gallery.build({
+  ...controls,
+  astromech: true,
+  droidSeries: "R7",
+  domeTurn: -31,
+  lod: "near",
+});
+```
+
+The opt-in inspection manifest uses `star-wars:naboo-n1-v2`. The seat,
+eye and `star-wars:hand.deckMount` v1 contact are asset-local metre poses
+after resolving parent offsets. The resident is composed in Models, not
+part of a saved ship recipe. Existing World locks and the six N-1 fixtures
+in the Theed hangar still use the original v1 exterior below.
+
+## Native review
+
+The [camera plan](hd-review.json) renders the actual card, not a custom
+scene. Keep HD materials independent of geometry detail. The [medium](mid.jpg)
+and [far](far.jpg) frames use the same pose, lighting and camera as the
+hero above. Only real display surfaces and drive rings emit on the
+airframe; chromium highlights follow the environment.
+
+| Naboo gold, full R2 installed | Vertices | Triangles | Geometry bytes | Geometry draws |
+| ----------------------------- | -------: | --------: | -------------: | -------------: |
+| Near                          |   42,018 |    23,972 |      1,179,320 |             22 |
+| Medium                        |   17,670 |    10,844 |        505,704 |             20 |
+| Far                           |   11,032 |     6,370 |        311,420 |             18 |
+
+Measured in Babylon / Chromium 134 at 1440 × 810, excluding the orbit
+backdrop. The empty service configuration (no collar or droid) measured
+15,016 triangles and 15 draws near. These are not mobile GPU timings.
+
+At the repository root, use a fresh output directory:
+
+```sh
+SCENURGY_REVIEW_WIDTH=1440 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs /tmp/n1-review asset-packs/star-wars/spacecraft/ships/naboo-n1-starfighter/hd-review.json
+npx vitest run tests/integration/assets/n1-refit.test.ts tests/unit/naboo-n1.test.ts tests/unit/naboo-hangar.test.ts tests/integration/assets/star-wars-naboo-catalog.test.ts tests/integration/assets/star-wars-surface-response.test.ts
+```
+
+## Retained Theed exterior (v1)
 
 The [official Databank](https://www.starwars.com/databank/naboo-n-1-starfighter)
-supplies the name and 11 m dimension. All other dimensions and surface colours
-are visual approximations from the provided view. This is a stationary exterior
-for level composition. The glazed canopy is mirrored and opaque, the small
-astromech dome is decorative and the endpoint is for alignment. There is no
-playable interior, flight behaviour or mechanical connection.
+supplies the name and 11 m length. Other proportions are visual approximations
+of the supplied views. The original synchronous v1 helpers below intentionally
+retain their opaque canopy and decorative dome for level compatibility.
 
-## Compose the exterior
+![Historical Naboo gold projection](naboo-gold.png)
+
+![Historical Theed finish](theed.png)
+
+### Compose the exterior
 
 ```ts
 import {
@@ -84,9 +182,9 @@ The codec rejects unknown keys, non-finite values and out-of-domain overrides.
 | `gloss`, `polish`, `brushing`, `wear`                              | Each 0–100%. Lacquer gloss, chrome polish, brushed longitudinal fluting and surface wear. Zero brushing omits the extra colour streams.          |
 | `lod`                                                              | Editor selection `near`, `mid`, `far` maps to request levels 0, 1, 2. Not a recipe field.                                                        |
 
-![All four editable examples in gallery order](presets.jpg)
+![Original four exterior examples before refit](presets.jpg)
 
-## Geometry, ownership and limits
+## Geometry, ownership and limits (retained v1)
 
 [Station tables](layout.ts) connect elliptical sections along +Z for the
 fuselage and nacelles, ±X for wings and +Y for the dome. Adjacent finishes
@@ -129,15 +227,12 @@ benchmark.
 
 ![Top, left, front and back orthographic checks](views.jpg)
 
-## Reproduce
+## Historical capture notes
 
 - Run `npx vitest run tests/unit/naboo-n1.test.ts` at the repository root.
   The fixture checks recipe restart, budget and cancellation, optical probes
   against indexed triangles, an empty-space ray, geometry and paint changes,
   pose/clearance and prefixed IDs, all four presets and mixed domain limits.
-- Run `npm run dev`, open the model URL above, turn the grid off and use the
-  studio lighting. Select a preset and a detail level, then **Save PNG**.
-  The captures here use the real Models worker in Chromium with SwiftShader,
-  at a 1728 × 1080 browser viewport. The perspective views orbit and zoom in;
-  the orthographic views use the fixed camera menu. Contact sheets only resize
-  and tile the exported frames. No mobile hardware was measured.
+- The **v1** perspective and orthographic captures use the original Models
+  worker at 1728 × 1080. The new card is covered separately by the current
+  Babylon review and the v2 cockpit and socket probes above.

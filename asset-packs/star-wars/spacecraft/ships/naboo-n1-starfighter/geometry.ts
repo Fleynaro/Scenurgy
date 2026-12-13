@@ -174,9 +174,21 @@ export function geometry(
   level: N1Level,
   signal?: AbortSignal,
 ): GeometryBatch[] {
+  return lofts(p, level, layout(p), signal);
+}
+/** The same wing, prow, tail and drive lofts also fit the inspection edition.
+ * @param p - Admitted airframe controls. @param level - Current resolution.
+ * @param skins - Only the surfaces actually installed in this edition.
+ * @param signal - Worker fence. @returns Batches with the original optical range keys. */
+export function lofts(
+  p: NabooN1Controls,
+  level: N1Level,
+  skins: readonly Skin[],
+  signal?: AbortSignal,
+): GeometryBatch[] {
   const groups = new Map<Finish, { skin: Skin; n: number }[]>();
   const radial = ([40, 24, 12] as const)[level];
-  for (const skin of layout(p)) {
+  for (const skin of skins) {
     if (level > (skin.last ?? 2)) continue;
     // All closed collars use the same multiple of four so adjacent rings
     // coincide and hit their true axis extrema, even at the coarsest LOD.

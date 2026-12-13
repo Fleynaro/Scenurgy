@@ -1,26 +1,47 @@
 import type { GalleryBuilder, GalleryPreset } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { levels } from "../../shared/carrier-gallery";
-import { linkNabooN1 } from "./builder";
-import { coatKey } from "./identity";
-import type { Finish } from "./identity";
 import {
-  defaults,
-  fields,
-  decodeNabooN1Parameters,
-  finishes,
-  N1_HANGAR_FINISH,
-} from "./parameters";
-import type { NabooN1Controls } from "./parameters";
+  astromechDefaults,
+  astromechFields,
+  type AstromechControls,
+} from "../../shared/astromech-well";
+import { withAstromech } from "../../shared/astromech-bay";
+import { mul } from "../../shared/sheet-metal";
+import { refitFrame } from "./refit-layout";
+import { linkN1Refit } from "./refit";
+import {
+  decodeN1Refit,
+  refitFields,
+  refitFinishes,
+  n1RefitSymbols,
+  type Refit,
+} from "./refit-controls";
 
+/** @returns A separate Models vocabulary. Do not silently re-interpret any
+ * persisted hangar or standalone v1 exterior as a pilot-ready airframe. */
+export async function n1InspectionManifest() {
+  const { starWarsManifest } = await import("../../../worker-assets");
+  return {
+    ...starWarsManifest,
+    version: "1.18.0-n1.2",
+    symbols: [...starWarsManifest.symbols, ...n1RefitSymbols],
+  };
+}
 /** @param name - Example name. @param description - Material or shape changes.
  * @param values - Independent editable overrides. @returns A complete, standalone editor preset. */
 function preset(
   name: string,
   description: string,
-  values: Partial<NabooN1Controls> = {},
+  values: Partial<Refit & AstromechControls>,
 ): GalleryPreset {
-  return { name, description, values: { ...defaults, ...values, lod: "near" } };
+  const { design, ...airframe } = decodeN1Refit({});
+  void design;
+  return {
+    name,
+    description,
+    values: { ...airframe, ...astromechDefaults, ...values, lod: "near" },
+  };
 }
 /** Inspector discovery. No preset name enters the shape or material algorithms. */
 export const nabooN1Gallery: GalleryBuilder = {
@@ -29,10 +50,11 @@ export const nabooN1Gallery: GalleryBuilder = {
   category: "Vehicles",
   featured: true,
   description:
-    "Polished twin nacelles, a swept chromium prow and a long central tail. Separate lacquer, trim, canopy and dome controls.",
-  tags: ["Star Wars", "Naboo", "Theed", "N-1", "Starfighter", "Spacecraft"],
+    "A forward-hinged hood, fitted pilot station and serviceable R-series socket behind the cockpit. Twin nacelles and tapered chromium prow.",
+  tags: ["Star Wars", "Naboo", "Theed", "N-1", "Starfighter", "Spacecraft", "Astromech", "Cockpit"],
   fields: [
-    ...fields,
+    ...refitFields,
+    ...astromechFields,
     {
       key: "lod",
       kind: "select",
@@ -41,19 +63,19 @@ export const nabooN1Gallery: GalleryBuilder = {
       options: levels,
     },
   ],
-  presetSheet: {
-    url: new URL("./presets.jpg", import.meta.url).href,
-    columns: 2,
-    aspect: 644 / 506,
-  },
   presets: [
-    preset("Naboo gold", "Bright Naboo yellow, blue dome inlays and polished chromium."),
-    preset(
-      "Theed hangar",
-      "Dark ochre lacquer and silvered canopy under warm hangar light.",
-      N1_HANGAR_FINISH,
-    ),
-    preset("Pearl study", "A broader wing with a long cowling and a pale ceramic finish.", {
+    preset("Naboo gold", "Bright lacquer, chromium wing and a red R2 astromech.", {
+      droidAccent: 0xb32719,
+      customEnamel: true,
+    }),
+    preset("Theed hangar", "Canopy raised, blue R2 installed, drives at rest.", {
+      opening: 77,
+      exhaust: 0,
+      bandColor: 0xb48835,
+      seatColor: 0x30282a,
+      domeTurn: 33,
+    }),
+    preset("Pearl study", "Broader wing, long cowling, ceramic lacquer and an R5 unit.", {
       span: 113,
       bodyWidth: 90,
       sweep: 30,
@@ -62,8 +84,9 @@ export const nabooN1Gallery: GalleryBuilder = {
       bandColor: 0x98773b,
       glassColor: 0x26435b,
       wear: 1,
+      droidSeries: "R5",
     }),
-    preset("Cobalt study", "Swept, shorter nacelle tails and a closed blank dome mount.", {
+    preset("Cobalt study", "Short taper, open service hatch and no resident.", {
       hullColor: 0x124471,
       chromeColor: 0xa0b8cc,
       bandColor: 0xeb9d51,
@@ -71,31 +94,35 @@ export const nabooN1Gallery: GalleryBuilder = {
       canopyHeight: 84,
       capLength: 122,
       span: 94,
-      dome: false,
+      astromech: false,
+      collar: false,
       pinstripes: false,
       polish: 51,
       wear: 44,
     }),
   ],
-  /** @param values - Validated draft. @returns A gallery view of the installed versioned provider. */
+  /** @param values - Validated draft. @returns One ship and an optional
+   * independent full chassis. The ship never fabricates a dome substitute. */
   async build(values) {
-    const { starWarsManifest } = await import("../../../worker-assets");
-    const { lod, ...rest } = values,
-      p = decodeNabooN1Parameters(rest);
-    const palette = finishes(p);
-    const swatches = Object.fromEntries(
-      (Object.keys(palette) as Finish[]).map((key) => [coatKey(key), palette[key]]),
-    );
-    // This design has no stochastic geometry. Its fixed seed is only the
-    // provider envelope's reproducibility key, not a hidden design decision.
-    return buildGalleryProvider(
-      starWarsManifest,
-      linkNabooN1,
+    const { lod = "near", ...rest } = values,
+      resident = { ...astromechDefaults },
+      body: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(rest)) {
+      if (Object.hasOwn(resident, key)) Object.assign(resident, { [key]: v });
+      else body[key] = v;
+    }
+    const p = decodeN1Refit(body),
+      f = refitFrame(p),
+      level = levels.findIndex((e) => e.value === lod);
+    const ship = await buildGalleryProvider(
+      await n1InspectionManifest(),
+      linkN1Refit,
       p,
-      levels.findIndex((entry) => entry.value === lod),
+      level,
       1,
-      swatches,
+      refitFinishes(p),
     );
+    return withAstromech(ship, resident, mul(f.lip, f.scale), f.scale, level);
   },
 };
 export default nabooN1Gallery;

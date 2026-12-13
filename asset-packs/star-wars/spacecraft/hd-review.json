@@ -87,7 +87,8 @@
       "preset": 0,
       "file": "naboo-n1-starfighter.jpg",
       "quality": "hd",
-      "context": true
+      "context": true,
+      "camera": [-10.5, 5.7, 10, 0, 0.88, 1.2, 0.577]
     },
     {
       "pack": "star-wars",

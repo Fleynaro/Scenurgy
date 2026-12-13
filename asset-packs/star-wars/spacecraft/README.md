@@ -40,7 +40,7 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Anakin Skywalker · Yellow     | deck  |      9,886 / 5,256 / 1,824 |         557,988 |      11 |
 | [Vulture Droid · Droid Starfighter](ships/vulture-droid/README.md) | Invisible Hand                | deck  |      7,108 / 2,968 / 1,032 |         396,312 |      10 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Theed · Royal hangar          | deck  |     28,624 / 9,992 / 2,480 |         584,256 |       6 |
-| [Naboo N-1 Starfighter](ships/naboo-n1-starfighter/README.md)      | Naboo gold                    | orbit |      9,620 / 5,796 / 2,776 |         262,096 |       6 |
+| [Naboo N-1 Starfighter](ships/naboo-n1-starfighter/README.md)      | Naboo gold                    | orbit |    23,972 / 10,844 / 6,370 |       1,179,320 |      22 |
 | [Eta-2 Jedi Starfighter](ships/eta-2-jedi-starfighter/README.md)   | Coruscant · Deployed          | orbit |      9,390 / 4,920 / 1,680 |         525,828 |      11 |
 | [Naboo Royal Starship](ships/naboo-royal-starship/README.md)       | Departure                     | orbit |     27,360 / 9,512 / 2,280 |         545,232 |       5 |
 
