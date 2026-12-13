@@ -118,3 +118,5 @@ export function prepareHomeware(id: string, values: GalleryValues) {
 export function buildHomeware(id: string, values: GalleryValues, level: Level) {
   return get(id).render(values, level);
 }
+
+export { buildSeatedKettle } from "../kitchen/kettle";

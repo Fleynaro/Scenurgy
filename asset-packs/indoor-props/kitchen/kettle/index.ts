@@ -1,7 +1,36 @@
-import { design } from "../../home/design";
-import { pair, samples, tau, type P } from "../../home/forge";
+import type { GalleryValues } from "@scenurgy/asset-sdk";
+import { design, type Article } from "../../home/design";
+import { pair, samples, tau, type Level, type P } from "../../home/forge";
 
-export default design({
+const controls = {
+  radius: [95, 67, 138, "Broadest radius of the kettle belly.", "mm"],
+  height: [127, 93, 234, "Height to the lid seat.", "mm"],
+  waist: [64, 48, 97, "Neck radius relative to the belly.", "%"],
+  spout: [72, 18, 115, "Horizontal extension of the pourer.", "mm"],
+  lift: [24, 8, 54, "Height of the mouth above the shoulder.", "mm"],
+  bore: [14, 9, 21, "Outlet radius.", "mm"],
+  arch: [82, 55, 128, "Clearance over the lid to the handle centre.", "mm"],
+  grip: [10, 6, 15, "Radius of the wooden carry sleeve.", "mm"],
+  finial: [14, 8, 22, "Width scale of the lid knob.", "mm"],
+  copperSkirt: [0, 0, 9, "Copper cladding thickness; zero exposes the enamel.", "mm"],
+  footHeight: [0, 0, 42, "Three raised hearth feet; zero leaves a flat bottom.", "mm"],
+  bailGauge: [4, 0, 8, "Radius of the suspension loop. Set to zero to omit the bail.", "mm"],
+  sideLoop: [0, 0, 84, "Rear grip projection. Zero removes the side loop.", "mm"],
+  dock: [
+    0,
+    0,
+    42,
+    "Electrical dock height. Zero removes the dock and every powered component.",
+    "mm",
+  ],
+  hotPlate: [7, 4, 11, "Thickness of the visible heater collar when docked.", "mm"],
+  switches: [2, 0, 6, "Raised keys in the docked control bank."],
+  graduations: [4, 0, 9, "Level marks on the water gauge; zero omits the window."],
+  lightRings: [0, 0, 3, "Independent illuminated bands on the powered base."],
+  beads: [2, 0, 4, "Decorative wires around the shoulder."],
+} as const;
+
+const recipe = {
   id: "kettle",
   category: "kitchen",
   name: "Kettle",
@@ -9,33 +38,7 @@ export default design({
     "A formed kettle with a fitted lid, tapered spout and independent bail, side grip, fire feet and electrical dock.",
   tags: ["tea", "pot", "water", "bail"],
   palette: [0x276166, 0x58301d, 0xe8bd78],
-  controls: {
-    radius: [95, 67, 138, "Broadest radius of the kettle belly.", "mm"],
-    height: [127, 93, 234, "Height to the lid seat.", "mm"],
-    waist: [64, 48, 97, "Neck radius relative to the belly.", "%"],
-    spout: [72, 18, 115, "Horizontal extension of the pourer.", "mm"],
-    lift: [24, 8, 54, "Height of the mouth above the shoulder.", "mm"],
-    bore: [14, 9, 21, "Outlet radius.", "mm"],
-    arch: [82, 55, 128, "Clearance over the lid to the handle centre.", "mm"],
-    grip: [10, 6, 15, "Radius of the wooden carry sleeve.", "mm"],
-    finial: [14, 8, 22, "Width scale of the lid knob.", "mm"],
-    copperSkirt: [0, 0, 9, "Copper cladding thickness; zero exposes the enamel.", "mm"],
-    footHeight: [0, 0, 42, "Three raised hearth feet; zero leaves a flat bottom.", "mm"],
-    bailGauge: [4, 0, 8, "Radius of the suspension loop. Set to zero to omit the bail.", "mm"],
-    sideLoop: [0, 0, 84, "Rear grip projection. Zero removes the side loop.", "mm"],
-    dock: [
-      0,
-      0,
-      42,
-      "Electrical dock height. Zero removes the dock and every powered component.",
-      "mm",
-    ],
-    hotPlate: [7, 4, 11, "Thickness of the visible heater collar when docked.", "mm"],
-    switches: [2, 0, 6, "Raised keys in the docked control bank."],
-    graduations: [4, 0, 9, "Level marks on the water gauge; zero omits the window."],
-    lightRings: [0, 0, 3, "Independent illuminated bands on the powered base."],
-    beads: [2, 0, 4, "Decorative wires around the shoulder."],
-  },
+  controls,
   defaultName: "Lagoon enamel",
   examples: [
     [
@@ -131,7 +134,7 @@ export default design({
       },
     ],
   ],
-  draw(f, p) {
+  draw(f, p, soleRadius = 0) {
     const { radius: r, height: h } = p;
     const neck = (r * p.waist) / 100;
     // Feet are independent of the power train. A stand lifts the whole assembly;
@@ -140,7 +143,11 @@ export default design({
       for (let i = 0; i < 3; i++) {
         const a = (i * Math.PI * 2) / 3;
         const foot = (s: number, y: number): P => [r * s * Math.cos(a), y, r * s * Math.sin(a)];
-        f.rod("support." + String(i), "iron", foot(0.74, 0), foot(0.63, p.footHeight + 2), 5, 8);
+        const id = "support." + String(i),
+          base = foot(0.74, 0),
+          end = foot(0.63, p.footHeight + 2);
+        if (soleRadius > 0) f.seatedRod(id, "iron", base, end, soleRadius, 8);
+        else f.rod(id, "iron", base, end, 5, 8);
       }
     }
     f.lift = p.footHeight;
@@ -293,4 +300,34 @@ export default design({
       );
     }
   },
-});
+} satisfies Parameters<typeof design<typeof controls>>[0];
+
+export default design(recipe);
+
+// Registry-style native use only. Legacy editor files and the standard
+// gallery still use their complete, original public parameter schema.
+const seated = new Map<number, Article>();
+
+/** Use an explicit flat sole radius in millimetres with the same native kettle.
+ * The additional geometric setting does not declare a load or a power supply. */
+export function buildSeatedKettle(values: GalleryValues, detail: Level, soleRadius: number) {
+  if (
+    !Number.isInteger(soleRadius) ||
+    soleRadius < 1 ||
+    soleRadius > 12 ||
+    typeof values.footHeight !== "number" ||
+    values.footHeight <= 0
+  )
+    throw RangeError("Flat soles require raised feet and a 1–12 mm radius");
+  let article = seated.get(soleRadius);
+  if (!article) {
+    article = design({
+      ...recipe,
+      draw(f, p) {
+        recipe.draw(f, p, soleRadius);
+      },
+    });
+    seated.set(soleRadius, article);
+  }
+  return article.render(values, detail);
+}

@@ -52,3 +52,21 @@ The table retains factory functions, **not** live writers, grants or prepared ge
 [Detail residency](spatial/detail/README.md) materializes only explicit unit roots and prerequisites in a captured World scope. It meters running, retired and resident resources and separates lease release from World mutation. The public `DetailResidency` can serve host-owned visual, physical or CPU materializers.
 
 [Pack installation and search](planning/README.md) links trusted contributors, expands approved goals and submits complete candidate assignments to the same attempt and writer lifecycle.
+
+### Indexed local support datum
+
+[`readHorizontalDatum`](spatial/horizontal-datum.ts) checks a local seat
+selected by a trusted caller. It binds an exact stable attachment and
+the nominated solid parts to both native delivery tiers of one recipe.
+The entire requested rectangle must have actual upward coverage.
+Geometry at another elevation, in an adjacent part, or across a minute
+gap cannot fill the missing area. The requested prism must be clear of
+both actual indexed geometry and conservative solid boxes.
+
+This is deliberately a read-only geometric check, not a support grant.
+It never certifies a load, the support beneath the donor, or authority
+for a new World binding. The first supported source is a static root
+datum with unrotated local box stock. The
+[focused regressions](../../tests/integration/assets/horizontal-datum.test.ts)
+use real Furniture worktops and separately built hearth and electric kettle
+geometry; no table or appliance is written to a World by this check.

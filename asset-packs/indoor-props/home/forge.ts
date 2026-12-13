@@ -281,6 +281,25 @@ export class Forge {
   rod(name: string, m: Finish, a: P, b: P, r: number, top = r, sides = this.wire) {
     this.tube(name, m, [a, b], (t) => r + (top - r) * t, sides);
   }
+  /** Translate each profile ring horizontally with its own centre. Unlike
+   * an axis-normal rod, its bearing cap remains exactly in the Y datum
+   * even when the decorative shaft leans steeply. */
+  seatedRod(name: string, m: Finish, a: P, b: P, sole: number, top: number) {
+    if (!(a[1] < b[1] && sole > 0 && top > 0)) throw RangeError("Invalid seated rod");
+    const profile = [
+      [a, 0],
+      [a, sole],
+      [b, top],
+      [b, 0],
+    ] as const;
+    this.part(name, m, (batch) => {
+      this.grid(batch, 3, this.wire, (i, j) => {
+        const [p, r] = at(profile, i);
+        const angle = (tau * j) / this.wire;
+        return add(p, [r * Math.cos(angle), 0, r * Math.sin(angle)]);
+      });
+    });
+  }
   ring(
     name: string,
     m: Finish,

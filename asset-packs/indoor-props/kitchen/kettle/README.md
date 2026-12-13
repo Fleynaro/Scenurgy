@@ -64,3 +64,11 @@ The first preset resolves 21 surface parts under `object`, including `shell`, `l
 |   0 |              4888 |       109680 |           21 |
 |   1 |              2008 |        49392 |           21 |
 |   2 |               640 |        17760 |           15 |
+
+A receiving host may choose the optional native `buildSeatedKettle` path
+with an explicit flat sole radius (1–12 mm) when raised hearth feet are
+present. Its three iron soles remain in the common bearing plane even
+when the shafts splay. It leaves the existing editor parameters and
+historical native gallery geometry unchanged. The electrical dock instead
+has its own planar `electric.base`; neither feature grants permission
+to place an object on an existing table.
