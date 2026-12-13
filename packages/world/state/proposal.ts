@@ -5,6 +5,7 @@ import { WorldFault } from "./model";
 import type { WorldEvent } from "./model";
 import type { Proposal } from "../history/journal";
 import type { AssetBinding } from "../history/asset-binding";
+import { maxUseSources } from "./reservations";
 
 /** @param value - Parsed JSON. @param required - Required keys. @param optional - Optional keys. @returns Exact data record. */
 function record(value:unknown,required:readonly string[],optional:readonly string[]=[]):Readonly<Record<string,unknown>> {
@@ -85,7 +86,7 @@ export function decodeProposal(input:unknown):Proposal {
   if(!Array.isArray(value.events))throw new WorldFault("InvalidProposal","Expected proposal event list");
   const events:WorldEvent[]=value.events.map((raw:unknown,index:number):WorldEvent=>{
     const path="/events/"+String(index);
-    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","binding","constraint"]);
+    const tag=record(raw,["kind"],["entity","edge","evidence","transition","reservation","use","binding","constraint"]);
     if(tag.kind==="Constraint.Append") {
       const event=record(raw,["kind","constraint"]);
       const value=record(event.constraint,["schemaVersion","owner","type","catalog","revision","intent","digest","data"]);
@@ -104,6 +105,29 @@ export function decodeProposal(input:unknown):Proposal {
     if(tag.kind==="Asset.Bind") {
       const event=record(raw,["kind","binding"]);
       return {kind:tag.kind,binding:assetBinding(event.binding,path+"/binding")};
+    }
+    if (tag.kind === "Reservation.Use") {
+      const event = record(raw, ["kind", "use"]);
+      const use = record(event.use, ["id", "obligation", "frame", "bounds", "claims", "witness", "recipe", "catalog", "verifiedRevision"]);
+      const footprint = record(use.bounds, ["min", "max"]);
+      const bounds = { min: xz(footprint.min), max: xz(footprint.max) };
+      planarTicks(bounds, path + "/use/bounds");
+      const { catalog, claims, recipe, witness, verifiedRevision } = use;
+      if (
+        !Array.isArray(claims) || claims.length < 1 || claims.length > maxUseSources ||
+        typeof verifiedRevision !== "number" || !Number.isSafeInteger(verifiedRevision) || verifiedRevision < 1 ||
+        !digest(recipe) || !digest(witness) || !digest(catalog)
+      )
+        throw new WorldFault("InvalidProposal", "Invalid reservation use");
+      const sources = claims.map((claim: unknown, index: number) => parseDurableId(claim, path + "/use/claims/" + String(index)));
+      if (sources.some((id, i) => i > 0 && id <= (sources[i - 1] ?? "")))
+        throw new WorldFault("InvalidProposal", "Reservation use claims must be unique and ordered");
+      return { kind: tag.kind, use: {
+        id: parseDurableId(use.id, path + "/use/id"),
+        obligation: parseDurableId(use.obligation, path + "/use/obligation"),
+        frame: parseDurableId(use.frame, path + "/use/frame"),
+        claims: sources, bounds, catalog, verifiedRevision, witness, recipe,
+      } };
     }
     if(tag.kind==="Reservation.Claim") {
       const event=record(raw,["kind","reservation"]);

@@ -1,10 +1,11 @@
-import { canonicalJson } from "@scenurgy/contracts";
+import { canonicalJson, planarTicks } from "@scenurgy/contracts";
 import type { DurableId } from "@scenurgy/contracts";
 import { PersistentIndex } from "../access/index-tree";
 import { WorldFault } from "./model";
 import type { EntityRecord, SubjectKey, WorldEvent, RelationRecord, RelationScope, ScopeCompleteness, ScopeEvidence, ConstraintWitness } from "./model";
-import { ReservationIndex } from "./reservations";
-import type { PlanarReservation } from "./reservations";
+import { coveredByExclusiveClaims, maxUseSources, ReservationIndex } from "./reservations";
+import type { PlanarReservation, PlanarReservationUse } from "./reservations";
+import { occupiedAssetBounds } from "../history/asset-binding";
 import type { AssetBinding } from "../history/asset-binding";
 
 /** @param key - Scoped identity. @returns Unambiguous composite key. */
@@ -20,20 +21,23 @@ export class WorldView {
    * @param types - Exact type membership index. @param outgoing - Forward relation edges.
    * @param incoming - Reverse relation edges. @param closed - Logical membership witnesses.
    * @param reservations - Immutable planar resources promised in this projection.
+   * @param reservationUses - Disjoint built subareas of the promises, indexed by actual asset owner.
    * @param assets - Exact original construction bound by logical owner.
    * @param constraints - Last witness per owner and language. Earlier entries stay in the journal.
    * @param placed - Live bindings indexed by frame and owner for bounded construction surveys.
    */
   private constructor(private readonly entities:PersistentIndex<EntityRecord>,private readonly subjects:PersistentIndex<DurableId>,
     private readonly types:PersistentIndex<DurableId>,private readonly outgoing:PersistentIndex<RelationRecord>,private readonly incoming:PersistentIndex<RelationRecord>,private readonly closed:PersistentIndex<ScopeEvidence>,
-    private readonly reservations:ReservationIndex,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>,
+    private readonly reservations:ReservationIndex<PlanarReservation>,private readonly reservationUses:ReservationIndex<PlanarReservationUse>,private readonly assets:PersistentIndex<AssetBinding>,private readonly placed:PersistentIndex<AssetBinding>,
     private readonly constraints:PersistentIndex<ConstraintWitness>) { Object.freeze(this); }
   /** @returns Empty logical projection. */
-  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
+  public static empty():WorldView { return new WorldView(PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),ReservationIndex.empty(),ReservationIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty(),PersistentIndex.empty()); }
   /** @param id - Stable entity ID. @returns Committed record, including tombstone, or unknown. */
   public entity(id:DurableId):EntityRecord|undefined { return this.entities.get(id); }
   /** @param id - Exact authorized claim identity. @returns Immutable historical witness and protected footprint, or undefined. */
   public reservation(id:DurableId):PlanarReservation|undefined { return this.reservations.get(id); }
+  /** @param owner - Bound asset owner. @returns Its immutable fulfilled claim subarea, if any. */
+  public reservationUse(owner: DurableId): PlanarReservationUse | undefined { return this.reservationUses.get(owner); }
   /** @param owner - Exact subject. @param type - Installed constraint language.
    * @returns The last immutable appendix. Other events can add facts independently,
    * so callers still need the relevant history to verify a complete scope. */
@@ -110,6 +114,7 @@ export class WorldView {
     let constraints=this.constraints;
     const supplements:ConstraintWitness[]=[];
     const claims:PlanarReservation[]=[];
+    const uses:PlanarReservationUse[]=[];
     const bindings:AssetBinding[]=[];
     for(const event of events) {
       if(event.kind==="Entity.Genesis") {
@@ -144,6 +149,8 @@ export class WorldView {
         closed=closed.set(scopeKey(evidence.scope),evidence);
       } else if(event.kind==="Reservation.Claim") {
         claims.push(event.reservation);
+      } else if (event.kind === "Reservation.Use") {
+        uses.push(event.use);
       } else if(event.kind==="Asset.Bind") {
         bindings.push(event.binding);
       } else if(event.kind!=="Catalog.Update") {
@@ -183,6 +190,37 @@ export class WorldView {
       assets=assets.set(binding.owner,binding);
       placed=placed.set(binding.frame+"\0"+binding.owner,binding);
     }
-    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),assets,placed,constraints);
+    let used = this.reservationUses;
+    if (uses.length > 0) {
+      if (uses.length > 32) throw new WorldFault("BudgetExceeded", "Reservation uses exceed batch budget");
+      const added = new Map(bindings.map((binding) => [binding.owner, binding]));
+      for (const use of uses) {
+        const binding = added.get(use.id);
+        if (!binding || binding.frame !== use.frame || binding.recipe.digest !== use.recipe ||
+            binding.recipe.catalog !== use.catalog || this.assets.get(use.id) !== undefined)
+          throw new WorldFault("InvalidProposal", "Reservation use requires a matching initial asset in the same batch");
+        const sources = [];
+        if (use.claims.length < 1 || use.claims.length > maxUseSources || new Set(use.claims).size !== use.claims.length)
+          throw new WorldFault("InvalidProposal", "Invalid reservation use sources");
+        for (const id of use.claims) {
+          // Same-batch or retired source claims cannot authorize a historical use.
+          const source = this.reservations.get(id);
+          if (!source || source.obligation !== use.obligation || source.witness !== use.witness ||
+              source.catalog !== use.catalog || source.frame !== use.frame ||
+              this.entity(source.owner)?.status !== "live" || entities.get(source.owner)?.status !== "live")
+            throw new WorldFault("ReservationConflict", "Reservation use does not match a live prior claim");
+          sources.push(source);
+        }
+        if (!coveredByExclusiveClaims(planarTicks(use.bounds, "/reservation/use/bounds"), sources))
+          throw new WorldFault("ReservationConflict", "Claim union does not cover the entire offered use");
+        const { min, max } = occupiedAssetBounds(binding);
+        if (min[0] < use.bounds.min[0] || max[0] > use.bounds.max[0] || min[2] < use.bounds.min[1] || max[2] > use.bounds.max[1])
+          throw new WorldFault("ReservationConflict", "Bound asset extends outside the authorized use");
+      }
+      // Claim coverage is not permission to realize a used interior again.
+      // Frozen values are stored separately; every old enclosure stays intact.
+      used = used.add(uses.map((use) => ({ ...use, claims: Object.freeze([...use.claims]) })));
+    }
+    return new WorldView(entities,subjects,types,outgoing,incoming,closed,this.reservations.add(claims),used,assets,placed,constraints);
   }
 }

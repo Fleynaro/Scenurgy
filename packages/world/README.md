@@ -38,9 +38,40 @@ An isolated `Catalog.Update` advances the active lock and exact World revision t
 
 For public redelivery, construct `WorldProtocol` with the active catalog and supply verified older metadata through `historicalCatalogs`. The gateway checks current World, timeline and authority, normalizes with the matching receipt's admission version and catalog, and compares the canonical hash. Missing historical metadata or an unknown legacy normalization pin returns `PackageUnavailable`. A new request needs the active lock even while older metadata is loaded. The [lost-reply fixture](../../tests/integration/world/query.test.ts) removes an alias in the successor, retries the original JSON, and recovers both receipts and the active lock. Run `npm exec vitest run tests/integration/world/query.test.ts tests/integration/telemetry/otlp.test.ts` for the protocol and telemetry probes. Automatic artifact retention and migration of pinned recipes across incompatible pack releases remain later work.
 
+### Planar reservations
+
 `Reservation.Claim` protects an exclusive rectangular resource in a declared plane. The [projection](state/reservations.ts) checks host-approved owner, obligation, frame and bounds through the writer, then checks existing and same-batch claims in the accepted post-state. It stores the original verified revision, catalog and constructive witness digest. An authorized claim may publish with the facade that owns it. Its immutable frame index narrows the lower-X search using the widest known same-frame interval and stops at the proposed upper bound. A wide earlier interval may enlarge the scan, so pair visits are bounded and an exhausted comparison cannot certify availability. Geometry in a different frame needs a trusted projection before comparison. Shared boundaries are permitted and positive-area overlap is rejected.
 
-`WorldView.reservation` returns historical claim evidence by exact stable ID to a trusted caller. Paired recovery rebuilds protection without rechecking live geometry. The [reservation schedule](../../tests/integration/world/reservations.test.ts) independently measures the accepted layout, confirms that an incompatible claim fails after recovery, and checks authorization and historical stamps. Run `npm exec vitest run tests/integration/world/reservations.test.ts tests/integration/telemetry/otlp.test.ts` to reproduce. This planar contract protects writes represented as claims. General occupancy comparison, release/replacement authority, retained witness bytes and IndexedDB transactions are pending.
+`WorldView.reservation` returns historical claim evidence by exact stable ID to a trusted caller. Paired recovery rebuilds protection without rechecking live geometry. The [reservation schedule](../../tests/integration/world/reservations.test.ts) independently measures the accepted layout, confirms that an incompatible claim fails after recovery, and checks authorization and historical stamps. Run `npm exec vitest run tests/integration/world/reservations.test.ts tests/integration/telemetry/otlp.test.ts` to reproduce. The planar contract covers writes explicitly represented as claims or their uses. Release/replacement and IndexedDB transactions are not covered.
+
+`Reservation.Use` is an opt-in publication link, not a new builder or a
+release. The host grants one exact asset owner, pinned recipe, scope and
+bounded set of live prior claims with their common witness. The same
+atomic proposal must bind the actual initial construction to that owner
+in the same frame. A trusted F11 verifier still measures the geometry,
+physical support, applicable environmental constraints and complete
+occupancy. The World conservatively checks the asset's transformed
+envelope and exact rectangle coverage by the exclusive claim union;
+it cannot establish native support or pavement topology itself.
+Neither a new same-batch claim nor an expired or foreign witness can
+authorize the use.
+
+The immutable use index rejects overlapping realizations and never
+releases the original enclosure. Only the exact bounded footprint is
+bound to the new asset. Untaken portions retain the original claim,
+and ordinary `Asset.Bind` callers do not automatically inherit the
+new authority or consult the use index. Recovery preserves the link by
+asset ID, with the same revision and recipe; it never reruns a builder
+or treats repeated delivery as another realization.
+
+The [native Routes integration](../../tests/integration/spatial/native-connect-world.test.ts)
+links one real **local** connector between two retained dry pavement
+terminals, covering a subarea held by two claims. It independently
+rebuilds actual visible and collision streams and exercises an unlevel
+source, a different claim, a too-small footprint, missing authority
+and binding, repeat/stale delivery and cold recovery. This test-only
+host does not activate a recipient for this event in Standard or adopt
+new far regional routes.
 
 [`Asset.Bind`](history/asset-binding.ts) records the initial frame and pose and the full asset recipe under a live owner. Host authority names the exact owner, frame, provider and package. The writer checks the historical catalog, decodes and folds the proposed events into an isolated post-state, and recomputes each recipe address before running the independent verifier. The verifier reads `candidate.after.asset(owner)` and checks the actual planned placement and required evidence. Only the existing serialized, revision-fenced barrier can publish the binding with the owner and receipt. Scope and index validation are traced with aggregate binding counts.
 

@@ -69,6 +69,9 @@ export function catalogAfter(head: WorldHead, proposal: Proposal, intent: string
     if (event.kind === "Reservation.Claim" &&
       (event.reservation.catalog !== head.catalog || event.reservation.verifiedRevision !== head.revision + 1))
       throw new WorldFault("InvalidProposal", "Reservation evidence does not match the accepted head");
+    if (event.kind === "Reservation.Use" &&
+      (event.use.catalog !== head.catalog || event.use.verifiedRevision !== head.revision + 1))
+      throw new WorldFault("InvalidProposal", "Reservation use does not match the accepted head");
     if (event.kind === "Asset.Bind" && event.binding.recipe.catalog !== head.catalog)
       throw new WorldFault("InvalidProposal", "Asset recipe does not match the accepted catalog");
   }

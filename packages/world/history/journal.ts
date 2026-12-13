@@ -10,7 +10,7 @@ import { observeCommand } from "./command-observation";
 import type { CommandInstrumentation } from "./command-observation";
 import { appendHistory, catalogAfter, emptyHistory, nextHead, replayHistory, sequenceKey } from "./history";
 import type { WorldHistory } from "./history";
-import type { PlanarReservationGrant } from "../state/reservations";
+import type { PlanarReservationGrant, PlanarReservationUseGrant } from "../state/reservations";
 import type { AssetBindingGrant } from "./asset-binding";
 
 /** Trusted normalized command identity. Hash comes from the validated public gateway. */
@@ -50,6 +50,8 @@ export interface MutationGrant {
   readonly catalogTransition?: CatalogTransition;
   /** Scoped permission to create exclusive planar claims, separate from genesis. */
   readonly planarClaims?: readonly PlanarReservationGrant[];
+  /** Exact hold, source IDs, destination recipe and footprint authorized by the host. */
+  readonly planarUses?: readonly PlanarReservationUseGrant[];
   /** Scoped permission to publish an initial asset, separate from genesis or type authority. */
   readonly assetBindings?: readonly AssetBindingGrant[];
   /** Permission for an installed verifier to append one subject-specific proof language. */
@@ -516,6 +518,11 @@ export class WorldJournal {
         if(grant.planarClaims?.some(allowed=>allowed.owner===claim.owner&&allowed.obligation===claim.obligation&&allowed.frame===claim.frame&&
           planarContains(wanted,planarTicks(allowed.bounds,"/grant/planarClaims/bounds")))!==true)
           throw new WorldFault("Unauthorized","Planar reservation outside grant");
+      } else if (event.kind === "Reservation.Use") {
+        const { id, obligation, frame, bounds, claims, witness, recipe } = event.use;
+        const requested = canonicalJson({ id, obligation, frame, bounds, claims, witness, recipe });
+        if (grant.planarUses?.some((allowed) => canonicalJson(allowed) === requested) !== true)
+          throw new WorldFault("Unauthorized", "Reservation use outside exact grant");
       } else if(event.kind==="Asset.Bind") {
         const {owner,frame,recipe}=event.binding;
         if(grant.assetBindings?.some(allowed=>allowed.owner===owner&&allowed.frame===frame&&
@@ -576,10 +583,12 @@ export class WorldJournal {
     // A receipt-only result and an isolated catalog update both preserve the
     // projection. The latter still advances the exact revision at publication.
     const claims=snapshot.events.filter(event=>event.kind==="Reservation.Claim").length;
+    const uses=snapshot.events.filter(event=>event.kind==="Reservation.Use").length;
     const assets=snapshot.events.filter(event=>event.kind==="Asset.Bind");
     const project=()=>snapshot.events.length===0||resultingCatalog!==attempt.head.catalog?before:before.reduce(snapshot.events);
-    const checkClaims=()=>claims===0?project():observeCommand(this.instrumentation,"world.reservation.check",project,
-      ()=>"Checked",()=>({"scenurgy.world.reservation_claims":claims,"scenurgy.world.revision":attempt.head.revision}));
+    const checkClaims=()=>claims===0&&uses===0?project():observeCommand(this.instrumentation,"world.reservation.check",project,
+      ()=>"Checked",()=>({"scenurgy.world.reservation_claims":claims,"scenurgy.world.revision":attempt.head.revision,
+        ...(uses>0&&{"scenurgy.world.reservation_uses":uses})}));
     const after=assets.length===0?checkClaims():observeCommand(this.instrumentation,"world.asset.check",checkClaims,
       ()=>"Checked",()=>({"scenurgy.world.asset_bindings":assets.length,"scenurgy.world.revision":attempt.head.revision}));
     this.validateBindings(snapshot,selected,after);

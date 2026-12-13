@@ -3,8 +3,15 @@ import type { DurableId, PlanarBounds, PlanarTicks } from "@scenurgy/contracts";
 import { PersistentIndex } from "../access/index-tree";
 import { WorldFault } from "./model";
 
+/** Minimal indexed XZ extent. Claims and their built uses occupy separate indexes. */
+interface PlanarFootprint {
+  readonly id: DurableId;
+  readonly frame: DurableId;
+  readonly bounds: PlanarBounds;
+}
+
 /** Durable exclusive resource backing one constructive planar obligation. */
-export interface PlanarReservation {
+export interface PlanarReservation extends PlanarFootprint {
   /** Stable reservation identity within the World lineage. */
   readonly id: DurableId;
   /** Stable obligation consuming the resource. One obligation can reserve several footprints. */
@@ -31,16 +38,58 @@ export interface PlanarReservationGrant {
   /** Inclusive permitted footprint envelope. */ readonly bounds: PlanarBounds;
 }
 
+/** A bounded part of a held obligation has acquired its initial physical asset.
+ * The old claims remain intact; unbuilt portions and historical uses stay occupied. */
+export interface PlanarReservationUse extends PlanarFootprint {
+  /** The actual World owner receiving an initial Asset.Bind in this batch. */
+  readonly id: DurableId;
+  readonly obligation: DurableId;
+  /** Exact prior claims covering the offered rectangle, in canonical ID order. */
+  readonly claims: readonly DurableId[];
+  /** Common witness on the exact prior claims, not proof of physical construction. */
+  readonly witness: string;
+  /** Checked initial asset recipe, not a substitute for independent geometry verification. */
+  readonly recipe: string;
+  readonly catalog: string;
+  readonly verifiedRevision: number;
+}
+
+/** Trusted logical authority is separate from the initial asset binding grant.
+ * Publication still requires fresh host-owned physical verification. */
+export type PlanarReservationUseGrant = Omit<PlanarReservationUse, "catalog" | "verifiedRevision">;
+
+export const maxUseSources = 16;
+
+/** Verify complete rectangle coverage against already exclusive prior claims.
+ * BigInt area is exact on the signed lattice and does not walk individual stations.
+ * No source may be incidental; every cited rectangle must contribute.
+ * @param target - Checked offered construction column.
+ * @param sources - The exclusive claims read from the authoritative prior snapshot.
+ * @returns Whether the union of source intersections contains the full rectangle. */
+export function coveredByExclusiveClaims(target: PlanarTicks, sources: readonly PlanarReservation[]): boolean {
+  const area = (x0: number, z0: number, x1: number, z1: number) =>
+    (BigInt(x1) - BigInt(x0)) * (BigInt(z1) - BigInt(z0));
+  let covered = 0n;
+  for (const source of sources) {
+    const s = planarTicks(source.bounds, "/reservation/use/source");
+    const x0 = Math.max(s.x0, target.x0), x1 = Math.min(s.x1, target.x1);
+    const z0 = Math.max(s.z0, target.z0), z1 = Math.min(s.z1, target.z1);
+    if (x0 >= x1 || z0 >= z1) return false;
+    covered += area(x0, z0, x1, z1);
+  }
+  return covered === area(target.x0, target.z0, target.x1, target.z1);
+}
+
 /** One immutable indexed record, with validated coordinates converted once. */
-interface Interval {
+interface Interval<T extends PlanarFootprint> {
   /** Same immutable record as the identity index, retained for bounded frame inspection. */
-  readonly reservation: PlanarReservation;
+  readonly footprint: T;
   /** Exact lattice coordinates used for conflict checks only. */ readonly ticks: PlanarTicks;
 }
 
 /** Independent frame index with a conservative search margin for long intervals. */
-interface Plane {
-  /** Reservations keyed by lower X and stable ID. */ readonly intervals: PersistentIndex<Interval>;
+interface Plane<T extends PlanarFootprint> {
+  /** Reservations keyed by lower X and stable ID. */ readonly intervals: PersistentIndex<Interval<T>>;
   /** Largest interval width in ticks, including any unusually wide footprint. */ readonly widest: bigint;
 }
 
@@ -60,30 +109,30 @@ function orderedX(tick: bigint): string {
  * Path-copy indexes for exact lookup and local conflict checks. Each World
  * snapshot and fork can retain its immutable index without copying records.
  */
-export class ReservationIndex {
+export class ReservationIndex<T extends PlanarFootprint> {
   /** @param ids - Stable lookup. @param planes - Immutable interval roots by physical frame. */
   private constructor(
-    private readonly ids: PersistentIndex<PlanarReservation>,
-    private readonly planes: PersistentIndex<Plane>,
+    private readonly ids: PersistentIndex<T>,
+    private readonly planes: PersistentIndex<Plane<T>>,
   ) {}
 
   /** @returns Empty reservation projection. */
-  public static empty(): ReservationIndex {
+  public static empty<T extends PlanarFootprint>(): ReservationIndex<T> {
     return new ReservationIndex(PersistentIndex.empty(), PersistentIndex.empty());
   }
 
   /** @param id - Stable reservation ID. @returns Immutable record or undefined. */
-  public get(id: DurableId): PlanarReservation | undefined {
+  public get(id: DurableId): T | undefined {
     return this.ids.get(id);
   }
 
   /** @param frame - Authorized coordinate frame. @param limit - Remaining inventory budget.
    * @returns Every exclusive claim in this frame, including claims surviving owner destruction.
    * A single lookahead row prevents a partial survey from being treated as available space. */
-  public inFrame(frame: DurableId, limit: number): readonly PlanarReservation[] {
+  public inFrame(frame: DurableId, limit: number): readonly T[] {
     const rows = this.planes.get(frame)?.intervals.page("", undefined, limit + 1) ?? [];
     if (rows.length > limit) throw new WorldFault("BudgetExceeded", "Reservation survey exceeds budget");
-    return Object.freeze(rows.map(([, interval]) => interval.reservation));
+    return Object.freeze(rows.map(([, interval]) => interval.footprint));
   }
 
   /**
@@ -92,7 +141,7 @@ export class ReservationIndex {
    * @param reservations - Detached claims verified against the proposal head.
    * @returns New indexes, sharing untouched branches with the current view.
    */
-  public add(reservations: readonly PlanarReservation[]): ReservationIndex {
+  public add(reservations: readonly T[]): ReservationIndex<T> {
     if (reservations.length === 0) return this;
     let ids = this.ids;
     let planes = this.planes;
@@ -115,7 +164,7 @@ export class ReservationIndex {
         }
       }
       const width = BigInt(ticks.x1) - BigInt(ticks.x0);
-      const intervals = plane?.intervals ?? PersistentIndex.empty<Interval>();
+      const intervals = plane?.intervals ?? PersistentIndex.empty<Interval<T>>();
       // The pure reducer can be called directly by a trusted adapter. Detach
       // its input as the journal's wire decoder would, including both tuples.
       const stored = Object.freeze({
@@ -126,7 +175,7 @@ export class ReservationIndex {
         }),
       });
       planes = planes.set(frame, {
-        intervals: intervals.set(orderedX(BigInt(ticks.x0)) + "\0" + id, { ticks, reservation: stored }),
+        intervals: intervals.set(orderedX(BigInt(ticks.x0)) + "\0" + id, { ticks, footprint: stored }),
         widest: plane !== undefined && plane.widest > width ? plane.widest : width,
       });
       ids = ids.set(id, stored);
@@ -143,7 +192,7 @@ export class ReservationIndex {
  * @param ticks - Query bounds in signed millimetres.
  * @yields Intervals in the conservative overlap window, in key order.
  */
-function* overlappingX(plane: Plane, ticks: PlanarTicks): Iterable<Interval> {
+function* overlappingX<T extends PlanarFootprint>(plane: Plane<T>, ticks: PlanarTicks): Iterable<Interval<T>> {
   let cursor = orderedX(BigInt(ticks.x0) - plane.widest);
   for (;;) {
     const page = plane.intervals.page("", cursor, pageSize);

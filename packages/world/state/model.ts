@@ -1,5 +1,5 @@
 import type { DurableId, WorldSeed } from "@scenurgy/contracts";
-import type { PlanarReservation } from "./reservations";
+import type { PlanarReservation, PlanarReservationUse } from "./reservations";
 import type { AssetBinding } from "../history/asset-binding";
 
 /** Durable authority head; a writer fence may advance without a semantic revision. */
@@ -94,6 +94,7 @@ export type WorldEvent =
   | { readonly kind: "Constraint.Append"; readonly constraint: ConstraintWitness }
   | { readonly kind: "Scope.Close"; readonly evidence:ScopeEvidence }
   | { readonly kind: "Reservation.Claim"; readonly reservation: PlanarReservation }
+  | { readonly kind: "Reservation.Use"; readonly use: PlanarReservationUse }
   | { readonly kind: "Asset.Bind"; readonly binding: AssetBinding }
   | { readonly kind: "Catalog.Update"; readonly transition: CatalogTransition };
 

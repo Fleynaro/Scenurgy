@@ -175,9 +175,18 @@ There is no public hold release or conversion to physical infrastructure
 yet. Standard generation and player exploration do not activate this
 vocabulary or give the camera any writer rights.
 
+The World now exposes a generic [exact reservation-use link](../../../../packages/world/README.md#planar-reservations)
+from an existing claim to an independently verified same-batch physical
+asset, tested on already supported **local** Routes geometry. It is not
+connected to this far settlement hold. The detached bearing still has
+no built/authenticated approach port, and the retained local publisher
+requires existing indexed ends. A far provider must establish supported
+dry grade/collars in bounded indexed local coordinates and an exact
+signed source/port readback before asking for durable use of the hold.
+
 The following **proposed** admission and physical publication contract
-is still needed for an installed feature. The trial and optional hold
-do not expand signed read authority.
+is still needed for an installed feature. Neither the trial nor the
+optional hold expands signed read authority.
 
 - Normalize director intent through the existing typed constraint admission.
   Select a capability and an explicit framed scope, not a road mode or concrete
