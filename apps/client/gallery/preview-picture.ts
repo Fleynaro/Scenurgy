@@ -1,4 +1,5 @@
 import type { Card } from "./catalog";
+import { defaultCover } from "./default-preview-catalog";
 import type { Output } from "./jobs";
 import { columns, frames, rows } from "./jobs";
 
@@ -6,6 +7,8 @@ import { columns, frames, rows } from "./jobs";
 export interface PreviewPicture {
   readonly url: string;
   readonly tile?: NonNullable<Exclude<Card["previewImage"], string | undefined>>["tile"];
+  readonly cpuDefault?: true;
+  readonly onDefaultBody?: true;
 }
 
 export type PreviewJob = { readonly kind: "cover" | "spin"; readonly key: string };
@@ -16,7 +19,7 @@ export interface PreviewImages {
 
 /** @param item - Only trusted, installed builder metadata. No descriptor comes
  * from imported settings or a prompt. @returns An existing image, never a job. */
-export function packagedPicture(
+export function authoredPicture(
   item: Pick<Card, "previewImage" | "presetSheet" | "presets">,
 ): PreviewPicture | undefined {
   const supplied = item.previewImage;
@@ -39,6 +42,28 @@ export function packagedPicture(
       index: 0,
       aspect: sheet.aspect,
     },
+  };
+}
+
+/** @param item - Installed builder metadata and, for offline stills, its
+ * exact current identity. @returns A packaged still without invoking a job. */
+export function packagedPicture(
+  item: Pick<Card, "previewImage" | "presetSheet" | "presets"> &
+    Partial<Pick<Card, "key" | "name" | "heavy">>,
+): PreviewPicture | undefined {
+  const supplied = authoredPicture(item);
+  if (supplied || !item.key || !item.name || !item.heavy) return supplied;
+  const cover = defaultCover({
+    key: item.key,
+    name: item.name,
+    heavy: item.heavy,
+    presets: item.presets,
+  });
+  if (!cover) return undefined;
+  return {
+    url: cover.url,
+    cpuDefault: true,
+    ...(cover.onDefaultBody ? { onDefaultBody: true as const } : {}),
   };
 }
 

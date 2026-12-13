@@ -90,7 +90,8 @@ test("a lazy catalog keeps stills, enlargement, optional azimuth and generation 
   await expect(treesDialog.getByRole("button", { name: "Enable turntable" })).toHaveCount(0);
   await treesDialog.getByRole("button", { name: "Close preview" }).click();
   await expect(trees.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
-  await expect(heavy.locator("img")).toHaveCount(0);
+  await expect(heavy.locator(".model-cover")).toHaveAttribute("data-preview-source", "bundled");
+  await expect(heavy.locator("img")).toHaveCount(1);
   const generate = heavy.getByRole("button", { name: "Generate preview for Surveyed site" });
   await generate.focus();
   await expect(generate).toHaveCSS("opacity", "1");

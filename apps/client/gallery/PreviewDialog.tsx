@@ -151,7 +151,11 @@ export function PreviewDialog({
                 : image
                   ? generated
                     ? "Generated preview"
-                    : "Packaged render"
+                    : image.cpuDefault
+                      ? image.onDefaultBody
+                        ? "CPU preview on the default fitting character"
+                        : "CPU preview of the default preset"
+                      : "Packaged render"
                   : item.heavy
                     ? "Use Generate on the card to make a preview."
                     : "This model has no loaded preview."}

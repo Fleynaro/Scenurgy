@@ -65,9 +65,17 @@ it("renders true package pictures, a sibling enlarge action and a separate manua
     expect(actions).not.toContain("href=");
     expect(html).not.toContain("preview-frames");
     if (key === "settlement/site-surface") {
-      expect(poster).toBeUndefined();
-      expect(editor).toContain("On demand");
-      expect(editor).not.toContain("<img");
+      assert(poster?.cpuDefault);
+      expect(poster.url).toContain("settlement--site-surface.png");
+      const pixels = readFileSync(
+        new URL(
+          "../../apps/client/gallery/default-previews/settlement--site-surface.png",
+          import.meta.url,
+        ),
+      );
+      expect(pixels.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      expect(editor).toContain('data-preview-source="bundled"');
+      expect(editor).toContain('loading="lazy"');
     } else {
       assert(poster);
       const bytes = readFileSync(new URL(poster.url));

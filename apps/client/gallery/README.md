@@ -83,6 +83,14 @@ For packed sRGB colours, set `display: "color"` on a [numeric range](../../../pa
 
 Run `node node_modules/vite-node/vite-node.mjs tools/gallery-preview-census.ts` to count static coverage and list manual cards needing a render; it never builds an asset.
 
+Builder-supplied artwork takes precedence. [Offline default covers](default-previews/README.md)
+fill the remaining manual cards from their exact first preset without scheduling
+a gallery job. Wearable previews use the ordinary default fitting body. The
+gallery checks the current input values before displaying a cover, so a change
+to the preset can make the old image disappear until regenerated. Refresh or
+verify these fallback images with `npm run gallery:previews -- --write` or
+`npm run gallery:previews -- --check`. The command does not open a browser.
+
 Run `npx vitest run tests/unit/*gallery*.test.ts tests/unit/model-library.test.ts tests/unit/model-prompt.test.ts` for the pack matrix, [prompt contract](../../../tests/unit/model-prompt.test.ts), cache and projection checks. Run `npm run test:browser -- model-library.spec.ts model-prompt.spec.ts shell.spec.ts` for the [workbench interactions](../../../tests/browser/model-library.spec.ts), [scripted translation and real preview builds](../../../tests/browser/model-prompt.spec.ts) and [menu lifecycle](../../../tests/browser/shell.spec.ts). Inspect captures after the viewer reports a painted frame. Desktop Chromium with a touch viewport covers layout and input only. Physical phone performance remains unverified.
 
 ### Dependent controls

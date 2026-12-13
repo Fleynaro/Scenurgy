@@ -32,6 +32,7 @@
     "verify:stage1:local": "node --experimental-strip-types tools/stage1/local.mjs",
     "test:reproduce": "node tools/reproduce.mjs",
     "previews:world": "node tools/world-previews.mjs",
+    "gallery:previews": "node --experimental-strip-types tools/gallery-default-previews.ts",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "test:perf": "vitest run tests/unit/performance.test.ts && npm run test:browser -- --grep \"real browser\"",
     "test:replay-evidence": "node tools/check-replay-evidence.mjs",
