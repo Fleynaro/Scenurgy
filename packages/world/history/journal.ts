@@ -91,12 +91,31 @@ export interface WorldJournalOptions {
 interface AttemptState { readonly grant:MutationGrant; cancelled:boolean }
 interface PreparedState { readonly attempt:Attempt;readonly candidate:CheckedProposal }
 interface State extends WorldHistory {
+  /** Original root authority, retained privately across later catalog transitions and forks. */
+  readonly genesis: WorldGenesis;
   /** Active canonical command identity and the only attempt that can produce evidence for it. */
   readonly claims:PersistentIndex<Attempt>;
   /** Number of unresolved identity claims, excluding terminal receipts. */
   readonly claimCount:number;
   /** Timeline IDs already represented on this immutable branch lineage. */
   readonly lineage:PersistentIndex<true>;
+}
+
+/** Query-only historical projection. No live claim, grant, or writer can cross this facade. */
+export type WorldHistoryReader = Pick<
+  WorldJournal,
+  "head" | "read" | "snapshot" | "receipt" | "inheritedReceipt" |
+  "birthBatch" | "batchAtRevision" | "batches" | "commandReceipts"
+>;
+
+/** One authority-checked root publication with a read-only snapshot on an exact side of it. */
+export interface WorldPublicationBoundary {
+  /** Original terminal admission, including its independent command cursor and normalizer. */
+  readonly receipt: CommittedReceipt;
+  /** Original batch identity, not an event list reassembled by a consumer. */
+  readonly batch: EventBatch;
+  /** The selected historical view with no World mutation methods. */
+  readonly source: WorldHistoryReader;
 }
 
 /**
@@ -130,8 +149,9 @@ export class WorldJournal {
     if(!Number.isSafeInteger(this.claimLimit)||this.claimLimit<1)throw new RangeError("Invalid command claim budget");
     this.instrumentation=options.instrumentation;
     const {world,timeline,seed,catalog,revision,nextSequence,writerEpoch}=genesis;
+    const initial = Object.freeze({world,timeline,seed,catalog,revision,nextSequence,writerEpoch,commandCursor:0});
     this.state={
-      ...emptyHistory(Object.freeze({world,timeline,seed,catalog,revision,nextSequence,writerEpoch,commandCursor:0})),
+      ...emptyHistory(initial),genesis:initial,
       claims:PersistentIndex.empty(),claimCount:0,lineage:PersistentIndex.empty<true>().set(genesis.timeline,true),
     };
   }
@@ -322,6 +342,96 @@ export class WorldJournal {
   public batchAtRevision(revision:number):EventBatch|undefined {
     if(!Number.isSafeInteger(revision)||revision<0)throw new WorldFault("InvalidProposal","Invalid batch revision");
     return this.state.revisions.get(sequenceKey(revision));
+  }
+
+  /**
+   * @param batch - Exact retained event batch obtained from this journal. An
+   * equal clone or a foreign journal cannot nominate an authority boundary.
+   * @returns Its paired writer receipt; synthesized event-only history has no
+   * admission proof and cannot cross this boundary.
+   */
+  public admittedBatch(batch: EventBatch): CommittedReceipt | undefined {
+    if (this.batchAtRevision(batch.revision) !== batch) return;
+    const receipt = this.state.byCommand.get(batch.outcome.commandId);
+    if (
+      receipt?.kind === "Committed" &&
+      receipt.admission?.normalizerVersion === 1 &&
+      receipt.world === batch.world &&
+      receipt.timeline === batch.timeline &&
+      receipt.catalog === batch.catalog &&
+      receipt.writerEpoch === batch.writerEpoch &&
+      receipt.firstSequence === batch.firstSequence &&
+      receipt.outcome === batch.outcome &&
+      receipt.cursor <= this.state.head.commandCursor
+    )
+      return receipt;
+    return undefined;
+  }
+
+  /**
+   * Replay the complete bounded root prefix on one side of an authenticated
+   * publication. "Before" describes the last semantic view before the winning
+   * batch, not the attempt's earlier admission clock: receipt-only commands
+   * may have finalized while the attempt was preparing. An inherited root
+   * boundary remains readable; this first contract does not flatten a child
+   * timeline or recreate its historical write authority.
+   * @param batch - Exact retained World batch with a genuine admission receipt.
+   * @param side - Before verification's published effects, or immediately after.
+   * @param limit - Maximum terminal receipts to replay; at most one event
+   * batch per receipt. A small caller may tighten the existing 100-row envelope.
+   * @returns Authenticated source and read facade, or undefined when the
+   * original admission/lineage is unavailable. No active claims are copied.
+   * @throws WorldFault when the caller's budget or an internal cursor is invalid.
+   */
+  public readPublicationBoundary(
+    batch: EventBatch,
+    side: "before" | "after",
+    limit = 100,
+  ): WorldPublicationBoundary | undefined {
+    if (!Number.isSafeInteger(limit) || limit < 0 || limit > 100)
+      throw new WorldFault("BudgetExceeded", "Invalid publication boundary budget");
+    const receipt = this.admittedBatch(batch);
+    const { genesis } = this.state;
+    if (!receipt || batch.timeline !== genesis.timeline) return;
+    const before = side === "before";
+    const revision = before ? batch.priorRevision : batch.revision;
+    const sequence = before ? batch.firstSequence : batch.nextSequence;
+    const cursor = receipt.cursor - Number(before);
+    if (cursor > limit)
+      throw new WorldFault("BudgetExceeded", "Publication boundary receipt limit exceeded");
+    if (revision > cursor)
+      throw new WorldFault("InvalidProposal", "Invalid publication boundary order");
+    const received = cursor ? this.commandReceipts(undefined, cursor) : [];
+    const published = revision ? this.batches(undefined, revision) : [];
+    if (received.length !== cursor || published.length !== revision)
+      throw new WorldFault("InvalidProposal", "Incomplete publication boundary");
+
+    // Use the ordinary replay implementation: ordering, catalog transitions,
+    // admission pins and projection invariants are exactly those of a save.
+    // The detached implementation is reachable only through query closures.
+    const journal = new WorldJournal(genesis);
+    const history = replayHistory(journal.state, published, batch.writerEpoch, received);
+    const { head } = history;
+    if (
+      head.revision !== revision ||
+      head.commandCursor !== cursor ||
+      head.nextSequence !== sequence ||
+      (before && head.catalog !== batch.catalog)
+    )
+      throw new WorldFault("InvalidProposal", "Publication boundary replay mismatch");
+    journal.state = { ...journal.state, ...history };
+    const source: WorldHistoryReader = Object.freeze({
+      head: journal.head.bind(journal),
+      read: journal.read.bind(journal),
+      snapshot: journal.snapshot.bind(journal),
+      receipt: journal.receipt.bind(journal),
+      inheritedReceipt: journal.inheritedReceipt.bind(journal),
+      birthBatch: journal.birthBatch.bind(journal),
+      batchAtRevision: journal.batchAtRevision.bind(journal),
+      batches: journal.batches.bind(journal),
+      commandReceipts: journal.commandReceipts.bind(journal),
+    });
+    return Object.freeze({ receipt, batch, source });
   }
 
   /** @param after - Exclusive first-sequence cursor. @param limit - Bounded batch count. @returns Immutable batch page. */
@@ -683,7 +793,7 @@ export class WorldJournal {
    */
   private finalize(head:WorldHead,view:WorldView,receipt:CommandReceipt,batch?:EventBatch):void {
     const next:State={...appendHistory(this.state,head,view,receipt,batch),lineage:this.state.lineage,
-      claims:this.state.claims.delete(receipt.outcome.commandId),claimCount:this.state.claimCount-1};
+      genesis:this.state.genesis,claims:this.state.claims.delete(receipt.outcome.commandId),claimCount:this.state.claimCount-1};
     this.state=next; // Single synchronous publication point for either race winner.
   }
 }

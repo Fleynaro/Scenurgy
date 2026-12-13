@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 import { canonicalHash, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
-import type { WorldGenesis } from "@scenurgy/world";
+import type { MutationGrant, Proposal, WorldGenesis } from "@scenurgy/world";
 
 const id = (raw: string) => parseDurableId(raw, "");
 const genesis: WorldGenesis = {
@@ -121,3 +121,168 @@ it("never settles a replacement claim through an earlier exact attempt", () => {
   expect(checkpoint.batches).toEqual([]);
   expect(WorldJournal.recover(genesis, checkpoint).receipt(id("test:9"))).toEqual(terminal);
 });
+
+/** @param journal - Active fixture writer. @param name - Fresh command label.
+ * @param roles - Exact roles for this command. @param extra - Explicit test permissions.
+ * @returns Its original opaque attempt, not a receipt or a recreated snapshot. */
+async function admit(
+  journal: WorldJournal,
+  name: string,
+  roles: readonly string[],
+  extra: Partial<MutationGrant> = {},
+) {
+  const head = journal.head();
+  const commandId = id("history:" + name);
+  const intent = {
+    world: head.world,
+    timeline: head.timeline,
+    catalog: head.catalog,
+    commandId,
+    hash: await canonicalHash([name, head.revision]),
+    expectedRevision: head.revision,
+  };
+  const grant: MutationGrant = {
+    world: head.world,
+    timeline: head.timeline,
+    continuity: id("history:story"),
+    genesisTypes: ["frames:Object"],
+    subjectGenesis: [],
+    destroyIds: [],
+    roles,
+    ...extra,
+  };
+  const result = journal.begin(intent, grant);
+  assert(result.kind === "Attempt");
+  return result.attempt;
+}
+
+/** @param writer - Same authoritative journal receiving the attempt.
+ * @param attempt - Exact preexisting claim. @param proposal - Already scoped test effects.
+ * @returns The terminal committed receipt's original outcome. */
+async function publish(
+  writer: WorldJournal,
+  attempt: Awaited<ReturnType<typeof admit>>,
+  proposal: Proposal,
+) {
+  return writer.commit(await writer.prepare(attempt, proposal, () => true));
+}
+
+it("reopens the exact before and after of an admitted publication without lending its writer", async () => {
+  const journal = new WorldJournal(genesis);
+  const donor = id("base:donor"),
+    recipient = id("base:recipient");
+  const made = await publish(journal, await admit(journal, "donor", ["donor"]), {
+    bindings: { donor },
+    events: [{ kind: "Entity.Genesis", entity: { id: donor, types: ["frames:Object"] } }],
+  });
+  expect(made.revision).toBe(1);
+  const edge = { from: donor, to: recipient, relation: "frames:supports" };
+  const joined = await admit(journal, "joint", ["donor", "recipient"], {
+    relationWrites: [edge],
+  });
+  expect(joined.head.commandCursor).toBe(1);
+
+  // These settle during the same still-active logical revision. They must
+  // survive in the actual before-publication prefix, not be deduced from its
+  // event count or confused with the earlier prepare/admission snapshot.
+  const observed = await publish(journal, await admit(journal, "reuse", ["donor"]), {
+    bindings: { donor },
+    events: [],
+  });
+  const cancelled = claim(journal, 400).finalize();
+  expect(cancelled.cursor).toBe(3);
+  expect(observed.revision).toBe(1);
+  await publish(journal, joined, {
+    bindings: { donor, recipient },
+    events: [
+      { kind: "Entity.Genesis", entity: { id: recipient, types: ["frames:Object"] } },
+      { kind: "Relation.Add", edge },
+    ],
+  });
+  const batch = journal.batchAtRevision(2);
+  assert(batch);
+
+  const nextLock = "e".repeat(64);
+  await publish(
+    journal,
+    await admit(journal, "update", [], {
+      catalogTransition: { previous: genesis.catalog, next: nextLock },
+    }),
+    {
+      bindings: {},
+      events: [
+        { kind: "Catalog.Update", transition: { previous: genesis.catalog, next: nextLock } },
+      ],
+    },
+  );
+  const transition = journal.batchAtRevision(3);
+  assert(transition);
+  await publish(journal, await admit(journal, "destroy", [], { destroyIds: [donor] }), {
+    bindings: {},
+    events: [{ kind: "Entity.Destroy", entity: donor }],
+  });
+  journal.acquireWriter();
+
+  const archived = journal.captureRootCheckpoint();
+  const ready = WorldJournal.recover(genesis, structuredClone(archived));
+  const fork = ready.fork(id("read:continuation"));
+  for (const source of [journal, ready, fork]) {
+    const original = source.batchAtRevision(2);
+    assert(original);
+    const before = source.readPublicationBoundary(original, "before", 3);
+    const after = source.readPublicationBoundary(original, "after", 4);
+    assert(before && after);
+    expect(before.batch).toBe(original);
+    expect(before.receipt).toMatchObject({ cursor: 4, admission: { normalizerVersion: 1 } });
+    expect(before.source.head()).toMatchObject({
+      revision: 1,
+      commandCursor: 3,
+      nextSequence: original.firstSequence,
+      catalog: genesis.catalog,
+      timeline: genesis.timeline,
+      writerEpoch: original.writerEpoch,
+    });
+    expect(before.source.read().entity(donor)?.status).toBe("live");
+    expect(before.source.read().entity(recipient)).toBeUndefined();
+    expect(before.source.read().relations(donor, edge.relation, "out", undefined, 2)).toEqual([]);
+    expect(before.source.receipt(cancelled.outcome.commandId)).toEqual(cancelled);
+    expect(before.source.receipt(observed.commandId)?.outcome).toEqual(observed);
+    expect(before.source.receipt(joined.intent.commandId)).toBeUndefined();
+    expect(after.source.head()).toMatchObject({ revision: 2, commandCursor: 4 });
+    expect(after.source.read().relations(donor, edge.relation, "out", undefined, 2)).toEqual([
+      edge,
+    ]);
+    expect(after.source.read().entity(recipient)?.status).toBe("live");
+    expect(after.source.receipt(joined.intent.commandId)).toEqual(before.receipt);
+    expect("begin" in before.source || "fork" in after.source || "prepare" in after.source).toBe(
+      false,
+    );
+    expect(Object.isFrozen(before.source)).toBe(true);
+    expect(source.readPublicationBoundary(structuredClone(original), "before")).toBeUndefined();
+    expect(() => source.readPublicationBoundary(original, "before", 2)).toThrow("receipt limit");
+  }
+
+  expect(journal.readPublicationBoundary(transition, "before")?.source.head().catalog).toBe(
+    genesis.catalog,
+  );
+  expect(journal.readPublicationBoundary(transition, "after")?.source.head().catalog).toBe(
+    nextLock,
+  );
+  expect(ready.read().entity(donor)?.status).toBe("destroyed");
+  expect(journal.captureRootCheckpoint()).toEqual(archived);
+  const legacy = WorldJournal.replay(genesis, archived.batches, archived.head.writerEpoch);
+  const eventOnly = legacy.batchAtRevision(2);
+  assert(eventOnly);
+  expect(legacy.readPublicationBoundary(eventOnly, "before")).toBeUndefined();
+
+  const childOnly = id("child:unrelated");
+  const child = await publish(fork, await admit(fork, "child", ["own"]), {
+    bindings: { own: childOnly },
+    events: [{ kind: "Entity.Genesis", entity: { id: childOnly, types: ["frames:Object"] } }],
+  });
+  const childBatch = fork.batchAtRevision(child.revision);
+  assert(childBatch);
+  expect(fork.admittedBatch(childBatch)?.outcome).toEqual(child);
+  // The root implementation deliberately cannot flatten child-owned history.
+  expect(fork.readPublicationBoundary(childBatch, "before")).toBeUndefined();
+}, 8_000);

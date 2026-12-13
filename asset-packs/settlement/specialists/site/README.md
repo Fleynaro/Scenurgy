@@ -159,6 +159,14 @@ view; do not reconstruct intent from a recipe salt or ignore an outgoing
 `site:servedBy` edge on cold Site recovery. No such merged authoring or
 cold relationship format is installed by this read check.
 
+Ordinary Site restore can now consume the
+[shared authenticated historical read](../../../../packages/world/history/README.md)
+without receiving a journal writer. The [cold native dependency test](../../../../tests/integration/generation/site-placed-floor-read.test.ts)
+reopens the donor before the recipient birth and sees only its original edges;
+the full cold view still verifies the later native relationship. A joined SDK
+relationship must supply its own positive proof against that captured prefix
+and account for every edge in the full view. No live floor lease is minted
+from this read-only archive facade.
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source

@@ -44,6 +44,7 @@ import type {
   ConstraintWitness,
   Proposal,
   RelationRecord,
+  WorldHistoryReader,
   WorldJournal,
   WorldView,
 } from "@scenurgy/world";
@@ -311,7 +312,7 @@ type RestoredSite = SiteRecord & {
  * @returns Checked original construction.
  * Cold recovery validates the same stock, cells and joins without invoking a placement search. */
 export function restoreSite(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   inspect?: SiteObserver,
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
@@ -333,15 +334,11 @@ export async function restoreSiteFloor(
   signal?: AbortSignal,
 ): Promise<SiteFloorRead> {
   signal?.throwIfAborted();
-  const { floor } = await recoverSite(
+  const { floor } = await recoverSite(journal, undefined, installation, undefined, undefined, {
     journal,
-    undefined,
-    installation,
-    undefined,
-    undefined,
-    freezeData(structuredClone(demand)),
-    signal,
-  );
+    demand: freezeData(structuredClone(demand)),
+    ...(signal && { signal }),
+  });
   return floor ?? { kind: "Unresolved", reason: "IncompleteContext" };
 }
 
@@ -351,17 +348,19 @@ export async function restoreSiteFloor(
  * @param course - Independent active course prerequisite.
  * @param demand - Optional display read, mutually exclusive with support.
  * @param support - Optional independent support read of one already verified body.
- * Its exact delivered phase may differ from the main optimistic frontage envelope.
- * @param supportSignal - Optional lifetime of that external read only.
+ * The live issuer is explicit; a historical read facade never acquires that lease.
  * @returns Original checked Site and only the requested live observation port. */
 async function recoverSite(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   inspect?: SiteObserver,
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
   demand?: ReadbackDemand,
-  support?: SiteFloorDemand,
-  supportSignal?: AbortSignal,
+  support?: {
+    readonly journal: WorldJournal;
+    readonly demand: SiteFloorDemand;
+    readonly signal?: AbortSignal;
+  },
 ): Promise<RestoredSite & { readonly floor?: SiteFloorRead }> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
@@ -371,7 +370,7 @@ async function recoverSite(
   let checked: CheckedSite | undefined;
   let cold: ColdDistrictMeasurements | undefined;
   for (const entry of survey.entries) {
-    supportSignal?.throwIfAborted();
+    support?.signal?.throwIfAborted();
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     cold = ColdDistrictMeasurements.open(entry.data.request, entry.data.plan, kit);
@@ -443,7 +442,7 @@ async function recoverSite(
       await verifyPassage(checked, kit, batch.outcome.hash, course?.read, course?.signal);
     }
   }
-  supportSignal?.throwIfAborted();
+  support?.signal?.throwIfAborted();
   const current = () => journal.read() === view && journal.head().writerEpoch === head.writerEpoch;
   const delivery =
     demand && checked && collectReadback(checked, head.catalog, demand, current, kit.stock);
@@ -483,7 +482,14 @@ async function recoverSite(
       ("kind" in continuation ? { continuationPolicies: continuation } : { continuation })),
     ...(delivery && { readback: delivery.seal() }),
     ...(support && {
-      floor: measureSiteFloor(checked, kit, support, journal, { head, view }, supportSignal),
+      floor: measureSiteFloor(
+        checked,
+        kit,
+        support.demand,
+        support.journal,
+        { head, view },
+        support.signal,
+      ),
     }),
   };
 }
@@ -504,7 +510,7 @@ interface SiteEntry {
 /** @param view - One exact World revision. @returns Indexed records in publication order.
  * @param journal - Matching bounded event prefix (at most 100 domain revisions).
  * Each continuation is found through its original immutable binding, including after destruction. */
-export function siteHistory(view: WorldView, journal: WorldJournal) {
+export function siteHistory(view: WorldView, journal: WorldHistoryReader) {
   const roots = view.byType(siteRoot, undefined, 2);
   const root = roots[0];
   if (!root || roots.length !== 1) return;

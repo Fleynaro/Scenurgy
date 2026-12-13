@@ -14,4 +14,18 @@ A trusted host can pre-authorize up to 32 complete alternatives on the same Worl
 
 `birthBatch(owner)` retrieves the first event batch containing the owner's genesis, including on a recovered timeline and after destruction. Looking up the first batch in a journal would attribute every later object to the wrong request.
 
+`admittedBatch(batch)` confirms the live/recovered index's exact original
+batch and paired terminal admission. Equal copies and event-only imports
+cannot nominate author custody. `readPublicationBoundary(batch, "before" |
+"after", limit)` replays an original root batch's complete bounded prefix
+through the same event/receipt codec, returning only frozen read functions.
+Before a publication includes receipt-only bindings and cancellations in
+their original order, even when they finished during that attempt. It does
+not restore the earlier admission-time cursor, a worker lease, or a write
+grant. The same originating prefix can be read on a Continue fork; this
+reader refuses a child-owned cut rather than flattening its ancestry.
+An intervening catalog transition uses the earlier pin before the cut.
+The default and maximum are 100 terminal records, not a scanned scene or an
+unbounded history. See the [replay and custody regression](../../../tests/integration/world/root-checkpoint.test.ts).
+
 [Subject constraints](../state/README.md) share the same revision and command fences as the resulting domain batch. An ordinary grant for entities, edges or bindings cannot write a constraint. The selected whole authorization must include its exact owner and constraint type. The host verifies the candidate and the installed reader interprets the payload under the saved catalog during cold recovery.

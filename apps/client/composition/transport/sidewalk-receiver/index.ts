@@ -21,7 +21,7 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { literalScale } from "@scenurgy/settlement-pack/transport/literal-exact";
-import type { WorldJournal } from "@scenurgy/world";
+import type { WorldHistoryReader } from "@scenurgy/world";
 import { frontierPacketBytes } from "../../../compute/site/packet";
 import { readSiteSurfaces } from "../../../rendering/site/physical-surfaces";
 import { siteForLock } from "../../site-installation";
@@ -81,7 +81,7 @@ export const sidewalkReceiverCurrent = (receiver: object) => leases.get(receiver
 /** @param journal - Original signed ordinary World, live or restored cold.
  * @param signal - Read lifetime. @returns A sparse independently authenticated station read;
  * neither plot creation, world mutation nor an exterior authority grant takes place. */
-export async function openSidewalkRead(journal: WorldJournal, signal: AbortSignal) {
+export async function openSidewalkRead(journal: WorldHistoryReader, signal: AbortSignal) {
   signal.throwIfAborted();
   const { head, view } = journal.snapshot();
   if (head.revision !== 1) return;

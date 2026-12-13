@@ -1,29 +1,13 @@
 import { canonicalJson, type DurableId } from "@scenurgy/contracts";
 import { siteRoot } from "@scenurgy/settlement-pack";
 import { siteFrame } from "@scenurgy/settlement-pack/specialists";
-import { WorldJournal, type EventBatch, type WorldGenesis } from "@scenurgy/world";
+import type { EventBatch, WorldJournal } from "@scenurgy/world";
 import type { GenerationSnapshot } from "@scenurgy/generation";
 
 /** @param journal - Original or recovered journal. @param birth - Exact event batch.
  * @returns Its genuine gateway receipt, not a legacy receipt synthesized from events. */
 export function admittedBirth(journal: WorldJournal, birth: EventBatch) {
-  const terminal =
-    journal.head().timeline === birth.timeline
-      ? journal.receipt(birth.outcome.commandId)
-      : journal.inheritedReceipt(birth.timeline, birth.outcome.commandId);
-  if (
-    terminal?.kind === "Committed" &&
-    terminal.admission?.normalizerVersion === 1 &&
-    terminal.world === birth.world &&
-    terminal.timeline === birth.timeline &&
-    terminal.catalog === birth.catalog &&
-    terminal.writerEpoch === birth.writerEpoch &&
-    terminal.firstSequence === birth.firstSequence &&
-    terminal.cursor <= journal.head().commandCursor &&
-    canonicalJson(terminal.outcome) === canonicalJson(birth.outcome)
-  )
-    return terminal;
-  return undefined;
+  return journal.admittedBatch(birth);
 }
 
 /** @param journal - Exact live or cold writer, never supplied by a requirement.
@@ -84,25 +68,13 @@ export function fixtureSitePrefix(
     census.assets.some(({ owner }) => !expected.has(owner) || view.entity(owner)?.status !== "live")
   )
     return;
-  const genesis: WorldGenesis = {
-    world: first.world,
-    timeline: first.timeline,
-    seed: head.seed,
-    catalog: first.catalog,
-    revision: 0,
-    nextSequence: 1,
-    writerEpoch: first.writerEpoch,
-  };
-  // At cold read only this local projection reaches restoreSite. Never use it
-  // to award the writer grant: publication is fenced to the real journal.
+  // Keep the genuine live authority when possible. A cold, read-only prefix
+  // comes from the common paired journal indexes, not a synthesized writer.
   const source =
     head.revision === 1 && !head.parent
       ? journal
-      : WorldJournal.recover(genesis, {
-          head: { ...genesis, revision: 1, nextSequence: first.nextSequence, commandCursor: 1 },
-          batches: [first],
-          receipts: [receipt],
-        });
+      : journal.readPublicationBoundary(first, "after", 1)?.source;
+  if (!source) return;
   return {
     source,
     surface,

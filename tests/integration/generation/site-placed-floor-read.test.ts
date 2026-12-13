@@ -593,6 +593,20 @@ it("keeps the legacy Site grant closed to independent Asset SDK recipes", async 
     relation: supportRelation,
   });
   expect(cold.read().asset(demand.source.owner)).toEqual(previousOwner);
+  const fresh = native.outcome.bindings.extra;
+  assert(fresh);
+  const birth = cold.birthBatch(fresh);
+  assert(birth);
+  const boundary = cold.readPublicationBoundary(birth, "before");
+  assert(boundary);
+  const originalRoom = await restoreSite(boundary.source, undefined, kit);
+  expect(originalRoom.edges).not.toContainEqual({
+    from: demand.source.owner,
+    to: fresh,
+    relation: supportRelation,
+  });
+  expect(boundary.source.read().asset(fresh)).toBeUndefined();
+  expect(boundary.source.read().asset(demand.source.owner)).toEqual(previousOwner);
 }, 20_000);
 
 // This composition is a test of the existing generic verification seam, not

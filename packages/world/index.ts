@@ -6,6 +6,7 @@ export { coveredByExclusiveClaims } from "./state/reservations";
 export { occupiedAssetBounds } from "./history/asset-binding";
 export type { AssetBinding, AssetBindingGrant } from "./history/asset-binding";
 export { WorldJournal } from "./history/journal";
+export type { WorldHistoryReader, WorldPublicationBoundary } from "./history/journal";
 export type { CommandIntent, CommandCancellation, CommandCancellationGrant, MutationGrant, Attempt, Proposal, CheckedProposal, ProposalVerifier, Prepared, BeginResult, WorldJournalOptions } from "./history/journal";
 export type { CommandInstrumentation, CommandObservation, CommandPhase } from "./history/command-observation";
 export { WorldQuery } from "./access/query";
