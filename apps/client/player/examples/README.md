@@ -4,6 +4,10 @@
 
 On `/world.html`, choose **Browse world presets**. From Models, **World presets** opens the same library. Search by subject and combine **Scene type**, **World scale** and **With previews**. Select a picture to enlarge it. **Esc** returns to the shelf or closes it without changing the current draft. **Load draft** replaces the requirements after the original file passes normal import checks. Edit them, then choose **Generate world**. Browsing never starts a World.
 
+Search also recognizes Russian scene terms and selected subject aliases, such as
+`квартал высотки`, `лес озеро`, `пещера` and `диван`. These aliases affect only
+which cards are shown; the original Director instructions are unchanged.
+
 The [illustrated library](result-manifest.ts) includes the original examples plus [Turned district](linked-turned.json), [Thicket trail](thicket-trail.json), [Native lounge](native-lounge.json), [West-facing gallery](west-gallery.json), [Rock ledge](rock-ledge.json) and [Mountain cleft](metric-rift.json). These are inputs, not new World types. [CPU results and measured plans](results/README.md) are labeled separately from Player images. The lounge view isolates two sofas from different homes. The observatory and [four other Levels](../../../../asset-packs/levels/world/README.md#four-generated-worlds) show one documented frame per draft. Historical pictures from other catalogs are not reused. Missing pictures never disable editing.
 
 For the original list, choose **Ready-made examples**, select a card under **World drafts**, then **Generate world**. The same draft can be edited, inspected as Director JSON or downloaded. Each [catalog entry](catalog.ts) carries a version, title, description and a plain, downloadable generation preset. Only the catalog digest and setting resolve an installed capability. The browser allocates a fresh address before re-admission. These small exercises are independent of the full P01–P10 release compositions.

@@ -246,10 +246,36 @@ export interface PresetFilters {
 }
 export const allPresets: PresetFilters = { query: "", scene: "", scale: "", illustrated: false };
 
+// Presentation-only discovery. These terms describe what the verified examples
+// contain; a search match cannot set a field or change a generation requirement.
+const searchAliases = new Map<string, string>([
+  ["Terrain", "природа местность рельеф"],
+  ["City", "город застройка городские"],
+  ["Interior", "интерьер помещение"],
+  ["Neighborhood", "район квартал"],
+  ["Region", "регион область"],
+  ["Level", "уровень"],
+  ["Room", "комната"],
+  ["linked-turned", "кварталы улица высотки офис"],
+  ["thicket-trail", "лес тропа озеро берег склон кусты ёлки хвоя"],
+  ["metric-rift", "пещера ущелье спуск"],
+  ["native-lounge", "диван диваны гостиная мебель"],
+  ["west-gallery", "лестница здание галерея этаж"],
+  ["turning-courts", "лестница галерея двор этаж"],
+  ["wet-bridge-survey", "река мост берег"],
+  ["rock-ledge", "скала уступ камни"],
+  ["cove", "бухта берег озеро"],
+  ["orchard", "сад роща"],
+]);
+
+/** @param text - Display text or a typed query. @returns Comparable search text,
+ * treating Russian ё and е alike without changing how either is displayed. */
+const searchText = (text: string) => text.normalize("NFKC").toLowerCase().replaceAll("ё", "е");
+
 /** @param filters - Independent facets plus case-insensitive search terms.
  * @returns Ordered exact references, without reading or admitting any request. */
 export function filterPresets(filters: PresetFilters): readonly PresetCard[] {
-  const words = filters.query.toLowerCase().trim().split(/\s+/);
+  const words = searchText(filters.query).trim().split(/\s+/);
   return presetCards.filter(({ example, scene, scale, image }) => {
     if (
       (filters.illustrated && !image) ||
@@ -257,9 +283,18 @@ export function filterPresets(filters: PresetFilters): readonly PresetCard[] {
       (filters.scale && filters.scale !== scale)
     )
       return false;
-    const description = [example.title, example.description, scene, scale, image?.alt]
-      .join(" ")
-      .toLowerCase();
+    const description = searchText(
+      [
+        example.title,
+        example.description,
+        scene,
+        scale,
+        image?.alt,
+        searchAliases.get(scene),
+        searchAliases.get(scale),
+        searchAliases.get(example.id),
+      ].join(" "),
+    );
     return words.every((word) => description.includes(word));
   });
 }

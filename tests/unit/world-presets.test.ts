@@ -43,6 +43,19 @@ describe("World preset shelf", () => {
     expect(filterPresets({ ...filters, query: "abc*?" })).toEqual([]);
     expect(filterPresets(allPresets)).toEqual(presetCards);
   });
+  it("finds featured results in Russian without altering the selected Director request", () => {
+    const find = (query: string, scene = "") =>
+      filterPresets({ ...allPresets, query, scene, illustrated: true }).map(
+        ({ example }) => example,
+      );
+    expect(find("  ЛЕС ОЗЕРО  ").map(({ id }) => id)).toEqual(["thicket-trail"]);
+    expect(find("елки озеро").map(({ id }) => id)).toEqual(["thicket-trail"]);
+    expect(find("квартал высотки", "City").map(({ id }) => id)).toEqual(["linked-turned"]);
+    expect(find("пещера").map(({ id }) => id)).toContain("metric-rift");
+    const lounge = presetCards.find(({ example }) => example.id === "native-lounge")?.example;
+    expect(find("диван")[0]).toBe(lounge);
+    expect(find("диван", "City")).toEqual([]);
+  });
   it("renders independent keyboard controls without submitting, granting or serializing requests", () => {
     const launcher = renderToStaticMarkup(createElement(PresetLauncher, {}));
     const html = renderToStaticMarkup(createElement(PresetLibrary));
