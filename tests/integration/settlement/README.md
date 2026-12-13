@@ -122,6 +122,14 @@ stop window admission. The separate coarse control is **not** a live
 lease. See [profiles and measured spans](../../../asset-packs/settlement/builders/site/descent/README.md#metric-interior-shoulders).
 Run `npm exec -- vitest run tests/integration/settlement/metric-rift.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Phased descents](phase-rift.test.ts) add east and south exterior crossings.
+The old near owner lacks usable support on a narrow uphill strip.
+[Independent triangle cuts](rift-stripe.ts) compare the physical normals
+and recovered grades at each affected detail. The live near and isolated
+far walks both return to signed land. See
+[measured grades and budgets](../../../asset-packs/settlement/builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties).
+Run `npm exec -- vitest run tests/integration/settlement/phase-rift.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Signed river bends](signed-bends.test.ts) reproduces the formerly low
 dry corner on opposite owner axes at 4.5 m and 7.25 m pitch. The
 [native receiver](bend-window.ts) reads two independent 5×5 windows per

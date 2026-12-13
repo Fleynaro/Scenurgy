@@ -43,12 +43,68 @@ function runs(plan: DescentRoute): Reach[] {
   return out;
 }
 
+// Original field frame, including rock beneath the lowest supported reach.
+const bottom = -10.875;
+
+/** @param source - Exact retained inclines between level turns.
+ * @param spacing - Horizontal sample pitch in metres, dividing every
+ * grade interval. @param elevation - Vertical sample pitch in metres.
+ * @returns A single vertical translation for the entire field, in metres.
+ * A shallow ramp landing exactly on a lattice vertex can create a stripe
+ * of near-vertical triangles: the extractor deliberately moves endpoint
+ * ties one fraction into the void. Moving the *sampling frame* before
+ * extraction avoids treating those walls as usable floor.
+ *
+ * The four inclines have the same slope. Drop the level turns; the full
+ * set of floor heights at sample columns is one arithmetic progression.
+ * Fold that progression modulo one Y interval. The centre of its largest
+ * empty arc maximises separation from the nearest level. Work in 1/4096 m
+ * (an eighth-metre pitch times the extractor's 1/512 crossing resolution)
+ * to keep the complete frame translation binary exact in both directions. */
+function floorPhase(source: readonly Reach[], spacing: number, elevation: number): number {
+  const units = 4096,
+    period = elevation * units;
+  const rows: number[] = [];
+  for (const r of source) {
+    // Reuse the same finite grade intervals as the solid field. Each flat
+    // terminal shares its level with one of the sampled ramp endpoints.
+    const steps = (r.end - r.margin) / spacing;
+    for (let i = 0; i <= steps; i++) {
+      const y = r.start[1] - r.fall * i * spacing;
+      rows.push(Math.round((y - bottom) * units) % period);
+    }
+  }
+  // Retain a well-separated old grid. Sixteen units (3.91 mm) exceed
+  // two endpoint substeps on the largest admitted vertical interval.
+  if (rows.every((h) => Math.min(h, period - h) >= 16)) return 0;
+  rows.sort((a, b) => a - b);
+  let largest = 0,
+    shift = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const a = Number(rows[i]),
+      b = rows[i + 1] ?? Number(rows[0]) + period;
+    const m = Math.floor((a + b) / 2) % period;
+    const offset = m > period / 2 ? m - period : m;
+    if (b - a > largest || (b - a === largest && Math.abs(offset) < Math.abs(shift))) {
+      largest = b - a;
+      shift = offset;
+    }
+  }
+  return shift / units;
+}
+
 /** @param plan - Folded axis within the retained dry pad.
  * @param seed - Stable geology stream, independent of tessellation.
  * @param detail - Only this representation is sampled.
+ * @param phased - Permit the single installation-owned sampling offset.
  * @returns A single open ring under the throat and the remaining inward
  * facing walls. Access is granted separately by the indexed readback. */
-export function bore(plan: DescentRoute, seed: number, detail: 8 | 16 | 32): VoidContour {
+export function bore(
+  plan: DescentRoute,
+  seed: number,
+  detail: 8 | 16 | 32,
+  phased = false,
+): VoidContour {
   const spacing = detail === 8 ? 0.75 : detail === 16 ? 0.5 : 0.375;
   // Radial detail costs mainly vertical crossing edges. Sample height
   // independently: a supported plane is reproduced by linear interpolation
@@ -56,6 +112,7 @@ export function bore(plan: DescentRoute, seed: number, detail: 8 | 16 | 32): Voi
   // whether this approximation leaves the shelf or a passage too narrow.
   const elevation = detail === 8 ? 0.875 : detail === 16 ? 0.75 : 0.625;
   const source = runs(plan);
+  const shift = phased ? floorPhase(source, spacing, elevation) : 0;
   const phase = 6.28 * noise(seed, 151, 8),
     tilt = 6.28 * noise(seed, 47, 511);
   const left = plan.side > 0 ? -3 : -plan.wing - 3;
@@ -63,10 +120,13 @@ export function bore(plan: DescentRoute, seed: number, detail: 8 | 16 | 32): Voi
     {
       // Y is offset by an eighth to avoid placing a complete landing
       // exactly on a sample at each detail. The extra halo only shades it.
-      origin: [left, -10.875, -plan.back - 3],
+      origin: [left, bottom, -plan.back - 3],
       spacing: [spacing, elevation, spacing],
       cells: [(plan.wing + 6) / spacing, Math.ceil(10.5 / elevation), plan.back / spacing],
-      sample(x, y, z) {
+      sample(x, h0, z) {
+        // Density, support and all three gradient axes use the exact same
+        // frame. Do not move the recipe's floor or the grading envelope.
+        const y = h0 + shift;
         let value = 10,
           support = -10;
         // Bedding is in metres. Large asymmetric folds move the actual
@@ -118,5 +178,12 @@ export function bore(plan: DescentRoute, seed: number, detail: 8 | 16 | 32): Voi
     { maxFaces: detail === 8 ? 8192 : detail === 16 ? 16384 : 32768 },
   );
   if (boundary.kind !== "Built") throw Error("Rock lattice: " + boundary.reason);
+  // Return the field in the original owner frame before joining the rim.
+  // A rigid translation leaves every sampled normal, index and attribute
+  // intact; there is no projection of selected vertices onto a plane.
+  if (shift) {
+    const p = boundary.contour.positions;
+    for (let i = 1; i < p.length; i += 3) p[i] = Number(p[i]) + shift;
+  }
   return boundary.contour;
 }

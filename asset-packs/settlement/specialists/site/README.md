@@ -670,6 +670,12 @@ is selected by `descentSitePack({ fallMm: 4500, gradePermille: 205, bank: "eithe
 It still serves `rift:NarrowDescent`. It is not interchangeable with the
 original 1.2 pin or permission to replace signed neighbour terrain.
 
+For graded strips crossing an exact field sample, add
+`floorFit: "phase/v1"` to the metric offer to pin the
+[optional 1.4 field frame](../../builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties).
+It retains the same director request and physical checks. Omitting it
+keeps 1.3 unchanged, including its refusals.
+
 ## Optional connected field
 
 [habitatSitePack](habitat.ts) registers a `habitat:basin` provider of the

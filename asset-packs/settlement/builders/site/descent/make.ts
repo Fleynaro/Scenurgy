@@ -53,7 +53,7 @@ export function buildDescent(
         plan,
         s,
         edge,
-        bore(plan, seed, detail),
+        bore(plan, seed, detail, q.floorFit === "phase/v1"),
         noise(seed, 47, 511) * 6.28,
         apron?.stock,
       );

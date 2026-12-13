@@ -18,6 +18,9 @@ export interface DescentDemand {
   /** Keep the interior neck in metres rather than stretching its bulge
    * into the width of a coarse survey. Omit for the original dry rift. */
   readonly throatFit?: "metric/v1";
+  /** Sample all ramps in a single phase clear of tied floor vertices.
+   * Absent on all historical offers, including the metric shoulder. */
+  readonly floorFit?: "phase/v1";
 }
 
 /** A dry single-turn helix tessellated along the actual slope breaks.
@@ -58,6 +61,8 @@ export function routeDescent(request: DescentDemand, seed: number): DescentRoute
         request.talus > 48)) ||
     (request.throatFit !== undefined &&
       (!Object.is(request.throatFit, "metric/v1") || request.talus === undefined)) ||
+    (request.floorFit !== undefined &&
+      (!Object.is(request.floorFit, "phase/v1") || request.throatFit !== "metric/v1")) ||
     !["west", "east", "either"].includes(bank) ||
     !Number.isSafeInteger(seed)
   )

@@ -1013,6 +1013,15 @@ the lease off spawn. Standard and the raised Rock ledge are separate.
 This does not authorize digging on remote pages or arbitrary edits to a
 retained substrate; mobile and first-person browser evidence remain open.
 
+**Dry rift support at aligned grades · 2026-12-13 · P20 IN_PROGRESS.**
+A ramp intersecting exact lattice levels could lose support across its
+full width. [Optional rift 1.4](../asset-packs/settlement/builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties)
+chooses a single sampling translation before extracting the whole passage.
+[Two cold Worlds](../tests/integration/settlement/phase-rift.test.ts) cross
+the east and south survey edges on foot, descend and climb back. The 1.3
+reader, existing Player import and native admission checks remain intact.
+No grant for wet caves, frontier excavation or live far collision.
+
 **Dry rift throat on coarse mountain surveys · 2026-12-13 · P20 IN_PROGRESS.**
 A field bulge outside the nominal shoulder widened in proportion to the
 entire dry parcel; independently, a raised crest midpoint could invert a

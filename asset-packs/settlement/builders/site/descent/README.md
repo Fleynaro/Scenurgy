@@ -372,3 +372,56 @@ The **entrance** surface belongs to the original graded survey; no claim
 is made to excavate a previously unowned frontier page, wet cave, sloped
 pad or arbitrary cliff. These are physical checks, not a new browser
 capture or mobile performance qualification.
+
+## Keeping graded strips clear of lattice ties
+
+On some descents the requested incline meets a row of Y samples exactly.
+To avoid collapsed faces, the field extractor nudges an endpoint crossing
+inwards by one substep. Over a full strip this can produce a narrow wall
+across the floor. The ordinary support reader correctly refuses the walk.
+Do not turn these faces into floor labels or fill the gap with a hidden slab.
+
+The optional `rift` 1.4 offer keeps the 1.3 metric mouth but uses a separate
+installation pin on writer, Worker and restorer. For example:
+
+```ts
+descentSitePack({
+  fallMm: 4375, gradePermille: 240, bank: "west",
+  throatMm: 4610, talus: 17, throatFit: "metric/v1", floorFit: "phase/v1",
+});
+```
+
+[Field extraction](field.ts) visits the four grade intervals at the chosen
+horizontal pitch, including both endpoints. If every sampled height is at
+least 16/4096 m from a lattice level, the original frame stays unchanged.
+Otherwise fold the heights into one vertical period and centre the frame
+in the largest empty interval. One binary translation applies to the
+whole density, support and gradient field, not to selected floor faces.
+Return the extracted positions to the owner frame before joining the rim.
+At most 108 scalar heights need sorting, followed by a single pass over
+the shifted vertices. No retries, increased sampling or changes to the
+reader's floor, headroom, aperture or face limits are involved.
+
+[Two cold Worlds](../../../../../tests/integration/settlement/phase-rift.test.ts)
+first reproduce `Floor` on leg 6 with the exact 1.3 near owner. Both new
+operators retain the old throat width at each detail. Detail 32 was
+already clear in both Worlds: its complete owner streams remain identical.
+A separate 4.000 m fall at 225 mm/m reproduces the defect at detail 8;
+3.900 m at 245 mm/m reproduces it on a different ramp at 32.
+
+| World seed | Exterior entry / interior turn | Pitch / relief | Fall / grade limit | Faces 8 / 16 / 32 | Round trip |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 661241 | east / west | 4.63 / 18.4 m | 4.375 m / 240 mm/m | 8,037 / 15,855 / 29,091 | 1,352 ticks |
+| 237499 | south / east | 5.36 / 27.1 m | 5.000 m / 238 mm/m | 9,053 / 17,415 / 31,159 | 1,406 ticks |
+
+[Independent indexed rays](../../../../../tests/integration/settlement/rift-stripe.ts)
+sample both shoulders and the interior of each suspect strip. On the
+near defect the upward normal component was roughly 0.555; the new
+floor exceeds 0.95 and stays within 3 mm of the intended grade. The
+[Havok control](../../../../../tests/integration/settlement/rift-walk.ts)
+crosses from an adjacent signed page, traverses both shelves and returns.
+Each 25-page window matches a separately admitted old profile with a
+different fall on the same survey. Only near has a live lease; the coarse
+body is an isolated control. This opt-in does not replace the previous
+Player import, authorise wet excavation or guarantee every requested
+rock volume fits the existing budgets.

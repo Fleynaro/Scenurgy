@@ -42,14 +42,21 @@ type Walker = Pick<SiteGround, "current" | "advance" | "controller">;
 const signal = new AbortController().signal;
 
 /** @param item - Ground incision with its single outward approach.
- * @param pitch - Survey spacing. @returns Outward page and entry frame.
- * The mouth faces a low border station, the open-air apron remains
+ * @param pitch - Survey spacing. @param size - Retained side length in cells.
+ * @returns Outward page and entry frame.
+ * The mouth faces a border station, the open-air apron remains
  * exactly one full pitch, and only the following quad is signed land. */
-function entrance(item: SitePlacement, pitch: number) {
+function entrance(item: SitePlacement, pitch: number, size: number) {
   const [dx, dz] = dirs[item.turn],
     [x, z] = front(item);
-  assert((dx === -1 && x === 0) || (dz === -1 && z === 0));
-  const peer: Cell = [Math.floor((x + dx) / frontierSide), Math.floor((z + dz) / frontierSide)];
+  const end = size - 1;
+  assert(dx !== 0 ? x === (dx < 0 ? 0 : end) : z === (dz < 0 ? 0 : end));
+  // Quad ownership follows its lower station, not the sample to which
+  // the walker is heading. Positive faces keep the last survey index.
+  const peer: Cell = [
+    Math.floor(Math.min(x, x + dx) / frontierSide),
+    Math.floor(Math.min(z, z + dz) / frontierSide),
+  ];
   return {
     dx,
     dz,
@@ -74,7 +81,7 @@ function roundTrip(
   ray: ContactQueries["ray"],
 ) {
   const pitch = w.plan.cellSize,
-    { dx, dz, external, start } = entrance(item, pitch);
+    { dx, dz, external, start } = entrance(item, pitch, w.plan.size);
   const checked = inspectDescent(item, materializeDescent(q, item, pitch, w.plan.seed, detail), q);
   assert(checked.kind === "Measured");
   const ox = (item.at[0] + 0.5 - w.plan.size / 2) * pitch - origin[0],
@@ -172,13 +179,14 @@ function detachedBody(mesh: SiteGeometry, item: SitePlacement) {
 }
 
 /** @param w - Restored installation after the metric upgrade.
- * @param older - Independently materialized wider old control at the same site.
+ * @param older - Independently materialized legacy control at the same site.
  * @param item - Exact placement. @param q - Metric grant.
  * @returns Steps over live near and detached coarse test bodies. */
 export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: DescentDemand) {
   const { request, plan, kit, cold } = w,
     pitch = plan.cellSize;
-  const { peer, external } = entrance(item, pitch);
+  const { peer, external, dx, dz } = entrance(item, pitch, w.plan.size);
+  const centre: Cell = [Math.max(0, peer[0] - 1), Math.max(0, peer[1] - 1)];
   const fieldOf = (s: Trial) => planSiteFrontier(s.request, s.plan, s.kit.stock, s.kit);
   const field = fieldOf(w),
     previous = fieldOf(older);
@@ -207,8 +215,8 @@ export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: 
       try {
         for (let i = 0; i < 25; i++) {
           // Deliver the transverse trial in reverse address order.
-          const k = item.turn === 2 ? 24 - i : i;
-          const cell: Cell = [(k % 5) - 2, Math.floor(k / 5) - 2];
+          const k = dx === 0 ? 24 - i : i;
+          const cell: Cell = [centre[0] + (k % 5) - 2, centre[1] + Math.floor(k / 5) - 2];
           const { geometry } = await read(cell, signal);
           const before = buildFrontierBlock(previous, cell).geometry;
           expect(geometry && fingerprint(geometry)).toBe(before && fingerprint(before));
@@ -228,8 +236,8 @@ export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: 
         expect(worker.detached()).toBe(true);
         const missing = blocks.filter((b) => b.cell?.[0] !== peer[0] || b.cell[1] !== peer[1]);
         expect(missing.length).toBe(24);
-        expect(physical.admit([0, 0], missing)).toBe(false);
-        expect(physical.admit([0, 0], blocks), physical.rejection).toBe(true);
+        expect(physical.admit(centre, missing)).toBe(false);
+        expect(physical.admit(centre, blocks), physical.rejection).toBe(true);
         const live = physical.ready;
         assert(live);
         expect(live.water).toBeGreaterThan(0);
@@ -269,8 +277,12 @@ export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: 
   // query strip to the common transverse span of that page and the
   // retained survey, not a fictitious rectangular ring of neighbours.
   const half = (plan.size - 1) / 2;
-  const low = (i: 0 | 1) => (peer[i] * frontierSide - half) * pitch;
-  const high = (i: 0 | 1) => (peer[i] === 0 ? frontierSide - half : half) * pitch;
+  const axes = [dx, dz] as const;
+  const low = (i: 0 | 1) => ((axes[i] > 0 ? 0 : peer[i] * frontierSide) - half) * pitch;
+  const high = (i: 0 | 1) => {
+    const top = (peer[i] + 1) * frontierSide - half;
+    return (axes[i] < 0 ? half : axes[i] > 0 ? top : Math.min(top, half)) * pitch;
+  };
   const far = await withNativeContacts(
     {
       frame: siteFrame,
