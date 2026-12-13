@@ -91,6 +91,25 @@ Opting into both mounted interiors and damage adds exact room owners:
 These figures describe metadata, separate from geometry upload and runtime
 working memory.
 
+**Try it:** open the Venator card and select **Destruction range**. The
+range requests the opt-in recipe for the active settings without changing
+the ordinary gallery build. Click a surface or press Space to send an arcade
+projectile; use WASD to fly. **Power**, **Radius**, **Gravity** and **Freeze on
+hit** are range controls. **Reset damage** restores the same intact build.
+See the [range guide](../../../../../apps/client/gallery/range/README.md)
+for controls and the reproducible Chromium test.
+
+| First impact                                                                     | Ion pulse at a second site                                                             | Two openings after effects expire                                                        |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [![Arcade projectile hits below the bridge](range-impact.jpg)](range-impact.jpg) | [![Blue impact with the first breach still visible](range-pulse.jpg)](range-pulse.jpg) | [![Persistent openings in the intact remainder](range-breaches.jpg)](range-breaches.jpg) |
+
+These are actual HD Babylon captures from the Models flight range. The two
+hits use 77% at 1.00× and 78% at 0.95×, respectively. [A third hit along the
+same line](range-repeat.jpg) at 80% and 1.10× strikes deeper hull through the
+second opening and expands it. The range retains cut
+geometry when particles expire; it does not persist it into World saves or
+simulate a whole ship's deformation.
+
 ## Historical views only · retained World v1
 
 The models, facts, geometry checks and registry tables below describe the
