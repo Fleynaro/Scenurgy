@@ -24,3 +24,7 @@ The [Theed Palace hangar](naboo/theed-palace/hangar/README.md) uses a vault bay,
 [General’s Quarters](invisible-hand/generals-quarters/README.md) is the flagship’s observation room, not the command bridge. Its panoramic hull, [observation deck kit](invisible-hand/kit/README.md), rear Levels connection and [furnishings](../props/invisible-hand/README.md) are independently configurable. The room is a metre-space interior model, not a modification of the existing ship exterior or a claim that both are automatically colocated in World.
 
 The [Observation Route](invisible-hand/observation-route/README.md) joins the quarters to the turbolift lobby by reusable [transfer corridors](invisible-hand/transfer-corridors/README.md). The [turbolift modules](invisible-hand/turbolifts/README.md) can be built and configured independently.
+
+## Death Star
+
+The [Death Star hangar sector](death-star/README.md) connects the two bays, upper observation galleries, service decks and Hall 1. Each room and compatible corridor also has its own Models card.

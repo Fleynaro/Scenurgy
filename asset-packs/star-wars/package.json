@@ -8,6 +8,8 @@
     "./gallery": "./gallery.ts",
     "./manifest": "./manifest.ts",
     "./wearables": "./wearables.ts",
+    "./levels/death-star/station": "./levels/death-star/station/index.ts",
+    "./levels/death-star/flight": "./levels/death-star/flight.ts",
     "./levels/theed-power-core": "./levels/naboo/theed-palace/power-core/index.ts",
     "./levels/walkway": "./levels/walkway/index.ts",
     "./props/console": "./props/console/index.ts",

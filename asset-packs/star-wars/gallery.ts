@@ -1,4 +1,6 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { deathStarFlightCards } from "./levels/death-star/flight";
+import { stationCards } from "./levels/death-star/station";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -53,6 +55,8 @@ export default [
   invisibleHand,
   millenniumFalcon,
   deathStar,
+  ...deathStarFlightCards,
+  ...stationCards,
   laat,
   munificent,
   imperial,
