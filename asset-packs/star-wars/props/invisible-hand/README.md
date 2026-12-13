@@ -97,3 +97,5 @@ plates compare the default, independent parameter variations, front, rear, both 
 and near/mid/far perspectives. The numbers are indexed geometry costs, not GPU timings or
 mobile throughput. The displays and lamps are static emissive PBR surfaces. They are not
 operable equipment, a real-time light system or gameplay controls.
+
+- [Command bridge fittings](command-bridge-fittings/README.md): separate configurable console banks, terminals, crew chairs, suspended displays and command chair.

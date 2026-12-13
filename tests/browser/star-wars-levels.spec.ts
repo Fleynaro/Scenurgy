@@ -325,3 +325,36 @@ test("Invisible Hand Main Hangar: assembled bay, independent parked craft and re
     opened,
   );
 });
+
+test("Invisible Hand Forward Bridge: native corridor, physical seal, and inspector export", async ({
+  page,
+}, info) => {
+  await page.addInitScript({
+    path: fileURLToPath(new URL("../../tools/provider-fixtures/no-gamepads.js", import.meta.url)),
+  });
+  await page.goto("/models.html?model=star-wars%2Finvisible-hand-command-bridge");
+  await expect(
+    page.getByRole("heading", { name: "Invisible Hand · Forward Command Bridge", exact: true }),
+  ).toBeVisible();
+  await resident(page);
+  const fact = (name: string) =>
+    page.locator(".model-details dl > div").filter({ hasText: name }).locator("dd");
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Operator banks")).toHaveText("4");
+  await expect(fact("Verified fitting mounts")).toHaveText("25");
+  const open = await capture(page, info, "invisible-hand-command-bridge.png", "perspective");
+  await page.getByRole("button", { name: "Parameters", exact: true }).click();
+  const live = page.getByLabel("Live update");
+  if (await live.isChecked()) await live.uncheck();
+  await page
+    .getByLabel("Preset", { exact: true })
+    .selectOption({ label: "Cold bridge · Sealed aft door" });
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await resident(page);
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(fact("Aft entry")).toHaveText("Sealed");
+  await expect(fact("Operator banks")).toHaveText("2");
+  expect(await capture(page, info, "invisible-hand-command-bridge-sealed.png", "top")).not.toBe(
+    open,
+  );
+});

@@ -1,6 +1,6 @@
 {
   "name": "@scenurgy/star-wars-pack",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,6 +16,13 @@
     "./levels/invisible-hand/observation-route": "./levels/invisible-hand/observation-route/index.ts",
     "./levels/invisible-hand/observation-route/placement": "./levels/invisible-hand/observation-route/placement.ts",
     "./levels/invisible-hand/transfer-corridors": "./levels/invisible-hand/transfer-corridors/index.ts",
+    "./levels/invisible-hand/command-bridge": "./levels/invisible-hand/command-bridge/index.ts",
+    "./levels/invisible-hand/command-bridge/scene": "./levels/invisible-hand/command-bridge/scene/index.ts",
+    "./levels/invisible-hand/command-bridge/scene/audit": "./levels/invisible-hand/command-bridge/scene/audit.ts",
+    "./levels/invisible-hand/command-bridge/scene/gallery": "./levels/invisible-hand/command-bridge/scene/gallery.ts",
+    "./levels/invisible-hand/command-bridge/scene/layout": "./levels/invisible-hand/command-bridge/scene/layout.ts",
+    "./levels/invisible-hand/command-bridge/scene/rail": "./levels/invisible-hand/command-bridge/scene/rail.ts",
+    "./props/invisible-hand/command-bridge-fittings": "./props/invisible-hand/command-bridge-fittings/index.ts",
     "./levels/invisible-hand/main-hangar": "./levels/invisible-hand/main-hangar/index.ts",
     "./levels/invisible-hand/main-hangar-scene": "./levels/invisible-hand/main-hangar-scene/index.ts",
     "./levels/invisible-hand/main-hangar-scene/contact": "./levels/invisible-hand/main-hangar-scene/contact.ts",

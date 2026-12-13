@@ -6,6 +6,7 @@
 - [Observation deck kit](kit/README.md): adjustable deck, stairs, pads, signal lanes and floor mounts.
 - [Transfer corridors](transfer-corridors/README.md): reusable sections and native Levels connections.
 - [Turbolifts](turbolifts/README.md): configurable lobby, shaft landings and cabin.
+- [Forward Command Bridge](command-bridge/scene/README.md): separate forward bridge with its characteristic slanted visor, station banks and a reusable aft port.
 - [Main Hangar](main-hangar-scene/README.md): main flight bay assembled from separately configurable structural, deck, equipment and vehicle modules.
 - [Observation Route](observation-route/README.md): a connected example from General’s Quarters to the turbolifts.
 

@@ -1,4 +1,7 @@
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { bridgeShellCards } from "./levels/invisible-hand/command-bridge";
+import { commandBridgeSceneGallery } from "./levels/invisible-hand/command-bridge/scene/gallery";
+import { bridgeFittingCards } from "./props/invisible-hand/command-bridge-fittings";
 import { mainHangarCards } from "./levels/invisible-hand/main-hangar";
 import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar-deck";
 import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
@@ -50,6 +53,9 @@ export default [
   theedPalaceGallery,
   generalsQuartersGallery,
   observationRouteGallery,
+  commandBridgeSceneGallery,
+  ...bridgeShellCards,
+  ...bridgeFittingCards(starWarsManifest),
   mainHangarSceneGallery,
   ...mainHangarCards,
   hangarDeck,

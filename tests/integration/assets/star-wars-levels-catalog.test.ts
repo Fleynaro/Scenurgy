@@ -63,3 +63,23 @@ it("links both independent object operations only in the current edition", async
     expect(() => previous.catalog.resolve(id, "provider", context, "")).toThrow();
   }
 });
+
+it("admits all independent forward bridge cards and their complete editable presets", async () => {
+  const { builders, catalog } = await discover({
+    "/asset-packs/star-wars/gallery.ts": () => import("@scenurgy/star-wars-pack/gallery"),
+  });
+  expect(catalog.warnings).toEqual([]);
+  for (const [id, category] of [
+    ["invisible-hand-command-bridge", "Levels"],
+    ["invisible-hand-bridge-shell", "Levels"],
+    ["invisible-hand-bridge-shell-visor", "Levels"],
+    ["invisible-hand-bridge-shell-bulkhead", "Levels"],
+    ["invisible-hand-bridge-console", "Props"],
+    ["invisible-hand-bridge-terminal", "Props"],
+    ["invisible-hand-bridge-pendant", "Props"],
+    ["invisible-hand-bridge-seat", "Props"],
+    ["invisible-hand-command-chair", "Props"],
+  ]) {
+    expect(builders.get("star-wars/" + id)?.category).toBe(category);
+  }
+});
