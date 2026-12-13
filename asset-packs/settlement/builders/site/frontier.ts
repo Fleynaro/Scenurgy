@@ -9,7 +9,7 @@ import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import { contourField } from "./contour";
-import { cover, road } from "./landscape";
+import { cover, elevation, road } from "./landscape";
 import { roadBed } from "./roadbed";
 import { SiteMesh, Stock, type SiteGeometry } from "./stream";
 import { metres, sample, terrainQuad, type GroundSample } from "./terrain-surface";
@@ -136,8 +136,8 @@ function writeFrontierBlock(
   const inside = (v: number) => v >= -0.5 && v <= n - 0.5;
   // The committed mesh stops half a pitch beyond its first and last station. Do not
   // stretch a full cell onto that rim: split the straddling quad on the exact cut.
-  const cuts = (i: number, base: number) =>
-    i + base === -1 || i + base === n - 1 ? [i, i + 0.5, i + 1] : [i, i + 1];
+  const divided = (i: number, base: number) => i + base === -1 || i + base === n - 1;
+  const cuts = (i: number, base: number) => (divided(i, base) ? [i, i + 0.5, i + 1] : [i, i + 1]);
   function at(x: number, z: number): GroundSample {
     const gx = x + baseX,
       gz = z + baseZ;
@@ -157,6 +157,37 @@ function writeFrontierBlock(
     const p = sample(gx, gz, retained, frontier.finish, 0, 0, frontier.drainage, frontier.contour);
     return { ...p, pos: [metres(x, local), p.pos[1], metres(z, local)] };
   }
+  // A split grid line continues past the corners of the original survey.
+  // Its midpoint uses at(), not the average of the two end readings. That
+  // changes both the diagonal and the slope under a jittered stem, even in
+  // an otherwise featureless dry field. Reuse the exact shading stencil
+  // and barycentric triangle choice of terrainQuad, including in the halo
+  // when the adjacent signed page owns the actual supporting face.
+  /** @param plan - The signed local survey including its existing two-station halo.
+   * @param x - Fractional column. @param z - Fractional row.
+   * @returns Metres at the jittered XZ, before any dry contour correction. */
+  function clippedSeat(plan: SitePlan, x: number, z: number): number {
+    const i = Math.floor(x),
+      j = Math.floor(z);
+    const splitX = divided(i, baseX),
+      splitZ = divided(j, baseZ);
+    if (!splitX && !splitZ) return elevation(plan, x, z);
+    // The only cut is at half a station on either axis. A clipped quad
+    // never gets a contour fan. Woodland already anchors wet/road margins
+    // at the dry station, outside this interpolation path.
+    const dx = splitX ? 0.5 : 1,
+      dz = splitZ ? 0.5 : 1;
+    const left = x - i >= dx ? i + dx : i,
+      top = z - j >= dz ? j + dz : j;
+    const u = (x - left) / dx,
+      v = (z - top) / dz;
+    const a = at(left, top).pos[1],
+      c = at(left + dx, top + dz).pos[1];
+    return u <= v
+      ? a * (1 - v) + at(left, top + dz).pos[1] * (v - u) + c * u
+      : a * (1 - u) + c * v + at(left + dx, top).pos[1] * (u - v);
+  }
+  const seat = frontier.rootSeat === "halves/v1" ? clippedSeat : elevation;
   for (let z = halo; z < halo + side; z++)
     for (let x = halo; x < halo + side; x++) {
       const gx = x + baseX,
@@ -177,7 +208,7 @@ function writeFrontierBlock(
       if (address(gx, gz, n) >= 0) continue;
       const t = local.tiles[z * size + x];
       if (!t) throw Error("Missing signed station");
-      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours);
+      cover(s, local, x, z, t, [gx, gz], frontier.finish, contours, seat);
       if (!t.road) continue;
       const paved = hasFootways(frontier, gx, gz);
       const collector = issuedCollector(frontier, gx, gz);

@@ -32,6 +32,7 @@ import {
   subalpineSitePack,
   plumeSitePack,
   contourSitePack,
+  seatedSitePack,
 } from "./habitat";
 import { tributaryPermit } from "./tributary";
 import { blockPremisesLimit } from "../../site/regions/contracts";
@@ -238,7 +239,8 @@ export async function installSiteProviders(
         !paths.includes(subalpineSitePack) &&
         !paths.includes(cascadeSitePack) &&
         !paths.includes(plumeSitePack) &&
-        !paths.includes(contourSitePack)) ||
+        !paths.includes(contourSitePack) &&
+        !paths.includes(seatedSitePack)) ||
       !paths.includes(regionalSitePack))
   )
     fault("Signed tributaries require the exact graded field and a sealed regional permit");
@@ -436,6 +438,8 @@ export async function installSiteProviders(
           ((!Object.is(p.landscape.drainage, "headwaters/v1") &&
             !Object.is(p.landscape.drainage, "headwaters/v2")) ||
             !p.landscape.finish)) ||
+        (p.landscape.rootSeat !== undefined &&
+          (!Object.is(p.landscape.rootSeat, "halves/v1") || !p.landscape.finish)) ||
         (p.landscape.contour !== undefined &&
           (!Number.isFinite(p.landscape.contour) ||
             p.landscape.contour < 0 ||
@@ -543,6 +547,7 @@ export async function installSiteProviders(
             ...(p.landscape.drainage && { drainage: p.landscape.drainage }),
             ...(p.landscape.shoulder && { shoulder: p.landscape.shoulder }),
             ...(p.landscape.contour !== undefined && { contour: p.landscape.contour }),
+            ...(p.landscape.rootSeat && { rootSeat: p.landscape.rootSeat }),
             ...(p.landscape.cascade && { cascade: p.landscape.cascade }),
           },
         }),

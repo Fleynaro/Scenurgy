@@ -38,6 +38,7 @@ export {
   cascadeSitePack,
   plumeSitePack,
   contourSitePack,
+  seatedSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

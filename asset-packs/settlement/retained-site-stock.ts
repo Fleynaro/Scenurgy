@@ -1,5 +1,6 @@
 import {
   cascadeSitePack,
+  contourSitePack,
   highlandSitePack,
   plumeSitePack,
   riparianSitePack,
@@ -19,6 +20,7 @@ export default [
   highlandSitePack,
   subalpineSitePack,
   cascadeSitePack,
+  contourSitePack,
   plumeSitePack,
   scopedPaletteSitePack,
   karstSitePack,

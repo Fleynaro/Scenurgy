@@ -1,6 +1,6 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Vec3 } from "@scenurgy/contracts";
-import type { SiteBatch, SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
+import type { Cell, SiteBatch, SiteGeometry, SitePlan } from "@scenurgy/settlement-pack";
 import { expect } from "vitest";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
 import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
@@ -22,16 +22,17 @@ function vertex(batch: SiteBatch, i: number) {
 }
 
 /** @param plan - Recovered physical stations. @param mesh - Exact worker output.
+ * @param clearing - Station indices of the authored opening.
  * @returns Number of independent rules measured against Havok and vision.
  * Select broad vertical faces on stems and broad horizontal faces elsewhere.
  * Probe dry ground near the clear pin, not necessarily through its centre.
  * "Clear" forbids growth and loose rock; it does not forbid water. In the
  * second watershed the exact centre is correctly unsupported river. */
-export function probeNature(plan: SitePlan, mesh: SiteGeometry) {
+export function probeNature(plan: SitePlan, mesh: SiteGeometry, clearing: Cell = [2, 5]) {
   return withGalleryGround(plan, mesh, (ground, surfaces, scene) => {
     const ray = createSolidRayQuery(scene, () => ground.current(), 12, siteWalker.endpointError);
-    const gladeX = (2.5 - plan.size / 2) * plan.cellSize,
-      gladeZ = (5.5 - plan.size / 2) * plan.cellSize;
+    const gladeX = (clearing[0] + 0.5 - plan.size / 2) * plan.cellSize,
+      gladeZ = (clearing[1] + 0.5 - plan.size / 2) * plan.cellSize;
     for (const { end, solid, opaque, upright } of rules) {
       let best: { part: string; score: number; center: Vector3; normal: Vector3 } | undefined;
       for (const batch of mesh.batches)

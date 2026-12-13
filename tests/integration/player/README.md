@@ -14,6 +14,11 @@ The [director brief](p20-nature-input.ts) contains only outlines, area and proxi
 field pressure and survey samples. It never chooses a specimen or calls a builder.
 See the [measured comparison](../../../asset-packs/settlement/builders/site/README.md#forest-pressure-across-a-river-and-a-scree-field).
 
+[Twin basins](p20-basin.test.ts) reuse the [indexed Nature census](nature-census.ts)
+on [two lake surveys](p20-basin-input.ts). [Four-sided ground readings](p20-basin-edges.ts)
+and the [Havok ring](p20-basin-ring.ts) distinguish retained materialization from
+the separately versioned seam receiver. See [measurements and reproduction](../../../asset-packs/settlement/builders/site/README.md#two-lakes-and-signed-root-support).
+
 [Branching hillside](p20-karst.test.ts) uses the [same Standard gateway](montane-author.ts)
 with a [dry network and river basin](p20-karst-input.ts). Both received levels
 must preserve [rock partitions](p20-karst-probe.ts); the native near survey must

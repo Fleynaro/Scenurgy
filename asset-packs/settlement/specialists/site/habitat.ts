@@ -168,3 +168,22 @@ export const contourSitePack: SiteProviderPack = {
     contour: 1,
   },
 };
+
+/** Issue the same surveyed earth and occupants as 1.8. Only the vertical
+ * contact of jittered cover on the signed half-quad lines may change.
+ * Keep 1.8 independently readable; this is not a camera LOD decision. */
+export const seatedSitePack: SiteProviderPack = {
+  ...contourSitePack,
+  version: "1.9.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.9.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+  },
+};

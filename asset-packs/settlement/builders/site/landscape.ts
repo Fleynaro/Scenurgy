@@ -22,9 +22,9 @@ import { woodland } from "./woodland";
 import { metres, sample, terrainQuad, shoreEdge, type GroundSample } from "./terrain-surface";
 export { metres } from "./terrain-surface";
 
-/** Bilinear centre sampling for small surface details within a dry tile. @param p - Survey.
+/** Piecewise-planar (not bilinear) sampling on an unsplit dry tile. @param p - Survey.
  * @param x - Fractional column. @param z - Fractional row. @returns Local elevation. */
-function elevation(p: SitePlan, x: number, z: number): number {
+export function elevation(p: SitePlan, x: number, z: number): number {
   const a = Math.floor(x),
     b = Math.floor(z),
     u = x - a,
@@ -174,7 +174,9 @@ export function land(
  * @param s - Global frame. @param p - Exact cover and protected footprints. @param x - Column.
  * @param z - Row. @param tile - Measured station. @param keyCell - Optional signed seed address.
  * @param finish - Pinned palette and scatter tier; absent for the historical field.
- * @param contours - Same local dry fan used by the actual support mesh. */
+ * @param contours - Same local dry fan used by the actual support mesh.
+ * @param seat - Base dry elevation before a fan displacement. A signed
+ * installation may need the same half-cells as its clipped ground. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -184,9 +186,10 @@ export function cover(
   keyCell: Cell = [x, z],
   finish?: SiteGroundProvider["finish"],
   contours?: ContourField,
+  seat = elevation,
 ): void {
   if (finish) {
-    woodland(s, p, x, z, tile, keyCell, elevation, finish, contours);
+    woodland(s, p, x, z, tile, keyCell, seat, finish, contours);
     return;
   }
   const cs = p.cellSize,

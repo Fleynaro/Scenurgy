@@ -13,7 +13,7 @@ import {
   urbanGradeSitePack,
   urbanWalkSitePack,
 } from "./specialists/site/regional";
-import { contourSitePack } from "./specialists/site/habitat";
+import { seatedSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
@@ -29,7 +29,7 @@ export default [
   districtSitePack,
   cavernSitePack,
   traverseSitePack,
-  contourSitePack,
+  seatedSitePack,
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,

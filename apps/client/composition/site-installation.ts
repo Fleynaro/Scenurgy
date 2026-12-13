@@ -783,6 +783,40 @@ const historical: readonly {
       "urbanrims",
     ],
   },
+  {
+    // Exact shared grading before signed frontier vegetation seats.
+    lock: "31405eea95949d8d0924c359cd349d063a73e7a0e41c788501a4cdb4d11c3f2f",
+    versions: {
+      ...firstOutdoorVersions,
+      karst: "1.2.0",
+      habitat: "1.8.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.6.0",
+      palette: "1.1.0",
+      urbanpairs: "1.1.0",
+      urbanrims: "1.2.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+      "urbanpairs",
+      "urbanrims",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

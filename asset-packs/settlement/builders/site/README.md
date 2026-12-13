@@ -646,6 +646,70 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Two lakes and signed root support
+
+The [basin brief](../../../../tests/integration/player/p20-basin-input.ts)
+asks for two independently constrained lakes, a connected forest of 73
+stations within two pitches of the western lake, 46 scree stations and
+a 19-station clearing. Seven field pins at four stations preserve a ridge,
+a dry opening and strong and weak forest pressure. The director supplies
+neither a species nor an object list. The remainder is chosen by the
+installed Nature resident builders, not by a second scene generator.
+
+These are [measured Standard results](../../../../tests/integration/player/p20-basin.test.ts)
+after **World.Generate**, checkpoint recovery and worker transfer under
+local scheduling. Vegetation is pressure, not an object count. Each cliff
+facet contributes once to the steepness counts, not in proportion to its area.
+
+| Seed | Pitch / uplift (m) | Cover | Lake stations | Spruce / fir / oak / birch | Shrubs / tufts / rocks | Gentle / steep / total land faces |
+| --- | --- | --- | --- | --- | --- | --- |
+| 356093 | 4.25 / 36.8 | 0.80 | 32 + 35 | 87 / 93 / 54 / 23 | 22 / 190 / 88 | 1,132 / 1,122 / 3,438 |
+| 975041 | 3.73 / 31.4 | 0.59 | 32 + 28 | 60 / 58 / 118 / 59 | 10 / 222 / 72 | 1,039 / 987 / 3,222 |
+
+Here gentle means grade below 0.12 and steep means above 1.0, measured
+on the indexed ground and bank faces. Both levels resolve the same
+occupants. Only near geometry supplies physical contacts.
+
+**Uplift at exterior cuts.** The low station owns a signed quad, which
+can carry a neighbour's plant. Four grid lines at −½ and *N*−½ in both
+axes split those quads to meet the survey, including their extensions
+past the corners. A cut gets the actual sampled height, **not** the average
+of the two endpoints. Sampling a jittered tree on the original diagonal
+can therefore put its collar above or below the ground by decimetres.
+
+For new Standard worlds, [seatedSitePack 1.9](../../specialists/site/habitat.ts)
+seals `rootSeat: "halves/v1"`. For each jittered resident on a cut quad the
+[signed builder](frontier.ts) selects the incident half (or quarter at the
+two-axis split), normalizes its XZ coordinates to [0,1] and interpolates
+the three heights on the rendered diagonal. This applies to Nature trees,
+shrubs, grass and rocks, not to a named species. No halo grows, no neighbour
+is generated on demand by this operation and no draw is added. Unsplit
+slopes still take the original diagonal and dry contour correction. Wet or
+road neighbours already force roots to station centres. Catalogue 1.8 keeps
+its original interpretation, including the error; an older World cannot
+acquire the new seat through a camera toggle or substituted worker.
+
+The [perimeter check](../../../../tests/integration/player/p20-basin-edges.ts)
+compares 112 directed edge pairs in each World, including both half-edges
+at every corner. Heights, normals and colour match exactly; the two local
+Float32 coordinate frames agree within 0.01 mm. Across 16 signed pages per
+World, the pre-fix hashes still match the 1.8 reader. In 1.9 only cover Y
+may differ: checked topology, labels, XZ, material, tints, normals and solid
+ground are unchanged. Peak transferred page plus native input was 770,626 B
+against 1.5 MiB, not a GPU memory or mobile timing measurement.
+
+The [independent contact test](../../../../tests/integration/player/p20-basin-ring.ts)
+reconstructs 1,251 trunk centres per tier in the two 5×5 windows. It omits
+the outermost low row and column whose support may lie outside the window.
+Previously 34 collars missed by over 0.25 mm (worst: 306.3 mm). Both
+new tiers stay within 0.01 mm of the actual facets; 46 roots sit on another
+page. Of 67 changed or cross-owner near candidates, 61 native Havok rays
+hit the expected owner within 2.1 mm of the visible collar and six correctly
+report incomplete coverage inside the one-station exclusion apron. This
+does not establish walkability of arbitrary steep slopes.
+
+Run `npm exec -- vitest run tests/integration/player/p20-basin.test.ts --maxWorkers=1 --minWorkers=1`.
+
 ### Forest pressure across a river and a scree field
 
 [This held-out brief](../../../../tests/integration/player/p20-nature-input.ts)
