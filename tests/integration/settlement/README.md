@@ -26,7 +26,11 @@ from both sides. Cold far-detail verification inspects the transferred
 faces without claiming a second physics activation. Includes a retained
 counterexample: a non-solid jamb passed historical geometry-only checks.
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/unit-doors.test.ts --maxWorkers=1 --minWorkers=1`.
-Neither state is a live unlock.
+Neither state is a live unlock. The [CPU elevation](unit-door-section.ts)
+plots the actual near-detail wall and shutter triangles with ray samples.
+Run `SCENURGY_WRITE_DOOR_SECTION=1 npm exec -- vitest run tests/integration/settlement/unit-doors.test.ts -t "climbs, visits" --maxWorkers=1 --minWorkers=1` to regenerate it.
+
+![Comparison of both restored contact states and their measured rays](unit-door-section.svg)
 
 [Signed basin](signed-basin.test.ts) checks the distinction between a
 local underground placement and [authority to replace a signed pad](../../../asset-packs/settlement/site/regions/README.md#local-stock-and-signed-substrate-authority).

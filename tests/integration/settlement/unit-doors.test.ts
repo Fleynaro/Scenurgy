@@ -8,6 +8,7 @@ import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { vertical } from "@scenurgy/levels-pack/stack-fit-out";
 import { gatedCells, steppedCells, type CellGate } from "@scenurgy/levels-pack/shared-fit-out";
 import { install, publish } from "./private-command";
+import type { DoorElevation } from "./unit-door-section";
 import { apartmentWalk } from "./apartment-walk";
 import { walkSteps } from "./walk-steps";
 import { withGalleryGround } from "./gallery-walk";
@@ -84,6 +85,8 @@ it("climbs, visits an independently furnished room and crosses or stops at the e
   expect(historical.metadata.lock).toBe(
     "49fce8852f0b0532a77fa832e900fd0aa4f9c6373146edced4c659d83571d72e",
   );
+  const figure: DoorElevation[] | undefined =
+    process.env.SCENURGY_WRITE_DOOR_SECTION === "1" ? [] : undefined;
   let placement: unknown;
   for (const open of [false, true]) {
     const provider = open ? unlocked : locked;
@@ -132,6 +135,12 @@ it("climbs, visits an independently furnished room and crosses or stops at the e
       );
       expect(moves).toBeGreaterThan(250);
       if (process.env.SCENURGY_REPORT_SETTLEMENT) console.log({ open, moves });
+      const sample: DoorElevation | undefined = figure && {
+        mesh,
+        moves,
+        sill: [x, y, z],
+        rays: [],
+      };
       // Independent rays look from BOTH sides of the same loaded wall.
       await withGalleryGround(plan, mesh, (ground, surfaces, scene) => {
         const cast = createSolidRayQuery(scene, () => ground.current(), 1, 0.001);
@@ -145,11 +154,14 @@ it("climbs, visits an independently furnished room and crosses or stops at the e
               const visible = surfaces.inspect(from, [0, 0, -sign], 0.6);
               if (open) expect(visible).toBeNull();
               else expect(visible?.part.replace(/^outer\./u, "").startsWith(prefix)).toBe(true);
+              if (sign === 1) sample?.rays.push({ from, hit: hit.kind === "Hit" });
             }
       });
+      if (sample) figure?.push(sample);
     }
     expect(cold.head()).toBe(before);
   }
+  if (figure) await (await import("./unit-door-section")).writeDoorSection(figure, "wing", target);
 }, 30000);
 
 type Fault = "jamb" | "ghost" | "invisible" | "echo" | "hole" | "shoulder";
