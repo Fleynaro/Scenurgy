@@ -499,3 +499,12 @@ in their _one_ World frame. Ordinary local native-route editions today
 have one append and one owner; the held far access strip is not permission
 to mix catalogs, heights or World axes. The supported bearing and this
 read grant neither an additional mount nor a way around F11.
+
+## Stage distinct retained native road mouths
+
+The [optional reviewed portal contribution](retained-portals/README.md) admits
+two separate real deck owners on one exact Site through normal
+`World.Generate` and F11. Cold readback authenticates each original append,
+native collider and selected outward cut without editing either owner. It
+hands a checked pair to a future scoped connector; there is no new connector
+write in this edition and no change to Standard or earlier road saves.

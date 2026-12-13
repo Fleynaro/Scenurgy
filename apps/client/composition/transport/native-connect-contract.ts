@@ -180,7 +180,11 @@ export function readNativeDemand(ir: GenerationIR) {
 }
 
 /** Same admission constraints, no operation-level widening or implicit defaults. */
-export function readNativeRouteFields(ir: GenerationIR, symbols: NativeRouteSymbols) {
+export function readNativeRouteFields(
+  ir: GenerationIR,
+  symbols: NativeRouteSymbols,
+  expectedRevision = 1,
+) {
   const [entry, extra] = ir.constraints,
     [r, other] = ir.entities;
   if (
@@ -199,7 +203,7 @@ export function readNativeRouteFields(ir: GenerationIR, symbols: NativeRouteSymb
     entry.inherited ||
     entry.expression.kind !== "call" ||
     entry.expression.op !== symbols.operation ||
-    ir.expectedRevision !== 1 ||
+    ir.expectedRevision !== expectedRevision ||
     ir.effectiveSeed !== ir.seed ||
     ir.rules.length ||
     ir.overrides.length ||
