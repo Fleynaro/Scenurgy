@@ -65,6 +65,9 @@ export interface SiteOpenStack extends SiteOpenSlab {
  * algorithm is selected by this type and ordinary slab guests do not gain it. */
 export interface SiteStackFitOut extends Omit<SiteFitOut, "contract" | "build" | "verify"> {
   readonly contract: "open-stack/v1";
+  /** Explicit flat-tread edition only. One measured flight between each
+   * adjacent pair of storeys, never a ramp hidden beneath the treads. */
+  readonly stepsPerStorey?: number;
   readonly build: (frame: Stock, shell: SiteOpenStack, style: SiteStyle, seed: number) => void;
   readonly verify: (shell: SiteOpenStack, geometry: SiteGeometry) => boolean;
 }

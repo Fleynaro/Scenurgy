@@ -27,7 +27,7 @@ export function fitStoreys(flat: SiteFitOut, vertical: SiteStackFitOut): SitePro
     part.interior.headroom !== flat.interior.headroom
   )
     throw RangeError("Unbound storey or contact policy");
-  const version = "1.2.0",
+  const version = part.stepsPerStorey === undefined ? "1.2.0" : "1.2.1",
     type = "built:StackedHouse",
     provider = "built:build.StackedHouse",
     service = "built:Habitable";
@@ -36,6 +36,7 @@ export function fitStoreys(flat: SiteFitOut, vertical: SiteStackFitOut): SitePro
     form: type,
     provider,
     version: [version, part.contract, id, part.version].join("/"),
+    ...(part.stepsPerStorey !== undefined && { stepsPerStorey: part.stepsPerStorey }),
     services: ["built:Housing", service],
     floors: 2,
     maxFloors: 4,
@@ -47,7 +48,7 @@ export function fitStoreys(flat: SiteFitOut, vertical: SiteStackFitOut): SitePro
     parcel: { widthM: 23, depthM: 22, minFloors: 2 },
     build(frame, item, _width, depth, seed, access) {
       if (item.support !== "land") throw RangeError("Not a dry stack");
-      const p = stackedHouse(item.style, seed, item.floors),
+      const p = stackedHouse(item.style, seed, item.floors, part.stepsPerStorey),
         h = stackRecess(p, depth);
       mountHouse(frame, p, h, seed, depth / item.depth, !!access);
       part.build(frame, h, item.style, seed);
@@ -56,7 +57,7 @@ export function fitStoreys(flat: SiteFitOut, vertical: SiteStackFitOut): SitePro
       if (item.support !== "land" || item.floors < 2 || item.floors > 4) return false;
       const width = item.width * mesh.coverage.cellSize,
         depth = item.depth * mesh.coverage.cellSize;
-      const p = stackedHouse(item.style, 0, item.floors),
+      const p = stackedHouse(item.style, 0, item.floors, part.stepsPerStorey),
         h = stackRecess(p, depth);
       const { min, max } = mesh.bounds;
       if (

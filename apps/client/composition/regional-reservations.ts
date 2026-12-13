@@ -99,8 +99,10 @@ export interface MeasuredRegionalClaim {
 }
 
 /** Stable resource identity. The witness pins policy caps and dependency
- * revisions separately; changing those must never buy another slot on a seam. */
-async function edgeKey(
+ * revisions separately; changing those must never buy another slot on a seam.
+ * @param data - Exact root, frame, partition and coarse identity.
+ * @returns Stable claim key; knowing it alone does not authorize issuance. */
+export async function regionalClaimAddress(
   data: Pick<ClaimDocument, "world" | "seed" | "frame" | "partition" | "edge">,
 ): Promise<DurableId> {
   const digest = await deriveSeedDigest(data.seed, {
@@ -148,7 +150,7 @@ export async function measuredRegionalClaim(
     version: 1 as const,
     status: "ReservedNotBuilt" as const,
   });
-  const plan: ClaimDocument = freezeData({ ...data, id: await edgeKey(data) });
+  const plan: ClaimDocument = freezeData({ ...data, id: await regionalClaimAddress(data) });
   const digest = await canonicalHash(plan);
   const draft = freezeData({
     schemaVersion: 1 as const,
@@ -347,7 +349,7 @@ export async function readRegionalReservation(
   let address: DurableId;
   try {
     digest = await canonicalHash(body);
-    address = await edgeKey(body);
+    address = await regionalClaimAddress(body);
   } catch (error) {
     if (error instanceof ContractFault || error instanceof TypeError) return;
     throw error;

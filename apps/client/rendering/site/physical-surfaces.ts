@@ -1,6 +1,11 @@
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { siteRangeBehavior } from "@scenurgy/settlement-pack";
+import {
+  siteRangeBehavior,
+  siteFlights,
+  type SiteFlight,
+  type SiteStepBody,
+} from "@scenurgy/settlement-pack";
 import type {
   SiteBatch,
   SiteGeometry,
@@ -21,6 +26,23 @@ interface OpaqueRange {
   readonly min: Vector3;
   readonly max: Vector3;
 }
+interface StepBody {
+  readonly source: SiteContactSource;
+  readonly lower: boolean;
+  readonly proof: SiteFlight;
+}
+const steps = new WeakMap<SiteSurfaces, readonly StepBody[]>();
+
+/** @param surfaces - Exact readback result and assembled contact objects.
+ * @param plan - Current retained host frame.
+ * @returns Trusted partitions only. Appending names or serializing a
+ * surface list can never grant a measured stair capability. */
+export function stepBodies(surfaces: SiteSurfaces, plan: SitePlan) {
+  const rows = steps.get(surfaces);
+  if (rows && fromSurvey.get(surfaces)?.plan !== plan) throw Error("Stale stair lease");
+  return rows;
+}
+
 export interface SiteSurfaces {
   readonly contacts: readonly SiteContactSource[];
   /** Resolve the closest actual opaque interface along an actor's bounded sight ray.
@@ -94,9 +116,10 @@ async function readIndexedSurfaces(
   pause?: () => Promise<void>,
   maxContactBytes?: number,
 ): Promise<SiteSurfaces | undefined> {
+  type Group = string | null | SiteStepBody;
   const c = geometry.coverage,
     owners = new Set(plan.placed.map((p) => p.id)),
-    areas = new Map<string | null, { positions: number[]; indices: number[] }>(),
+    areas = new Map<Group, { positions: number[]; indices: number[] }>(),
     opaque: OpaqueRange[] = [];
   if (
     (requireGround && geometry.detail !== "near") ||
@@ -112,10 +135,11 @@ async function readIndexedSurfaces(
   const count = geometry.batches.reduce((sum, b) => sum + b.indices.length / 3, 0);
   // This local viewer activates every nominated solid or none. Never skip a body to fit a quota.
   if (count < 1 || count > 600_000 || geometry.batches.length > 512) return;
+  const measured = requireGround ? siteFlights(geometry, plan) : undefined;
   let processed = 0,
     nextYield = 4096;
   for (const batch of geometry.batches) {
-    const map = new Map<string | null, Map<number, number>>();
+    const map = new Map<Group, Map<number, number>>();
     let end = 0;
     for (const part of batch.parts) {
       signal.throwIfAborted();
@@ -129,19 +153,25 @@ async function readIndexedSurfaces(
       end = part.firstFace + part.faceCount;
       if (end > batch.indices.length / 3) return;
       const behavior = siteRangeBehavior(batch, part);
+      const flight = measured?.member(part);
+      if (flight && (!behavior.solid || !behavior.opaque || part.owner !== flight.flight.owner))
+        return;
+      // Split by physical membership, not by host name. The upper panel
+      // appears exactly once even though it is both a room and a landing.
+      const id = flight ?? part.owner;
       if (!behavior.solid && !behavior.opaque) continue;
       const min = new Vector3(Infinity, Infinity, Infinity),
         max = new Vector3(-Infinity, -Infinity, -Infinity);
-      let group = areas.get(part.owner),
-        lookup = map.get(part.owner);
+      let group = areas.get(id),
+        lookup = map.get(id);
       if (behavior.solid) {
         if (!group) {
           group = { positions: [], indices: [] };
-          areas.set(part.owner, group);
+          areas.set(id, group);
         }
         if (!lookup) {
           lookup = new Map();
-          map.set(part.owner, lookup);
+          map.set(id, lookup);
         }
       }
       for (let face = part.firstFace; face < end; face++) {
@@ -200,12 +230,19 @@ async function readIndexedSurfaces(
       if (bytes > maxContactBytes) return;
     }
   }
-  const contacts = Array.from(areas, ([owner, g]) => ({
-    owner,
-    positions: Float32Array.from(g.positions),
-    indices:
-      g.positions.length / 3 > 65535 ? Uint32Array.from(g.indices) : Uint16Array.from(g.indices),
-  }));
+  const bodies: StepBody[] = [];
+  const contacts = Array.from(areas, ([id, g]) => {
+    const source: SiteContactSource = {
+      owner: typeof id === "object" && id !== null ? id.flight.owner : id,
+      positions: Float32Array.from(g.positions),
+      indices:
+        g.positions.length / 3 > 65535 ? Uint32Array.from(g.indices) : Uint16Array.from(g.indices),
+    };
+    if (typeof id === "object" && id !== null)
+      bodies.push(Object.freeze({ proof: id.flight, source, lower: id.lower }));
+    return source;
+  });
+  if (measured && bodies.length !== 2 * measured.flights.length) return;
   const surfaces: SiteSurfaces = {
     contacts,
     inspect(from, direction, range) {
@@ -261,5 +298,6 @@ async function readIndexedSurfaces(
     },
   };
   fromSurvey.set(surfaces, { geometry, plan });
+  if (bodies.length) steps.set(surfaces, Object.freeze(bodies));
   return surfaces;
 }

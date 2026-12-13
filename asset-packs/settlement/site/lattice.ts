@@ -109,6 +109,8 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
   }
   const ids = new Set<string>();
   let graphBytes = 0;
+  let flights = 0,
+    risers = 0;
   let maskWords = 0;
   for (const item of r.items) {
     // Only an independently registered metric reservation may exceed nine cells.
@@ -145,6 +147,15 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
       !["land", "water"].includes(item.support)
     )
       return "Invalid or duplicate stock role";
+    // Match the grounded controller's independent per-frame rehearsal
+    // allowance. Reject before generating even the first candidate mesh.
+    if (
+      row?.stepsPerStorey !== undefined &&
+      (item.floors < 2 ||
+        (flights += item.floors - 1) > 8 ||
+        (risers += (item.floors - 1) * row.stepsPerStorey) > 64)
+    )
+      return "Stair rehearsal budget exceeded";
     if (item.pin && !point(item.pin)) return "Anchor outside the survey";
     if (item.centreMask !== undefined) {
       if (!validCentreMask(item.centreMask, r.size * r.size)) return "Invalid centre mask";

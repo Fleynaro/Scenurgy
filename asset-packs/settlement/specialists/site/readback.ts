@@ -1,6 +1,7 @@
+import { collectFlights } from "./steps";
 import type { SitePlan, SiteRequest, SitePlacement } from "../../site/model";
 import type { SiteDetail } from "../../builders/site/stream";
-import type { StockObservation } from "../../builders/site/stock";
+import type { StockObservation, SiteStockRegistry } from "../../builders/site/stock";
 import { hasFrontage } from "../../builders/site/frontage";
 import { siteOrdinals, type Delivered } from "../../builders/site/attribution";
 import { siteOptics } from "../../builders/site/optics";
@@ -14,7 +15,8 @@ export interface ReadbackDemand {
 }
 
 /** A single delivery after terminal journal verification, never serializable
- * authority, a render handle, or a witness about actual vertex positions. */
+ * authority or a render handle. Ordinary optical labels attest ordinals,
+ * not position. Only opted-in contact groups add a coordinate check. */
 export interface SiteReadback {
   readonly open: (
     request: SiteRequest,
@@ -33,6 +35,7 @@ export interface SiteReadback {
 /** @param checked - Proposed restoration. Its asset bindings must still pass matches().
  * @param catalog - Checked installation lock. @param demand - One receiver and detail.
  * @param current - Exact issuer snapshot and writer-epoch guard.
+ * @param stock - Trusted motion and surface capabilities.
  * @returns A staging observer. Only seal *after* the real grant, journal, role,
  * placement, provider, recipe and local indexed mesh readbacks have succeeded. */
 export function collectReadback(
@@ -40,6 +43,7 @@ export function collectReadback(
   catalog: string,
   demand: ReadbackDemand,
   current: () => boolean,
+  stock: SiteStockRegistry,
 ) {
   const { signal, maxBytes, detail } = demand;
   const { request, plan } = checked;
@@ -62,8 +66,10 @@ export function collectReadback(
     placed: Object.freeze(placed),
   });
   const issued = new Map(placed.map((row) => [row.id, row]));
-  const ledger = siteOrdinals(source, maxBytes);
-  const optics = siteOptics(maxBytes);
+  const stairs = collectFlights(plan, stock, detail);
+  const remaining = maxBytes - (stairs?.bytes ?? 0);
+  const ledger = siteOrdinals(source, remaining);
+  const optics = siteOptics(remaining);
   let failure: Error | undefined;
   function check() {
     signal.throwIfAborted();
@@ -95,6 +101,7 @@ export function collectReadback(
           part,
           faceCount: points.length - 2,
         });
+        stairs?.record(binding.id, part, points);
         if (optical) optics.observe(binding.id, material, part, points.length - 2, optical, solid);
       } catch (error) {
         // Keep the reason even if a failing supplier is classified by verifySite.
@@ -108,6 +115,7 @@ export function collectReadback(
 
   function seal(): SiteReadback {
     check();
+    const bindSteps = stairs?.seal();
     const cursor = ledger.seal();
     const labels = optics.seal(cursor.bytes);
     let used = false;
@@ -148,7 +156,10 @@ export function collectReadback(
           finish(joined: Delivered) {
             check();
             cursor.finish(source);
-            return labels.finish(joined);
+            const issueSteps = bindSteps?.(joined);
+            const bytes = labels.finish(joined);
+            issueSteps?.();
+            return bytes + (stairs?.bytes ?? 0);
           },
         };
       },

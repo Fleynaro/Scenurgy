@@ -14,7 +14,11 @@ on one and two Worker realms with an injected refusal. It retains the
 original journal and authorizing claim through both cold reads. A second
 case verifies two real separately approved terminal owners. Their holds
 remain unchanged; reversed authoring orders and one/two workers preserve
-native geometry while actual physics distinguishes both road bodies.
+native geometry while actual physics distinguishes both road bodies. A third
+case issues two **different** sub-cell reservation obligations and rejects
+a conflicting larger grant. Its matching physical owners each consume only
+their own observed reservation and independently recover the native
+owner pair and terminal through the ordinary journal.
 
 [Far regional selection](site-regional-selection.test.ts) checks an abstract
 housing scope on two unpainted distant region pairs, cold opposite arrivals,
@@ -407,6 +411,14 @@ up each incline, into opposite private rooms and out again. Both
 detail tiers prove the real [retained decks](../../../asset-packs/buildings/apartments/README.md#site-shared-core).
 A blocked far room, sealed landing, oversized cut or unsupported height
 must not publish a partial result. Cold replay refuses a changed supplier.
+
+[Measured stair contacts](stair-contacts.test.ts) restore east- and
+south-facing homes and read the actual structural faces at both tiers.
+Starting in the street, a single near Havok resident climbs 18 or 2 × 20
+risers into occupied floors and descends the same way. A low duct, hidden
+slope, reversed riser, optical-only face, displaced corner, stale packet
+and excess step count are independent negative controls. See the
+[stepped supplier](../../../asset-packs/levels/site/README.md#discrete-stairs-inside-a-host).
 
 [Stacked infill](stacked-infill.test.ts) restores two- and four-storey
 dwellings from ordinary role requirements, reads each landing from indexed

@@ -88,6 +88,16 @@ In free flight the [inspection reader](inspection.ts) resolves each material-loc
 
 [Native ground](native-ground.ts) installs every eligible solid in the dedicated, right-handed Havok scene. The existing [grounded controller](../../physics/traversal/README.md) performs an upward support-normal check and upright capsule sweep at each fixed input step. Starting at a nominal entrance or road is only a proposal; native support, slope and clearance determine which pose can be used. The complete survey bounds determine the movement domain. A foreign body, missing coverage, cancelled lease or retired backend revokes local readiness. Very large realizations above 600,000 source triangles and incomplete or reduced-detail strips retain orbit mode. This viewer measures local contact from the committed recipe at activation; a separately pinned durable collision asset is a different World contract.
 
+For [measured stairs](../../../../asset-packs/levels/site/README.md#discrete-stairs-inside-a-host),
+the near receiver partitions the host's original indexed triangles into
+lower and upper contact bodies per flight. These are not extra surfaces:
+the lower landing and first tread keep the host's support identity, while
+higher steps, risers and the receiving landing have a lease-local identity.
+Sight still resolves the host and exact part. A rigid local Y origin keeps
+the native cooker's quantization aligned to the selected floor module.
+The [controller](../../physics/traversal/flights.ts) rehearses each rise in
+both directions with no special case for a room, style or asset pack.
+
 ![The same one-metre crossing from orbit and a grounded camera](crossing.jpg)
 
 This production Chromium capture uses site edition 1.2, seed 92, an 11 × 11 survey at one metre per cell and 4 m relief. The director pinned two lamps at (1,5) and (9,5), required a pedestrian connection and painted a three-cell water barrier across columns 4 to 6. Only the seven stations between the lamps were open for paving. The [test](../../../../tests/integration/settlement/site-exploration.test.ts) supplies the corresponding input and walks to the far approach with real contacts. The camera in the second view faces along the span from the near approach. A successful ground-grid witness alone does not certify every capsule sweep.

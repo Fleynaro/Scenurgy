@@ -38,9 +38,17 @@ import {
   reviewRegionalFrontage,
   submitRegionalFrontage,
 } from "../../../apps/client/composition/site/regional-frontage";
+import {
+  readNeighborRoadGrants,
+  regionalNeighborGrantSitePack,
+  reviewNeighborRoadGrant,
+} from "../../../apps/client/composition/site/regional-neighbor-grants";
+import { pairedRegionalScope } from "../../../apps/client/composition/site/regional-selection";
 import type { RegionalRoadHalf } from "../../../apps/client/composition/site/regional-seam";
 import {
   readRegionalSplitPair,
+  readIndependentlyGrantedRoadPair,
+  reviewIndependentlyGrantedRoad,
   regionalSplitFrontageSitePack,
   reviewRegionalSplitFrontage,
 } from "../../../apps/client/composition/site/regional-split-frontage";
@@ -736,3 +744,277 @@ it("joins two separately reviewed native owners at a far cut without reusing a t
     telemetry.finish(span, "ok");
   }
 }, 35_000);
+
+it("issues two separate sub-cell grant records at the same reconciled far terminal", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalThroughSeamSitePack,
+    regionalNeighborGrantSitePack,
+  ]);
+  const root = {
+    world: id("independently-granted"),
+    timeline: id("director"),
+    seed: parseWorldSeed(771281),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    catalog: kit.metadata.lock,
+  };
+  const sourceWorld = new WorldJournal(root);
+  const handler = await siteGeneration(sourceWorld, undefined, { installation: kit });
+  const initial = await handler.handle(
+    siteDraft(root, {
+      size: 24,
+      cellSize: 4,
+      relief: 0,
+      vegetation: 0,
+      lakes: 0,
+      rivers: 0,
+      style: { hue: 104, period: 0.64, richness: 0.21 },
+      features: [],
+      samples: [],
+      items: [],
+      links: [],
+      courses: [],
+    }),
+    signal,
+  );
+  assert(initial.kind === "Committed");
+  const initialSave = sourceWorld.captureRootCheckpoint();
+  const policy: RegionalSelectionPolicy = {
+    discovery: {
+      world: root.world,
+      frame: siteFrame,
+      seed: root.seed,
+      catalog: root.catalog,
+      capability: regionalSettlementCapability,
+      partition: siteDiscoveryPartition,
+      mode: "discover",
+      regions: { min: [-120_000, -120_000], end: [120_000, 120_000] },
+      blocked: [],
+      maxPages: 4,
+      maxSamples: 1024,
+      maxBytes: 2_400_000,
+    },
+    demand: { type: "built:Housing", count: [2, 2], floors: [1, 2] },
+    pavementWidthMm: 2000,
+  };
+  const originalRegion: Cell = [-91_001, 54_000];
+  const chosen = await pairedRegionalScope(
+    policy.discovery,
+    policy.discovery,
+    originalRegion,
+    signal,
+  );
+  assert(chosen.kind === "Scoped");
+  const [lowerRegion, upperRegion] = [chosen.edge.lower, chosen.edge.upper];
+  const telemetry = new Telemetry("test.regional-independent-grants", false);
+  const span = telemetry.start("two.authority.scopes");
+  const one = scenePool(telemetry, kit, 1);
+  const two = scenePool(telemetry, kit, 2);
+  const services = (lane: typeof one) => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+    prepareThroughSeats: workerRoadSeats(lane.pool, telemetry, telemetry.inject(span), true),
+  });
+  try {
+    const execute = async (lane: typeof one, reverse: boolean) => {
+      const live = WorldJournal.recover(root, structuredClone(initialSave));
+      const captured = live.read().occupancy(siteFrame, 10);
+      const [a, b] = reverse ? [upperRegion, lowerRegion] : [lowerRegion, upperRegion];
+      const ticket = (region: Cell, name: string) =>
+        reviewNeighborRoadGrant(live, kit, policy, region, id(name), services(lane), signal);
+      const first = await ticket(a, reverse ? "grant-upper" : "grant-lower");
+      assert(first.kind === "Review", JSON.stringify(first));
+      expect(live.captureRootCheckpoint()).toEqual(initialSave);
+      const oneGrant = await reserveReviewedSettlement(live, first, signal);
+      assert(oneGrant.kind === "Committed", JSON.stringify(oneGrant));
+      const oneCheckpoint = live.captureRootCheckpoint();
+      expect(live.read().reservation(first.edge)).toBeTruthy();
+      expect(live.read().asset(first.edge)).toBeUndefined();
+      const pagesBeforeMate = lane.pagePackets.length;
+      await expect(
+        reviewIndependentlyGrantedRoad(
+          live,
+          kit,
+          policy,
+          a,
+          id("premature-native"),
+          services(lane),
+          signal,
+        ),
+      ).resolves.toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+      expect(lane.pagePackets).toHaveLength(pagesBeforeMate);
+      if (!reverse) {
+        // Old zero-granularity issuance consumes the whole station at the
+        // border. The actual first new record makes it a real overlap, not
+        // a guessed conflict from a mesh bounding box.
+        const coarse = await reviewSettlementHold(
+          live,
+          kit,
+          policy.discovery,
+          [lowerRegion, upperRegion],
+          policy.demand,
+          id("unrelated-whole-cell"),
+          signal,
+        );
+        assert(coarse.kind === "Review", JSON.stringify(coarse));
+        expect(coarse.edge).not.toEqual(first.edge);
+        await expect(reserveReviewedSettlement(live, coarse, signal)).resolves.toMatchObject({
+          kind: "Unresolved",
+          reason: "RejectedAssignment",
+        });
+        expect(live.captureRootCheckpoint().batches).toEqual(oneCheckpoint.batches);
+        await expect(
+          reviewNeighborRoadGrant(
+            live,
+            kit,
+            { ...policy, pavementWidthMm: 2500 },
+            b,
+            id("mismatched-grant"),
+            services(lane),
+            signal,
+          ),
+        ).resolves.toEqual({
+          kind: "Unresolved",
+          reason: "RejectedAssignment",
+        });
+        expect(live.read().occupancy(siteFrame, 10).reservations).toHaveLength(1);
+      }
+      const second = await ticket(b, reverse ? "grant-lower" : "grant-upper");
+      assert(second.kind === "Review", JSON.stringify(second));
+      expect(second.edge).not.toEqual(first.edge);
+      await expect(reserveReviewedSettlement(live, { ...second }, signal)).resolves.toEqual({
+        kind: "Unresolved",
+        reason: "Stale",
+      });
+      const twoGrants = await reserveReviewedSettlement(live, second, signal);
+      assert(twoGrants.kind === "Committed", JSON.stringify(twoGrants));
+      expect(live.head().revision).toBe(3);
+      expect(live.read().occupancy(siteFrame, 10).assets).toEqual(captured.assets);
+      const archive = live.captureRootCheckpoint();
+      expect(archive.batches.slice(1).map(({ events }) => events.map((e) => e.kind))).toEqual([
+        ["Constraint.Append", "Reservation.Claim"],
+        ["Constraint.Append", "Reservation.Claim"],
+      ]);
+      const cold = WorldJournal.recover(root, structuredClone(archive));
+      const verified = await readNeighborRoadGrants(cold, kit, policy, b, services(lane), signal);
+      assert(verified);
+      expect(cold.captureRootCheckpoint()).toEqual(archive);
+      const firstClaim = verified.lower.claims[0],
+        secondClaim = verified.upper.claims[0];
+      assert(firstClaim && secondClaim);
+      expect(firstClaim.obligation).not.toEqual(secondClaim.obligation);
+      expect(firstClaim.bounds.max[chosen.edge.axis]).toBe(
+        secondClaim.bounds.min[chosen.edge.axis],
+      );
+      expect(verified.seam.originMm[chosen.edge.axis === 0 ? 0 : 2]).toBe(
+        1000 * firstClaim.bounds.max[chosen.edge.axis],
+      );
+      expect(verified.seam.separatelyTerminated).toBe(true);
+      expect(verified.stationReads).toBe(1024);
+      expect(verified.bytes).toBeLessThan(50_000);
+      // A separately committed permit is still only vacant reserved
+      // ground. Each physical author must consume *its own* distinct permit.
+      for (const [i, region] of [a, b].entries()) {
+        const road = await reviewIndependentlyGrantedRoad(
+          live,
+          kit,
+          policy,
+          region,
+          id("native-granted:" + region.join(".")),
+          services(lane),
+          signal,
+        );
+        assert(road.kind === "Review", JSON.stringify(road));
+        const prior = live.read().occupancy(siteFrame, 10).assets;
+        const applied = await submitRegionalFrontage(live, road, signal);
+        assert(applied.kind === "Committed", JSON.stringify(applied));
+        const use = live.read().reservationUse(road.owner);
+        assert(use);
+        expect(use.obligation).toBe(i === 0 ? first.edge : second.edge);
+        for (const binding of prior) expect(live.read().asset(binding.owner)).toBe(binding);
+      }
+      for (const claim of [firstClaim, secondClaim])
+        expect(live.read().reservation(claim.id)).toEqual(claim);
+      const afterRoads = live.captureRootCheckpoint();
+      expect(afterRoads.head.revision).toBe(5);
+      const restored = WorldJournal.recover(root, structuredClone(afterRoads));
+      const native = await readIndependentlyGrantedRoadPair(
+        restored,
+        kit,
+        policy,
+        b,
+        services(lane),
+        signal,
+      );
+      assert(native);
+      expect(native.lower.used.obligation).toBe(verified.lower.edge);
+      expect(native.upper.used.obligation).toBe(verified.upper.edge);
+      expect(native.lower.used.obligation).not.toBe(native.upper.used.obligation);
+      expect(native.seam).toEqual(verified.seam);
+      expect(native.lower.asset.owner).not.toBe(native.upper.asset.owner);
+      expect(restored.captureRootCheckpoint()).toEqual(afterRoads);
+      return { ...verified, native };
+    };
+    const a = await execute(one, false),
+      b = await execute(two, true);
+    expect(a.seam).toEqual(b.seam);
+    expect(a.lower.digest).toBe(b.lower.digest);
+    expect(a.upper.digest).toBe(b.upper.digest);
+    expect(a.lower.claims.map((r) => r.bounds)).toEqual(b.lower.claims.map((r) => r.bounds));
+    expect(a.upper.claims.map((r) => r.bounds)).toEqual(b.upper.claims.map((r) => r.bounds));
+    expect(a.lower.claims[0]?.verifiedRevision).toBe(b.upper.claims[0]?.verifiedRevision);
+    expect(a.upper.claims[0]?.verifiedRevision).toBe(b.lower.claims[0]?.verifiedRevision);
+    expect(a.native.lower.levels).toHaveLength(2);
+    expect(a.native.upper.levels).toHaveLength(2);
+    expect(a.native.lower.levels).toEqual(b.native.lower.levels);
+    expect(a.native.upper.levels).toEqual(b.native.upper.levels);
+    await native((scene, physics) => {
+      const roads = [b.native.lower, b.native.upper].map((record) => {
+        const [mesh] = record.contacts;
+        assert(mesh);
+        const node = new TransformNode(record.asset.owner, scene);
+        const shape = bakeSiteShape(scene, { ...mesh, owner: record.asset.owner });
+        const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+        body.shape = shape;
+        return { node, shape, body };
+      });
+      try {
+        const axis = b.seam.edge.axis === 0 ? 0 : 2;
+        for (const d of [-0.18, -0.12, 0.12, 0.18]) {
+          const p: [number, number, number] = [0, 1, 0];
+          p[axis] = d;
+          const hit = physics.raycast(new Vector3(...p), new Vector3(p[0], -0.5, p[2]));
+          expect(hit.body).toBe(roads[d < 0 ? 0 : 1]?.body);
+          expect(hit.hitPointWorld.y).toBeCloseTo(0.125, 5);
+        }
+      } finally {
+        for (const { node, shape, body } of roads) {
+          body.dispose();
+          shape.dispose();
+          node.dispose();
+        }
+      }
+      return Promise.resolve();
+    });
+    expect(one.seats).toEqual(new Set([0]));
+    expect(two.seats).toEqual(new Set([0, 1]));
+    expect(sourceWorld.captureRootCheckpoint()).toEqual(initialSave);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("independent subcell grants", {
+        cut: b.seam.originMm,
+        lower: b.lower.claims,
+        upper: b.upper.claims,
+        checkedBytes: b.bytes,
+        sweepStations: b.stationReads,
+      });
+  } finally {
+    for (const { pool } of [one, two]) pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 45_000);

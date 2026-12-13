@@ -16,6 +16,7 @@ import {
   regionalSettlementFootprint,
   trialRegionalSettlement,
   verifyRegionalSettlement,
+  type DiscoveryAnchor,
   type DiscoveryScope,
   type RegionalDiscoveryPolicy,
   type RegionalSettlementDemand,
@@ -135,6 +136,37 @@ async function pairAxis(tile: Cell, seed: RegionalDiscoveryPolicy["seed"]) {
   return Number.parseInt(hex.slice(-1), 16) & 1;
 }
 
+/** @param discovery - Explicit authored region policy.
+ * @param anchor - Exact current World identity (not a camera position).
+ * @param region - One incident coarse address. @param signal - Lifetime.
+ * @returns The same canonical pair for either independently requested side. */
+export async function pairedRegionalScope(
+  discovery: RegionalDiscoveryPolicy,
+  anchor: DiscoveryAnchor,
+  region: Cell,
+  signal: AbortSignal,
+) {
+  // Capture policy and region before the first asynchronous handoff. The two
+  // possible adjacent edges are cheap to scope and cannot issue readings.
+  // Checking afterwards could accept a mutable widening while awaiting the seed.
+  if (!validRegion(region)) return denied;
+  const unit: Cell = [region[0] || 0, region[1] || 0];
+  const mate = (i: 0 | 1) => 4 * Math.floor(unit[i] / 2) + 1 - unit[i];
+  const pairs = [
+    [unit, [mate(0), unit[1]]],
+    [unit, [unit[0], mate(1)]],
+  ] as const;
+  const scopes = pairs.map((edge) =>
+    planRegionalDiscoveryScope(discovery, anchor, regionalSettlementCapability, edge),
+  );
+  // A paired edge cut by a policy boundary is denied for both recipients;
+  // it cannot become a noncanonical edge to a third region.
+  const axis = await pairAxis([Math.floor(unit[0] / 2), Math.floor(unit[1] / 2)], anchor.seed);
+  signal.throwIfAborted();
+  const scope = scopes[axis];
+  return scope ?? denied;
+}
+
 interface Attempt {
   readonly choice: string;
   readonly outcome:
@@ -247,26 +279,9 @@ async function select(
   const demand = captureSettlementDemand(policy.demand);
   if (!demand || !Number.isSafeInteger(width) || width < 2000 || width > 4000 || width % 250)
     return denied;
-  // Capture policy and region before the first asynchronous handoff. The two
-  // possible adjacent edges are cheap to scope and cannot issue readings.
-  // Checking afterwards could accept a mutable widening while awaiting the seed.
-  if (!validRegion(region)) return denied;
-  const unit: Cell = [region[0] || 0, region[1] || 0];
-  const mate = (i: 0 | 1) => 4 * Math.floor(unit[i] / 2) + 1 - unit[i];
-  const pairs = [
-    [unit, [mate(0), unit[1]]],
-    [unit, [unit[0], mate(1)]],
-  ] as const;
-  const scopes = pairs.map((edge) =>
-    planRegionalDiscoveryScope(discovery, anchor, regionalSettlementCapability, edge),
-  );
-  // A paired edge cut by a policy boundary is denied for both recipients;
-  // it cannot become a noncanonical edge to a third region.
-  const axis = await pairAxis([Math.floor(unit[0] / 2), Math.floor(unit[1] / 2)], anchor.seed);
-  signal.throwIfAborted();
+  const scope = await pairedRegionalScope(discovery, anchor, region, signal);
   if (!current()) return stale;
-  const scope = scopes[axis];
-  if (!scope || scope.kind !== "Scoped") return scope ?? denied;
+  if (scope.kind !== "Scoped") return scope;
   if (scope.maxSamples < maxScoutWork)
     return { kind: "Unresolved", reason: "BudgetExceeded" } as const;
   if (!kit.metadata.packPin(routeConnect.namespace)) return unsupported;

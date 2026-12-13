@@ -9,7 +9,6 @@ import {
   planarOverlaps,
   planarTicks,
   type DurableId,
-  type PlanarBounds,
 } from "@scenurgy/contracts";
 import type { GenerationSnapshot } from "@scenurgy/generation";
 import { siteRoot } from "@scenurgy/settlement-pack";
@@ -21,23 +20,32 @@ import {
 import {
   occupiedAssetBounds,
   type AssetBinding,
+  type PlanarReservation,
   type PlanarReservationUse,
   type Proposal,
   type WorldJournal,
 } from "@scenurgy/world";
 import { routeConnect } from "../transport/native-connect-contract";
 import { bindNativeConnection } from "../transport/native-connect-stock";
-import { inspectHeldSplitBearing, type RegionalBearingServices } from "./regional-bearing";
+import {
+  inspectHeldSplitBearing,
+  regionalStripBounds,
+  type RegionalBearingServices,
+} from "./regional-bearing";
 import {
   regionalFrontageDraft,
   reviewVerifiedRegionalRoad,
   type PreparedRegionalRoad,
 } from "./regional-frontage";
+import { neighborRoadWitnessType, readNeighborRoadGrants } from "./regional-neighbor-grants";
+import type { RegionalSelectionPolicy } from "./regional-selection";
+import type { Cell } from "@scenurgy/settlement-pack";
 import { regionalThroughSeamSitePack, type RegionalRoadHalf } from "./regional-seam";
 
 const namespace = "regionsplit";
 const version = "1.0.0";
 const edition = "site:held-split-frontage/v1";
+const separateEdition = "site:separately-granted-frontage/v1";
 const closedProfile = "site:held-frontage/v1";
 const marker = parseSymbol(namespace + ":TwoOwners", "");
 const evidenceType = parseSymbol(namespace + ":ExactHalf", "");
@@ -110,19 +118,37 @@ async function identities(
   };
 }
 
+type LocalHalf = Pick<SplitBearing["lower"], "layouts" | "digest"> & {
+  readonly evidence: Pick<
+    SplitBearing["lower"]["evidence"],
+    "fromMm" | "toMm" | "edge" | "originMm"
+  >;
+};
+interface PhysicalHalves extends Pick<SplitBearing, "seam" | "source"> {
+  readonly lower: LocalHalf;
+  readonly upper: LocalHalf;
+}
+interface HalfGrant {
+  readonly hold: DurableId;
+  readonly digest: string;
+  readonly claims: readonly PlanarReservation[];
+  readonly profile?: typeof separateEdition;
+}
+
 /** @param checked - Both actual half-road profiles and independently paired cut.
- * @param custody - Exact World owners. @param hold - Existing reviewed scope.
+ * @param custody - Exact World owners. @param grant - This side's independently captured obligation.
  * @param widthMm - Shared measured width. @param mode - One independently authorized side.
  * @param kit - Current native providers. @returns Shape and ordinary event recipe for one side. */
 async function physical(
-  checked: SplitBearing,
-  custody: Custody,
-  hold: DurableId,
+  checked: PhysicalHalves,
+  custody: Pick<Custody, "source" | "owners" | "previous">,
+  grant: HalfGrant,
   widthMm: number,
   mode: RegionalRoadHalf,
   kit: SiteInstallation,
 ): Promise<PreparedRegionalRoad | undefined> {
   const { source, owners } = custody;
+  const { hold, profile = edition } = grant;
   const { seam } = checked;
   const stock = checked[mode],
     [near, far] = stock.layouts;
@@ -135,25 +161,15 @@ async function physical(
   const { fromMm, toMm, edge, originMm } = stock.evidence;
   // Exact metre presentation of copied integral World bounds. Only one open
   // half is consumed; a face at the cut contributes zero horizontal area.
-  const [x, z] = fromMm;
-  const bounds: PlanarBounds =
-    edge.axis === 0
-      ? {
-          min: [x / 1000, (z - widthMm / 2) / 1000],
-          max: [toMm[0] / 1000, (z + widthMm / 2) / 1000],
-        }
-      : {
-          min: [(x - widthMm / 2) / 1000, z / 1000],
-          max: [(x + widthMm / 2) / 1000, toMm[1] / 1000],
-        };
+  const bounds = regionalStripBounds(fromMm, toMm, edge.axis, widthMm);
   const ticks = planarTicks(bounds, "/region/separate/bounds");
-  const claims = checked.claims
+  const claims = grant.claims
     .filter(({ bounds }) => planarOverlaps(ticks, planarTicks(bounds, "/region/separate/claim")))
     .map(({ id }) => id)
     .sort();
   if (!claims.length || claims.length > 8) return undefined;
   const proof = await canonicalHash({
-    edition,
+    edition: profile,
     hold,
     half: mode,
     seam: seam.shared,
@@ -183,7 +199,14 @@ async function physical(
           version: 1,
           source: source.owner,
           sourceRecipe: source.recipe.digest,
-          demand: { edition, hold, mode, widthMm, cut: seam.shared, expectedOpposite: opposite },
+          demand: {
+            edition: profile,
+            hold,
+            mode,
+            widthMm,
+            cut: seam.shared,
+            expectedOpposite: opposite,
+          },
           witness: proof,
         },
         routeConnect,
@@ -216,13 +239,13 @@ async function physical(
         frame: source.frame,
         bounds,
         claims,
-        witness: stock.evidence.claimDigest,
+        witness: grant.digest,
         recipe: asset.recipe.digest,
         catalog: head.catalog,
         verifiedRevision: head.revision + 1,
       };
       const data = freezeData({
-        edition,
+        edition: profile,
         hold,
         owner,
         mode,
@@ -234,7 +257,7 @@ async function physical(
       const witness = {
         schemaVersion: 1 as const,
         owner: source.owner,
-        type: evidenceType,
+        type: grant.profile ? neighborRoadWitnessType : evidenceType,
         catalog: head.catalog,
         revision: used.verifiedRevision,
         intent,
@@ -324,8 +347,9 @@ async function checkedSides(
     second,
   ]);
   if (!checked || !current(journal, before, signal)) return undefined;
-  const lower = await physical(checked, custody, hold, widthMm, "lower", kit);
-  const upper = await physical(checked, custody, hold, widthMm, "upper", kit);
+  const grant = { hold, digest: checked.lower.evidence.claimDigest, claims: checked.claims };
+  const lower = await physical(checked, custody, grant, widthMm, "lower", kit);
+  const upper = await physical(checked, custody, grant, widthMm, "upper", kit);
   if (
     !lower ||
     !upper ||
@@ -423,4 +447,163 @@ export async function readRegionalSplitPair(
   const checked = await checkedSides(journal, kit, before, hold, widthMm, services, signal);
   const [lower, upper] = checked?.retained ?? [];
   return checked && lower && upper ? { lower, upper, seam: checked.seam } : undefined;
+}
+
+/** Prepare the native halves against two unrelated *actual* reservation
+ * records, never substitute a full held settlement. Both branch command
+ * envelopes still use the ordinary held-road F11 driver.
+ * @param journal - Original World. @param kit - Exact dormant installation.
+ * @param before - Current frame. @param policy - Prior typed region restrictions.
+ * @param region - Either incident member. @param services - Shared pool.
+ * @param signal - Lifetime. @returns Reprepared pair and verified earlier bodies. */
+async function independentlyGrantedSides(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  before: GenerationSnapshot,
+  policy: RegionalSelectionPolicy,
+  region: Cell,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+) {
+  if (!current(journal, before, signal)) return undefined;
+  const prepared = await readNeighborRoadGrants(journal, kit, policy, region, services, signal);
+  if (!prepared || !current(journal, before, signal) || prepared.lower.edge === prepared.upper.edge)
+    return undefined;
+  const custody = {
+    source: prepared.physical.source,
+    owners: prepared.owners,
+    previous: prepared.previous,
+  };
+  const compile = (side: RegionalRoadHalf) =>
+    physical(
+      prepared.physical,
+      custody,
+      {
+        hold: prepared[side].edge,
+        digest: prepared[side].digest,
+        claims: prepared[side].claims,
+        profile: separateEdition,
+      },
+      policy.pavementWidthMm,
+      side,
+      kit,
+    );
+  const [lower, upper] = await Promise.all([compile("lower"), compile("upper")]);
+  if (
+    !lower ||
+    !upper ||
+    planarOverlaps(planarTicks(lower.bounds, ""), planarTicks(upper.bounds, ""))
+  )
+    return undefined;
+  const retained = [];
+  for (const [half, side] of [
+    ["lower", lower],
+    ["upper", upper],
+  ] as const) {
+    const old = prepared.previous[half];
+    if (old) {
+      // Verify the real native/cold body with its own actual claim before
+      // trusting the claimed port. Nothing from the counterpart's grant
+      // can silently authorize this side's footprint.
+      const replay = await reopenSide(journal, kit, before, prepared[half].edge, side, old);
+      if (!replay) return undefined;
+      retained.push(replay);
+    }
+  }
+  const own = prepared.requested === "lower" ? lower : upper;
+  return current(journal, before, signal)
+    ? {
+        own,
+        hold: prepared[prepared.requested].edge,
+        retained,
+        seam: prepared.seam,
+      }
+    : undefined;
+}
+
+/** @param journal - Exact World. @param kit - Producing opt-in kit.
+ * @param policy - Original captured bounded region requirements. @param region - This owner.
+ * @param commandId - Requested real route command identity. @param services - Existing pool.
+ * @param signal - Lifetime. @returns Standard reviewed frontage receipt for one exact grant. */
+export async function reviewIndependentlyGrantedRoad(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  policy: RegionalSelectionPolicy,
+  region: Cell,
+  commandId: DurableId,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const before = journal.snapshot();
+  // Snapshot the explicit host input; it cannot silently widen between
+  // the preliminary measure, review and the causal second F11 read.
+  const request = freezeData(structuredClone({ policy, region }));
+  const initial = await independentlyGrantedSides(
+    journal,
+    kit,
+    before,
+    request.policy,
+    request.region,
+    services,
+    signal,
+  );
+  if (!current(journal, before, signal)) return stale;
+  if (!initial) return { kind: "Unresolved", reason: "IncompleteContext" } as const;
+  if (before.view.entity(initial.own.owner)) return occupied;
+  const obligation = initial.hold;
+  let staged: PreparedRegionalRoad | undefined = initial.own;
+  return reviewVerifiedRegionalRoad(
+    journal,
+    kit,
+    obligation,
+    commandId,
+    async (snapshot, lifetime) => {
+      // Only the very first review stage may borrow the unchanged
+      // preparation. F11 must independently read both claims and geometry.
+      const ready = staged;
+      staged = undefined;
+      if (ready && snapshot.head === before.head && snapshot.view === before.view) return ready;
+      return (
+        await independentlyGrantedSides(
+          journal,
+          kit,
+          snapshot,
+          request.policy,
+          request.region,
+          services,
+          lifetime,
+        )
+      )?.own;
+    },
+    signal,
+  );
+}
+
+/** @param journal - Cold or live exact World. @param kit - Matching installation.
+ * @param policy - Original scoped requirement. @param region - Either side.
+ * @param services - Existing Worker. @param signal - Capture lifetime.
+ * @returns Native pair only after both distinct grants and owner births reappear. */
+export async function readIndependentlyGrantedRoadPair(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  policy: RegionalSelectionPolicy,
+  region: Cell,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+) {
+  const before = journal.snapshot();
+  const known = await independentlyGrantedSides(
+    journal,
+    kit,
+    before,
+    policy,
+    region,
+    services,
+    signal,
+  );
+  const [lower, upper] = known?.retained ?? [];
+  return known && lower && upper && lower.used.obligation !== upper.used.obligation
+    ? { lower, upper, seam: known.seam }
+    : undefined;
 }

@@ -24,14 +24,17 @@ export interface Slot {
   readonly span: number;
   readonly halfRun: number;
   readonly head: number;
+  /** Absent means the historical continuous link geometry. */
+  readonly steps?: number;
 }
 
 /** @param h - Host-owned entrance and empty vertical volumes.
+ * @param steps - Optional fixed count of real risers per floor.
  * @returns Geometrically possible *bands*, before any meshes are made.
  * The actual Site controller samples two half-steps and lifts the lower
  * spherical cap by r(sec(theta)-1). Reserve that extra lift at each ramp
  * break. Using the bare maxGrade would fail both flat-to-ramp transitions. */
-export function bands(h: Omit<SiteOpenStack, "ownership">): Slot[] {
+export function bands(h: Omit<SiteOpenStack, "ownership">, steps?: number): Slot[] {
   const { storeys, wells, halfWidth: X, halfDepth: Z } = h;
   if (
     storeys.length < 2 ||
@@ -60,7 +63,14 @@ export function bands(h: Omit<SiteOpenStack, "ownership">): Slot[] {
   const lift = radius * (Math.hypot(grade, 1) - 1);
   if (lift >= skinMetres || lift + (grade * stepMetres) / 2 >= (maxGrade * stepMetres) / 2)
     throw RangeError("Insufficient cap clearance");
-  const halfRun = longest / (2 * grade);
+  // Discrete contacts need a different lease, not a relaxed grade.
+  // Keep 2R+G close to a normal stride, with a floor on G so the next
+  // nosing cannot enter the capsule at its 3 mm planted inset.
+  if (steps && (steps < 2 || steps > 32 || longest / steps > 0.2 || !Number.isInteger(steps)))
+    throw RangeError("Unsupported stair count");
+  const halfRun = steps
+    ? (steps * Math.max(0.32, Math.min(0.37, 0.67 - (2 * longest) / steps))) / 2
+    : longest / (2 * grade);
   if (Z - halfRun < 2.04) throw RangeError("No level receiving landing");
   const choices: Slot[] = [];
   for (const [lo, hi] of wells) {
@@ -77,6 +87,7 @@ export function bands(h: Omit<SiteOpenStack, "ownership">): Slot[] {
     )
       continue;
     choices.push({
+      ...(steps && { steps }),
       inner,
       outer,
       axis: (lo + hi) / 2,
@@ -164,7 +175,20 @@ function fit(
       if (!module) throw RangeError("No room for well or landing");
       const part = skin("cell." + id);
       chamber(part, module, owns);
-      project(frame, part);
+      // The room's real floor fans are the upper and lower stance.
+      // Mark those contacts without adding a coplanar landing or ramp.
+      const count = well.steps;
+      const name =
+        count && i && id === "in" + String(i)
+          ? "stride." + String(i - 1) + ".tread." + String(count)
+          : count && i + 1 < storeys.length && id === "out" + String(i)
+            ? "stride." + String(i) + ".origin"
+            : undefined;
+      project(
+        frame,
+        part,
+        name ? (slot) => (slot === "cell." + id + ".floor.deck" ? { name } : undefined) : undefined,
+      );
       return module;
     };
     const edge = (sign: number) => (p: Vec3, q: Vec3) =>
@@ -252,10 +276,28 @@ function fit(
     room(name("aisle"), (side * (X + b)) / 2, 0, X - b, 2 * Z, [], () => false);
   }
   project(frame, shaft);
-  for (const link of links) {
+  for (const [i, link] of links.entries()) {
     const part = new Skin("link." + link.id, link.finish, lod, seed);
     corridor(part, link, true);
-    project(frame, part);
+    project(
+      frame,
+      part,
+      well.steps
+        ? (slot) => {
+            // These are the same structural, visible surfaces made by corridor,
+            // not painted navigation labels on a second floor stream.
+            const match = /^link\.rise\d+\.bay\.(\d+)\.(tread|riser)\.(deck|rib)$/u.exec(slot);
+            if (!match) return;
+            // These two edges share a concave corner. In a windowless
+            // shaft the projected landing must still be readable looking
+            // down, where only the horizontal surfaces can be seen.
+            return {
+              name: "stride." + String(i) + "." + String(match[2]) + "." + String(match[1]),
+              recessed: match[2] === "tread" ? 2 : 1,
+            };
+          }
+        : undefined,
+    );
   }
 }
 
@@ -277,6 +319,31 @@ export const vertical: SiteStackFitOut = {
     return readStack(h, bands(h), mesh);
   },
 };
+
+/** @param count - Exact steps per storey, also debited against the
+ * shared resident's maximum of 64 steps. The count enters the wire pin.
+ * @returns A separate provider over the same native floor slots.
+ * Existing open stacks continue to supply inclines. */
+export function stepped(count = 18): SiteStackFitOut {
+  if (!Number.isSafeInteger(count) || count < 17 || count > 24)
+    throw RangeError("Unsupported stair count");
+  return {
+    ...vertical,
+    provider: "levels:steps",
+    version: "1.0.0",
+    stepsPerStorey: count,
+    build(frame, h, style, seed) {
+      const options = bands(h, count);
+      const band = options[Math.floor(fraction(seed, "well.side") * options.length)];
+      if (!band) throw RangeError("No compatible stair well");
+      fit(frame, h, band, slabPort(h), style, seed);
+    },
+    verify(h, mesh) {
+      slabPort(h);
+      return readStack(h, bands(h, count), mesh);
+    },
+  };
+}
 
 /** @param well - One admitted longitudinal clear strip.
  * @param storeys - Walking datums and soffits from the host.
@@ -307,10 +374,10 @@ export function flights(well: Slot, storeys: SiteOpenStack["storeys"], finish: R
       b: end,
       length: 2 * d,
       turn: 0,
-      steps: 0,
+      steps: well.steps ?? 0,
       open: true,
       door: "none",
-      finish: { ...finish, bay: 1.76 },
+      finish: { ...finish, bay: 1.76, ...(well.steps && { ribs: 0, trim: 0.04, lamps: 0 }) },
     };
     // Test the actual native swept sections. The shell may supply unequal
     // storey heights; hitting the next flight must refuse the whole fit.

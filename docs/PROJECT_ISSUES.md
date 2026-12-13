@@ -1081,6 +1081,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Two separately reviewed terminal owners, 2026-12-13.** The [split-frontage profile](../apps/client/composition/site/README.md#separate-approved-owners-on-the-same-terminal) extends one selected shared declaration into two exclusive physical half-uses, each with its own normal F11 adoption and actual terminal geometry. A retained sibling must exactly reopen before its complement can publish. Two cold orderings retain the same native seam, preserving original terrain and claims; an old continuous through owner cannot grant overlap. This does not join independently held arbitrary regions, release the occupied-source census, fix grades or add automatic write authorization. Stage 1 remains open.
 
+**Separate sub-cell grants, 2026-12-13.** The [incident scope](../apps/client/composition/site/README.md#independently-issued-incident-road-grants) derives neighboring grants from the same scoped seed and original two-page native survey, while giving each side its own exclusive World reservation and event history. A conflicting old whole-cell assignment and changed sibling width are rejected; the common typed terminal remains identical in opposite cold order. Separate rights do not by themselves construct either road. The optional existing F11 adapter can spend them only after both independently active grants are verified and any retained mate exactly cold-reopens. The finite source census and absence of broader unbounded routing or Earthworks still keep P20 open.
+
 ### P20-deps
 
 **Locked dependency audit findings**

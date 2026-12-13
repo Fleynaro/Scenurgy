@@ -256,3 +256,40 @@ match, but command history correctly retains whichever half was
 authorized first. This is one shared explicitly held boundary, not a
 general joint between arbitrary independent reservation records or an
 authorization to commission roads when flying.
+
+## Independently issued incident road grants
+
+The optional [incident grant](regional-neighbor-grants.ts) issues two
+**different** ordinary reservations, not one parent hold divided into two
+uses. Each approved input names one coarse region. Both directions derive
+the same canonical two-cell neighborhood, bounds and first verified spine
+from the original seed, exact installed survey and typed broad scope.
+The native split verifier prepares both terminal sections directly from
+that scoped source; it does not reopen or invent a settlement hold.
+Integral millimetres cut each exclusive footprint at the actual station
+centre. The resulting rectangles may touch; a conflicting whole-cell
+grant is refused by the ordinary World overlap check.
+
+Each member commits only its own sub-cell grant, with its own identity,
+physical birth batch and source-bound witness. A compatible already-issued
+sibling is reconstructed exactly; a changed width, scope, seed or set of
+native buffers is not accepted as a substitute. No geometry is placed by
+grant issuance. Once both grants exist, the same
+[held-road F11 adapter](regional-split-frontage.ts) can independently
+review and publish each native road, consuming **its own** obligation and
+failing closed unless an already present mate exactly reopens from its
+earlier birth batch. The bounded source census admits only the two exact
+known grant consumers, not arbitrary nearby bindings, and no default
+Player action enables this path.
+
+[The focused cold regression](../../../../tests/integration/settlement/site-regional-seam.test.ts)
+rebuilds the same physical 125 mm seam in opposite authoring order on
+one and two Worker realms. Each bounded physical read checks at most
+the two original neighboring page addresses, with 1,024 scout/readback
+visits and 40,552 bytes of indexed page evidence in the fixture. The
+two peer permissions and their actual closest geometry are not a full
+regional transport network: today both rights must be active before
+the first physical commissioner, only the explicitly paired unpainted
+dry soil can be used, and a general occupied-world source index,
+earthworks, arbitrary cross-tile routing, and mobile performance remain
+outside this result.

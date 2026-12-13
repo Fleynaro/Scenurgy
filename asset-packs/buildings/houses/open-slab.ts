@@ -105,19 +105,39 @@ function shellOpening(p: House, depth: number, stations: readonly number[]): Sit
 
 /** @param style - The same native façade controls as the one-storey offer.
  * @param seed - Instance paint. @param floors - Exact storey count, not
- * a suggestion to substitute closed wings. @returns A deeper empty shell.
+ * a suggestion to substitute closed wings. @param steps - Optional
+ * approved riser count for an actual modular flight. @returns A deeper empty shell.
  * The exterior survey still emits no native Gallery stairs or intermediate
  * decks at either Site tier. The 21 cm finish zone separates the guest's
  * soffit from the next floor. */
-export function stackedHouse(style: SiteStyle, seed: number, floors: number): House {
+export function stackedHouse(
+  style: SiteStyle,
+  seed: number,
+  floors: number,
+  steps?: number,
+): House {
   if (!Number.isSafeInteger(floors) || floors < 2 || floors > 4)
     throw RangeError("Not a supported stack");
+  // The native triangle cooker resolves its local vertices on a
+  // 1/512 m lattice. Select a buildable storey *before* manufacturing
+  // walls and partitions. This is not a post-hoc foot or proxy offset.
+  const target = 2.95 + 0.35 * style.richness;
+  if (steps !== undefined && (!Number.isSafeInteger(steps) || steps < 2 || steps > 32))
+    throw RangeError("Invalid stair pitch");
+  const module = steps ? steps / 512 : 0;
+  const storeyHeight = module
+    ? module *
+      Math.max(
+        Math.ceil(2.95 / module),
+        Math.min(Math.floor(3.3 / module), Math.round(target / module)),
+      )
+    : target;
   return decodeHouse({
     ...openHouse(style, seed),
     floors,
     width: 17 + 2 * style.richness,
     depth: 17 + 0.8 * style.richness,
-    storeyHeight: 2.95 + 0.35 * style.richness,
+    storeyHeight,
   });
 }
 

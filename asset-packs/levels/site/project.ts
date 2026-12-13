@@ -24,12 +24,36 @@ const materials = {
   polymer: "light",
 } as const satisfies Record<ReturnType<typeof substance>, SiteMaterial>;
 
+interface ContactFinish {
+  readonly name: string;
+  /** Low end of this local axis meets a perpendicular face, leaving
+   * a shaded inside corner. The opposite edge is exposed to the room. */
+  readonly recessed?: 0 | 1 | 2;
+}
+
+/** @param tint - Actual native sRGB finish. @param axis - Coordinate increasing
+ * away from the corner. @param vertices - Triangular face of a planar panel.
+ * @returns Ambient contact shading at the recessed edge. No overlay,
+ * duplicate triangle, texture or extra draw call is needed. */
+function shade(tint: number, axis: 0 | 1 | 2, vertices: readonly Vec3[]) {
+  const low = Math.min(...vertices.map((p) => p[axis]));
+  const component = (i: number) => Math.round(((tint >>> i) & 255) * 0.69) << i;
+  const occluded = component(16) | component(8) | component(0);
+  return vertices.map((p) => (p[axis] - low < 0.000001 ? occluded : tint));
+}
+
 /** @param frame - Owner and local-to-site pose. @param skin - One actual
  * Levels assembly, including its structural contact and optical partition.
+ * @param addressSlot - Optional explicit matching address for an owned
+ * contact. Neither positions nor contact/optical membership may change.
  * Keep native slot addresses even when multiple paints share a Site draw.
  * Native Levels lining faces the visitor. A surveyed parcel can also be
  * inspected from outdoors, where a single-sided wall would disappear. */
-export function project(frame: SiteStockFrame, skin: Skin) {
+export function project(
+  frame: SiteStockFrame,
+  skin: Skin,
+  addressSlot?: (slot: string) => ContactFinish | undefined,
+) {
   for (const [paint, group] of skin.groups) {
     const material = materials[substance(paint, skin.style)];
     const {
@@ -53,6 +77,7 @@ export function project(frame: SiteStockFrame, skin: Skin) {
     };
     const corners: Vec3[] = [];
     for (const { slot, firstIndex, indexCount, contactOffset } of group.surfaces) {
+      const surface = addressSlot?.(slot);
       for (let j = firstIndex; j < firstIndex + indexCount; j += 3) {
         const a = vertex(j),
           b = vertex(j + 1),
@@ -80,12 +105,12 @@ export function project(frame: SiteStockFrame, skin: Skin) {
           C = frame.point(c);
         frame.mesh.face(
           frame.owner,
-          slot,
+          surface?.name ?? slot,
           material,
           tint,
           [A, B, C],
           undefined,
-          undefined,
+          surface?.recessed === undefined ? undefined : shade(tint, surface.recessed, [a, b, c]),
           undefined,
           optical,
           contactOffset !== undefined,

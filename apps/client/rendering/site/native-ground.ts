@@ -10,9 +10,14 @@ import { parseDurableId } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
 import { sitePedestrian, type SiteGeometry, type SitePlan } from "@scenurgy/settlement-pack";
 import { createGroundedTraversal } from "../../physics/traversal";
-import type { GroundedTraversal } from "../../physics/traversal";
+import type { GroundedTraversal, StairFlight } from "../../physics/traversal";
 import type { SolidRayDomain } from "../../physics/physical-ray";
-import { sameSurvey, type SiteContactSource, type SiteSurfaces } from "./physical-surfaces";
+import {
+  sameSurvey,
+  stepBodies,
+  type SiteContactSource,
+  type SiteSurfaces,
+} from "./physical-surfaces";
 
 export const siteWalker = Object.freeze({
   radius: sitePedestrian.radius,
@@ -118,6 +123,19 @@ export async function installSiteGround(
   };
   signal.addEventListener("abort", dispose, { once: true });
   try {
+    // Separate mechanical subgroups remain under the same semantic
+    // building. Their ids are local to this bounded lease, never World ids.
+    const assigned = new Map<SiteContactSource, DurableId>();
+    const datums = new Map<SiteContactSource, number>();
+    const flights: StairFlight[] = [];
+    for (const { proof, source, lower } of stepBodies(surfaces, plan) ?? []) {
+      datums.set(source, proof.first[1]);
+      if (lower) continue;
+      const { owner, ...measured } = proof;
+      const stair = parseDurableId("flight:f" + String(flights.length), "");
+      assigned.set(source, stair);
+      flights.push({ ...measured, frame, stair, lower: parseDurableId("site:" + owner, "") });
+    }
     let bytes = 0;
     for (const p of surfaces.contacts) {
       signal.throwIfAborted();
@@ -128,12 +146,26 @@ export async function installSiteGround(
       const root = new TransformNode("site contact owner", scene);
       roots.push(root);
       bytes += p.positions.byteLength + p.indices.byteLength;
-      const shape = bakeSiteShape(scene, p);
+      // Fixed local datum for the two flight bodies. This rigid coordinate
+      // transform preserves the actual world-space triangles while avoiding
+      // a submillimetre loss in the native cooker's quantized local vertices.
+      const datum = datums.get(p);
+      let source = p;
+      if (datum !== undefined) {
+        root.position.y = datum;
+        const positions = p.positions.slice();
+        for (let i = 1; i < positions.length; i += 3) positions[i] = Number(positions[i]) - datum;
+        source = { ...p, positions };
+      }
+      const shape = bakeSiteShape(scene, source);
       shapes.push(shape);
       const body = new PhysicsBody(root, PhysicsMotionType.STATIC, false, scene);
       bodies.push(body);
       body.shape = shape;
-      owners.set(body, parseDurableId(p.owner === null ? "survey:land" : "site:" + p.owner, ""));
+      owners.set(
+        body,
+        assigned.get(p) ?? parseDurableId(p.owner === null ? "survey:land" : "site:" + p.owner, ""),
+      );
       if (pause && bodies.length % 4 === 0) await pause();
     }
     signal.throwIfAborted();
@@ -141,7 +173,7 @@ export async function installSiteGround(
       dispose();
       return;
     }
-    controller = createGroundedTraversal(scene, current, siteWalker);
+    controller = createGroundedTraversal(scene, current, siteWalker, undefined, flights);
     const lease: SiteGround = {
       controller,
       current,

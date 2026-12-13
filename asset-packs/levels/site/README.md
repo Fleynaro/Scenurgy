@@ -208,6 +208,40 @@ both distances. Only the near packet is a Havok authority. The contract
 does not yet distribute furniture between floors or embed arbitrary room
 graphs in apartment towers.
 
+## Discrete stairs inside a host
+
+Use `stepped(20)` from `@scenurgy/levels-pack/stack-fit-out` in place of
+`vertical` when installing [fitted storeys](../../buildings/README.md#fitted-storeys).
+This changes the catalog, not the director's Housing or Habitable goals.
+The supplier accepts 17–24 risers per storey. The host grants floor datums
+and a through well, not a teleport destination. Each run is a native
+[stepped corridor](../shell/corridor.ts): flat tread, vertical riser, then
+the next tread. The last step uses the next room's floor fan as its landing.
+Recessed edges use vertex colour so the treads remain readable from above.
+The module adds no duplicate floor, invisible slope or secondary stair mesh.
+
+The [independent reader](read-steps.ts) checks every signed tread and
+riser triangle, dimensions, complementary diagonals, landing fans, lateral
+clearance and headroom in both detail tiers. A clearance envelope rejects
+unexpected intrusions; it cannot provide support. The [cold receiver](../../settlement/specialists/site/steps.ts)
+then compares every indexed walking and riser corner with the approved
+stock, reconstructs the rotated flight and bills the coordinate witness.
+The [near walker](../../../apps/client/rendering/site/native-ground.ts) must
+still inspect and sweep these very contacts in both directions. A missing
+step, reversed riser or low ceiling is not a reason to substitute a ramp.
+
+This grant is for straight axial flights, not spirals, a general route solver,
+or a change to shared apartment cores. The resident checks at most eight
+flights and 64 risers together, so a four-storey request with 24 steps per
+storey cannot be admitted. See the [recovery, ascent and refusal tests](../../../tests/integration/settlement/stair-contacts.test.ts).
+
+Chromium / Babylon WebGL2, restored near stock, seed 50617. Each flight
+has 20 risers of 164 mm and a 342 mm going. These are static camera views
+of the same checked three-storey mesh used by the walkthrough.
+
+![From the lower room, looking up through the fitted corridor](stairs-approach.jpg)
+![The upper room floor doubles as the receiving landing](stairs-descent.jpg)
+
 ## Shared circulation on retained decks
 
 [Common access](shared-fit-out.ts) reserves a well before the host emits

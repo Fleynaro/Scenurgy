@@ -3,6 +3,7 @@ import {
   freezeData,
   parseDurableId,
   type DurableId,
+  type PlanarBounds,
   type Vec3,
 } from "@scenurgy/contracts";
 import { covers } from "@scenurgy/generation/routes/coverage";
@@ -195,6 +196,22 @@ function profile(held: RegionalBearingSource, widthMm: number, half?: RegionalRo
   )
     return;
   return { from, to, originMm, pieces, widthMm };
+}
+
+/** @param from - First exact cross section in signed World millimetres.
+ * @param to - Last exact cross section in signed World millimetres.
+ * @param axis - Canonical road normal. @param widthMm - Full measured width.
+ * @returns The exact rectangle in the world's planar metre representation. */
+export function regionalStripBounds(
+  from: Cell,
+  to: Cell,
+  axis: Axis,
+  widthMm: number,
+): PlanarBounds {
+  const [x, z] = from;
+  return axis === 0
+    ? { min: [x / 1000, (z - widthMm / 2) / 1000], max: [to[0] / 1000, (z + widthMm / 2) / 1000] }
+    : { min: [(x - widthMm / 2) / 1000, z / 1000], max: [(x + widthMm / 2) / 1000, to[1] / 1000] };
 }
 
 function patchTicks({ x0, x1, z0, z1 }: HorizontalPatch) {
@@ -698,6 +715,51 @@ export async function inspectHeldSplitBearing(
   const [first, second] = previous;
   const held = await reopenHeldSettlement(journal, kit, hold, signal, first, second);
   if (held.kind !== "Source") return undefined;
+  const stock = await measureSplitStock(
+    kit,
+    held,
+    { hold, claimDigest: held.digest },
+    held.digest,
+    widthMm,
+    services,
+    signal,
+  );
+  return stock ? { ...stock, claims: held.claims } : undefined;
+}
+
+/** Reuse physical construction before either separate grant exists. This
+ * source identity is a detached plan digest, never a reservation ID.
+ * @param kit - Exact installed stock. @param source - Branded original field
+ * plus one verified plan. @param plan - Canonical regional decision digest.
+ * @param widthMm - Common native width. @param services - Existing Worker.
+ * @param signal - Capture lifetime. @returns Both checked native terminals. */
+export function inspectPlannedSplitBearing(
+  kit: SiteInstallation,
+  source: RegionalBearingSource,
+  plan: string,
+  widthMm: number,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+) {
+  return measureSplitStock(kit, source, { plan }, plan, widthMm, services, signal);
+}
+
+/** Common physical half producer; provenance cannot mint World permissions.
+ * @param kit - Exact installed stock. @param held - Verified terrain and plan.
+ * @param provenance - Actual hold fields or a detached plan digest.
+ * @param commitment - Sealed provenance for the terminal reader.
+ * @param widthMm - Exact section. @param services - Existing Worker.
+ * @param signal - Capture lifetime. */
+async function measureSplitStock<T extends object>(
+  kit: SiteInstallation,
+  held: RegionalBearingSource,
+  provenance: T,
+  commitment: string,
+  widthMm: number,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+) {
+  if (!supportedWidth(widthMm)) return undefined;
   // Check the complete joint window before booking either real transfer.
   // The mode cannot buy two page allowances, nor paid duplicate reads at a
   // cut that lands in the middle of an existing physical page.
@@ -722,8 +784,8 @@ export async function inspectHeldSplitBearing(
     prepareBearing(
       kit,
       held,
-      { hold, claimDigest: held.digest },
-      held.digest,
+      provenance,
+      commitment,
       widthMm,
       services,
       signal,
@@ -748,7 +810,7 @@ export async function inspectHeldSplitBearing(
       terrainOwner: held.carrier.owner,
       frame: held.carrier.frame,
       catalog: kit.metadata.lock,
-      commitment: held.digest,
+      commitment,
       originMm: lower.evidence.originMm,
       widthMm,
       bedMm: lower.bedMm,
@@ -767,7 +829,7 @@ export async function inspectHeldSplitBearing(
     !held.current()
   )
     return undefined;
-  return { lower, upper, seam: seam.evidence, claims: held.claims, source: held.carrier };
+  return { lower, upper, seam: seam.evidence, source: held.carrier };
 }
 
 const frontageWidthMm = 1500;

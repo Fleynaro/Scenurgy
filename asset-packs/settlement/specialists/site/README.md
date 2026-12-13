@@ -108,6 +108,26 @@ Run `npm exec vitest run tests/integration/generation/site-composition.test.ts`.
 
 The exact witness here concerns the grid, surface and stock construction. The [native viewport](../../../../apps/client/rendering/site/README.md) builds actual triangles and activates physics afterwards. A grid path alone cannot certify every avatar sweep or indoor passage. Buildings, cave entries and amenities are basic families. Runtime site editing, full underground and storey connectivity, kilometre-scale ownership, part damage, historical edition migration and general external stock linking remain outside this bounded installation.
 
+## Measured stair contacts
+
+An installed [stack supplier](../../site/fit-out.ts) can declare one
+straight flight of `stepsPerStorey` risers between each adjacent pair of
+walk elevations. This count enters the recipe lock. The [survey](../../site/lattice.ts)
+checks the combined rehearsal limit before granting stock. Inside each
+approved owner, a `stride.i` group contains an `origin` fan, the ground
+approach tread numbered zero, vertical risers starting at zero, and the
+higher treads ending with the next plate's landing fan. These labels do
+not grant walking access.
+
+The [receiver](steps.ts) records the exact cold provider's rotated solid,
+opaque faces under the existing [readback budget](readback.ts) and checks
+their transferred positions and membership before granting a receipt.
+A copy of the packet, a raw draw or a changed plan is not a receipt. The
+[near ground lease](../../../../apps/client/rendering/site/native-ground.ts)
+still rehearses the actual indexed route. There is no stair list in a
+World command, save or worker reply. Other providers retain ordinary
+ordinal and optical verification without a coordinate witness.
+
 ## Service truth and versioning
 
 A role declared as shelter can acquire a second hard gathering use. The planner indexes this obligation before matching the gathering rule or looking for another venue. The same named role may then cover a scope-wide gathering request. The physical offer must implement both interfaces. Removing that use from a plain shelter removes its seating requirement. A [service edge](../../semantics/site-stock.ts) requires a compatible directed interface pair at the chosen implementations. A stone next to a work surface cannot supply a rest point. Each service is checked again against stored stock on cold readback. The light interface proves presence and proximity only. It does not measure illuminance.

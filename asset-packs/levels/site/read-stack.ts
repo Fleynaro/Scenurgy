@@ -1,3 +1,4 @@
+import { stairProbe } from "./read-steps";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { SiteOpenStack } from "@scenurgy/settlement-pack/fit-out";
 import { sitePedestrian, type SiteGeometry } from "@scenurgy/settlement-pack";
@@ -64,7 +65,12 @@ function obligations(h: SiteOpenStack, slot: Slot) {
     const id = (key: string) => (i ? "f" + String(i) + "." + key : key);
     const panel = (room: string, x: number, z: number, width: number, depth: number) => {
       for (const up of [true, false]) {
-        const name = "cell." + room + (up ? ".floor.deck" : ".ceiling.wall");
+        const name =
+          slot.steps && i && up && room === "in" + String(i)
+            ? "stride." + String(i - 1) + ".tread." + String(slot.steps)
+            : slot.steps && up && room === "out" + String(i) && i + 1 < h.storeys.length
+              ? "stride." + String(i) + ".origin"
+              : "cell." + room + (up ? ".floor.deck" : ".ceiling.wall");
         plates.set(name, {
           x,
           z,
@@ -83,7 +89,7 @@ function obligations(h: SiteOpenStack, slot: Slot) {
     panel(id("aisle"), (side * (X + b)) / 2, 0, X - b, 2 * Z);
     lane(0, -mid, i ? mid : outer, y);
     const next = h.storeys[i + 1];
-    if (next) {
+    if (next && !slot.steps) {
       const grade = (y - next[0]) / (2 * d);
       if (grade >= 0 || Math.abs(grade) > sitePedestrian.maxGrade)
         throw RangeError("Unwalkable grade");
@@ -183,7 +189,9 @@ export function measure(lane: Lane, vertices: Vec3[], upward: number, support: b
 export function readStack(h: SiteOpenStack, bands: Slot[], mesh: SiteGeometry) {
   let band: Slot | undefined;
   for (const batch of mesh.batches) {
-    const start = batch.parts.find((r) => r.part === "cell.out0.floor.deck");
+    const start = batch.parts.find(
+      (r) => r.part === (bands[0]?.steps ? "stride.0.origin" : "cell.out0.floor.deck"),
+    );
     if (!start) continue;
     const x = point(batch, 3 * start.firstFace)[0];
     band = bands.find((b) => Math.abs(b.axis - x) < tol);
@@ -191,6 +199,7 @@ export function readStack(h: SiteOpenStack, bands: Slot[], mesh: SiteGeometry) {
   }
   if (!band) return false;
   const { lanes, plates, doors } = obligations(h, band);
+  const check = stairProbe(band, h);
   const street = new Map(h.approach.map(([name, from, to]) => [name, { from, to, seen: false }]));
   let previous = h.halfDepth;
   for (const [, from, to] of h.approach) {
@@ -215,6 +224,8 @@ export function readStack(h: SiteOpenStack, bands: Slot[], mesh: SiteGeometry) {
           high = Math.max(a[1], b[1], c[1]);
         const upward = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
         const vertices = [a, b, c];
+        if (check && !check.read(run.part, vertices, left, right, back, front)) return false;
+        if (check && !plate && run.part.startsWith("stride.")) continue;
         if (plate) {
           const { x, z, width, depth, y, grade, up } = plate;
           if (
@@ -281,7 +292,7 @@ export function readStack(h: SiteOpenStack, bands: Slot[], mesh: SiteGeometry) {
       return false;
   for (const door of doors.values()) if (door.faces !== 2) return false;
   for (const s of street.values()) if (!s.seen) return false;
-  return connected(lanes);
+  return (check?.complete() ?? true) && connected(lanes);
 }
 
 /** @param lanes - Accumulating proof, not a geometry stream.

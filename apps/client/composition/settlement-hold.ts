@@ -129,21 +129,32 @@ const reviews = new WeakMap<
   }
 >();
 
+/** Known, exact previously owned bodies from distinct typed grants, not a
+ * bypass for other occupied space. The caller also independently reopens
+ * their original authorized geometry before making new claims. */
+export interface RegionalScopedResident {
+  readonly asset: AssetBinding;
+  readonly hold: DurableId;
+}
+
 /** Recover the exact original terrain carrier with a capped occupancy census.
  * @param journal - Live World whose observation is being checked.
  * @param kit - Exact installed provider edition. @param snapshot - Read fence.
- * @param signal - Read lifetime. @param replay - Existing, same-hold bindings only.
+ * @param signal - Read lifetime. @param replay - Up to two exact already retained
+ * same-hold bodies or explicitly scoped sibling grant consumers.
  * @returns Authenticated source and complete bounded reservations or an unresolved result. */
 export async function readRegionalSettlementSource(
   journal: WorldJournal,
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
   signal: AbortSignal,
-  replay?: {
-    readonly asset: AssetBinding;
-    readonly hold: DurableId;
-    readonly companion?: AssetBinding;
-  },
+  replay?:
+    | {
+        readonly asset: AssetBinding;
+        readonly hold: DurableId;
+        readonly companion?: AssetBinding;
+      }
+    | { readonly scoped: readonly RegionalScopedResident[] },
 ) {
   const { head, view } = snapshot;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
@@ -157,26 +168,39 @@ export async function readRegionalSettlementSource(
   }
   const [owner, second] = view.byType(siteRoot, undefined, 2);
   const carrier = owner && view.asset(owner.id);
-  const prior = replay ? [replay.asset, ...(replay.companion ? [replay.companion] : [])] : [];
-  // A joined cold read may see its actual two separately owned consumers.
-  // Core World already enforces exclusive nonoverlapping reserved-use
-  // footprints. Every extra binding must be returned by that exact current
-  // projection and tied to the same hold, never a fictitious absence.
+  const prior: readonly RegionalScopedResident[] = !replay
+    ? []
+    : "scoped" in replay
+      ? replay.scoped
+      : [
+          { asset: replay.asset, hold: replay.hold },
+          ...(replay.companion ? [{ asset: replay.companion, hold: replay.hold }] : []),
+        ];
+  // Each extra resident must be an exact named current projected binding
+  // whose own still-live physical reservation comes from this very carrier.
+  // A cap or a missing receipt never means that any other area is vacant.
+  const assets = prior.map((r) => r.asset);
   if (
-    replay &&
-    (new Set(prior).size !== prior.length ||
-      prior.some((asset) => {
-        const used = view.reservationUse(asset.owner);
-        return (
-          view.asset(asset.owner) !== asset ||
-          view.entity(asset.owner)?.status !== "live" ||
-          asset.frame !== siteFrame ||
-          asset.recipe.catalog !== head.catalog ||
-          !used ||
-          used.obligation !== replay.hold ||
-          used.recipe !== asset.recipe.digest
-        );
-      }))
+    assets.length > 2 ||
+    new Set(assets).size !== assets.length ||
+    prior.some(({ asset, hold }) => {
+      const used = view.reservationUse(asset.owner),
+        claim = view.reservation(hold);
+      return (
+        view.asset(asset.owner) !== asset ||
+        view.entity(asset.owner)?.status !== "live" ||
+        asset.frame !== siteFrame ||
+        asset.recipe.catalog !== head.catalog ||
+        !claim ||
+        claim.owner !== carrier?.owner ||
+        claim.obligation !== hold ||
+        claim.frame !== siteFrame ||
+        claim.catalog !== head.catalog ||
+        !used ||
+        used.obligation !== hold ||
+        used.recipe !== asset.recipe.digest
+      );
+    })
   )
     return incomplete;
   if (
@@ -185,9 +209,9 @@ export async function readRegionalSettlementSource(
     !owner ||
     owner.status !== "live" ||
     second ||
-    inventory.assets.length !== 1 + prior.length ||
+    inventory.assets.length !== 1 + assets.length ||
     !carrier ||
-    inventory.assets.some((asset) => asset !== carrier && !prior.includes(asset)) ||
+    inventory.assets.some((asset) => asset !== carrier && !assets.includes(asset)) ||
     carrier.owner !== owner.id ||
     carrier.recipe.catalog !== head.catalog
   )
@@ -309,7 +333,7 @@ async function prepareHoldReview(
   const input = captureSettlementDemand(demand);
   if (!input) return unsupported;
   const snapshot = journal.snapshot(),
-    { head, view } = snapshot;
+    { head } = snapshot;
   const scope = planRegionalDiscoveryScope(
     policy,
     { world: head.world, frame: siteFrame, catalog: head.catalog, seed: head.seed },
@@ -386,22 +410,12 @@ async function prepareHoldReview(
     if (error instanceof ContractFault || error instanceof RangeError) return unsupported;
     throw error;
   }
-  const admitted = await new GenerationGateway(kit.metadata, authority).admit(reviewed.draft);
-  signal.throwIfAborted();
-  if (journal.head() !== head || journal.read() !== view) return stale;
-  if (admitted.kind !== "Admitted") return unsupported;
-  const approval = Object.freeze({
-    kind: "Review" as const,
-    command: canonicalJson(reviewed.draft),
-    hash: admitted.hash,
-    edge: reviewed.plan.id,
-    settlementAlternative: choice.id,
-  });
-  reviews.set(approval, {
+  return reviewRegionalClaimMaterial(
     journal,
     kit,
     reviewed,
-    async check(before, stop) {
+    choice.id,
+    async (before, stop) => {
       const current = await readRegionalSettlementSource(journal, kit, before, stop);
       return (
         current.kind === "Source" &&
@@ -421,6 +435,42 @@ async function prepareHoldReview(
         ))
       );
     },
+    signal,
+  );
+}
+
+/** Use the same sealed regional claim review with a distinct explicitly
+ * measured claim profile. The physical verifier comes only from installed
+ * application code and must establish the exact captured footprint at F11.
+ * @param journal - Exact live World. @param kit - Producing installation.
+ * @param reviewed - Bounded prepared generic claim. @param choice - Descriptive canonical member.
+ * @param check - Independent original geometry recheck. @param signal - Lifetime. */
+export async function reviewRegionalClaimMaterial(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  reviewed: MeasuredRegionalClaim,
+  choice: string,
+  check: (snapshot: GenerationSnapshot, signal: AbortSignal) => Promise<boolean>,
+  signal: AbortSignal,
+): Promise<SettlementHoldReview | GenerationUnresolved> {
+  const { head, view } = reviewed.expected;
+  const authority = siteAuthority(head, kit);
+  const admitted = await new GenerationGateway(kit.metadata, authority).admit(reviewed.draft);
+  signal.throwIfAborted();
+  if (journal.head() !== head || journal.read() !== view) return stale;
+  if (admitted.kind !== "Admitted") return unsupported;
+  const approval = Object.freeze({
+    kind: "Review" as const,
+    command: canonicalJson(reviewed.draft),
+    hash: admitted.hash,
+    edge: reviewed.plan.id,
+    settlementAlternative: choice,
+  });
+  reviews.set(approval, {
+    journal,
+    kit,
+    reviewed,
+    check,
   });
   return approval;
 }

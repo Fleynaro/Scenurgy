@@ -374,7 +374,8 @@ export async function restoreSite(
     }
   }
   const current = () => journal.read() === view && journal.head().writerEpoch === head.writerEpoch;
-  const delivery = demand && checked && collectReadback(checked, head.catalog, demand, current);
+  const delivery =
+    demand && checked && collectReadback(checked, head.catalog, demand, current, kit.stock);
   if (!checked || !matches(view, checked, kit, delivery?.observe, cold) || !current()) {
     delivery?.check();
     throw Error("Site readback failed");

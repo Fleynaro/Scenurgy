@@ -86,6 +86,14 @@ The entrance, ground bearing and roadway are still the native shell's.
 The centre floor on the ground level remains the one reservable furnishing
 surface. Exterior-only Apartments retain their solid intermediate slabs.
 
+For actual treads in this same empty shell use
+`fitStoreys(partitions, stepped(18))`. The [step supplier](../levels/site/README.md#discrete-stairs-inside-a-host)
+pins `built:1.2.1` and the count under a new lock. The native triangle
+cooker's local Y precision is 1/512 m here. Before the shell is built,
+the host chooses the nearest compatible, previously unspecified storey
+rise within the same bounds. No wall, collision plane or stance is lifted
+after construction. The original `vertical` option is unchanged.
+
 ### Shared apartment access
 
 For a common entrance and private rooms on each floor, opt into

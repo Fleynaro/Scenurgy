@@ -134,6 +134,9 @@ export interface SiteStockRecipe {
   /** Optional second, independently usable exterior landing opposite the
    * front. The stock verifier must measure a route to both outer rims. */
   readonly approaches?: "opposed/v1";
+  /** An opt-in contact vocabulary for measured straight vertical links.
+   * The host must prove one such flight per inter-storey aperture. */
+  readonly stepsPerStorey?: number;
   /** Internal construction capability of the installed stock shell, not a foreign offer flag. */
   readonly pavedSill?: true;
   /** Optional metre-based minimum and selection context, sealed into the installation. */
@@ -229,6 +232,12 @@ export function siteStockRegistry(
           )))
     )
       throw RangeError("Unbound host socket");
+    const steps = recipe.stepsPerStorey;
+    if (
+      steps !== undefined &&
+      (!recipe.verify || !Number.isSafeInteger(steps) || steps < 2 || steps > 32)
+    )
+      throw RangeError("Unbound stock flight");
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });
@@ -377,6 +386,14 @@ export function stockExtents(
           if (++measured.faces > 65536 || points.length > 64)
             throw RangeError("Site recipe exceeds the surface budget");
           if (owner !== item.id || !part || !points.every((p) => p.every(Number.isFinite))) {
+            measured.valid = false;
+            return;
+          }
+          if (
+            recipe.stepsPerStorey !== undefined &&
+            part.startsWith("stride.") &&
+            (points.length !== 3 || approachOnly || optical?.kind !== "opaque" || solid !== true)
+          ) {
             measured.valid = false;
             return;
           }
