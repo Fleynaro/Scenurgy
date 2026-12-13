@@ -53,10 +53,11 @@ export interface SiteFrontierHost {
   readonly catalog: string;
   readonly seed: string;
   readonly request: SiteRequest;
-  readonly pool: ComputePool;
-  /** Optional shared transport for spectator activation only. It cannot grant
-   * World or native authority. @param signal - Exact flight attempt lifetime. */
-  readonly borrowFlight?: (signal: AbortSignal) => {
+  /** Fallback transport for a self-contained embedding, not a second browser pool. */
+  readonly pool?: Pick<ComputePool, "byteLimit" | "submit">;
+  /** Optional shared transport for a private page reader. It cannot grant
+   * World or native authority. @param signal - Exact activation lifetime. */
+  readonly borrowFrontier?: (signal: AbortSignal) => {
     readonly port: Pick<ComputePool, "byteLimit" | "submitDeferred">;
     release(): void;
   };
@@ -340,7 +341,8 @@ export async function openFrontier(host: DisplayHost) {
     let stream: ReturnType<typeof flightWindow<Block>> | undefined;
     let physical: ReturnType<typeof frontierContacts> | undefined;
     let retained: FrontierSolids | undefined;
-    let borrowed: ReturnType<NonNullable<SiteFrontierHost["borrowFlight"]>> | undefined;
+    let borrowed: ReturnType<NonNullable<SiteFrontierHost["borrowFrontier"]>> | undefined;
+    let transportLimit = 0;
     /** Retire only this scene's transport. Active terrain or another valid
      * reader may still own the realm and its one exact source memo. */
     const releaseLoan = () => {
@@ -374,9 +376,7 @@ export async function openFrontier(host: DisplayHost) {
         frontierPeakChargedBytes: String(stats.peakChargedBytes),
         // Conservative sum: count the ENTIRE transport budget alongside
         // the page high-water mark, even when those peaks do not coincide.
-        frontierReservationCeiling: String(
-          stats.peakChargedBytes + (borrowed?.port.byteLimit ?? host.pool.byteLimit),
-        ),
+        frontierReservationCeiling: String(stats.peakChargedBytes + transportLimit),
         frontierParked: String(stats.parkedUnits),
         frontierParkedBytes: String(stats.parkedBytes),
         frontierTurns: String(stats.turns),
@@ -479,12 +479,14 @@ export async function openFrontier(host: DisplayHost) {
           return;
         }
         retained = root;
-        // Walking has a distinct three-page delivery lifetime and remains on
-        // its linked transport. A normal G activation only borrows for its own
-        // signed continuation, after the retained native source is verified.
-        borrowed = !local && !spring ? host.borrowFlight?.(life.signal) : undefined;
+        // This window owns only its loan, after verification of its native
+        // source. Walking still groups at most three due cells on one carrier;
+        // its realm-local source stays on the pool's primary worker.
+        borrowed = host.borrowFrontier?.(life.signal);
         const channel = spring ? springPageReader(current) : openFrontierReader;
         const transport = borrowed ? { prepareAfterAdmission: borrowed.port } : host.pool;
+        transportLimit = borrowed?.port.byteLimit ?? host.pool?.byteLimit ?? 0;
+        if (!transport) throw Error("Missing frontier compute loan");
         const [sourceSignature, read] = await Promise.all([
           fingerprint(host.original),
           channel(
@@ -519,7 +521,7 @@ export async function openFrontier(host: DisplayHost) {
           // Includes charged native input and the dense broadleaf near tier. Both
           // active and incoming windows remain bounded independently of distance.
           cellBytes: blockBytes,
-          pipeline: !!local,
+          maxInFlight: local ? 3 : 1,
           observe: (name) => telemetry.observe(name, parent),
           async load(cell, signal) {
             charges();

@@ -170,8 +170,11 @@ missing, injected, padded and forged responses, real surveyed banks and cuts.
 ## Shared flight credits
 
 The [ordinary landscape range](../rendering/flight-range.ts) uses the
-[common small metadata waiter](../../compute/README.md) for its one sequential
-cell and signed tree/ground-stock producer. These descriptors have no input
+[common small metadata waiters](../../compute/README.md) for one or two signed
+cells and one serialized tree/ground-stock stage. The mesh job carries the
+complete pinned address and can run on either realm. A second cell cannot
+duplicate stock installation, mount Babylon geometry early or expose a partial
+window. These descriptors have no input
 transfers and preserve their existing reservations; a held large Site request
 must finish before newer small work can borrow credit. The previous window
 remains installed while it waits. Returning to already covered ground cancels
@@ -182,7 +185,12 @@ The [mixed transfer control](../../../../tests/integration/nature/flight-compute
 holds an actual survey ahead of restored Site geometry and both a compact tree
 stock request and a later landscape demand. The 25 displayed tiles remain
 complete; the successful shift preserves 20 and admits five new tiles on the
-same worker. This is measured dispatch/resource evidence, not phone or GPU timing.
+same worker. The [cold distant browser fixture](../../../../tests/browser/terrain-parallel-flight.spec.ts)
+opens a signed 25-cell window about 150 km from the origin on two browser workers,
+then cold-continues it with one at the same World revision. The [receipt fixture](../../../../tests/integration/nature/landscape-worker.test.ts)
+finishes its two real neighbouring geometry jobs in reverse order and checks
+all 65 transferred edge samples. This is bounded spectator streaming, not creation
+of distant authoritative city lots or phone performance evidence.
 
 [Woodland work](woodland-work.ts) answers the opt-in branching profile
 through the same canopy queue. Each family receives one shared atlas and

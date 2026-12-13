@@ -2,18 +2,19 @@
 
 [Parent overview](../README.md)
 
-Owns the persistent worker realm, admitted job queue, transfer limits, cancel/timeout behavior and the versioned command envelope. Jobs do not write World state or own Babylon resources.
+Owns the persistent worker transport, admitted job queue, transfer limits, cancel/timeout behavior and the versioned command envelope. Jobs do not write World state or own Babylon resources.
 
 **Entry point:** [compute-browser.ts](compute-browser.ts). The worker entry retains the normal Vite module-worker URL. Run the foundation browser worker probe or unit compute-pool tests.
 
-Streamed elevation, furnishing and player sight borrow submit-only ports from `acquireBrowserCompute`
-in the same page realm. Overlapping lifetimes share the existing queue, reservations
+Player Site (including grouped walking), elevation, furnishing, sight and the Studio
+world probe borrow submit-only ports from `acquireBrowserCompute` in the same page.
+Overlapping lifetimes share the existing queue, reservations
 and watchdog, not a second scheduler. Releasing one port cancels its jobs without
 closing another port. A reply still owns the slot and its byte reservation while the
 host's synchronous decoder validates transferred buffers. Reentrant cancellation or
 close rejects that exact job and cannot release the reservation twice. Only after
 validation does successful output become the caller's responsibility. The last
-release fences and terminates that realm immediately; no worker starts just to
+release fences and terminates its worker realms immediately; no worker starts just to
 hold a port. The module retains the same capacity ledger between loans: a
 cancelled encoder or decoder that still owns bytes does not create an independent
 budget for a successor. Only already-settling work is retained, not an idle Worker,
@@ -23,12 +24,24 @@ bounded release receipt rather than starting a second realm or terminating a sib
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)
 holds an actual terrain receipt, exercises shared resource pressure, retries an
 unavailable optical batch and drains the exact token release on the same worker.
-This is not cross-tab sharing or migration of other dedicated deployments.
+This is not cross-tab sharing; the model gallery's separate thumbnail renderer is
+not a player-World worker.
+
+The primary realm is the only home of retained site and optical tickets.
+An independently reproducible signed terrain cell can additionally use a second
+realm on hosts reporting at least four logical CPUs and no low-memory hint.
+This shares the same queue and 8 MiB encoded-work ledger, including both live
+slots, decoder time and cancelled work awaiting acknowledgement. It does not
+create an extra byte limit. A crash or invalid envelope revokes only the owning
+slot; a late reply cannot deliver to the other's decoder. A one-worker host uses
+the same address, recipe, schema and budgets.
 
 `submitDeferred` is the opt-in backpressure path. The pool accepts one ordinary
 metadata waiter and one optional `small` metadata waiter, in their arrival
-order, without any allocated wire input. The small class has a 512 KiB maximum
-and cannot transfer input buffers. Neither slot changes the shared 8 MiB total.
+order, without any allocated wire input. With two workers, up to two additional
+portable-small waiters can supply independent cells. They join the same FIFO and
+do not consume the stock producer's small position. Both small classes have a
+512 KiB maximum and cannot transfer prepared input buffers.
 While waiting, earlier admitted jobs continue to dispatch; a late direct job
 cannot take needed credit. Only the head reserves bytes and prepares. Conversion
 to the existing worker queue keeps its credit and protects dispatch from later
@@ -40,24 +53,23 @@ occupy its class's one live waiting position. Only bounded cooperative factories
 are supported; the pool cannot reclaim buffers held by a never-settling caller.
 Direct `submit` behavior is unchanged outside this opt-in admission fence.
 [Ordinary landscape flight](../terrain/generation/README.md) applies the small
-class to its existing serial cell and stock producer. The bounded fresh terrain
+class to one or two cell producers and its one serialized stock stage. The bounded fresh terrain
 survey also uses that lane, so a busy Site binder cannot permanently refuse a
 valid World generation before the first reference triangle read. The
 [epoch rollover regression](../../../tests/integration/nature/flight-compute-pressure.test.ts)
 holds a real encoded Site packet between loans, independently remeasures the
 successor terrain, and observes its 25 mounted landscape pages and the next
 verified Site geometry in sequence under the same cap.
-Dispatch latches the running slot before invoking diagnostics so reentrant
-observers cannot launch a parallel worker request.
+Dispatch latches each slot before invoking diagnostics so reentrant observers
+cannot reuse an occupied slot or undo its credit.
 
 [Standard Site preparation](site/README.md#standard-initial-preparation) borrows
-this same port for initial planning and verified near geometry. Cold recovery
+this same port for initial planning and verified near geometry across Site editions. Cold recovery
 waits behind charged terrain without allocating the Site packet or requiring a
 new World request. The loan ends after final Site readback. A later
-[Standard spectator flight](site/README.md#standard-spectator-continuation)
+[signed frontier](site/README.md#standard-spectator-continuation)
 uses its own loan on the same transport, not the initial one. Walking and
-continuing authoring retain their distinct existing transport. A dedicated
-realm is not started merely to hold a port.
+continuing authoring keep separate lifetime fences through the same ledger.
 
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 

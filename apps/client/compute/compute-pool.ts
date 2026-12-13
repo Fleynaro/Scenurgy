@@ -25,6 +25,8 @@ export interface ComputePoolLimits {
   readonly buffers?: number;
   /** Running watchdog in milliseconds, covering cancellation acknowledgement. */
   readonly watchdogMs: number;
+  /** Maximum concurrent realms. Stateful requests always use realm zero. */
+  readonly workers?: number;
 }
 
 /** One host job whose output is checked by a typed task decoder. */
@@ -33,6 +35,8 @@ export interface ComputeJob<Result> {
   readonly key: string;
   /** Scheduler urgency, with larger integers chosen first. */
   readonly priority: number;
+  /** Every required input is present. No realm-local token or prior result is required. */
+  readonly portable?: true;
   /** Structured-clonable input owned by the pool until this request settles. */
   readonly input: unknown;
   /** Transferable input owned by the pool from admission until dispatch. */
@@ -50,11 +54,11 @@ export interface ComputeJob<Result> {
 /** An optional admission request. Capture only existing bounded source data,
  * never pre-encoded packets, transfer arrays or additional resident geometry. */
 export interface DeferredComputeJob<Result>
-  extends Pick<ComputeJob<Result>, "key" | "priority" | "reserveBytes"> {
+  extends Pick<ComputeJob<Result>, "key" | "priority" | "reserveBytes" | "portable"> {
   /** Owning caller; waiting is never independent of its scope. */
   readonly signal: AbortSignal;
-  /** Use the single small metadata slot alongside the normal slot. This
-   * class reserves at most 512 KiB and never transfers prepared inputs. */
+  /** Use a small metadata slot alongside the normal slot. This class
+   * reserves at most 512 KiB and never transfers prepared inputs. */
   readonly small?: true;
   /** @param signal - Combined caller/pool lifetime. @returns A regular job's inputs and
    * decoder, prepared only after its full declared credit is charged. Asynchronous hashing
@@ -64,13 +68,15 @@ export interface DeferredComputeJob<Result>
 
 type DeferredInput<Result> = Omit<
   ComputeJob<Result>,
-  "key" | "priority" | "reserveBytes" | "signal"
+  "key" | "priority" | "reserveBytes" | "signal" | "portable"
 >;
+
+type AdmissionClass = "normal" | "small" | "portable-small";
 
 /** One metadata-only admission hold. Once started its charge is part of the ordinary ledger. */
 interface DeferredAdmission {
   readonly bytes: number;
-  readonly small: boolean;
+  readonly group: AdmissionClass;
   /** A retired factory can still own its bytes, but not a live waiting position. */
   readonly signal: AbortSignal;
   started: boolean;
@@ -88,6 +94,8 @@ interface Pending {
   readonly key: string;
   /** Host-assigned priority. */
   readonly priority: number;
+  /** Opt-in to use a worker with no retained prior state. */
+  readonly portable: boolean;
   /** Payload and transfers captured at admission. */
   readonly command: Extract<ComputeCommand, { kind: "compute.run" }>;
   /** Owned transferable buffers. */
@@ -126,10 +134,16 @@ interface Running {
   interruption?: { readonly outcome: Outcome; readonly reason: string };
 }
 
+/** One transport and its exact dispatch. A failure never clears another slot. */
+interface ComputeSlot {
+  worker?: ComputeWorkerPort | undefined;
+  running?: Running | undefined;
+}
+
 /** Hard upper bound of a single opt-in small request, not additional pool bytes. */
 const smallReservationBytes = 512 * 1024;
 
-const defaultLimits: ComputePoolLimits = Object.freeze({
+export const defaultComputePoolLimits: ComputePoolLimits = Object.freeze({
   jobs: 16,
   bytes: 8 * 1024 * 1024,
   buffers: 64,
@@ -137,7 +151,7 @@ const defaultLimits: ComputePoolLimits = Object.freeze({
 });
 
 /**
- * Single-worker persistent compute pool. Running work owns one worker slot.
+ * Persistent compute pool with one queue and one byte ledger. Running work owns a slot.
  * A cancelled promise settles promptly while its slot remains reserved until
  * cooperative acknowledgement or the watchdog replaces the realm. A reply
  * retains its admission charge while the host's synchronous decoder owns it.
@@ -147,46 +161,59 @@ export class ComputePool {
   /** Launcher for a fresh realm after first demand or worker loss. */
   private readonly launch: () => ComputeWorkerPort;
   /** Pinned host admission and watchdog limits. */
-  private readonly limits: Required<ComputePoolLimits>;
+  private readonly limits: Required<Omit<ComputePoolLimits, "workers">> & {
+    readonly workers: 1 | 2;
+  };
   /** Bounded queue sorted on dispatch, with stable priority and key ordering. */
   private readonly queue: Pending[] = [];
-  /** Lazily started realm, reused across compatible requests. */
-  private worker: ComputeWorkerPort | undefined;
-  /** Live dispatch currently owning the worker. */
-  private running: Running | undefined;
+  /** Realm zero retains installed tokens. A second lazy realm serves portable jobs only. */
+  private readonly slots: readonly [ComputeSlot, ComputeSlot?];
   /** Bytes charged to preparing, queued and running work. */
   private reserved = 0;
-  /** Metadata only: at most one live normal and one live small request in arrival
-   * order, plus the single retiring factory if any. Only the reserved head prepares. */
+  /** Metadata only: ordinary, small and portable-small waiters in arrival order,
+   * plus the single retiring factory if any. Only the reserved head prepares. */
   private readonly deferred: DeferredAdmission[] = [];
   /** One converted head in the existing priority queue. Protect its eventual dispatch
    * from an endless stream of later jobs while allowing already accepted work to finish. */
-  private deferredPending: { readonly entry: Pending; readonly small: boolean } | undefined;
+  private deferredPending: { readonly entry: Pending; readonly group: AdmissionClass } | undefined;
   /** Monotonic dispatch ID allocation. */
   private nextId = 1;
   /** Closing is permanent for this owner. */
   private closed = false;
   /** No new realm may dispatch inside the previous realm's terminal callbacks. */
   private retiringRealm = false;
+  /** Queue pumping must not re-enter while a worker is being acquired or posted to. */
+  private dispatching = false;
 
   /**
    * @param launch - Factory for an idle worker realm. It must create no domain state.
    * @param limits - Bounded job count, byte reservation and watchdog duration.
    */
-  public constructor(launch: () => ComputeWorkerPort, limits: ComputePoolLimits = defaultLimits) {
+  public constructor(
+    launch: () => ComputeWorkerPort,
+    limits: ComputePoolLimits = defaultComputePoolLimits,
+  ) {
     const buffers = limits.buffers ?? 64;
+    const workers = limits.workers ?? 1;
     for (const cap of [limits.jobs, limits.bytes, buffers, limits.watchdogMs]) {
       if (!Number.isSafeInteger(cap) || cap < 1)
         throw new RangeError("Invalid compute pool budget");
     }
     if (limits.watchdogMs > 0x7fffffff) throw new RangeError("Invalid compute watchdog duration");
+    if (workers !== 1 && workers !== 2) throw new RangeError("Invalid compute worker count");
     this.launch = launch;
-    this.limits = { ...limits, buffers };
+    this.limits = { ...limits, buffers, workers };
+    this.slots = workers === 2 ? [{}, {}] : [{}];
   }
 
   /** Entire transport reservation limit, including cancelled but still-owned work. */
   public get byteLimit(): number {
     return this.limits.bytes;
+  }
+
+  /** Maximum concurrent ready independent jobs, not a second memory allowance. */
+  public get parallelism(): 1 | 2 {
+    return this.limits.workers;
   }
 
   /**
@@ -244,6 +271,7 @@ export class ComputePool {
         id,
         key: job.key,
         priority: job.priority,
+        portable: job.portable === true,
         command: { kind: "compute.run", version: 1, id, input: job.input },
         transfer,
         bytes: job.reserveBytes,
@@ -261,7 +289,7 @@ export class ComputePool {
         cancelled: false,
       };
       entry.signal?.addEventListener("abort", entry.onAbort, { once: true });
-      if (admission) this.deferredPending = { entry, small: admission.small };
+      if (admission) this.deferredPending = { entry, group: admission.group };
       this.queue.push(entry);
       this.dispatch();
     });
@@ -270,13 +298,20 @@ export class ComputePool {
   /**
    * @param request - One metadata-only deferred preparation, within the same byte ceiling.
    * @returns The ordinary typed result after credit, preparation, worker and decoder settle.
-   * Refuses a second pre-queue request of the same class. A cancelled factory stays charged
-   * until it settles; both accepted classes respect arrival order.
+   * Refuses excess pre-queue requests. A cancelled factory stays charged until it settles;
+   * all accepted classes respect arrival order.
    */
   public submitDeferred<Result>(request: DeferredComputeJob<Result>): Promise<Result> {
     if (this.closed) return Promise.reject(new Error("Compute pool closed"));
-    const { key, priority, reserveBytes: bytes, signal: owner, prepare } = request;
+    const { key, priority, reserveBytes: bytes, signal: owner, prepare, portable } = request;
     const small = request.small === true;
+    // Serial compatibility keeps the original small lane. A parallel surface can
+    // reserve two neighbouring metadata jobs alongside a single small stock job.
+    const group: AdmissionClass = !small
+      ? "normal"
+      : portable && this.parallelism === 2
+        ? "portable-small"
+        : "small";
     if (owner.aborted)
       return Promise.reject(new DOMException("Compute job cancelled", "AbortError"));
     if (
@@ -291,8 +326,9 @@ export class ComputePool {
     )
       return Promise.reject(new RangeError("Invalid deferred compute job"));
     if (
-      this.deferredPending?.small === small ||
-      this.deferred.some((entry) => entry.small === small && !entry.signal.aborted)
+      Number(this.deferredPending?.group === group) +
+        this.deferred.filter((entry) => entry.group === group && !entry.signal.aborted).length >=
+      (group === "portable-small" ? this.parallelism : 1)
     )
       return Promise.reject(new Error("Deferred compute admission occupied"));
 
@@ -301,7 +337,7 @@ export class ComputePool {
     return new Promise<Result>((resolve, reject) => {
       const admission: DeferredAdmission = {
         bytes,
-        small,
+        group,
         signal,
         started: false,
         run: () => {
@@ -338,7 +374,7 @@ export class ComputePool {
           if (small && input.transfer?.length)
             throw RangeError("Small compute input cannot transfer");
           void this.enqueue(
-            { ...input, key, priority, reserveBytes: bytes, signal },
+            { ...input, key, priority, reserveBytes: bytes, signal, ...(portable && { portable }) },
             admission,
           ).then(resolve, reject);
         } catch (error) {
@@ -362,7 +398,7 @@ export class ComputePool {
   private fits(bytes: number): boolean {
     return (
       this.queue.length +
-        Number(this.running !== undefined) +
+        this.slots.reduce((count, slot) => count + Number(slot?.running !== undefined), 0) +
         Number(this.deferred[0]?.started === true) <
         this.limits.jobs && bytes <= this.limits.bytes - this.reserved
     );
@@ -398,16 +434,15 @@ export class ComputePool {
   public retireUnusedRealm(): void {
     if (this.closed || this.retiringRealm) return;
     this.retiringRealm = true;
-    const run = this.running;
     try {
-      this.dropWorker();
-      if (run !== undefined && this.running === run)
-        this.interrupt(
-          run,
-          new DOMException("Compute realm retired", "AbortError"),
-          "cancelled",
-          "RealmRetired",
-        );
+      const error = new DOMException("Compute realm retired", "AbortError");
+      for (const slot of this.slots) {
+        if (!slot) continue;
+        const run = slot.running;
+        this.dropWorker(slot);
+        if (run !== undefined && slot.running === run)
+          this.interrupt(slot, run, error, "cancelled", "RealmRetired");
+      }
     } finally {
       this.retiringRealm = false;
     }
@@ -423,7 +458,7 @@ export class ComputePool {
     if (this.closed) return;
     this.closed = true;
     for (const waiter of [...this.deferred]) waiter.cancel();
-    this.dropWorker();
+    for (const slot of this.slots) if (slot) this.dropWorker(slot);
     const error = new DOMException("Compute pool released", "AbortError");
     while (this.queue.length !== 0) {
       const job = this.queue.pop();
@@ -432,8 +467,8 @@ export class ComputePool {
         job.fail(error);
       }
     }
-    const run = this.running;
-    if (run !== undefined) this.interrupt(run, error, "cancelled", "PoolDisposed");
+    for (const slot of this.slots)
+      if (slot?.running) this.interrupt(slot, slot.running, error, "cancelled", "PoolDisposed");
   }
 
   /** @param job - Settled entry whose listener and admission accounting must be released exactly once. */
@@ -444,20 +479,18 @@ export class ComputePool {
     this.wakeDeferred();
   }
 
-  /** @returns The released dispatch, if any, with its span left for the caller to finish. */
-  private endRunning(): Running | undefined {
-    const run = this.running;
-    if (run === undefined) return undefined;
-    this.running = undefined;
+  /** @param slot - Owner of the terminal receipt. @param run - Its exact dispatch. */
+  private endRunning(slot: ComputeSlot, run: Running): void {
+    if (slot.running !== run) return;
+    slot.running = undefined;
     clearTimeout(run.timer);
     this.release(run.job);
-    return run;
   }
 
-  /** Clear old realm ownership before terminating so even synchronous old events are fenced. */
-  private dropWorker(): void {
-    const worker = this.worker;
-    this.worker = undefined;
+  /** @param slot - Clear realm ownership before terminating, fencing even synchronous events. */
+  private dropWorker(slot: ComputeSlot): void {
+    const worker = slot.worker;
+    slot.worker = undefined;
     try {
       worker?.dispose();
     } catch {
@@ -465,73 +498,92 @@ export class ComputePool {
     }
   }
 
-  /** @returns An idle realm or the current reusable realm. */
-  private getWorker(): ComputeWorkerPort {
-    if (this.worker !== undefined) return this.worker;
+  /** @param slot - Exact transport owner. @returns Its current or newly started realm. */
+  private getWorker(slot: ComputeSlot): ComputeWorkerPort {
+    if (slot.worker !== undefined) return slot.worker;
     const worker = this.launch();
-    this.worker = worker;
+    slot.worker = worker;
     worker.listen(
       (value) => {
-        if (this.worker === worker) this.receive(value);
+        if (slot.worker === worker) this.receive(slot, value);
       },
       () => {
-        if (this.worker === worker) this.loseWorker("WorkerFailure");
+        if (slot.worker === worker) this.loseWorker(slot, "WorkerFailure");
       },
     );
     return worker;
   }
 
-  /** @returns Whether the slot is still idle, including after reentrant diagnostics. */
-  private canDispatch(): boolean {
-    return !this.closed && !this.retiringRealm && this.running === undefined;
+  /** Launch the highest-priority eligible job without bypassing any resource charge. */
+  private dispatch(): void {
+    if (this.dispatching) return;
+    this.dispatching = true;
+    try {
+      while (!this.closed && !this.retiringRealm && this.queue.length !== 0) {
+        const [primary, extra] = this.slots;
+        const primaryFree = primary.running === undefined;
+        const extraFree = extra !== undefined && extra.running === undefined;
+        if (!primaryFree && !extraFree) break;
+        this.queue.sort(
+          (a, b) =>
+            b.priority - a.priority || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.id - b.id),
+        );
+        const index = primaryFree ? 0 : this.queue.findIndex((job) => job.portable);
+        if (index < 0) break;
+        const [job] = this.queue.splice(index, 1);
+        if (!job) break;
+        // Fill the primary first unless another primary-only job is waiting.
+        // A single isolated independent request does not start a second realm.
+        const slot =
+          extraFree &&
+          job.portable &&
+          (!primaryFree || this.queue.some((pending) => !pending.portable))
+            ? extra
+            : primary;
+        this.start(slot, job);
+      }
+    } finally {
+      this.dispatching = false;
+    }
   }
 
-  /** Launch the highest priority ready job if this owner has an idle slot. */
-  private dispatch(): void {
-    while (this.canDispatch() && this.queue.length !== 0) {
-      this.queue.sort(
-        (a, b) => b.priority - a.priority || (a.key < b.key ? -1 : a.key > b.key ? 1 : a.id - b.id),
-      );
-      const job = this.queue.shift();
-      if (job === undefined) break;
-      const timer = setTimeout(() => {
-        if (this.running?.job === job) this.loseWorker("Watchdog");
-      }, this.limits.watchdogMs);
-      // The shifted job already owns the slot. Even trusted observation
-      // callbacks can synchronously submit, cancel or close the pool.
-      const run: Running = { job, timer, span: undefined, posted: false, receiving: false };
-      this.running = run;
-      if (this.deferredPending?.entry === job) {
-        this.deferredPending = undefined;
-        this.wakeDeferred();
-      }
-      try {
-        run.span = job.observe?.();
-      } catch {
-        // Telemetry startup is independent of queue and worker ownership.
-      }
-      if (this.running !== run) {
-        // Reentrant teardown happened before an observation handle existed.
-        this.finish(run, "cancelled", "DispatchRetired");
+  /** @param slot - Chosen idle worker. @param job - Entry retaining the existing queue charge. */
+  private start(slot: ComputeSlot, job: Pending): void {
+    const timer = setTimeout(() => {
+      if (slot.running?.job === job) this.loseWorker(slot, "Watchdog");
+    }, this.limits.watchdogMs);
+    // The shifted job already owns the slot. Even trusted observation
+    // callbacks can synchronously submit, cancel or close the pool.
+    const run: Running = { job, timer, span: undefined, posted: false, receiving: false };
+    slot.running = run;
+    if (this.deferredPending?.entry === job) {
+      this.deferredPending = undefined;
+      this.wakeDeferred();
+    }
+    try {
+      run.span = job.observe?.();
+    } catch {
+      // Telemetry startup is independent of queue and worker ownership.
+    }
+    if (slot.running !== run) {
+      // Reentrant teardown happened before an observation handle existed.
+      this.finish(run, "cancelled", "DispatchRetired");
+      return;
+    }
+    try {
+      const worker = job.cancelled ? undefined : this.getWorker(slot);
+      if (slot.running !== run) return;
+      if (!worker || job.cancelled) {
+        this.endRunning(slot, run);
+        this.finish(run, "cancelled", "CancelledBeforeDispatch");
         return;
       }
-      try {
-        const worker = job.cancelled ? undefined : this.getWorker();
-        if (this.running !== run) return;
-        if (!worker || job.cancelled) {
-          this.endRunning();
-          this.finish(run, "cancelled", "CancelledBeforeDispatch");
-          continue;
-        }
-        run.posted = true;
-        worker.send(job.command, job.transfer);
-        return;
-      } catch {
-        // A failed start or post cannot keep the slot reserved. Retry policy
-        // belongs to the attempt owner because a transfer may have detached.
-        if (this.running !== run) return;
-        this.failRunning("DispatchFailed");
-      }
+      run.posted = true;
+      worker.send(job.command, job.transfer);
+    } catch {
+      // A failed start or post cannot keep the slot reserved. Retry policy
+      // belongs to the attempt owner because a transfer may have detached.
+      if (slot.running === run) this.failRunning(slot, "DispatchFailed");
     }
   }
 
@@ -539,12 +591,13 @@ export class ComputePool {
   private abort(job: Pending): void {
     job.cancelled = true;
     job.fail(new DOMException("Compute job cancelled", "AbortError"));
-    if (this.running?.job === job) {
-      if (this.running.receiving || !this.running.posted) return;
+    const slot = this.slots.find((entry) => entry?.running?.job === job);
+    if (slot?.running) {
+      if (slot.running.receiving || !slot.running.posted) return;
       try {
-        this.worker?.send({ kind: "compute.cancel", version: 1, id: job.id }, []);
+        slot.worker?.send({ kind: "compute.cancel", version: 1, id: job.id }, []);
       } catch {
-        this.loseWorker("CancelPostFailed");
+        this.loseWorker(slot, "CancelPostFailed");
       }
       return;
     }
@@ -555,13 +608,13 @@ export class ComputePool {
     }
   }
 
-  /** @param value - Worker reply from the currently owned realm. */
-  private receive(value: unknown): void {
+  /** @param slot - Current worker owner. @param value - Untrusted transport reply. */
+  private receive(slot: ComputeSlot, value: unknown): void {
     if (!isComputeReply(value)) {
-      this.loseWorker("InvalidEnvelope");
+      this.loseWorker(slot, "InvalidEnvelope");
       return;
     }
-    const run = this.running;
+    const run = slot.running;
     // A reply can be obsolete across dispatches or reentrant during validation.
     if (run === undefined || !run.posted || value.id !== run.job.id || run.receiving) return;
     run.receiving = true;
@@ -593,38 +646,51 @@ export class ComputePool {
     }
     // A decoder may synchronously settle other client lifetimes or submit
     // work. Only now are its returned buffers handed off or discarded.
-    this.endRunning();
+    this.endRunning(slot, run);
     this.finish(run, run.interruption?.outcome ?? outcome, run.interruption?.reason ?? reason);
     this.dispatch();
   }
 
-  /** @param reason - Stable classification for a lost or unresponsive realm. */
-  private loseWorker(reason: string): void {
-    this.failRunning(reason);
+  /** @param slot - Failed transport. @param reason - Stable watchdog or transport classification. */
+  private loseWorker(slot: ComputeSlot, reason: string): void {
+    this.failRunning(slot, reason);
     this.dispatch();
   }
 
-  /** @param reason - Stable classification for replacement of the current realm. */
-  private failRunning(reason: string): void {
-    this.dropWorker();
-    const run = this.running;
-    if (run !== undefined)
-      this.interrupt(run, new Error(reason), run.job.cancelled ? "cancelled" : "error", reason);
+  /** @param slot - Failed worker only. @param reason - Stable replacement classification. */
+  private failRunning(slot: ComputeSlot, reason: string): void {
+    const run = slot.running;
+    this.dropWorker(slot);
+    if (run !== undefined && slot.running === run)
+      this.interrupt(
+        slot,
+        run,
+        new Error(reason),
+        run.job.cancelled ? "cancelled" : "error",
+        reason,
+      );
   }
 
   /**
    * @param run - Exact current dispatch, still charged until its decoder exits.
+   * @param slot - Owner of that exact dispatch.
    * @param error - Rejection emitted before any value from this dispatch can be delivered.
    * @param outcome - Terminal classification.
    * @param reason - Bounded telemetry reason.
    */
-  private interrupt(run: Running, error: Error, outcome: Outcome, reason: string): void {
+  private interrupt(
+    slot: ComputeSlot,
+    run: Running,
+    error: Error,
+    outcome: Outcome,
+    reason: string,
+  ): void {
     run.job.fail(error);
     if (run.receiving) {
       run.interruption ??= { outcome, reason };
       return;
     }
-    this.endRunning();
+    this.endRunning(slot, run);
     this.finish(run, outcome, reason);
   }
 

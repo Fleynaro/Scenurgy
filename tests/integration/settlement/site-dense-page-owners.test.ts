@@ -742,7 +742,7 @@ it("publishes both unpinned homes through the normal actor and keeps them ground
       original,
       batches,
       current: () => !scene.isDisposed,
-      borrowFlight: () => ({ port: stream.pool, release() {} }),
+      borrowFrontier: () => ({ port: stream.pool, release() {} }),
       material: () => material,
       upload,
       present(origin = [0, 0]) {

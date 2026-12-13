@@ -36,7 +36,7 @@ export interface CommittedRoadDisplay {
 interface DisplayHost
   extends Pick<
     SiteFrontierHost,
-    "kit" | "catalog" | "request" | "pool" | "telemetry" | "trace" | "current"
+    "kit" | "catalog" | "request" | "pool" | "borrowFrontier" | "telemetry" | "trace" | "current"
   > {
   readonly scene: Scene;
   readonly plan: SitePlan;
@@ -194,6 +194,7 @@ export async function mountCommittedRoadDisplay(
   const closeScene = scene.onDisposeObservable.addOnce(dispose);
   signal.addEventListener("abort", dispose, { once: true });
 
+  let transport: ReturnType<NonNullable<DisplayHost["borrowFrontier"]>> | undefined;
   try {
     check();
     if (2 * geometryBytes(original.batches) + digestBytes > siteOutputBytes)
@@ -202,19 +203,17 @@ export async function mountCommittedRoadDisplay(
     // alone does not authenticate its mutable transfer arrays.
     const exact = snapshotRoadPage(journal, group, roadPageBytes);
     if (exact?.kind !== "Copied") throw Error("Incomplete committed road stock");
+    transport = host.borrowFrontier?.(signal);
+    const pool = transport ? { prepareAfterAdmission: transport.port } : host.pool;
+    if (!pool) throw Error("Missing committed road transport");
     const [stillRetained, read] = await Promise.all([
       displayCheck(original.batches, witness.retained),
-      openFrontierReader(
-        host.pool,
-        request,
-        anchor.field,
-        host.telemetry,
-        host.trace,
-        host.catalog,
-      ),
+      openFrontierReader(pool, request, anchor.field, host.telemetry, host.trace, host.catalog),
     ]);
     check();
     const { geometry } = await read(anchor.cell, signal);
+    transport?.release();
+    transport = undefined;
     check();
     if (!geometry) throw Error("Missing committed road signed page");
     const sourceCharge =
@@ -299,5 +298,7 @@ export async function mountCommittedRoadDisplay(
   } catch (error) {
     dispose();
     throw error;
+  } finally {
+    transport?.release();
   }
 }

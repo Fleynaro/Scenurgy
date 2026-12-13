@@ -114,7 +114,7 @@ it("holds all three credits through a delayed transfer and re-admits a cold grou
   let ok = false;
   try {
     const read = await openFrontierReader(
-      stream.pool,
+      { prepareAfterAdmission: stream.pool },
       a.request,
       a.field,
       telemetry,
@@ -123,7 +123,7 @@ it("holds all three credits through a delayed transfer and re-admits a cold grou
       { maxPageBytes: allowance, onDispatch: () => {} },
     );
     const other = await openFrontierReader(
-      stream.pool,
+      { prepareAfterAdmission: stream.pool },
       b.request,
       b.field,
       telemetry,

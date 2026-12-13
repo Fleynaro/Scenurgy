@@ -2,7 +2,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { CourseReader } from "@scenurgy/settlement-pack/specialists/course";
-import type { ComputePool } from "../../compute/compute-pool";
+import type { SiteCompute } from "../../compute/site";
 import { enableNativePhysics } from "../../physics/native-scene";
 import { courseReader } from "./course";
 
@@ -15,7 +15,7 @@ import { courseReader } from "./course";
  * @param trace - Owner's context for the existing worker and mesh spans.
  * @returns A single-use inspection scene per proposal, including cold replay. */
 export function inspectCourse(
-  pool: ComputePool,
+  pool: SiteCompute,
   telemetry: Telemetry,
   trace: TraceCarrier,
 ): CourseReader {

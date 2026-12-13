@@ -4,8 +4,7 @@ import {
   courseGeometryDigest,
   type CourseReader,
 } from "@scenurgy/settlement-pack/specialists/course";
-import type { ComputePool } from "../../compute/compute-pool";
-import { coursePacket } from "../../compute/site";
+import { coursePacket, type SiteCompute } from "../../compute/site";
 import { createSolidRayQuery } from "../../physics/physical-ray";
 import { readSiteSurfaces } from "./physical-surfaces";
 import { installSiteGround, siteWalker } from "./native-ground";
@@ -18,7 +17,7 @@ import { installSiteGround, siteWalker } from "./native-ground";
  * @returns Fresh body/reader leases. A mismatch is never replaced by a synthetic floor. */
 export function courseReader(
   scene: Scene,
-  pool: ComputePool,
+  pool: SiteCompute,
   telemetry: Telemetry,
   trace: TraceCarrier,
   pause: () => Promise<void> = () => new Promise<void>((resume) => setTimeout(resume, 0)),

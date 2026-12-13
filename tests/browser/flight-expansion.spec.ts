@@ -75,6 +75,9 @@ for (const cover of [false, true]) {
     (cover ? "Optional ground cover: " : "") +
       "G follows signed motion with one worker, retains window overlap and recovers a verified spectator bookmark",
     async ({ page, context }, info) => {
+      await context.addInitScript(() => {
+        Object.defineProperty(navigator, "hardwareConcurrency", { value: 1 });
+      });
       const errors: Error[] = [];
       page.on("pageerror", (e) => errors.push(e));
       await page.goto("/world.html");
@@ -104,6 +107,7 @@ for (const cover of [false, true]) {
       await expect(status).toHaveAttribute("data-flight-streaming", "true");
       await expect(status).toHaveAttribute("data-resident-tiles", "25");
       await expect(status).toHaveAttribute("data-flight-loads", "25");
+      await expect(status).toHaveAttribute("data-flight-peak-preparing", "1");
       await expect(status).toHaveAttribute("data-world-revision", "1");
       await expect(status).toHaveAttribute("data-collision-ready", "false");
       await expect(status).toHaveAttribute("data-resident-bodies", "0");

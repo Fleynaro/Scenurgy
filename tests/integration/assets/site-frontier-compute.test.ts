@@ -194,7 +194,7 @@ it("shares the Standard spectator worker, then restores its exact native source 
       }),
     );
     const options: Parameters<typeof openFrontier>[0] & {
-      borrowFlight: typeof acquireBrowserCompute;
+      borrowFrontier: typeof acquireBrowserCompute;
     } = {
       ...a,
       telemetry,
@@ -203,7 +203,7 @@ it("shares the Standard spectator worker, then restores its exact native source 
       batches,
       status,
       pool: privateReader,
-      borrowFlight: acquireBrowserCompute,
+      borrowFrontier: acquireBrowserCompute,
       original: buildSiteGeometry(a.plan, "near", 0, a.plan.size, undefined, a.stock),
       current: () => !life.signal.aborted,
       material: () => material,

@@ -536,7 +536,7 @@ it("fits a three-stage retirement and successive disjoint proposals in the origi
     owner,
     frame,
     recipe,
-    pipeline: true,
+    maxInFlight: 3,
     current: () => true,
     async load(cell, signal) {
       if (cell.x > 10) {
@@ -632,7 +632,7 @@ it.each(["publish", "tampered", "retired", "oversized"] as const)(
       owner,
       frame,
       recipe,
-      pipeline: true,
+      maxInFlight: 3,
       cellBytes: 2 * 1024 * 1024,
       current: () => valid,
       load: (cell) =>
@@ -727,7 +727,7 @@ it.each(["needed", "changed", "closed"] as const)(
       owner,
       frame,
       recipe,
-      pipeline: true,
+      maxInFlight: 3,
       current: () => true,
       load: async (cell) => {
         if (cell.x === 3) {

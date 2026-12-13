@@ -26,7 +26,7 @@ export interface WorkerObservation {
  * @returns Validated worker response; rejects on error, timeout or lost correlation.
  */
 export async function runWorkerProbe(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   seed: number,
   signal: AbortSignal,

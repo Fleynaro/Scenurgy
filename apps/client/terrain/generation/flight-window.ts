@@ -85,9 +85,9 @@ export interface FlightSurface<T> {
   /** Exact seed, source, provider and relevant context digest captured at admission. */
   readonly recipe: string;
   /** Explicit budget for richer, independently bounded station blocks. */ readonly cellBytes?: number;
-  /** Overlap bounded independent decode and presentation work. The surface must
-   * serialize any single-credit external transfer until actual settlement. */
-  readonly pipeline?: boolean;
+  /** Bound independent decode and presentation work. The surface must not exceed
+   * its actual external transfer/worker admission, including during retirement. */
+  readonly maxInFlight?: 1 | 2 | 3;
   /** @param centre - Candidate signed origin. @param visible - Complete charged population.
    * @param demand - Fence for this admission only, not for the installed window.
    * @returns Whether synchronous physical handoff succeeded. Reject a retired
@@ -148,6 +148,7 @@ interface Display<T> {
 export function flightWindow<T>(surface: FlightSurface<T>) {
   const { owner, frame, recipe } = surface;
   const cellBytes = surface.cellBytes ?? flightCellBytes;
+  const parallelism = surface.maxInFlight ?? 1;
   if (!Number.isSafeInteger(cellBytes) || cellBytes < 1 || cellBytes > 3 * 1024 * 1024)
     throw RangeError("Unsupported display block allowance");
   let slots = noCells;
@@ -185,7 +186,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
     },
     {
       maxLeases: 2,
-      maxRunning: surface.pipeline ? 3 : 1,
+      maxRunning: parallelism,
       maxReads: flightCellCount,
       maxUnits,
       maxBytes: maxUnits * cellBytes,
@@ -408,7 +409,7 @@ export function flightWindow<T>(surface: FlightSurface<T>) {
    * at most one ordinary queued window; there is no history or speculative chain. */
   function forecast(target: SurfaceCell): Promise<boolean> | undefined {
     if (
-      !surface.pipeline ||
+      parallelism < 2 ||
       !surface.turnaround ||
       !active ||
       demand ||

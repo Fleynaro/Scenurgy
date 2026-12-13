@@ -218,6 +218,84 @@ describe("signed flight worker projection", () => {
     }
   });
 
+  it("reverses two distant neighbouring worker receipts without changing the edge or cold bytes", async () => {
+    const source = await scene(630593);
+    const [west, east] = [
+      { x: -2047, z: 1493 },
+      { x: -2046, z: 1493 },
+    ] as const;
+    type Work = {
+      cell: SurfaceCell;
+      deliver(): Promise<void>;
+    };
+    const held: Work[] = [];
+    const first = new AbortController();
+    let launches = 0;
+    const pool = new ComputePool(
+      () => {
+        ++launches;
+        let receive: (value: unknown) => void = () => {};
+        return {
+          listen: (listener) => {
+            receive = listener;
+          },
+          send(command) {
+            if (command.kind !== "compute.run") return;
+            const input: unknown = structuredClone(command.input);
+            if (!isLandscapeWork(input)) throw Error("Expected a signed landscape task");
+            held.push({
+              cell: input.cell,
+              async deliver() {
+                const { output, transfer } = await source.run(input);
+                const reply: unknown = structuredClone(output, { transfer });
+                expect(transfer.every((buffer) => buffer.byteLength === 0)).toBe(true);
+                receive({ kind: "compute.completed", version: 1, id: command.id, output: reply });
+              },
+            });
+          },
+          dispose() {},
+        };
+      },
+      { workers: 2, jobs: 2, bytes: 2 * flightCellBytes, watchdogMs: 5000 },
+    );
+    const demand = (cell: SurfaceCell, signal: AbortSignal) => {
+      const input = source.job(cell);
+      return pool.submitDeferred({
+        key: landscapeJobKey(input),
+        priority: 10,
+        portable: true,
+        small: true,
+        signal,
+        reserveBytes: flightCellBytes,
+        prepare: () => ({ input, decode: (reply) => decodeLandscapeTile(reply, input) }),
+      });
+    };
+    try {
+      const left = demand(west, first.signal),
+        right = demand(east, first.signal);
+      await expect.poll(() => held.length).toBe(2);
+      expect(held.map((work) => work.cell)).toEqual([west, east]);
+      const [a, b] = held;
+      if (!a || !b) throw Error("Missing two worker dispatches");
+      // Deliberately evaluate the later job first. This gate controls only
+      // scheduling; each reply still runs the actual signed worker and transfers.
+      await b.deliver();
+      const r = await right;
+      await a.deliver();
+      const l = await left;
+      expect(launches).toBe(2);
+      expect(edge(l, 64)).toHaveLength(65);
+      expect(edge(l, 64)).toEqual(edge(r, 0));
+      expect(await source.materialize(east)).toEqual(r);
+      expect(await source.materialize(west)).toEqual(l);
+      expect(source.journal.head()).toMatchObject({ revision: 1, commandCursor: 1 });
+    } finally {
+      first.abort();
+      pool.dispose();
+      await source.close();
+    }
+  });
+
   it("keeps the installed terrain seam when the native gate retires an incoming window", async () => {
     const source = await scene(41017);
     const origin = { x: 1, z: 0 },

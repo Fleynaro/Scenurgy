@@ -29,7 +29,7 @@ import type { TreeTileLease } from "./tree-lease";
 /** A linked flight can use the small credit lane. Legacy/independent ports
  * retain direct submissions until they implement that contract. */
 export type TerrainFlightCompute = Pick<ComputePool, "submit"> &
-  Partial<Pick<ComputePool, "submitDeferred">>;
+  Partial<Pick<ComputePool, "parallelism" | "submitDeferred">>;
 
 /** Per-World projection context; owned by the original terrain viewer. */
 interface RangeHost extends Omit<LandscapeResources, "inspection" | "observe"> {
@@ -136,7 +136,7 @@ export function terrainRange(host: RangeHost) {
   const resources = { ...host, inspection, observe };
 
   /** @param entry - Camera at explicit activation. @returns A session with one desired centre,
-   * one outstanding transfer and one active display, independent of input rate. */
+   * a bounded transfer pipeline and one active display, independent of input rate. */
   function expand(entry: FlightEye): FlightRange {
     active = true;
     let live = true;
@@ -160,12 +160,13 @@ export function terrainRange(host: RangeHost) {
     const resume = saved && { position: saved.centre, yaw: saved.yaw, pitch: saved.pitch };
     const start = resume ?? entry;
     let position: Vec2 = [start.position[0], start.position[2]];
+    const parallelism = host.compute.submitDeferred ? (host.compute.parallelism ?? 1) : 1;
     const compute: Pick<ComputePool, "submit"> = {
       /** @param job - A single signed cell or one of its serial stock proofs.
        * @returns The typed worker result, waiting for shared credit without
        * misclassifying transient saturation as invalid terrain. */
       submit(job) {
-        const { key, priority, reserveBytes, signal, transfer, ...work } = job;
+        const { key, priority, reserveBytes, signal, transfer, portable, ...work } = job;
         if (
           !host.compute.submitDeferred ||
           !signal ||
@@ -174,14 +175,15 @@ export function terrainRange(host: RangeHost) {
         )
           return host.compute.submit(job);
         // No detached inputs are owned here: the ordinary cell, tree and
-        // cover requests carry metadata only. Count against the same CPU/
-        // byte envelope and one local producer, even during recipe changes.
+        // cover requests carry metadata only. Only signed landscape cell
+        // recipes may use another realm; stock has a separate serialized gate.
         return host.compute.submitDeferred({
           key,
           priority,
           reserveBytes,
           signal,
           small: true,
+          ...(portable && { portable }),
           prepare(credit) {
             credit.throwIfAborted();
             if (!current()) throw Error("Retired landscape source");
@@ -203,6 +205,23 @@ export function terrainRange(host: RangeHost) {
       ...(grove && { grove }),
       ...(understorey && { understorey }),
     };
+    // Worker cells are independently materializable. Upload and shared stock
+    // staging are not: simultaneous attempts could duplicate the same species
+    // install or race the Babylon scene. Each of the at most two leased cells
+    // retains its reservation through this short ordered handoff.
+    let uploadTail = Promise.resolve();
+    const upload: typeof uploadLandscape = (resources, tile, expected, signal) => {
+      const staged = uploadTail.then(() => {
+        signal.throwIfAborted();
+        if (!current()) throw Error("Retired landscape source");
+        return uploadLandscape(resources, tile, expected, signal);
+      });
+      uploadTail = staged.then(
+        () => {},
+        () => {},
+      );
+      return staged;
+    };
     const overview = flightOverview(start, resume !== undefined);
     let blocked = false;
     let visible: SurfaceCell | undefined;
@@ -220,6 +239,7 @@ export function terrainRange(host: RangeHost) {
       recipe,
       current,
       observe,
+      maxInFlight: parallelism,
       async load(cell, signal) {
         if (!current()) throw Error("Retired landscape source");
         const input: LandscapeWork = {
@@ -236,6 +256,7 @@ export function terrainRange(host: RangeHost) {
         const tile = await compute.submit({
           key: landscapeJobKey(input),
           priority: 10,
+          portable: true,
           input,
           signal,
           reserveBytes: flightCellBytes,
@@ -248,7 +269,7 @@ export function terrainRange(host: RangeHost) {
           if (tile.water) overview.observe(cell, tile.water.positions);
           if (tile.cave) overview.observe(cell, tile.cave.positions);
         }
-        return uploadLandscape(projection, tile, landscape.forest(cell)?.expected(cell), signal);
+        return upload(projection, tile, landscape.forest(cell)?.expected(cell), signal);
       },
       ...(grove &&
         !understorey && {
@@ -340,6 +361,7 @@ export function terrainRange(host: RangeHost) {
       status.dataset.flightUnits = String(stats.units);
       status.dataset.flightParked = String(stats.parkedUnits);
       status.dataset.flightParkedBytes = String(stats.parkedBytes);
+      status.dataset.flightPeakPreparing = String(stats.peakRunning);
       return stats;
     }
     /** Drain one scalar, never a FIFO of input events. Needed strips make non-preemptive
@@ -473,6 +495,7 @@ export function terrainRange(host: RangeHost) {
           "flightUnits",
           "flightParked",
           "flightParkedBytes",
+          "flightPeakPreparing",
         ])
           Reflect.deleteProperty(status.dataset, key);
         host.restore();

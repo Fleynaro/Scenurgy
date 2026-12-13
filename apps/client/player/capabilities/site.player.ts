@@ -279,7 +279,7 @@ const sitePresentation: {
     let ready = false,
       released = false;
     let view: SiteView | undefined;
-    let pool: ComputePool | undefined;
+    let releaseActive: (() => void) | undefined;
     let releaseInitial: (() => void) | undefined;
     let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
@@ -296,7 +296,7 @@ const sitePresentation: {
       navigation?.dispose();
       view?.dispose();
       releaseInitial?.();
-      pool?.dispose();
+      releaseActive?.();
     };
     try {
       const root =
@@ -322,22 +322,21 @@ const sitePresentation: {
       ]);
       signal.throwIfAborted();
       spring = worker.openSpringSource(kit, root.catalog, signal);
-      // The active Standard can borrow preparation and, later, a distinct
-      // spectator lease. Walking, opt-in editions and live amendments keep
-      // their existing transport. Do not start it during initial preparation.
-      const sharedStandard =
-        !spring &&
-        !committedRoad &&
-        !liveAmendment &&
-        !retained &&
-        !kit.promenades &&
-        kit.metadata.lock === (await bundledSite()).metadata.lock;
-      signal.throwIfAborted();
-      const loan = sharedStandard ? compute.acquireBrowserCompute(signal) : undefined;
-      releaseInitial = loan?.release;
-      let initial = loan ? { prepareAfterAdmission: loan.port } : undefined;
-      const ownedCompute = () => (pool ??= compute.createBrowserComputePool());
-      const preparation = () => initial ?? ownedCompute();
+      // All browser editions use the same bounded ledger. Initial and live
+      // readback have separate lifetimes; a retained pin never grants new work.
+      let initial: ReturnType<typeof compute.acquireBrowserCompute> | undefined =
+        compute.acquireBrowserCompute(signal);
+      releaseInitial = initial.release;
+      let active: ReturnType<typeof compute.acquireBrowserCompute> | undefined;
+      const activeCompute = () => {
+        if (released) throw new DOMException("Site display has been released", "AbortError");
+        if (!active) {
+          active = compute.acquireBrowserCompute(signal);
+          releaseActive = active.release;
+        }
+        return active.port;
+      };
+      const preparation = () => ({ prepareAfterAdmission: initial?.port ?? activeCompute() });
       signal.addEventListener("abort", dispose, { once: true });
       const journal =
         source.kind === "restored"
@@ -351,7 +350,7 @@ const sitePresentation: {
       const course: CourseReader | undefined = kit.promenades
         ? async (job, stop) => {
             const { inspectCourse } = await import("../../rendering/site/inspect-course");
-            return inspectCourse(ownedCompute(), telemetry, trace)(job, stop);
+            return inspectCourse(preparation(), telemetry, trace)(job, stop);
           }
         : undefined;
       let evidence: GenerationEvidence | undefined;
@@ -467,11 +466,11 @@ const sitePresentation: {
       // The materializer has finished its independent terminal readback. A
       // no-longer-needed initial loan must not survive render or later flight.
       initial = undefined;
-      releaseInitial?.();
+      releaseInitial();
       releaseInitial = undefined;
       const opticalOnly = !!(committedRoad || attachment);
       const amendment = liveAmendment
-        ? await liveAmendment(journal, ownedCompute, trace, attachment?.kind)
+        ? await liveAmendment(journal, activeCompute, trace, attachment?.kind)
         : gateway && !opticalOnly && kit.metadata.lock === (await bundledSite()).metadata.lock
           ? (await import("../site-editor/addition")).siteAddition(
               journal,
@@ -497,8 +496,7 @@ const sitePresentation: {
             telemetry,
             trace,
             status,
-            pool: ownedCompute(),
-            ...(sharedStandard && { borrowFlight: compute.acquireBrowserCompute }),
+            borrowFrontier: compute.acquireBrowserCompute,
             catalog: kit.metadata.lock,
             seed: String(bound.seed),
             request,

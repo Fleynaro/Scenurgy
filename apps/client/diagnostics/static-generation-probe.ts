@@ -63,7 +63,7 @@ async function manifestEntry(manifest: {
  * @returns Observed published ID, contacts (new proofs only) and durable pin.
  */
 export async function runStaticGenerationProbe(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   signal: AbortSignal,
   checkpoint?: string,

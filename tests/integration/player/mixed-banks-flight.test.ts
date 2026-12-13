@@ -112,7 +112,7 @@ async function projection(
     plan,
     stock: kit.stock,
     pool: stream.pool,
-    borrowFlight: () => ({ port: stream.pool, release() {} }),
+    borrowFrontier: () => ({ port: stream.pool, release() {} }),
     telemetry,
     trace,
     status,

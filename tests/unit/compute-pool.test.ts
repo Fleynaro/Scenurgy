@@ -657,3 +657,97 @@ it("does not prepare a retired small waiter or retain a forbidden small input tr
     pool.dispose();
   }
 });
+
+it("runs independent cells concurrently without moving retained jobs or multiplying credit", async () => {
+  const primary = new FakeWorker(),
+    spare = new FakeWorker(),
+    replacement = new FakeWorker();
+  const realms = [primary, spare, replacement];
+  const pool = new ComputePool(
+    () => {
+      const next = realms.shift();
+      if (!next) throw Error("Unexpected compute slot");
+      return next;
+    },
+    { jobs: 3, bytes: 24, workers: 2, watchdogMs: 1000 },
+  );
+  try {
+    const source = pool.submit(job("open-retained-source"));
+    const reader = pool.submit(job("consume-retained-source", 100));
+    const portable = pool.submit({ ...job("detached-landscape"), portable: true });
+    void portable.catch(() => {});
+    expect(primary.sent).toHaveLength(1);
+    expect(spare.sent[0]).toMatchObject({ input: "detached-landscape" });
+    await expect(pool.submit(job("above-common-cap"))).rejects.toThrow("budget exceeded");
+    // Even the correct source job ID may not be delivered from another realm.
+    spare.reply({ kind: "compute.completed", version: 1, id: 1, output: "wrong" });
+    spare.crash();
+    await expect(portable).rejects.toThrow("WorkerFailure");
+    expect(primary.disposed).toBe(0);
+    expect(spare.disposed).toBe(1);
+    const retry = pool.submit({ ...job("second-detached-cell"), portable: true });
+    spare.reply({ kind: "compute.completed", version: 1, id: 4, output: "obsolete" });
+    complete(replacement, 0, "valid elsewhere");
+    await expect(retry).resolves.toBe("valid elsewhere");
+    complete(primary, 0, "primary source");
+    complete(primary, 1, "retained reader");
+    await expect(source).resolves.toBe("primary source");
+    await expect(reader).resolves.toBe("retained reader");
+  } finally {
+    pool.dispose();
+  }
+  expect(primary.disposed).toBe(1);
+  expect(replacement.disposed).toBe(1);
+});
+
+it("caps two independent waiters and keeps both retirement charges until actual terminal receipts", async () => {
+  const primary = new FakeWorker(),
+    spare = new FakeWorker();
+  const realms = [primary, spare];
+  const pool = new ComputePool(
+    () => {
+      const next = realms.shift();
+      if (!next) throw Error("Unexpected compute slot");
+      return next;
+    },
+    { jobs: 2, bytes: 16, workers: 2, watchdogMs: 1000 },
+  );
+  const first = new AbortController(),
+    other = new AbortController(),
+    next = new AbortController();
+  const prepared = vi.fn((key: string) => job(key));
+  const cell = (key: string) => ({
+    key,
+    priority: 0,
+    reserveBytes: 8,
+    signal: next.signal,
+    portable: true as const,
+    small: true as const,
+    prepare: () => prepared(key),
+  });
+  try {
+    const left = pool.submit({ ...job("left", 0, first.signal), portable: true });
+    const right = pool.submit({ ...job("right", 0, other.signal), portable: true });
+    const leftAbort = expect(left).rejects.toMatchObject({ name: "AbortError" });
+    const rightAbort = expect(right).rejects.toMatchObject({ name: "AbortError" });
+    first.abort();
+    other.abort();
+    await Promise.all([leftAbort, rightAbort]);
+    const west = pool.submitDeferred(cell("west"));
+    const east = pool.submitDeferred(cell("east"));
+    await expect(pool.submitDeferred(cell("unbounded"))).rejects.toThrow("admission occupied");
+    expect(prepared).not.toHaveBeenCalled();
+    complete(spare, 0, "obsolete right");
+    await expect.poll(() => spare.sent.length).toBe(3);
+    expect(prepared.mock.calls).toEqual([["west"]]);
+    complete(primary, 0, "obsolete left");
+    await expect.poll(() => primary.sent.length).toBe(3);
+    expect(prepared.mock.calls).toEqual([["west"], ["east"]]);
+    complete(primary, 2, "east");
+    complete(spare, 2, "west");
+    await expect(west).resolves.toBe("west");
+    await expect(east).resolves.toBe("east");
+  } finally {
+    pool.dispose();
+  }
+});

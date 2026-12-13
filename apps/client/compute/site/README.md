@@ -67,9 +67,10 @@ Encoding and SHA-256 start after this credit is charged. The reserved receipt
 continues through row/LOD checks, independent stock label readback and the last
 zero-copy join. An aborted or erroneous receipt never reaches the renderer.
 
-The initial loan ends before presentation. Walking, course, independent local
-readers and historical deployments still use their existing transport
-lifetimes and exact pins. Spectator continuation has its own loan below.
+The initial loan ends before presentation. Course, historical deployments and
+grouped walking also borrow the same browser admission ledger without changing
+their lifetimes or exact installation pins. Independent embedded readers may
+still supply a direct transport. Continuation has its own loan below.
 Later Standard amendments do not reopen the initial loan. No Worker or
 packet field, save version, or spatial rule changes. This is an encoded-work reservation, not the live heap
 size of a rendered world or a mobile performance claim.
@@ -129,9 +130,9 @@ encoded work, not measurements of JavaScript, GPU or mobile memory.
 A different reader may replace the worker's single memo, but not any World
 or already displayed page. A current compact miss triggers exactly one full
 check of the same installed source. A retired miss cannot rebind the memo.
-Leaving flight or failing verification ends only that loan. The private
-host path for walking/grouped delivery, authored connections, grade and later
-edits is unchanged. The [native mixed regression](../../../../tests/integration/assets/site-frontier-compute.test.ts)
+Leaving flight or failing verification ends only that loan. Walking borrows the
+same bounded transport but still opens an independently verified native source
+and groups only already demanded cells. The [native mixed regression](../../../../tests/integration/assets/site-frontier-compute.test.ts)
 measures a held terrain survey, 25 accepted blocks, a distinct signed source,
 a late reversal, and exact original geometry returned without new work.
 
@@ -148,7 +149,10 @@ exercise failed admission, identity, region changes and mutable installation iso
 neighbouring reads. It does not predict cells, wait a frame to fill a group,
 or use a second worker. A cold source first passes individual admission.
 A compact `frontier.group` then contains the lock, source and two or three
-distinct signed addresses in order. The existing request digest binds the
+distinct signed addresses in order. On shared admission both compact operations
+have a 1 KiB input limit and the same 6 MiB source/result charge plus 2 KiB of
+wire credit; the cold source identity is deferred until the full credit is
+available. The existing request digest binds the
 entire list. [Bounded construction](../../../../asset-packs/settlement/builders/site/frontier.ts)
 partitions 5 MiB across members **before** emitting surfaces. If even the
 last member cannot fit, no page is transferred, and only still-live orders

@@ -1,32 +1,47 @@
-import { ComputePool } from "./compute-pool";
+import { ComputePool, defaultComputePoolLimits } from "./compute-pool";
+
+/** Keep one realm when the platform cannot afford another V8/module heap.
+ * Browser hints are not mobile release measurements; missing CPU hints default
+ * to the conservative serial path, and a reported low memory tier stays serial. */
+function browserParallelism(): 1 | 2 {
+  if (typeof window === "undefined") return 1;
+  const hardware: Navigator & { readonly deviceMemory?: number } = window.navigator;
+  return hardware.hardwareConcurrency >= 4 && (hardware.deviceMemory ?? 8) > 4 ? 2 : 1;
+}
 
 /**
  * Create the client compute owner without starting a worker. The first request
- * starts a dedicated realm and subsequent jobs share it until disposal or loss.
+ * starts a realm and subsequent jobs share it until disposal or loss.
+ * One additional realm can work on independent surfaces under the same limits.
  *
  * @returns Lazy compute pool for the owning entry point.
  */
 export function createBrowserComputePool(): ComputePool {
-  return new ComputePool(() => {
-    const worker = new Worker(new URL("./compute.worker.ts", import.meta.url), { type: "module" });
-    return {
-      listen: (receive, fail) => {
-        // Browser Worker replies are asynchronous tasks, never callbacks
-        // reentering the pool's dispatch operation.
-        worker.addEventListener("message", (event: MessageEvent<unknown>) => {
-          receive(event.data);
-        });
-        worker.addEventListener("messageerror", fail);
-        worker.addEventListener("error", fail);
-      },
-      send: (command, transfer) => {
-        worker.postMessage(command, [...transfer]);
-      },
-      dispose: () => {
-        worker.terminate();
-      },
-    };
-  });
+  return new ComputePool(
+    () => {
+      const worker = new Worker(new URL("./compute.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      return {
+        listen: (receive, fail) => {
+          // Browser Worker replies are asynchronous tasks, never callbacks
+          // reentering the pool's dispatch operation.
+          worker.addEventListener("message", (event: MessageEvent<unknown>) => {
+            receive(event.data);
+          });
+          worker.addEventListener("messageerror", fail);
+          worker.addEventListener("error", fail);
+        },
+        send: (command, transfer) => {
+          worker.postMessage(command, [...transfer]);
+        },
+        dispose: () => {
+          worker.terminate();
+        },
+      };
+    },
+    { ...defaultComputePoolLimits, workers: browserParallelism() },
+  );
 }
 
 /** One module admission budget, including factories still unwinding between
@@ -54,10 +69,14 @@ export function acquireBrowserCompute(owner: AbortSignal) {
     if (--borrowers === 0) shared.retireUnusedRealm();
   }
   owner.addEventListener("abort", release, { once: true });
-  const port: Pick<ComputePool, "byteLimit" | "submit" | "submitDeferred"> = {
+  const port: Pick<ComputePool, "byteLimit" | "parallelism" | "submit" | "submitDeferred"> = {
     /** Report the common ceiling, not a second reservation for this borrower. */
     get byteLimit() {
       return shared.byteLimit;
+    },
+    /** Available independent work slots, under the same global byte ceiling. */
+    get parallelism() {
+      return shared.parallelism;
     },
     /** @param job - Same scheduling and transfer contract as direct submission.
      * @returns The owner's typed result, or cancellation if either lifetime ends. */

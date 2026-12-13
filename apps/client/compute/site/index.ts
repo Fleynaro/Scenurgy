@@ -38,9 +38,9 @@ import {
 export { openSpringSource } from "./spring-source";
 export { siteOutputBytes };
 
-/** Direct submission preserves the existing private-reader admission. A host
- * that borrows shared credits explicitly opts into preparing after admission. */
-type SiteCompute =
+/** Direct submission for self-contained callers; browser site work prepares
+ * only after acquiring the common realm's bounded admission. */
+export type SiteCompute =
   | Pick<ComputePool, "submit">
   | { readonly prepareAfterAdmission: Pick<ComputePool, "submitDeferred"> };
 
@@ -96,7 +96,7 @@ async function dispatch<T>(
     // An ordinary compact read contains two digests, its version and two
     // bounded coordinates, no retained request. Cap the actual encoder too.
     const limits =
-      shared && input.op === "frontier.read"
+      shared && (input.op === "frontier.read" || input.op === "frontier.group")
         ? { ...defaultInputLimits, maxBytes: 1024 }
         : defaultInputLimits;
     const fixedBytes =
@@ -323,7 +323,7 @@ export async function materializeSite(
  * @param telemetry - Diagnostic scope. @param trace - Parent. @param catalog - Retained lock.
  * @param walking - The caller has exactly three independently charged page slots and one carrier.
  * @param connector - Optional realm-local installation; every full bind needs the same authority.
- * @param current - Additional live spectator fence supplied by the borrowing display.
+ * @param current - Additional live lease fence supplied by the borrowing display.
  * @returns One explicitly scoped reader. Caller mutation cannot replace any captured role. */
 export function openFrontierReader(
   pool: SiteCompute,
@@ -372,7 +372,6 @@ async function readPages(
   check?: () => void,
 ) {
   const shared = "prepareAfterAdmission" in pool;
-  if (shared && (walking || connector)) throw Error("Unsupported shared signed reader");
   const snapshot = freezeData(structuredClone({ request, plan: frontier.plan }));
   const identify = () => frontierSource(catalog, snapshot.request, snapshot.plan);
   // The privately linked channel retains its original eager identity. A shared
@@ -427,12 +426,15 @@ async function readPages(
     return block;
   };
   if (!walking) return individual;
-  if (source === undefined) throw Error("Missing linked walking source");
-  const walkSource = source;
   return walkingDelivery(
     individual,
     () => warm,
     async (cells, signal) => {
+      // The first individual handoff, not opening this reader, paid for and
+      // authenticated the exact signed source. Group work still uses the same
+      // primary realm; portable cell lanes may not consume its memo.
+      const walkSource = source;
+      if (!walkSource) throw Error("Missing linked walking source");
       const result = await dispatch(
         pool,
         { op: "frontier.group", source: walkSource, cells, version: siteFrontierVersion },
@@ -456,7 +458,7 @@ async function readPages(
  * @param telemetry - Host diagnostics. @param trace - Owning request. @param signal - Local lease.
  * @returns One exact near packet and worker digest. No support claim, fallback or paging. */
 export function coursePacket(
-  pool: ComputePool,
+  pool: SiteCompute,
   job: CourseJob,
   telemetry: Telemetry,
   trace: TraceCarrier,

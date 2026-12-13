@@ -2,7 +2,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { telemetryOptions } from "./diagnostics/telemetry-config";
 import type { runStaticGenerationProbe } from "./diagnostics/static-generation-probe";
 import { runWorkerProbe } from "./diagnostics/worker-probe";
-import { createBrowserComputePool } from "./compute/compute-browser";
+import { acquireBrowserCompute } from "./compute/compute-browser";
 
 import type { PlayerView } from "./player/capabilities/contract";
 
@@ -30,10 +30,10 @@ export async function boot(
     throw new Error("Missing foundation UI elements");
   }
   const telemetry = new Telemetry("scenurgy.client", import.meta.env.DEV, telemetryOptions());
-  const compute = createBrowserComputePool();
   let probe: { readonly dispose: () => void; readonly snapshot: () => unknown } | undefined;
   // AbortSignal models lifecycle changes from DOM callbacks across await boundaries.
   const lifecycle = new AbortController();
+  const { port: compute, release: releaseCompute } = acquireBrowserCompute(lifecycle.signal);
   // Read the live signal through a function: asynchronous DOM callbacks can
   // invalidate earlier checks, even though TS control-flow analysis cannot see them.
   const isClosed = (): boolean => lifecycle.signal.aborted;
@@ -41,7 +41,7 @@ export async function boot(
     if (isClosed()) return;
     expose?.(undefined);
     lifecycle.abort();
-    compute.dispose();
+    releaseCompute();
     probe?.dispose();
     button.disabled = true;
     measure.disabled = true;
@@ -132,7 +132,7 @@ export async function boot(
         status.dataset.checkpointTriangles = String(generated.view.geometry.triangles);
         status.textContent = "Checkpoint ready";
         button.disabled = false;
-        compute.dispose();
+        releaseCompute();
         return;
       }
     }

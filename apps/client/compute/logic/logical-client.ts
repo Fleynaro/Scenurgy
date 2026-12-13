@@ -25,7 +25,7 @@ export interface LogicalDispatch extends Omit<LogicalInput, "snapshot" | "scopes
  * @returns Validated terminal worker response or a classified transport rejection.
  */
 export async function runWorkerLogical(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   dispatch: LogicalDispatch,
   signal: AbortSignal,

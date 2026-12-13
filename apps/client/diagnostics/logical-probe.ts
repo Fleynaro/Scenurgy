@@ -35,7 +35,7 @@ const id = (value: string) => parseDurableId(value, "");
  * @returns Logical evidence independent of Babylon or the current viewport.
  */
 export async function runLogicalProbe(
-  pool: ComputePool,
+  pool: Pick<ComputePool, "submit">,
   telemetry: Telemetry,
   signal: AbortSignal,
 ): Promise<LogicalProbeReport> {
@@ -64,7 +64,9 @@ export async function runLogicalProbe(
     digest: await canonicalHash(manifest),
   };
   const text = canonicalJson(manifest);
-  const catalog = await loadCatalog([pin], { read: () => Promise.resolve(new TextEncoder().encode(text)) });
+  const catalog = await loadCatalog([pin], {
+    read: () => Promise.resolve(new TextEncoder().encode(text)),
+  });
   signal.throwIfAborted();
   const world = id("fixture:world"),
     timeline = id("fixture:timeline"),
