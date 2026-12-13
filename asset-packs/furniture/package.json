@@ -7,6 +7,7 @@
     "./site-stock": "./site-stock.ts",
     "./site-tabletop": "./retained-site-stock.ts",
     "./site-mirror": "./site-mirror.ts",
+    "./site-lounge": "./site-lounge.ts",
     ".": "./index.ts",
     "./gallery": "./gallery.ts"
   },

@@ -63,3 +63,34 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 248       | 380      | 10608        | 16             | 3     | 296                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "sofa"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fsofa`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+### Optional native Site rest supplier
+
+[`furnish-lounge:Sofa`](../../site-lounge.ts) is an independently enrolled
+supplier of the ordinary `site:Rest` role. A fitted Building or Level can
+offer its real floor through `site:servedBy`. The pack projects separate
+period, richness and hue inputs into the same dimensions, cushion count,
+arm section, scroll size, tufting, turn relief and material controls
+described above. It never matches an example name. The optional namespace
+does not replace the native Gallery recipe, existing Furniture readers or
+the active catalog.
+
+For the measured fitted-home combination, register the explicit package
+through the usual host installation:
+`installSiteProviders([fitDwelling(partitions), tabletopFurniture, loungeSite])`,
+where `loungeSite` is exported by `@scenurgy/furniture-pack/site-lounge`.
+The checked lock is
+`f0cd440db08abdc0d22d69b859e7d9d90eafd8b75a275513550fbb5a328d6bb7`.
+An unmodified portable Standard Player cannot admit or open this optional
+lock; it is currently available through the programmatic Site registry.
+
+The [focused generation test](../../../../tests/integration/generation/site-native-lounge.test.ts)
+recovers a two-bay and a four-bay sofa over separate retained fitted
+floors, checks their actual feet, both Site detail tiers, and independent
+Havok and optical cushion hits. A smaller occupied room zone accepts an
+abstract rest supplier, but will not substitute it for a hard sofa pin.
+This checks static rest furniture, not animation, sitting simulation or
+a new Player example.
+
+Reproduce locally with
+`npx vitest run tests/integration/generation/site-native-lounge.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
