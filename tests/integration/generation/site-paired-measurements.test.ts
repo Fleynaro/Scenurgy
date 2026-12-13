@@ -26,6 +26,7 @@ import {
   type SiteSketch,
 } from "@scenurgy/settlement-pack";
 import {
+  countedRelationalSourceSitePack,
   installSiteProviders,
   restoreSite,
   siteDraft,
@@ -937,3 +938,57 @@ it("charges every rejected transitive pair to one provider budget, without publi
   noPublication(outcome);
   await expect(linkedChain(v, [], { pin: false })).rejects.toThrow("exact physical reader pin");
 }, 25_000);
+
+it("keeps independent source grammars pinned before any paired layout or archive choice", async () => {
+  const v = variants[0];
+  if (!v) throw Error("Missing fixed paired control");
+  const reads: Reading[] = [];
+  const { kit, packs, semantics } = await linkedChain(v, reads);
+  expect(kit.metadata.packPin("site")).toEqual(kit.pin);
+  expect(kit.stock.hasMeasuredPairRules).toBe(true);
+  const original = await runChain(kit, v);
+  expect(original.result).toMatchObject({ kind: "Committed", outcome: { revision: 1 } });
+  const saved = original.journal.captureRootCheckpoint();
+  const exact = await installSiteProviders([...packs].reverse(), [...semantics].reverse());
+  expect(exact.metadata.lock).toBe(kit.metadata.lock);
+  const valid = WorldJournal.recover(original.root, structuredClone(saved));
+  const checked = await restoreSite(valid, undefined, exact);
+  expect(checked.request.measurements?.[0]).toMatchObject({ operation, metres: 1.19 });
+  expect(checked.edges).toHaveLength(2);
+  expect(valid.captureRootCheckpoint()).toEqual(saved);
+
+  // The original command hash, actual checked layout and real paired
+  // operation are untouched. Resealing the terrain cannot grant a second
+  // source reader or reinterpret which grammar verified this receipt.
+  const counterfeit = await altered(saved, (record) => {
+    const source = record.siteSource;
+    if (!source) throw Error("Missing typed paired source");
+    expect(Object.hasOwn(source, "choices")).toBe(false);
+    return { ...record, siteSource: { ...source, choices: [] } };
+  });
+  await expect(
+    restoreSite(WorldJournal.recover(original.root, counterfeit), undefined, exact),
+  ).rejects.toThrow("Unsupported");
+
+  // This test inventory is deliberately below the Standard package cap:
+  // even when the two standalone contracts fit in the catalog, installing
+  // their namespaces is not authorization to mix the two proof grammars.
+  const uncomposed = await installSiteProviders(
+    [...packs, countedRelationalSourceSitePack],
+    semantics,
+  );
+  expect(uncomposed.metadata.lock).not.toBe(kit.metadata.lock);
+  expect(uncomposed.pin).toEqual(kit.pin);
+  expect(uncomposed.metadata.packPin(countedRelationalSourceSitePack.namespace)).toBeDefined();
+  expect(uncomposed.stock.hasMeasuredPairRules).toBe(true);
+  const beforeReads = reads.length;
+  const declined = await runChain(uncomposed, v);
+  expect(declined.result).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+  expect(declined.trace.filter(({ phase }) => phase === "providers")).toHaveLength(0);
+  expect(reads).toHaveLength(beforeReads);
+  noPublication(declined);
+  await expect(
+    restoreSite(WorldJournal.recover(original.root, saved), undefined, uncomposed),
+  ).rejects.toThrow("Unsupported site edition");
+  expect(original.journal.captureRootCheckpoint()).toEqual(saved);
+}, 15_000);

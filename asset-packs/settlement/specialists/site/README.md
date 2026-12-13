@@ -131,6 +131,9 @@ Measured-pair or installed measurement-rule effects still need a common exact
 branch proof before they can be combined with recorded selections. Neither a
 current archive nor a valid existing geometry supplies that permission.
 
+See the [pinned source-routing design](CORE_SOURCE_CONTRACT.md) for the exact
+birth/append split and the prerequisites for a successor without a new slot.
+
 ## Live regional fields
 
 An independent installation may include the [strata supplier](strata.ts). The ordinary and measured-walk player catalogs do not enable it. Use the same explicit `installSiteProviders([strataSitePack])` grant for genesis, the coordinator, the worker and replay. A namesake package cannot supply the projection.
