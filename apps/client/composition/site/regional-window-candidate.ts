@@ -1,5 +1,4 @@
 import { freezeData } from "@scenurgy/contracts";
-import {} from "@scenurgy/settlement-pack/regional-discovery";
 import {
   selectSiteRegionalContinuation,
   type SiteInstallation,
@@ -11,12 +10,15 @@ import {
 } from "./regional-selection";
 import { readRegionalWindowSource, type SignedRegionalWindowPlan } from "./regional-window";
 import { exactNativeWindowPolicy } from "./regional-window-hold";
+import type { ScopedRegionalNativeCensus } from "./regional-native-census";
 
 const version = "site:regional-window-native/v1";
 /** Prepare one exact edge from an original bounded read using the installed
  * real regional pavement, terrain and lot solvers. The dry station picked by
  * the sparse planner remains advisory. If a concrete transverse station is
- * requested, match it exactly or refuse. Nothing becomes authorable. */
+ * requested, match it exactly or refuse.
+ * @param census - An independently verified native prior on the exact same
+ * root; allows only a disjoint detached measurement. Nothing becomes authorable. */
 export async function measureRegionalWindowCandidate(
   world: WorldJournal,
   kit: SiteInstallation,
@@ -25,6 +27,7 @@ export async function measureRegionalWindowCandidate(
   services: RegionalSelectionServices,
   signal: AbortSignal,
   transverseStation?: number,
+  census?: ScopedRegionalNativeCensus,
 ) {
   signal.throwIfAborted();
   const source = readRegionalWindowSource(world, kit, plan);
@@ -50,6 +53,7 @@ export async function measureRegionalWindowCandidate(
     },
     services,
     signal,
+    census,
   );
   signal.throwIfAborted();
   if (!source.current()) return { kind: "Refused", reason: "Stale" } as const;

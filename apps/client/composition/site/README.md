@@ -523,11 +523,28 @@ reopens a two-slot Director charter and reads two disjoint windows in both
 orders, without producing a hold. The [actual release check](../../../../tests/integration/settlement/site-regional-window-write.test.ts)
 accounts for one genuine held or built choice on either side of cold
 Continue. The next distinct window is still visible to sparse planning,
-but its native preparation cannot admit the existing unrelated residents
-into the old exclusive census. To publish a second pair in this edition,
-the native planner, live reservations and F11 replay all need an exact
-proven prior-resident/occupied-range contract. The new debit census does
-not establish their geometry or clearance and is not that permission.
+but raw native preparation cannot admit the existing residents into the
+old exclusive census. The debit reader does not establish their geometry
+or clearance and is not permission to write again.
+
+The optional [native census lender](regional-native-census.ts) separately
+reopens the previous genuine co-birth through the same native Roads and
+Buildings receiver, compares its signed pages, exact bindings, claim use
+and retained support to the current Site, then relinquishes its temporary
+geometry. The only borrow is for a complete disjoint two-region envelope
+in the original typed charter. Even unused parts of an old hold remain
+occupied, and unlisted assets, partial holds, foreign or stale evidence
+cannot supply the loan. A [second detached fit](regional-window-candidate.ts)
+uses the ordinary pavement/lot solver and is equal from opposite demand
+ends on an independently recovered root. The test observes no journal
+change or extra Worker job for overlap/unexplained occupancy.
+
+A cold debit receipt and measured next crossing do not confer F11. The
+existing live edition has spent its one slot, and the typed-budget
+reader intentionally supplies no writing stock. A further opt-in
+writer needs an exact persistent prior-member proof through live
+reservation vacancy and held/pair replay. Neither the old single
+writer nor the legacy revision-indexed sequence is silently widened.
 
 ## One explicit bounded regional release
 

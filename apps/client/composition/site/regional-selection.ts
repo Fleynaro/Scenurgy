@@ -48,6 +48,7 @@ import { measureRegionalCandidateLot, regionalLotWalkEnvelope } from "./regional
 import { hasRegionalSequence } from "./regional-sequence-contract";
 import type { readSingleRegionalPair } from "./regional-pair-occupancy";
 import { measureWindowCrossing } from "./regional-window-evidence";
+import type { ScopedRegionalNativeCensus } from "./regional-native-census";
 
 const edition = "site:regional-dry-selection/v1";
 const retainingEdition = "site:regional-retaining-selection/v1";
@@ -242,26 +243,29 @@ export interface ScopedNativeEdge {
   current(): boolean;
 }
 
-/** Measure a named canonical edge of an authored window rather than asking
- * the old address-based 2x2 pairing to find a new one. Never issue a hold brand. */
-export function inspectScopedNativeSettlement(
+/** Measure a named canonical edge rather than re-pairing it from an address.
+ * @param census - Optional original prior-native observation for this exact
+ * World and edge; neither a detached resident list nor a hold brand. */
+export async function inspectScopedNativeSettlement(
   journal: WorldJournal,
   kit: SiteInstallation,
   policy: RegionalSelectionPolicy,
   scoped: ScopedNativeEdge,
   services: RegionalSelectionServices,
   signal: AbortSignal,
+  census?: ScopedRegionalNativeCensus,
 ) {
-  return measureSelection(
-    journal,
-    kit,
-    policy,
-    scoped.edge[0],
-    services,
-    signal,
-    undefined,
-    scoped,
-  );
+  const ground =
+    census &&
+    (await import("./regional-native-census")).readScopedCensusSource(
+      journal,
+      kit,
+      census,
+      scoped.edge,
+      policy,
+    );
+  if (ground && ground.kind !== "Ground") return ground;
+  return measureSelection(journal, kit, policy, scoped.edge[0], services, signal, ground, scoped);
 }
 
 async function measureSelection(

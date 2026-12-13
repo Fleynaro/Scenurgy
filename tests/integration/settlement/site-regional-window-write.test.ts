@@ -23,6 +23,7 @@ import {
 } from "../../../apps/client/composition/settlement-hold";
 import { readRegionalReservation } from "../../../apps/client/composition/regional-reservations";
 import { readScopedRegionalLedger } from "../../../apps/client/composition/site/regional-release-ledger";
+import { inspectScopedRegionalNativeCensus } from "../../../apps/client/composition/site/regional-native-census";
 import {
   reviewRegionalRaisedPair,
   restoreRegionalRaisedPair,
@@ -67,8 +68,9 @@ it.each(["build", "cancel"] as const)(
     assert(chart);
     const x = 64_100,
       z = -86_000;
-    const charter = { min: [x - 2, z - 2], end: [x + 5, z + 5] } as const;
+    const charter = { min: [x - 2, z - 2], end: [x + 12, z + 5] } as const;
     const zone = { min: [x, z], end: [x + 4, z + 3] } as const;
+    const separate = { min: [x + 8, z], end: [x + 9, z + 2] } as const;
     const metre = (n: number, axis: 0 | 1) =>
       (chart.originMm[axis] + n * chart.pitchMm * discoverySide) / 1000;
     const volume = ({ min, end }: RegionalWindow) => ({
@@ -85,6 +87,11 @@ it.each(["build", "cancel"] as const)(
       id: "director.neighborhood",
       op: "continuation:override",
       args: [{ shape: "zone" }, "built:Dwelling", 1, 2, 1, 1, 2500],
+    };
+    const annex: ConstraintDraft = {
+      id: "director.separate",
+      op: "continuation:override",
+      args: [{ shape: "separate" }, "built:Dwelling", 1, 2, 1, 1, 2500],
     };
     const grade: ConstraintDraft = {
       id: "director.footing",
@@ -108,8 +115,13 @@ it.each(["build", "cancel"] as const)(
     const genesis = await generation.handle(
       {
         ...draft,
-        shapes: { ...draft.shapes, charter: volume(charter), zone: volume(zone) },
-        constraints: [...draft.constraints, broad, narrow, grade],
+        shapes: {
+          ...draft.shapes,
+          charter: volume(charter),
+          zone: volume(zone),
+          separate: volume(separate),
+        },
+        constraints: [...draft.constraints, broad, narrow, annex, grade],
       },
       signal,
     );
@@ -331,6 +343,193 @@ it.each(["build", "cancel"] as const)(
           reason: "IncompleteContext",
         });
         expect(real.dispatched).toHaveLength(beforeNative);
+
+        const retainedCensus = await inspectScopedRegionalNativeCensus(
+          world,
+          kit,
+          services,
+          signal,
+        );
+        assert(
+          retainedCensus.kind === "ScopedRegionalNativeCensus",
+          JSON.stringify(retainedCensus),
+        );
+        expect(retainedCensus.carried).toMatchObject([
+          {
+            road: outcome.road,
+            dwelling: outcome.dwelling,
+            hold: outcome.hold,
+            pavement: recovered.asset.recipe.digest,
+            building: recovered.dwelling.asset.recipe.digest,
+            pageKeys: recovered.display.pages.map(({ cell }) => cell.join(":")),
+          },
+        ]);
+
+        // Test a genuinely different canonical edge sharing a protected coarse
+        // neighbor, not only a duplicate-release ID. Refusal must precede Worker geometry.
+        const endpoints = [row.edge.lower, row.edge.upper].map((cell) => cell.join(":"));
+        const beside = next.plan.find(
+          (r) =>
+            r.kind === "Opportunity" &&
+            r.id !== row.id &&
+            [r.edge.lower, r.edge.upper].some((point) => endpoints.includes(point.join(":"))),
+        );
+        assert(beside);
+        const noJobs = real.dispatched.length;
+        await expect(
+          measureRegionalWindowCandidate(
+            world,
+            kit,
+            next,
+            beside.id,
+            services,
+            signal,
+            undefined,
+            retainedCensus,
+          ),
+        ).resolves.toEqual({ kind: "Refused", reason: "OverlapsPriorReservation" });
+        expect(real.dispatched).toHaveLength(noJobs);
+
+        // One sealed, independently replayed pair is not a second approval.
+        // It can support an actual disjoint native candidate through the same
+        // signed page/lot solver, at a separately authored remote scope.
+        const future = await planPortableRegionalWindows(
+          world,
+          kit,
+          [separate],
+          regionalWindowLimits,
+          services,
+          signal,
+        );
+        assert(future.kind === "PlanningOnly");
+        const opportunity = future.plan.find(
+          (r) => r.kind === "Opportunity" && r.clause === annex.id,
+        );
+        assert(opportunity);
+        await expect(
+          measureRegionalWindowCandidate(
+            world,
+            kit,
+            future,
+            opportunity.id,
+            services,
+            signal,
+            undefined,
+            { ...retainedCensus },
+          ),
+        ).resolves.toEqual({ kind: "Unresolved", reason: "Stale" });
+        const physicallyPossible = await measureRegionalWindowCandidate(
+          world,
+          kit,
+          future,
+          opportunity.id,
+          services,
+          signal,
+          undefined,
+          retainedCensus,
+        );
+        assert(
+          physicallyPossible.kind === "NativeWindowCandidate",
+          JSON.stringify(physicallyPossible),
+        );
+        expect(physicallyPossible.crossing.witnessWidthMm).toBe(1000);
+        expect(physicallyPossible.edge).not.toBe(row.id);
+        expect(physicallyPossible.native.retaining?.output).toMatch(/^[a-f0-9]{64}$/u);
+        expect(physicallyPossible.native.retaining?.output).not.toBe(approved.output);
+        await expect(
+          reviewSelectedSettlementHold(
+            world,
+            physicallyPossible.native,
+            id("unapproved-observed-annex"),
+            signal,
+          ),
+        ).resolves.toEqual({ kind: "Unresolved", reason: "Stale" });
+        const crossing = physicallyPossible.native.window;
+        assert(crossing);
+        await expect(
+          host.review(
+            future,
+            {
+              ...intent,
+              source: windowWriteHead(world.head()),
+              edge: physicallyPossible.edge,
+              provider: physicallyPossible.native.venue.provider,
+              transverseStation: crossing.station,
+              command: id("ordinary-second-author"),
+            },
+            signal,
+          ),
+        ).resolves.toEqual({ kind: "Unresolved", reason: "IncompleteContext" });
+        const coldCensus = await inspectScopedRegionalNativeCensus(cold, kit, services, signal);
+        expect(coldCensus).toEqual(retainedCensus);
+        const coldPlan = await planPortableRegionalWindows(
+          cold,
+          kit,
+          [{ min: [x + 8, z + 1], end: [x + 9, z + 2] }],
+          regionalWindowLimits,
+          services,
+          signal,
+        );
+        assert(coldPlan.kind === "PlanningOnly");
+        await expect(
+          measureRegionalWindowCandidate(
+            cold,
+            kit,
+            coldPlan,
+            opportunity.id,
+            services,
+            signal,
+            undefined,
+            retainedCensus,
+          ),
+        ).resolves.toEqual({ kind: "Unresolved", reason: "Stale" });
+        assert(coldCensus.kind === "ScopedRegionalNativeCensus");
+        await expect(
+          measureRegionalWindowCandidate(
+            cold,
+            kit,
+            coldPlan,
+            opportunity.id,
+            services,
+            signal,
+            undefined,
+            coldCensus,
+          ),
+        ).resolves.toEqual(physicallyPossible);
+
+        // A structurally readable archive can still contain an unexplained
+        // native resident. Do not regard its unclaimed body as free land.
+        const originalBirth = end.batches.at(-1);
+        const nativeType = world.read().entity(outcome.dwelling)?.types;
+        assert(originalBirth && nativeType);
+        const unknown = id("unexplained-native-resident");
+        const extraBirth = {
+          ...originalBirth,
+          nextSequence: originalBirth.nextSequence + 2,
+          events: [
+            ...originalBirth.events,
+            { kind: "Entity.Genesis" as const, entity: { id: unknown, types: nativeType } },
+            {
+              kind: "Asset.Bind" as const,
+              binding: { ...recovered.dwelling.asset, owner: unknown },
+            },
+          ],
+        };
+        const altered = WorldJournal.recover(root, {
+          ...end,
+          head: { ...end.head, nextSequence: extraBirth.nextSequence },
+          batches: [...end.batches.slice(0, -1), extraBirth],
+        });
+        expect(altered.read().occupancy(siteFrame, 100).assets).toHaveLength(4);
+        const refusedAt = real.dispatched.length;
+        await expect(
+          inspectScopedRegionalNativeCensus(altered, kit, services, signal),
+        ).resolves.toEqual({
+          kind: "Unresolved",
+          reason: "IncompleteContext",
+        });
+        expect(real.dispatched).toHaveLength(refusedAt);
+
         const later = WorldJournal.recover(root, structuredClone(end));
         const retired = readScopedRegionalLedger(later, kit, signal);
         later.acquireWriter();
@@ -358,10 +557,17 @@ it.each(["build", "cancel"] as const)(
         } catch (error) {
           if (!(error instanceof WorldFault)) throw error;
         }
-        if (invalid)
+        if (invalid) {
           await expect(
             restoreRegionalRaisedPair(invalid, kit, outcome.dwelling, services, signal),
           ).resolves.toBeUndefined();
+          await expect(
+            inspectScopedRegionalNativeCensus(invalid, kit, services, signal),
+          ).resolves.toEqual({
+            kind: "Unresolved",
+            reason: "IncompleteContext",
+          });
+        }
         await expect(host.publish(approved, signal)).resolves.toEqual({
           kind: "Unresolved",
           reason: "Stale",
