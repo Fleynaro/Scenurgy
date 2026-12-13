@@ -429,12 +429,13 @@ export function readSiteSketch(
           return invalid(path + "/promenade", "Enter exactly two station centres.");
         promenade = [signed("promenade/0", line[0]), signed("promenade/1", line[1])];
         if (
-          !promenadeFrame(promenade) ||
+          !promenadeFrame(promenade, vocabulary.urbanBearing) ||
           promenade.some(([x, z]) => x < min[0] || x >= end[0] || z < min[1] || z >= end[1])
         )
           return invalid(
             path + "/promenade",
-            "Enter two signed station centres inside the bounds. Offset at least six cells; run up to 128 cells. Subtract four from the run: offset ÷ adjusted run must be at most 1:4, exact in eighths, twelfths or sixteenths.",
+            "Enter two signed station centres inside the bounds. Offset at least six cells; run up to 128 cells. Subtract four from the run: offset ÷ adjusted run must be at most 1:4" +
+              (vocabulary.urbanBearing ? "." : ", exact in eighths, twelfths or sixteenths."),
           );
         if (cellSize < 6 || style(root.style, "/style").period <= 0.39)
           return invalid(
@@ -568,7 +569,7 @@ export function readSiteSketch(
       });
     }
   }
-  if (!validPromenadeWalks(frontages, cellSize))
+  if (!validPromenadeWalks(frontages, cellSize, vocabulary.urbanBearing))
     return invalid(
       "/frontages",
       frontages.some((z) => z.wallShare !== undefined)

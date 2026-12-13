@@ -11,7 +11,7 @@ import { fitsRim } from "./urban-rim";
  * column array describes endpoint extrema, NOT two straight collectors. */
 export function promenadeGraph(zone: FrontageZone, port: FrontierPort): BlockStreets | undefined {
   const promenade = zone.promenade;
-  const f = promenadeFrame(promenade);
+  const f = promenadeFrame(promenade, true);
   if (!promenade || !f || !port.out[f.axis]) return;
   return {
     zone: zone.id,
@@ -37,7 +37,7 @@ export function tracePromenade(
   port: FrontierPort,
   put: (x: number, z: number) => boolean,
 ): boolean {
-  const f = promenadeFrame(zone.promenade);
+  const f = promenadeFrame(zone.promenade, true);
   if (!f || !port.out[f.axis]) return false;
   // A frontage street is on one side of the artery. A crossing through a
   // second roadway needs a different intersection and clearance authority.

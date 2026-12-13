@@ -8,7 +8,7 @@ import { junctionNetwork } from "./junction-network";
 import { frontierLane, type FrontierPort, type SiteFrontier } from "../frontier";
 import type { Cell } from "../model";
 import { needsAvenue, permitted } from "./avenue-reading";
-import { installedBlockStreets } from "./connection-identity";
+import { installedBlockStreets, installedUrbanBearing } from "./connection-identity";
 import {
   containsStation,
   fitsCollectorLane,
@@ -105,8 +105,12 @@ export function collectorAgreement(
 }
 
 /** Validate the bounded wire form before iterating even a single span.
- * @param value - Untrusted JSON. @returns Structural evidence only. */
-export function blockStreetShape(value: unknown): value is readonly BlockStreets[] {
+ * @param value - Untrusted JSON.
+ * @param bearing - Locally allowed station ratios. @returns Structural evidence only. */
+export function blockStreetShape(
+  value: unknown,
+  bearing = false,
+): value is readonly BlockStreets[] {
   const positions = (list: unknown): list is number[] =>
     Array.isArray(list) &&
     list.length >= 2 &&
@@ -125,7 +129,7 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
     value.every((v: unknown) => {
       if (!v || typeof v !== "object") return false;
       const r = v as Partial<BlockStreets>;
-      const diagonal = promenadeFrame(r.promenade);
+      const diagonal = promenadeFrame(r.promenade, bearing);
       return (
         Object.keys(v).length ===
           4 +
@@ -147,7 +151,7 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
         positions(r.rows) &&
         positions(r.columns) &&
         (r.publicLead === undefined || validPublicLead(r.publicLead)) &&
-        (r.walkWidth === undefined || fitsPromenadeWalk(r.promenade, 10, r.walkWidth)) &&
+        (r.walkWidth === undefined || fitsPromenadeWalk(r.promenade, 10, r.walkWidth, bearing)) &&
         (r.promenade === undefined ||
           (!!diagonal &&
             r.spans === undefined &&
@@ -340,7 +344,7 @@ export function readBlockStreets(
     regionIssue(context, zones) ||
     field.plan.avenue !== undefined ||
     field.plan.tributary !== undefined ||
-    !blockStreetShape(routes)
+    !blockStreetShape(routes, installedUrbanBearing(kit, grant.catalog))
   )
     return;
   const domains = new Map(blockDomains(zones).map((zone) => [zone.id, zone]));

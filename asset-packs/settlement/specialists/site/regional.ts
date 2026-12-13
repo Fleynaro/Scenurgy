@@ -831,3 +831,16 @@ export const urbanWallShareSitePack: SiteProviderPack = freezeData({
       "Signed frontage group key and minimum fraction above zero through 1. Require this much ground-floor building frontage on EACH side of the entire surveyed promenade. Count both end hubs, transitions and all gaps in its length. Set once per district with a measured sidewalk; specify exact counts for all services sharing these bounds. A missing physical wall witness cannot satisfy the requirement. No implied permissions or extra buildings.",
   },
 });
+
+/** Do not upgrade the interpretation of archived road geometry. For an
+ * independently pinned installation, the exact displacement of the two
+ * interior cuts is now itself an admissible integer tangent. */
+export const urbanBearingSitePack: SiteProviderPack = freezeData({
+  ...urbanWallShareSitePack,
+  version: "1.9.0",
+  usage: {
+    ...urbanWallShareSitePack.usage,
+    "urbanrims:promenade":
+      "Signed frontage group and two integer station centres. Both ends must connect to the same parallel public road. All premises in these bounds face the surveyed walking street. Use 6–10 m pitch, period above 0.39. Offset at least six cells and at most one quarter of the long run minus four return cells. Maximum run 128 cells. The exact interior bearing is mandatory, without snapping. No motor lanes. Paired lots require measured sidewalks.",
+  },
+});

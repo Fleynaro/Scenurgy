@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-bearing"
   | "urban-wall-share"
   | "urban-spacing"
   | "urban-capacity"
@@ -243,7 +244,14 @@ export function installedUrbanSpacing(kit: RegionKit | undefined, catalog: unkno
  * @param catalog - The command's issuer. @returns Whether native street-wall
  * coverage may be required in this exact world. A recipe tag is not enough. */
 export function installedUrbanWallShare(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-wall-share");
+  return installed(kit, catalog, "urban-wall-share") || installedUrbanBearing(kit, catalog);
+}
+
+/** @param kit - Sealed local recipient. @param catalog - Sender's lock.
+ * @returns Whether the real survey, rather than a legacy chord denominator,
+ * may determine the discrete normal written onto an installed plot. */
+export function installedUrbanBearing(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-bearing");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

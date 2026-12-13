@@ -25,7 +25,18 @@ export const urbanSpacingCatalog =
 /** Same authorities; both sides now admit an independently measured minimum. */
 export const urbanWallShareCatalog =
   "1b18ed1c4185c40e0c5322c85cbd7a47e9b41b64565ecce009b973c2a1af77af";
-type Survey = "seam" | "support" | "lateral" | "lead" | "capacity" | "spacing" | "share";
+/** Surveyed integer normals require a new exact receiver, not a widened archive. */
+export const urbanBearingCatalog =
+  "71f390cf68bdbfdcf7cd2aad82af85fb17da35b85d9015828a2fadd3e692a253";
+type Survey =
+  | "bearing"
+  | "seam"
+  | "support"
+  | "lateral"
+  | "lead"
+  | "capacity"
+  | "spacing"
+  | "share";
 async function load(survey: Survey) {
   const [
     { installPinnedSiteProviders },
@@ -37,6 +48,7 @@ async function load(survey: Survey) {
       urbanCapacitySitePack,
       urbanSpacingSitePack,
       urbanWallShareSitePack,
+      urbanBearingSitePack,
     },
   ] = await Promise.all([
     import("../site-installation"),
@@ -51,6 +63,7 @@ async function load(survey: Survey) {
     capacity: urbanCapacitySitePack,
     spacing: urbanSpacingSitePack,
     share: urbanWallShareSitePack,
+    bearing: urbanBearingSitePack,
   };
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
@@ -101,4 +114,5 @@ export default [
   { catalog: urbanCapacityCatalog, load: () => load("capacity") },
   { catalog: urbanSpacingCatalog, load: () => load("spacing") },
   { catalog: urbanWallShareCatalog, load: () => load("share") },
+  { catalog: urbanBearingCatalog, load: () => load("bearing") },
 ] satisfies readonly SiteEditionLink[];

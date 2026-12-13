@@ -11,6 +11,7 @@ import { rigidOpening } from "../../builders/site/fabrication";
 import { rigidVariant } from "../../builders/site/rigid-variant";
 import {
   installedStreetFronts,
+  installedUrbanBearing,
   installedUrbanSupport,
   installedUrbanBlocks,
   installedDensePages,
@@ -461,7 +462,10 @@ export function verifyDistricts(
         advanceMm !== lot.advanceMm ||
         (zone.promenade && !normal) ||
         (normal
-          ? !isStreetNormal(lot.frontNormal) ||
+          ? !isStreetNormal(
+              lot.frontNormal,
+              installedUrbanBearing(context.kit, context.grant.catalog),
+            ) ||
             lot.frontNormal[0] !== normal[0] ||
             lot.frontNormal[1] !== normal[1]
           : lot.frontNormal !== undefined) ||

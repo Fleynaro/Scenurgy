@@ -1884,3 +1884,52 @@ required addresses and the same road graph. With one unit even the
 required roster must fail. No work or owner ceiling is raised.
 
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'real wall share' --maxWorkers=1 --minWorkers=1`.
+
+## Exact integer street bearings (opt-in `urbanrims@1.9.0`)
+
+This is the same `urbanrims:promenade` operation, not a new street type or
+a new default installation. Earlier readers require a denominator of 8, 12
+or 16. If a line was already admissible, its exact normal is unchanged.
+For other lines the [survey](promenade.ts) now uses the complete interior
+integer run and signed displacement. A street running 41 stations with
+a −7 offset has 37 stations after the returns; its actual tangent in X/Z
+is (−7, 37), not the nearest old heading. Reversed endpoints describe
+the same street. An existing neighbouring street's normal or a multiple
+of the correct normal cannot replace the actual receipt.
+
+The [separate receiver](../../../../apps/client/composition/site/urban-seam.edition.ts)
+retains the 6–10 m pitch, 128-station reach, at least six stations of
+offset, 1:4 slope limit in **plan**, two dry public ties and existing
+grade and access checks. Native foundations and entrances turn to face
+the street; pad reservation, lot approach, and hard pins are not secretly
+rotated. No new sidewalk, page, land or computational allowance is granted.
+These are straight pedestrian sections with returns, not arbitrary splines
+or a claim that a road can cut through difficult terrain.
+
+[Cold integration](../../../../tests/integration/settlement/city-directions.test.ts)
+recovers two nonparallel streets in one journal (seed 34921) at 6.25 m
+pitch. The U-shaped local road has two public outlets. Each frontage
+requires three houses, two apartment buildings, three shops, one office,
+1.15 m clear walks and a minimum 20% ground-wall share on **each** side.
+The pin in the original survey stays fixed. Among 18 assignments there
+are eight split foundations and heights from one to seven storeys. Both
+streets cross nine pavement pages, with near/far section checks and one
+38.40 m two-entrance Havok round trip on the paired survey. A separate
+transposed single-street request and another seed test both signs and
+other ground. A ratio beyond the physical limit, a forged normal and an
+impossible 100% wall requirement are rejected.
+
+| Street (ΔX / ΔZ) | Whole side (m) | Walls −X / +X (m) | Longest central gaps −X / +X (m) | Actual ground plates (m²) |
+| ---------------- | -------------: | ----------------: | -------------------------------: | ------------------------: |
+| East −7 / 37     |         266.55 |     68.94 / 89.24 |                    52.02 / 53.97 |                   2525.35 |
+| West +6 / 35     |         253.15 |     75.17 / 81.36 |                    51.27 / 50.29 |                   2486.17 |
+
+The full length includes both end hubs and transitions. The gap columns
+describe the uninterrupted **central** tangent only (228.99 and 215.60 m).
+There is still substantial open land between the two public arms, repeated
+roof forms and long unoccupied frontage. This is an angle and support
+proof, not dense metropolitan coverage.
+
+![CPU plan of the recovered paired survey](images/urban-bearing.png)
+
+[Image source and reproduction](images/README.md#paired-surveyed-bearings).

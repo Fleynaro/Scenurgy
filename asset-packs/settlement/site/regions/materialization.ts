@@ -9,6 +9,7 @@ import {
   installedStreetSections,
   installedStreetRibbons,
   installedStreetFronts,
+  installedUrbanBearing,
   installedStreetLanes,
   installedStreetJunctions,
   installedBlockStreets,
@@ -71,7 +72,8 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
       throw Error("Invalid signed front displacement");
     if (
       frontNormal !== undefined &&
-      (!installedStreetFronts(kit, kit?.metadata.lock) || !isStreetNormal(frontNormal))
+      (!installedStreetFronts(kit, kit?.metadata.lock) ||
+        !isStreetNormal(frontNormal, installedUrbanBearing(kit, kit?.metadata.lock)))
     )
       throw Error("Invalid signed frontage direction");
     const { id, form, width, depth, floors, style, support, entrance, at, turn, y, pavedEntry } =
@@ -381,7 +383,7 @@ export function planSiteFrontier(
       const table = new Map<string, PromenadeBand>();
       for (const route of plan.blockStreets) {
         if (!route.promenade) continue;
-        const f = promenadeFrame(route.promenade);
+        const f = promenadeFrame(route.promenade, installedUrbanBearing(kit, kit.metadata.lock));
         if (!f) throw Error("Unverified promenade");
         for (let i = f.first + 1; i < f.last; i++) {
           const band = promenadeBand(f, i, route.walkWidth);

@@ -31,10 +31,12 @@ import {
   installedPromenadeWalk,
   installedUrbanContinuity,
   installedUrbanWallShare,
+  installedUrbanBearing,
   installedPublicLead,
   validPublicLead,
   fitsCollectorLane,
   isStreetNormal,
+  promenadeFrame,
   installedUrbanBlocks,
   installedBlockStreets,
   blockPremisesLimit,
@@ -253,8 +255,9 @@ function request(v: unknown): v is SiteRequest {
 }
 /** @param v - World recipe or proposed result.
  * @param linked - Derived locally from the exact installed receiver, never a packet flag.
+ * @param bearing - Whether this receiver can decode signed survey normals.
  * @returns Structural plan, before independent verification. */
-function plan(v: unknown, linked = false): v is SitePlan {
+function plan(v: unknown, linked = false, bearing = false): v is SitePlan {
   return (
     record(v) &&
     !Object.hasOwn(v, "siteSource") &&
@@ -266,7 +269,7 @@ function plan(v: unknown, linked = false): v is SitePlan {
       (v.districts !== undefined &&
         v.avenue === undefined &&
         v.tributary === undefined &&
-        blockStreetShape(v.blockStreets))) &&
+        blockStreetShape(v.blockStreets, bearing))) &&
     (v.avenue === undefined ||
       (v.districts !== undefined &&
         record(v.avenue) &&
@@ -311,7 +314,7 @@ function plan(v: unknown, linked = false): v is SitePlan {
             (d.advanceMm === undefined ||
               (d.frontNormal !== undefined && integer(d.advanceMm, 50, 6000))) &&
             (d.frontNormal === undefined ||
-              (v.blockStreets !== undefined && isStreetNormal(d.frontNormal))) &&
+              (v.blockStreets !== undefined && isStreetNormal(d.frontNormal, bearing))) &&
             record(d.item) &&
             signedCell(d.item.at) &&
             integer(d.item.turn, 0, 3) &&
@@ -530,6 +533,7 @@ export function payload(
   | DecodedRegionalWindow {
   if (!record(v)) throw Error("Invalid site request packet");
   const linked = installedConnector(installation, v.catalog);
+  const bearing = installedUrbanBearing(installation, v.catalog);
   if (
     (installation?.connectors && !linked) ||
     Object.hasOwn(v, "connectors") ||
@@ -638,7 +642,9 @@ export function payload(
     throw Error("Unlinked lateral split");
   if (v.request.frontages?.some((z) => z.pageSeam) && !installedPageSeam(installation, v.catalog))
     throw Error("Unlinked split foundation");
-  if (v.request.frontages && !validPromenadeWalks(v.request.frontages, v.request.cellSize))
+  if (v.request.frontages?.some((z) => z.promenade && !promenadeFrame(z.promenade, bearing)))
+    throw Error("Invalid signed street bearing");
+  if (v.request.frontages && !validPromenadeWalks(v.request.frontages, v.request.cellSize, bearing))
     throw Error("Invalid sidewalk profile");
   if (
     v.request.frontages?.some((z) => z.walkWidth !== undefined) &&
@@ -687,7 +693,7 @@ export function payload(
   }
   if (
     v.op === "frontier" &&
-    plan(v.plan, linked) &&
+    plan(v.plan, linked, bearing) &&
     permittedSpring(v.plan, installation, v.catalog) &&
     collectorAgreement(v.request.frontages, v.plan.blockStreets) &&
     pairedReaches(v.request, v.plan) &&
@@ -703,7 +709,7 @@ export function payload(
     };
   if (
     v.op === "geometry" &&
-    plan(v.plan, linked) &&
+    plan(v.plan, linked, bearing) &&
     collectorAgreement(v.request.frontages, v.plan.blockStreets) &&
     permittedSpring(v.plan, installation, v.catalog) &&
     pairedReaches(v.request, v.plan) &&
@@ -747,7 +753,11 @@ export function siteReply(
     throw Error("Invalid site solve reply");
   if (
     v.kind === "Witness" &&
-    plan(v.plan, installedConnector(connector, catalog)) &&
+    plan(
+      v.plan,
+      installedConnector(connector, catalog),
+      installedUrbanBearing(connector, catalog),
+    ) &&
     permittedSpring(v.plan, connector, catalog) &&
     collectorAgreement(expected?.frontages, v.plan.blockStreets) &&
     pairedReaches(expected, v.plan) &&

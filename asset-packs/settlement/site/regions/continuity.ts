@@ -125,7 +125,7 @@ export function continuityOrder<T extends Candidate>(
   // authored declarations cannot change who spends the finite hints.
   for (const { zone } of proposals) {
     if (!zone.continuity || full.has([...zone.min, ...zone.end].join(":"))) continue;
-    const f = promenadeFrame(zone.promenade);
+    const f = promenadeFrame(zone.promenade, true);
     const group = proposals.filter(
       ({ zone: g }) =>
         g.min[0] === zone.min[0] &&

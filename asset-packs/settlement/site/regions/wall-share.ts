@@ -60,7 +60,7 @@ export function wallDemand(effective: readonly FrontageZone[], pitch: number) {
   const required = effective.filter((z) => z.wallShare !== undefined);
   if (!required.length) return;
   const scopes = required.map((zone) => {
-    const f = promenadeFrame(zone.promenade);
+    const f = promenadeFrame(zone.promenade, true);
     if (!f || zone.wallShare === undefined || zone.walkWidth === undefined)
       throw Error("Incomplete measured street");
     const roles = new Set(

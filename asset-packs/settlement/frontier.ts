@@ -60,6 +60,7 @@ export {
   installedPromenadeWalk,
   installedUrbanContinuity,
   installedUrbanWallShare,
+  installedUrbanBearing,
   installedPublicLead,
   installedUrbanBlocks,
   installedBlockStreets,

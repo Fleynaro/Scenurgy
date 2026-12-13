@@ -9,6 +9,7 @@ import type { SiteFrontier } from "../frontier";
 import {
   validPromenadeWalks,
   promenadeFrame,
+  promenadeRun,
   promenadeClear,
   samePromenade,
   type Promenade,
@@ -26,6 +27,7 @@ import {
   installedPromenadeWalk,
   installedUrbanContinuity,
   installedUrbanWallShare,
+  installedUrbanBearing,
   installedPublicLead,
   installedUrbanBlocks,
   installedMixedFrontages,
@@ -137,9 +139,10 @@ export interface StreetPlot {
 }
 
 /** @param value - Untrusted boundary representation.
+ * @param bearing - Exact station spans are separately versioned.
  * @returns Only a possible, non-cardinal half-station chord. Structural checks
  * do not authorize the angle: the local verifier resamples its entire span. */
-export function isStreetNormal(value: unknown): value is Cell {
+export function isStreetNormal(value: unknown, bearing = false): value is Cell {
   if (!Array.isArray(value) || value.length !== 2) return false;
   const x: unknown = value[0],
     z: unknown = value[1];
@@ -152,7 +155,10 @@ export function isStreetNormal(value: unknown): value is Cell {
     return false;
   const run = Math.max(Math.abs(x), Math.abs(z));
   const rise = Math.min(Math.abs(x), Math.abs(z));
-  return (run === 8 || run === 12 || run === 16) && rise > 0 && 2 * rise <= run;
+  return (
+    ((run === 8 || run === 12 || run === 16) && rise > 0 && 2 * rise <= run) ||
+    (bearing && promenadeRun(run, rise, bearing) === run)
+  );
 }
 
 /** A physical connection from already requested circulation to a signed street.
@@ -276,8 +282,8 @@ export function fitsCollectorLane(pitch: number, lane: unknown): lane is number 
   );
 }
 
-function validPromenade(zone: FrontageZone, field: SiteFrontier) {
-  const line = promenadeFrame(zone.promenade);
+function validPromenade(zone: FrontageZone, field: SiteFrontier, bearing: boolean) {
+  const line = promenadeFrame(zone.promenade, bearing);
   return !!(
     line &&
     zone.promenade &&
@@ -299,6 +305,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     list(q) && q.length === 2 && q.every((v) => Number.isSafeInteger(v) && Math.abs(v) <= 2 ** 30);
   const valid = (box: StationBox) =>
     pair(box.min) && pair(box.end) && box.min[0] < box.end[0] && box.min[1] < box.end[1];
+  const bearing = installedUrbanBearing(kit, grant.catalog);
   const shareExact = installedMixedFrontages(kit, grant.catalog);
   const n = field.plan.size;
   if (
@@ -334,7 +341,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||
-          !validPromenade(zone, field) ||
+          !validPromenade(zone, field, bearing) ||
           seen.some(
             (old) =>
               containsStation(old, ...zone.min) &&
@@ -435,7 +442,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
   )
     return "InvalidZones";
-  if (!validPromenadeWalks(seen, field.plan.cellSize)) return "InvalidZones";
+  if (!validPromenadeWalks(seen, field.plan.cellSize, bearing)) return "InvalidZones";
   // Mixed-use groups may provide the two axes independently. After the
   // disjoint-or-identical scope proof, this minimum identifies one volume.
   if (

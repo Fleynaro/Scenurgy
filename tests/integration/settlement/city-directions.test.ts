@@ -5,6 +5,7 @@ import {
   urbanCapacityCatalog,
   urbanSpacingCatalog,
   urbanWallShareCatalog,
+  urbanBearingCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -17,6 +18,8 @@ import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contrac
 import { type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
   auditDensePages,
+  isStreetNormal,
+  promenadeFrame,
   denseProofWork,
   planSiteFrontier,
   checkDistricts,
@@ -934,4 +937,265 @@ it("keeps the real wall share when a disjoint optional page exhausts its allowan
   expect(checkDistricts(request, kept.plan, kit)).toBe(true);
   expect(decisions.attributes()["scenurgy.site.signed.work_limit"]).toBe(1);
   expect(serve(1)).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+}, 30000);
+
+// Cover the full survey shape domain independently of generation. Reversing
+// the endpoints, moving far from origin and swapping lateral sign do not
+// turn a legal station ratio into an approximate or nearest-bin direction.
+it("preserves every old bearing and every exact bounded endpoint ratio", () => {
+  let additions = 0;
+  for (let span = 24; span <= 124; span++)
+    for (let drift = 6; drift * 4 <= span; drift++) {
+      const rise = span % 2 ? -drift : drift;
+      const a: Cell = [-830921, 413901];
+      const b: Cell = [a[0] + span + 4, a[1] + rise];
+      const prior = promenadeFrame([a, b]);
+      const frame = promenadeFrame([b, a], true);
+      if (!frame) throw Error("Lost an exact bounded station ratio");
+      expect(frame.run * rise).toBe(span * frame.rise);
+      if (prior) expect(frame).toEqual(prior);
+      else {
+        additions++;
+        expect(frame.run).toBe(span);
+        expect(isStreetNormal([-frame.rise, frame.run])).toBe(false);
+      }
+      expect(isStreetNormal([-frame.rise, frame.run], true)).toBe(true);
+    }
+  expect(additions).toBeGreaterThan(1000);
+  expect(
+    promenadeFrame(
+      [
+        [0, 0],
+        [129, 7],
+      ],
+      true,
+    ),
+  ).toBeUndefined();
+  expect(
+    promenadeFrame(
+      [
+        [0, 0],
+        [39, 6.5],
+      ],
+      true,
+    ),
+  ).toBeUndefined();
+  expect(isStreetNormal([36, 6], true)).toBe(false); // old 12:2 is canonical
+});
+
+function convergingBlock(): SiteSketch {
+  const base = exactSurvey(compactDistrict(1), false, [3, 2, 3, 1]);
+  const port = (right: boolean) =>
+    (base.frontages ?? []).map((z) => {
+      const x = right ? 18 : 4;
+      return {
+        ...z,
+        id: (right ? "east" : "west") + z.id,
+        min: [right ? 11 : -22, -61] as const,
+        end: [right ? 45 : 11, -8] as const,
+        ...(z.promenade && {
+          promenade: right
+            ? ([
+                [34, -56],
+                [27, -15],
+              ] as const)
+            : ([
+                [-12, -54],
+                [-6, -15],
+              ] as const),
+        }),
+        ...(z.publicLead && {
+          publicLead: [
+            [x, right ? -56 : -54],
+            [x, -15],
+          ] as const,
+        }),
+        ...(z.id === "residents" && { wallShare: 0.2 }),
+      };
+    });
+  return {
+    ...base,
+    size: 23,
+    relief: 1.8,
+    courses: [
+      {
+        id: "spine",
+        layer: "road",
+        vertices: [
+          [4, 0],
+          [4, 10],
+          [18, 10],
+          [18, 0],
+        ],
+      },
+    ],
+    frontages: [...port(false), ...port(true)],
+  };
+}
+
+// The two existing public outlets share one local U. The authored district
+// supplies use counts, grade permissions and ranges, never a lot address,
+// provider ID, exact height or building pose.
+it("ties two nonparallel exact bearing fronts to one occupied survey", async () => {
+  const input = convergingBlock();
+  const previous = await siteForLock(urbanWallShareCatalog);
+  expect(() => readSiteSketch(canonicalJson(input), sketchVocabulary(previous))).toThrow(/eighths/);
+  const q = await world(input, 34921, urbanBearingCatalog);
+  expect(q.plan.placed.find((p) => p.id === "beacon")?.at).toEqual([17, 5]);
+  expect(q.plots).toHaveLength(18);
+  expect(new Set(q.plots.map((p) => p.item.id)).size).toBe(18);
+  expect(new Set(q.plots.map((p) => p.item.form)).size).toBe(4);
+  expect(new Set(q.plots.map((p) => p.item.floors)).size).toBeGreaterThan(3);
+  expect(new Set(q.plots.map((p) => p.item.width * p.item.depth)).size).toBeGreaterThan(1);
+  expect(new Set(q.streets.map((r) => r.port)).size).toBe(2);
+  for (const role of input.frontages ?? []) {
+    expect(q.plots.filter((p) => p.zone === role.id)).toHaveLength(role.count[0]);
+  }
+  const { rows, work } = gapRead(q, 1);
+  const profiles = [];
+  for (const [i, r] of q.streets.entries()) {
+    const east = r.promenade?.every((p) => p[0] > 0);
+    const [run, rise] = east ? ([37, -7] as const) : ([35, 6] as const);
+    const trace = await inspectPromenade(q.field, r, 1);
+    expect(trace.slope).toBeCloseTo(rise / run, 12);
+    expect(r.walkWidth).toBe(1.15);
+    const row = rows[i];
+    if (!row) throw Error("Missing near-wall measurement");
+    const length = row.whole + 2 * q.plan.cellSize;
+    expect(row.minus.all.occupied / length).toBeGreaterThanOrEqual(0.2);
+    expect(row.plus.all.occupied / length).toBeGreaterThanOrEqual(0.2);
+    profiles.push({ trace, length, row });
+    for (const p of q.plots.filter((p) => p.port === r.port)) {
+      const normal = p.frontNormal;
+      if (!normal) throw Error("Missing native normal");
+      expect(Math.abs(normal[0])).toBe(run);
+      expect(normal[0] * rise + normal[1] * run).toBe(0);
+    }
+  }
+  let cuts = 0;
+  for (const p of q.plots) {
+    if (occupiedPages(p.item).length === 2) {
+      await inspectSplit(q.field, p, slabAreas, 1);
+      cuts++;
+    } else await inspectMetricFront(q.field, p);
+  }
+  expect(cuts).toBeGreaterThan(0);
+  const access = await inspectOppositeAccess(q.field, 1);
+  const packet = {
+    op: "frontier",
+    version: "site:frontier/v1",
+    request: q.request,
+    plan: q.plan,
+    cell: [4, -5],
+    catalog: q.kit.metadata.lock,
+  };
+  expect(payload(packet, q.kit).op).toBe("frontier");
+  expect(() => payload({ ...packet, catalog: previous.metadata.lock }, previous)).toThrow();
+  // Even the very same direction at a noncanonical integer scale is not
+  // an authorized receipt. A different real street's tangent fails too.
+  const p = q.plots[0],
+    donor = q.plots.find((o) => o.port !== p?.port);
+  if (!p?.frontNormal || !donor?.frontNormal) throw Error("Missing authenticated normals");
+  const n = p.frontNormal;
+  const transplanted: Cell[] = [donor.frontNormal, [2 * n[0], 2 * n[1]]];
+  for (const normal of transplanted) {
+    const districts = q.plots.map((o) => (o === p ? { ...o, frontNormal: normal } : o));
+    expect(checkDistricts(q.request, { ...q.plan, districts }, q.kit)).toBe(false);
+  }
+
+  if (process.env.SCENURGY_WRITE_STREET_PLAN === "1") {
+    const { buildSiteGeometry } = await import("@scenurgy/settlement-pack");
+    const { writeBearingPlan } = await import("./street-bearing-plan");
+    console.log(
+      "BEARCPU",
+      writeBearingPlan(
+        q.field,
+        buildSiteGeometry(q.plan, "near", 0, q.plan.size, undefined, q.kit.stock),
+      ),
+    );
+  }
+  if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+    console.log(
+      "BEARPLAN",
+      JSON.stringify({ work, cuts, access, profiles, floors: q.plots.map((p) => p.item.floors) }),
+    );
+}, 90000);
+function singleBearing(flip: boolean): SiteSketch {
+  const base = exactSurvey(compactDistrict(1), flip, [3, 2, 3, 1]);
+  const xy = (x: number, z: number): Cell => (flip ? [z, x] : [x, z]);
+  const anchors = flip
+    ? ([xy(26, -54), xy(32, -15)] as const)
+    : ([xy(34, -56), xy(27, -15)] as const);
+  return {
+    ...base,
+    relief: 2.54,
+    frontages:
+      base.frontages?.map((z) => ({
+        ...z,
+        ...(z.promenade && { promenade: anchors }),
+        ...(z.publicLead && { publicLead: [xy(11, flip ? -54 : -56), xy(11, -15)] as const }),
+        ...(z.id === "residents" && { wallShare: 0.22 }),
+      })) ?? [],
+  };
+}
+
+it.each([
+  { flip: true, seed: 34921 },
+  { flip: false, seed: 729 },
+])(
+  "proves each exact bearing kept both entrances supported ($seed)",
+  async ({ flip, seed }) => {
+    const axis = flip ? 0 : 1;
+    const q = await world(singleBearing(flip), seed, urbanBearingCatalog);
+    const {
+      rows: [row],
+      work,
+    } = gapRead(q, axis);
+    const [route] = q.streets;
+    if (!route || !row) throw Error("Missing transposed route");
+    const profile = await inspectPromenade(q.field, route, axis);
+    expect(profile.slope).toBeCloseTo(flip ? 6 / 35 : -7 / 37, 12);
+    const access = await inspectOppositeAccess(q.field, axis);
+    expect(access.distance).toBeGreaterThan(30);
+    for (const p of q.plots) {
+      if (!p.frontNormal) throw Error("Missing transposed metric normal");
+      const [x, z] = p.frontNormal;
+      expect(Math.abs(flip ? z : x)).toBe(flip ? 35 : 37);
+      expect(flip ? x * 35 + z * 6 : z * 37 - x * 7).toBe(0);
+    }
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("BEARTRANSPOSE", JSON.stringify({ seed, work, row, profile, access }));
+  },
+  60000,
+);
+it("bearing authority refuses an impossible fit without snapping or omitting a role", async () => {
+  const source = singleBearing(true),
+    kit = await siteForLock(urbanBearingCatalog);
+  const updated = (delta: object) => ({
+    ...source,
+    frontages: source.frontages?.map((z) => (z.promenade ? { ...z, ...delta } : z)) ?? [],
+  });
+  expect(() =>
+    readSiteSketch(
+      canonicalJson(
+        updated({
+          promenade: [
+            [-54, 26],
+            [-15, 35],
+          ],
+        }),
+      ),
+      sketchVocabulary(kit),
+    ),
+  ).toThrow();
+  await expect(
+    world(
+      {
+        ...source,
+        frontages: source.frontages?.map((z) => (z.wallShare ? { ...z, wallShare: 1 } : z)) ?? [],
+      },
+      34921,
+      urbanBearingCatalog,
+    ),
+  ).rejects.toThrow(/Unresolved/);
 }, 30000);

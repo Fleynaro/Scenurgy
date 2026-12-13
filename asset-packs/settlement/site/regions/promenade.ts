@@ -8,13 +8,29 @@ import { kerbWidth } from "./street-profile";
  * stock, the pavement side, or the iteration order of the search. */
 export type Promenade = readonly [Cell, Cell];
 
+/** Canonical integer chart shared by the survey and shape filters.
+ * @param span - Integer length excluding the four transition stations.
+ * @param drift - Signed integer lateral displacement.
+ * @param bearing - Additional authority for a measured survey bearing.
+ * @returns The only permitted denominator for this exact observation. */
+export function promenadeRun(span: number, drift: number, bearing: boolean) {
+  if (Math.abs(drift) < 6 || 4 * Math.abs(drift) > span || span > 124) return;
+  // Keep every prior witness byte-identical. For other ratios use the
+  // complete integer interior span. Do not reduce e.g. 42:6 to 7:1:
+  // the receiver checks the actual use of this particular span, not just
+  // an equivalent direction supplied by an external sender. All station
+  // products remain exact (|run| <= 124, |rise| <= 31, ticks <= 248).
+  return [8, 12, 16].find((d) => (d * drift) % span === 0) ?? (bearing ? span : undefined);
+}
+
 /** @param value - Untrusted request or topology anchors.
+ * @param bearing - Locally authorized endpoint ratios, or already admitted internal geometry.
  * @returns A canonical metric frame or no supported continuous bearing.
  * Reserve the first and last connector hubs and two short return headings
  * on either side. Four pitches are therefore not part of the effective
  * diagonal run. Use the existing integral frontage-normal vocabulary
  * exactly; rounding to a nearby supported direction would tilt the door. */
-export function promenadeFrame(value: unknown) {
+export function promenadeFrame(value: unknown, bearing = false) {
   const valid = (n: unknown) =>
     typeof n === "number" && Number.isSafeInteger(n) && Math.abs(n) <= 2 ** 24;
   const at = (p: unknown): p is Cell =>
@@ -32,8 +48,7 @@ export function promenadeFrame(value: unknown) {
     end = to[cross];
   const span = last - first - 4,
     drift = end - start;
-  if (Math.abs(drift) < 6 || 4 * Math.abs(drift) > span || last - first > 128) return;
-  const run = [8, 12, 16].find((d) => (d * drift) % span === 0);
+  const run = promenadeRun(span, drift, bearing);
   if (!run) return;
   return { axis, cross, first, last, start, end, run, rise: (run * drift) / span };
 }
@@ -43,8 +58,8 @@ export type PromenadeFrame = NonNullable<ReturnType<typeof promenadeFrame>>;
  * @returns True only for identical anchors, including reversed input. */
 export function samePromenade(a?: Promenade, b?: Promenade) {
   if (a === undefined || b === undefined) return a === b;
-  const x = promenadeFrame(a),
-    y = promenadeFrame(b);
+  const x = promenadeFrame(a, true),
+    y = promenadeFrame(b, true);
   return !!(
     x &&
     y &&
@@ -69,6 +84,7 @@ export function promenadeClear(pitch: number, f: PromenadeFrame) {
 
 /** @param anchors - Hard surveyed line including both returns.
  * @param pitch - Metres per station. @param width - Clear width of either walk.
+ * @param bearing - Whether a full signed span is admitted.
  * @returns Whether even the widest transposed signed section can fit without
  * exceeding the dry grant. The 2 cm allowance keeps the verges visibly
  * separate from a coincident neighbour; exterior stations remain reserved. */
@@ -76,8 +92,9 @@ export function fitsPromenadeWalk(
   anchors: unknown,
   pitch: number,
   width: unknown,
+  bearing = false,
 ): width is number {
-  const f = promenadeFrame(anchors);
+  const f = promenadeFrame(anchors, bearing);
   return !!(
     f &&
     promenadeClear(pitch, f) &&
@@ -89,10 +106,15 @@ export function fitsPromenadeWalk(
 }
 
 /** @param zones - Already bounded and either identical or disjoint grants.
+ * @param bearing - Locally authorized endpoint ratios.
  * @param pitch - Real spacing, not UI scale. @returns A width is required
  * to authorize paired oblique lots. Separate exact-bounds services can
  * specify the line, its walks and subdivision in any declaration order. */
-export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: number) {
+export function validPromenadeWalks(
+  zones: readonly FrontageZone[],
+  pitch: number,
+  bearing = false,
+) {
   for (const z of zones) {
     if (
       z.walkWidth === undefined &&
@@ -138,7 +160,7 @@ export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: numbe
       return false;
     const width = group.find((q) => q.walkWidth !== undefined)?.walkWidth;
     if (
-      !fitsPromenadeWalk(axis, pitch, width) ||
+      !fitsPromenadeWalk(axis, pitch, width, bearing) ||
       (z.walkWidth !== undefined && z.walkWidth !== width)
     )
       return false;
@@ -222,7 +244,7 @@ export function promenadeNormal(
   pitch: number,
   walkWidth?: number,
 ): Cell | undefined {
-  const f = promenadeFrame(anchors);
+  const f = promenadeFrame(anchors, true);
   if (!f || item.pin || item.facing !== undefined) return;
   const i = front[f.axis],
     c = front[f.cross];
@@ -252,7 +274,7 @@ export function promenadeNormal(
  * No later draw or terrain query can change this score. */
 export function promenadeSetback(z: FrontageZone, front: Cell) {
   if (z.walkWidth === undefined) return 0;
-  const f = promenadeFrame(z.promenade),
+  const f = promenadeFrame(z.promenade, true),
     band = f && promenadeBand(f, front[f.axis]);
   if (!band) return 0;
   return Math.abs(

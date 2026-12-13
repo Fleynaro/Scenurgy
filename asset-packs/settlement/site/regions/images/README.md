@@ -62,3 +62,22 @@ frontages, repeated rooflines and stepped central feeder are visible
 limitations, not evidence of a finished dense city. A shorter 40-cell
 run with six cells of offset on both sides exhausted this same bounded
 search; no smaller count or grid fallback was substituted.
+
+## Paired surveyed bearings
+
+[CPU plan, seed 34921](urban-bearing.png) is a top-down depth projection
+of the exact [cold test](../../../../../tests/integration/settlement/city-directions.test.ts).
++X points right and +Z down. The 992 × 1184 crop covers X [−20, 42),
+Z [−60, 14) in 6.25 m stations (16 pixels per station). The
+[inspection helper](../../../../../tests/integration/settlement/street-bearing-plan.ts)
+reads original and near-page indexed triangles, stored vertex colors and
+simple side lighting, including ground, actual connecting arms and all
+18 premises. It submits 685,779 triangles offline including a one-page
+halo, page by page. This is not Babylon rendering, gameplay residency
+or a mobile benchmark. The empty center and gaps have not been filled.
+
+Run from the repository root with Node 22.16.0:
+
+```sh
+SCENURGY_WRITE_STREET_PLAN=1 npx --no-install vitest run tests/integration/settlement/city-directions.test.ts -t 'ties two nonparallel' --maxWorkers=1 --minWorkers=1
+```
