@@ -462,8 +462,14 @@ The [partition provider](fit-out.ts) consumes the typed
 consumer. This is orthogonal to standalone `rooms:*` graph authoring.
 No Buildings symbol is required inside the Levels solver. In a compatible
 local frame the door normal is +Z, and the clearance's rear edge fixes
-the opening at the interior wall. Offset, rotated or unmatched ports do
-not silently become inferred entrances.
+the opening at the interior wall. The original `partitions` requires a
+centred port. Its opt-in successor `offsetPartitions` (1.1.0) passes the
+host's true lateral station to the first cell. It requires both shoulders
+inside the façade and at least 337 mm either side of the original aisle
+centre, without moving the floor, partitions or furniture reservation.
+Neither supplier infers a rotated or unmatched port. The paired host
+additionally [measures the entire opening](../../settlement/site/fit-out.ts)
+independently of that central path.
 
 An even number of transverse backing lines (2–14) divides the slab into
 a row of cells, each at least 2 m deep. The centred cell supplies a

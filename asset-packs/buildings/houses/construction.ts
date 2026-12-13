@@ -23,6 +23,7 @@ import type { House } from "./parameters";
 /** @param p - Resolved controls. @param variation - Addressable decoration seed.
  * @param extended - False only for the original pinned 1.0 envelope.
  * @param level - Requested representation. @param reserve - Exact canopy stock envelope.
+ * @param entryX - Signed ground-floor cut in metres for a measured open plate.
  * @returns One transient measured draft. */
 export function survey(
   p: House,
@@ -30,11 +31,12 @@ export function survey(
   level: number,
   extended = true,
   reserve?: HouseCanopyReserve,
+  entryX = 0,
 ) {
   const d = new Draft(level, variation);
   terraces(d, p);
   annex(d, p);
-  facade(d, p);
+  facade(d, p, entryX);
   roof(d, p);
   if (extended) frontage(d, p, reserve);
   if (p.interior && level === 0) interior(d, p);
@@ -70,9 +72,10 @@ function include(d: Draft, min: number[], max: number[]) {
 }
 
 /** @param p - Native controls after admission. @param symbols - Exact edition.
+ * @param entryX - The station used when the corresponding façade was cut.
  * @returns The same root-local port for SDK inventories and provider composition.
  * A folded leaf, not a bounding-box estimate, makes this port available. */
-export function houseEntry(p: House, symbols = houses): AttachmentPort {
+export function houseEntry(p: House, symbols = houses, entryX = 0): AttachmentPort {
   if (!p.interior) throw RangeError("A closed façade has no walkable entry");
   return {
     id: local("entrance"),
@@ -81,7 +84,7 @@ export function houseEntry(p: House, symbols = houses): AttachmentPort {
     version: 1,
     required: true,
     tolerance: 0.001,
-    pose: { position: [0, p.plinth, p.depth / 2], rotation: identity },
+    pose: { position: [entryX, p.plinth, p.depth / 2], rotation: identity },
     clearance: { min: [-p.doorWidth / 2, 0, -0.24], max: [p.doorWidth / 2, 2.25, 0.24] },
   };
 }

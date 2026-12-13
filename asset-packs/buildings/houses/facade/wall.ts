@@ -176,10 +176,11 @@ export class Wall {
 
 /**
  * @param wall - Exposed span and adjacent interior constraints for one elevation.
+ * @param entryX - Signed station before reserving adjacent glazing.
  * @returns Non-overlapping rough openings, sorted left to right. No candidate can straddle a
  * partition, an occupied stair return, a wing abutment or the deployed entrance leaf.
  */
-export function openings(wall: Wall): Opening[] {
+export function openings(wall: Wall, entryX = 0): Opening[] {
   const { p, side, floor, start, end, compact } = wall;
   const entry = side === "front" && (floor === 0 || (floor === 1 && p.balcony > 0));
   const out: Opening[] = [];
@@ -189,10 +190,11 @@ export function openings(wall: Wall): Opening[] {
     flip ? ([-b, -a] as const) : ([a, b] as const),
   );
   if (entry) {
-    const radius = p.doorWidth / 2;
-    out.push({ lo: -radius, hi: radius, sill: 0, head: 2.25, door: true });
+    const radius = p.doorWidth / 2,
+      centre = floor === 0 ? entryX : 0;
+    out.push({ lo: centre - radius, hi: centre + radius, sill: 0, head: 2.25, door: true });
     // Fold the leaf flat onto the positive pier. The setback also clears the casing and handle.
-    stops.push([-radius - 0.12, radius + (p.interior ? p.doorWidth : 0) + 0.12]);
+    stops.push([centre - radius - 0.12, centre + radius + (p.interior ? p.doorWidth : 0) + 0.12]);
   }
   // Modern glazing reaches lower toward the floor. Gothic windows gain height at the head.
   // Leave at least 0.3 m above for framing plus a floor edge and 0.24 m below for a sill.

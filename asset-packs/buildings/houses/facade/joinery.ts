@@ -9,11 +9,12 @@ import type { Opening, Wall } from "./wall";
 export function door(wall: Wall, cut: Opening): void {
   const { p, d } = wall;
   const { lo, hi, head } = cut;
-  const width = hi - lo;
+  const width = hi - lo,
+    centre = (hi + lo) / 2;
   const parent = wall.id + ".door";
   const contemporary = Math.max(p.modern, p.scifi, p.industrial);
   const frame: Finish = contemporary > 0.45 ? "dark" : "beam";
-  d.group(parent, "ExteriorDoor", wall.at(0, head / 2, 0), wall.id);
+  d.group(parent, "ExteriorDoor", wall.at(centre, head / 2, 0), wall.id);
   // Jamb outside the cut: preserve the full width even at the one-metre lower limit.
   // A 300 mm deep jamb spans the wall and projects 60 mm beyond applied siding.
   for (const dir of [-1, 1]) {
@@ -22,7 +23,7 @@ export function door(wall: Wall, cut: Opening): void {
       "frame",
       "DoorFrame",
       frame,
-      [dir * (hi + 0.05), head / 2, -0.09],
+      [dir < 0 ? lo - 0.05 : hi + 0.05, head / 2, -0.09],
       [0.1, head, 0.3],
     );
   }
@@ -31,13 +32,13 @@ export function door(wall: Wall, cut: Opening): void {
     "frame",
     "DoorFrame",
     frame,
-    [0, head + 0.055, -0.09],
+    [centre, head + 0.055, -0.09],
     [width + 0.2, 0.11, 0.3],
   );
   // Folding 180 degrees about the right jamb reflects u into 2*hi-u. The open leaf sits
   // beyond the proudest applied trim and the handle remains on its exposed face.
   const open = p.interior;
-  const u = open ? 2 * hi : 0;
+  const u = open ? 2 * hi - centre : centre;
   const n = open ? 0.16 : -0.065;
   const leaf = parent + ".leaf";
   wall.panel(

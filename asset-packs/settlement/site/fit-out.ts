@@ -1,5 +1,6 @@
 export type { SiteFloorSocket } from "./socket";
 import type { SiteFloorSocket } from "./socket";
+import { triangleTouchesBox } from "@scenurgy/spatial-solver";
 import type { AttachmentPort } from "@scenurgy/asset-sdk";
 import type { Stock, SiteGeometry } from "../builders/site/stream";
 import type { ServiceContact } from "../semantics/services";
@@ -48,6 +49,65 @@ export interface SiteOpenSlab {
   /** Native floor slot, inner Z and outer Z for each consecutive piece
    * of the threshold ending on the dry edge of the graded parcel. */
   readonly approach: readonly (readonly [slot: string, from: number, to: number])[];
+}
+
+/** @param slab - Authenticated, axis-aligned shell frame. The host must
+ * separately prove the actual jambs, lintel and threshold supports.
+ * @param mesh - Entire local owner, after both builders emitted this LOD.
+ * @returns True only if *every* triangle clears the open SDK volume. A
+ * non-solid graphic can still obscure the door; an invisible collider can
+ * still bar it. Neither labels nor a narrow successful walk prove this.
+ * The stock emitter already bounds the stream; reuse three vertices across
+ * its triangles. The common SAT test rejects broad-box false positives. */
+export function clearSiteOpening(slab: SiteOpenSlab, mesh: SiteGeometry): boolean {
+  const { contract, pose, clearance } = slab.entry;
+  if (
+    contract !== slab.socket ||
+    !slab.entry.required ||
+    slab.entry.version !== 1 ||
+    !clearance ||
+    pose.rotation.some((v, i) => v !== (i === 3 ? 1 : 0))
+  )
+    return false;
+  // The transfer is Float32. Use its exact planes, not a millimetre-sized
+  // safety margin. A face flush with a jamb is legal. Exclude that plane
+  // alone via a double-precision roundoff guard for this local calculation.
+  type Point = [number, number, number];
+  const min: Point = [0, 0, 0],
+    max: Point = [0, 0, 0];
+  const axes = [0, 1, 2] as const;
+  for (const axis of axes) {
+    const low = Math.fround(pose.position[axis] + clearance.min[axis]);
+    const high = Math.fround(pose.position[axis] + clearance.max[axis]);
+    const tangent = 64 * Number.EPSILON * Math.max(1, Math.abs(low), Math.abs(high));
+    min[axis] = low + tangent;
+    max[axis] = high - tangent;
+    if (!(min[axis] < max[axis])) return false;
+  }
+  const aperture = { min, max };
+  const points = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ] satisfies [Point, Point, Point];
+  let seen = false;
+  for (const { indices, positions } of mesh.batches) {
+    if (indices.length % 3 !== 0) return false;
+    for (let first = 0; first < indices.length; first += 3) {
+      for (const i of axes) {
+        const index = indices[first + i];
+        if (index === undefined) return false;
+        for (const k of axes) {
+          const value = positions[3 * index + k];
+          if (value === undefined || !Number.isFinite(value)) return false;
+          points[i][k] = value;
+        }
+      }
+      if (triangleTouchesBox(points[0], points[1], points[2], aperture)) return false;
+      seen = true;
+    }
+  }
+  return seen;
 }
 
 /** Trusted cross-pack contribution, installed once inside a versioned

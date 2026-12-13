@@ -564,6 +564,17 @@ unrelated five-bay shell, a replacement studio supplier, changed cold pins,
 an obstructed far port, a shifted SDK socket and a duplicate floor. See
 [the slab contract](../../../asset-packs/settlement/site/fit-out.ts).
 
+[Portal clearance](portal-clearance.test.ts) distinguishes a valid centre
+walk in a historically admitted socket from a truly unoccupied opening.
+The optional Buildings/Levels pair checks both tiers against the native
+clearance, including an upper far-only solid and a non-solid oblique
+occluder with all vertices outside. A neighbouring oblique bracket with
+the same broad-box overlap is legal. The test reconstructs the folded
+leaf from cold geometry, walks the near resident through the three bays
+and back, probes both shoulders optically and physically, and rejects a
+changed installation offset. The existing [Player tool](../player/p20-fitted-home.test.ts)
+retains its original exact reader.
+
 [Private room sockets](private-units.test.ts) restores independently
 named furniture in the same column on two different storeys, checks
 both detail tiers and walks a near Havok resident round each chest

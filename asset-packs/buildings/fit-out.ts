@@ -1,5 +1,5 @@
 import { parseSymbol } from "@scenurgy/contracts";
-import type { SiteFitOut } from "@scenurgy/settlement-pack/fit-out";
+import { clearSiteOpening, type SiteFitOut } from "@scenurgy/settlement-pack/fit-out";
 import type {
   SiteProviderLink,
   SiteProviderPack,
@@ -13,6 +13,24 @@ import { measuredEntrance, mountHouse, openHouse, recess } from "./houses/open-s
  * builder fills its clearance rather than asking for an adjacent parcel.
  * A different partition implementation or version changes the recipe digest. */
 export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
+  return assemble(supplier);
+}
+
+/** @param supplier - Independent partition implementation accepting the actual socket.
+ * @param offsetMm - Signed whole millimetres in the shell's +X direction.
+ * @returns Opt-in stock. Keep a centred 674 mm through route inside the
+ * narrowest 1150 mm cut, even at the two extreme permitted jamb shifts.
+ * The signed station belongs to the sealed recipe, not a client mesh edit. */
+export function fitEntry(supplier: SiteFitOut, offsetMm: number): SiteProviderPack {
+  if (!Number.isSafeInteger(offsetMm) || Math.abs(offsetMm) > 230)
+    throw RangeError("Invalid fitted threshold offset");
+  return assemble(supplier, offsetMm);
+}
+
+/** @param supplier - Typed grant for fitting a single plate.
+ * @param offsetMm - Absent only for the original centred provider.
+ * @returns A versioned pair sharing one physical lot and one contact owner. */
+function assemble(supplier: SiteFitOut, offsetMm?: number): SiteProviderPack {
   const part = Object.freeze({ ...supplier, interior: Object.freeze({ ...supplier.interior }) });
   const id = parseSymbol(part.provider, "/open-slab/provider");
   if (
@@ -22,7 +40,9 @@ export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
     typeof part.verify !== "function"
   )
     throw RangeError("Unbound interior supplier");
-  const version = "1.1.0";
+  const strict = offsetMm !== undefined,
+    entryX = (offsetMm ?? 0) / 1000,
+    version = strict ? "1.1.2" : "1.1.0";
   const type = "built:OpenHouse",
     provider = "built:build.OpenHouse",
     service = "built:Habitable";
@@ -31,7 +51,14 @@ export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
     type,
     form: type,
     provider,
-    version: [version, part.contract, id, part.version].join("/"),
+    version: [
+      version,
+      part.contract,
+      id,
+      part.version,
+      ...(strict ? ["entry-mm-" + String(offsetMm)] : []),
+    ].join("/"),
+    ...(strict ? { verifySlots: "native/v1" as const } : {}),
     services: ["built:Housing", service],
     floors: 1,
     maxFloors: 1,
@@ -46,7 +73,7 @@ export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
     build(frame, item, _width, depth, seed, access) {
       if (item.floors !== 1 || item.support !== "land") throw RangeError("Not a dry floorplate");
       const p = openHouse(item.style, seed),
-        h = recess(p, depth);
+        h = recess(p, depth, entryX);
       mountHouse(frame, p, h, seed, depth / item.depth, !!access);
       part.build(frame, h, item.style, seed);
     },
@@ -56,7 +83,7 @@ export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
       const { min, max } = mesh.bounds;
       // The style fixes dimensional obligations, not a second build. Paint
       // and trim variation belong to the target tier and never locate a door.
-      const h = recess(openHouse(item.style, 0), depth);
+      const h = recess(openHouse(item.style, 0), depth, entryX);
       return (
         item.floors === 1 &&
         item.support === "land" &&
@@ -68,7 +95,8 @@ export function fitDwelling(supplier: SiteFitOut): SiteProviderPack {
         min[1] >= -0.081 &&
         min[1] <= 0 &&
         max[1] <= 16 &&
-        measuredEntrance(h, mesh) &&
+        measuredEntrance(h, mesh, strict) &&
+        (!strict || clearSiteOpening(h, mesh)) &&
         part.verify(h, mesh)
       );
     },

@@ -10,7 +10,7 @@
 
 ## Apertures and circulation
 
-The [interior layout](interior/README.md) reserves circulation, landing and partition contacts before the [facade pass](facade/README.md) places openings. The exterior can query only contact intervals even when the current level does not materialize the rooms. Disabled rooms contribute no intervals. The building front is always centred on its threshold.
+The [interior layout](interior/README.md) reserves circulation, landing and partition contacts before the [facade pass](facade/README.md) places openings. The exterior can query only contact intervals even when the current level does not materialize the rooms. Disabled rooms contribute no intervals. The default threshold is centred on the front. An [opted-in fitted Site shell](../README.md#a-fitted-ground-floor) may use an independently pinned ground-door station without moving the building or its upper openings.
 
 Run `npx vitest run tests/unit/house-interior.test.ts tests/unit/house-facade.test.ts` to exercise the [traversal sweeps](../../../tests/unit/house-interior.test.ts) and [facade probes](../../../tests/unit/house-facade.test.ts), including the maximum floor count and a deliberately blocked entrance.
 

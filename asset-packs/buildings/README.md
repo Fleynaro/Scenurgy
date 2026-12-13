@@ -67,6 +67,18 @@ interior is generated. This edition fits a single ground floor with two
 opposed partition seats, not apartment shafts, arbitrary room networks or
 dense-page replication. See the [door-to-room tests](../../tests/integration/settlement/native-infill.test.ts).
 
+For an off-centre ground entry, opt in to
+`fitEntry(offsetPartitions, offsetMm)` from the same two modules. This
+is a separate `built:1.1.2` installation, not a change to Fitted dwelling
+or a Director pose override. The signed X station (integer −230…+230 mm,
+toward the folded leaf when positive) becomes part of the exact recipe
+pin. The [façade](houses/facade/README.md) cuts the wall, allocates its
+adjacent windows and folds the leaf about the displaced jamb **before**
+either LOD is emitted. The limiting 1.15 m opening retains the existing
+674 mm central walking strip. The [independent aperture test](../settlement/site/fit-out.ts)
+additionally checks the full 480 mm deep opening at both detail tiers, not just
+the size of the player. See the [loaded comparison](../../tests/integration/settlement/portal-clearance.test.ts).
+
 **Fitted dwelling** in the existing World Composer Tools selector links the
 [one-storey edition](../../apps/client/composition/site/fitted-home.edition.ts)
 with independent Furniture, Indoor Props and Streetscape. Use the existing

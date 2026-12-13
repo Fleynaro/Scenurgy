@@ -7,6 +7,7 @@ import {
   projectSiteAsset,
   roadSection,
   sitePathLiftM,
+  siteRangeBehavior,
   sitePalette,
   type SiteGeometry,
   type SitePoint,
@@ -60,11 +61,12 @@ export function openHouse(style: SiteStyle, seed: number) {
 }
 
 /** @param p - Open, level native shell. @param depth - The reserved lot depth in metres.
+ * @param entryX - Signed station along the entry wall before cutting the opening.
  * @returns Inner section from the same plan that placed the façade piers,
  * and the actual root-local attachment used by SDK construction. The outer
  * 60 mm slab edge and 1 m projected stoop are the structural terrace contract;
  * registration is checked against emitted stock again after batching. */
-export function recess(p: House, depth: number): SiteOpenSlab {
+export function recess(p: House, depth: number, entryX = 0): SiteOpenSlab {
   const left = partitionStops(p, "left"),
     right = partitionStops(p, "right");
   const stations = left.map(([a, b], i) => {
@@ -82,15 +84,21 @@ export function recess(p: House, depth: number): SiteOpenSlab {
       throw RangeError("Uncentred recess");
     stations[j] = -a;
   }
-  return shellOpening(p, depth, stations);
+  return shellOpening(p, depth, stations, entryX);
 }
 
 /** @param p - Admitted dimensions of an empty, straight shell.
  * @param depth - The reserved grade in metres. @param stations - Only actual
- * coincident points on both wall finishes. @returns The shared entry throat. */
-function shellOpening(p: House, depth: number, stations: readonly number[]): SiteOpenSlab {
+ * coincident points on both wall finishes. @param entryX - Entry centre in metres.
+ * @returns The shared entry throat. */
+function shellOpening(
+  p: House,
+  depth: number,
+  stations: readonly number[],
+  entryX = 0,
+): SiteOpenSlab {
   const { x, z } = plan(p),
-    entry = houseEntry(p);
+    entry = houseEntry(p, houses, entryX);
   const mouth = entry.pose.position[2];
   return {
     socket: houses.key("entry"),
@@ -229,7 +237,7 @@ export function mountHouse(
   pitch: number,
   access: boolean,
 ) {
-  const d = survey(p, seed, frame.fine ? 1 : 2);
+  const d = survey(p, seed, frame.fine ? 1 : 2, true, undefined, h.entry.pose.position[0]);
   const base = d.shapes.find((s) => s.id === "base");
   const solids = new Set(d.shapes.filter((s) => s.options.solid).map((s) => s.id));
   if (!base || d.shapes.some((s) => s.id.startsWith("inside.")))
@@ -292,13 +300,14 @@ export function mountHouse(
 }
 
 /** @param h - Required native aperture. @param mesh - Batched, typed local geometry.
+ * @param native - Require a mechanically present, opaque folded leaf in slot-aware editions.
  * @returns Whether both inner jambs and the lintel bound the SDK socket, and
  * the folded door actually clears that socket. This cannot turn a closed
  * doorway into an accepted port by declaring a generous recess. */
-export function measuredEntrance(h: SiteOpenSlab, mesh: SiteGeometry) {
+export function measuredEntrance(h: SiteOpenSlab, mesh: SiteGeometry, native = false) {
   const { clearance, pose } = h.entry;
   if (!clearance || h.entry.contract !== h.socket) return false;
-  const [, y, z] = pose.position;
+  const [x, y, z] = pose.position;
   const tol = 0.00003,
     near = (a: number, b: number) => Math.abs(a - b) < tol;
   const half = clearance.max[0],
@@ -309,6 +318,10 @@ export function measuredEntrance(h: SiteOpenSlab, mesh: SiteGeometry) {
     for (const run of batch.parts) {
       const frame = run.part.startsWith("front.f0.door.frame.");
       if (!frame && !/^front\.f0\.door\.leaf\.(?:wood|worn|dark)$/u.test(run.part)) continue;
+      if (native && !frame) {
+        const slot = siteRangeBehavior(batch, run);
+        if (!slot.opaque || !slot.solid) return false;
+      }
       for (let i = run.firstFace * 3; i < (run.firstFace + run.faceCount) * 3; i++) {
         const j = batch.indices[i];
         if (j === undefined) return false;
@@ -316,14 +329,15 @@ export function measuredEntrance(h: SiteOpenSlab, mesh: SiteGeometry) {
           Y = batch.positions[3 * j + 1],
           Z = batch.positions[3 * j + 2];
         if (X === undefined || Y === undefined || Z === undefined) return false;
+        const u = X - x;
         if (!frame) {
-          if (X < half - tol || Z < z || Y < y - tol || Y > head + tol) return false;
+          if (u < half - tol || Z < z || Y < y - tol || Y > head + tol) return false;
           leaf++;
         } else if (near(Z, z + clearance.min[2])) {
-          if (near(Math.abs(X), half)) {
-            if (near(Y, y)) mask |= X < 0 ? 1 : 2;
-            if (near(Y, head)) mask |= X < 0 ? 4 : 8;
-          } else if (near(Y, head) && Math.abs(X) > half) mask |= X < 0 ? 16 : 32;
+          if (near(Math.abs(u), half)) {
+            if (near(Y, y)) mask |= u < 0 ? 1 : 2;
+            if (near(Y, head)) mask |= u < 0 ? 4 : 8;
+          } else if (near(Y, head) && Math.abs(u) > half) mask |= u < 0 ? 16 : 32;
         }
       }
     }
