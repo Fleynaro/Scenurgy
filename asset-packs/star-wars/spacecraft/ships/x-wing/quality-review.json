@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "x-wing",
+      "preset": 0,
+      "file": "eco.jpg",
+      "quality": "eco",
+      "camera": [9.3, 7.3, 14.3, 0, 2.58, -0.61, 0.54]
+    },
+    {
+      "pack": "star-wars",
+      "model": "x-wing",
+      "preset": 0,
+      "file": "standard.jpg",
+      "quality": "standard",
+      "camera": [9.3, 7.3, 14.3, 0, 2.58, -0.61, 0.54]
+    }
+  ]
+}

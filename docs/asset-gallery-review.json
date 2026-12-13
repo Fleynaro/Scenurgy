@@ -2007,6 +2007,11 @@
       "sha256": "dd3874d4eec4b8f1b0543c3a401630b76ad8963681ee3ca2aa088ba80abc3907"
     },
     {
+      "key": "star-wars/x-wing",
+      "image": "asset-packs/star-wars/spacecraft/ships/x-wing/hd.jpg",
+      "sha256": "2d8605f16999343a453e5127de2e2b1f5c8bb833a3f05b263ba7aba10f7fc93f"
+    },
+    {
       "key": "streetscape/bollard",
       "image": "asset-packs/streetscape/previews/hd/bollard.jpg",
       "sha256": "ecba52f38218d7d1052851f8826f9fa3379e9e8ad12ab378059f1fab2e41149b"
