@@ -17,6 +17,7 @@ import {
   frontierOrigin,
   frontierPacketBytes,
   frontierSide,
+  roadSurface,
 } from "@scenurgy/settlement-pack/frontier";
 import { siteFrame } from "@scenurgy/settlement-pack/specialists";
 import { siteWalker, type SiteGround } from "../../../apps/client/rendering/site/native-ground";
@@ -44,12 +45,16 @@ const signal = new AbortController().signal;
 /** @param item - Ground incision with its single outward approach.
  * @param pitch - Survey spacing. @param size - Retained side length in cells.
  * @returns Outward page and entry frame.
- * The mouth faces a border station, the open-air apron remains
- * exactly one full pitch, and only the following quad is signed land. */
+ * Extend the facing axis from the apron across any retained trail to the
+ * border. The next quad always belongs to an independently signed page. */
 function entrance(item: SitePlacement, pitch: number, size: number) {
   const [dx, dz] = dirs[item.turn],
-    [x, z] = front(item);
+    [fx, fz] = front(item);
   const end = size - 1;
+  const inset = dx ? (dx < 0 ? fx : end - fx) : dz < 0 ? fz : end - fz;
+  assert(Number.isInteger(inset) && inset >= 0);
+  const x = fx + inset * dx,
+    z = fz + inset * dz;
   assert(dx !== 0 ? x === (dx < 0 ? 0 : end) : z === (dz < 0 ? 0 : end));
   // Quad ownership follows its lower station, not the sample to which
   // the walker is heading. Positive faces keep the last survey index.
@@ -60,9 +65,12 @@ function entrance(item: SitePlacement, pitch: number, size: number) {
   return {
     dx,
     dz,
+    x,
+    z,
+    inset,
     peer,
     external: ["frontier", ...peer].join(":"),
-    start: ((item.depth + 1) * pitch) / 2 + 0.91 * pitch,
+    start: ((item.depth + 1) * pitch) / 2 + (inset + 0.91) * pitch,
   };
 }
 
@@ -81,12 +89,38 @@ function roundTrip(
   ray: ContactQueries["ray"],
 ) {
   const pitch = w.plan.cellSize,
-    { dx, dz, external, start } = entrance(item, pitch, w.plan.size);
+    { dx, dz, external, start, inset, x: rimX, z: rimZ } = entrance(item, pitch, w.plan.size);
   const checked = inspectDescent(item, materializeDescent(q, item, pitch, w.plan.seed, detail), q);
   assert(checked.kind === "Measured");
   const ox = (item.at[0] + 0.5 - w.plan.size / 2) * pitch - origin[0],
     oz = (item.at[1] + 0.5 - w.plan.size / 2) * pitch - origin[1];
-  const spawn: Vec3 = [ox + dx * start, item.y + 1.15, oz + dz * start];
+  // Start from the signed neighbour's height, not the cave sill: the path
+  // can climb or drop more than the capsule can settle in a single tick.
+  const rim = w.plan.tiles[rimX + rimZ * w.plan.size];
+  assert(rim);
+  const spawn: Vec3 = [ox + dx * start, (inset ? rim.y : item.y) + 1.15, oz + dz * start];
+  if (inset) {
+    // Match the real signed-road admission gate: a 30 mm half-ray cannot
+    // reach bare soil 45 mm beneath the path; cooked vertices can quantize.
+    const hub = (x: number, z: number, ground: number, owner: string) => {
+      const y = roadSurface(ground, false);
+      const hit = ray([x, y + 0.03, z], [x, y - 0.03, z]);
+      assert(hit.kind === "Hit" && hit.owner === owner && hit.normal[1] >= 0.85);
+      expect(Math.abs(hit.position[1] - y)).toBeLessThanOrEqual(0.004);
+    };
+    hub(spawn[0], spawn[2], rim.y, external);
+    // Probe 3 cm inside each hub, avoiding a ray on the exact owner seam.
+    for (let i = 0; i <= inset; i++) {
+      const tile = w.plan.tiles[rimX - i * dx + (rimZ - i * dz) * w.plan.size];
+      assert(tile?.road && !tile.water && !tile.bridge);
+      const d = start - (i + 0.91) * pitch - 0.03;
+      const p: Vec3 = [ox + dx * d, tile.y + 0.8, oz + dz * d];
+      hub(p[0], p[2], tile.y, "survey:land");
+      expect(
+        w.surfaces.inspect([p[0] + origin[0], p[1], p[2] + origin[1]], [0, -1, 0], 2),
+      ).toMatchObject({ owner: null, part: "path" });
+    }
+  }
   assert(
     g.controller.reset(g.current(), spawn).kind === "Placed" &&
       g.controller.snapshot()?.support === external,
@@ -178,20 +212,35 @@ function detachedBody(mesh: SiteGeometry, item: SitePlacement) {
   };
 }
 
-/** @param w - Restored installation after the metric upgrade.
- * @param older - Independently materialized legacy control at the same site.
- * @param item - Exact placement. @param q - Metric grant.
- * @returns Steps over live near and detached coarse test bodies. */
-export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: DescentDemand) {
+/** @param w - Restored World and installed survey.
+ * @param item - Measured owner. @param q - Exact physical service.
+ * @param comparison - Archived border control or requested independent order.
+ * @returns Fresh window fingerprints by address and native round trip. */
+export async function walkRiftWindow(
+  w: Trial,
+  item: SitePlacement,
+  q: DescentDemand,
+  comparison: { archive: Trial } | { reverse: boolean },
+) {
   const { request, plan, kit, cold } = w,
     pitch = plan.cellSize;
-  const { peer, external, dx, dz } = entrance(item, pitch, w.plan.size);
+  const { peer, dx, dz, x, z, inset } = entrance(item, pitch, w.plan.size);
   const centre: Cell = [Math.max(0, peer[0] - 1), Math.max(0, peer[1] - 1)];
   const fieldOf = (s: Trial) => planSiteFrontier(s.request, s.plan, s.kit.stock, s.kit);
   const field = fieldOf(w),
-    previous = fieldOf(older);
-  assert(field.kind === "Planned" && previous.kind === "Planned");
-  expect(field.ports).toEqual(previous.ports);
+    previous = "archive" in comparison ? fieldOf(comparison.archive) : undefined;
+  assert(field.kind === "Planned");
+  if (previous) {
+    assert(previous.kind === "Planned" && inset === 0);
+    expect(field.ports).toEqual(previous.ports);
+  } else {
+    assert(inset > 0);
+    expect(field.ports).toContainEqual(
+      expect.objectContaining({ kind: "road", at: [x, z], out: [dx, dz] }),
+    );
+  }
+  const reverse = "reverse" in comparison ? comparison.reverse : dx === 0;
+  const pages: (string | undefined)[] = [];
   assert(field.ports.some((p) => p.kind === "river"));
   const head = cold.head(),
     log = new Telemetry("test.rift", false),
@@ -214,12 +263,14 @@ export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: 
       const blocks: FrontierSolids[] = [];
       try {
         for (let i = 0; i < 25; i++) {
-          // Deliver the transverse trial in reverse address order.
-          const k = dx === 0 ? 24 - i : i;
+          const k = reverse ? 24 - i : i;
           const cell: Cell = [centre[0] + (k % 5) - 2, centre[1] + Math.floor(k / 5) - 2];
           const { geometry } = await read(cell, signal);
-          const before = buildFrontierBlock(previous, cell).geometry;
-          expect(geometry && fingerprint(geometry)).toBe(before && fingerprint(before));
+          pages[k] = geometry && fingerprint(geometry);
+          if (previous) {
+            const before = buildFrontierBlock(previous, cell).geometry;
+            expect(pages[k]).toBe(before && fingerprint(before));
+          }
           if (cell[0] === peer[0] && cell[1] === peer[1]) neighbour = geometry;
           blocks.push(
             await prepareFrontierSolids(
@@ -257,6 +308,20 @@ export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: 
     log.finish(span, ticks ? "ok" : "error");
   }
   assert(neighbour);
+  expect(cold.head()).toBe(head);
+  return { neighbour, ticks, pages };
+}
+
+/** @param w - Restored installation after the metric upgrade.
+ * @param older - Independently materialized legacy control at the same site.
+ * @param item - Exact placement. @param q - Metric grant.
+ * @returns Steps over live near and detached coarse test bodies. */
+export async function crossRift(w: Trial, older: Trial, item: SitePlacement, q: DescentDemand) {
+  const { plan, cold } = w,
+    pitch = plan.cellSize,
+    head = cold.head();
+  const { peer, external, dx, dz } = entrance(item, pitch, plan.size);
+  const { neighbour, ticks } = await walkRiftWindow(w, item, q, { archive: older });
   expect(await readSiteSurfaces(w.far.mesh, plan, signal)).toBeUndefined();
   const read = await readSiteSurfaces(
     neighbour,

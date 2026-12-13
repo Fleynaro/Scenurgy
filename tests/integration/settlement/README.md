@@ -130,6 +130,19 @@ far walks both return to signed land. See
 [measured grades and budgets](../../../asset-packs/settlement/builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties).
 Run `npm exec -- vitest run tests/integration/settlement/phase-rift.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Watershed descents](watershed-rift.test.ts) combine the optional Habitat
+1.18 and Rift 1.4 providers under two exact test installations. From the
+signed neighbour, the capsule follows a dry painted path (+1.405 m west
+or −1.669 m north, measured towards the cave), descends 4.375 or 5 m,
+then retraces its steps. The adjacent river stays separate. Restored
+near-contact worlds must pass in both 25-page delivery orders; removing
+the approach page invalidates coverage. Short native rays check all four
+trail hubs and the signed landing, independently of optical `path` picks
+on the four retained hubs. Stacked underground floors and vaults must
+agree in both queries at the same XZ. This is real headless Havok, not
+a Player preset, a Routes bridge or a live far-detail collision lease.
+Run `npm exec -- vitest run tests/integration/settlement/watershed-rift.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Dry understory](thicket.test.ts) compares the exact 1.17 and optional
 1.18 editions on two [signed watersheds](watershed.ts) and a retained
 lake with independently requested rock and forest patches. Run
