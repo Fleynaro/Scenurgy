@@ -45,3 +45,31 @@ Default envelope (X × Y × Z): 266.3 × 291.5 × 224.7 mm. Pick families: `plat
 | 0   |      3800 |        80400 |     4 |            14 |
 | 1   |      1368 |        30096 |     4 |            14 |
 | 2   |       192 |         6912 |     3 |             8 |
+
+### Optional native rear-contact evidence
+
+The [wall-mount preparation](mount.ts) retains the original Gallery
+triangles and independent finish/shape controls. It adds a required,
+provider-owned rear datum in the actual `plate.back` part. That datum
+normalises contact to local Z=0 without pretending the article origin is
+flush with the wall. A separate same-part backing box sits **inside** the
+machined plate, distinct from the old whole-article occupancy envelope.
+The complete native backing rectangle is measured on both sides and in
+both native tiers; changed glazing, a shifted plate, or a missing
+coarse rear cap cannot be excused by a matching proxy ID.
+
+The [retained Site wall read](../../../settlement/specialists/site/vertical-wall.ts)
+checks an independently verified current native wall, the entire projected
+body, and its unobstructed forward/use volumes. First support is a single
+cardinal opaque, mechanically solid panel. It requires oppositely facing
+continuous wall skin at the same thickness in both tiers, not guessed
+coverage at a door or window. On the body volume only, the exact contact
+plane leaves a one-micrometre normal skin; no lateral or vertical room is
+created. The reader adds no World owner, relationship, support lease,
+active menu, scene light, heat/electrical simulation or rated load.
+
+Run [the native wall test](../../../../tests/integration/generation/site-native-wall-mount.test.ts)
+with `npx vitest run tests/integration/generation/site-native-wall-mount.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism`.
+Two native branch/size combinations and their actual wall survive a cold
+authenticated read. Real glazing, door cutout, corner obstruction,
+whole-object-only backing, shifted datum and near-only plate are refused.

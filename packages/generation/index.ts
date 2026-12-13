@@ -20,6 +20,8 @@ export { closeCommitment } from "./commitments/commitment";
 export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
 export { readHorizontalDatum } from "./spatial/horizontal-datum";
 export type { HorizontalDatumDemand, HorizontalDatumRead } from "./spatial/horizontal-datum";
+export { coverVerticalPatch, measureVerticalMount } from "./spatial/vertical-mount";
+export type { NativeFaceTriangle, VerticalMountRead } from "./spatial/vertical-mount";
 export { measureStaticPlacement } from "./spatial/static-placement";
 export { floorSupportFingerprint, readStaticFloorSupport } from "./spatial/floor-support-read";
 export {

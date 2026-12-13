@@ -245,6 +245,27 @@ export function measureSitePrisms(
     min: [min[0], min[1] + floorSkin, min[2]] as Vec3,
     max,
   }));
+  return measureSiteVolumePrisms(plan, installation, ground, occupancy, enclosing, boxes, options);
+}
+
+/** The same actual occupied-frame verifier, with no ground-axis skin.
+ * @param plan - Verified original native Site.
+ * @param installation - Its exact installed physical stock.
+ * @param ground - Retained ground owner. @param occupancy - Complete exact frame census.
+ * @param enclosing - Independently proved native enclosing owners, not ignored faces.
+ * @param boxes - Clear volumes in world metres with the caller's stated contact-plane skin only.
+ * @param options - Host cancellation and bounded work.
+ * @returns Closed rigid/optical clearance or a classified absence of evidence. */
+export function measureSiteVolumePrisms(
+  plan: SitePlan,
+  installation: SiteInstallation,
+  ground: DurableId,
+  occupancy: Occupancy,
+  enclosing: readonly DurableId[],
+  boxes: readonly ClearanceBox[],
+  options: SiteFloorClearanceOptions,
+) {
+  if (!boxes.length || boxes.length > 4 || enclosing.length > 2) return fail("Unsupported");
   if (
     boxes.some(
       ({ min, max }) =>

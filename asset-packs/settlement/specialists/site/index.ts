@@ -136,3 +136,8 @@ export {
   restoreTabletopAtBoundary,
   type SiteTabletopDemand,
 } from "./tabletop";
+export {
+  inspectSiteWallMount,
+  type SiteWallMountDemand,
+  type SiteWallMountRead,
+} from "./vertical-wall";

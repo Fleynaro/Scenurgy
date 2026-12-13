@@ -122,3 +122,5 @@ export { fittedShell, rigidSkin, outwardTriangle } from "./equipment/fit";
 export { checkedGalleryValues } from "./gallery-values";
 export { WearableMesh, wearableBounds, wearableColor } from "./wearable-mesh";
 export type { WearableFinish, WearableRing, WearablePoint } from "./wearable-mesh";
+export { verticalBearing, verticalBearingRecipeField } from "./vertical-bearing";
+export type { VerticalMountCandidate, VerticalPatch } from "./vertical-bearing";

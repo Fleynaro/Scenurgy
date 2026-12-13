@@ -7,6 +7,7 @@
     "./site-stock": "./site-stock.ts",
     "./site-kettles": "./site-kettles.ts",
     "./site-display": "./site-display.ts",
+    "./wall-sconce-mount": "./lighting/wall-sconce/mount.ts",
     "./gallery": "./gallery.ts",
     "./home": "./home/gallery.ts",
     "./technical": "./technical/gallery.ts"

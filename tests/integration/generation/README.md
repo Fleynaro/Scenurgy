@@ -118,3 +118,11 @@ match exactly. At lateral offsets +1.75 m and −4.5 m, expect respectively 677 
 stream. Closing the actual cut, with the approach still open, must block on
 the rock owner in both streams. These are independent shape casts on static
 geometry, not a claim of dynamic character animation or gameplay readiness.
+
+[Retained wall mount](site-native-wall-mount.test.ts) reads a real fitted
+Site after ordinary generation and cold recovery. Independent near and far
+plate/wall triangles prove a finite opaque bearing rectangle, real backing,
+and separate forward and working clearance. Actual glass, doorway and
+occupied-space controls refuse the candidate, as do geometrically forged
+rear/support records. This is a detached physical prerequisite, not a
+published wall fixture or an illumination/collision simulation.
