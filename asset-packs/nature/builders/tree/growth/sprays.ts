@@ -150,7 +150,7 @@ export function sprays(
       cross(along, transverse),
       width * Math.sin(roll),
     );
-    const tint = (0.83 + 0.26 * b.tier) * (1 + p.variegation * (0.99 * rnd(4 * i + 4) - 0.48));
+    const tint = 1 + p.variegation * (0.99 * rnd(4 * i + 4) - 0.48);
     // Do not let one very wide diagonal substitute leaf plane bury the
     // whole lower stem or cut through soil at low detail.
     const verticalLimit = Math.max(

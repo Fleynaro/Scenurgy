@@ -207,14 +207,14 @@ export class TreeMesh {
 
   /** @param a - Petiole. @param b - Tip. @param side - Half-width perpendicular
    * to the spray. @param rgb - Linear tint. @param tile - Atlas quadrant.
-   * Ambient darkening inside the crown is invariant under instance yaw. */
+   * An atlas card carries the same base pigment on both ends. */
   card(a: Vec3, b: Vec3, side: Vec3, rgb: Vec3, tile: number) {
     let normal = unit(cross(side, add(b, a, -1)));
     if (normal[1] < 0) normal = [-normal[0], -normal[1], -normal[2]];
-    const start = this.vertex(add(a, side, -1), normal, rgb, 0.53, tile, 0, 0);
-    this.vertex(add(a, side), normal, rgb, 0.53, tile, 1, 0);
-    this.vertex(add(b, side), normal, rgb, 1.16, tile, 1, 1);
-    this.vertex(add(b, side, -1), normal, rgb, 1.16, tile, 0, 1);
+    const start = this.vertex(add(a, side, -1), normal, rgb, 1, tile, 0, 0);
+    this.vertex(add(a, side), normal, rgb, 1, tile, 1, 0);
+    this.vertex(add(b, side), normal, rgb, 1, tile, 1, 1);
+    this.vertex(add(b, side, -1), normal, rgb, 1, tile, 0, 1);
     this.face(start, start + 1, start + 2);
     this.face(start, start + 2, start + 3);
   }

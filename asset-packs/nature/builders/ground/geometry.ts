@@ -59,7 +59,6 @@ function blade(out: CanopyMesh, part: CoverShell, wet: boolean, level: CoverLeve
     about(0, 0, 0),
     about(1, 0, 0),
     cuts,
-    true,
   );
 }
 
@@ -85,7 +84,6 @@ function stalk(out: CanopyMesh, part: CoverShell) {
         (c, s) =>
           at((i + 1) / (part.rings + 1), c, s),
     ),
-    true,
   );
 }
 
@@ -113,15 +111,9 @@ function twig(out: CanopyMesh, part: CoverShell, level: CoverLevel) {
       const d = bud(t * reach + 0.045 * c, t * rise, 0.069 * s);
       return [start[0] + d[0], start[1] + d[1], start[2] + d[2]];
     };
-    out.shell(
-      key,
-      [0.087, 0.193 + 0.047 * Math.sin(phase), 0.033],
-      rays,
-      start,
-      leaf(1, 0, 0),
-      [(c, s) => leaf(0.53, c, s)],
-      true,
-    );
+    out.shell(key, [0.087, 0.193 + 0.047 * Math.sin(phase), 0.033], rays, start, leaf(1, 0, 0), [
+      (c, s) => leaf(0.53, c, s),
+    ]);
     return;
   }
   const leaves = part.kind === "Sprig";
@@ -154,7 +146,6 @@ function twig(out: CanopyMesh, part: CoverShell, level: CoverLevel) {
         (c, s, j) =>
           at((k + 1) / (rings + 1), c, s, j),
     ),
-    true,
   );
 }
 
@@ -191,7 +182,6 @@ function rock(out: CanopyMesh, part: CoverShell) {
         (c, s, j) =>
           at((k + 1) / (rings + 1), c, s, j),
     ),
-    true,
   );
 }
 
@@ -217,7 +207,6 @@ export function coverGeometry(form: CoverForm, level: CoverLevel): GeometryBatch
             (_, k): CrossSection =>
               (c, s) => [0.071 * c, -0.125 + (0.16 * (k + 1)) / (part.rings + 1), 0.071 * s],
           ),
-          true,
         );
         break;
       case "Blade":

@@ -91,7 +91,6 @@ function trunk(out: CanopyMesh, species: TreeSpecies, detail: TreeDetail): void 
           ];
         },
     ),
-    true,
   );
 }
 
@@ -218,7 +217,6 @@ function oak(out: CanopyMesh, i: number, a: number, detail: TreeDetail) {
             return radial(x + radius * c, h + k * f, z + radius * s, a);
           },
       ),
-      true,
     );
   };
   mass(
@@ -254,15 +252,14 @@ function oak(out: CanopyMesh, i: number, a: number, detail: TreeDetail) {
         const v = radial(x + reach, rise + h, z, az);
         return [v[0] + root[0], v[1] + root[1], v[2] + root[2]];
       };
-      const lit = 0.77 + 0.19 * Math.cos(i + j * 1.3) + 0.23 * t + 0.18 * rise;
+      const tint = 0.77 + 0.19 * Math.cos(i + j * 1.3) + 0.23 * t;
       out.shell(
         ["tip", i, j].join("-"),
-        [0.088 * lit, 0.189 * lit, 0.032 * lit],
+        [0.088 * tint, 0.189 * tint, 0.032 * tint],
         4,
         at(-0.11, -0.33, 0),
         at(0.07, 0.39, 0),
         [(c, s) => at(c * 0.312, 0.09 * s + 0.04 * c, 0.387 * s)],
-        true,
       );
     }
 }

@@ -17,11 +17,11 @@ export class CanopyMesh {
   private readonly surfaces: SurfaceRange[] = [];
 
   /** @param p - Position in local metres. @param rgb - Linear base reflectance.
-   * @param shade - Cavity and tip modulation. @returns Private vertex index. */
-  private point(p: Vec3, rgb: Vec3, shade: number): number {
+   * @param pigment - Local grain variation. @returns Private vertex index. */
+  private point(p: Vec3, rgb: Vec3, pigment = 1): number {
     this.xyz.push(...p);
     this.normals.push(0, 0, 0);
-    this.colors.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade, 1);
+    this.colors.push(rgb[0] * pigment, rgb[1] * pigment, rgb[2] * pigment, 1);
     return this.xyz.length / 3 - 1;
   }
 
@@ -54,8 +54,7 @@ export class CanopyMesh {
   /** @param slot - Physical surface and parent part in the SDK construction.
    * @param rgb - Linear diffuse base. @param rays - Sector count.
    * @param a - Closed stem or branch base. @param b - Leader or tip.
-   * @param rings - Ordered intermediate cross-sections. @param upright - True
-   * for a trunk or an upright mass whose occlusion increases towards its base.
+   * @param rings - Ordered intermediate cross-sections.
    * Emits exactly 2 × rays × rings.length triangles. Caps share their ring;
    * independent limbs intersect inside their parent rather than only touching. */
   shell(
@@ -65,11 +64,10 @@ export class CanopyMesh {
     a: Vec3,
     b: Vec3,
     rings: readonly CrossSection[],
-    upright = false,
   ): void {
     const firstIndex = this.indices.length;
-    const start = this.point(a, rgb, 0.56),
-      end = this.point(b, rgb, 1.17);
+    const start = this.point(a, rgb),
+      end = this.point(b, rgb);
     let prior = 0;
     for (const [j, f] of rings.entries()) {
       const current = this.xyz.length / 3;
@@ -77,8 +75,8 @@ export class CanopyMesh {
         const t = (i * 2 * Math.PI) / rays,
           c = Math.cos(t),
           s = Math.sin(t);
-        const exposure = 0.77 + (0.32 * (j + 0.5)) / rings.length + (upright ? 0.08 * c : 0.27 * s);
-        this.point(f(c, s, i), rgb, exposure * (0.92 + 0.08 * Math.cos(i * 3.8 + j * 1.7)));
+        // Preserve the grain pattern; neither facing nor height is light.
+        this.point(f(c, s, i), rgb, 0.92 + 0.08 * Math.cos(i * 3.8 + j * 1.7));
       }
       for (let i = 0; i < rays; i++) {
         const next = (i + 1) % rays;
