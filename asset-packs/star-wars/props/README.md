@@ -10,7 +10,7 @@ The [Invisible Hand furnishings](invisible-hand/README.md) supply an observation
 
 The [walk-in wing console](invisible-hand/walk-in-console/README.md) is a separate provider. Its open mouth and standing area are physical; the original pedestal console remains independently available for older recipes.
 
-[Invisible Hand hangar equipment](invisible-hand/hangar-equipment/README.md) consists of six independently mountable service fixtures. [R2-series and B1 droids](droids/README.md) can be placed separately from the hangar.
+[Invisible Hand hangar equipment](invisible-hand/hangar-equipment/README.md) consists of six independently mountable service fixtures. [R-series and B1 droids](droids/README.md) can be placed separately from the hangar.
 
 ## Native Gallery review
 
@@ -18,7 +18,7 @@ The deck is an inspection surface, not a room or a substitute for mounting. Furn
 
 In **Models**, select the indicated preset, set **Scene** on, **Studio** at 100%, **HD**, Grid off and **Views → Scene view**. The geometry is still the chosen LOD. The [pack registry](../gallery.ts) only supplies a presentation hint; turning context off restores the neutral inspector. These are native 1536 × 864 Babylon captures from Chromium 134/SwiftShader, not source textures or pre-lit assets. They are visual references, not byte-level goldens.
 
-Run the [capture tool](../../../tools/provider-fixtures/asset-review.mjs) from the repository root with a **new** output directory. The [review plan](hd-review.json) uses zero-based preset indices. Compare the raw frames with the builder pages below before replacing a reviewed image.
+Run the [capture tool](../../../tools/provider-fixtures/asset-review.mjs) from the repository root with a **new** output directory. The [review plan](hd-review.json) uses zero-based preset indices. Compare the raw frames with the builder pages below before replacing a reviewed image. For the R-series astromech use the [dedicated plan](droids/astromech/review.json) for the extended set and its precise cameras.
 
 ```sh
 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs review-sw-props asset-packs/star-wars/props/hd-review.json
@@ -44,7 +44,7 @@ Numbers below are measured on the displayed presets. The three triangle counts c
 | [Wall-mounted reservoir rack](invisible-hand/hangar-equipment/wall-tanks/README.md)        | Wall pair          | deck  |          2,644 / 980 / 340 |         171,192 |       5 |
 | [Suspended ventilation unit](invisible-hand/hangar-equipment/duct-fan/README.md)           | Roof intake        | deck  |        3,144 / 1,704 / 532 |         187,056 |       4 |
 | [Suspended cable harness](invisible-hand/hangar-equipment/cable-harness/README.md)         | Roof festoon       | deck  |          2,064 / 852 / 452 |         122,976 |       6 |
-| [R2-series astromech](droids/astromech/README.md)                                          | R2-D2              | deck  |     17,508 / 8,556 / 2,860 |       1,029,144 |       8 |
+| [R-series astromech](droids/astromech/README.md)                                           | R2-D2              | deck  |    22,192 / 10,816 / 3,240 |       1,297,824 |      13 |
 | [B1 battle droid](droids/b1-battle-droid/README.md)                                        | Hangar watch       | deck  |      8,540 / 4,828 / 2,304 |         551,784 |       6 |
 | [Tactical table](invisible-hand/tactical-table/README.md)                                  | Observation deck   | deck  |        8,264 / 2,936 / 884 |         494,640 |       7 |
 | [Observation seat](invisible-hand/observation-seat/README.md)                              | General’s quarters | deck  |            980 / 720 / 420 |          60,504 |       6 |

@@ -54,6 +54,8 @@ function bounds(profiles: readonly Profile[]): AssetBounds {
 /** Each piece owns one optical surface. Repeated pieces deliberately never
  * share slot identities, even if the dictionary assigns identical coatings. */
 interface Stock extends Profile {
+  /** Outward side normal in scaled coordinates. End caps remain planar. */
+  readonly sideNormal?: (point: Vec3) => Vec3;
   readonly part: LocalId;
   readonly finish: string;
   readonly last: Detail;
@@ -94,7 +96,11 @@ class Writer extends Facets<readonly Stock[], string> {
           v = point(a, index((i + 1) % n)),
           w = point(b, index((i + 1) % n)),
           x = point(b, index(i));
-        this.face(p.finish, delta(centre([u, v, w, x]), centre([ca, cb])), u, v, w, x);
+        // A four-rail bend is inside-low, outside-low, outside-high,
+        // inside-high. Only edge 1 forms the smooth exterior. Never
+        // smear its normals over an end face or the thickness of a trim.
+        const smooth = p.bend && i !== 1 ? false : p.sideNormal;
+        this.face(p.finish, delta(centre([u, v, w, x]), centre([ca, cb])), u, v, w, x, smooth);
       }
     }
     // The same convex profile can be used in any orientation. Use its next
@@ -121,6 +127,12 @@ class Writer extends Facets<readonly Stock[], string> {
 
 /** Stable optional features and permanent collision/support owners. */
 export interface Options {
+  /** Analytic side normal in unscaled coordinates. Only sampled when
+   * writing the selected mesh, never retained in its serialized recipe. */
+  readonly sideNormal?: (point: Vec3) => Vec3;
+  /** Optional optical passage through an actual pane. A solid pane may still
+   * transmit light. Leaving this out retains the original opaque recipe. */
+  readonly transmittance?: number;
   /** Last visible LOD, default far. */ readonly last?: Detail;
   /** Add a static box at this part's measured bounds. */ readonly solid?: boolean;
   /** Exact normalized load point on the floor, with load share in kg. */
@@ -165,13 +177,31 @@ export class CutList<K extends string, R extends string, F extends string> {
       type: symbol("part." + role),
       pose: pose(middle),
     });
-    this.items.push({ ...profile, part, finish, last: options.last ?? 2 });
+    // Positions transform by the diagonal XYZ scale; normals must use
+    // its inverse transpose. Facets normalizes the result exactly once.
+    const normal = options.sideNormal;
+    const sideNormal = normal
+      ? ([x, y, z]: Vec3): Vec3 => {
+          const [a, b, c] = normal([x / w, y / h, z / d]);
+          return [a / w, b / h, c / d];
+        }
+      : undefined;
+    this.items.push({
+      ...profile,
+      part,
+      finish,
+      last: options.last ?? 2,
+      ...(sideNormal ? { sideNormal } : {}),
+    });
     this.slots.push({
       id: local(part + "." + finish),
       part,
       appearance: symbol("finish." + finish),
       substance: symbol(substances[finish]),
-      optical: { kind: "opaque" },
+      optical:
+        options.transmittance === undefined
+          ? { kind: "opaque" }
+          : { kind: "transmissive", transmittance: options.transmittance },
     });
     if (options.solid) {
       // A single bounding box across a horseshoe would fill the recess

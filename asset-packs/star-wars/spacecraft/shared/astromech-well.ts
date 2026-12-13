@@ -22,7 +22,10 @@ export const astromechFields: readonly GalleryField[] = [
     label: "Resident chassis",
     kind: "select",
     group,
-    options: [{ label: "R2", value: "R2" }],
+    options: ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"].map((id) => ({
+      label: id,
+      value: id,
+    })),
   },
   { key: "customEnamel", label: "Override droid enamel", kind: "toggle", group },
   {

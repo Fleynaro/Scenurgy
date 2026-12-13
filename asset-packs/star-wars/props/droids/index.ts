@@ -11,11 +11,19 @@ import { b1 } from "./b1-battle-droid";
 
 export { droidKinds, droidType, droidProvider, droidSymbols, type DroidKind } from "./identity";
 export { droidMount } from "./model";
+export { astromechRecipes } from "./astromech/recipes";
 const models = { astromech, "b1-battle-droid": b1 };
 /** Use a distinct operation and output identity for each chassis.
  * No hangar, actor skeleton or World is needed by the worker. */
 export function linkDroid(pin: PackPin, kind: DroidKind): InstalledProvider {
-  return linkProp(pin, models[kind], droidProvider(kind), droidType(kind), "droid");
+  const m = models[kind];
+  return linkProp(
+    pin,
+    { ...m, settings: m.pinnedSettings },
+    droidProvider(kind),
+    droidType(kind),
+    "droid",
+  );
 }
 export function linkDroids(pin: PackPin): InstalledProvider[] {
   return droidKinds.map((kind) => linkDroid(pin, kind));
@@ -44,6 +52,10 @@ export function droidGallery(manifest: {
 }): GalleryBuilder[] {
   return droidKinds.map((kind): GalleryBuilder => {
     const m = models[kind];
+    // Only the isolated modeller and explicit in-pack composition admit
+    // refinements. Existing World links and recipe pins retain their codec.
+    const workshop = m === astromech;
+    const edition = workshop ? { ...manifest, workshop: "astromech.2" } : manifest;
     return {
       id: "droid-" + kind,
       name: m.title,
@@ -62,8 +74,8 @@ export function droidGallery(manifest: {
       ],
       presetSheet: {
         url: new URL(`./${kind}/examples.jpg`, import.meta.url).href,
-        columns: 3,
-        aspect: 492 / 371,
+        columns: workshop ? 5 : 3,
+        aspect: workshop ? 0.8 : 492 / 371,
       },
       presets: m.examples.map(([name, description, edits]) => ({
         name,
@@ -76,8 +88,8 @@ export function droidGallery(manifest: {
         const p = m.settings(raw);
         const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
         return buildGalleryProvider(
-          manifest,
-          (pin) => linkDroid(pin, kind),
+          edition,
+          (pin) => linkProp(pin, m, droidProvider(kind), droidType(kind), "droid"),
           p,
           level,
           1,

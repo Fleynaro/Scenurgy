@@ -1,6 +1,7 @@
 import type { GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { placeDroid } from "../../props/droids";
+import { astromechRecipes } from "../../props/droids/astromech/recipes";
 import { astromechAnchor, astromechBay, type AstromechControls } from "./astromech-well";
 
 /** @param aircraft - Checked airframe projection with an empty service well.
@@ -19,6 +20,8 @@ export function withAstromech(
 ): GalleryModel {
   if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Invalid astromech LOD");
   if (!p.astromech) return aircraft;
+  const recipe = astromechRecipes.find(([name]) => name.split("-")[0] === p.droidSeries);
+  if (!recipe) throw RangeError("Unknown astromech recipe");
   const floor = astromechAnchor(lip, k),
     resident: GalleryMesh[] = [];
   const { mount, construction } = placeDroid(
@@ -29,6 +32,7 @@ export function withAstromech(
     "astromech",
     { id: "resident", at: [0, 0, 0], yaw: 0 },
     {
+      ...(p.droidSeries === "R2" ? {} : recipe[2]),
       ...(p.customEnamel ? { accent: p.droidAccent } : {}),
       headTurn: p.domeTurn,
       thirdFoot: false,
@@ -60,6 +64,7 @@ export function withAstromech(
     meshes: [...aircraft.meshes, ...resident],
     facts: {
       ...aircraft.facts,
+      Resident: recipe[0],
       "Resident parts": construction.parts.length,
       "Resident supports": construction.supports.length,
     },

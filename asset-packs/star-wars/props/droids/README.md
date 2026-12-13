@@ -8,8 +8,12 @@ into one construction. There is no animation, AI or gameplay behaviour.
 
 | Models card                                  | Kind              | Controls | Nominal W × H × D (m) | Default triangles, near / mid / far |
 | -------------------------------------------- | ----------------- | -------: | --------------------- | ----------------------------------: |
-| [R2-series astromech](astromech/README.md)   | `astromech`       |       33 | 0.743 × 1.090 × 0.478 |              17,508 / 8,556 / 2,860 |
+| [R-series astromech](astromech/README.md)    | `astromech`       |       78 | 0.743 × 1.090 × 0.483 |             22,192 / 10,816 / 3,240 |
 | [B1 battle droid](b1-battle-droid/README.md) | `b1-battle-droid` |       34 | 0.700 × 1.930 × 0.443 |               8,540 / 4,828 / 2,304 |
+
+The [R2–R9 recipes](astromech/recipes.ts) use one builder. Figures in the table describe
+the first Models preset. See [compatibility and mounting](astromech/README.md#compose-and-mount)
+for the unchanged 33-control installed operation and the expanded workshop.
 
 ## Placement and meaning
 
@@ -53,10 +57,11 @@ npx vitest run tests/integration/assets/star-droids.test.ts
 The [focused suite](../../../../tests/integration/assets/star-droids.test.ts)
 checks the emitted shapes through pinned operations, support probes, occlusion,
 per-instance slot prefixes, independent pose changes, invalid inputs, cancellation and
-forged recipes. Six presets plus two range endpoints per builder run at all three LODs.
+forged recipes. Thirteen presets plus two range endpoints per builder run at all three LODs.
 An additional 98 mixed settings per builder rotate through the same detail levels.
 
-To reproduce the plates, open **Models → Star Wars → Props**, turn the grid off,
+For the R-series use the [dedicated capture plan](astromech/review.json).
+For the B1 plates, open **Models → Star Wars → Props**, turn the grid off,
 fit each preset and save the perspective PNG. For the second plate keep the first
 preset and compare front, back, left, right, top, then near, mid and far perspectives.
 The embedded images are actual Chromium/SwiftShader captures. Buffer costs include

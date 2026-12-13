@@ -134,6 +134,7 @@
       "model": "droid-astromech",
       "preset": 0,
       "file": "droid-astromech.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59],
       "quality": "hd",
       "context": true
     },

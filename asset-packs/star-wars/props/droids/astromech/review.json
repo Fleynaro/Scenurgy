@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "p0.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "aft.jpg",
+      "camera": [0.022, 1.24, -2.02, 0, 0.54, 0, 0.595],
+      "values": { "thirdFoot": true }
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "front.jpg",
+      "camera": [-0.02, 0.85, 2.05, 0, 0.545, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 1,
+      "quality": "hd",
+      "context": true,
+      "file": "p1.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 2,
+      "quality": "hd",
+      "context": true,
+      "file": "p2.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 3,
+      "quality": "hd",
+      "context": true,
+      "file": "p3.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 4,
+      "quality": "hd",
+      "context": true,
+      "file": "p4.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 5,
+      "quality": "hd",
+      "context": true,
+      "file": "p5.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 6,
+      "quality": "hd",
+      "context": true,
+      "file": "p6.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 7,
+      "quality": "hd",
+      "context": true,
+      "file": "p7.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 8,
+      "quality": "hd",
+      "context": true,
+      "file": "p8.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 9,
+      "quality": "hd",
+      "context": true,
+      "file": "p9.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59]
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "mid.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59],
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "far.jpg",
+      "camera": [0.69, 1.055, 1.94, 0, 0.54, 0, 0.59],
+      "values": { "lod": "far" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "file": "hybrid.jpg",
+      "camera": [0.45, 1.18, 1.07, 0, 0.825, 0, 0.62],
+      "values": {
+        "capFlat": 0.49,
+        "roundness": 0.53,
+        "transmission": 0.66,
+        "neckPinch": 0.17,
+        "collarRivets": 22,
+        "circuits": 11,
+        "triangle": true,
+        "crownPaint": 16481498,
+        "petals": 9,
+        "sideInlay": true,
+        "headTurn": 38,
+        "aerial": 0.022,
+        "rearOptic": false
+      }
+    }
+  ]
+}

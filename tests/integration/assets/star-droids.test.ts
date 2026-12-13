@@ -12,6 +12,7 @@ import {
 } from "@scenurgy/contracts";
 import { starWarsManifest, starWarsSetting } from "@scenurgy/star-wars-pack";
 import {
+  astromechRecipes,
   buildDroid,
   linkDroids,
   droidGallery,
@@ -184,7 +185,7 @@ it.each(cards)(
     for (const [index, p] of raw.entries()) {
       let previous = Infinity;
       for (const level of levels) {
-        if (index >= 5 && index % 3 !== level) continue;
+        if (index >= card.presets.length + 2 && index % 3 !== level) continue;
         const local = buildDroid(kind, level, p);
         expect(local.bounds.min[1]).toBeCloseTo(0, 6);
         expect(local.mount).toEqual(droidMount(kind));
@@ -200,15 +201,16 @@ it.each(cards)(
         for (const m of local.meshes)
           if (!m.positions.every(Number.isFinite) || !m.normals?.every(Number.isFinite))
             throw Error("Degenerate " + kind + " sample " + String(index));
-        if (index < 5) {
+        if (index < card.presets.length + 2) {
+          expect(local.construction.lods[level]?.maxTriangles).toBeLessThanOrEqual(50000);
           const built = await card.build({ ...p, lod: modes[level] });
           const actual = signature(built.meshes);
           expect(actual).toBe(signature(local.meshes));
-          if (index < 3 && level === 0) seen.add(actual);
+          if (index < card.presets.length && level === 0) seen.add(actual);
         }
       }
     }
-    expect(seen.size).toBe(3);
+    expect(seen.size).toBe(card.presets.length);
   },
   30000,
 );
@@ -296,9 +298,151 @@ it("rejects a re-signed mount edit, stale work, unknown fields and missing geome
   const request = { prepared, level: 0, token: input.token, budget };
   await expect(op.build({ ...request, prepared: forged }, control)).rejects.toThrow();
   await expect(op.build(request, { signal: AbortSignal.abort() })).rejects.toThrow();
+  // The pre-existing installed operation must not silently accept a
+  // new modeller-only key under an old package digest.
+  await expect(op.prepare({ ...input, params: { capFlat: 0.4 } }, control)).rejects.toThrow();
   await expect(op.prepare({ ...input, params: { theme: 4 } }, control)).rejects.toThrow();
   await expect(op.prepare({ ...input, params: { petals: 6.5 } }, control)).rejects.toThrow();
   expect(
     await op.build({ ...request, budget: { ...budget, triangles: 1 } }, control),
   ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded" });
+}, 30000);
+
+/** @param edits - A pre-extension sparse input, including old pose edits.
+ * The three expected digests were collected before adding any new fields.
+ * Store all three levels and the physical description, not a thumbnail. */
+function historicalHash(edits: Readonly<Record<string, number | boolean>>) {
+  const hash = createHash("sha256");
+  for (const level of levels) {
+    const model = buildDroid("astromech", level, edits);
+    hash.update(JSON.stringify(model.construction));
+    for (const m of model.meshes) {
+      if (!m.normals) throw Error("Missing normals");
+      hash.update(m.positions).update(m.normals).update(m.indices);
+    }
+  }
+  return hash.digest("hex");
+}
+
+it("keeps the original single-operation meshes and deck evidence byte exact", () => {
+  expect(historicalHash({})).toBe(
+    "f313136c8e76a6af3f6c7a54ab0a21720ac2a24c847dc1dc60620b64a07463d5",
+  );
+  expect(historicalHash({ headTurn: 42 })).toBe(
+    "152222af355aff7d5cac717c9aa37fbbed9bfba3669b178223ea85adeaa6cb47",
+  );
+  expect(historicalHash({ headTurn: -55, thirdFoot: true, doors: 13, leads: false })).toBe(
+    "2588edfe07b6a4649cfdf51a4ee4ac49459b24069b5e3efe629214c63b2540db",
+  );
+});
+
+it("fits eight editable head assemblies in one centred service well even at yaw limits", () => {
+  const shapes = new Set<string>();
+  expect(astromechRecipes.map(([name]) => name)).toEqual([
+    "R2-D2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+  ]);
+  expect(cards.filter((c) => c.id === "droid-astromech")).toHaveLength(1);
+  for (const [, , edits] of astromechRecipes) {
+    for (const headTurn of [-160, 0, 160]) {
+      const m = buildDroid("astromech", 1, { ...edits, headTurn });
+      const { min, max } = m.bounds;
+      expect(Math.max(-min[0], max[0])).toBeLessThan(0.435);
+      expect(Math.max(-min[2], max[2])).toBeLessThan(0.31);
+      expect(max[1]).toBeCloseTo(1.09, 6);
+      expect(m.mount).toEqual(droidMount("astromech"));
+      expect(m.construction.supports).toHaveLength(2);
+      if (headTurn === 0) {
+        // A new swatch alone or differently grouped draw calls do not
+        // count as a distinct cap. Hash the actual outer profile vertices.
+        const positions = createHash("sha256");
+        for (const mesh of m.meshes) {
+          for (const s of mesh.surfaces ?? [])
+            if (s.part === "astromech.head.cap") {
+              for (let i = s.firstIndex; i < s.firstIndex + s.indexCount; i++) {
+                const start = 3 * (mesh.indices[i] ?? NaN);
+                positions.update(mesh.positions.subarray(start, start + 3));
+              }
+            }
+        }
+        shapes.add(positions.digest("hex"));
+      }
+    }
+  }
+  // R2 and R3 use the same hemisphere; their actual substructure differs.
+  expect(shapes.size).toBeGreaterThanOrEqual(7);
+  expect(() => buildDroid("astromech", 0, { series: 4 })).toThrow();
+}, 30000);
+
+it("places both grilles and the green indicator aft, never on the front access panels", () => {
+  const edits = astromechRecipes[0][2];
+  const front = buildDroid("astromech", 0, edits);
+  const parts = front.construction.parts;
+  const point = (part: string) => {
+    const p = parts.find((p) => p.id === "astromech." + part);
+    if (!p) throw Error("Missing " + part);
+    return p.pose.position;
+  };
+  for (const side of ["starboard", "port"]) {
+    expect(point("body.aft." + side + ".vent")[2]).toBeLessThan(-0.1);
+    expect(point("body.aft." + side + ".rib2")[2]).toBeLessThan(-0.1);
+  }
+  expect(point("head.light")[2]).toBeGreaterThan(0.2);
+  expect(point("head.aft")[2]).toBeLessThan(-0.2);
+  expect(point("head.back.lens")[0]).toBeLessThan(point("head.aft")[0]);
+  expect(point("head.up.lens")[1]).toBeGreaterThan(1.04);
+  const turn = buildDroid("astromech", 0, { ...edits, headTurn: 131 });
+  const body = (a: typeof front) => a.construction.parts.filter((x) => !x.id.includes(".head."));
+  expect(body(turn)).toEqual(body(front));
+  expect(front.construction.supports).toEqual(turn.construction.supports);
+});
+
+it("mixes glazed logic racks, tapered lid, triangular scanner and stance without a model switch", async () => {
+  const card = cards.find((c) => c.id === "droid-astromech");
+  if (!card?.presets[0]) throw Error("Missing workshop");
+  const edits = {
+    capFlat: 0.49,
+    roundness: 0.53,
+    transmission: 0.66,
+    neckPinch: 0.17,
+    collarRivets: 22,
+    circuits: 11,
+    triangle: true,
+    crownPaint: 16481498,
+    petals: 9,
+    sideInlay: true,
+    headTurn: 38,
+    aerial: 0.022,
+    rearOptic: false,
+    thirdFoot: true,
+    breadth: 0.89,
+    depth: 1.17,
+  };
+  const local = buildDroid("astromech", 0, edits);
+  const { slots, supports, parts } = local.construction;
+  expect(supports).toHaveLength(3);
+  expect(slots.find((s) => s.part === "astromech.head.cap")?.optical).toEqual({
+    kind: "transmissive",
+    transmittance: 0.66,
+  });
+  expect(slots.find((s) => s.part === "astromech.head.eye")?.optical).toEqual({ kind: "opaque" });
+  expect(parts.filter((p) => /\.logic\d+$/u.test(p.id))).toHaveLength(11);
+  expect(parts.some((p) => p.id === "astromech.head.back.lens")).toBe(false);
+  const opaque = buildDroid("astromech", 0, { ...edits, transmission: 0 });
+  expect(opaque.construction.parts.some((p) => p.id.includes(".head.logic"))).toBe(false);
+  // A single-slot draw carries its owner directly; only a shared draw has ranges.
+  const owns = (part: string) => (mesh: GalleryMesh) =>
+    mesh.part === part || mesh.surfaces?.some((s) => s.part === part);
+  for (const lod of modes) {
+    const built = await card.build({ ...card.presets[0].values, ...edits, lod });
+    const glass = built.meshes.find(owns("astromech.head.cap"));
+    expect(glass?.opacity).toBeCloseTo(0.34);
+    expect(built.meshes.some(owns("astromech.head.logic0.chip0"))).toBe(lod === "near");
+  }
 }, 30000);

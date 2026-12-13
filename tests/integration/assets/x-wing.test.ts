@@ -327,3 +327,45 @@ it("does not turn edits into a preset lookup; rejects malformed replay, unsuppor
   ).toMatchObject({ kind: "Unknown", reason: "BudgetExceeded" });
   await expect(operation.build(input, { signal: AbortSignal.abort() })).rejects.toThrow();
 });
+
+it("mounts all eight interchangeable astromech chassis below the dorsal opening across LODs", async () => {
+  const card = cards.find((c) => c.id === "x-wing");
+  if (!card) throw Error("T-65 not discoverable");
+  const length = 12.5;
+  const { lip, astromech } = xWingAnchors({ length });
+  for (const droidSeries of ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"])
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await card.build(
+        checkedGalleryValues(card, {
+          ...card.presets[0]?.values,
+          length,
+          droidSeries,
+          astromech: true,
+          domeTurn: 137,
+          lod,
+        }),
+      );
+      expect(model.facts?.Resident).toBe(droidSeries === "R2" ? "R2-D2" : droidSeries);
+      const resident = model.meshes.filter((m) => m.part.startsWith("resident."));
+      expect(resident.length).toBeGreaterThan(0);
+      let low = Infinity;
+      let high = -Infinity;
+      let width = 0;
+      let depth = 0;
+      for (const { positions } of resident) {
+        for (let j = 0; j < positions.length; j += 3) {
+          const x = positions[j] ?? NaN;
+          const y = positions[j + 1] ?? NaN;
+          const z = (positions[j + 2] ?? NaN) - lip.position[2];
+          width = Math.max(width, Math.abs(x));
+          depth = Math.max(depth, Math.abs(z));
+          low = Math.min(low, y);
+          high = Math.max(high, y);
+        }
+      }
+      expect(width).toBeLessThan(0.435);
+      expect(depth).toBeLessThan(0.31);
+      expect(low).toBeCloseTo(astromech.position[1], 5);
+      expect(high).toBeGreaterThan(lip.position[1] + 0.13);
+    }
+}, 16000);
