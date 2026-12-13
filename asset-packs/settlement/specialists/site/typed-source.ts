@@ -10,7 +10,7 @@ import {
   defaultInputLimits,
   deriveSeedDigest,
 } from "@scenurgy/contracts";
-import type { GenerationIR, WorldSeed } from "@scenurgy/contracts";
+import type { Catalog, GenerationIR, WorldSeed } from "@scenurgy/contracts";
 import type { SiteRequest } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "./installation";
 import { siteContext, siteFrame } from "./catalog";
@@ -31,7 +31,7 @@ import {
   supportsRelationalSiteSource,
 } from "./relational-source-edition";
 import { sitePopulations } from "./populations";
-import { hasRetainedSourceCore } from "./source-core";
+import { hasCountedRetainedSourceCore, hasRetainedSourceCore } from "./source-core";
 import { admitSourceCoreAppend } from "./source-core-append";
 import { siteConstructiveAuthority, siteLogicalLimit } from "./constructive";
 import type { ConstructiveChoice } from "@scenurgy/solver";
@@ -61,6 +61,10 @@ const otherPopulationSources = new Set([
   walkNetworkOperation,
   "promenade:along",
 ]);
+
+/** @param catalog - Exact known origin compiler. @returns Whether direct counts can be replayed. */
+export const allowsCountedSiteSource = (catalog: Catalog) =>
+  hasCountedRetainedSourceCore(catalog) || supportsCountedRelationalSiteSource(catalog);
 
 /** Direct counts and named members use the ordinary multiplicity compiler.
  * Different survey-dependent or derived inventories need their own source agreement.
@@ -348,7 +352,7 @@ export async function checkSiteSource(
   ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
   if (relational || measured.closure) {
     const projection = survey ?? { remaining: 2_000_000, regions: new WeakMap() };
-    const counted = supportsCountedRelationalSiteSource(kit.metadata);
+    const counted = allowsCountedSiteSource(kit.metadata);
     if (relational)
       ensure(
         priorRevision === 0 &&

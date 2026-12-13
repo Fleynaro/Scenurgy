@@ -11,12 +11,10 @@ import { verifyPassage, type CourseReader } from "../course/activation";
 import { requestedPassage } from "../course/demand";
 import { courseDomain } from "../course/domain";
 import { recoverCourseTerminals } from "../course/terminals";
-import {
-  supportsCountedRelationalSiteSource,
-  supportsRelationalSiteSource,
-} from "./relational-source-edition";
+import { supportsRelationalSiteSource } from "./relational-source-edition";
 import {
   admitSiteSource,
+  allowsCountedSiteSource,
   checkSiteSource,
   genesisSiteSource,
   needsSiteSource,
@@ -97,7 +95,7 @@ export async function siteGeneration(
   const logic = siteConstructiveAuthority(stock);
   const standaloneRelational = supportsRelationalSiteSource(metadata);
   const successor = hasRetainedSourceCore(metadata);
-  const countedRelational = supportsCountedRelationalSiteSource(metadata);
+  const countedRelational = allowsCountedSiteSource(metadata);
   const protocol = new WorldProtocol(journal, metadata, {
     generation: siteAuthority(head, kit),
     canGenerate: !head.parent,

@@ -28,6 +28,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   countedRelationalSourceSitePack,
+  countedRetainedSourceSiteCore,
   installSiteProviders,
   relationalSourceSitePack,
   retainedSourceSiteCore,
@@ -529,25 +530,34 @@ it("retains both endpoints of a ranged count and never spends the lower bound to
   expect(denied.world.batches(undefined, 1)).toEqual([]);
 }, 18_000);
 
-it("retains the exact grounded birth through one ordinary successor appendix from cold", async () => {
-  const baseKit = await installSiteProviders(providers, [], retainedSourceSiteCore);
+/** @param edition - Exact installed core, without an extra package or command mode.
+ * @param count - Optional authored direct count for the shared native roster. */
+async function successorAppend(
+  edition: typeof retainedSourceSiteCore | typeof countedRetainedSourceSiteCore,
+  count?: readonly [number, number],
+) {
+  const baseKit = await installSiteProviders(providers, [], edition);
   const programs = await workStorage(baseKit);
-  const kit = await installSiteProviders(providers, programs, retainedSourceSiteCore);
+  const kit = await installSiteProviders(providers, programs, edition);
   expect(kit.pin.namespace).toBe("site");
-  expect(kit.pin.version).toMatch(/^1\.5\.0-/u);
+  expect(kit.pin.version.startsWith(edition.version + "-")).toBe(true);
   expect(kit.metadata.packPin(relationalSourceSitePack.namespace)).toBeUndefined();
-  const first = await run(kit, false, false, undefined, undefined, true);
+  if (!count) {
+    const outside = await run(kit, false, false, [4, 4], undefined, true);
+    expect(outside.result).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+    expect(outside.probes).toHaveLength(0);
+    expect(outside.world.batches(undefined, 1)).toEqual([]);
+  }
+  const first = await run(kit, false, false, count, undefined, true);
   expect(first.result, canonicalJson(first.trace.slice(-8))).toMatchObject({
     kind: "Committed",
     outcome: { revision: 1 },
   });
   expect(first.probes[0]?.outcome).toBe("RejectedAssignment");
+  expect(first.probes[0]?.required.find(({ id }) => id === distant)?.style).toEqual(finish);
+  expect(first.probes.at(-1)?.required.find(({ id }) => id === reachable)?.style).toEqual(finish);
   const savedBirth = first.world.captureRootCheckpoint();
-  const exact = await installSiteProviders(
-    [...providers].reverse(),
-    programs,
-    retainedSourceSiteCore,
-  );
+  const exact = await installSiteProviders([...providers].reverse(), programs, edition);
   expect(exact.metadata.lock).toBe(kit.metadata.lock);
   const open = WorldJournal.recover(first.root, structuredClone(savedBirth));
   const birth = await restoreSite(open, undefined, exact);
@@ -563,6 +573,16 @@ it("retains the exact grounded birth through one ordinary successor appendix fro
     style: finish,
     at: [4, 5],
   });
+  const group = birth.request.populations?.[0];
+  if (count)
+    expect(group).toEqual({
+      role: "shared-store",
+      min: 4,
+      max: 4,
+      members: [distant, reachable],
+      ids: [distant, reachable, "shared-store", "population.1"],
+    });
+  else expect(group).toBeUndefined();
   const allAssets = open.read().occupancy(siteFrame, 20).assets;
   const [terrain] = open.read().byType("site:Surface", undefined, 2);
   assert(terrain);
@@ -647,10 +667,38 @@ it("retains the exact grounded birth through one ordinary successor appendix fro
   const cold = WorldJournal.recover(first.root, structuredClone(saved));
   const result = await restoreSite(cold, undefined, exact);
   expect(result.plan).toEqual(birth.plan);
+  expect(result.request.populations).toEqual(birth.request.populations);
+  if (group) {
+    for (const detail of ["near", "far"] as const) {
+      const mesh = buildSiteGeometry(
+        result.plan,
+        detail,
+        0,
+        result.plan.size,
+        undefined,
+        exact.stock,
+      );
+      const observed = new Set(
+        mesh.batches.flatMap((batch) => batch.parts.map((part) => part.owner)),
+      );
+      expect(group.ids.every((id) => observed.has(id))).toBe(true);
+    }
+  }
   expect(result.decisions.find((d) => d.id === reachable)).toEqual(supportDecision);
   expect(result.decisions.find((d) => d.id === "retained-lamp")?.uses).toContain("site:Light");
   expect(cold.read().occupancy(siteFrame, 20).assets).toEqual(allAssets);
   expect(cold.captureRootCheckpoint()).toEqual(saved);
+
+  if (group) {
+    const changedBirth = await altered(savedBirth, (record) => {
+      const request = { ...record.request, populations: [{ ...group, max: 5 }] };
+      expect(verifySite(request, record.plan, exact.stock)).toBe(true);
+      return { ...record, request };
+    });
+    await expect(
+      restoreSite(WorldJournal.recover(first.root, changedBirth), undefined, exact),
+    ).rejects.toThrow("RejectedAssignment");
+  }
 
   const stripped = await altered(savedBirth, (record) => {
     const copy = { ...record };
@@ -666,38 +714,65 @@ it("retains the exact grounded birth through one ordinary successor appendix fro
   // Reseal a physically consistent forbidden addition. Even an authentic
   // old grounding cannot authorize a second support with a fresh source ID.
   // The retained proof check rejects it after the ordinary survey validation.
-  const events = await Promise.all(
-    appendix.events.map(async (event) => {
-      if (event.kind !== "Constraint.Append") return event;
-      const name = "site:Obligations";
-      const body = event.constraint.data[name] as { readonly facts: Omit<SiteRecord, "plan"> };
-      expect(Object.hasOwn(body.facts, "siteSource")).toBe(false);
-      const data = {
-        [name]: {
-          ...body,
-          facts: {
-            ...body.facts,
-            decisions: body.facts.decisions.map((decision) =>
-              decision.id === reachable
-                ? {
-                    ...decision,
-                    supports: [...decision.supports, { ...grounded, source: "unverified-reason" }],
-                  }
-                : decision,
-            ),
-          },
-        },
-      };
-      const { facts } = data[name];
-      expect(verifySite(facts.request, birth.plan, exact.stock)).toBe(true);
-      return {
-        ...event,
-        constraint: { ...event.constraint, data, digest: await canonicalHash(data) },
-      };
-    }),
-  );
-  const forged = { ...saved, batches: [genesis, { ...appendix, events }] };
+  const forgedAppend = async (
+    edit: (facts: Omit<SiteRecord, "plan">) => Omit<SiteRecord, "plan">,
+  ) => {
+    const events = await Promise.all(
+      appendix.events.map(async (event) => {
+        if (event.kind !== "Constraint.Append") return event;
+        const name = "site:Obligations";
+        const body = event.constraint.data[name] as { readonly facts: Omit<SiteRecord, "plan"> };
+        expect(Object.hasOwn(body.facts, "siteSource")).toBe(false);
+        const facts = edit(body.facts);
+        expect(verifySite(facts.request, birth.plan, exact.stock)).toBe(true);
+        const data = { [name]: { ...body, facts } };
+        return {
+          ...event,
+          constraint: { ...event.constraint, data, digest: await canonicalHash(data) },
+        };
+      }),
+    );
+    return { ...saved, batches: [genesis, { ...appendix, events }] };
+  };
+  const unsupported = await forgedAppend((facts) => ({
+    ...facts,
+    decisions: facts.decisions.map((decision) =>
+      decision.id === reachable
+        ? {
+            ...decision,
+            supports: [...decision.supports, { ...grounded, source: "unverified-reason" }],
+          }
+        : decision,
+    ),
+  }));
   await expect(
-    restoreSite(WorldJournal.recover(first.root, forged), undefined, exact),
+    restoreSite(WorldJournal.recover(first.root, unsupported), undefined, exact),
   ).rejects.toThrow("RejectedAssignment");
-}, 20_000);
+
+  if (group) {
+    // A valid, already-present bench replaces the generated storage in
+    // the claimed roster. The geometry still fits but lineage is exact.
+    const wrongMember = await forgedAppend((facts) => ({
+      ...facts,
+      request: {
+        ...facts.request,
+        populations: [{ ...group, ids: [distant, reachable, "shared-store", "unused-seat"] }],
+      },
+    }));
+    await expect(
+      restoreSite(WorldJournal.recover(first.root, wrongMember), undefined, exact),
+    ).rejects.toThrow("Changed retained geometry");
+  }
+}
+
+it(
+  "retains the exact grounded birth through one ordinary direct successor appendix from cold",
+  () => successorAppend(retainedSourceSiteCore),
+  20_000,
+);
+
+it(
+  "retains four exact members through one ordinary counted successor appendix from cold",
+  () => successorAppend(countedRetainedSourceSiteCore, [4, 4]),
+  20_000,
+);

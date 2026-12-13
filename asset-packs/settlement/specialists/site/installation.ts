@@ -1,6 +1,10 @@
 import { shoulderAssessment } from "./hillside";
 import { portalSitePack } from "./portals";
-import { linkRetainedSourceCore, retainedSourceSiteCore } from "./source-core";
+import {
+  isRetainedSourceCore,
+  linkRetainedSourceCore,
+  type RetainedSourceCoreDeclaration,
+} from "./source-core";
 import {
   countedRelationalSourceSitePack,
   relationalSourceSitePack,
@@ -192,7 +196,7 @@ async function artifact(manifest: {
 }
 /** @param core - Optional exact compiled successor.
  * @returns The existing core namespace. Omission retains the original manifest and seed version. */
-async function foundation(core?: typeof retainedSourceSiteCore) {
+async function foundation(core?: RetainedSourceCoreDeclaration) {
   const hash = await canonicalHash({
     rules: siteRules,
     stock: siteStock,
@@ -210,7 +214,16 @@ async function foundation(core?: typeof retainedSourceSiteCore) {
   });
 }
 let base: ReturnType<typeof foundation> | undefined;
-let retainedSourceBase: ReturnType<typeof foundation> | undefined;
+const retainedSourceBase = new Map<RetainedSourceCoreDeclaration, ReturnType<typeof foundation>>();
+/** @param core - Exact selected implementation. @returns Its independently pinned foundation. */
+function siteFoundation(core?: RetainedSourceCoreDeclaration) {
+  if (!core) return (base ??= foundation());
+  const known = retainedSourceBase.get(core);
+  if (known) return known;
+  const next = foundation(core);
+  retainedSourceBase.set(core, next);
+  return next;
+}
 // Install more independent offers than any ordinary role may search. The
 // projection caps inspection and eligible domains separately, while the
 // coordinator still budgets actual measurements and publication trials.
@@ -226,12 +239,12 @@ const maxInstalledSiteLinks = 32;
 export async function installSiteProviders(
   paths: readonly SiteProviderPack[],
   semantics: readonly LinkedSemantics[] = [],
-  sourceCore?: typeof retainedSourceSiteCore,
+  sourceCore?: RetainedSourceCoreDeclaration,
 ): Promise<SiteInstallation> {
   const fault = (message: string): never => {
     throw new ContractFault("InvalidAsset", "/site/installation", message);
   };
-  if (sourceCore !== undefined && sourceCore !== retainedSourceSiteCore)
+  if (sourceCore !== undefined && !isRetainedSourceCore(sourceCore))
     fault("An exact compiled Site core is required");
   const linked = paths.length + semantics.length;
   if (linked > maxInstalledSiteLinks)
@@ -468,9 +481,7 @@ export async function installSiteProviders(
     }));
   const fields = extensions.flatMap((p) => (p.landscape ? [p.landscape] : []));
   if (fields.length > 1) fault("Conflicting survey terrain owners");
-  const core = sourceCore
-    ? await (retainedSourceBase ??= foundation(sourceCore))
-    : await (base ??= foundation());
+  const core = await siteFoundation(sourceCore);
   const artifacts = [core];
   const access = extensions.filter((p) => p.shellAccess !== undefined);
   if (access.length > 1 || access.some((p) => !Object.is(p.shellAccess, "paved-sill/v1")))
@@ -936,7 +947,7 @@ export async function installSiteProviders(
       metadata,
     ),
   });
-  if (sourceCore) linkRetainedSourceCore(metadata, core.pin);
+  if (sourceCore) linkRetainedSourceCore(metadata, core.pin, sourceCore);
   if (connectors) noteConnector(installation);
   if (streets)
     noteBlockStreets(

@@ -27,6 +27,7 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   countedRelationalSourceSitePack,
+  countedRetainedSourceSiteCore,
   installSiteProviders,
   retainedSourceSiteCore,
   restoreSite,
@@ -994,19 +995,19 @@ it("keeps independent source grammars pinned before any paired layout or archive
   expect(original.journal.captureRootCheckpoint()).toEqual(saved);
 }, 15_000);
 
-it("keeps a paired length demand outside the successor direct-birth source grammar", async () => {
-  const v = variants[0];
-  if (!v) throw Error("Missing paired control");
-  const reads: Reading[] = [];
-  const versioned = await installSiteProviders(
-    [...basePacks, assessor(reads)],
-    [],
-    retainedSourceSiteCore,
-  );
-  expect(versioned.stock.hasMeasurements).toBe(true);
-  const attempt = await run(versioned, v, 1.19);
-  expect(attempt.result).toEqual({ kind: "Unresolved", reason: "Unsupported" });
-  expect(attempt.trace.filter(({ phase }) => phase === "providers")).toHaveLength(0);
-  expect(reads).toHaveLength(0);
-  noPublication(attempt);
-}, 15_000);
+it.each([retainedSourceSiteCore, countedRetainedSourceSiteCore])(
+  "keeps a paired length demand outside the successor source grammar ($version)",
+  async (edition) => {
+    const v = variants[0];
+    if (!v) throw Error("Missing paired control");
+    const reads: Reading[] = [];
+    const versioned = await installSiteProviders([...basePacks, assessor(reads)], [], edition);
+    expect(versioned.stock.hasMeasurements).toBe(true);
+    const attempt = await run(versioned, v, 1.19);
+    expect(attempt.result).toEqual({ kind: "Unresolved", reason: "Unsupported" });
+    expect(attempt.trace.filter(({ phase }) => phase === "providers")).toHaveLength(0);
+    expect(reads).toHaveLength(0);
+    noPublication(attempt);
+  },
+  15_000,
+);

@@ -56,14 +56,16 @@ A request, client flag, stock supplier or worker cannot set the descriptor.
 Within that successor, make the **birth carrier and append eligibility
 separate decisions**. The reader uses the surveyed owner's actual birth batch and the verified
 previous record, not an optional recipe key. New writes are deliberately
-limited to a revision-zero, ordinary direct survey; a successor birth
-following unrelated World work is not yet supported.
+limited to a revision-zero survey. The 1.5 core retains its direct-only
+contract. The 1.6 exact core keeps the same ABI and admits `site:count` and
+`site:include` at that birth. It never adds a second package or selector.
+A successor birth following unrelated World work is not yet supported.
 
-| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For unmeasured direct roots replay one selected constructive branch. Counts, signed authorities, paired and rule-derived measurements remain outside the successor. Their existing installations retain their own exact, independently pinned readers. |
-| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.       |
-| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                              |
+| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For unmeasured direct roots replay one selected constructive branch. In 1.6 a direct roster is first reconstructed by narrowing the ordinary population compiler to the one retained cardinality vector; the original bounds, named members and generated IDs must match. Density, coverage, signed authorities and paired/rule-derived measurements remain outside this route. |
+| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.                                                                                                                                |
+| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Routing every supported successor birth through a required original IR avoids
 a World receipt ABI change. The first proof should cover only documented,
@@ -101,6 +103,10 @@ derivations for all existing roots.
   builds all 32 Standard stock links under the same new core with no proof
   package. It can write only through an explicitly installed recipient.
   A separate [measurement test](../../../../tests/integration/generation/site-paired-measurements.test.ts)
-  confirms a paired demand stops before geometry under this core. Counts,
-  broader amendments and an active menu, builder registry or release
-  migration have not been enabled.
+  confirms a paired demand stops before geometry under either core. The
+  counted same-World control preserves four members across the sparse append;
+  changes to the birth count bound and retained role assignment fail even
+  with unchanged native geometry. The direct counted compiler and the
+  single selected proof share the original work account. An admitted signed
+  future remains a no-write refusal. The 1.1 standalone pin, 1.5 direct
+  core, broader amendments and default/release registration are unchanged.
