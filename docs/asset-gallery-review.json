@@ -1297,6 +1297,11 @@
       "sha256": "14465cd40f764a7e4ef20d1c3da643c724e5e18c859021e36af865dd7f08ce9e"
     },
     {
+      "key": "star-wars/delta-7",
+      "image": "asset-packs/star-wars/spacecraft/ships/delta-7/hd.jpg",
+      "sha256": "ce87555fe0163f522b3498cea8348ff997748e43207994d9279cb0c148e335ca"
+    },
+    {
       "key": "star-wars/droid-astromech",
       "image": "asset-packs/star-wars/props/droids/astromech/hd.jpg",
       "sha256": "234ca5b53a791f4bcf9039c371693e1e60a51913c6dbb8b6a0ac102078d46a8a"

@@ -14,6 +14,7 @@ import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar
 import { mainHangarSceneGallery } from "./levels/invisible-hand/main-hangar-scene";
 import { hangarEquipmentCards } from "./props/invisible-hand/hangar-equipment";
 import { droidGallery } from "./props/droids";
+import { delta7Gallery } from "./spacecraft/ships/delta-7";
 import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
 import { tieInterceptorGallery } from "./spacecraft/ships/tie-interceptor";
@@ -134,7 +135,7 @@ export default [
   ...hangarDeckCards,
   ...onDeck(hangarEquipmentCards(starWarsManifest)),
   ...onDeck(droidGallery(starWarsManifest)),
-  ...retractable([eta2Gallery]),
+  ...retractable([eta2Gallery, delta7Gallery]),
   tieFighterGallery,
   tieInterceptorGallery,
   tieBomberGallery,

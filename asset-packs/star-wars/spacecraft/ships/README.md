@@ -14,3 +14,5 @@ The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.
 
 The [ARC-170 Starfighter](arc-170/README.md) has two separate tandem cockpits, adjustable radiator foils and a removable astromech behind the second seat.
+
+The [Delta-7 Jedi Starfighter](delta-7/README.md) has a single cockpit, a configurable astromech mount and a retractable landing stance.
