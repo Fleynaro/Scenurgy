@@ -235,3 +235,51 @@ layout still require independent charging under the original ceiling.
 A missing first owner, extension into the wet strip, only 125 mm of cut,
 a one-byte reserve deficit and a 31.25 mm collision-only tear fail the
 comparison. No World writer, save format or default profile is changed.
+
+## Prepared dry substrate study (not a World write)
+
+The [fresh preflight](../../../../../asset-packs/settlement/specialists/site/prepared-band.ts)
+links two unregistered test editions: `habitat@1.9.0-prepared-dry.1` owns
+`foundationBand: prepared-dry/v1`; `streetjunctions@1.2.0` owns the
+bilateral question. Neither can commission work by itself. Each Director
+`streetjunctions:prepare` term names the **same** group, path reference
+and river as its own bank term, then the run measured from the hub rim,
+finished bearing depth and maximum cut (all in mm). Both groups must agree.
+Admission requires the original hard command on a live, empty, unbranched
+revision-zero timeline. A saved plan, a matching label or an allowance
+alone is insufficient. Only a private survey projection removes the two
+already-consumed study terms. The ordinary Site writer rejects this command.
+
+The existing volume, lane and hub grants bound the XZ footprint and legal
+elevation envelope, but the old ground is only a **surface**. It cannot
+establish natural bearing capacity. The new profile specifies a constructed
+125 mm layer, on the original full-width dry plane, under the requested
+load face. Both runs including the untouched outer 750 mm abutment reserve
+must fit the two dry stations. The [detached probe](../../../../../tests/integration/spatial/collector-substrate.ts)
+checks the original near/far draws, contact and water before building.
+It reuses the retaining builder, with three closed owner-local pieces:
+the first half-pitch on the low hub page and both remaining rectangles
+on the middle page. The high hub page stays unchanged. A separate read of
+the same original command checks all six oriented planes and a single
+closed positive-volume indexed shell per piece on draw and contact,
+without consulting the constructor's section list.
+
+| Axis / seed | Both 13 m×pitch seats | Constructed volume | LOD 0 faces examined | Original three pages + layer arrays (bytes) |
+| ----------- | --------------------: | -----------------: | -------------------: | ------------------------------------------- |
+| Z / 31007   |                221 m² |          27.625 m³ |                4,470 | 128,572 / 167,762 / 167,490                 |
+| X / 7376    |                234 m² |           29.25 m³ |                4,550 | 131,548 / 158,758 / 128,892                 |
+
+Both request a 250 mm seat drop; 375 mm is necessary including the new
+layer. Total additional raw arrays across owners: 8,064 / 6,192 / 4,320 B
+for LOD 0/1/2. These are not final packet sizes. No existing ground is cut,
+no route lifted, no foundation installed and no bridge published. A future
+writer must bind both commissions in the original fresh terrain batch,
+replace only the admitted approach and excavation masks, retain the
+untouched outer collar and liquid, and prove the resulting grouped loads,
+apertures and contacts independently again on cold replay.
+
+Reproduce with
+`npx vitest run tests/integration/spatial/collector-banks.test.ts -t "commissioned ground band"`.
+The controls include reversed scopes, foreign command or copied provider,
+lost half-pitch, moved physical ground, wet overreach, missing consent,
+insufficient cut, clipped render, torn solid, reduced byte cap and cancellation.

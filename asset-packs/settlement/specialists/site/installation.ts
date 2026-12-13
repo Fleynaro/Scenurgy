@@ -1,3 +1,4 @@
+import { preparedDrySitePack, preparedJunctionSitePack } from "./prepared-pair";
 import { shoulderAssessment } from "./hillside";
 import { portalSitePack } from "./portals";
 import {
@@ -424,16 +425,31 @@ export async function installSiteProviders(
   if (paths.some((p) => p.namespace === streetLaneSitePack.namespace && p !== streetLaneSitePack))
     fault("Street lanes require the exact urban collector reader");
   if (lanes && !fronts) fault("Street lanes require installed signed street fronts");
-  const banks = paths.includes(collectorBankSitePack);
+  // Neither a patch of metadata nor a copied version identifier supplies
+  // the other half's construction authority. Both modules must be genuine.
+  const prepared = paths.includes(preparedJunctionSitePack);
+  if (
+    prepared !== paths.includes(preparedDrySitePack) ||
+    paths.some(
+      (p) =>
+        p !== preparedDrySitePack &&
+        (p.landscape?.foundationBand !== undefined ||
+          (p.namespace === preparedDrySitePack.namespace &&
+            p.version === preparedDrySitePack.version)),
+    )
+  )
+    fault("Prepared ground requires its exact bilateral junction edition");
+  const banks = prepared || paths.includes(collectorBankSitePack);
   const junctions = banks || paths.includes(streetJunctionSitePack);
   if (
     paths.some(
       (p) =>
         p.namespace === streetJunctionSitePack.namespace &&
         p !== streetJunctionSitePack &&
-        p !== collectorBankSitePack,
+        p !== collectorBankSitePack &&
+        p !== preparedJunctionSitePack,
     ) ||
-    (banks && paths.includes(streetJunctionSitePack))
+    paths.filter((p) => p.namespace === streetJunctionSitePack.namespace).length > 1
   )
     fault("Street junctions require the exact at-grade junction reader");
   if (junctions && !lanes) fault("Street junctions require the linked two-way collector authority");
@@ -742,6 +758,7 @@ export async function installSiteProviders(
             provider: p.landscape.provider,
             version: p.landscape.version,
             ...(p.landscape.finish && { finish: p.landscape.finish }),
+            ...(p.landscape.foundationBand && { foundationBand: p.landscape.foundationBand }),
             ...(p.landscape.drainage && { drainage: p.landscape.drainage }),
             ...(p.landscape.shoulder && { shoulder: p.landscape.shoulder }),
             ...(p.landscape.contour !== undefined && { contour: p.landscape.contour }),

@@ -1,5 +1,17 @@
+import {
+  preparedDrySitePack,
+  preparedJunctionSitePack,
+  reviewPreparedBand,
+} from "@scenurgy/settlement-pack/transport/prepared-band";
+import {
+  urbanLateralSitePack,
+  urbanContactSitePack,
+} from "@scenurgy/settlement-pack/specialists/input";
+import { compactCommercialSiteBuildings } from "@scenurgy/buildings-pack/site";
+import { proposeBeds, assessBeds } from "./collector-substrate";
+import { dryWindow } from "./collector-foundations";
 import { expect, it } from "vitest";
-import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { author, canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import { siteDraft, restoreSite, siteGeneration } from "@scenurgy/settlement-pack/specialists";
 import {
@@ -27,7 +39,11 @@ import {
   collectorBankCatalog,
   urbanContactCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
-import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import {
+  installPinnedSiteProviders,
+  bundledSite,
+  siteForLock,
+} from "../../../apps/client/composition/site-installation";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import {
   splitCollectorSheets,
@@ -717,3 +733,236 @@ it("refuses unpaired, out-of-page, occupied, mismatched or ungraded bank grants 
   ])
     expect(await birth(31007, attempt)).toBeUndefined();
 }, 35000);
+
+function studyKit(ground = preparedDrySitePack, junction = preparedJunctionSitePack) {
+  return installPinnedSiteProviders(
+    [
+      ["blockstreet", "1.0.0"],
+      ["civic-fixtures", "1.0.0"],
+      ["district", "1.0.0"],
+      ["feeder", "1.0.0"],
+      ["feederbranches", "1.0.0"],
+      ["fold", "1.0.0-4500.205.either"],
+      ["furnish", "1.0.0"],
+      ["hollow", "1.1.0"],
+      ["karst", "1.2.0"],
+      ["move", "1.0.0"],
+      ["orientation", "1.0.0"],
+      ["palette", "1.1.0"],
+      ["parcelinfill", "1.0.0"],
+      ["props", "1.0.0"],
+      ["regional", "1.0.0"],
+      ["rift", "1.2.0-4500.205.either.4850.38"],
+      ["rooms", "1.6.0"],
+      ["rural-fittings", "1.0.0"],
+      ["station-fixtures", "1.0.0"],
+      ["street-fixtures", "1.1.0"],
+      ["streetfronts", "1.0.0"],
+      ["streetlanes", "1.0.0"],
+      ["streetribbons", "1.0.0"],
+      ["streetsections", "1.0.0"],
+      ["traverse", "1.0.0"],
+      ["urbanblocks", "1.0.0"],
+      ["utility-fixtures", "1.0.0"],
+    ],
+    [ground, junction, urbanLateralSitePack, urbanContactSitePack, compactCommercialSiteBuildings],
+  );
+}
+
+function studySource(
+  seed: number,
+  catalog: string,
+  pitch: number,
+  lane: number,
+  rotate: boolean,
+  reverse: boolean,
+) {
+  const genesis = {
+    world: id("fresh"),
+    timeline: id("start"),
+    seed: parseWorldSeed(seed),
+    catalog,
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const journal = new WorldJournal(genesis);
+  const { site } = bankRequest(pitch, lane, rotate, reverse);
+  const draft = siteDraft(genesis, site);
+  const grant = (i: number, reach = 13000, drop = 250, cut = 375, path = i) => {
+    const z = site.frontages[i];
+    if (!z) throw Error("No zone");
+    return author.require(
+      "prepare" + String(i),
+      "streetjunctions:prepare",
+      z.id,
+      author.shape("frontage" + String(path) + "Bank"),
+      z.bank.river,
+      reach,
+      drop,
+      cut,
+    );
+  };
+  const input = (a = grant(0), b: ReturnType<typeof grant> | null = grant(1)) =>
+    canonicalJson({
+      ...draft,
+      expectedRevision: 0,
+      constraints: [...draft.constraints, a, ...(b ? [b] : [])],
+    });
+  return { journal, draft, grant, input };
+}
+
+it.each([
+  [31007, 8.5, 3, false],
+  [7376, 9, 3.25, true],
+] as const)(
+  "measures a fresh commissioned ground band, seed %i",
+  async (seed, pitch, lane, rotate) => {
+    const kit = await studyKit();
+    expect(kit.metadata.lock).toBe(
+      "5a5da0a1194589baef4d92e3ae1d7bb2adc49d83591d343c854f0f9c9d529db1",
+    );
+    const { journal, input } = studySource(seed, kit.metadata.lock, pitch, lane, rotate, false);
+    const initial = journal.snapshot();
+    const work = new AbortController();
+    const proof = await reviewPreparedBand(journal, kit, input(), work.signal);
+    // A separate recipient re-admits the original JSON. A command hash or an old field by itself is never accepted as a source.
+    const receiver = await reviewPreparedBand(
+      new WorldJournal(journal.head()),
+      kit,
+      input(),
+      signal,
+    );
+    const reversed = studySource(seed, kit.metadata.lock, pitch, lane, rotate, true);
+    const other = await reviewPreparedBand(reversed.journal, kit, reversed.input(), signal);
+    if (!proof || !receiver || !other) throw Error("Unmeasured source");
+    expect(receiver.source).toBe(proof.source);
+    expect(other.source).not.toEqual(proof.source);
+    expect(other.pages).toEqual(proof.pages);
+    expect(other.section).toEqual(proof.section);
+    expect(other.field.plan.blockStreets).toEqual(proof.field.plan.blockStreets);
+    expect(proof.field.plan.districts).toHaveLength(4);
+    const [lo, mid, hi] = await Promise.all(proof.pages.map((p) => read(proof.field, p)));
+    if (!lo || !mid || !hi) throw Error("Missing ordered owners");
+    const held = [lo, mid, hi] as const;
+
+    // The far wet edge remains real and untouched. The historic study
+    // permits no such overrun, even before imposing our tighter run bound.
+    const beyond = (M * pitch) / 2 - 0.125;
+    const stream = splitWetCourse(mid.near, mid.body, signal);
+    if (!stream) throw Error("Missing protected liquid");
+    const overlap = box(proof.section, (-M * pitch) / 2 + beyond, (M * pitch) / 2);
+    const water = new Survey().read(stream.fluid, overlap);
+    expect(water?.faces.some((f) => clippedPatchElevation(f, overlap))).toBe(true);
+    expect(dryWindow(proof.section, held, beyond, signal)).toBeUndefined();
+
+    // Remove supporting contact under the first half pitch on its actual
+    // donor, leaving the visible plane and every address unchanged.
+    const broken = structuredClone(lo.body);
+    const strip = box(proof.section, (M * pitch) / 2, (M * pitch) / 2 + pitch / 2);
+    let moved = 0;
+    for (let i = 0; i < broken.positions.length; i += 3) {
+      const x = Number(broken.positions[i]) * L,
+        z = Number(broken.positions[i + 2]) * L;
+      if (
+        x >= strip.x0 &&
+        x <= strip.x1 &&
+        z >= strip.z0 &&
+        z <= strip.z1 &&
+        broken.positions[i + 1] === proof.section.bed
+      ) {
+        broken.positions[i + 1] = proof.section.bed - 0.03125;
+        moved++;
+      }
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(proposeBeds(proof, [{ ...lo, body: broken }, mid, hi], 0, signal)).toBeUndefined();
+    expect(proposeBeds(proof, [mid, mid, hi], 0, signal)).toBeUndefined();
+
+    const report = [];
+    for (const level of [0, 1, 2] as const) {
+      const models = proposeBeds(proof, held, level, signal);
+      if (!models) throw Error("No closed candidate");
+      const result = assessBeds(receiver, held, level, models, signal);
+      if (!result) throw Error("No independent bearing");
+      expect(result.area).toBe(26 * pitch);
+      expect(result.volume).toBe((26 * pitch) / 8);
+      expect(result.upper).toBe(-0.25);
+      expect(result.lower).toBe(-0.375);
+      expect(result.faces).toBeLessThan(8192);
+      expect(result.bytes).toBe([8064, 6192, 4320][level]);
+      expect(result.charges[2]).toBe(hi.charge);
+      expect(assessBeds(other, held, level, models, signal)).toBeUndefined();
+      expect(
+        assessBeds(proof, held, level, models, signal, Math.max(...result.charges) - 1),
+      ).toBeUndefined();
+      const short = structuredClone(models),
+        low = short[0],
+        middle = short[1];
+      if (!low || !middle) throw Error("Missing half-pitch");
+      expect(
+        assessBeds(
+          proof,
+          held,
+          level,
+          [{ ...low, frame: middle.frame }, ...short.slice(1)],
+          signal,
+        ),
+      ).toBeUndefined();
+      const body = middle.collision[0];
+      body.positions[1] = Number(body.positions[1]) - 0.03125;
+      expect(assessBeds(proof, held, level, short, signal)).toBeUndefined();
+      const draw = low.geometry[0];
+      draw.indices[0] = Number(draw.indices[1]);
+      expect(assessBeds(proof, held, level, [low, ...models.slice(1)], signal)).toBeUndefined();
+      report.push(models.map((m) => m.collision[0]));
+    }
+    expect(report[1]).toEqual(report[0]);
+    expect(report[2]).toEqual(report[0]);
+    work.abort();
+    expect(proposeBeds(proof, held, 0, signal)).toBeUndefined();
+    expect(journal.head()).toBe(initial.head);
+    expect(journal.read()).toBe(initial.view);
+    expect(journal.commandReceipts(0, 1)).toEqual([]);
+    expect(journal.batches(undefined, 1)).toEqual([]);
+  },
+  40000,
+);
+
+it("requires original typed reciprocal consent and never dispatches the commissioned ground band to the writer", async () => {
+  const kit = await studyKit();
+  const { journal, grant, input, draft } = studySource(
+    31007,
+    kit.metadata.lock,
+    8.5,
+    3,
+    false,
+    false,
+  );
+  const start = journal.snapshot();
+  const old = await siteForLock(collectorBankCatalog);
+  const archived = studySource(31007, old.metadata.lock, 8.5, 3, false, false);
+  expect(await reviewPreparedBand(archived.journal, old, archived.input(), signal)).toBeUndefined();
+  expect(await reviewPreparedBand(journal, { ...kit }, input(), signal)).toBeUndefined();
+  await expect(studyKit({ ...preparedDrySitePack })).rejects.toThrow();
+  await expect(studyKit(preparedDrySitePack, { ...preparedJunctionSitePack })).rejects.toThrow();
+  for (const command of [
+    canonicalJson({ ...draft, expectedRevision: 0 }),
+    input(grant(0), null),
+    input(grant(0), grant(1, 13000, 250, 375, 0)),
+    input(grant(0), grant(1, 12500)),
+    input(grant(0, 13000, 250, 250), grant(1, 13000, 250, 250)),
+    input(grant(0, 13100), grant(1, 13100)),
+    input(grant(0, 30000), grant(1, 30000)),
+    canonicalJson({ ...draft, constraints: [...draft.constraints, grant(0), grant(1)] }),
+  ])
+    expect(await reviewPreparedBand(journal, kit, command, signal)).toBeUndefined();
+  expect(await reviewPreparedBand(journal, kit, input(), AbortSignal.abort())).toBeUndefined();
+  const host = await siteGeneration(journal, undefined, { installation: kit });
+  const result = await host.handle(input(), signal);
+  expect(result.kind).toBe("Unresolved");
+  expect(journal.head()).toBe(start.head);
+  expect(journal.read()).toBe(start.view);
+  expect(journal.commandReceipts(0, 1)).toEqual([]);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+}, 30000);

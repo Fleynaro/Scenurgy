@@ -8,6 +8,8 @@ import type { Tile } from "./terrain";
 /** A single installed surface owns a connected field. A plan cannot accidentally
  * combine two production algorithms across a seam or between writer and reader. */
 export interface SiteGroundProvider {
+  /** Optional commissioned ground preparation, never an inference about unseen strata. */
+  readonly foundationBand?: "prepared-dry/v1";
   /** Qualified provider of the existing site:Surface type. */ readonly provider: string;
   /** Increment whenever the physical proposal or its interpretation changes. */ readonly version: string;
   /** Worker-local deterministic field. No World or renderer is passed. */
