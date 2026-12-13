@@ -2,7 +2,7 @@
 
 [Star Wars levels](../README.md) · [Standard Levels](../../../levels/README.md) · [Original reference folders](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple)
 
-These nine model builders are independent: the Jedi Archives, a skylight hall and a processional hall; the High Council Chamber and Star Map Rotunda; the Window Gallery, Processional Stair, Gilded Arcade and Lantern Passage. The [Star Wars Databank](https://www.starwars.com/databank/jedi-temple) identifies Coruscant's Jedi Temple. Architecture without a confirmed official room name uses a descriptive model name. The reference images inform the defaults; they are not baked textures and their room placement is not assumed.
+The original nine model builders are independent: the Jedi Archives, a skylight hall and a processional hall; the High Council Chamber and Star Map Rotunda; the Window Gallery, Processional Stair, Gilded Arcade and Lantern Passage. The [Star Wars Databank](https://www.starwars.com/databank/jedi-temple) identifies Coruscant's Jedi Temple. Architecture without a confirmed official room name uses a descriptive model name. The reference images inform the defaults; they are not baked textures and their room placement is not assumed.
 
 Open **Model library → Star Wars → Levels** to edit each module. The three families are also exported as independent TypeScript entry points:
 
@@ -11,6 +11,10 @@ Open **Model library → Star Wars → Levels** to edit each module. The three f
 | `@scenurgy/star-wars-pack/levels/jedi-temple/halls` | [Archives](halls/archives/README.md), [Skylight Hall](halls/skylight/README.md) and [Processional Hall](halls/processional/README.md) |
 | `@scenurgy/star-wars-pack/levels/jedi-temple/towers` | [High Council Chamber](towers/council/README.md) and [Star Map Rotunda](towers/rotunda/README.md) |
 | `@scenurgy/star-wars-pack/levels/jedi-temple/corridors` | [Window Gallery](corridors/window-gallery/README.md), [Processional Stair](corridors/processional-stair/README.md), [Gilded Arcade](corridors/gilded-arcade/README.md) and [Lantern Passage](corridors/lantern-passage/README.md) |
+
+The [additional screenshots](https://github.com/Fleynaro/WorldGen/tree/main/model_references/star_wars/Jedi%20Temple/%D0%B5%D1%89%D0%B5) add independent annex rooms, two corridor families and a hangar. The [annex](annex/README.md) includes the Archives Stack Hall, Beacon Room, Briefing Room, Laboratory, Terminal Colonnade and Blue-Runner Colonnade. Both colonnades have optional left/right quarter-turns, not just rotated straight modules. The [hangar](hangar/README.md) can be assembled without aircraft, or with instances of the existing LAAT/i, and has separately editable fixtures.
+
+The [official episode gallery](https://www.starwars.com/series/clone-wars/voices-episode-gallery) confirms the name Jedi Temple hangar. The shape and paired parked aircraft are from the supplied classic **Movie Battles II** references, not an asserted recreation of that episode. Beacon Room, Briefing Room and Laboratory are the labels on the [mod author's annotated map](https://www.moddb.com/mods/movie-battles-ii/news/jedi-temple-and-cloud-city-updates). Its revised layout is not a map of the classic hangar. The Archives Stack Hall is not the separately named Jedi Holocron Vault.
 
 ## Seam contract
 

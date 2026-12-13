@@ -4,6 +4,7 @@ import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
 import { templeCorridorSymbols } from "./levels/jedi-temple/corridors/identity";
 import { jediHallSymbols } from "./levels/jedi-temple/halls/identity";
+import { templeHangarSymbols } from "./levels/jedi-temple/hangar/identity";
 import { jediTowerSymbols } from "./levels/jedi-temple/towers/identity";
 import { shipLayoutSymbols } from "./levels/invisible-hand/ship-layout/identity";
 import { broadsideSymbols } from "./levels/invisible-hand/broadside-gun-deck/identity";
@@ -431,6 +432,7 @@ export const starWarsManifest = {
     ...templeCorridorSymbols,
     ...jediHallSymbols,
     ...jediTowerSymbols,
+    ...templeHangarSymbols,
   ],
 } as const;
 

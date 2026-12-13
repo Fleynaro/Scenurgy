@@ -15,6 +15,12 @@ import {
   type Run,
   type Socket,
 } from "@scenurgy/levels-pack";
+import {
+  buildBlueColonnade,
+  buildTerminalColonnade,
+  jediAnnexBuilders,
+} from "@scenurgy/star-wars-pack/levels/jedi-temple/annex";
+import { buildTempleHangar } from "@scenurgy/star-wars-pack/levels/jedi-temple/hangar";
 import { templeCorridorBuilders } from "@scenurgy/star-wars-pack/levels/jedi-temple/corridors";
 import {
   buildJediArchives,
@@ -39,6 +45,8 @@ interface Module {
 }
 const variants: readonly (readonly [string, (lod: Detail) => Module | Promise<Module>])[] = [
   ...templeCorridorBuilders.map((b) => [b.id, (lod: Detail) => b.build(lod)] as const),
+  ...jediAnnexBuilders.map((b) => [b.id, (lod: Detail) => b.build(lod)] as const),
+  ["Jedi Temple Hangar", buildTempleHangar],
   ["Jedi Archives", buildJediArchives],
   ["Skylight Hall", buildTempleSkylightHall],
   ["Processional Hall", buildTempleProcessionalHall],
@@ -202,8 +210,7 @@ for (const [name, build] of variants) {
             );
         }
       }
-      expect(contacts[1]).toEqual(contacts[0]);
-      expect(contacts[2]).toEqual(contacts[0]);
+      expect(contacts.size).toBe(1);
     },
     30_000,
   );
@@ -279,3 +286,52 @@ it("mates a room directly to an elevated stair exit without flattening its floor
   expect(hasFloorContact(stairs.contact, probe(upper, -0.08, 0))).toBe(true);
   expect(obstructs({ positions: output }, upper)).toBe(false);
 });
+
+it.each([
+  { build: buildTerminalColonnade, turn: 1 as const },
+  { build: buildBlueColonnade, turn: -1 as const },
+])(
+  "connects the turned Annex exit directly to the occupied hangar ($turn)",
+  async ({ build, turn }) => {
+    for (const lod of [0, 1, 2] as const) {
+      // Swap terminal/hangar tiers. The rigid join may not rely on a matching render LOD.
+      const [corridor, hangar] = await Promise.all([
+        build(lod, { turn }),
+        buildTempleHangar(lod === 0 ? 2 : 0),
+      ]);
+      const a = corridor.sockets.find((socket) => socket.via === "back");
+      const b = hangar.sockets[0];
+      if (!a || !b) throw Error("Missing new Temple passage");
+      expect(Math.abs(Math.cos(a.yaw))).toBeCloseTo(1, 8);
+      expect(Math.abs(Math.sin(b.yaw))).toBeCloseTo(1, 8);
+      expect([a.width, a.height, a.profile]).toEqual([b.width, b.height, b.profile]);
+      const yaw = a.yaw + Math.PI - b.yaw;
+      const c = Math.cos(yaw),
+        s = Math.sin(yaw);
+      // Translate the already-built neighbour to the same floor datum;
+      // neither generator knows or stretches to accommodate its partner.
+      const move = (p: Float32Array) => {
+        const out = new Float32Array(p.length);
+        for (let i = 0; i < p.length; i += 3) {
+          const x = (p[i] ?? NaN) - b.at[0],
+            y = (p[i + 1] ?? NaN) - b.at[1],
+            z = (p[i + 2] ?? NaN) - b.at[2];
+          out.set([a.at[0] + x * c - z * s, a.at[1] + y, a.at[2] + x * s + z * c], i);
+        }
+        return out;
+      };
+      const after = move(hangar.contact);
+      for (const d of [-0.32, 0, 0.32]) {
+        expect(hasFloorContact(corridor.contact, probe(a, -0.08, a.width * d))).toBe(true);
+        expect(hasFloorContact(after, probe(a, 0.08, a.width * d))).toBe(true);
+      }
+      expect(obstructs({ positions: corridor.contact }, a)).toBe(false);
+      expect(obstructs({ positions: after }, a)).toBe(false);
+      expect(corridor.complete.some((mesh) => obstructs(mesh, a))).toBe(false);
+      expect(
+        hangar.complete.some((mesh) => obstructs({ ...mesh, positions: move(mesh.positions) }, a)),
+      ).toBe(false);
+    }
+  },
+  30_000,
+);
