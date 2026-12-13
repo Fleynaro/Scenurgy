@@ -863,6 +863,16 @@ The [Arclight catalog cases](../tests/integration/assets/arclight-catalog.test.t
 
 **Stable inspection slots across visual detail, 2026-12-12.** The [reference inspection lease](../apps/client/world/README.md) now retains a visible slot even when a distant mesh still includes its parent part and all ports. [Cold World and native material checks](../tests/integration/generation/furnishing-lod-slots.test.ts) preserve the old lease when one real indexed insert is omitted and allow a retessellated replacement that retains it. This does not revise the global SDK contract for lightweight visual output or native simulation.
 
+**Physical local light boundary, 2026-12-13.** Current Streetscape
+diffusers are visible opaque stock, and their optional mounting points
+are inside the chambers. [Independent indexed reads](../tests/integration/assets/site-street-light-boundary.test.ts)
+on both detail tiers of recovered World fixtures find obstruction at the
+actual mount, not an emitted source. A short exterior candidate does not
+grant transport, photometric behavior or World state. The linked provider
+rejects an added photometric record even under a renewed recipe digest.
+A new versioned source, verification and bounded resident consumer are
+still required; the earlier appearance tests do not establish them.
+
 ### P17
 
 **Release checks may accept missing evidence or rewrite visual references**
