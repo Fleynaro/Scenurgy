@@ -370,6 +370,7 @@ export {
   plumeSitePack,
   contourSitePack,
   seatedSitePack,
+  hillsideSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

@@ -1,3 +1,4 @@
+export { hillsideIssue } from "./hillside";
 export {
   installedSite,
   districtSitePack,
@@ -39,6 +40,7 @@ export {
   plumeSitePack,
   contourSitePack,
   seatedSitePack,
+  hillsideSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

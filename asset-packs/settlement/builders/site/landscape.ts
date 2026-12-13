@@ -176,7 +176,8 @@ export function land(
  * @param finish - Pinned palette and scatter tier; absent for the historical field.
  * @param contours - Same local dry fan used by the actual support mesh.
  * @param seat - Base dry elevation before a fan displacement. A signed
- * installation may need the same half-cells as its clipped ground. */
+ * installation may need the same half-cells as its clipped ground.
+ * @param crownFit - Optional metric slope response of the installed tree cohort. */
 export function cover(
   s: Stock,
   p: SitePlan,
@@ -187,9 +188,10 @@ export function cover(
   finish?: SiteGroundProvider["finish"],
   contours?: ContourField,
   seat = elevation,
+  crownFit?: number,
 ): void {
   if (finish) {
-    woodland(s, p, x, z, tile, keyCell, seat, finish, contours);
+    woodland(s, p, x, z, tile, keyCell, seat, finish, contours, crownFit);
     return;
   }
   const cs = p.cellSize,
@@ -510,7 +512,18 @@ export function surfaceFeatures(
     for (let x = 0; x < p.size; x++) {
       const tile = p.tiles[z * p.size + x];
       if (!tile) throw Error("Missing site tile");
-      cover(s, p, x, z, tile, undefined, registry.landscape?.finish, contours);
+      cover(
+        s,
+        p,
+        x,
+        z,
+        tile,
+        undefined,
+        registry.landscape?.finish,
+        contours,
+        elevation,
+        registry.landscape?.crownFit,
+      );
       if (tile.road)
         road(
           s,

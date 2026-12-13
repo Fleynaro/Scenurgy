@@ -1,6 +1,7 @@
 export { LandscapeSampler, landscapeVersion } from "./sampler";
 export type { LandscapeControls, LandscapeSample, PreservedLandscape } from "./sampler";
 export type { LandscapeBiome, LandscapeClimate } from "./climate";
+export { hillsideCrown, hillsideLimits } from "./hillside";
 export { habitatFinish } from "./finish";
 export { landscapeLayers } from "./layers";
 export type { LandscapeLayers } from "./layers";

@@ -1,5 +1,5 @@
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
-import { residentTree } from "@scenurgy/nature-pack/landscape";
+import { residentTree, hillsideCrown } from "@scenurgy/nature-pack/landscape";
 import { grass, rock, shrub } from "@scenurgy/nature-pack/understory";
 import type { PlantTier, SitePlant } from "./plant";
 import { mix, noise, type SiteMaterial, type SitePoint, type Stock } from "./stream";
@@ -133,6 +133,7 @@ const growthSeed = (seed: number) => 1 + (seed % 999999);
 /** @param s - Survey frame. @param p - Admitted ecological habit.
  * @param tier - Inspection / resident / distant. @param id - Stable prefix.
  * @param clustered - Resolve compact shoots, solid lobes or perforated leaf fans.
+ * @param rise - Effective local uplift in metres under this growth envelope.
  * The habit merely weights continuous axes. Every specimen gets independent
  * pigment, depth, asymmetric crown and leader variation, without selecting
  * a gallery preset or redrawing the distribution at a different LOD. */
@@ -142,6 +143,7 @@ export function naturePlant(
   tier: PlantTier,
   id: string,
   clustered: boolean | "plumes" = false,
+  rise = 0,
 ) {
   const { form, radius, height } = p;
   const seed = growthSeed(p.seed),
@@ -182,16 +184,23 @@ export function naturePlant(
     pale = form === "birch";
   const step = (base: number, spread: number, lane: number) =>
     Math.round(100 * (base + spread * draw(lane))) / 100;
+  const traits = hillsideCrown(
+    height,
+    rise,
+    step(needle ? 0.13 : pale ? 0.33 : 0.24, 0.12, 1),
+    step(form === "spruce" ? 0.33 : 0.04, 0.1, 5),
+    step(needle ? 0.07 : 0.46, 0.2, 6),
+  );
   const source = residentTree(
     {
       seed,
       needle: needle ? 1 : 0,
-      crownBase: step(needle ? 0.13 : pale ? 0.33 : 0.24, 0.12, 1),
+      crownBase: traits.crownBase,
       peak: step(needle ? 0.08 : 0.39, 0.14, 2),
       leader: step(needle ? 0.91 : pale ? 0.78 : 0.51, 0.09, 3),
       upper: step(needle ? 0.88 : 0.27, 0.18, 4),
-      droop: step(form === "spruce" ? 0.33 : 0.04, 0.1, 5),
-      lift: step(needle ? 0.07 : 0.46, 0.2, 6),
+      droop: traits.droop,
+      lift: traits.lift,
       irregularity: step(needle ? 0.15 : 0.24, 0.19, 7),
       depth: step(0.82, 0.19, 8),
       bark: pale ? 0xcfc9b6 : mix(0x43362a, 0x866442, draw(9)),
@@ -207,7 +216,7 @@ export function naturePlant(
   // stem outside the 32-vertex patch envelope; index only its sprays.
   const index =
     clustered === "plumes" && tier === 1 ? "tree" : clustered && tier !== 2 ? "sprays" : undefined;
-  transplant(s, source, id, radius, height, false, index);
+  transplant(s, source, id, radius * traits.width, traits.height, false, index);
 }
 
 /** @param s - Outcrop frame. @param id - Signed station namespace.

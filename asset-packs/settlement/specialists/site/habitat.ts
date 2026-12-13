@@ -1,3 +1,4 @@
+import { hillsideAssessment } from "./hillside";
 import { habitatStation, highlandStation } from "@scenurgy/nature-pack/landscape";
 import { siteRoot } from "../../semantics/site-stock";
 import type { SiteProviderPack } from "./installation";
@@ -185,5 +186,25 @@ export const seatedSitePack: SiteProviderPack = {
     cascade: "spill/v1",
     contour: 1,
     rootSeat: "halves/v1",
+  },
+};
+
+/** The same measured ground and signed population as 1.9, with branch
+ * envelopes conditioned on the actual upslope pressure at each collar. */
+export const hillsideSitePack: SiteProviderPack = {
+  ...seatedSitePack,
+  version: "1.10.0",
+  assessments: [hillsideAssessment],
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.10.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
   },
 };

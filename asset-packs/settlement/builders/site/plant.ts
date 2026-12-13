@@ -470,12 +470,14 @@ function grass(s: Stock, p: SitePlant, tier: PlantTier): void {
 
 /** @param s - Plant-local origin at the accepted ground interface.
  * @param p - Growth habit and dimensions. @param tier - Requested geometry only.
- * @param finish - Pinned woodland contract; never selected from camera distance. */
+ * @param finish - Pinned woodland contract; never selected from camera distance.
+ * @param rise - Effective incident rise across the unscaled crown, in metres. */
 export function plant(
   s: Stock,
   p: SitePlant,
   tier: PlantTier,
   finish: NonNullable<SiteGroundProvider["finish"]>,
+  rise = 0,
 ): void {
   const { form, seed, height: h, radius: r } = p;
   if (finish === "woodland/v3" || finish === "woodland/v4" || finish === "woodland/v5") {
@@ -485,6 +487,7 @@ export function plant(
       tier,
       label(p),
       finish === "woodland/v5" ? "plumes" : finish === "woodland/v4",
+      rise,
     );
     return;
   }

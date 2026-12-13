@@ -52,6 +52,8 @@ export interface SiteFrontier {
   readonly contour?: SiteGroundProvider["contour"];
   /** Optional station receiver on the clipped signed ground; immutable across LODs. */
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
+  /** Same continuous uphill response as the original field. */
+  readonly crownFit?: SiteGroundProvider["crownFit"];
   /** Previously admitted caps must include new exterior offers. */
   readonly limits?: NonNullable<SiteRequest["typeLimits"]>;
   /** @param x - Signed column. @param z - Signed row.
@@ -210,6 +212,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
+    ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
     ...(request.typeLimits && { limits: request.typeLimits }),
     sample(x, z) {
       if (

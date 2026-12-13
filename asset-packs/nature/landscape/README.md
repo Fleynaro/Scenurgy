@@ -151,3 +151,15 @@ unsupported grades, then stores each root on its measured face to the
 nearest millimetre. A barren owner is valid. These are visual planting
 reservations, not a collision grant or a guarantee that every moving leaf
 would clear every slope.
+
+## Resident hillside growth
+
+[The optional response](hillside.ts) takes a measured open-grown height and
+uphill rise in metres, plus the species' existing branch start, droop and
+lift fractions. Raising the first limb, turning shoots upward, narrowing
+the reservation and extending the leader are continuous responses, not a
+second species catalogue. Zero pressure returns the historical dimensions.
+[Habitat 1.10](../../settlement/builders/site/README.md#measured-uphill-crowns)
+weights this rise by the installed `crownFit` in [0, 1] and checks extreme
+retained dry pockets separately. No emergency tree thinning, pin movement,
+new camera-dependent growth or field modification is authorised here.

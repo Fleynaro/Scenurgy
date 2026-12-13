@@ -646,6 +646,67 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Measured uphill crowns
+
+**Optional, not the default.** The [1.10 habitat](../../specialists/site/habitat.ts)
+places the same specimens as 1.9. It measures the rise within each tree's
+unadapted reservation on the local ground before calling [Nature's growth
+response](../../../nature/landscape/hillside.ts). The centre station, four
+corners, axes and incident fan diagonals matter: a jittered trunk can be on
+the lee side of a summit higher than all four corners. This does not move
+a root, choose another species, consume a new random draw or alter the
+shoreline. The guard is on **growth**, not on water or on site selection.
+
+[Independent ray checks](../../../../tests/integration/settlement/slope.test.ts)
+recover both catalogues through World, inspect actual indexed leaf vertices
+against the delivered ground and water, and pin the previous streams. Counts
+below mean trees with a vertex deeper than 5 cm, near / far, in 1.9. All
+three 1.10 surveys had **zero vertex intrusions beyond 1 mm** at either tier.
+They are not proofs of every triangle interior or of wind clearance.
+
+| Cold survey | Trees | Buried before | Conifers in low / high quartile | Near triangles / bytes / draws, either lock |
+| --- | ---: | ---: | ---: | ---: |
+| Paired lakes, 4.25 m pitch | 257 | 87 / 66 | 36 / 57 of 64 | 83,748 / 5,226,288 / 10 |
+| Lake and north outlet, 3.29 m | 382 | 81 / 68 | 50 / 72 of 95 | 123,458 / 7,626,388 / 10 |
+| Lake and west outlet, 3.70 m | 359 | 29 / 25 | 20 / 27 of 89 | 116,955 / 7,289,850 / 10 |
+
+Actual Babylon WebGL2, Chromium software rendering, 1,000 × 680. Same seed
+356093 and same camera at (−9, 51, −80), target (0, 10, 3), FOV 0.77.
+These are unedited outputs of the paired near packets, not gallery models.
+
+![Before: low limbs merge into steep ground](hillside-before.jpg)
+![Optional hillside growth: exposed trunks and lifted lower limbs](hillside-after.jpg)
+
+**Visual limitation:** some stems on very steep slopes look too tall and
+thin. Avoid claiming realistic cliffs. A future asymmetric canopy could keep
+more of the low, downhill foliage. Woody collision changes with the measured
+growth; ground contacts and tree identities stay fixed. A separate near
+Havok/vision probe checks six surface classes, including sight through
+non-solid foliage, not native cooking of every distant tree.
+
+**What if the outlet is far away?** The [signed test](../../../../tests/integration/settlement/slope-range.ts)
+follows the two outward river ports to 5×5 windows 79,037 stations
+beyond the surveyed rim (about 260 and 292 km). It does not
+generate the intervening pages. Both tiers match in height and wet/dry
+membership at every endpoint of every shared affine cut, including edges
+split differently by their neighbours. Thirty-one transverse sections per
+window vary in both width and centre. A full outer ring provides grade for
+the interior 3×3; on 1.9, 50/226 and 29/330 near crowns intruded there.
+None did at either 1.10 tier. Peak near transfer plus native input was
+857,774 B under the unchanged 1.5 MiB ceiling. These are extended channels,
+not evidence of new remote lake discovery or a mobile benchmark.
+
+**What if a hard forest pin sits at the bottom of a one-station, 40 m
+sink?** The [1.10 survey check](../../specialists/site/hillside.ts) inspects
+up to 64 extreme uncut dry pockets, both tiers, and supplies a station,
+tier and measured depth via `hillsideIssue`. [Counterexamples](../../../../tests/integration/settlement/slope-guard.test.ts)
+fail as `Unsupported` before commit on a buried near crown and on a far-only
+intrusion. Exhaustion is not a negative geometric proof. The check never
+relocates a pin or suppresses a tree. It is bounded to severe retained dry
+grades, not a general contact proof on cuts, survey rims or unseen pages.
+
+Run `npm exec -- vitest run tests/integration/settlement/slope.test.ts tests/integration/settlement/slope-guard.test.ts --maxWorkers=1 --minWorkers=1`.
+
 ### Two lakes and signed root support
 
 The [basin brief](../../../../tests/integration/player/p20-basin-input.ts)

@@ -36,6 +36,7 @@ function habit(t: SiteTile, wet: number, heat: number, choice: number): SitePlan
  * @param elevation - Height on the exact piecewise-affine land triangles, not bilinear noise.
  * @param finish - Immutable plant edition shared by retained and signed draws.
  * @param contours - Absolute dry support law in this same local frame.
+ * @param crownFit - Response strength applied to the actual upslope rise around the collar.
  * Never redraw protected pads: placement has already removed their woody/stone demand.
  * Only a measured dry station may own a plant. Every root stays inside that station,
  * so no block can paint a tree into an unloaded neighbour's road or house. */
@@ -49,6 +50,7 @@ export function woodland(
   elevation: (p: SitePlan, x: number, z: number) => number,
   finish: NonNullable<SiteGroundProvider["finish"]>,
   contours?: ContourField,
+  crownFit?: number,
 ): void {
   if (t.water || t.road || t.bridge || t.excluded || (!t.vegetation && !t.rock)) return;
   const pitch = p.cellSize;
@@ -68,15 +70,15 @@ export function woodland(
   // Largest crown uses 0.408 pitch. A jitter of at most 0.069 per axis
   // leaves clearance to each side even after yaw. No hidden grid with a
   // different origin or separate terrain-height approximation is involved.
+  const centre = (v: number, lane: number, jitter: number) =>
+    anchored ? v : v + (2 * draw(lane) - 1) * jitter;
+  const grade = (a: number, b: number) =>
+    elevation(p, a, b) + (contours ? contourLift(contours, a, b) : 0);
   const root = (lane: number, jitter: number) => {
-    const a = anchored ? x : x + (2 * draw(lane) - 1) * jitter;
-    const b = anchored ? z : z + (2 * draw(lane + 1) - 1) * jitter;
+    const a = centre(x, lane, jitter);
+    const b = centre(z, lane + 1, jitter);
     return s.child(
-      [
-        metres(a, p),
-        anchored ? t.y : elevation(p, a, b) + (contours ? contourLift(contours, a, b) : 0),
-        metres(b, p),
-      ],
+      [metres(a, p), anchored ? t.y : grade(a, b), metres(b, p)],
       draw(lane + 2) * Math.PI * 2,
     );
   };
@@ -90,7 +92,29 @@ export function woodland(
       ? Math.min(1.7, pitch * 0.73) * (0.78 + 0.22 * draw(9))
       : Math.min(pitch * 2.35, 10.6) * (form === "oak" ? 0.67 : 0.79) * (0.8 + 0.46 * draw(9));
     const radius = Math.min(pitch * (0.29 + 0.118 * draw(10)), height * (shrub ? 0.78 : 0.5));
-    plant(root(11, 0.069), { at: key, form, height, radius, seed: f.key }, tier, finish);
+    const stem = root(11, 0.069);
+    let rise = 0;
+    if (crownFit && !shrub) {
+      // Bound the uphill pressure with a square around the unadapted disc.
+      // On an uncut slope, affine facets can peak at the summit, a corner,
+      // or where an incident axis or either fan diagonal meets the square.
+      // Sampling the jittered axes alone misses sharp ridge summits.
+      const a = centre(x, 11, 0.069),
+        b = centre(z, 12, 0.069),
+        reach = radius / pitch;
+      let high = t.y;
+      for (let i = -1; i <= 1; i += 2) {
+        high = Math.max(high, grade(a + i * reach, z), grade(x, b + i * reach));
+        for (let j = -1; j <= 1; j += 2) {
+          const d = reach + Math.min(i * (a - x), j * (b - z));
+          high = Math.max(high, grade(a + i * reach, b + j * reach), grade(x + i * d, z + j * d));
+        }
+      }
+      // Radius plus jitter is below half a station. Even on a shore the
+      // reservation and the one-owner cover decision stay inside the cell.
+      rise = Math.max(0, high - stem.origin[1]) * crownFit;
+    }
+    plant(stem, { at: key, form, height, radius, seed: f.key }, tier, finish, rise);
     return;
   }
   if (t.rock > 0 && draw(14) < t.rock * 0.72) {

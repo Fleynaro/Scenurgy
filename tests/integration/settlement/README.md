@@ -2,6 +2,11 @@
 
 [Integration suite map](../README.md)
 
+[Hillside growth](slope.test.ts) checks lake and river canopies against the
+[actual indexed surface](slope-evidence.ts), including both [far river
+windows](slope-range.ts). [Steep dry controls](slope-guard.test.ts) require a
+measured refusal before commit. [Exact paired images and limits](../../../asset-packs/settlement/builders/site/README.md#measured-uphill-crowns).
+
 [Daylight traverses](through.test.ts) test 144 isolated sections and three
 cold signed sites. The [rim check](through-rim.ts) measures both drawing
 schedules against the adjacent terrain and the [native walk](through-walk.ts)
