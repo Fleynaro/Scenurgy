@@ -351,6 +351,32 @@ Retained owners, arbitrary nested physical slot ownership, local rule
 effects, population rewrites, regional pages and hidden graph stock are
 not granted by this profile.
 
+### Independent assessment methods
+
+A typed operation owns its final Boolean witness. Read prerequisites can
+instead be shared, scoped keys with alternative methods from other linked
+packs. A dependency-only assessment contributes methods with no roots;
+it needs no extra Director predicate. An assessment that declares its own
+measured operations is called only when one of those operations is required.
+A module that also supplies reusable prerequisites should register a separate,
+dependency-only assessment in the same installed pack, not make the caller
+request an unrelated predicate. Every reached method still pays the common
+work budget. The final receiving assessment must check the method's data
+against the actual scoped observations; simply returning a successful value
+does not establish the authored requirement.
+
+The [native dependency regression](../../../../tests/integration/generation/site-capability-dependencies.test.ts)
+uses one real measured near/far envelope for two hard storage requirements.
+A reservation-only method cannot certify physical coverage, but an independent
+indexed method can. A loose width admits native Furniture, while the narrower
+hold-out substitutes Indoor Props without naming either builder in the
+request. Both constraints survive cold restore and omission of one fails
+even though the remainder is physically valid. An absent method is unsupported; a reachable method without evidence is
+incomplete. Falsely optimistic dimensions and a
+genuinely oversized body also publish nothing. This proves a bounded Site
+readback composition, not general new host interoperability or mobile
+performance.
+
 ### Linking service policies
 
 A `site-stock.ts` module can declare additional `uses` (unary public operation,
