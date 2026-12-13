@@ -556,6 +556,18 @@ Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settl
 
 ### Raised Levels port vs. installed terminal
 
+[Native landing checks](raised-terminal.test.ts) place an upper dead end
+first, then solve a real approach from the lower floor. At both LODs a
+4 m +X landing and a 4.5 m −Z landing meet independent Levels receivers.
+The [closed-window scan](raised-window.ts) retains every potentially
+intersecting triangle for each exact test. Keeping the original wall, moving
+a port by half a millimetre, or moving only one stream by a quarter mm
+invalidates the joint. Full unfiltered Havok bodies also support two probes
+on each of 31 treads, one on each riser, and a two-way capsule sweep of
+the upper joint. This is not a resident climb, a World terminal or a
+terrain replacement grant. The runs use 5/16 and 6/16 m goings; this does
+not claim exact native hit coordinates at arbitrary horizontal spacing.
+
 [Detached socket survey](raised-module.test.ts) uses an unmodified
 `buildModule` cell at +3 m with a named `cell.loft.port.adit` attachment,
 an 8 m Levels run and the tested Nature subtractive volume. The terrain

@@ -20,6 +20,7 @@ import { rooted, treeFirst } from "./site/circulation";
 import { verifyWing } from "./site/readback";
 
 export { planInteriorStations };
+export { planRaisedTerminal, residentFlight, type RaisedTerminal } from "./site/raised";
 
 /** @param extended - A connected spine requires more reserve than a single
  * service volume. Site may backtrack to a smaller offer unless a hard type,

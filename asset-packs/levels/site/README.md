@@ -161,6 +161,36 @@ checks their measured dimensions. Reproduce the new checks with
 `npx vitest run tests/integration/settlement/room-stations.test.ts` and
 `npx vitest run tests/integration/player/p20-circulation.test.ts -t "measures six|measures eleven|four internal"`.
 
+## Exact raised terminal candidate (native modules only)
+
+Use [planRaisedTerminal](raised.ts) from `@scenurgy/levels-pack/site-stock`
+when fitting a **new** landing to a level, cardinal passage. Give the ordinary
+Levels intent a rectangular end room with one incoming, straight ascending
+stair. Use `residentFlight.rise` (31 × 53/512 m) and a run no shorter than
+`residentFlight.minimumRun`. Pinning the upper room first lets the native
+solver derive the lower datum without moving a terrain surface or an
+existing tread.
+
+The second argument names the end room (`room`), an unused passage
+identifier (`via`), outward `axis` (x or z), `direction` (−1 or 1), and
+rectangular `width` and `height` in metres. The original wall must have
+enough free space for both jambs. The result contains a closed plan
+(`sealed`), a single alternate cell (`opened`) and its prospective
+`socket`. Only substitute that cell after proving the other side.
+Do not emit both versions or mistake the opening for a committed route.
+
+Why not move a delivered landing by a fraction of a millimetre?
+The half-mm route reader accepts only exact ticks from Float32 positions.
+The dyadic coordinates shared by both representations are multiples of
+1/16 m. This check concerns the new level joint and its intersecting
+triangles, **not** the entire stair. Final geometry and contact streams
+still need independent surveys. For example, the [paired checks](../../../tests/integration/settlement/raised-terminal.test.ts)
+use different seeds for the upper chamber and the receiving module.
+
+This API does not install a World terminal, grant a terrain cut, authorize
+a free exit or claim a controller traverse. Existing room catalogs,
+entrance rules and retained elevations are unchanged.
+
 ## Curved terminal approaches
 
 To require a bend without assigning room positions, install `turningRooms`
