@@ -6,6 +6,7 @@
   "exports": {
     "./fit-out": "./fit-out.ts",
     "./stack-fit-out": "./stack-fit-out.ts",
+    "./shared-fit-out": "./shared-fit-out.ts",
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./gallery": "./gallery.ts",

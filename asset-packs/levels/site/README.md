@@ -207,3 +207,20 @@ exercise the [Buildings host](../../buildings/README.md#fitted-storeys) at
 both distances. Only the near packet is a Havok authority. The contract
 does not yet distribute furniture between floors or embed arbitrary room
 graphs in apartment towers.
+
+## Shared circulation on retained decks
+
+[Common access](shared-fit-out.ts) reserves a well before the host emits
+any geometry. The [deck contract](../../settlement/site/fit-out.ts)
+specifies actual floor heights, clear soffits, partition stations and
+allowed bearing strips. The host can refuse a cut. Given an accepted
+opening, Levels seats continuous inclines on its two ends, caps unused
+ends and joins each landing to both banks of private cells. The same
+26.5% traversal limit applies; these are modelled sloping floors, not
+stair treads or an accessibility certification.
+
+[Verification](read-shared.ts) reads the transferred geometry, including
+the reverse optical faces, openings and clear room interiors. The
+[apartment host](../../buildings/apartments/README.md#site-shared-core)
+keeps responsibility for the exterior and every deck. No private
+furnishing surface or arbitrary interior graph is implied.

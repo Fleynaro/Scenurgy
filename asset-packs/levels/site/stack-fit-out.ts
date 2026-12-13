@@ -31,7 +31,7 @@ export interface Slot {
  * The actual Site controller samples two half-steps and lifts the lower
  * spherical cap by r(sec(theta)-1). Reserve that extra lift at each ramp
  * break. Using the bare maxGrade would fail both flat-to-ramp transitions. */
-function bands(h: SiteOpenStack): Slot[] {
+export function bands(h: Omit<SiteOpenStack, "ownership">): Slot[] {
   const { storeys, wells, halfWidth: X, halfDepth: Z } = h;
   if (
     storeys.length < 2 ||
@@ -118,43 +118,7 @@ function fit(
     lamps: 1,
   };
   const lod = frame.fine ? 1 : 2;
-  const links: Run[] = [];
-  for (const [i, [y]] of storeys.entries()) {
-    const next = storeys[i + 1];
-    if (!next) continue;
-    const id = "rise" + String(i);
-    const start: Socket = {
-      via: id,
-      width: span - 0.58,
-      height: head,
-      profile: "square",
-      yaw: -bearing,
-      at: [axis, y, d],
-    };
-    const end: Socket = { ...start, yaw: bearing, at: [axis, next[0], -d] };
-    const leg: Run = {
-      id,
-      from: "out" + String(i),
-      to: "in" + String(i + 1),
-      a: start,
-      b: end,
-      length: 2 * d,
-      turn: 0,
-      steps: 0,
-      open: true,
-      door: "none",
-      finish: { ...finish, bay: 1.76 },
-    };
-    // Test the actual native swept sections. The shell may supply unequal
-    // storey heights; hitting the next flight must refuse the whole fit.
-    const previous = links.at(-1);
-    if (previous) {
-      const prior = slices(previous);
-      if (slices(leg).some((section) => prior.some((f) => conflict(section, f))))
-        throw RangeError("Vertical runs interfere");
-    }
-    links.push(leg);
-  }
+  const links = flights(well, storeys, finish);
   const skin = (prefix: string) => new Skin(prefix, finish, lod, seed);
   const top = storeys.at(-1);
   if (!top) throw RangeError("Missing bearing");
@@ -313,3 +277,50 @@ export const vertical: SiteStackFitOut = {
     return readStack(h, bands(h), mesh);
   },
 };
+
+/** @param well - One admitted longitudinal clear strip.
+ * @param storeys - Walking datums and soffits from the host.
+ * @param finish - Low-level panels for all connecting sweeps.
+ * @returns Real, collision-checked native links. Neither the deck owner
+ * nor the number of rooms affects this geometric operation. */
+export function flights(well: Slot, storeys: SiteOpenStack["storeys"], finish: Run["finish"]) {
+  const { axis, span, halfRun: d, head } = well;
+  const links: Run[] = [];
+  for (const [i, [y]] of storeys.entries()) {
+    const next = storeys[i + 1];
+    if (!next) continue;
+    const id = "rise" + String(i);
+    const start: Socket = {
+      via: id,
+      width: span - 0.58,
+      height: head,
+      profile: "square",
+      yaw: -bearing,
+      at: [axis, y, d],
+    };
+    const end: Socket = { ...start, yaw: bearing, at: [axis, next[0], -d] };
+    const leg: Run = {
+      id,
+      from: "out" + String(i),
+      to: "in" + String(i + 1),
+      a: start,
+      b: end,
+      length: 2 * d,
+      turn: 0,
+      steps: 0,
+      open: true,
+      door: "none",
+      finish: { ...finish, bay: 1.76 },
+    };
+    // Test the actual native swept sections. The shell may supply unequal
+    // storey heights; hitting the next flight must refuse the whole fit.
+    const previous = links.at(-1);
+    if (previous) {
+      const prior = slices(previous);
+      if (slices(leg).some((section) => prior.some((f) => conflict(section, f))))
+        throw RangeError("Vertical runs interfere");
+    }
+    links.push(leg);
+  }
+  return links;
+}

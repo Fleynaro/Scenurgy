@@ -4,7 +4,7 @@ import { sitePedestrian, type SiteGeometry } from "@scenurgy/settlement-pack";
 import type { Slot } from "./stack-fit-out";
 import { cut, point, radius, tolerance as tol } from "./readback";
 
-interface Lane {
+export interface Lane {
   readonly x: number;
   readonly X: number;
   readonly z: number;
@@ -44,20 +44,7 @@ function obligations(h: SiteOpenStack, slot: Slot) {
   const X = h.halfWidth,
     Z = h.halfDepth,
     mid = (Z + d) / 2;
-  const lane = (axis: number, from: number, to: number, y: number, grade = 0, cross = false) => {
-    const lo = Math.min(from, to),
-      hi = Math.max(from, to);
-    lanes.push({
-      x: cross ? lo : axis - radius,
-      X: cross ? hi : axis + radius,
-      z: cross ? axis - radius : lo,
-      Z: cross ? axis + radius : hi,
-      y,
-      grade,
-      cross,
-      strips: [axis - radius, axis, axis + radius].map((axis) => ({ axis, spans: [] })),
-    });
-  };
+  const lane = addLane.bind(null, lanes);
   const portal = (key: string, sign: number, x: number, z: number, width: number, y: number) => {
     for (const [j, part] of ["jamb.left", "transom", "jamb.right"].entries()) {
       doors.set(key + part + ".wall", {
@@ -144,7 +131,7 @@ function obligations(h: SiteOpenStack, slot: Slot) {
  * @returns Whether this triangle leaves a clear walker prism. Clip in
  * longitudinal coordinates so an adjacent flat foot cannot block the incline
  * (and a crossing sheet at the jamb cannot hide outside a centre sample). */
-function measure(lane: Lane, vertices: Vec3[], upward: number, support: boolean) {
+export function measure(lane: Lane, vertices: Vec3[], upward: number, support: boolean) {
   const lo = lane.cross ? lane.x : lane.z,
     hi = lane.cross ? lane.X : lane.Z;
   let min = Infinity,
@@ -294,6 +281,40 @@ export function readStack(h: SiteOpenStack, bands: Slot[], mesh: SiteGeometry) {
       return false;
   for (const door of doors.values()) if (door.faces !== 2) return false;
   for (const s of street.values()) if (!s.seen) return false;
+  return connected(lanes);
+}
+
+/** @param lanes - Accumulating proof, not a geometry stream.
+ * @param axis - Fixed coordinate. @param from - First station.
+ * @param to - Last station. @param y - Height on the centre line at Z=0.
+ * @param grade - Signed change per metre along Z.
+ * @param cross - Traversal along X instead of Z, at a single height. */
+export function addLane(
+  lanes: Lane[],
+  axis: number,
+  from: number,
+  to: number,
+  y: number,
+  grade = 0,
+  cross = false,
+) {
+  const lo = Math.min(from, to),
+    hi = Math.max(from, to);
+  lanes.push({
+    x: cross ? lo : axis - radius,
+    X: cross ? hi : axis + radius,
+    z: cross ? axis - radius : lo,
+    Z: cross ? axis + radius : hi,
+    y,
+    grade,
+    cross,
+    strips: [axis - radius, axis, axis + radius].map((axis) => ({ axis, spans: [] })),
+  });
+}
+
+/** @param lanes - Actual clipped support sections.
+ * @returns No missing or overlaid material at centre and either shoulder. */
+export function connected(lanes: Lane[]) {
   for (const lane of lanes)
     for (const strip of lane.strips) {
       let at = lane.cross ? lane.x : lane.z;

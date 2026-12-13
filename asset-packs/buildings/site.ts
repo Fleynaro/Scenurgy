@@ -19,7 +19,7 @@ import * as technical from "./industrial/materials";
  * @returns Independent architectural intensities and complementary swatches.
  * Period 0.5 is contemporary. Crossing it fades between overlapping intensities,
  * not a discontinuous switch of the entire object's identity or scale. */
-function design(style: SiteStyle, seed: number) {
+export function design(style: SiteStyle, seed: number) {
   const { period, richness } = style;
   const old = Math.max(0, 1 - 2 * period),
     future = Math.max(0, 2 * period - 1);

@@ -1,13 +1,14 @@
 import { rotateVector } from "@scenurgy/asset-sdk";
 import type {
   AssetBounds,
+  AttachmentPort,
   AssetConstruction,
   AssetPart,
   ColliderRecipe,
   LocalPose,
   SurfaceSlot,
 } from "@scenurgy/asset-sdk";
-import type { Draft, Finish, V } from "./houses/draft";
+import type { Draft, Finish, V, Shape } from "./houses/draft";
 import { budget, local, slot, rotation, sub } from "./houses/mesh";
 import { houses } from "./houses/symbols";
 const identity: LocalPose["rotation"] = [0, 0, 0, 1];
@@ -56,6 +57,50 @@ export interface BuildingSurvey {
   }[];
 }
 
+/** @param p - Admitted shell and its public opening width.
+ * @param entry - Exact storey-local mouth after wing placement.
+ * @returns The same two folded leaves' clearance for SDK and embedded
+ * stocks. Closed exterior editions must never advertise this capability. */
+export function buildingEntry(
+  p: { readonly interior: boolean; readonly doorWidth: number; readonly wallThickness: number },
+  { id, position, yaw }: BuildingSurvey["entries"][number],
+): AttachmentPort {
+  if (!p.interior) throw RangeError("Closed building has no access port");
+  return {
+    id: local(id),
+    part: local("building"),
+    version: 1,
+    contract: houses.key("entry"),
+    required: true,
+    tolerance: 0.001,
+    pose: { position, rotation: rotation({ rotateY: yaw }) },
+    clearance: {
+      min: [-p.doorWidth / 2, 0, -p.wallThickness],
+      max: [p.doorWidth / 2, 2.25, 0.12],
+    },
+  };
+}
+
+/** @param s - One emitted physical patch. @param p - Admitted optical wear.
+ * @param material - Native finish-to-substance bindings.
+ * @returns The same slot in the three-tier SDK and the one-tier Site projection. */
+export function buildingSlot(
+  s: Shape,
+  p: { readonly abandonment: number },
+  material: Record<Finish, string>,
+): SurfaceSlot {
+  return {
+    id: slot(s),
+    part: local(s.id),
+    appearance: houses.paint(s.finish),
+    substance: houses.key(material[s.finish]),
+    optical:
+      s.finish === "glass"
+        ? { kind: "transmissive", transmittance: 0.81 - 0.53 * p.abandonment }
+        : { kind: "opaque" },
+  };
+}
+
 /** @param rootType - Registered local type of this complete building.
  * @param p - Physical access dimensions, in metres, plus condition parameters.
  * @param material - Per-role physical substances from the owning design.
@@ -74,7 +119,7 @@ export function compileBuilding(
   material: Record<Finish, string>,
   sample: (level: number) => BuildingSurvey,
 ): AssetConstruction {
-  const { key, paint } = houses;
+  const { key } = houses;
   const { d: near, entries, area, bearings } = sample(0);
   const root = local("building");
   const parts: AssetPart[] = [
@@ -111,16 +156,7 @@ export function compileBuilding(
     const id = slot(s);
     if (!seen.has(id)) {
       seen.add(id);
-      slots.push({
-        id,
-        part: local(s.id),
-        appearance: paint(s.finish),
-        substance: key(material[s.finish]),
-        optical:
-          s.finish === "glass"
-            ? { kind: "transmissive", transmittance: 0.81 - 0.53 * p.abandonment }
-            : { kind: "opaque" },
-      });
+      slots.push(buildingSlot(s, p, material));
     }
     if (s.options.solid) solid(s.id, s.center, s.size, rotation(s.options));
   }
@@ -137,19 +173,7 @@ export function compileBuilding(
   }
   const site = local("site");
   const attachments: AssetConstruction["attachments"] = p.interior
-    ? entries.map(({ id, position, yaw }) => ({
-        id: local(id),
-        part: root,
-        version: 1,
-        contract: key("entry"),
-        required: true,
-        tolerance: 0.001,
-        pose: { position, rotation: rotation({ rotateY: yaw }) },
-        clearance: {
-          min: [-p.doorWidth / 2, 0, -p.wallThickness],
-          max: [p.doorWidth / 2, 2.25, 0.12],
-        },
-      }))
+    ? entries.map((entry) => buildingEntry(p, entry))
     : [];
   const ports = [site, ...attachments.map((a) => a.id)];
   const min: [number, number, number] = [Infinity, Infinity, Infinity],

@@ -377,6 +377,13 @@ unrelated five-bay shell, a replacement studio supplier, changed cold pins,
 an obstructed far port, a shifted SDK socket and a duplicate floor. See
 [the slab contract](../../../asset-packs/settlement/site/fit-out.ts).
 
+[Shared access](shared-infill.test.ts) restores two- and three-storey
+apartment wings and walks the near Havok resident in from the street,
+up each incline, into opposite private rooms and out again. Both
+detail tiers prove the real [retained decks](../../../asset-packs/buildings/apartments/README.md#site-shared-core).
+A blocked far room, sealed landing, oversized cut or unsupported height
+must not publish a partial result. Cold replay refuses a changed supplier.
+
 [Stacked infill](stacked-infill.test.ts) restores two- and four-storey
 dwellings from ordinary role requirements, reads each landing from indexed
 stock, and walks the street-to-top route in both directions under Havok.

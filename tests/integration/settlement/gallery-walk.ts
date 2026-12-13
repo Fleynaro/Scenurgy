@@ -7,7 +7,8 @@ import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { sitePose } from "@scenurgy/settlement-pack";
+import type { Vec3 } from "@scenurgy/contracts";
+import { sitePathLiftM, sitePose } from "@scenurgy/settlement-pack";
 import type { SitePlan, SiteGeometry, SitePlacement } from "@scenurgy/settlement-pack";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { installSiteGround, siteWalker } from "../../../apps/client/rendering/site/native-ground";
@@ -209,4 +210,71 @@ export function galleryRoutes(plan: SitePlan, entry: SitePlacement, removed = -1
       return route;
     },
   };
+}
+
+/** @param plan - Recovered survey. @param mesh - Authenticated near stock.
+ * @param host - Actual owner of all surfaces after the exterior approach.
+ * @param route - Axis-aligned stations measured from the independent mesh.
+ * @returns Total physics ticks; the only placement occurs on the street.
+ * Verify both vertical support and the optical slot on every landing. */
+export async function walkFittedPath(
+  plan: SitePlan,
+  mesh: SiteGeometry,
+  host: SitePlacement,
+  route: readonly { key: string; point: Vec3 }[],
+) {
+  return withGalleryGround(plan, mesh, (ground, surfaces) => {
+    const origin = (plan.size * plan.cellSize) / 2,
+      p = sitePose(host, plan.cellSize);
+    const edge = ((host.depth + 1) * plan.cellSize) / 2,
+      angle = (p.turn * Math.PI) / 2;
+    const x = p.x - origin + Math.round(Math.sin(angle)) * edge,
+      z = p.z - origin + Math.round(Math.cos(angle)) * edge;
+    const start = ground.controller.reset(ground.current(), [x, host.y + 1.15, z]);
+    if (start.kind !== "Placed") throw Error("No dry approach");
+    let u = 0,
+      v = 0,
+      count = 0;
+    for (const station of [
+      ...route,
+      ...route.slice(0, -1).reverse(),
+      { key: "street", point: [x, host.y + sitePathLiftM, z] as Vec3 },
+    ]) {
+      const [X, Y, Z] = station.point;
+      const du = Math.round((X - x) / siteWalker.stepMetres) - u,
+        dv = Math.round((Z - z) / siteWalker.stepMetres) - v;
+      if (!!du === !!dv) throw Error("No aligned path to " + station.key);
+      for (let step = 0; step < Math.abs(du) + Math.abs(dv); step++) {
+        ground.advance();
+        const move = ground.controller.step(ground.current(), [Math.sign(du), Math.sign(dv)]);
+        if (move.kind !== "Moved")
+          throw Error(
+            [
+              station.key,
+              step,
+              JSON.stringify(move),
+              JSON.stringify(ground.controller.snapshot()),
+            ].join(" "),
+          );
+        count++;
+      }
+      u += du;
+      v += dv;
+      const end = ground.controller.snapshot();
+      if (!end) throw Error("Player lost support");
+      if (station.key === "street")
+        expect(Math.hypot(end.centre[0] - x, end.centre[2] - z)).toBeLessThan(0.0001);
+      else {
+        expect(end.support).toBe("site:" + host.id);
+        expect(
+          Math.abs(end.centre[1] - siteWalker.height / 2 - siteWalker.skinMetres - Y),
+        ).toBeLessThan(0.003);
+        expect(surfaces.inspect(end.centre, [0, -1, 0], 1)).toMatchObject({
+          owner: host.id,
+          part: station.key,
+        });
+      }
+    }
+    return count;
+  });
 }

@@ -9,13 +9,11 @@ import {
 import { WorldJournal } from "@scenurgy/world";
 import {
   buildSiteGeometry,
-  sitePose,
   siteRangeBehavior,
   sitePathLiftM,
   stockExtents,
   parcelCells,
   type SiteGeometry,
-  type SitePlan,
   type SitePlacement,
   type SiteItem,
 } from "@scenurgy/settlement-pack";
@@ -31,8 +29,7 @@ import { fitDwelling } from "@scenurgy/buildings-pack/fit-out";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { vertical } from "@scenurgy/levels-pack/stack-fit-out";
 import furniture from "@scenurgy/furniture-pack/site-stock";
-import { siteWalker } from "../../../apps/client/rendering/site/native-ground";
-import { withGalleryGround } from "./gallery-walk";
+import { walkFittedPath } from "./gallery-walk";
 
 const signal = new AbortController().signal;
 async function publish(
@@ -127,64 +124,6 @@ function stations(mesh: SiteGeometry, host: SitePlacement) {
   return route;
 }
 
-async function walk(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement) {
-  const route = stations(mesh, host);
-  return withGalleryGround(plan, mesh, (ground, surfaces) => {
-    const origin = (plan.size * plan.cellSize) / 2,
-      p = sitePose(host, plan.cellSize);
-    const edge = ((host.depth + 1) * plan.cellSize) / 2,
-      angle = (p.turn * Math.PI) / 2;
-    const x = p.x - origin + Math.round(Math.sin(angle)) * edge,
-      z = p.z - origin + Math.round(Math.cos(angle)) * edge;
-    const start = ground.controller.reset(ground.current(), [x, host.y + 1.15, z]);
-    if (start.kind !== "Placed") throw Error("No dry approach");
-    let u = 0,
-      v = 0,
-      count = 0;
-    for (const station of [
-      ...route,
-      ...route.slice(0, -1).reverse(),
-      { key: "street", point: [x, host.y + sitePathLiftM, z] as Vec3 },
-    ]) {
-      const [X, Y, Z] = station.point;
-      const du = Math.round((X - x) / siteWalker.stepMetres) - u,
-        dv = Math.round((Z - z) / siteWalker.stepMetres) - v;
-      if (!!du === !!dv) throw Error("No aligned path to " + station.key);
-      for (let step = 0; step < Math.abs(du) + Math.abs(dv); step++) {
-        ground.advance();
-        const move = ground.controller.step(ground.current(), [Math.sign(du), Math.sign(dv)]);
-        if (move.kind !== "Moved")
-          throw Error(
-            [
-              station.key,
-              step,
-              JSON.stringify(move),
-              JSON.stringify(ground.controller.snapshot()),
-            ].join(" "),
-          );
-        count++;
-      }
-      u += du;
-      v += dv;
-      const end = ground.controller.snapshot();
-      if (!end) throw Error("Player lost support");
-      if (station.key === "street")
-        expect(Math.hypot(end.centre[0] - x, end.centre[2] - z)).toBeLessThan(0.0001);
-      else {
-        expect(end.support).toBe("site:" + host.id);
-        expect(
-          Math.abs(end.centre[1] - siteWalker.height / 2 - siteWalker.skinMetres - Y),
-        ).toBeLessThan(0.003);
-        expect(surfaces.inspect(end.centre, [0, -1, 0], 1)).toMatchObject({
-          owner: host.id,
-          part: station.key,
-        });
-      }
-    }
-    return count;
-  });
-}
-
 it("walks an actual dry threshold, each fitted native landing and the return after cold recovery", async () => {
   for (const [floors, period, richness, seed, step] of [
     [2, 0.14, 0.36, 31224, 2.6],
@@ -215,7 +154,7 @@ it("walks an actual dry threshold, each fitted native landing and the return aft
       const route = stations(mesh, host);
       if (detail === "near") {
         expected = route;
-        expect(await walk(plan, mesh, host)).toBeGreaterThan(280 * (floors - 1));
+        expect(await walkFittedPath(plan, mesh, host, route)).toBeGreaterThan(280 * (floors - 1));
       } else expect(route).toEqual(expected);
     }
   }

@@ -89,3 +89,28 @@ npm run test:builder -- --provider apartment
 npx vitest run tests/unit/apartment-*.test.ts tests/integration/assets/apartment*.test.ts
 npm run test:browser -- apartment.spec.ts
 ```
+
+### Site shared core
+
+[This optional Site profile](../README.md#shared-apartment-access) uses a
+single straight 23–26 × 18–20 m wing on a dry parcel of at least 31 × 25 m.
+The ground floor meets the approach 45 mm above grade. Two to four storeys
+rise 2.95–3.30 m each. Richness trades four smaller cells per floor for two
+larger ones; period shifts the partition station and façade treatment.
+The seed can reflect the circulation well without moving the street door.
+
+[The host](shared-core.ts) opens the real double entrance, keeps the
+ground slab intact, and cuts only the approved rectangle from each upper
+220 mm deck. [Readback](measure-core.ts) measures the retained strips,
+soffits, aperture rims, folded leaves and jambs at both detail tiers.
+[Levels](../../levels/site/README.md#shared-circulation-on-retained-decks)
+supplies the common route and room walls, not another floor or outer shell.
+These are empty single-room cells, not furnished flats, lift service,
+multi-wing plans or arbitrary towers. The Gallery and exterior-only
+editions do not use this opening policy.
+
+![CPU cutaway of the cold-restored apartment wing](shared-core-cut.jpg)
+
+CPU diagnostic cutaway of the cold-restored three-storey test wing: the
+camera cuts away the roof to show the retained deck, room openings and
+shared incline. This is not a Babylon render or a mobile performance test.

@@ -84,5 +84,20 @@ empty body on a dry 23 × 22 m minimum parcel. Floor-to-floor rise is
 a choice of longitudinal wells, separated from the windows by 1.55 m.
 The entrance, ground bearing and roadway are still the native shell's.
 The centre floor on the ground level remains the one reservable furnishing
-surface. This does not retrofit the Apartments asset: its outer LOD still
-includes solid intermediate slabs and cannot grant an uncut void.
+surface. Exterior-only Apartments retain their solid intermediate slabs.
+
+### Shared apartment access
+
+For a common entrance and private rooms on each floor, opt into
+`built:1.3.0` with [fitApartments](shared-fit-out.ts) from
+`@scenurgy/buildings-pack/shared-fit-out`. Pass
+`fitApartments(partitions, vertical, commonAccess)` to the installer, taking
+`commonAccess` from `@scenurgy/levels-pack/shared-fit-out`. The third
+supplier is pinned independently; the first two still serve private houses.
+No existing installation or Gallery preset changes.
+
+Ask for `{ id: "wing", form: "built:MultiFamily", uses: ["built:use.SharedAccess"], floors: 3 }`
+and connect it to a dry destination. The [shared core](apartments/README.md#site-shared-core)
+accepts only a cut that leaves both landings and grants one entrance for
+the whole building. The [World test](../../tests/integration/settlement/shared-infill.test.ts)
+walks the resulting building after restoring it from the journal.

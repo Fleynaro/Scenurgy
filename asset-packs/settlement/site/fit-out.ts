@@ -49,6 +49,8 @@ export interface SiteFitOut {
  * allows a guest to cut any one of the supplied longitudinal bands all the
  * way through. Neither bounds nor the presence of a door grant that right. */
 export interface SiteOpenStack extends SiteOpenSlab {
+  /** A deck-owning host cannot accidentally be passed to an open-shell builder. */
+  readonly ownership?: never;
   /** Walk elevation and clear internal height in the owner's metre frame.
    * The first elevation must coincide with the SDK port's sill. */
   readonly storeys: readonly (readonly [floor: number, clear: number])[];
@@ -63,4 +65,41 @@ export interface SiteStackFitOut extends Omit<SiteFitOut, "contract" | "build" |
   readonly contract: "open-stack/v1";
   readonly build: (frame: Stock, shell: SiteOpenStack, style: SiteStyle, seed: number) => void;
   readonly verify: (shell: SiteOpenStack, geometry: SiteGeometry) => boolean;
+}
+
+/** A host with its own floor/soffit skins. This is NOT an empty stack.
+ * The only legal subtraction is one co-axial cut in intermediate slabs.
+ * A bank is a backed partition line running in Z, with an interior cell
+ * between it and the nearest outer wall. Stations divide both banks. */
+export interface SiteDeckStack extends Omit<SiteOpenStack, "ownership"> {
+  readonly ownership: "host-decks";
+  /** Opposed X stations at which front and rear piers are both solid. */
+  readonly banks: readonly [left: number, right: number];
+  /** Native horizontal support slot for each level (the roof is not a level).
+   * The entry sill is part of the same ground-floor sheet. */
+  readonly surfaces: readonly string[];
+}
+
+/** Opening edges in owner-local metres; measured before generating any mesh. */
+export type SiteCoreCut = readonly [left: number, right: number, rear: number, front: number];
+
+/** A separate capability for structures which retain their decks. The
+ * shell must consent to the exact opening *before* manufacturing stock.
+ * No extra horizontal infill is allowed over a host's bearing surface. */
+export interface SiteSharedFitOut {
+  readonly contract: "deck-stack/v1";
+  readonly provider: string;
+  readonly version: string;
+  /** Small deterministic request, not a second geometry generation. */
+  readonly reserve: (host: SiteDeckStack) => SiteCoreCut;
+  /** Assemble partitions and vertical circulation only. */
+  readonly build: (
+    frame: Stock,
+    host: SiteDeckStack,
+    cut: SiteCoreCut,
+    style: SiteStyle,
+    seed: number,
+  ) => void;
+  /** Accept the exact physical owner at the requested residency. */
+  readonly verify: (host: SiteDeckStack, cut: SiteCoreCut, geometry: SiteGeometry) => boolean;
 }

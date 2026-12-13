@@ -3,6 +3,7 @@ import type { Apartment } from "./parameters";
 import { edges, place, wings, type Wing, type Point } from "./massing";
 import { facade } from "./facade";
 import { floorPlan, interior } from "./interior";
+import type { Well } from "./interior/plan";
 import { crown, terrace } from "./crown";
 import { addition } from "./annex";
 import { hull, offset, slab, type Bearing } from "./slab";
@@ -89,11 +90,45 @@ function party(w: Wing, all: readonly Wing[], i: number, a: Point, b: Point): Po
  * representation. @param cut - Optional inspection ceiling, one-based, zero shows all.
  * @param signal - Cancellation at every floor. @returns One CPU-only stock schedule.
  * Plans provide facade contacts on every level. Room stock and open slabs are
- * emitted only on the Near pass. No editor choices enter persistent construction. */
-export function survey(p: Apartment, seed: number, level: number, cut = 0, signal?: AbortSignal) {
+ * emitted only on the Near pass. No editor choices enter persistent construction.
+ * @param infill - Opt-in retained-deck contract. Only a single axis-aligned
+ * prismatic wing can share a common well. Do NOT generate then suppress
+ * the Gallery stairs: their reservations would still influence windows. */
+export function survey(
+  p: Apartment,
+  seed: number,
+  level: number,
+  cut = 0,
+  signal?: AbortSignal,
+  infill?: { readonly stops: readonly Point[]; readonly cut: Well },
+) {
   const sections = wings(p),
     d = new Draft(level, seed),
     bearings: Bearing[] = [];
+  if (infill) {
+    const { x0, x1, z0, z1 } = infill.cut;
+    if (
+      !p.interior ||
+      sections.length !== 1 ||
+      p.footprint !== "bar" ||
+      p.annex !== "none" ||
+      p.twist ||
+      p.taper ||
+      p.driftX ||
+      p.driftZ ||
+      p.wave ||
+      cut ||
+      !(
+        x0 > -p.width / 2 &&
+        x0 < x1 &&
+        x1 < p.width / 2 &&
+        z0 > -p.depth / 2 &&
+        z0 < z1 &&
+        z1 < p.depth / 2
+      )
+    )
+      throw RangeError("Unseated common core");
+  }
   const count = sections.reduce(
     (sum, w) => sum + (w.p.floors * 2 * (w.p.width + w.p.depth)) / 3,
     0,
@@ -140,7 +175,9 @@ export function survey(p: Apartment, seed: number, level: number, cut = 0, signa
       if (roofCut && i >= cut) break;
       const parent = w.id + ".f" + String(i);
       local.group(parent, "Storey", [0, i * p.storeyHeight, 0], w.id);
-      const plan = floorPlan(q, i, ring);
+      const plan = infill ? undefined : floorPlan(q, i, ring);
+      const stops = infill?.stops ?? plan?.stops ?? [];
+      const holes = infill ? (i ? [infill.cut] : []) : level ? [] : (plan?.holes ?? []);
       const prev = w.rings[i - 1];
       const projection = i
         ? p.ledge + 0.38 * p.streamline + 0.34 * p.tropical + 0.72 * p.terraces
@@ -149,7 +186,7 @@ export function survey(p: Apartment, seed: number, level: number, cut = 0, signa
         prev ? hull([...ring, ...prev]) : ring,
         p.wallThickness + projection,
       );
-      slab(local, q, parent, i, footprint, level ? [] : plan.holes, records);
+      slab(local, q, parent, i, footprint, holes, records);
       terrace(local, q, parent, footprint, i);
       for (const [j, [a, b]] of edges(ring).entries()) {
         const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -165,11 +202,11 @@ export function survey(p: Apartment, seed: number, level: number, cut = 0, signa
           floor: i,
           count,
           blocked,
-          contacts: plan.stops.flatMap((point) => project(a, b, point)),
+          contacts: stops.flatMap((point) => project(a, b, point)),
           ...(i === 0 && j === 0 ? { entrance: length / 2 } : {}),
         });
       }
-      if (!level && p.interior) interior(local, q, parent, plan);
+      if (!level && p.interior && plan) interior(local, q, parent, plan);
       if (local.shapes.length + d.shapes.length > 43000)
         throw new ContractFault(
           "BudgetExceeded",
