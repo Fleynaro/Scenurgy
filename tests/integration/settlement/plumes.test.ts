@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
+import { SurveyPigment } from "./survey-pigment";
 import { expect, it } from "vitest";
-import { canonicalJson, type Vec3 } from "@scenurgy/contracts";
+import { type Vec3 } from "@scenurgy/contracts";
 import { materializeSitePlant, type SiteGeometry } from "@scenurgy/settlement-pack";
 import { cascadeSitePack, plumeSitePack, restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { survey } from "./forest-work";
@@ -81,21 +81,14 @@ async function hits(stand: Stand, lines: Vec3[]) {
   return distances;
 }
 
-it("replays the exact archived 1.6 worktree bytes for all four habits and all three plant reductions", () => {
+it("replays the exact archived 1.6 topology and corrected colours for all four habits and all three plant reductions", () => {
   // Captured from the parent distribution before adding the new projection.
-  const hash = createHash("sha256");
+  const hash = new SurveyPigment();
   for (const form of forms) {
     const plant = { form, seed: 0xae110095, height: 8.2, radius: 1.41, at: [567, -822] as const };
     for (const tier of [0, 1, 2] as const) {
       const old = materializeSitePlant(plant, tier, "woodland/v4");
-      for (const b of old.batches)
-        hash
-          .update(b.material)
-          .update(b.positions)
-          .update(b.normals)
-          .update(b.colors)
-          .update(b.indices)
-          .update(canonicalJson(b.parts));
+      hash.append(old);
       const next = materializeSitePlant(plant, tier, "woodland/v5");
       const faces = (m: SiteGeometry) => m.batches.reduce((n, b) => n + b.indices.length / 3, 0);
       expect(faces(next)).toBe(faces(old));
@@ -107,8 +100,8 @@ it("replays the exact archived 1.6 worktree bytes for all four habits and all th
         );
     }
   }
-  expect(hash.digest("hex")).toBe(
-    "d4b8a559e9cff4934b7c3fd647df75a4c43bc11164d52eb7892ccdce601376bb",
+  expect(hash.finish()).toBe(
+    "6506b500336b72b9cb9fa0bc5073ab713b6621db837840c7b2b7652f1e3761da:eeebe310fdda40a2c6571c40e44c2c71094e4292a9c54ff4e4790c8ad25cbcfd",
   );
 });
 

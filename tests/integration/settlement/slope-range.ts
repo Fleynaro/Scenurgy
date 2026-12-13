@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { SurveyPigment } from "./survey-pigment";
 import { type Cell, type SiteGeometry } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
@@ -13,7 +13,6 @@ import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-s
 import { transport } from "../assets/site-transport";
 import type { survey } from "./forest-work";
 import { substrate } from "./contour-measure";
-import { fingerprint } from "./wet-rim";
 import { projection, surveyFoliage } from "./slope-evidence";
 
 type Page = { mesh: SiteGeometry; offset: Cell };
@@ -164,7 +163,7 @@ export async function range(current: Trial, prior: Trial) {
     span = log.start("range"),
     worker = transport(log, kit),
     signal = new AbortController().signal;
-  const hash = createHash("sha256");
+  const hash = new SurveyPigment();
   let peak = 0,
     ok = false;
   try {
@@ -202,7 +201,7 @@ export async function range(current: Trial, prior: Trial) {
           frontierPacketBytes(next) +
             support.contacts.reduce((s, c) => s + c.positions.byteLength + c.indices.byteLength, 0),
         );
-        hash.update(fingerprint(archived)).update(fingerprint(distant));
+        hash.page(archived).page(distant);
         near.push({ mesh: next, offset });
         far.push({ mesh: coarse, offset });
         old.push({ mesh: archived, offset });
@@ -237,7 +236,7 @@ export async function range(current: Trial, prior: Trial) {
     expect(peak).toBeLessThanOrEqual(1536 * 1024);
     expect(worker.detached()).toBe(true);
     ok = true;
-    return { ...stats, affected, count: records.size, peak, archived: hash.digest("hex") };
+    return { ...stats, affected, count: records.size, peak, archived: hash.finish() };
   } finally {
     worker.pool.dispose();
     log.finish(span, ok ? "ok" : "error");

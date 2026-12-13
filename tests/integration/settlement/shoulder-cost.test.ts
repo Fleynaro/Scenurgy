@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { SurveyPigment } from "./survey-pigment";
 import { expect, it } from "vitest";
 import type { Cell, SiteDetail, SiteGeometry } from "@scenurgy/settlement-pack";
 import {
@@ -9,7 +9,6 @@ import {
 } from "@scenurgy/settlement-pack/frontier";
 import { hillsideSitePack, shoulderSitePack } from "@scenurgy/settlement-pack/specialists";
 import { survey } from "./forest-work";
-import { fingerprint } from "./wet-rim";
 import { preserved } from "./slope-range";
 
 /** @param s - Cold reopened site. @returns The authoritative exterior,
@@ -145,12 +144,12 @@ it.each([
     cellSize: 3.48,
     relief: 37.9,
     near: [
-      "455b30651136b09adb7ca4d6684a4b608e5e39b1941a07c88fcd74baac8211c1",
-      "72e3fd1e5317bcf0072028ece96a73f92ad093c19bd2e66dd90a4a4dd0c29f23",
+      "bef9436e976820ee6b361c1037206c7acc140152baaa3477f03df52fc105d4ca:74c986e88b4265c7fe6a45cd4514930857473a586e986c2af8f6ac4b95f2d584",
+      "d20b462ef474b7422474a4d007952e9f0debd632927fa2e86fae7ddca1eb5963:7938209c296cb3290be94a264dd4465becfb7223558b92c25c635776e84e2e14",
     ],
     far: [
-      "172fe193c4bb1b083f3b0abe380bb03582b5468db3b3000786a3d690e9945851",
-      "624e034e0fe6cdc21ddf57d256efc11872858d3848d6e994e10c3bb56567a7a6",
+      "c419055a0b793e6c7afc247a9fc2501ddceaad4176048815a766f8763a9152ec:073162531576434d7ccfb49216bd83fa0fc89b539220ee47faa6b043e57ceb0e",
+      "f45f434283215c6227b70f50f2a1b0d603fb98918a6eedf4c098523a3113c201:ad579b397cb32f457edc3b38d7434deb64c7ce97dae27ef53744f0871345bd13",
     ],
   },
   {
@@ -158,12 +157,12 @@ it.each([
     cellSize: 2.37,
     relief: 34.06,
     near: [
-      "93d83a2e25052dd296ed2b75d3b926ec1c8d2c00e6aa95f4b7f70425d3ddd75d",
-      "ccbf40dcbb2912b9e69860563a6724faf9769d38f3417e4d323657163a6a90e3",
+      "b5ecc103ecd7e4022ca8128e2d4db6458d9eba1b947882117ab48ed8775df96e:e38313c5ec31a34806b0d2d0f04cf2f194a59c2aa1e86d74abb43bc3c7071f07",
+      "a12b28068264f79761b9117dde420106b8f9a15b8671546469b449d2f09fde8f:4f68bb35d193ecee24e9a92cda5381fbdd4e7edd60be9050b915f32ceed9286c",
     ],
     far: [
-      "988df0084f6f23b5c524dfaf3243be3d066fa0f2b56445aedb6a22046905ea30",
-      "3e8ebfb5f8bf322858c5ddbb90e6d45aebff66406733e8166a4c78402a6ccb88",
+      "8dbaf0bb4998459f21634c59812ab8c83d9d65b83e3dd9f96be7073801ccf019:cc55bca0f2d36418bab216613ee8d402bd3ca14ad6a715d30b75a3461a2b87d2",
+      "5767a7270a7fdd36b476bcff6770011c9046c1e0ca45ada3c5462be9d5df7274:604f8b819b48ca8b3b28aea99e797959de0360393af2914b856ed5a1b9d8f29e",
     ],
   },
 ])(
@@ -190,20 +189,20 @@ it.each([
     expect(old.plan).toEqual(fresh.plan);
     expect(square(g)).toEqual(cells);
     for (const tier of ["near", "far"] as const) {
-      const previous = createHash("sha256"),
-        current = createHash("sha256");
+      const previous = new SurveyPigment(),
+        current = new SurveyPigment();
       const rows = [];
       for (const cell of cells) {
         const a = build(f, cell, tier),
           b = build(g, cell, tier);
         preserved(a, b);
-        previous.update(fingerprint(a));
-        current.update(fingerprint(b));
+        previous.page(a);
+        current.page(b);
         const cover = stats(b, g);
         expect(cover).toEqual(stats(a, f));
         rows.push(cover);
       }
-      expect([previous.digest("hex"), current.digest("hex")]).toEqual(row[tier]);
+      expect([previous.finish(), current.finish()]).toEqual(row[tier]);
       expect(rows.reduce((s, c) => s + c.trees, 0)).toBeGreaterThan(250);
       expect(rows.reduce((s, c) => s + c.grass, 0)).toBeGreaterThan(90);
       expect(rows.some((c) => c.water && c.bankGrass)).toBe(true);

@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { pickSkirt } from "./shoulder-pick";
 import { it, expect } from "vitest";
 import {
@@ -12,14 +13,13 @@ import { surveyFoliage } from "./slope-evidence";
 import { reading } from "./shoulder-read";
 import { basinBrief } from "../player/p20-basin-input";
 import { probeNature } from "../player/p20-nature-probe";
-import { fingerprint } from "./wet-rim";
 it.each([
   {
     seed: 356093,
     brief: basinBrief(0.8, 4.25, 36.8),
     archive: {
-      near: "6ee38574a40b7257ce99f9f0858c61b32b75649c3d5f81125b028ffc9ffc2bd1",
-      far: "06281f7ffa8bbacef76a3ad6b81b45bedbdab434c97bb47876600dea0df714cd",
+      near: "42e7fa1da9fb88477d8b5f3b7bd944fe77c42b39f4e8546ec73123903d3a442f:e1eedfc041a1a4ddd776c37a15d4e5af944435d81673df7aeba5c947b3e2cb32",
+      far: "64d0fad955767228c5716db613a6e0212bc3f354406d6beac58b0c70e80edc92:e8b46d5fa8026426ce7116023f88cfb302cac4b8072052389cfbedfe0c14fa2a",
     },
   },
   {
@@ -37,8 +37,8 @@ it.each([
       samples: [],
     },
     archive: {
-      near: "e7eb9cafdc8ae7bec624e52855b8374444868b0524bd88db2fb986a8339e1ddd",
-      far: "cfa0ad0423b4a6059e8f16328f90f4fa6b32f5c6f6f7c3faa723156778d4a891",
+      near: "a2ca3f83779bc90169bb0a8093fbfa940eb9bd1bd7052b91a7bbdb7fc4613897:4a6a28404fee586c97f02182d3247b66a57357c79c01873849568d2dd8dadbf2",
+      far: "e8a284c35fbfbb9097250d18217bb01d61b7104a558a1b83db4ac48c9b504930:a7340a7cbe593909275177b276af961795caff26942161ca904dd4d88973d75d",
     },
   },
 ])(
@@ -93,15 +93,15 @@ it.each([
       const example = stats.find((s) => s.skirt > 0.5);
       if (!example) throw Error("Missing visible change");
       pickSkirt(b.mesh, example.key);
-      expect(fingerprint(a.mesh)).toBe(archive[detail]);
+      expect(surveyPigment(a.mesh)).toBe(archive[detail]);
       expect([b.bytes, b.triangles, b.draws]).toEqual([a.bytes, a.triangles, a.draws]);
       expect([...report.values()].filter((v) => v.buried)).toHaveLength(0);
       expect(current.under).toBe(0);
     }
     if (seed === 356093) {
-      // Exact transferred packet used by the paired WebGL2 shoulder capture.
-      expect(fingerprint(next.near.mesh)).toBe(
-        "f4312b2f996dc585c79e5333153bc58bcb86ffb7f2c8cd570e8deddf40438709",
+      // The WebGL2 shoulder capture predates the foliage colour correction.
+      expect(surveyPigment(next.near.mesh)).toBe(
+        "f51f85c8aa292efeeb530d1554c79f73dbe17237ae5c221c5096e8848ccfbc8a:7c2334048f0a3b94a29bc289bfc6fc70232323efaf0bd8d7b1ae02a98e9e66f5",
       );
       expect(await probeNature(next.plan, next.near.mesh, [12, 11])).toBe(6);
     }
@@ -114,13 +114,15 @@ it.each([
     seed: 107913,
     cellSize: 3.29,
     relief: 33.17,
-    remote: "c037e275f9a7161e33e5cbea5e9ac18573e1b115425d35c5974ff83878472ab8",
+    remote:
+      "dcc8d0e064d8813a7efbfed0e0b17684f7bbd30ba24de7c188407fc7ae5caa64:e75d65fe0d39bb9cb050cb79d16770afcea27d98d679d0be0727afff2a3e8c3c",
   },
   {
     seed: 847577,
     cellSize: 3.7,
     relief: 27.65,
-    remote: "8b85aa5202e741ca885a4ca664b465b9f32651fd782a128a55afbf0fadaea68d",
+    remote:
+      "515518fce3d2112539736113ff959764afa5e1b9a86f2479e03c3b1d6b8309f9:f5dc8b23ee5355343bac9da5b4d4f04af77edfea09e64c50e6d59ef91100ca89",
   },
 ])(
   "retains water rims, tree supports and exposure in signed watershed $seed",

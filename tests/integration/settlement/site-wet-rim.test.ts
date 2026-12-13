@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+import { SurveyPigment } from "./survey-pigment";
 import { it, expect } from "vitest";
 import { installSiteProviders, riparianSitePack } from "@scenurgy/settlement-pack/specialists";
 import type { Cell, SiteBatch, SiteGeometry } from "@scenurgy/settlement-pack";
-import { fingerprint, wetRim } from "./wet-rim";
+import { wetRim } from "./wet-rim";
 
 const top = new Set(["bank", "ground", "water", "shallows", "cascade"]);
 /** @param g - Transferable geometry. @param visit - Only measured, indexed
@@ -82,12 +82,11 @@ it("keeps every indexed cut upward and every wet rim continuous over the 72 orig
     high = 0,
     seams = 0;
   // Original 1.2.1 pre-uplift receipt: include every signed port block.
-  const all = createHash("sha256");
+  const all = new SurveyPigment();
   for (let k = 0; k < 96; k++) {
     const { plan, geometry, rims } = wetRim(k, stock);
-    all.update(
-      String(k) + ":" + fingerprint(geometry) + rims.map(({ mesh }) => fingerprint(mesh)).join(""),
-    );
+    all.key(String(k) + ":").page(geometry);
+    for (const { mesh } of rims) all.page(mesh);
     const pitch = plan.cellSize,
       length = plan.size * pitch;
     const stats = coverage(geometry);
@@ -115,8 +114,8 @@ it("keeps every indexed cut upward and every wet rim continuous over the 72 orig
       }
     }
   }
-  expect(all.digest("hex")).toBe(
-    "196d8121814ff57e7556314eda5aacc8ea616241be1e3ceb31ca00619d6a3d1c",
+  expect(all.finish()).toBe(
+    "7db8f85b0db9f3bb0d98f07f655d8ac0f098a6661812d6d21924e6feeae296b2:9f1117560e73903f9cd410e95ccd68cd0c09783685829c497591dd9c66c6b759",
   );
   expect(faces).toBeGreaterThan(1_000_000);
   expect(seams).toBe(384);

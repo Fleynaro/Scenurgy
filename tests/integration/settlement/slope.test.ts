@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { it, expect } from "vitest";
 import { type SiteSketch } from "@scenurgy/settlement-pack";
 import {
@@ -8,7 +9,6 @@ import {
 import { survey } from "./forest-work";
 import { surveyFoliage } from "./slope-evidence";
 import { preserved, range } from "./slope-range";
-import { fingerprint } from "./wet-rim";
 import { census } from "../player/nature-census";
 import { basinBrief } from "../player/p20-basin-input";
 import { probeNature } from "../player/p20-nature-probe";
@@ -34,26 +34,28 @@ it.each([
     seed: 356093,
     remote: undefined,
     archive: {
-      near: "2e1eba0de81cd9a982d4241da797b2222b58cc6c84b7324d40afb8cd427f50cb",
-      far: "715d0b8e6eb9e2f0d0e1956ea9927d4377394a28ffe281e477042b19cbb0e663",
+      near: "bde7bed39f126cbd2074ba09003cb21b7e32a094b1a04f92d50137f7e838cbe8:9a6bcb669003a6e757f4a08c137a41984a3f1018055bb2dcd3065021cc34cd34",
+      far: "731835c308aacda0e90b12df4713c859fcf750d11944a002ad89310a8a711702:fed1fe6e97680255743fbb2df9da8e9fbbfe8c966598196231733383e4f890cc",
     },
     brief: basinBrief(0.8, 4.25, 36.8),
   },
   {
     seed: 107913,
-    remote: "c037e275f9a7161e33e5cbea5e9ac18573e1b115425d35c5974ff83878472ab8",
+    remote:
+      "dcc8d0e064d8813a7efbfed0e0b17684f7bbd30ba24de7c188407fc7ae5caa64:e75d65fe0d39bb9cb050cb79d16770afcea27d98d679d0be0727afff2a3e8c3c",
     archive: {
-      near: "72ccdef372cad1d76bde781ec37ee4bbc60ae1a0cdee578bf0eaf1434e313028",
-      far: "67ccca011148a1b07803423bb87dfd1daf2260bc812969091c0310e65850e9e7",
+      near: "3c64b008b19d3b385a91d9a0f7e75680c29e4b21911be3d78d08054ae4da73f7:5227a04915054dfaa052908698a8846545c780602f77253056b67ec4bfb96ae7",
+      far: "8ec30f6811bb696ffd1279c1654b95dac5d0eb932eaf774bbe40f447bbc68d6b:66a7d0073fcfc3af9a242c1f157b63072a34c20a3a6a933fab17a2e1e3de3776",
     },
     brief: catchment(3.29, 33.17),
   },
   {
     seed: 847577,
-    remote: "8b85aa5202e741ca885a4ca664b465b9f32651fd782a128a55afbf0fadaea68d",
+    remote:
+      "515518fce3d2112539736113ff959764afa5e1b9a86f2479e03c3b1d6b8309f9:f5dc8b23ee5355343bac9da5b4d4f04af77edfea09e64c50e6d59ef91100ca89",
     archive: {
-      near: "b2c66ddd52a975ffadf086809a1bdffcccf025a33abc6d716e0d4bf07ea910bc",
-      far: "549f7e24f58741bc4c5277cda6bbdc209a268db138927b30a1ce60b6b5fdbe52",
+      near: "0dfb2e6019885c8e4a6d1b36c5264458eba0f23e72b18994345fdf975c7cbcd3:e0dab38f2dd75288753fad60d16c53fd84480b34a6da2d2e703b775b3c7f82f4",
+      far: "9f6f3a3964496d278ac6c09baaa1ae694bb5d0d21f8b5bed15811423958f2fb6:c31dddf0618d615342aeb5662bf51c2f47059a7d4066b9b1d72c69b5f85418cc",
     },
     brief: catchment(3.7, 27.65),
   },
@@ -89,7 +91,7 @@ it.each([
       const before = [...surveyFoliage([{ mesh: a.mesh, offset: [0, 0] }], pitch).values()];
       const after = [...surveyFoliage([{ mesh: b.mesh, offset: [0, 0] }], pitch).values()];
       const affected = before.filter((v) => v.low < -0.05);
-      expect(fingerprint(a.mesh)).toBe(archive[detail]);
+      expect(surveyPigment(a.mesh)).toBe(archive[detail]);
       expect([b.bytes, b.draws, b.triangles]).toEqual([a.bytes, a.draws, a.triangles]);
       const trees = [...cover.stations]
         .filter(([, form]) => ["oak", "birch", "fir", "spruce"].includes(form))
@@ -115,10 +117,10 @@ it.each([
     }
     if (remote) expect((await range(fresh, prior)).archived).toBe(remote);
     else {
-      // Both paired Babylon captures are receipts of these exact packets,
-      // rather than gallery renders with a separately placed population.
-      expect(fingerprint(near.mesh)).toBe(
-        "6ee38574a40b7257ce99f9f0858c61b32b75649c3d5f81125b028ffc9ffc2bd1",
+      // The paired Babylon captures predate the pigment correction. The
+      // first hash preserves the exact underlying geometry and addresses.
+      expect(surveyPigment(near.mesh)).toBe(
+        "42e7fa1da9fb88477d8b5f3b7bd944fe77c42b39f4e8546ec73123903d3a442f:e1eedfc041a1a4ddd776c37a15d4e5af944435d81673df7aeba5c947b3e2cb32",
       );
       expect(await probeNature(plan, near.mesh, [12, 11])).toBe(6);
     }

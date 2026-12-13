@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { expect, it } from "vitest";
 import {
   beddedSitePack,
@@ -7,7 +8,6 @@ import {
 } from "@scenurgy/settlement-pack/specialists";
 import { buildSiteGeometry, type SitePlan } from "@scenurgy/settlement-pack";
 import { survey } from "./forest-work";
-import { fingerprint } from "./wet-rim";
 import { basinBrief } from "../player/p20-basin-input";
 import { natureBrief } from "../player/p20-nature-input";
 import { bearing, chord, compare, minerals } from "./mineral-read";
@@ -147,8 +147,8 @@ it.each([
     seed: 356093,
     input: basinBrief(0.8, 4.25, 36.8),
     archive: {
-      near: "9a6e27eb7cc280b6f5711fa312cb1c0582378550cbda3550261a8a81c403dbd7",
-      far: "4839de44b4c1abb7c944108a4e5e1d72a79fad5f79fe9cee515b1f4307300fcb",
+      near: "3c4a2dad7628a14cfde610a9bff25f1b0030550daa2e9c1a3c6952e02f27ba20:8da6ea7a78cbe983c5debf09724ea2a3ba5507ea5ef849f391bab0db18fe1857",
+      far: "0cdcf9361774a4f163e604a2df127e493ef95f39a9c173ede221e6ac9c265ada:812e8aa37bbab6eb3219bc9f768079bc2489a1c08fed6fac5e0662b73d8c8c05",
       native: "7fd9a1a07db00a86e4c6684e21e77aaacb253d6434356b78304f00bd3f62b4c2",
     },
   },
@@ -156,8 +156,8 @@ it.each([
     seed: 812439,
     input: natureBrief(0.52, 3.83, 28.4),
     archive: {
-      near: "029087e559b5a4ebd1085cf29afd07fd760d4306668fa00f17a5f512435ca1a0",
-      far: "0a74b6f3aad090a3c613ac237a2c01b74114906489dd6eb0b005d796cceeef9e",
+      near: "1c3095b2ab6049a2dd710b9fba60cc1eb18d27ae7ce3235a7ebe72afdb3a702d:cb5a3ecc8fec3bd3383025aa56d338e288dc365f459165dd71827756dcc330b1",
+      far: "841522a0d6e4f47c744ad89b61bd7561db9fb4a96b3712bd83c63252a54a00d4:65fc005b3f7b2e22161199b4a47a7fc192bdb25786461a3e27f82eb78caf8a2a",
       native: "bd8363728b72d3e0ff239c006941e479a8a7f7e1f9a381540f85c234577cf093",
     },
   },
@@ -174,7 +174,7 @@ it.each([
       "Unsupported site edition",
     );
     for (const tier of ["near", "far"] as const) {
-      expect(fingerprint(old[tier].mesh)).toBe(archive[tier]);
+      expect(surveyPigment(old[tier].mesh)).toBe(archive[tier]);
       for (const key of ["triangles", "bytes", "wire", "draws", "packets"] as const)
         expect(next[tier][key]).toEqual(old[tier][key]);
     }

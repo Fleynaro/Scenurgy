@@ -77,7 +77,7 @@ export function bud(
     return {
       point: add(add(centre, up, ry * y), horizontal, rx * r),
       normal: unit(add(mul(horizontal, r / rx), up, y / ry)),
-      tint: mul(tint, 0.84 + 0.16 * y),
+      tint,
     };
   });
 }
@@ -191,7 +191,6 @@ export function blade(pass: Pass, leaf: Lamina) {
             add(add(point, side, -width), normal, width * fold),
             unit(add(normal, side, fold)),
             tint,
-            0.84,
           );
       if (!end) {
         if (rib) m.vertex(point, normal, tint, 1.17);
@@ -199,7 +198,6 @@ export function blade(pass: Pass, leaf: Lamina) {
           add(add(point, side, width), normal, width * fold),
           unit(add(normal, side, -fold)),
           tint,
-          0.94,
         );
       }
       if (i > 0) seam(m, previous, stride, end);

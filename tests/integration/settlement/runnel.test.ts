@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { expect, it } from "vitest";
 import {
   runnelSitePack,
@@ -71,16 +72,16 @@ it.each([
     seed: 356093,
     brief: basinBrief(0.8, 4.25, 36.8),
     archive: {
-      near: "f4312b2f996dc585c79e5333153bc58bcb86ffb7f2c8cd570e8deddf40438709",
-      far: "af43f41d69e17c457a2596a33cbfb8e65b473431af643d2733bd7b4e2237e134",
+      near: "f51f85c8aa292efeeb530d1554c79f73dbe17237ae5c221c5096e8848ccfbc8a:7c2334048f0a3b94a29bc289bfc6fc70232323efaf0bd8d7b1ae02a98e9e66f5",
+      far: "c4ff35141bb327c1bb46c999a81ea26af039d3e52163c9be7666f0306ee9862b:5ca089a5febcfa7a3181e0f0c93820fa71de8aaf95c0254487e764c15584c276",
     },
   },
   {
     seed: 7341097,
     brief: adverse(),
     archive: {
-      near: "2c8445503337f2ce61e2065400252a245dfecb177eacf335d09503fc76911bc1",
-      far: "95ac8817b5c35755133d31d90804ace1ea83bca031a433fa646e3ca0645f8f2f",
+      near: "2884a4b2c7c8ba785ba7d524abe305a4a7e69115731119505a96cdcddddf4ad5:c664df3c4f8e7d2de8d2d31ac786d5be1245c2e5d0faa2a138d25410f86406a5",
+      far: "42149a0b844689fb8c36c603ba29cfa3737eccaca2b3ee1e0656e6d66c0821ee:88953f990c7acc11ab749810026a7ac77186edbc5dabbac711e806aa251b83c6",
     },
   },
 ])(
@@ -107,7 +108,7 @@ it.each([
     for (const tier of ["near", "far"] as const) {
       const a = old[tier],
         b = next[tier];
-      expect(fingerprint(a.mesh)).toBe(archive[tier]);
+      expect(surveyPigment(a.mesh)).toBe(archive[tier]);
       expect(b.draws).toBe(a.draws);
       expect(b.packets.length).toBe(a.packets.length);
       expect(b.triangles - a.triangles).toBe(2 * changed.length);
@@ -115,8 +116,8 @@ it.each([
     }
     expect(next.charge - old.charge).toBeLessThan(0.05 * old.charge);
     if (seed === 356093) {
-      expect(fingerprint(next.near.mesh)).toBe(
-        "9a6e27eb7cc280b6f5711fa312cb1c0582378550cbda3550261a8a81c403dbd7",
+      expect(surveyPigment(next.near.mesh)).toBe(
+        "3c4a2dad7628a14cfde610a9bff25f1b0030550daa2e9c1a3c6952e02f27ba20:8da6ea7a78cbe983c5debf09724ea2a3ba5507ea5ef849f391bab0db18fe1857",
       );
     } else {
       expect(margin.extreme).toBeGreaterThan(0);

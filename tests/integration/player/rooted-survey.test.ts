@@ -1,3 +1,4 @@
+import { surveyPigment } from "../settlement/survey-pigment";
 import { assert, expect, it, vi } from "vitest";
 import { Scene } from "@babylonjs/core/scene";
 import { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
@@ -31,7 +32,6 @@ import { companionWorkerTransport } from "../settlement/companion-worker-transpo
 import { blades, environment } from "../settlement/blade-read";
 import { projection as surfaceIndex } from "../settlement/slope-evidence";
 import { survey } from "../settlement/forest-work";
-import { fingerprint } from "../settlement/wet-rim";
 import { census } from "./nature-census";
 import { flightEnvironment, projection, waitForFlight, windowState } from "./site-flight-observer";
 import input from "../../../apps/client/player/examples/highland-brook.json?raw";
@@ -221,11 +221,11 @@ it("imports one upland sketch and reopens a native wet ridge in a separate cold 
   const { journal, sketch, capability } = await publish();
   const old = await survey(Number(journal.head().seed), sketch, beddedSitePack);
   expect(old.kit.metadata.lock).toBe(oldLock);
-  expect(fingerprint(old.near.mesh)).toBe(
-    "9b6a5a734f12e879ef62868cec2e1aac6e7815bfb4e68bb0c162fff14db3f919",
+  expect(surveyPigment(old.near.mesh)).toBe(
+    "d4eda06591286efde62389094d7d294883d0ff8952b28888de44afca48cd6e0d:d0d020c95d8aac489e888df42d175b9e3f5a6b767557b65a1bedbf3f60e2ee38",
   );
-  expect(fingerprint(old.far.mesh)).toBe(
-    "55ec5eedd2133af9c07d894cf85c5c35d1a5d6404cd135b722dc7200f1f881c3",
+  expect(surveyPigment(old.far.mesh)).toBe(
+    "923f7ef98a78281e54e6caec6042fedaf078ac1eaf4b8bc07c0e1bf9c0f1ae1c:2866f703e10d56e1e34a42d600409b95458193884aacdf56389c0241520675df",
   );
   expect(old.contact).toBe("0059c3fbe8afc8de4e2ec3f9c62f3e7475e92517eb279338a40ef85daff0d8aa");
   await expect(

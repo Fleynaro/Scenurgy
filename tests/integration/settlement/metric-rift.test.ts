@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { assert, it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { parseDurableId, parseWorldSeed, canonicalJson } from "@scenurgy/contracts";
@@ -26,7 +27,6 @@ import {
   installSiteProviders,
 } from "@scenurgy/settlement-pack/specialists";
 import { throatWidth, apertureSheets } from "./descent-aperture";
-import { fingerprint } from "./wet-rim";
 import { crossRift } from "./rift-walk";
 import { survey } from "./forest-work";
 
@@ -197,11 +197,11 @@ it("retains the 1.2 lock, Worker draws and native faces exactly; one new pin can
   expect(older.kit.metadata.lock).toBe(
     "9d83483c38b6ff167303aa4039386c33c2ba24313399e3258d18430d9a12663f",
   );
-  expect(fingerprint(older.near.mesh)).toBe(
-    "8dff8ba1dfbf307b118cc9f89387a25fb4cb8d6a55ff2543e9f34df57235da0a",
+  expect(surveyPigment(older.near.mesh)).toBe(
+    "b1ad54c04820552c05d7d3cd6956fd20ae308382ca9213890d24d1b7fdec106d:23e9dc752dcfc1cc28f54ad55b701303750d44a9f10984d41096a1b2a35a4615",
   );
-  expect(fingerprint(older.far.mesh)).toBe(
-    "f0fdf267d0c65013ab610811b711580d8e308b86d0aeec36875f9aab74ec9caa",
+  expect(surveyPigment(older.far.mesh)).toBe(
+    "aa7df75e1cc763e0f308a0befaf729983b80b4579c2b96f3245b474885b3f760:8ed6f2391536111cf35102aaddeed40c3d1c12bbf686f2f8677f981ca126ccc7",
   );
   expect(older.contact).toBe("ad962b3fd7ef6ad14b55eccc625395f115e4161bba063873f74349dadbdc84ec");
   const metric = await installSiteProviders([

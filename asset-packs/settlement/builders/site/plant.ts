@@ -37,7 +37,7 @@ function label(p: SitePlant): string {
 }
 
 /** A branch mass is not a collision box. Keep its own warped external
- * surface, radial shading normals, shaded undersides and lighter flush tips.
+ * surface, radial shading normals and the pigment of new flush tips.
  * @param s - Rotated branch frame. @param id - Stable construction identity.
  * @param tint - Average foliage colour. @param x - Local axial displacement.
  * @param y - Crown/canopy base datum. @param width - Horizontal semi-axis.
@@ -56,7 +56,7 @@ function lens(
   key: number,
   needle = false,
 ): void {
-  // The retained outer silhouette, unlike interior shading, is observable from
+  // The retained outer silhouette is also observable from
   // below. Two chords approach a tapered apex, with alternating hanging tips.
   // All angular perturbations remain far smaller than one sample interval.
   type Vertex = { point: SitePoint; normal: SitePoint; tint: number };
@@ -74,9 +74,7 @@ function lens(
     const angle = a - s.yaw;
     const up = (needle ? (upper ? 0.64 : 0.12) : upper ? 0.56 : -0.33) + (variation - 0.5) * 0.35;
     const scaleN = 1 / Math.hypot(1, up);
-    const tone = upper
-      ? mix(tint, 0xb6ae64, 0.21 * variation)
-      : mix(tint, 0x183124, 0.35 * variation);
+    const tone = mix(tint, 0xb6ae64, 0.21 * variation);
     return {
       point: s.point([x + radius * Math.cos(a), y + rise * z, radius * Math.sin(a)]),
       normal: [Math.cos(angle) * scaleN, up * scaleN, Math.sin(angle) * scaleN],
@@ -91,7 +89,7 @@ function lens(
   const foot: Vertex = {
     point: s.point([x, y - rise * (needle ? 0.045 : 0.82), 0]),
     normal: [0, -1, 0],
-    tint: mix(tint, 0x162f21, 0.48),
+    tint,
   };
   const emit = (...corners: Vertex[]) => {
     s.mesh.face(
@@ -143,14 +141,13 @@ function spray(
   const r: SitePoint = [span * 0.54, h - dip * 0.58 - span * 0.09, span * breadth];
   // Negative Z is on the left looking down at the station. Reverse the
   // underside fans so the leaf surfaces face away from the interior.
-  const pale = mix(tint, 0x95a360, 0.17),
-    dark = mix(tint, 0x183128, 0.32);
+  const pale = mix(tint, 0x95a360, 0.17);
   s.face(id, "leaf", tint, a, c, l);
   s.face(id, "leaf", pale, c, b, l);
   s.face(id, "leaf", pale, c, r, b);
   s.face(id, "leaf", tint, a, r, c);
-  s.face(id, "leaf", dark, a, l, b);
-  s.face(id, "leaf", dark, a, b, r);
+  s.face(id, "leaf", tint, a, l, b);
+  s.face(id, "leaf", tint, a, b, r);
 }
 
 /** @param s - Rooted plant frame. @param p - Conifer dimensions.
@@ -261,11 +258,10 @@ function mantle(
     return { point: s.point([x * span, y + h, z * span]), normal, tint };
   };
   // Start one tenth of a reach behind the axis, overlapping the stem.
-  // This seam is shaded by newer growth. The paler outer bud receives
-  // low-angle light, while both cheeks turn towards the sky a little.
-  const dark = mix(shade, 0x122b24, 0.44);
-  const root = bud(-0.1, 0, 0, 0.7, -0.62, 0, dark);
-  const crest = bud(-0.1, rise, 0, 0.62, 0.8, 0, mix(shade, 0x173622, 0.15));
+  // Only the fresh terminal bud has a different pigment. The axial fold
+  // and both cheeks rely on their normals, not a permanent shadow.
+  const root = bud(-0.1, 0, 0, 0.7, -0.62, 0, shade);
+  const crest = bud(-0.1, rise, 0, 0.62, 0.8, 0, shade);
   const tip = bud(1, -dip, 0, 1, 0.22, 0, mix(shade, 0xa5aa65, 0.1 + curl * 0.07));
   // Stagger two terminal lobes independently of the axial tip. The
   // longest cheek reaches only hypot(0.61, 0.76) < 1. Even a wide,
@@ -281,7 +277,7 @@ function mantle(
       0.5,
       0.05 + 0.17 * v,
       hand,
-      mix(shade, 0x153929, 0.24 * v),
+      shade,
     );
   const left = wing(-1, curl),
     right = wing(1, 1 - curl);

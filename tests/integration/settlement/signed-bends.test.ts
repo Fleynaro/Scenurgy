@@ -95,8 +95,8 @@ for (const [turned, seed, x, pitch, q, sign] of [
       expect(after.section.slice(0, 65).every((s) => s.y > 0.04)).toBe(true);
       expect(before.archive).toBe(
         turned
-          ? "548a907a2e0232015112610a88ba8974ef1ad1883e1b2c5a30ded2c012845384"
-          : "aee8095b29656ffffcd13bdafc0bd3f1cddef860f100149cd8d297de5f66513f",
+          ? "9cba049a71759cba6fb8bb59832db981c6d1e5c4c2025b5c450910cad928b064:1fc3cd05fa7c48f32471650a86cd553877216a6e0593ad748ed2e63fc2ff478c"
+          : "2665054b4f45cbb8341aae76e00cb518b224f0f2feee57935a8cfaa2694ac9d7:3639f90db38a203a54250d54d3dc3c65bb1f032d7a6937f1eca68794f56792ec",
       );
       expect(after.peak).toBe(before.peak);
       expect(after.archive).not.toBe(before.archive);

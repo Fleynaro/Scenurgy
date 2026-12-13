@@ -1,3 +1,4 @@
+import { SurveyPigment } from "./survey-pigment";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { createHash } from "node:crypto";
 import { Telemetry } from "@scenurgy/telemetry";
@@ -78,7 +79,7 @@ export async function bendWindow(
   const signal = new AbortController().signal;
   const near: Page[] = [],
     far: Page[] = [];
-  const archive = createHash("sha256"),
+  const archive = new SurveyPigment(),
     sheet = createHash("sha256"),
     streets = createHash("sha256");
   let done = false,
@@ -132,7 +133,7 @@ export async function bendWindow(
       }
       for (const source of [mesh, coarse]) {
         const stamp = fingerprint(source);
-        archive.update(stamp);
+        archive.page(source);
         if (paved) streets.update(stamp);
         sheet.update(
           fingerprint({ ...source, batches: source.batches.filter((b) => b.material === "water") }),
@@ -247,7 +248,7 @@ export async function bendWindow(
     done = true;
     return {
       section,
-      archive: archive.digest("hex"),
+      archive: archive.finish(),
       sheet: sheet.digest("hex"),
       area,
       peak,

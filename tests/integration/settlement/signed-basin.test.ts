@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { assert, expect, it } from "vitest";
 import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
@@ -24,7 +25,6 @@ import {
 import { survey } from "./forest-work";
 import { walkGalleries } from "./gallery-walk";
 import { signedBasin } from "./signed-basin";
-import { fingerprint } from "./wet-rim";
 
 const size = 31,
   cellSize = 4.125,
@@ -120,12 +120,18 @@ it("reports a missing signed capability without spending retries on a different 
     Math.floor(house.at[1] / frontierSide),
   ];
   for (const [tier, digest] of [
-    ["near", "6262de1b152cf8f4ff15d07f6a7504886c78dea0f6fc83fe89a533b32ef9c359"],
-    ["far", "7bd3ccd8acfb6479786f817ad55c8644bd3077669a2cea01c427a74ac25200f6"],
+    [
+      "near",
+      "80fd83c64c6cc72076b35dca83eda2c7ee3d770924d39d9557ac3f573beb4973:b6c77137a909806c2338ebe05c114c6c83a7c0f566644e6fe75ce9e2bed4f1c5",
+    ],
+    [
+      "far",
+      "0a355de3e0bf2843cfc7710e03d5f7576d37da11e6e743d891cb31eec06532ed:67e00afc0ffa28975f13806fa9c8397e33a7cdfa10977d750abec446e2b278f3",
+    ],
   ] as const) {
     const packet = buildFrontierBlock(field, page, tier).geometry;
     assert(packet);
-    expect(fingerprint(packet)).toBe(digest);
+    expect(surveyPigment(packet)).toBe(digest);
   }
   // Invalid scope precedes role matching, even when stock cannot serve.
   const decisions = new SignedPlanTrace();
@@ -172,8 +178,8 @@ it("walks a retained gallery and the same World's distant river on one unchanged
   expect(kit.metadata.lock).toBe(
     "4ba90c8ceb142380daf11516df0bf2a1ab7d6d10c6572d2d57058bf6b909fc78",
   );
-  expect(fingerprint(near.mesh)).toBe(
-    "a91b7a67ccf7ddab2f7b6a2605657f510679e97d0365d0982cdc0627dbdacb24",
+  expect(surveyPigment(near.mesh, "passage")).toBe(
+    "b6e131bb170db3ca7d46a999ea2fa777bb8e412a1ceb8bdd8ae6353e6c736a60:284030b6f7b1df750fe9ef9b3414dad96852cbd1f6ef0987dc2656524ce55337",
   );
   expect(source.contact).toBe("5800a86cee1df22357958e8ba18d096eeaa8b232abf8f1b29f9b2fe6efd11441");
   expect(plan.lakes[0]?.length).toBeGreaterThan(12);

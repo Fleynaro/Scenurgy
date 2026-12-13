@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { surveyPigment, SurveyPigment } from "../settlement/survey-pigment";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Telemetry } from "@scenurgy/telemetry";
 import type { Cell, SiteGeometry, SitePlan, SiteSketch } from "@scenurgy/settlement-pack";
@@ -35,16 +35,16 @@ const briefs = [
   {
     seed: 356093,
     sketch: basinBrief(0.8, 4.25, 36.8),
-    near: "2e1eba0de81cd9a982d4241da797b2222b58cc6c84b7324d40afb8cd427f50cb",
-    far: "715d0b8e6eb9e2f0d0e1956ea9927d4377394a28ffe281e477042b19cbb0e663",
-    ring: "8a65b500b42104fb9706e142822514995dd37a3de904710d8e8bf3c1c825472e",
+    near: "bde7bed39f126cbd2074ba09003cb21b7e32a094b1a04f92d50137f7e838cbe8:9a6bcb669003a6e757f4a08c137a41984a3f1018055bb2dcd3065021cc34cd34",
+    far: "731835c308aacda0e90b12df4713c859fcf750d11944a002ad89310a8a711702:fed1fe6e97680255743fbb2df9da8e9fbbfe8c966598196231733383e4f890cc",
+    ring: "5a1989009e4df29395fe47a6e7f45faf95beffced3bb027a8ad6bbf66eb47a1e:b0cd071bdf4cfa8e2112e11cf2719694be46f7321ced4572c462ecf7a4313c61",
   },
   {
     seed: 975041,
     sketch: basinBrief(0.59, 3.73, 31.4),
-    near: "95f2cf91e8e76ea3f3546a9cd673c498bf2a61d9601fd5572c83e62ca326eceb",
-    far: "25663f39257e32e772fd713f760b91d48ca43d4426d922666a4b339261260309",
-    ring: "e2963ccdb19e2fcd38b52b2f987aff4643ecf231764dfa183f8a8da61aff7853",
+    near: "f0c4e6692befae311556e6eb846b4c6b5672ed9d81b064dab4c4c4eb9490cc73:dd6eac69f1e0e585e11853b965594a0375e164eb4a05c95c729ed13827046fb0",
+    far: "4c1c3c80824811894112adc5b3d82814dc0e6eddcd5d9e39a01a94c1e09c4317:3e1bc6dcc6b7a151025d119e5d8e8ca11eff5fd8e9aa78f0121be31d0c080c23",
+    ring: "e0cd437c2bd8bb258c19ad161f0866e691fbc7058810813e49e47386d6b2079a:a20ce5c1fd8934c7400dd3157d8804f98774cbf72806aa2c58f5624f1343f767",
   },
 ];
 
@@ -110,8 +110,8 @@ it.each(briefs)(
       const far = await tier("far"),
         near = await tier("near"),
         land = substrate(near);
-      expect(fingerprint(near)).toBe(witness.near);
-      expect(fingerprint(far)).toBe(witness.far);
+      expect(surveyPigment(near)).toBe(witness.near);
+      expect(surveyPigment(far)).toBe(witness.far);
       const { stations } = census(near, plan);
       expect(stations).toEqual(census(far, plan).stations);
       expect(stations.size).toBeGreaterThan(0.7 * plan.size ** 2);
@@ -153,8 +153,8 @@ it.each(briefs)(
     await expect(restoreSite(cold, undefined, prior.kit)).rejects.toThrow(
       "Unsupported site edition",
     );
-    expect(fingerprint(near.mesh)).toBe(witness.near);
-    expect(fingerprint(far.mesh)).toBe(witness.far);
+    expect(surveyPigment(near.mesh)).toBe(witness.near);
+    expect(surveyPigment(far.mesh)).toBe(witness.far);
     expect(prior.contact).toBe(contact);
     const source = planSiteFrontier(request, plan, kit.stock, kit);
     const before = planSiteFrontier(prior.request, prior.plan, prior.kit.stock, prior.kit);
@@ -195,7 +195,7 @@ it.each(briefs)(
         rim = new Map<string, string>();
       collectRim(plan, near.mesh, home);
       const cells: Cell[] = [];
-      const hash = createHash("sha256");
+      const hash = new SurveyPigment();
       for (let j = -1; j <= 3; j++)
         for (let i = -1; i <= 3; i++)
           if (i === -1 || i === 3 || j === -1 || j === 3) cells.push([i, j]);
@@ -218,7 +218,7 @@ it.each(briefs)(
         fars.set(owner, coarse);
         for (const [key, point] of old.feet) prev.set(key, point);
         for (const [key, point] of oldFar.feet) prevFar.set(key, point);
-        hash.update(fingerprint(previous)).update(fingerprint(previousFar));
+        hash.page(previous).page(previousFar);
         expect(page.ground).toBe(old.ground);
         expect(page.fixed).toBe(old.fixed);
         expect(page.ground).toBe(coarse.ground);
@@ -236,7 +236,7 @@ it.each(briefs)(
           support.contacts.reduce((s, c) => s + c.positions.byteLength + c.indices.byteLength, 0);
         expect(paid).toBeLessThanOrEqual(1536 * 1024);
       }
-      expect(hash.digest("hex")).toBe(witness.ring);
+      expect(hash.finish()).toBe(witness.ring);
       // Independent reverse-order construction must not depend on the worker
       // having already received or retained another page's draw packet.
       for (const cell of cells.reverse()) {

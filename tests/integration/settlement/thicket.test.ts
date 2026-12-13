@@ -1,3 +1,4 @@
+import { surveyPigment, SurveyPigment } from "./survey-pigment";
 import { assert, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import {
@@ -33,7 +34,8 @@ const cases = [
     pitch: 3.375,
     relief: 26.6,
     vegetation: 0.42,
-    issued: "759d75b14f0ee031f0ef30c11c3b81935d8e89e8721745f6a67c2ea50976580f",
+    issued:
+      "bc7103561d3a098164f40c2cc35d39eb4a4998a6b6fedcda8282e1758d6f62de:1b75a43ce9097085ac2d5a44bb939fd908f1d6d08a790084e07ef3b5ed75bc0a",
   },
   {
     turned: true,
@@ -43,7 +45,8 @@ const cases = [
     pitch: 5.125,
     relief: 33.75,
     vegetation: 0.49,
-    issued: "48d67434a3d2b8c73a707fdd2b94e9356a161172fbdeaafa0feafdea7549c9e1",
+    issued:
+      "eb8d47c5acb727a5be697cbfb73d6968c62aed71b3e9fc700756f48b05c801b3:f4928b0c42cec0c921901b2f9151aa07f75a2d31a8e193140081054103bd9ab5",
   },
 ];
 
@@ -112,7 +115,7 @@ it.each(cases)(
         }
       return true;
     };
-    const archive = createHash("sha256");
+    const archive = new SurveyPigment();
     let claim: RecordList[number] | undefined;
     const stats = await signedWindow(now, old, (near, far, previous, contacts, collar) => {
       const tiers: RecordList[] = [];
@@ -138,7 +141,7 @@ it.each(cases)(
             );
             assert(direct.geometry);
             expect(fingerprint(direct.geometry)).toBe(fingerprint(page.mesh));
-            archive.update(fingerprint(original));
+            archive.page(original);
             return brushRead(
               original,
               page,
@@ -165,7 +168,7 @@ it.each(cases)(
       ),
     ).resolves.toBeUndefined();
     expect(stats.added).toBe(0);
-    expect(archive.digest("hex")).toBe(issued);
+    expect(archive.finish()).toBe(issued);
     if (report) console.info("PROOF", seed, now.kit.metadata.lock, JSON.stringify(stats));
   },
   45000,
@@ -190,10 +193,10 @@ it("uses the same projection on retained lake slopes", async () => {
   const rows = (lod: "near" | "far") => {
     const page = { mesh: now[lod].mesh, offset: [0, 0] as const };
     const eligible = (key: string) => environment(now.plan, key) === "dry";
-    expect(fingerprint(old[lod].mesh)).toBe(
+    expect(surveyPigment(old[lod].mesh)).toBe(
       lod === "near"
-        ? "67a45637533a899f90958952e1d99b8535a5f850abcaa77445f1a34a042d27f4"
-        : "292810670b5bf2d395b4dd0be74beb29e127046d38e98fc17145ffa60a81c915",
+        ? "5c13b0ea32634bb77bc2f446f9efd83638087d8c198df0cf365df896997531c6:4e0cac60064faffd9ece2903ef0ff8ebaa99ce346b84ae9b0355cdbf941a0764"
+        : "60133ebdefd2eaa99c73a307062f119c92d1f6f9be9e6f0e1a3e68e9bfa2fe6b:a6a13c7c9d68ef36ab6cab7314481ec2349e99555a344745da415d2dea0103a2",
     );
     if (report) console.info("LOCAL", lod, now[lod].bytes, now[lod].triangles, now.charge);
     return brushRead(

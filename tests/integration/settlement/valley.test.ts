@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { it, assert, expect } from "vitest";
 import type { Cell, SiteSketch } from "@scenurgy/settlement-pack";
 import {
@@ -31,7 +32,8 @@ const trials = [
     fresh: 22,
     reliefSaved: 4.38386747,
     q: [-90264, 19],
-    prior: "c9fd9514546dc47e5a2a89a9000204a82ec29a31fc87998ce436413710ff1f43",
+    prior:
+      "7d058eaeb9de59eb5596627f4cd8453d163eb581cc7ef5d4df0e8cef5b8beb57:476f9afe13e5e82485d10a9f7f6825ca727fb7b368c41e7c19d03399cfea92d4",
   },
   {
     seed: 193571,
@@ -42,7 +44,8 @@ const trials = [
     fresh: 18,
     reliefSaved: 3.75143331,
     q: [16, -90204],
-    prior: "4c07b096b37264aa12172e50b07acb1e56ff3be01faedfe725ea9d0a158a6310",
+    prior:
+      "92b2c2bf2a8cffa22aede7e6788fa10ab64db64d1d052a92ce25924c79b7bb99:3de4a15357d22cc9681bdd2dd0ec057c3143bd6091d2912dbe7c1d4294b2e810",
   },
 ] as const;
 const brief = (cellSize: number): SiteSketch => ({
@@ -179,9 +182,9 @@ for (const v of trials)
       const before = buildFrontierBlock(a, page).geometry,
         after = buildFrontierBlock(b, page).geometry;
       assert(before && after);
-      expect(fingerprint(before)).toBe(v.prior);
+      expect(surveyPigment(before)).toBe(v.prior);
       expect(fingerprint(probe)).toBe(fingerprint(after));
-      expect(fingerprint(after)).not.toBe(v.prior);
+      expect(surveyPigment(after)).not.toBe(v.prior);
       for (const lod of ["near", "far"] as const) {
         expect(fingerprint(old[lod].mesh)).toBe(fingerprint(now[lod].mesh));
         const first = at(1, Math.floor(axis / side));

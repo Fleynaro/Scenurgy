@@ -25,7 +25,8 @@ const cases = [
     pitch: 4.25,
     q: [-90221, 8],
     sign: 1,
-    archived: "9f430da3c940739493a4147c0f7dbca2e9f29716f1ba32a5aebf48f268d76108",
+    archived:
+      "19682727752bee620818a807e10e8e28b542c20334fd9d66d9e4a011da320002:f7ce6204c2dff4683884ff560676c6e9a8aea3e1712e4e73b94b832f1f30d8f2",
   },
   {
     turned: true,
@@ -35,7 +36,8 @@ const cases = [
     pitch: 5.25,
     q: [14, -90320],
     sign: 1,
-    archived: "6fc65cf835351dadef7c23b13e55ae40e81c7b057506c9383aa743ce78f569a7",
+    archived:
+      "1a19ca0d96447f7387be57114f123c40abbc4bc7e06de62c7f8e66d970e2715c:f00fe0ea50fc0910c2f4b0477b9db8f5396ca8d1c6589b36f20076047fecbc2c",
   },
 ] as const;
 

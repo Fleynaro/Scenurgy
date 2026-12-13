@@ -51,14 +51,14 @@ export class TreeMesh {
   }
 
   /** @param p - Metres. @param n - Unit normal. @param rgb - Linear pigment.
-   * @param shade - Ambient attenuation. @param tile - Atlas quadrant.
+   * @param pigment - Intrinsic stain, grain or local mottling. @param tile - Atlas quadrant.
    * @param u - Horizontal. @param v - Vertical. @returns Vertex index.
    * Padding protects low mip levels near a quadrant boundary. */
-  private vertex(p: Vec3, n: Vec3, rgb: Vec3, shade: number, tile: number, u: number, v: number) {
+  private vertex(p: Vec3, n: Vec3, rgb: Vec3, pigment: number, tile: number, u: number, v: number) {
     const index = this.xyz.length / 3;
     this.xyz.push(Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2]));
     this.normals.push(n[0], n[1], n[2]);
-    this.colors.push(sat(rgb[0] * shade), sat(rgb[1] * shade), sat(rgb[2] * shade), 1);
+    this.colors.push(sat(rgb[0] * pigment), sat(rgb[1] * pigment), sat(rgb[2] * pigment), 1);
     this.uv.push(
       ((tile % 2) + 0.015 + 0.97 * sat(u)) * 0.5,
       (Math.floor(tile / 2) + 0.015 + 0.97 * sat(v)) * 0.5,
@@ -144,13 +144,13 @@ export class TreeMesh {
           Math.sin(theta),
         );
         let r = width(t),
-          tone = 0.78 + 0.28 * v;
+          tone = 1;
         if (stem) {
           const s =
             stem.fluting *
             (0.11 * Math.cos(theta * 5 + t * 2.7) + 0.058 * Math.cos(theta * 9 - t * 5));
+          // Fluting and hollows change the wood profile, not its pigment.
           r *= 1 + s;
-          tone *= 1 + 1.25 * s;
           if (this.plumes) {
             // Darken the damp collar. Keeping this grain address on the
             // angular generator (not the vertex index) rejoins the UV seam
@@ -166,7 +166,6 @@ export class TreeMesh {
             const q = x * x + y * y,
               recess = stem.hollow * sat(1.6 * (1 - q));
             r *= 1 - 0.93 * recess + 0.1 * stem.hollow * Math.exp(-14 * (q - 1) ** 2);
-            tone *= 1 - 0.96 * recess;
           }
         }
         const offset = rays === 2 ? right : outward;
@@ -233,16 +232,16 @@ export class TreeMesh {
     const side = unit(cross(Math.abs(d[1]) > 0.999 ? [1, 0, 0] : up, d));
     const normal = unit(cross(d, side));
     const centre = mix(a, b, 0.56);
-    const v = (point: Vec3, shade: number) =>
-      this.vertex(point, unit(add(point, centre, -1)), rgb, shade, 1, 0.5, 0.5);
+    const v = (point: Vec3) =>
+      this.vertex(point, unit(add(point, centre, -1)), rgb, 1, 1, 0.5, 0.5);
     // Put the lower edge half a radius below the axis: 1 - 2 * .5 = 0,
     // so the centroid sits exactly on the curve, even for leaning boughs.
     const lower = add(centre, normal, -0.5 * rise);
-    const root = v(a, 0.46),
-      tip = v(b, 1.14);
-    const start = v(add(centre, normal, rise), 1.21);
-    v(add(lower, side, spread), 0.78);
-    v(add(lower, side, -spread), 0.71);
+    const root = v(a),
+      tip = v(b);
+    const start = v(add(centre, normal, rise));
+    v(add(lower, side, spread));
+    v(add(lower, side, -spread));
     for (let k = 0; k < 3; ++k) {
       const i = start + k,
         j = start + ((k + 1) % 3);
@@ -273,12 +272,12 @@ export class TreeMesh {
     const draw = (lane: number) => noise(seed, address, lane + 4096);
     const angle = tau * draw(0);
     const plumes = this.plumes;
-    const apex = this.vertex(add(centre, up, height), up, rgb, 1.31, 1, 0.5, 1);
+    const apex = this.vertex(add(centre, up, height), up, rgb, 1, 1, 0.5, 1);
     const foot = this.vertex(
       plumes ? centre : add(centre, up, -height * (0.92 - 0.25 * needle)),
       [0, -1, 0],
       rgb,
-      0.27,
+      1,
       1,
       0.5,
       0,
@@ -299,19 +298,13 @@ export class TreeMesh {
         const elevation = plumes
           ? (k ? 0.52 : -0.3) + 0.75 * heightDraw
           : (k ? 0.61 - 0.11 * needle : -0.31 - 0.13 * needle) + 0.36 * heightDraw;
-        const shade = k ? 0.76 : plumes ? 0.31 : 0.36;
+        // Juvenile and mature foliage already carry their own pigments.
+        // Keep seeded mottling independent of the upper/lower ring.
+        const mottling = 1 + (plumes ? 0.81 : 0.51) * (draw(35 + lane) - 0.5);
         const point = add(add(centre, ray, radius * factor), up, height * elevation);
         if (!k) skirt?.push(point);
         const altitude = k ? 0.7 + 0.56 * needle : -0.34 + 0.27 * needle;
-        this.vertex(
-          point,
-          unit(add(ray, up, altitude)),
-          rgb,
-          shade + (plumes ? 0.81 : 0.51) * draw(35 + lane),
-          1,
-          j / n,
-          k,
-        );
+        this.vertex(point, unit(add(ray, up, altitude)), rgb, mottling, 1, j / n, k);
       }
     if (skirt) {
       // A convex mix of two neighbouring tips and the branch node keeps

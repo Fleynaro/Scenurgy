@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { assert, expect, it } from "vitest";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import {
@@ -108,15 +109,15 @@ it.each([
   {
     seed: 231647,
     turned: false,
-    near: "6ef5a2b6f65ad4310580ae1f90b0641e5eb72b613ae318031ce09e71482a13a7",
-    far: "e8c89eeb9a6e08428d4e1ccd36b8eb82521331237167c884c37eb3a9022bcba6",
+    near: "6857aa0a1a5ec111a9ec4dafd94602d84b8b669411d929e297e8cccf04c3aa1b:c7aec087a7615a242da7735986aabe0afa23b85e19daaf7c4e5831a307c005a1",
+    far: "e723fb08b93a5f7952f906186746b1acfb0ffac37c625689522e708387568f48:91f68707cf1f777db973f0f4b1f660832345d93db4092cd13d9491a54f11755a",
     contact: "68ab703c6588011e4541ad7920a72b36d01216df99841989732d3beaa28733ff",
   },
   {
     seed: 176639,
     turned: true,
-    near: "c3733951e6aa6993773600e0441b36ef3ff09d70d2f42479dc925fde038a5d35",
-    far: "c250c162d640c848bd2fa8ecac5b1b5a9913fc55630f0f5c751e0285fe58155a",
+    near: "eb5d86b09a5ae84540627f7858cc6c43f04e7bb6b26b88e64cd525bdd498dcd2:01ae0e92c9a7f9aeb2f0bf43ec0ed31ee9f55f306632e69b02d21ece472d1c9e",
+    far: "a1221b460b15cc410fc19d337bccd7af0f6b53ffd31a5c67601fd95b391f09f1:3fc0682f767a2c5a2d20a30978908491301792c5d718535938cdd94185bd57f8",
     contact: "0cdbe1aa6b230087e4edf70a16f9af7dc67c91e1cd1fabd2d7a2b490bfbabd1f",
   },
 ])(
@@ -145,7 +146,7 @@ it.each([
       "Unsupported site edition",
     );
     for (const detail of ["near", "far"] as const) {
-      expect(fingerprint(old[detail].mesh)).toBe(legacy[detail]);
+      expect(surveyPigment(old[detail].mesh)).toBe(legacy[detail]);
       for (const k of ["draws", "triangles", "wire", "bytes", "packets"] as const)
         expect(next[detail][k]).toEqual(old[detail][k]);
     }

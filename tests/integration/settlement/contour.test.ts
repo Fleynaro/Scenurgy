@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { expect, it } from "vitest";
 import {
   solveSite,
@@ -40,12 +41,12 @@ import { walkDescent } from "./descent-walk";
 // Unmodified 1.7 transferred streams, not just the old station records.
 const archived = {
   737341: {
-    near: "13c3f14038be1c13c0198b82a7108cf661d442d4534dbda0864a42e7239d13f0",
-    far: "565199fd91213da0fd368460dfe7449436f92a26a318f82c09ba250ee045cd61",
+    near: "7a7917e3353ed6a02591bb94dcf4be91b46b871b9c50e306333d6ac3d902dfea:8231833e24ffe5629efa60e8877c144e7421a6b9935ed73a95f5e6a17161c0ab",
+    far: "b1241d5a0f118bf82aa5695f4f7ef07d42c636bb50f86a5eba7c9bcd0f80c07d:c56b48a8b85bae91797d4d0517f0a3f727d5f026a581ce5140093747aade9c6b",
   },
   812439: {
-    near: "0ecbb689f877a5a32b9196d45e1fe94cae93bf4e09e0fb1d35a0c31273c7038f",
-    far: "f403dc58e58ac1315f6fc44585201be5961e43465a1815537941c903aa25eb74",
+    near: "8630fe9240acafeecc2ec32d2a54d3f72fba4e2739efdbc6d5b23ee48e1c738f:a667de37b7537914d0f8da28dcdb97e59b1bb38d292da72982110bda6d781f4b",
+    far: "a9216ba93f632a63e1d4248b7e51f0051d2bcdce89c80185d76b4e857ec98d5d:12c9d800814f7e325b471c00fe92aa33dd26b93f07cbb94b8efdba6918f96216",
   },
 };
 
@@ -65,7 +66,7 @@ it.each([
     for (const tier of ["near", "far"] as const) {
       const a = old[tier],
         b = next[tier];
-      expect(fingerprint(a.mesh)).toBe(archived[seed][tier]);
+      expect(surveyPigment(a.mesh)).toBe(archived[seed][tier]);
       expect(b.packets.length).toBe(a.packets.length);
       expect(b.draws).toBe(a.draws);
       expect(b.bytes).toBeLessThan(a.bytes);

@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import { it, assert, expect } from "vitest";
 import type { SiteSketch } from "@scenurgy/settlement-pack";
 import {
@@ -141,8 +142,8 @@ it.each([
     seed: 9241637,
     wet: true,
     archive: {
-      near: "0c908e1539e3245766c7b248f0309438d74a2d56507085dbd36e6ad1b75226c2",
-      far: "fb56233a608cc93b98dea9937b13214b6bfcebe90b046fd4d59b03a42c63d2b3",
+      near: "17de988d7d72f9e0ebbb720e51c55b1fbd67bf6bac5c2d10ed21133e4e626c21:bb553059d620396532188f60a643fba9e00ecb8b5ffe6335ef6afc4f1f4fec3f",
+      far: "9326f48473b99b37a0b08434a75d401cf4b1124a76b5811fe5f442584c4f051b:9fe9357799055a2e4531ed3dc2fe389f92936f08b644f5da09699ad966e4fd46",
       native: "7cddcc918c130a7f5682df052a4f61f4079b841db315fd5935dcf6db93a53715",
     },
   },
@@ -150,8 +151,8 @@ it.each([
     seed: 6129481,
     wet: false,
     archive: {
-      near: "e0934859597942b5b797193687fe45c5dc1ea62cf5886b86aeda1f45b92dd2a4",
-      far: "c38a5d22baa6188fe4b92218804a43feb0f9a4774895712263b0ed1361cec235",
+      near: "72edc317ef6c05b3f78c466a3af3b8e709a0f32ebaa426264f0458527a3eeb7e:ae34684f1a590234555a855b2b92cc5b9b7eaa86834150e1661f33dd1c7196d6",
+      far: "628b2ea35a168c354d7eb4db54390da9108fe9a214aa820f794bae827ded8810:d27c818e58359679cbc07fb59417160591bd38470185748e686a997d872a733b",
       native: "c69c89991be4cd8468927cbd8173295137f32c2fad69db7ef67d72e37a5d0a71",
     },
   },
@@ -193,7 +194,7 @@ it.each([
     for (const tier of ["near", "far"] as const) {
       const current = next[tier],
         prior = old[tier];
-      expect(fingerprint(prior.mesh)).toBe(archive[tier]);
+      expect(surveyPigment(prior.mesh)).toBe(archive[tier]);
       for (const k of ["bytes", "wire", "triangles", "draws", "packets"] as const)
         expect(current[k]).toEqual(prior[k]);
       const page = { mesh: current.mesh, offset: [0, 0] as const };

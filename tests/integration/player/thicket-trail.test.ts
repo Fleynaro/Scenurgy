@@ -1,3 +1,4 @@
+import { surveyPigment } from "../settlement/survey-pigment";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { assert, expect, it, vi } from "vitest";
 import { canonicalJson } from "@scenurgy/contracts";
@@ -30,7 +31,6 @@ import { continueSaved } from "../spatial/signed-companion-continue";
 import { companionWorkerTransport } from "../settlement/companion-worker-transport";
 import { projection as terrain } from "../settlement/slope-evidence";
 import { pickSkirt } from "../settlement/shoulder-pick";
-import { fingerprint } from "../settlement/wet-rim";
 import {
   wantsWorldPreview,
   emitWorldPreview,
@@ -124,8 +124,8 @@ function visitShrub({ original, plan }: Display) {
     }
   expect(corners).toBe(9);
   expect(clearance).toBeCloseTo(0.692919, 5);
-  expect(fingerprint(original)).toBe(
-    "af325053e18c492f0488547e9cfc4575936b31f2a71c76ae893ef9dfdfdad363",
+  expect(surveyPigment(original)).toBe(
+    "2fd0385d6e5137b37636b8b696ea13154e6c54ff9400a494e9e65e9f43b2e7c0:661501ddf9f000c68897cd7d905e609c6c0ada8aa2341fc9edc9574a96986277",
   );
 }
 

@@ -1,3 +1,4 @@
+import { surveyPigment } from "./survey-pigment";
 import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import { Telemetry } from "@scenurgy/telemetry";
 import { expect, assert } from "vitest";
@@ -30,16 +31,40 @@ type Page = { mesh: SiteGeometry; offset: Cell };
 // Measured on the previous unmodified solver, also retaining the
 // independent far projections around the river / road seam.
 const priorFar = new Map([
-  ["-22470:1", "5c874da950317536c767fd93282cfc4a909e22932f8ac4a3047e1ef0f2b91415"],
-  ["-22469:1", "a8906fdd3f49c2c09dc1e1b0b632693eb244db89601052107891c71d7844fd64"],
-  ["-22470:2", "4d3551270135fc9a4b819450ab8866f407a268e16a529ac783244eee502d94f5"],
-  ["-22469:2", "ba1ea48a578f3cc513e79ca8b947d00b316b910717ecf583f8cb16f8c783df7f"],
+  [
+    "-22470:1",
+    "3669253d1328ad11d5f81465abce483e740d914750081a6a5ab4d2db8b744d0c:876e4d959f95b03c02ba546110067959ed7c8508d09972ee91634a997ada5fc1",
+  ],
+  [
+    "-22469:1",
+    "9d82213ef84db3cd59f228d37ef3df2724bc96db2a6cb6f625e03f3509c820fe:318ed11ef807c1b616ff3602b165925668c731b31bea5658079719e8053d8268",
+  ],
+  [
+    "-22470:2",
+    "a225dc321ab4afbcaa753e06c96dbf751c855527a0e3c4bad0060528a4c11602:121087c017655c6808e6753205f132ee64fe67e86430d1729d56c618cdeb4645",
+  ],
+  [
+    "-22469:2",
+    "b63efeb1ca93ac9bae20447049c3880c6dde57ed843df15f492b5c650aef7717:972adbe07cad7e031292ae49e0be3007ca4dff1f82dc9d4a8b4896f25d77cf05",
+  ],
 ]);
 const prior = new Map([
-  ["-22470:1", "9c8346b7d8fb3959eee0dbf197c971a105945aea8106b83b543c5374e1553411"],
-  ["-22469:1", "7fc4d3380ade81749bd723fa8ac24747b74e7fc545c161d4f558e8626af22127"],
-  ["-22470:2", "aa050b15f6c4da49f5000914c4c84f9b7aeabd85e7c1490354774bb93662e654"],
-  ["-22469:2", "b75e51ffc3e81f1a0988565e393fbbc5a70348b0bd7fefaecd1a41280343d4cb"],
+  [
+    "-22470:1",
+    "de1e9d6a1162fd26218499b213a23eb305a9bd9ccd704069ee03f22f9851bf4c:1a27295cfc14a69fa069613eff06904444b1cbb922ff7ff8741011df8f0e431f",
+  ],
+  [
+    "-22469:1",
+    "bd603538abb1ca80b7d7daaf608a6f3504f37d4c9302d419ada28fb448a52731:c821452856c06e119c58d78e9c5e115b7ab57541719db6e5667a566238a55e8b",
+  ],
+  [
+    "-22470:2",
+    "ebf6fd98ad861c04b27376253bbe4b1939d245861adbf14a8787e8eebb143896:0a3f2c09a80b276e02f03acc63cbdd4d4c3db44b6350cd727f5acff8d5540125",
+  ],
+  [
+    "-22469:2",
+    "016f8b79aed11d9254654ca972561651076a1e3f8be9728981bdcba1fe2d68bf:d09957847effbab0153a20341c49567142919807f2ec4c0884a383297e7729d5",
+  ],
 ]);
 /** @param source - Exactly recovered local survey.
  * @param field - Independently accepted frontier carrying its terrain authority.
@@ -90,8 +115,8 @@ export async function signedBasin(
       expect(mesh.owners).toEqual([]);
       const archived = prior.get(cell.join(":"));
       if (archived) {
-        expect(fingerprint(mesh)).toBe(archived);
-        expect(fingerprint(far)).toBe(priorFar.get(cell.join(":")));
+        expect(surveyPigment(mesh)).toBe(archived);
+        expect(surveyPigment(far)).toBe(priorFar.get(cell.join(":")));
       }
       const surfaces = await readSiteSurfaces(
         mesh,
