@@ -299,6 +299,11 @@ it("reviews two real portable power variants and cold-continues their different 
       expect(joinedFloorDisplayCurrent(cold.proof)).toBe(false);
     }
     expect(mounted).toHaveLength(4);
+    if (process.env["SCENURGY_WRITE_KETTLE_PLATE"] === "1") {
+      const { writeTabletopPlate } = await import("./tabletop-plate");
+      await writeTabletopPlate(mounted);
+    }
+
     expect(pool.report().workers).toBe(1);
     expect(pool.dispatched.filter(({ op }) => op === "plan")).toHaveLength(2);
     expect(pool.dispatched.filter(({ op }) => op === "geometry")).toHaveLength(6);

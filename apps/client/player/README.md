@@ -345,6 +345,13 @@ actual carry grip; the adapter verifies native enamel and glass factors
 without silently replacing missing appearances. This is not a WebGL
 screenshot or a mobile measurement.
 
+![CPU comparison of the two cold-restored kettles on their actual native worktops](../../../tests/integration/player/tabletop-plate.svg)
+
+The CPU comparison uses the actual accepted and reopened indexed triangles.
+It draws only the original worktop and kettle to make the feet and dock easy
+to see, with the same framing for both. The room is omitted; this is not a
+viewport capture. [Regeneration command](../../../tests/integration/player/README.md#retained-tabletop-evidence).
+
 ## Free flight and selection
 
 Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor. If **Extend terrain** is present, press **G** or tap the button to request adjoining terrain as you fly.

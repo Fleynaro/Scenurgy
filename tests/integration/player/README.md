@@ -298,3 +298,22 @@ request or a partial journal write. Run
 `npm exec vitest run -- market-contrast --maxWorkers=1 --minWorkers=1`.
 
 [Linked counted members](linked-populations.test.ts) exercise a reviewed exact density row and an already-authored membership. Ordinary Standard generation and cold replay witness two worktables, including the pinned member, and their separately checked seat relationships. A linked field edit keeps the exact clauses and original bindings; rebinding or dropping the member fails, and a conflicting pin cannot publish.
+
+### Retained tabletop evidence
+
+[The paired Player test](p20-joined-tabletop-player.test.ts) opens and reviews
+the two portable input Worlds through the same ordinary request gateway. It
+compares the published and usual cold **Continue** geometry. Opt in to the
+reproducible [two-column plate](tabletop-plate.svg) from the repository root:
+
+```sh
+SCENURGY_WRITE_KETTLE_PLATE=1 npx vitest run tests/integration/player/p20-joined-tabletop-player.test.ts --minWorkers=1 --maxWorkers=1 --no-file-parallelism
+```
+
+The [test-only adapter](tabletop-plate.ts) verifies exact agreement between
+the accepted and recovered triangle, normal and tint streams, keeping the
+native Workbench and kettle in their original shared metric frame. It crops
+the same real CPU projection for both details, not re-fitted geometry. The
+bench is deliberately hidden only in an unpublished subject mask that chooses
+the crop rectangle. The image uses the existing CPU card raster with fixed
+studio light; it is not a browser/GPU capture and adds no runtime work.
