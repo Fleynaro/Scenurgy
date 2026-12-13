@@ -19,8 +19,10 @@ import {
   reviewSelectedSettlementHold,
   reviewSettlementHold,
   reviewScopedWindowHold,
+  readRegionalSettlementSource,
 } from "../../../apps/client/composition/settlement-hold";
 import { readRegionalReservation } from "../../../apps/client/composition/regional-reservations";
+import { readScopedRegionalLedger } from "../../../apps/client/composition/site/regional-release-ledger";
 import {
   reviewRegionalRaisedPair,
   restoreRegionalRaisedPair,
@@ -116,6 +118,12 @@ it.each(["build", "cancel"] as const)(
     // the lawfully current author does not rely on the initial epoch.
     world.acquireWriter();
     const original = world.captureRootCheckpoint();
+    expect(await readScopedRegionalLedger(world, kit, signal)).toMatchObject({
+      kind: "Counted",
+      maxEdges: 1,
+      remaining: 1,
+      entries: [],
+    });
     const telemetry = new Telemetry("test.scoped-window-write", false),
       span = telemetry.start("single-live-author");
     // The build path feeds a real worker result to native planning and F11,
@@ -278,9 +286,63 @@ it.each(["build", "cancel"] as const)(
         assert(recovered);
         expect(recovered.asset.owner).toBe(outcome.road);
         expect(recovered.dwelling.asset.owner).toBe(outcome.dwelling);
+        const exactDebit = await readScopedRegionalLedger(cold, kit, signal);
+        expect(exactDebit).toMatchObject({
+          kind: "Counted",
+          maxEdges: 1,
+          remaining: 0,
+          entries: [
+            {
+              kind: "Built",
+              edge: row.id,
+              endpoints: [row.edge.lower, row.edge.upper],
+              hold: outcome.hold,
+              road: outcome.road,
+              dwelling: outcome.dwelling,
+            },
+          ],
+        });
+        const fork = cold.fork(id("read-only"));
+        expect(await readScopedRegionalLedger(fork, kit, signal)).toEqual(exactDebit);
+        const unsigned = WorldJournal.replay(root, end.batches, end.head.writerEpoch);
+        expect(await readScopedRegionalLedger(unsigned, kit, signal)).toEqual({
+          kind: "Unresolved",
+          reason: "IncompleteContext",
+        });
+        // A later sparse plan can still observe another uncommitted edge.
+        // Its existing native census cannot classify old owned geometry;
+        // a new allowance by itself cannot authorize or prepare this write.
+        const next = await planPortableRegionalWindows(
+          world,
+          kit,
+          [zone],
+          regionalWindowLimits,
+          services,
+          signal,
+        );
+        assert(next.kind === "PlanningOnly");
+        const other = next.plan.find(({ id, kind }) => id !== row.id && kind === "Opportunity");
+        assert(other && real);
+        const beforeNative = real.dispatched.length;
+        expect(
+          await measureRegionalWindowCandidate(world, kit, next, other.id, services, signal),
+        ).toMatchObject({
+          kind: "Unresolved",
+          reason: "IncompleteContext",
+        });
+        expect(real.dispatched).toHaveLength(beforeNative);
+        const later = WorldJournal.recover(root, structuredClone(end));
+        const retired = readScopedRegionalLedger(later, kit, signal);
+        later.acquireWriter();
+        await expect(retired).resolves.toEqual({ kind: "Unresolved", reason: "Stale" });
+        expect(await readRegionalSettlementSource(world, kit, world.snapshot(), signal)).toEqual({
+          kind: "Unresolved",
+          reason: "IncompleteContext",
+        });
         expect(cold.captureRootCheckpoint()).toEqual(end);
-        expect(real?.dispatched.some(({ op }) => op === "frontier")).toBe(true);
-        expect(real?.report().workers).toBe(1);
+        expect(world.captureRootCheckpoint()).toEqual(end);
+        expect(real.dispatched.some(({ op }) => op === "frontier")).toBe(true);
+        expect(real.report().workers).toBe(1);
         const broken = structuredClone(end);
         const heldBatch = broken.batches[original.head.revision];
         const retainedWitness = heldBatch?.events.find(
@@ -326,6 +388,16 @@ it.each(["build", "cancel"] as const)(
         const recovered = WorldJournal.recover(root, world.captureRootCheckpoint());
         const retained = await readRegionalReservation(recovered, outcome.hold, kit.metadata);
         assert(retained);
+        const debit = await readScopedRegionalLedger(recovered, kit, signal);
+        expect(debit).toMatchObject({
+          kind: "Counted",
+          maxEdges: 1,
+          remaining: 0,
+          entries: [{ kind: "Held", edge: row.id, hold: outcome.hold }],
+        });
+        expect(
+          await readScopedRegionalLedger(recovered.fork(id("held-cold")), kit, signal),
+        ).toEqual(debit);
         const proof = retained.proof;
         const exact = readScopedWindowHoldWitness(proof.scopedWindowRelease);
         assert(exact);

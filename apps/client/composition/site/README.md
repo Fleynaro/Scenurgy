@@ -484,7 +484,42 @@ Worker result in its positive native authoring path, then reopens the
 exact co-birth from a saved root. The current exclusive, bounded
 carrier census must be complete: unsupported prior residents never
 look vacant. There is no revision ladder, standing expansion grant,
-UI registration, default change, or claim of an infinite World writer.
+default change, or claim of an infinite World writer.
+
+## Bounded lifetime debit of regional edges
+
+The optional [typed budget reader](scoped-continuation.edition.ts) adds a
+hard, explicit `continuation:releaseBudget(maxEdges)` to the original
+retaining charter. The new cap is one to four distinct canonical holds,
+not a target number of buildings, a finite population, an allowance per
+visit, or an implicit position. Local refinements do not get separate funds.
+A missing cap does not get filled in. This exact edition has neither the
+old hold pack nor a scoped writer and is not selected by a default or
+Player route.
+
+The [debit census](regional-release-ledger.ts) charges the distinct
+obligation at Reserve: a multi-rectangle hold counts once, including after
+a cancelled build. It uses the World receipt index to verify the actual
+earlier admission against the authenticated read-only publication boundary.
+It rechecks the named canonical edge from the original signed terrain,
+and checks both current co-born bindings and reservation uses against the
+same admitted batch. Event-only history, unrelated members, missing
+receipts and incomplete occupancy are unknown, not unused budget. This
+is a bounded status reader: at most 16 retained root receipts, 64 frame
+records and four obligations. It can reconstruct a prefix per held edge;
+this is not a hot-path spatial index and does not visit intermediate regions.
+The older scoped one-shot edition keeps its original implicit cap of one.
+
+The [budget check](../../../../tests/integration/settlement/site-regional-release-budget.test.ts)
+reopens a two-slot Director charter and reads two disjoint windows in both
+orders, without producing a hold. The [actual release check](../../../../tests/integration/settlement/site-regional-window-write.test.ts)
+accounts for one genuine held or built choice on either side of cold
+Continue. The next distinct window is still visible to sparse planning,
+but its native preparation cannot admit the existing unrelated residents
+into the old exclusive census. To publish a second pair in this edition,
+the native planner, live reservations and F11 replay all need an exact
+proven prior-resident/occupied-range contract. The new debit census does
+not establish their geometry or clearance and is not that permission.
 
 ## One explicit bounded regional release
 

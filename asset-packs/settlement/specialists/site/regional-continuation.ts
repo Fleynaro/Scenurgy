@@ -33,6 +33,7 @@ import { ensure, ProjectionFault } from "./survey";
 export const regionalContinuationOperation = "continuation:region";
 export const regionalContinuationRetaining = "continuation:retaining";
 export const regionalContinuationOverride = "continuation:override";
+export const regionalContinuationReleaseBudget = "continuation:releaseBudget";
 
 const number = { kind: "number" } as const;
 
@@ -78,12 +79,31 @@ export const scopedRegionalContinuationSitePack: SiteProviderPack = freezeData({
     },
   ],
 });
+/** Explicit lifetime allowance for distinct canonical holds under the saved
+ * broad charter. This vocabulary alone installs no claim or writer. */
+export const budgetedRegionalContinuationSitePack: SiteProviderPack = freezeData({
+  ...scopedRegionalContinuationSitePack,
+  version: "3.0.0",
+  symbols: [
+    ...scopedRegionalContinuationSitePack.symbols,
+    {
+      id: regionalContinuationReleaseBudget,
+      kind: "operation",
+      label: "Limit the total number of reserved edges in this regional charter",
+      signature: { args: [number], result: { kind: "boolean" } },
+    },
+  ],
+});
 const overrideLimit = 4;
+/** Dedicated bounded prototype, under the original 16-receipt retention envelope. */
+const releaseBudgetLimit = 4;
 
 function continuationEdition(catalog: Catalog) {
   const pin = catalog.packPin(regionalContinuationSitePack.namespace);
   if (pin?.version.startsWith(regionalContinuationSitePack.version + "-")) return "single";
   if (pin?.version.startsWith(scopedRegionalContinuationSitePack.version + "-")) return "scoped";
+  if (pin?.version.startsWith(budgetedRegionalContinuationSitePack.version + "-"))
+    return "budgeted";
   return undefined;
 }
 
@@ -97,7 +117,8 @@ export function supportsRegionalContinuation(catalog: Catalog) {
 export const regionalContinuationClause = (op: string) =>
   op === regionalContinuationOperation ||
   op === regionalContinuationRetaining ||
-  op === regionalContinuationOverride;
+  op === regionalContinuationOverride ||
+  op === regionalContinuationReleaseBudget;
 
 /** @param term - Bounded normalized expression; calls can occur beneath boolean or quantified terms.
  * @returns Whether it contains a permission-bearing constraint. */
@@ -155,13 +176,26 @@ export function projectRegionalContinuation(
   );
   if (!direct.length) return;
   ensure(regions.length === 1 && profiles.length <= 1);
+  const budgets = direct.filter(
+    ({ expression }) =>
+      expression.kind === "call" && expression.op === regionalContinuationReleaseBudget,
+  );
+  ensure(budgets.length <= (edition === "budgeted" ? 1 : 0));
+  const budget = budgets[0];
+  let releaseBudget: SiteRegionalReleaseBudget | undefined;
+  if (budget) {
+    ensure(budget.expression.kind === "call" && profiles.length === 1);
+    const maxEdges = integer(budget.expression.args[0]);
+    ensure(maxEdges >= 1 && maxEdges <= releaseBudgetLimit, "RejectedAssignment");
+    releaseBudget = { id: budget.id, maxEdges };
+  }
   const root = regions[0];
   ensure(root);
   const children = direct.filter(
     ({ expression }) =>
       expression.kind === "call" && expression.op === regionalContinuationOverride,
   );
-  ensure(children.length <= (edition === "scoped" ? overrideLimit : 0));
+  ensure(children.length <= (edition === "single" ? 0 : overrideLimit));
   const chart = centeredSiteClaimChart(plan);
   ensure(chart);
   const base = readRegion(root.expression, ir, kit, chart, profiles[0]?.expression);
@@ -189,6 +223,7 @@ export function projectRegionalContinuation(
     origin: { world: ir.world, frame: ir.scope.frame, catalog: ir.catalog, seed: ir.effectiveSeed },
     base: { id: root.id, policy: base },
     overrides,
+    ...(releaseBudget && { releaseBudget }),
   });
 }
 
@@ -293,12 +328,21 @@ export interface SiteRegionalWindow {
   readonly policy: SiteRegionalContinuation;
 }
 
-/** V2 preserves the broad demand separately, even when covered by refinements. */
+/** Exact total author-supplied upper limit, not renewed by a local override,
+ * an unbuilt reservation, a new worker, a different neighbor or a camera. */
+export interface SiteRegionalReleaseBudget {
+  readonly id: string;
+  readonly maxEdges: number;
+}
+
+/** Scoped policies preserve the broad demand separately, even when covered by refinements. */
 export interface SiteRegionalContinuationPolicies {
   readonly kind: "ScopedRegionalContinuation";
   readonly origin: DiscoveryAnchor;
   readonly base: SiteRegionalWindow;
   readonly overrides: readonly SiteRegionalWindow[];
+  /** Absent when the original admitted charter has no durable release allowance. */
+  readonly releaseBudget?: SiteRegionalReleaseBudget;
 }
 
 /** @param source - Policies reopened from the original typed World ticket.

@@ -112,6 +112,7 @@ export { layeredRoadSitePack } from "./roads";
 export {
   regionalContinuationSitePack,
   scopedRegionalContinuationSitePack,
+  budgetedRegionalContinuationSitePack,
   supportsRegionalContinuation,
   regionAtSiteCamera,
   projectRegionalContinuation,

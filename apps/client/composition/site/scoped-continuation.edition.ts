@@ -40,7 +40,21 @@ export async function loadScopedContinuationPreviewSite() {
   ]);
 }
 
+/** New exact typed release-budget reader. It deliberately excludes all
+ * reservation/build packs; the compiled rule is evidence, not a writer. */
+export const scopedContinuationBudgetCatalog =
+  "1c92979eb0df50a03a8fb79694a7e07ddbce9a501cf36278b62be4099cd25446";
+
+export async function loadScopedContinuationBudgetSite() {
+  const { installPinnedSiteProviders } = await import("../site-installation");
+  const { budgetedRegionalContinuationSitePack } = await import(
+    "@scenurgy/settlement-pack/specialists"
+  );
+  return installPinnedSiteProviders(nativeStandardPins, [budgetedRegionalContinuationSitePack]);
+}
+
 export default [
+  { catalog: scopedContinuationBudgetCatalog, load: loadScopedContinuationBudgetSite },
   { catalog: scopedContinuationCatalog, load: loadScopedContinuationSite },
   { catalog: scopedContinuationPreviewCatalog, load: loadScopedContinuationPreviewSite },
 ] satisfies readonly SiteEditionLink[];

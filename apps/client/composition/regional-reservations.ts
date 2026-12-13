@@ -27,7 +27,7 @@ import {
   type AssetBinding,
   type PlanarReservation,
   type Proposal,
-  type WorldJournal,
+  type WorldHistoryReader,
   type WorldView,
 } from "@scenurgy/world";
 
@@ -332,7 +332,7 @@ export function withMeasuredRegionalClaim(
  * Generic claim receipts are historical evidence, never placement authority
  * or proof that their provider assigned the right physical coordinate chart. */
 export async function readRegionalReservation(
-  journal: WorldJournal,
+  journal: WorldHistoryReader,
   id: DurableId,
   catalog: Catalog,
 ) {
