@@ -165,6 +165,20 @@ const historical: readonly {
     versions: { ...firstOutdoorVersions, "street-fixtures": "1.1.0" },
     namespaces: [...firstOutdoorStock, "blockstreet", "palette", "urbanblocks"],
   },
+  {
+    // Exact first furnished/urban edition also backs the Four linked districts preset.
+    lock: "81743da5f4be8aa43bfed84b007d6a32ba12ea6ce6656a6c723364d1e7a5c8e8",
+    versions: { ...firstOutdoorVersions, "street-fixtures": "1.1.0", rooms: "1.0.0" },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "rooms",
+      "furnish",
+      "props",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch
