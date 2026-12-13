@@ -208,6 +208,29 @@ export function centreRoundoff(a: Cell, b: Cell, axis?: 0 | 1): number {
   return error === 0 ? 0 : error + Number.EPSILON * (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]));
 }
 
+/** @param link - Admitted directed predicate measured in lattice cells.
+ * @param a - Actual common-frame centre of the source.
+ * @param b - Actual common-frame centre of the destination.
+ * @returns The exact inclusive pose test used by both placement and readback.
+ * A connection has no pose-only proof; the verifier checks the actual road.
+ */
+export function sitePoseRelation(link: SiteLink, a: Cell, b: Cell): boolean {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  switch (link.kind) {
+    case "near":
+      return Math.abs(dx) + Math.abs(dz) - link.distance <= centreRoundoff(a, b);
+    case "apart":
+      return link.distance - (Math.abs(dx) + Math.abs(dz)) <= centreRoundoff(a, b);
+    case "west":
+      return Math.max(1, link.distance) - dx <= centreRoundoff(a, b, 0);
+    case "north":
+      return Math.max(1, link.distance) - dz <= centreRoundoff(a, b, 1);
+    case "connect":
+      return true;
+  }
+}
+
 /** @param placed - Actual independently indexed placements. @param step - Metres per station.
  * @param size - Width of the row-major footprint mask.
  * @returns Whether every mated pair is mutual, coplanar, oriented, and in reach.

@@ -192,6 +192,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **Additional local evidence:** [Joint dry-route conflict reopening](../tests/integration/settlement/site-joint-grade.test.ts) preserves both exact pinned route goals for independent Civic and Utilities stock without cutting required paint or raising the shared work cap. An earlier solve exhausted the request even when closing the incidental shortcut exposed a valid detour. Replayed native samples and a Havok round trip check the reopened paths; no-detour and required-conflict cases remain atomic. This is not a general coupled-portal or release verification.
 
+**Additional local evidence:** [Nested native occupancy and peer bounds](../tests/integration/settlement/site-occupied-fit.test.ts) avoids exploring unrelated furniture arrangements for a provably incompatible transformed pose. Ordinary World authoring with Levels, Furniture and Homeware now finds the free station under the same cutoffs, preserves exact accepted checkpoint bytes, and distinguishes missing measurements, exact occupied conflicts and budget stops. This exercises bounded backtracking, not general floor-packing completeness.
+
 ### F06
 
 **Deferred commitments and future feasibility**

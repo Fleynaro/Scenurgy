@@ -3,14 +3,7 @@ import { admitsInset, interiorPhases, mayReachBank } from "./interior-phase";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import { strongerTrialFailure } from "@scenurgy/solver";
-import {
-  SpatialBudget,
-  clearance,
-  distance,
-  faces,
-  near,
-  searchPlacements,
-} from "@scenurgy/spatial-solver";
+import { SpatialBudget, distance, faces, searchPlacements } from "@scenurgy/spatial-solver";
 import { negotiateSite } from "./negotiation";
 import {
   lockObservedPaint,
@@ -19,7 +12,7 @@ import {
   type SiteObservation,
 } from "./occupied";
 import { prepareFeatures } from "./features";
-import { centreRoundoff, requiredAccessTurn, siteCentre, sitePlacement } from "./contact";
+import { requiredAccessTurn, siteCentre, sitePlacement, sitePoseRelation } from "./contact";
 import { SiteFloorBearingFailure } from "./floor-bearing";
 import { requireHardDetachedBearing } from "./detached-bearing";
 import { stockSpill } from "./footprint";
@@ -71,25 +64,6 @@ const separation = (a: Cell, b: Cell) =>
     { kind: "point", position: b },
     { metric: "manhattan", unit: "cell" },
   );
-
-/** @param link - Directed semantic constraint. @param a - Source centre. @param b - Target centre.
- * @returns Inclusive predicate over the declared cell metric; connection has a separate route proof. */
-function relation(link: SiteLink, a: Cell, b: Cell): boolean {
-  const dx = b[0] - a[0],
-    dz = b[1] - a[1];
-  switch (link.kind) {
-    case "near":
-      return near(separation(a, b), link.distance, centreRoundoff(a, b));
-    case "apart":
-      return clearance(separation(a, b), link.distance, centreRoundoff(a, b));
-    case "west":
-      return Math.max(1, link.distance) - dx <= centreRoundoff(a, b, 0);
-    case "north":
-      return Math.max(1, link.distance) - dz <= centreRoundoff(a, b, 1);
-    case "connect":
-      return true;
-  }
-}
 
 /** Joint discrete search in one realized terrain variant. Each failed road set returns to the
  * same footprint/orientation choice. No tentative mutation crosses variant or publication.
@@ -175,18 +149,34 @@ function assign(
   const locks = new Float64Array(count).fill(NaN),
     connected = new Set<string>(),
     demanded = demandedLandings(r.links),
-    links = new Map<string, SiteLink[]>();
+    links = new Map<string, SiteLink[]>(),
+    coOccupantLinks = new Map<string, SiteLink[]>();
   const projected = new Map<string, SitePopulation>();
   for (const group of r.populations ?? [])
     if (group.occupied)
       for (const id of group.ids) if (measuredBay(byId.get(id), registry)) projected.set(id, group);
   const items = [...r.items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const link of r.links) {
+    const host = byId.get(link.from)?.bay?.owner;
+    // This continuation concerns actual co-occupants. A structural link to
+    // the support itself, an exterior connection or a different owner keeps
+    // the original search and probe accounting.
+    const shareOwner =
+      host !== undefined &&
+      host === byId.get(link.to)?.bay?.owner &&
+      link.from !== link.to &&
+      link.kind !== "connect";
     for (const id of new Set([link.from, link.to])) {
       const refs = links.get(id) ?? [];
       refs.push(link);
       links.set(id, refs);
       if (link.kind === "connect") connected.add(id);
+      if (shareOwner) {
+        budget.spend();
+        const peers = coOccupantLinks.get(id) ?? [];
+        peers.push(link);
+        coOccupantLinks.set(id, peers);
+      }
     }
   }
   for (let i = 0; i < count; i++) {
@@ -424,7 +414,7 @@ function assign(
       for (const link of links.get(item.id) ?? []) {
         const from = link.from === item.id ? centre : position(link.from),
           to = link.to === item.id ? centre : position(link.to);
-        if (from && to && !relation(link, from, to)) return;
+        if (from && to && !sitePoseRelation(link, from, to)) return;
       }
     }
     return { placed, body, level, port, ...(rear !== undefined && { rear }), wet: pocket };
@@ -494,7 +484,7 @@ function assign(
           const from = link.from === item.id ? at : position(link.from),
             to = link.to === item.id ? at : position(link.to);
           if (!from || !to) continue;
-          if (!item.joint && !relation(link, from, to)) {
+          if (!item.joint && !sitePoseRelation(link, from, to)) {
             ok = false;
             break;
           }
@@ -647,6 +637,16 @@ function assign(
       const hx = ((parent.turn % 2 ? parent.depth : parent.width) - 1) / 2;
       const hz = ((parent.turn % 2 ? parent.width : parent.depth) - 1) / 2;
       const others = [...choices.values()].map((entry) => entry.placed);
+      const incident = coOccupantLinks.get(next.id);
+      if (incident) budget.spend(incident.length);
+      // Existing branch reservations are immutable for this iteration. An
+      // unplaced peer, even one with an authored station, is not yet evidence
+      // of its transformed pose. Leave it for the next endpoint or F11.
+      const bound = incident?.flatMap((link) => {
+        const source = link.from === next.id;
+        const peer = choices.get(source ? link.to : link.from)?.placed;
+        return peer ? [{ link, source, centre: siteCentre(peer, r.cellSize) }] : [];
+      });
       const pin = fixed?.at ?? next.pin,
         locked = fixed?.turn ?? exact,
         turns = locked === undefined ? ([0, 1, 2, 3] as const) : [locked];
@@ -687,6 +687,23 @@ function assign(
                 y: parent.y + floor.y - bounds.min[1],
                 ...(inset && { interiorInset: true as const }),
               };
+              if (bound?.length) {
+                budget.spend(bound.length);
+                // Compare actual centres, not the raw cells. A paired body
+                // or authorized quarter inset can straddle an exact distance
+                // cutoff. Keep only certain negatives here; no geometry or
+                // later dependency check is excused by this comparison.
+                const here = siteCentre(placed, r.cellSize);
+                if (
+                  bound.some(
+                    ({ link, source, centre }) =>
+                      !(source
+                        ? sitePoseRelation(link, here, centre)
+                        : sitePoseRelation(link, centre, here)),
+                  )
+                )
+                  continue;
+              }
               if (!fitsInterior(placed, parent, others, floor, extents, r)) continue;
               // Prune an overfull projection before choosing the next unrelated
               // body. The final reader independently rebuilds the entire group.

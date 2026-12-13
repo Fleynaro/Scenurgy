@@ -20,7 +20,7 @@ import {
   type StockObservation,
   type SiteStockRegistry,
 } from "../builders/site/stock";
-import { centreRoundoff, checkStations, siteCentre, siteFrontTurn } from "./contact";
+import { checkStations, siteCentre, siteFrontTurn, sitePoseRelation } from "./contact";
 import type { Cell, SiteItem, SitePlacement, SitePlan, SiteRequest, SiteStyle } from "./model";
 import { roadRise, roadSurface } from "./road-profile";
 import { admitsInset } from "./interior-phase";
@@ -652,28 +652,11 @@ function measure(
   for (const link of r.links) {
     const a = seen.get(link.from),
       b = seen.get(link.to);
-    if (!a || !b) return false;
-    const dx = b[0] - a[0],
-      dz = b[1] - a[1],
-      d = Math.abs(dx) + Math.abs(dz);
-    switch (link.kind) {
-      case "near":
-        if (d - link.distance > centreRoundoff(a, b)) return false;
-        break;
-      case "apart":
-        if (link.distance - d > centreRoundoff(a, b)) return false;
-        break;
-      case "west":
-        if (Math.max(1, link.distance) - dx > centreRoundoff(a, b, 0)) return false;
-        break;
-      case "north":
-        if (Math.max(1, link.distance) - dz > centreRoundoff(a, b, 1)) return false;
-        break;
-      case "connect": {
-        const s = (link.terminals?.[0] === "rear" ? rears : mouths).get(link.from),
-          t = (link.terminals?.[1] === "rear" ? rears : mouths).get(link.to);
-        if (s === undefined || t === undefined || component[s] !== component[t]) return false;
-      }
+    if (!a || !b || !sitePoseRelation(link, a, b)) return false;
+    if (link.kind === "connect") {
+      const s = (link.terminals?.[0] === "rear" ? rears : mouths).get(link.from),
+        t = (link.terminals?.[1] === "rear" ? rears : mouths).get(link.to);
+      if (s === undefined || t === undefined || component[s] !== component[t]) return false;
     }
   }
   return (

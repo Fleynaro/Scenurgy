@@ -20,6 +20,22 @@ Each land footprint holds a common elevation across all incident terrain quads, 
 
 [Placement](solve.ts) orders roles by pin, habitat, footprint and constrained relatives, and explores seeded centres and orientations. Once a physical joint has one placed endpoint, the other has at most one adjacent position and facing. The search tests that forced choice before branching on unrelated stations. An obstruction can therefore reject the current orientation immediately. All ordinary parcel, support and access checks still apply. This search order can change the first solution for fresh requests. Restoring a published plan uses its recorded placements and never reruns the search.
 
+Nested stock compares mandatory centre relations between co-occupants of
+one measured owner as soon as both poses are known in the current reservation
+branch. [The common pose predicate](contact.ts)
+uses the final quarter-turn and exact subcell adjustment, not raw anchor cells
+or an unplaced peer's pin. It eliminates only a definite violation; physical
+floor, occupancy, aisle and cold verification still run independently.
+In the [occupied fit test](../../../tests/integration/settlement/site-occupied-fit.test.ts)
+a Levels Gallery with two already selected cross-pack furniture roles could
+exhaust the former 2,000,000-probe allowance on an unpinned Homeware placement
+even though the exact target was feasible. The unchanged request now needs
+15,103 charged probes with the same verifier and a smaller test cutoff.
+A turned variant verifies a different free station after a real Bookcase
+occupies the first one. Exact collisions, unavailable survey evidence
+and work exhaustion remain separate no-write outcomes. The counts measure
+charged search work on these requests, not wall-clock or mobile throughput.
+
 Before scanning a station domain the planner intersects its region and pin with the conservative bounds of fixed neighbours. A contact uses raw adjacent reservation cells, while proximity to an offset object uses its physical centre. Unbound relationships wait for the second endpoint. Each branch records scratch ownership, ports and height locks. [Transport](roads.ts) runs a least-cost search on dry land with explicit straight bearing-to-bearing edges over wet runs. Existing links can share asphalt or a deck. A painted wet station retains both eligible bearing axes until the whole arrangement grades successfully. A pair of graph-distance envelopes uses the [road cross-section](road-profile.ts), including the widths of the level hubs and the clearance required by the upright walker. Wet running surfaces sit 0.12 m above water and dry running surfaces sit 0.045 m above their stations. Ramps share the plane between the two hub rims. At a one-metre pitch a 0.15 m bank supports this crossing, while a fixed 0.24 m bank exceeds the available run. A three-metre pitch admits a 0.40 m bank. A rejected route or elevation assignment releases its provisional stock assignments. Six terrain/layout alternatives share a default ceiling of two million charged probes; exhaustion or an incomplete numerical search has no authority to prove world-level infeasibility.
 
 Two independently usable routes can confer an unintended at-grade junction
