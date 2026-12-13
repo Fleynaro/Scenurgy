@@ -10,6 +10,7 @@ import { isComputeCommand } from "./compute-protocol";
 import type { ComputeReply } from "./compute-protocol";
 import { isSiteJob } from "./site/wire";
 import { isRoadSeatWork } from "./road-seats/wire";
+import { isWalkWork } from "./walk-approach/wire";
 import { isOpticalWork } from "../perception/worker/wire";
 import { isLogicalWork } from "./logic/logic-protocol";
 import { isAssetPreviewWork } from "../assets/preview/asset-preview-protocol";
@@ -70,6 +71,9 @@ async function handle(id: number, input: unknown, controller: AbortController): 
     } else if (isSiteJob(input)) {
       const { executeSiteWork } = await import("./site/worker");
       ({ output, transfer } = await executeSiteWork(input, telemetry, controller.signal));
+    } else if (isWalkWork(input)) {
+      const { executeWalkWork } = await import("./walk-approach/worker");
+      ({ output, transfer } = await executeWalkWork(input, telemetry, controller.signal));
     } else if (isRoadSeatWork(input)) {
       const { executeRoadSeatWork } = await import("./road-seats/worker");
       output = await executeRoadSeatWork(input, telemetry, controller.signal);
