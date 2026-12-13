@@ -108,7 +108,10 @@ export function woodland(
     const stem = root(11, 0.069);
     let rise = 0,
       sector: CrownSector | undefined;
-    if (crownFit && !shrub) {
+    // Only an uninterrupted dry stencil may redirect low woody growth.
+    // Neither anchored/clipped banks nor bare collars grant a bearing.
+    const brush = crownFan === "sectors/v2" && !protectedBed && !anchored;
+    if (crownFit && (!shrub || brush)) {
       // Bound the uphill pressure with a square around the unadapted disc.
       // On an uncut slope, affine facets can peak at the summit, a corner,
       // or where an incident axis or either fan diagonal meets the square.

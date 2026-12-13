@@ -10,7 +10,7 @@ import type { SiteGeometry, SiteBatch } from "@scenurgy/settlement-pack";
 import { siteInspector } from "../../../apps/client/rendering/site/inspection";
 
 /** @param geometry - Unmodified transferred resident optical packet.
- * @param key - One tree observed to grow a lower skirt than its archived counterpart.
+ * @param key - An observed plant or precise optical leaf identity.
  * The real inspector, not a test-only part lookup, must identify the displaced
  * leaf where the output actually put it, on either optical tier. */
 export function pickSkirt(geometry: SiteGeometry, key: string) {
@@ -28,7 +28,7 @@ export function pickSkirt(geometry: SiteGeometry, key: string) {
     for (const batch of geometry.batches) {
       if (batch.material !== "leaf") continue;
       for (const part of batch.parts) {
-        if (!part.part.startsWith(key + ":")) continue;
+        if (part.part !== key && !part.part.startsWith(key + ":")) continue;
         for (let f = part.firstFace; f < part.firstFace + part.faceCount; f++) {
           const h =
             corner(batch, 3 * f).y + corner(batch, 3 * f + 1).y + corner(batch, 3 * f + 2).y;

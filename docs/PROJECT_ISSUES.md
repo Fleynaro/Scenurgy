@@ -1017,6 +1017,8 @@ the lease off spawn. Standard and the raised Rock ledge are separate.
 This does not authorize digging on remote pages or arbitrary edits to a
 retained substrate; mobile and first-person browser evidence remain open.
 
+**Shrubs buried in dry hillsides · 2026-12-13 · P20 IN_PROGRESS.** Older dry fans adjusted trees but left connected shrub blades up to 2.005 m below measured grade. [Optional habitat 1.18](../asset-packs/settlement/builders/site/README.md#connected-understory-on-dry-facets) adjusts growth and spread, not placements. [Two remote watersheds and one retained lake](../tests/integration/settlement/thicket.test.ts) verify both tiers, actual contacts and unchanged protected surfaces. Extreme relief, split half-lines and clipped banks retain the old response; no Standard or mobile claim.
+
 **Dry rift support at aligned grades · 2026-12-13 · P20 IN_PROGRESS.**
 A ramp intersecting exact lattice levels could lose support across its
 full width. [Optional rift 1.4](../asset-packs/settlement/builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties)

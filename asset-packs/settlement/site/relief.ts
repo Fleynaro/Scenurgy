@@ -42,8 +42,9 @@ export interface SiteGroundProvider {
   /** Strength of the measured upslope crown response in [0,1]. Omit
    * for the exact open-grown profile, independent of the inherited slope. */
   readonly crownFit?: number;
-  /** Optional direction-aware shoot response on measured dry facets. */
-  readonly crownFan?: "sectors/v1";
+  /** Optional response to the measured dry fan. V2 also constrains
+   * autonomous shrubs on complete unreserved ground. */
+  readonly crownFan?: "sectors/v1" | "sectors/v2";
   /** Optional height transition on free dry ground. The second edition
    * also grades the full approach at a subtractive ground joint. */
   readonly shoulder?: "upland/v1" | "upland/v2";

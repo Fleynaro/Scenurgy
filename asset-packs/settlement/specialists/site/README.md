@@ -745,6 +745,13 @@ alternative to 1.16. Its `bendCollar: "screened/v2"` requires both
 not disable a [dry corner repair](../../site/README.md#freeboard-beside-a-separate-road).
 No change to Standard, imported recipes, or earlier catalog locks.
 
+[`thicketSitePack`](habitat.ts) is a separate habitat 1.18 alternative
+to 1.17. Its `crownFan: "sectors/v2"` reuses the directional tree
+assessment and the existing protected-bed grant, extending the [dry
+response](../../builders/site/README.md#connected-understory-on-dry-facets)
+to shrubs only on complete free facets. It neither amends the issued
+1.17 edition nor adds an implicit Standard or Player installation.
+
 ### Requiring a route across the declared river
 
 A crossing in a region and an ordinary connection are independent goals. When the path must actually use that crossing, install [traverseSitePack](traverse.ts) alongside [districtSitePack](district.ts). Its only additional hard predicate is `traverse:via(fromRole, toRole, riverName)`. The high-level link `{ from: "camp", to: "well", kind: "connect", distance: 1, via: "swift" }` requires a separate named river feature `{ id: "swift", kind: "river", zones: ["pass"], crossing: true }`. The solver chooses the banks, crossing station, both approaches and orientations. Omitting the link’s `via` field preserves the previous meaning; a missing bridge declaration or an older catalog cannot silently turn a via into a plain link.

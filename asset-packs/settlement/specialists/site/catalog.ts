@@ -379,6 +379,7 @@ export {
   shoreSitePack,
   bendSitePack,
   screenedBankSitePack,
+  thicketSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

@@ -1,3 +1,4 @@
+import { exposedBrush, narrowBrush } from "./brush";
 import { seatBlade } from "./blade-seat";
 import { bedMineral, type MineralBed } from "./mineral-bed";
 import { fittedWinding } from "./fitted-winding";
@@ -38,6 +39,7 @@ function material(medium: string | undefined): SiteMaterial {
  * @param sector - Optional dry ground fan for the whole tree, including wood.
  * @param bed - Independent bearings for closed, disjoint Nature rock shells.
  * @param soil - Optional metric support for individual off-axis grass strips.
+ * @returns False only if a proposed shrub fit was declined before emission.
  * Measure the actual shoot envelope, not a botanical design target. A tilted
  * canopy stays within its admission disc after any yaw, and a buried foot
  * remains below the station instead of floating above a sloped triangle.
@@ -45,7 +47,11 @@ function material(medium: string | undefined): SiteMaterial {
  * see the same transformed, fully addressed polygons as the renderer. */
 export function transplant(
   s: Stock,
-  source: { readonly batch: GeometryBatch; readonly media: ReadonlyMap<string, string> },
+  source: {
+    readonly batch: GeometryBatch;
+    readonly media: ReadonlyMap<string, string>;
+    readonly brush?: ReturnType<typeof exposedBrush>;
+  },
   id: string,
   radius: number,
   height: number,
@@ -107,7 +113,8 @@ export function transplant(
     }
     tints.push((rgb(k) << 16) | (rgb(k + 1) << 8) | rgb(k + 2));
   }
-  const indices = sector ? fittedWinding(raw, points, shading) : raw;
+  if (source.brush && !narrowBrush(source.brush, s.origin, points, shading, source)) return false;
+  const indices = sector || source.brush ? fittedWinding(raw, points, shading) : raw;
   // A source vertex can be used in several named patches. One address
   // table per transplant (not a Map per patch) is enough: codes below the
   // current first code belong to an earlier patch and are never reused.
@@ -178,6 +185,7 @@ export function transplant(
       );
     }
   }
+  return true;
 }
 
 /** @param seed - Unsigned station word. @returns Legal one-based growth
@@ -218,22 +226,35 @@ export function naturePlant(
     return;
   }
   if (form === "shrub") {
-    const source = shrub.resident(
-      {
-        seed,
-        canes: 3,
-        forks: 0,
-        leaves: 6,
-        bladeLength: 250,
-        width: 0.78,
-        woodRadius: 20,
-        flowers: 0,
-        berries: 0,
-        broken: 0,
-      },
-      level,
-    );
-    transplant(s, source, id, radius, height);
+    // Adapt the numerical growth controls before producing either tier;
+    // both attach each surviving leaf to its actual retained stem.
+    const brush = sector && exposedBrush(sector, radius, height);
+    const base = {
+      seed,
+      canes: 3,
+      forks: 0,
+      leaves: 6,
+      bladeLength: 250,
+      width: 0.78,
+      woodRadius: 20,
+      flowers: 0,
+      berries: 0,
+      broken: 0,
+    };
+    // Decide before the first face is emitted. A non-viable projection
+    // falls back atomically to the prior plant, not a thinner substitute.
+    if (
+      brush &&
+      transplant(
+        s,
+        { ...shrub.resident({ ...base, ...brush.shape }, level), brush },
+        id,
+        radius,
+        height,
+      )
+    )
+      return;
+    transplant(s, shrub.resident(base, level), id, radius, height);
     return;
   }
   // The same numeric branching grammar can carry a low pendant skirt,

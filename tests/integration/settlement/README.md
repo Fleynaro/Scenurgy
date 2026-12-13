@@ -130,6 +130,30 @@ far walks both return to signed land. See
 [measured grades and budgets](../../../asset-packs/settlement/builders/site/descent/README.md#keeping-graded-strips-clear-of-lattice-ties).
 Run `npm exec -- vitest run tests/integration/settlement/phase-rift.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Dry understory](thicket.test.ts) compares the exact 1.17 and optional
+1.18 editions on two [signed watersheds](watershed.ts) and a retained
+lake with independently requested rock and forest patches. Run
+`SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/thicket.test.ts --minWorkers=1 --maxWorkers=1`.
+
+| Seed | Field | Dry shrubs | Clipped >2 cm before, near/far | Lowest sampled leaf after, near/far |
+| --- | --- | ---: | ---: | ---: |
+| 655199 | west river, 3.375 m pitch | 44 | 11 / 17 | 166 / 88 mm |
+| 734989 | north river, 5.125 m pitch | 58 | 6 / 7 | 69 / 12 mm |
+| 971033 | local lake, 3.81 m pitch | 15 | 11 / 11 | 189 / 98 mm |
+
+The [independent read](brush-read.ts) checks indexed vertices and face
+centres against adjacent terrain, recurrence of the collar at both
+tiers, and 2,373 actual blade-to-cane or cane-to-stock intersections.
+All three measured cohorts had zero sampled clipping after fitting.
+Each remote window covers 25 signed pages at 137,729 stations along an
+outlet. They include a separate road and reject edits outside the free
+shrub ranges by packet digest. The highest remote packet including
+native input was 607,504 bytes, with no extra draw packet bytes.
+The [local probe](brush-probes.ts) confirms optical identity, 17 Havok
+hits on the supporting cane and three physical misses on its formerly
+buried leaf. A 40 m pin conflict retains old stock, not guaranteed
+visibility. Split half-lines and reserved banks are outside this proof.
+
 [Signed river bends](signed-bends.test.ts) reproduces the formerly low
 dry corner on opposite owner axes at 4.5 m and 7.25 m pitch. The
 [native receiver](bend-window.ts) reads two independent 5×5 windows per

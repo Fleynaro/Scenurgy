@@ -593,7 +593,9 @@ export async function installSiteProviders(
             p.landscape.runnel > 1 ||
             !directional)) ||
         (p.landscape.crownFan !== undefined &&
-          (!Object.is(p.landscape.crownFan, "sectors/v1") ||
+          ((!Object.is(p.landscape.crownFan, "sectors/v1") &&
+            !Object.is(p.landscape.crownFan, "sectors/v2")) ||
+            (p.landscape.crownFan === "sectors/v2" && !p.landscape.rockBurial) ||
             p.landscape.crownFit !== 1 ||
             p.landscape.contour !== 1)) ||
         (p.landscape.crownFit !== undefined &&

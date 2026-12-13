@@ -931,6 +931,43 @@ still need work. The test frame is not visual sign-off or a Standard change.
 
 ![Paired lakes with dry wall notches in the same view](runnel.jpg)
 
+### Connected understory on dry facets
+
+The optional [1.18 habitat](../../specialists/site/habitat.ts) extends
+the existing dry fan to Nature shrubs. An ordinary shrub can still have
+a seated root but push a whole blade into a hill. Moving each corner
+vertically would detach blades from straight, coarse branches.
+
+[Woodland](woodland.ts) keeps its signed address, draw, height, yaw and
+root. [Brush fitting](brush.ts) uses the eight incident ground gradients
+to measure rise across the reserved radius, as a fraction of the leader
+height. From 0.20 to 0.78 it raises the first leaf sites (0.16 to 0.70),
+angles their tips upward (0.39 to 0.75) and reduces outer suppression
+(0.39 to 0.10), using the ordinary Nature controls. A tip radius ratio
+of 0.48 and a shallow 0.08 fold keep the coarse attachments connected.
+
+Along the steepest direction, the initial spread limits uphill rise to
+72% of the leader. Across the slope it retains as much width as the
+remaining facets allow. Every submitted optical blade must then clear
+every linear rise bound by 12 mm before rounding. The maximum of these
+directional rises bounds the integral along a segment from the seated
+root, including across sector edges. A dry runnel can only lower that
+envelope away from the intact collar. A single additional width factor
+can tighten the whole tier. The common map preserves contacts, transforms
+normals by its inverse transpose and keeps the same addressed face ranges.
+
+No projection is emitted below a quarter of the admitted spread in
+either direction. Exceptional spikes keep the complete previous
+specimen, which may still clip. So do interrupted fans on the extended
+survey half-lines, banks, roads, bare pads and other protected collars.
+There is no new authority to clear a station, move a root or use distant
+geometry as live collision. Wood remains solid under the land owner;
+leaves remain opaque but non-rigid. No default or prior save changes.
+
+[Paired checks](../../../../tests/integration/settlement/thicket.test.ts)
+cover two remote river orientations and a retained lake slope using the
+same geometry path. They do not establish a mobile performance result.
+
 ### Directional growth on dry slopes
 
 [Optional habitat 1.11](../../specialists/site/habitat.ts) keeps the same

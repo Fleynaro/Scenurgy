@@ -338,3 +338,16 @@ export const screenedBankSitePack: SiteProviderPack = {
   version: "1.17.0",
   landscape: { ...shoreProfile, version: "1.17.0", bendCollar: "screened/v2" },
 };
+
+/** Extend the same eight dry sectors to the woody understory. The
+ * approval for water, dry road and protected ledges remains separate. */
+export const thicketSitePack: SiteProviderPack = {
+  ...screenedBankSitePack,
+  version: "1.18.0",
+  landscape: {
+    ...shoreProfile,
+    version: "1.18.0",
+    bendCollar: "screened/v2",
+    crownFan: "sectors/v2",
+  },
+};
