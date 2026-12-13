@@ -10,6 +10,7 @@ import {
   buildCurveRetainingBed,
   curveBearingWindow,
   measureSupportedCurve,
+  measureIncidentSupportedCurve,
   type CurveBedLod,
 } from "@scenurgy/settlement-pack/transport/swept-bed";
 import type { WorldJournal } from "@scenurgy/world";
@@ -17,9 +18,14 @@ import { packetHash } from "../../compute/site/packet";
 import { sheetHashes } from "../../rendering/site/transport/streams";
 import { readIndexedRoadSite } from "./grade-replay";
 import { insideDryRoadWindow } from "./native-overpass-geometry";
+import {
+  readRetainedNativeRoadMesh,
+  retainedNativeRoadCurrent,
+  type RetainedNativeRoad,
+} from "./retained-native-curve-port";
 
 /** Portable measured static candidate. The host does not get a writer from this input. */
-export interface NativeCurveBedCandidate {
+interface CurveProfile {
   readonly path: RoutePath;
   readonly fullWidthMm: number;
   readonly depthMm: number;
@@ -29,8 +35,24 @@ export interface NativeCurveBedCandidate {
   readonly headroomMm: number;
   readonly bed: DurableId;
   readonly road: CurvedStripSource;
+}
+export interface NativeCurveBedCandidate extends CurveProfile {
   readonly peers: readonly [CurvedStripSource, CurvedStripSource];
 }
+
+/** Request one physically attached old mouth. The opposite end is unbound. */
+export interface RetainedNativeCurveBranch extends CurveProfile {
+  readonly connectedEnd: "start" | "end";
+  readonly port: RetainedNativeRoad;
+}
+type Attachment =
+  | { readonly kind: "prepared"; readonly peers: readonly [CurvedStripSource, CurvedStripSource] }
+  | {
+      readonly kind: "retained";
+      readonly end: "start" | "end";
+      readonly token: RetainedNativeRoad;
+      readonly peer: CurvedStripSource;
+    };
 
 /** @param source - Detached named stock. @returns SHA-256 of actual position/index
  * slices in stream order. Hashing copies prevents mutation after yielding. */
@@ -64,11 +86,58 @@ export async function observeSupportedNativeCurve(
   level: CurveBedLod,
   signal: AbortSignal,
 ) {
+  return observe(journal, kit, input, { kind: "prepared", peers: input.peers }, level, signal);
+}
+
+/** @param journal - Exact originating signed World to which the read belongs.
+ * @param kit - Its pinned installation. @param input - Curve and one authenticated old owner.
+ * @param level - Retaining render tier. @param signal - Operation lifetime.
+ * @returns Single-ended detached proof. No second mouth, route reservation or World write. */
+export async function observeRetainedNativeCurveBranch(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  input: RetainedNativeCurveBranch,
+  level: CurveBedLod,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const peer = readRetainedNativeRoadMesh(journal, input.port);
+  if (!peer || (input.connectedEnd !== "start" && input.connectedEnd !== "end")) return;
+  return observe(
+    journal,
+    kit,
+    input,
+    {
+      kind: "retained",
+      end: input.connectedEnd,
+      token: input.port,
+      peer,
+    },
+    level,
+    signal,
+  );
+}
+
+/** @param journal - Immutable Site read boundary. @param kit - Exact installation.
+ * @param input - Candidate dimensions and actual road. @param attachment - One retained
+ * or two detached prepared mouths. @param level - Render tier. @param signal - Lifetime. */
+async function observe(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  input: CurveProfile,
+  attachment: Attachment,
+  level: CurveBedLod,
+  signal: AbortSignal,
+) {
   signal.throwIfAborted();
   if (![0, 1, 2].includes(level)) return;
   const snap = journal.snapshot();
   const { head, view } = snap;
-  const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
+  const current = () =>
+    !signal.aborted &&
+    journal.head() === head &&
+    journal.read() === view &&
+    (attachment.kind === "prepared" || retainedNativeRoadCurrent(journal, attachment.token));
   const roots = view.byType(siteRoot, undefined, 2);
   const root = roots[0];
   const binding = root && view.asset(root.id);
@@ -86,6 +155,17 @@ export async function observeSupportedNativeCurve(
   if (!original || !current() || original.plan.districts?.length) return;
   const occupancy = view.occupancy(binding.frame, 100);
   const owners = new Set([binding.owner, ...original.plan.placed.map(({ id }) => "site:" + id)]);
+  if (attachment.kind === "retained") {
+    const old = view.asset(attachment.token.owner);
+    if (
+      !old ||
+      old.frame !== binding.frame ||
+      old.recipe.digest !== attachment.token.recipe ||
+      !retainedNativeRoadCurrent(journal, attachment.token)
+    )
+      return;
+    owners.add(old.owner);
+  }
   if (
     occupancy.reservations.length ||
     occupancy.assets.length !== owners.size ||
@@ -156,10 +236,14 @@ export async function observeSupportedNativeCurve(
     headroomMm: input.headroomMm,
   };
   const bed = buildCurveRetainingBed(shape, level);
-  const evidence = measureSupportedCurve(
-    { shape, curve, land, road: input.road, peers: input.peers, bed, obstacles: [] },
-    signal,
-  );
+  const available = { shape, curve, land, road: input.road, bed, obstacles: [] };
+  const evidence =
+    attachment.kind === "prepared"
+      ? measureSupportedCurve({ ...available, peers: attachment.peers }, signal)
+      : measureIncidentSupportedCurve(
+          { ...available, end: attachment.end, peer: attachment.peer },
+          signal,
+        );
   if (evidence.kind !== "Measured" || !current()) return;
   const source = {
     world: head.world,
@@ -172,8 +256,18 @@ export async function observeSupportedNativeCurve(
   };
   // Copy all private mesh slices before the first await; evidence cannot be
   // rebound onto a neighboring worker's mutation of the same typed arrays.
+  const peers = attachment.kind === "prepared" ? attachment.peers : [attachment.peer];
+  const connection =
+    attachment.kind === "retained"
+      ? {
+          end: attachment.end,
+          owner: attachment.token.owner,
+          recipe: attachment.token.recipe,
+          receipt: attachment.token.receipt,
+        }
+      : undefined;
   const sealed = Promise.all(
-    [input.road, ...input.peers, bed].map(async (body) => ({
+    [input.road, ...peers, bed].map(async (body) => ({
       owner: body.id,
       streams: await seal(body),
     })),
@@ -186,8 +280,21 @@ export async function observeSupportedNativeCurve(
     curve,
     level,
     evidence,
+    ...(connection && { connection }),
     soil: await ground,
     bodies: await sealed,
   });
-  return current() ? { source, witness, shape, curve, window, land, bed, evidence } : undefined;
+  return current()
+    ? {
+        source,
+        witness,
+        shape,
+        curve,
+        window,
+        land,
+        bed,
+        evidence,
+        ...(connection && { connection }),
+      }
+    : undefined;
 }

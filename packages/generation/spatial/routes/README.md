@@ -95,3 +95,11 @@ include opposite bends and non-cardinal joins, plus native-only geometry,
 insufficient radius, width and grade controls. Havok reads both real
 materials at the inside/outside strips; no browser or performance release
 claim is included.
+
+For a single attached branch, the same strip kernel can inspect one
+authenticated owner at the chosen boundary and leave the opposite end
+unknown. Its partial result is **MeasuredIncident**, not a two-ended
+passage. The new slab and any selected bearing bodies are independently
+tested in the complementary exact half-space as well as the old pavement:
+adjacent caps may meet, but a sloping soffit or footing may not extend into
+the retained pavement. The host accounts for all retained occupancy.

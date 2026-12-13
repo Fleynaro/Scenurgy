@@ -470,3 +470,32 @@ The bounded flat-bed profile is intentional; arbitrary cut/fill,
 crossings, player activation and building the unpainted settlement
 scout's reserved plots remain separate work. An embedding host can
 restore the meshes; ordinary Player flight does not activate them.
+
+### Attach one live retained mouth without publishing the branch
+
+[The retained body reader](retained-native-curve-port.ts) reopens an actual
+previously committed local native route using its exact trusted reader.
+Owner, World/timeline, catalog, live binding, birth batch, committed outcome
+and every original native collider seal must match. The read keeps private
+copies of both actual streams. A copied record, another Journal, or an
+expired source gives no geometry. Far/local pose rebasing remains a
+different contract; this reader only accepts the local identity frame.
+
+[Single-ended observation](native-curve-bed.ts) admits that one complete
+authenticated prior body into the otherwise ordinary dry-land census. It
+verifies the full new curved grade and bearing, checks the previous slab
+on its own side of a real cut, and also checks the new whole slab and
+retaining body cannot protrude behind that cut. The opposite end is
+explicitly unbound; no second endpoint, live route or construction event
+is invented. [Tests](../../../../tests/integration/spatial/retained-native-curve.test.ts)
+start with actual F11-committed Routes decks, renew the reads on cold forks,
+use native Havok across the same cut at two LODs and refuse a shifted
+archived native cap or a copied token.
+
+A durable two-ended graded curve still needs an exact new reviewed
+capability to retain **two independently owned, openly facing native
+terminations** at the needed grades and to claim the supporting corridor
+in their _one_ World frame. Ordinary local native-route editions today
+have one append and one owner; the held far access strip is not permission
+to mix catalogs, heights or World axes. The supported bearing and this
+read grant neither an additional mount nor a way around F11.

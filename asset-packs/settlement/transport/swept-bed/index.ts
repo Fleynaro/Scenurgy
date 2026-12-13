@@ -1,6 +1,7 @@
 import type { DurableId } from "@scenurgy/contracts";
 import {
   measureCurvedStrip,
+  measureCurvedIncident,
   routeFacetsPresent,
   measureBelowCurvedSeat,
   type CurveCut,
@@ -138,18 +139,42 @@ function bareShell(top: readonly CurveCut[], low: readonly CurveCut[]) {
   return faces;
 }
 
-export interface RetainedCurveBeds {
+interface CurveBedInput {
   /** Independent authored geometry; the survey verifies its actual top profile. */
   readonly curve: CurvedStripDemand;
   /** The distinct swept body carrying that roadway. */
   readonly shape: CurveBedProfile;
   readonly road: CurvedStripSource;
-  readonly peers: readonly [CurvedStripSource, CurvedStripSource];
   readonly bed: CurveBedStock;
   /** Original observed soil; the host still owns complete signed dry availability. */
   readonly land: BearingContributor;
   /** Actual explicitly observed corridor obstacles; host still owes enclosing occupancy. */
   readonly obstacles: readonly CurvedStripSource[];
+}
+
+export interface RetainedCurveBeds extends CurveBedInput {
+  readonly peers: readonly [CurvedStripSource, CurvedStripSource];
+}
+export interface IncidentCurveBed extends CurveBedInput {
+  readonly end: "start" | "end";
+  readonly peer: CurvedStripSource;
+}
+
+/** @param input - One attached settled mouth and an unbound opposite edge.
+ * @param signal - Shared lifetime. @returns Supported measured branch; not a complete route. */
+export function measureIncidentSupportedCurve(input: IncidentCurveBed, signal?: AbortSignal) {
+  const { curve, road, end, peer, obstacles, bed } = input;
+  return inspectBearing(
+    input,
+    [peer],
+    () => {
+      const proof = measureCurvedIncident(curve, road, end, peer, [...obstacles, bed], signal, [
+        bed.id,
+      ]);
+      return proof.kind === "MeasuredIncident" ? { ...proof, kind: "Measured" as const } : proof;
+    },
+    signal,
+  );
 }
 
 /** @param input - Fully attributed land, actual meshes and projected retaining envelope.
@@ -161,8 +186,27 @@ export function measureSupportedCurve(
   input: RetainedCurveBeds,
   signal?: AbortSignal,
 ): CurveBedEvidence {
+  const { curve, road, peers, obstacles, bed } = input;
+  return inspectBearing(
+    input,
+    peers,
+    () => measureCurvedStrip(curve, road, peers, [...obstacles, bed], signal),
+    signal,
+  );
+}
+
+/** @param input - Matched roadway, land and supporting stock.
+ * @param peers - Measured independent contributors used by the traffic gate.
+ * @param observeTravel - Independently verifies required surface and mouth geometry.
+ * @param signal - Caller lifetime. @returns Exact physical seat/sole evidence. */
+function inspectBearing(
+  input: CurveBedInput,
+  peers: readonly CurvedStripSource[],
+  observeTravel: () => ReturnType<typeof measureCurvedStrip>,
+  signal?: AbortSignal,
+): CurveBedEvidence {
   signal?.throwIfAborted();
-  const { shape, bed, land, road, curve, peers, obstacles } = input;
+  const { shape, bed, land, road, curve, obstacles } = input;
   if (
     !land.id ||
     !road.id ||
@@ -170,13 +214,13 @@ export function measureSupportedCurve(
     shape.id !== bed.id ||
     new Set([land.id, road.id, bed.id, ...peers.map((p) => p.id), ...obstacles.map((o) => o.id)])
       .size !==
-      5 + obstacles.length
+      3 + peers.length + obstacles.length
   )
     return miss("Scope");
   const window = curveBearingWindow(shape);
   if (!window || shape.soffit.length !== curve.cuts.length || ![0, 1, 2].includes(bed.level))
     return miss("Profile");
-  const travel = measureCurvedStrip(curve, road, peers, [...obstacles, bed], signal);
+  const travel = observeTravel();
   if (travel.kind !== "Measured")
     return miss(travel.reason === "BudgetExceeded" ? "BudgetExceeded" : "Traffic", travel.stream);
   const seats = retainingPanels(shape, 2)

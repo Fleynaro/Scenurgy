@@ -318,12 +318,66 @@ export function measureCurvedStrip(
   obstacles: readonly CurvedStripSource[],
   signal?: AbortSignal,
 ): CurveStripProof {
+  return inspectCurve(demand, course, endpoints, obstacles, signal);
+}
+
+/** An attached branch, not a two-ended or published route. */
+export type CurveIncidentProof =
+  | Exclude<CurveStripProof, { kind: "Measured" }>
+  | {
+      readonly kind: "MeasuredIncident";
+      readonly bays: number;
+      readonly maximumGradePermille: number;
+      readonly end: "start" | "end";
+      readonly neighbour: DurableId;
+    };
+
+/** @param demand - Exact native course scope and profile. @param course - Actual curve mesh.
+ * @param end - The one boundary connected to a real observed neighbouring slab.
+ * @param neighbour - Full named retaining owner, not just the matching face.
+ * @param obstacles - Independently observed foreign faces. @param signal - Measurement lifetime.
+ * @param boundaryBodies - Parts of the new assembly in obstacles (for example its bearing bed).
+ * @returns Candidate cruise surface and single continuity proof. The other end is
+ * not a witness, a retained owner, or a promise of usable further travel. */
+export function measureCurvedIncident(
+  demand: CurvedStripDemand,
+  course: CurvedStripSource,
+  end: "start" | "end",
+  neighbour: CurvedStripSource,
+  obstacles: readonly CurvedStripSource[],
+  signal?: AbortSignal,
+  boundaryBodies: readonly DurableId[] = [],
+): CurveIncidentProof {
+  const observed = inspectCurve(
+    demand,
+    course,
+    end === "start" ? [neighbour, undefined] : [undefined, neighbour],
+    obstacles,
+    signal,
+    [course.id, ...boundaryBodies],
+  );
+  return observed.kind === "Measured"
+    ? { ...observed, kind: "MeasuredIncident", end, neighbour: neighbour.id }
+    : observed;
+}
+
+/** @param demand - Shared curve bounds. @param course - Named curved surface.
+ * @param endpoints - Required attached ends, supplied only by a scoped peer contract.
+ * @param obstacles - Other bounded observations. @param signal - Read cutoff.
+ * @param boundaryBodies - Optional new bodies that may not cross the old terminal cut. */
+function inspectCurve(
+  demand: CurvedStripDemand,
+  course: CurvedStripSource,
+  endpoints: readonly [CurvedStripSource | undefined, CurvedStripSource | undefined],
+  obstacles: readonly CurvedStripSource[],
+  signal?: AbortSignal,
+  boundaryBodies: readonly DurableId[] = [],
+): CurveStripProof {
   signal?.throwIfAborted();
   const { frame, cuts, gradePermille, headroomMm, minWidthMm, minInsideRadiusMm, inside, pivot } =
     demand;
-  if (cuts.length - 1 > maxBays || obstacles.length + 3 > maxSources)
-    return notMeasured("BudgetExceeded");
-  const owners = [course, ...endpoints, ...obstacles];
+  const owners = [course, ...endpoints.filter((v) => v !== undefined), ...obstacles];
+  if (cuts.length - 1 > maxBays || owners.length > maxSources) return notMeasured("BudgetExceeded");
   if (
     !frame ||
     owners.some(({ frame: f, id }) => f !== frame || !id) ||
@@ -380,19 +434,38 @@ export function measureCurvedStrip(
   for (const stream of streams) {
     signal?.throwIfAborted();
     let budget = maxFaces;
-    const list: Surface[][] = [];
+    const list = new Map<DurableId, Surface[]>();
     for (const owner of owners) {
       const faces = read(owner[stream], budget);
       if (typeof faces === "string") return notMeasured(faces, stream);
       budget -= faces.length;
-      list.push(faces);
+      list.set(owner.id, faces);
     }
-    const [candidate, previous, next] = list;
-    if (!candidate || !previous || !next) return notMeasured("Scope", stream);
-    if (!joined(first, second, previous) || !joined(last, secondLast, next))
-      return notMeasured("Port", stream);
+    const candidate = list.get(course.id);
+    if (!candidate) return notMeasured("Scope", stream);
+    for (const [peer, cut, inside] of [
+      [endpoints[0], first, second],
+      [endpoints[1], last, secondLast],
+    ] as const) {
+      if (!peer) continue;
+      const faces = list.get(peer.id);
+      if (!faces || !joined(cut, inside, faces)) return notMeasured("Port", stream);
+      if (boundaryBodies.length) {
+        const a = exact(cut[0]),
+          b = exact(cut[1]),
+          half = sideOf(a, b, exact(inside[0]));
+        for (const id of boundaryBodies) {
+          const stock = list.get(id);
+          // The established owner occupies the complementary half. Measure
+          // each actual new body, including its soffit and walls, rather than
+          // letting a normal-depth ramp protrude behind the flush top cut.
+          if (!stock || stock.some((f) => f.points.some((p) => sideOf(a, b, p) * half < 0n)))
+            return notMeasured("Clearance", stream);
+        }
+      }
+    }
     const used = new Set<string>();
-    const surface = list.flat();
+    const surface = [...list.values()].flat();
     for (const floor of candidate) {
       if (!expected.has(floor.key)) continue;
       if (used.has(floor.key)) return notMeasured("Floor", stream);
