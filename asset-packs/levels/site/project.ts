@@ -12,7 +12,7 @@ import { corridor } from "../shell/corridor";
 import { finish, Skin, substance } from "../shell/surface";
 import { divisions } from "../plan/spatial";
 import { ring } from "../shell/section";
-import { datum, planWing, serviceFloor } from "./plan";
+import { datum, planWing, serviceFloor, type Junction } from "./plan";
 
 const materials = {
   alloy: "metal",
@@ -190,12 +190,17 @@ function mount(frame: SiteStockFrame, module: AssemblyModule, seed: number, fitP
 
 /** @param extended - Reserve space for attached modules and vertical circulation.
  * @param fitPanels - Subdivide fitted trim at each bend of the actual tube.
+ * @param degree - Required number of sockets at the branch landing.
  * @returns A synchronous projection of the same Levels kernels used in standalone
  * worlds. Only the optional last landing depends on road adjacency; topology,
  * appearance and assigned floor do not depend on residency or LOD. */
-export function buildWing(extended: boolean, fitPanels: boolean): SiteStockRecipe["build"] {
+export function buildWing(
+  extended: boolean,
+  fitPanels: boolean,
+  degree: Junction = 0,
+): SiteStockRecipe["build"] {
   return (frame, item, _width, depth, seed, access) => {
-    const { cells, runs, entry } = planWing(seed, item.style, item.floors, depth, extended);
+    const { cells, runs, entry } = planWing(seed, item.style, item.floors, depth, extended, degree);
     for (const cell of cells) mount(frame, cell, seed, fitPanels);
     for (const run of runs) mount(frame, run, seed, fitPanels);
     const [x, , z] = entry.b.at;

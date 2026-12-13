@@ -316,6 +316,32 @@ const historical: readonly {
       "streetribbons",
     ],
   },
+  {
+    // Exact spatial-palette world before the branching-room provider.
+    lock: "2391c2b10793328c8b0d1662c4b7b4be56dfa1a224cabd276c93e385a2e61d6f",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.1.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

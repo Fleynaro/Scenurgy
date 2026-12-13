@@ -57,10 +57,15 @@ function lining(style: SiteStyle, seed: number): Finish {
   };
 }
 
+/** The degree counts the incoming connector as well as all free branches.
+ * The zero value preserves the original one-axis offer and its exact pins. */
+export type Junction = 0 | 3 | 4;
+
 /** @param seed - Provider subseed. @param style - Local finish contract.
  * @param floors - Exact measured number of elevations.
  * @param depth - Odd-cell parcel depth, in metres.
  * @param extended - Whether the lot reserves additional attached bays.
+ * @param degree - Required portal count at the common landing; never a preset id.
  * @returns A connected instance of the normal Levels graph grammar. The
  * central, rectangular bay is the survey's measured furnishing host. Extra
  * cells grow independently at the two free ends of its required through aisle;
@@ -72,6 +77,7 @@ export function planWing(
   floors: number,
   depth: number,
   extended: boolean,
+  degree: Junction = 0,
 ) {
   if (floors !== 1 && !(extended && floors === 2)) throw RangeError("Unserved deck count");
   const finish = lining(style, seed);
@@ -93,18 +99,24 @@ export function planWing(
   // the Site pedestrian's smaller step. Reserve a full-depth run *before*
   // solving and refine only its longitudinal station count afterwards.
   const steps = Math.ceil(storey / (sitePedestrian.stepMetres - 0.001));
-  const add = (name: string, bearing: number, climb: boolean) => {
+  const add = (
+    name: string,
+    bearing: number,
+    climb: boolean,
+    from = "core",
+    outline?: "round" | "box",
+  ) => {
     const diameter = 4.6 + fraction(seed, name + ".diameter") * 0.6;
     rooms.push({
       id: name,
-      shape: fraction(seed, name + ".curve") < 0.32 ? "round" : "box",
+      shape: outline ?? (fraction(seed, name + ".curve") < 0.32 ? "round" : "box"),
       width: diameter,
       depth: diameter,
       height: 3.46 + style.richness * 0.6,
     });
     links.push({
       id: name,
-      from: "core",
+      from,
       to: name,
       bearing,
       run: climb ? steps * 0.3 : 2.8 + 2.5 * fraction(seed, name + ".run"),
@@ -112,12 +124,38 @@ export function planWing(
       rise: climb ? storey : 0,
       stairs: climb,
       profile: aperture,
-      endProfile: fraction(seed, name + ".adapter") > 0.5 ? "square" : aperture,
+      endProfile:
+        outline === "round"
+          ? "round"
+          : fraction(seed, name + ".adapter") > 0.5
+            ? "square"
+            : aperture,
     });
   };
   let mouth = "core";
   if (extended) {
-    add("rear", -90, floors > 1);
+    // A branch node is beyond the measured furnishing floor. Local items
+    // therefore keep the existing through aisle clear, independent of their
+    // envelope and orientation; none can block an outward lateral portal.
+    // Straight landing sides leave >= 74 cm beside a 3.12 m opening even
+    // on the narrowest 4.6 m hub. Round outlets use the native chord cuts.
+    add("rear", -90, floors > 1, "core", degree ? "box" : undefined);
+    if (degree) {
+      // Use one directed obligation per free socket. The returning direction
+      // (+Z) already belongs to the incoming flight; expansion is coplanar.
+      // Rotate which branch carries the circular cap without rerolling any
+      // dimensions or tying a direction to an architectural style.
+      const count = degree - 1;
+      const round = Math.floor(fraction(seed, "round-port") * count);
+      for (let i = 0; i < count; i++)
+        add(
+          "arm" + String(i),
+          i === 2 ? -90 : i * 180,
+          false,
+          "rear",
+          i === round ? "round" : "box",
+        );
+    }
     if (fraction(seed, "front") < 0.57) {
       add("front", 90, false);
       mouth = "front";

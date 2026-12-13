@@ -8,13 +8,14 @@ import {
 import type { Vec3 } from "@scenurgy/contracts";
 import { datum, serviceFloor, storey } from "./plan";
 
-const tolerance = 0.00003;
-const radius = sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
+export const tolerance = 0.00003;
+export const radius =
+  sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
 type Section = { from: number; to: number; low: number; high: number };
 
 /** @param batch - Independent packed draw, no authoring graph.
  * @param i - Index offset. @returns The indexed vertex or a refusal. */
-function point(batch: SiteBatch, i: number): Vec3 {
+export function point(batch: SiteBatch, i: number): Vec3 {
   const k = batch.indices[i];
   if (k === undefined) throw RangeError("Absent Levels corner");
   const x = batch.positions[3 * k],
@@ -28,7 +29,7 @@ function point(batch: SiteBatch, i: number): Vec3 {
 /** @param x - Probe in local metres. @param tri - Walk triangle.
  * @returns Its actual intersection with X=x, not the triangle's bounding
  * box. Proving each individual span catches missing half-quads at seams. */
-function cut(x: number, tri: Vec3[]): Section | undefined {
+export function cut(x: number, tri: Vec3[]): Section | undefined {
   let from = Infinity,
     to = -Infinity,
     low = Infinity,

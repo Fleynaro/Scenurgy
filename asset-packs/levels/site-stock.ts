@@ -4,6 +4,7 @@ import type {
 } from "@scenurgy/settlement-pack/specialists/input";
 import { clearWidth, serviceFloor } from "./site/plan";
 import { buildWing } from "./site/project";
+import { verifyBranches } from "./site/branches";
 import { verifyWing } from "./site/readback";
 
 /** @param extended - A connected spine requires more reserve than a single
@@ -75,9 +76,70 @@ export const legacyRoomsV1: SiteProviderPack = {
   },
   recipes,
 };
-const current: SiteProviderPack = {
+export const legacyRoomsV11: SiteProviderPack = {
   ...legacyRoomsV1,
   version: "1.1.0",
   recipes: [offer(true, "1.1.0"), offer(false, "1.1.0")],
+};
+/** @param degree - Number of incident walks at one physical landing.
+ * @returns A topology offer, not a sequence of destinations. The step count
+ * and approach consume the existing Wing depth; an extra axial arm needs
+ * at most 5.3 m of run and 5.2 m of floor beyond that. The lateral envelope
+ * allows two half-hubs plus both runs and end rooms, rounded up to 27 m. */
+function junction(degree: 3 | 4): SiteProviderLink {
+  const tag = degree === 3 ? "ThreeWay" : "FourWay";
+  return {
+    ...offer(true, "1.1.0"),
+    form: "rooms:" + tag,
+    type: "rooms:" + tag,
+    provider: "rooms:build." + tag,
+    services: ["rooms:Interior", "rooms:Branching"],
+    version: "1.2.0",
+    parcel: { widthM: 27, depthM: degree === 3 ? 39 : 60 },
+    build: buildWing(true, true, degree),
+    verify: (item, mesh) => verifyWing(true, item, mesh) && verifyBranches(degree, mesh),
+  };
+}
+const branches = [junction(3), junction(4)];
+const current: SiteProviderPack = {
+  ...legacyRoomsV11,
+  version: "1.2.0",
+  symbols: [
+    ...legacyRoomsV11.symbols,
+    {
+      id: "rooms:Branching",
+      kind: "type",
+      label: "Accessible landing serving several wings",
+      parents: ["rooms:Interior"],
+    },
+    {
+      id: "rooms:use.Branching",
+      kind: "operation",
+      label: "Require a branching landing",
+      signature: { args: [{ kind: "entity" }], result: { kind: "boolean" } },
+    },
+    ...branches.flatMap((r, i) => [
+      {
+        id: r.type,
+        kind: "type" as const,
+        label: String(i + 3) + "-way modular junction",
+        parents: ["rooms:Branching"],
+      },
+      { id: r.provider, kind: "provider" as const, label: "Build " + r.type, outputs: [r.type] },
+    ]),
+  ],
+  uses: [
+    ...(legacyRoomsV11.uses ?? []),
+    { type: "rooms:Branching", operation: "rooms:use.Branching" },
+  ],
+  usage: {
+    ...legacyRoomsV11.usage,
+    "rooms:Branching":
+      "Connected landing with mixed round and rectangular destinations; optional stairs and furnished core.",
+    "rooms:use.Branching": "Require a shared three- or four-way landing on an interior role.",
+    "rooms:ThreeWay": "An arrival and two lateral corridors at one landing.",
+    "rooms:FourWay": "An arrival, two lateral corridors and a through passage at one landing.",
+  },
+  recipes: [...legacyRoomsV11.recipes, ...branches],
 };
 export default current;

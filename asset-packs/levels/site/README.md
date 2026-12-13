@@ -34,4 +34,20 @@ Pass the items to `siteDraft`, append the constraints to the existing draft cons
 
 These Chromium/Babylon captures use the actual recovered near Site batches from the seed 387 integration request above, including the road to the well. They use the production mesh upload, glass and material-detail shaders with fixed inspection cameras and lights. The test harness does not attach input devices or render the full player environment. They are not mobile performance evidence.
 
-The default **rooms 1.1.0** edition fits each facing to the actual wall heights. A large dressed block no longer stretches from the foot of an arch to its crown as a free-standing diagonal slab. Both banks face the aisle. The named `legacyRoomsV1` export retains **1.0.0** geometry for existing pins. The mesh regression measures the transverse offset of every stair masonry and dado triangle centroid against the structural wall, checks winding on both banks and verifies the original surface stream's digest.
+The **rooms 1.1.0** edition fits each facing to the actual wall heights. A large dressed block no longer stretches from the foot of an arch to its crown as a free-standing diagonal slab. Both banks face the aisle. The named `legacyRoomsV1` export retains **1.0.0** geometry for existing pins. The mesh regression measures the transverse offset of every stair masonry and dado triangle centroid against the structural wall, checks winding on both banks and verifies the original surface stream's digest.
+
+## Structural branching
+
+A floor count, a service relationship and a circulation requirement are independent. In **rooms 1.2.0**, append this constraint to an ordinary Interior request without naming any builder, module or room positions:
+
+```ts
+author.require("split", "rooms:use.Branching", author.ref("venue"));
+```
+
+Or request **rooms:Branching** directly. The solver can fit a **rooms:ThreeWay** landing (arrival and two lateral connectors, minimum 27 × 39 m) or **rooms:FourWay** (additional through connector, minimum 27 × 60 m). Both accept one or two elevations. To retain through circulation, exclude the three-way topology with `author.require("through", "site:limit", "rooms:ThreeWay", 0)`. Without a branching requirement the smaller Wing and Gallery offers remain first. The `legacyRoomsV11` export keeps the previous vocabulary and construction for prior locks.
+
+The planner fits a rectangular hub beyond the service floor, distributes a round destination and rectangular destinations across the remaining sockets by seed and adapts their aperture profiles with native swept connectors. The [branch survey](branches.ts) recovers the actual landing and terminal floor rims from their triangles. It checks three uninterrupted routes across each pair of thresholds, upward-facing support and obstruction-free headroom at both tiers. It proves those routes only; additional branches do not promise additional furnishing areas.
+
+![Four-way upper landing with a circular destination, rectangular destination, desk, stairs and envelope](junction.jpg)
+
+The [installed Standard test](../../../tests/integration/player/p20-branching.test.ts) uses seed 984743, two elevations, separate desk, chair and hamper requests, a street connection and the two structural constraints above. It recovers a checkpoint, proves both detail tiers, displaces a connector by five centimetres and lowers a ceiling in separate negative probes. Disallowing both eligible topologies leaves the journal untouched. The Chromium views use the same fixed inspection harness as above and the actual recovered near geometry.
