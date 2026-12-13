@@ -43,5 +43,10 @@ export async function loadRegionalContinuationSite() {
 }
 
 export default [
-  { catalog: regionalContinuationCatalog, load: loadRegionalContinuationSite },
+  {
+    catalog: regionalContinuationCatalog,
+    load: loadRegionalContinuationSite,
+    companions: () =>
+      import("./regional-raised-companion").then((m) => m.readRegionalRaisedCompanions),
+  },
 ] satisfies readonly SiteEditionLink[];

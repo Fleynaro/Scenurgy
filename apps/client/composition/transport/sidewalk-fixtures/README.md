@@ -295,3 +295,45 @@ Keeping plant geometry, material response and measured root/soil support
 as distinct, verified facts is a prerequisite for independent trees here.
 The existing planted container remains a Streetscape binding, not Nature
 stock.
+
+### Other ordinary market amenities
+
+The same [mixed market test](../../../../../tests/integration/player/p20-verge-market.test.ts)
+asks for a range of seating banks, a signpost and a utility equipment shell
+through existing capabilities. It uses a wider separate verge for real
+radial sign blades, not a narrower public walkway. Reducing the off-path
+band at the exact selected sign station refuses rather than clipping the
+sign or stealing pavement. Individual seat pans, sign blades and utility
+stock retain their SDK identities in both tiers on Continue; cooked rays
+verify the actual bearing seat surfaces while both 1.18 m walking strips
+remain open. These are static fixtures, not character sitting actions,
+directions computed from the street graph, or an electrical service.
+
+### Visible fixtures are not authoritative lights
+
+The [street lamp's diffuser](../../../../../asset-packs/streetscape/street-light/index.ts)
+can glow through an authored self-light paint channel. Its optional mounting
+datums are neither emitters nor power connections. The published
+[construction descriptor](../../../../../packages/asset-sdk/construction.ts)
+binds that diffuser to owned geometry, not a local source of light.
+`site:Light` is a stock/service capability; it currently proves fixture
+presence, not an illuminance value. The Site renderer changes the emissive
+finish with dusk, and [resident sight](../../../rendering/site/resident-sight.ts)
+can identify the indexed lamp surface without measuring its brightness or
+the indirect visibility of nearby objects.
+
+An optional physical-light contribution would need a versioned, verified
+record in the exact installed provider: stable emitter part/pose; finite
+photometric intensity, direction and influence; and an explicitly established
+emitting state. A bounded resident-page receiver should match that record to
+the committed owner and published part before mapping it to any renderer or
+sensor. Rebase deterministically, withdraw on page eviction, and report an
+unverified source as unknown rather than relying on the paint or eye rig.
+Existing fixtures and old archives do not acquire a source by default.
+
+Acceptance for such an edition: probe a non-emissive ground sample at two
+known distances with fixed sky/exposure, an occluder and an on/off control.
+Compare the admitted emitter identity and the occluded sensor response
+through both LODs and cold restore; an ordinary glowing material, unrelated
+mounting datum or stale/replaced owner must not contribute illumination.
+This is a verification plan, not a new renderer or writer.

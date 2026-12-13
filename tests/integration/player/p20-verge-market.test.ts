@@ -1,4 +1,5 @@
 import { assert, expect, it } from "vitest";
+import { applyPose } from "@scenurgy/asset-sdk";
 import {
   author,
   canonicalJson,
@@ -307,8 +308,26 @@ async function probeMixed(
             owner: body.owner,
           });
         }
-        for (const { measured } of fixtures) {
+        for (const { asset, measured } of fixtures) {
           const at = measured.source.page;
+          if (asset.recipe.outputType === "street-fixtures:WaitingSeats") {
+            for (const { positions, indices, surfaces } of measured.native[tier].geometry)
+              for (const face of surfaces) {
+                if (!face.slot.endsWith(".seat.pan")) continue;
+                const pan = topFace({
+                  positions,
+                  indices: indices.subarray(face.firstIndex, face.firstIndex + face.indexCount),
+                });
+                const point = rebase(applyPose(pan, measured.pose), at);
+                // Probe the actual individual flat seat pan rather than the
+                // tallest armrest, a box outside the seat or a claimed sit action.
+                const hit = ray(above(point, 0.07), above(point, -0.035));
+                assert(hit.kind === "Hit");
+                expect(hit.owner).toBe(asset.owner);
+                expect(hit.normal[1]).toBeGreaterThan(0.99);
+                expect(Math.abs(hit.position[1] - point[1])).toBeLessThan(0.002);
+              }
+          }
           for (const route of [measured.passage, measured.oppositePassage]) {
             assert(route);
             const [a, b] = route.map((p) => rebase(p, at));
@@ -328,7 +347,28 @@ async function probeMixed(
   }
 }
 
-async function commissionMarket(catalog: string, utilities: boolean) {
+/** Count stable visible child occurrences, not broad metadata. Both the
+ * independent seat pans and the separate sign blades survive cold LODs. */
+function inspectMarketStreetFurniture(fixtures: Reopened) {
+  for (const { asset, measured } of fixtures) {
+    const seat = asset.recipe.outputType === "street-fixtures:WaitingSeats";
+    if (!seat && asset.recipe.outputType !== "street-fixtures:DirectionPost") continue;
+    const pieces = (level: "near" | "far") =>
+      new Set(
+        measured.native[level].geometry.flatMap(({ surfaces }) =>
+          surfaces
+            .map(({ slot }) => slot)
+            .filter((id) => (seat ? id.endsWith(".seat.pan") : id.endsWith(".shield.face"))),
+        ),
+      );
+    expect(pieces("far").size).toBeGreaterThanOrEqual(3);
+    expect(pieces("far")).toEqual(pieces("near"));
+    if (seat) expect(measured.feet.length).toBeGreaterThanOrEqual(4);
+  }
+}
+
+async function commissionMarket(catalog: string, mode: "original" | "water" | "amenities") {
+  const amenities = mode === "amenities";
   const { kit, world, genesis, street, plan, request } = await originate(catalog);
   const market = plan.districts?.find(({ zone }) => zone === "market");
   assert(market);
@@ -364,18 +404,35 @@ async function commissionMarket(catalog: string, utilities: boolean) {
     clearWidthMm: 1180,
     headroomMm: 2200,
     edgeInsetMm: 18,
-    verge: { widthMm: 1040, gapMm: 20 },
+    // Real radial sign blades need a wider off-path band than a clock.
+    // The entire independently commissioned 1.18 m of each paved walk stays hard.
+    verge: { widthMm: amenities ? 1740 : 1040, gapMm: 20 },
   };
-  const requestWater: GenerationDraft = {
+  const water = {
+    id: "public-water-fixture",
+    type: "utility-fixtures:WaterFixture",
+    reuse: "new",
+  } as const;
+  const equipment = {
+    id: "service-fixture",
+    type: "utility-fixtures:EquipmentShell",
+    reuse: "new",
+  } as const;
+  const requestWater: GenerationDraft = { ...draft, entities: [...draft.entities, water] };
+  const requestAmenities: GenerationDraft = {
     ...draft,
     entities: [
-      ...draft.entities,
-      { id: "public-water-fixture", type: "utility-fixtures:WaterFixture", reuse: "new" },
+      { id: "waiting", type: "street-fixtures:WaitingPlace", reuse: "new" },
+      { id: "wayfinding", type: "street-fixtures:Signpost", reuse: "new" },
+      equipment,
     ],
+    constraints: [author.require("seating", "site:count", author.ref("waiting"), 1, 2)],
   };
-  const command = canonicalJson(utilities ? requestWater : draft);
+  const command = canonicalJson(
+    amenities ? requestAmenities : mode === "water" ? requestWater : draft,
+  );
   const before = world.captureRootCheckpoint();
-  if (!utilities) {
+  if (mode === "original") {
     // The exact old footprint edition does not acquire a newly linked type.
     expect(kit.metadata.packPin("utility-fixtures")).toBeUndefined();
     expect(
@@ -387,19 +444,26 @@ async function commissionMarket(catalog: string, utilities: boolean) {
   }
   const selected = await selectSidewalkVerge(world, command, window, signal);
   assert(selected.kind === "Witness", canonicalJson(selected));
-  const utility = selected.value.bodies.find(({ role }) => role === "public-water-fixture");
-  const expectedTypes = [
-    "civic-fixtures:Clock",
-    "street-fixtures:Fence",
-    "street-fixtures:Planter",
-  ];
-  if (utilities) {
+  const service = amenities ? equipment : water;
+  const utility = selected.value.bodies.find(({ role }) => role === service.id);
+  const expectedTypes = amenities
+    ? ["street-fixtures:WaitingSeats", "street-fixtures:DirectionPost"]
+    : ["civic-fixtures:Clock", "street-fixtures:Fence", "street-fixtures:Planter"];
+  if (mode !== "original") {
     assert(utility);
     expect(utility.provider.split(":")[0]).toBe("utility-fixtures");
-    expect(kit.metadata.isSubtype(utility.type, "utility-fixtures:WaterFixture")).toBe(true);
+    expect(kit.metadata.isSubtype(utility.type, service.type)).toBe(true);
     expectedTypes.push(utility.type);
   } else expect(utility).toBeUndefined();
   expect(new Set(selected.value.bodies.map(({ type }) => type))).toEqual(new Set(expectedTypes));
+  const count = selected.value.bodies.length;
+  if (amenities) {
+    const waiting = selected.value.groups.find(({ role }) => role === "waiting");
+    assert(waiting);
+    expect(waiting.ids.length).toBeGreaterThanOrEqual(1);
+    expect(waiting.ids.length).toBeLessThanOrEqual(2);
+    expect(count).toBe(waiting.ids.length + 2);
+  } else expect(count).toBe(expectedTypes.length);
 
   // An explicit request at the already commissioned market landing is not
   // permitted merely because the neighbouring signed verge is writable.
@@ -412,6 +476,24 @@ async function commissionMarket(catalog: string, utilities: boolean) {
     }),
   );
   expect(await reviewSidewalkFixtures(world, misplaced, signal)).toBeUndefined();
+  if (amenities) {
+    const sign = selected.value.placements.find(({ role }) => role === "wayfinding");
+    assert(sign?.verge);
+    const narrow = canonicalJson(
+      placeSidewalkFixtureDraft(
+        world.head(),
+        parseDurableId("district-verge:short-sign-band", ""),
+        {
+          bounds: { min: draft.scope.min, max: draft.scope.max },
+          // Same signed station, provider capability, learned pose chart and
+          // public walk width. A smaller soil band cannot hide a radial blade.
+          placements: [{ ...sign, verge: { ...sign.verge, widthMm: 1040 } }],
+        },
+      ),
+    );
+    expect(await reviewSidewalkFixtures(world, narrow, signal)).toBeUndefined();
+    expect(world.captureRootCheckpoint()).toStrictEqual(before);
+  }
   const review = await reviewSelectedSidewalkVerge(world, command, window, selected.value, signal);
   assert(review.kind === "Reviewed", canonicalJson(review));
   expect(world.captureRootCheckpoint()).toStrictEqual(before);
@@ -421,7 +503,7 @@ async function commissionMarket(catalog: string, utilities: boolean) {
   expect(saved.batches[0]).toStrictEqual(before.batches[0]);
   expect(saved.batches).toHaveLength(2);
   expect(saved.batches[1]?.events.map(({ kind }) => kind)).toEqual(
-    expectedTypes.flatMap(() => ["Entity.Genesis", "Asset.Bind"]),
+    Array.from({ length: count }).flatMap(() => ["Entity.Genesis", "Asset.Bind"]),
   );
 
   const opened = await continueSaved(saved);
@@ -442,7 +524,8 @@ async function commissionMarket(catalog: string, utilities: boolean) {
   const observedPages = new Set(lots.map(({ item }) => pageOf(item.at).join(":")));
   const fixtures = await restoreSidewalkFixtures(opened.journal, signal);
   assert(fixtures);
-  expect(fixtures).toHaveLength(expectedTypes.length);
+  expect(fixtures).toHaveLength(count);
+  if (amenities) inspectMarketStreetFurniture(fixtures);
   if (utility) {
     const added = fixtures.find(
       ({ asset }) => asset.owner === applied.outcome.bindings[utility.role],
@@ -505,12 +588,18 @@ async function commissionMarket(catalog: string, utilities: boolean) {
 
 it(
   "commissions a genuine market with the retained original street stock",
-  () => commissionMarket(sidewalkVergeGroupCatalog, false),
+  () => commissionMarket(sidewalkVergeGroupCatalog, "original"),
   100_000,
 );
 
 it(
   "adds one independent native utility while preserving both market walks",
-  () => commissionMarket(sidewalkUtilityVergeCatalog, true),
+  () => commissionMarket(sidewalkUtilityVergeCatalog, "water"),
+  100_000,
+);
+
+it(
+  "commissions independent waiting seats, wayfinding and equipment on a full-clear market walk",
+  () => commissionMarket(sidewalkUtilityVergeCatalog, "amenities"),
   100_000,
 );

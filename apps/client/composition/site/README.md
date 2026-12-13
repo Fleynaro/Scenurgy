@@ -202,8 +202,10 @@ selection regression verifies both directions. A standalone route remains
 valid under its historical edition, but cannot masquerade as half of a
 co-birth. An altered signed page, wrong World, or later revision cannot
 spend the review. This is an opt-in scoped root operation on released
-native stock; it does not authorize automatic publication, extend support
-across unmeasured foundations, or change Player Continue.
+native stock; it does not authorize automatic publication or extend support
+across unmeasured foundations. The same [Player tool](../../player/README.md#review-the-next-region-during-free-flight)
+can recover both native occupants on ordinary Continue, or leaves the
+original survey unchanged if it cannot authenticate the whole group.
 
 ## One owned road across the regional line
 

@@ -1,6 +1,7 @@
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { publishFlightRegionControl } from "../flight-region-control";
 import type { FlightRegionalAuthor } from "../../composition/site/flight-region-author";
+import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import {
   bundledSite,
   densePageAuthorSite,
@@ -297,7 +298,11 @@ export async function readPlayerSiteCompanions(
   signal: AbortSignal,
   options: Parameters<SiteCompanionReader>[3] = {},
 ) {
-  const link = retainedCompanions.get(capability),
+  const continuation =
+    capability === regionalContinuationTool && installedSiteCompanion(regionalContinuationCatalog);
+  const link = continuation
+      ? { catalog: regionalContinuationCatalog, load: continuation }
+      : retainedCompanions.get(capability),
     head = journal.head();
   if (
     !link ||
@@ -348,6 +353,9 @@ const sitePresentation: {
     let releaseInitial: (() => void) | undefined;
     let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
+    let authoredBookmark:
+      | { readonly revision: number; readonly value: GroundViewpoint }
+      | undefined;
     // An approved amendment retires one display, not the whole route. Remove listeners
     // on the shared canvas and step button before a replacement takes possession.
     const controls = new AbortController();
@@ -497,13 +505,24 @@ const sitePresentation: {
           ? undefined
           : ({ detail: "near", maxBytes: worker.siteOutputBytes, signal } as const);
       const courseOption = course ? { read: course, signal } : undefined;
-      const companion = companions
-        ? await readPlayerSiteCompanions(this, journal, signal, {
+      const regionalArchive =
+        this === regionalContinuationTool && source.kind === "restored" && !!journal.head().parent;
+      let companion;
+      if (companions || regionalArchive) {
+        try {
+          companion = await readPlayerSiteCompanions(this, journal, signal, {
             ...(courseOption && { course: courseOption }),
             ...(readback && { readback }),
             services: { pool: preparation(), telemetry, trace },
-          })
-        : undefined;
+          });
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!regionalArchive || !(error instanceof Error)) throw error;
+          // This edition can also hold an untouched survey or an unapplied
+          // reservation. Never hide its ordinary terrain or show a half pair.
+          telemetry.log("debug", "player.site.regional.compact_pair_refused", span);
+        }
+      }
       if (companions && !companion)
         throw new PlayerPlanningFault(
           "The saved Site and its placed stock could not be completely verified.",
@@ -690,11 +709,36 @@ const sitePresentation: {
               eye,
               AbortSignal.any([attempt, controls.signal]),
             );
-            if (accepted?.kind === "Built")
+            if (accepted?.kind === "Built") {
+              try {
+                const { regionalFlightBookmark } = await import(
+                  "../../rendering/site/frontier-range"
+                );
+                const value = await regionalFlightBookmark(
+                  kit.metadata.lock,
+                  journal.head().seed,
+                  request,
+                  plan,
+                  accepted.focus,
+                  journal.read().asset(accepted.dwelling)?.pose.position,
+                );
+                if (
+                  value &&
+                  !controls.signal.aborted &&
+                  journal.head().revision === accepted.revision
+                )
+                  authoredBookmark = { revision: accepted.revision, value };
+              } catch {
+                // A presentation-only camera preference may not undo a
+                // World command which has already committed both residents.
+              }
               advertise(
                 accepted.revision,
-                "Regional road and building recorded. This view shows the earlier survey; save a checkpoint to keep the new revision.",
+                authoredBookmark?.revision === accepted.revision
+                  ? "Regional pair recorded. Save checkpoint, then Continue and use Free flight → G to view it."
+                  : "Regional pair recorded. This view shows the earlier survey; save a checkpoint to keep the new revision.",
               );
+            }
             if (accepted?.kind === "Recorded")
               advertise(
                 accepted.revision,
@@ -804,7 +848,12 @@ const sitePresentation: {
       const planned = plan.districts?.length ?? 0;
       const approaches = plan.feeders?.length ?? 0;
       if (attachment) status.dataset.roadAttachment = attachment.kind;
-      if (companion) status.dataset.companionOwners = String(companion.members.length);
+      const regionalOwners =
+        regionalArchive && companion
+          ? new Set(companion.members.map(({ asset }) => asset.owner)).size
+          : undefined;
+      if (companion)
+        status.dataset.companionOwners = String(regionalOwners ?? companion.members.length);
       else delete status.dataset.companionOwners;
       status.textContent = attachment
         ? attachment.kind === "grade"
@@ -830,7 +879,11 @@ const sitePresentation: {
             : local;
       if (companion?.members.length)
         status.textContent +=
-          " · " + String(companion.members.length) + " verified placed objects in signed pages.";
+          " · " +
+          String(regionalOwners ?? companion.members.length) +
+          " verified placed objects in signed pages.";
+      if (regionalOwners && regionalArchive && source.viewpoint)
+        status.textContent += " Free flight → G opens the bookmarked region.";
       if (planned) span.setAttribute("scenurgy.site.plots", planned);
       span.setAttribute("scenurgy.site.instances", plan.placed.length);
       telemetry.log("debug", "player.site.ready", span);
@@ -839,7 +892,13 @@ const sitePresentation: {
         journal,
         ...(amendment && { amendment }),
         dispose,
-        ...(!opticalOnly && { flight: display.flight, viewpoint: () => display.viewpoint?.() }),
+        ...(!opticalOnly && {
+          flight: display.flight,
+          viewpoint: () =>
+            authoredBookmark?.revision === journal.head().revision
+              ? authoredBookmark.value
+              : display.viewpoint?.(),
+        }),
       };
     } finally {
       if (!ready) dispose();
@@ -863,6 +922,15 @@ export const site: PlayerCapability = {
   open(...args) {
     return sitePresentation.open.call(this, ...args);
   },
+};
+
+const regionalContinuationTool: PlayerCapability = {
+  ...site,
+  ...siteAuthoring(() => siteForLock(regionalContinuationCatalog)),
+  requirementsHint:
+    "Save an explicit continuation rule in Director JSON, then review one region in free flight. An eligible raised result can be reserved and built with separate approvals.",
+  promptHint:
+    "Use continuation:region with a centered metric volume covering whole 16×16-station regions, abstract frontage type, plot and floor ranges, and pavement width in mm. Optional continuation:retaining supplies road and lot exposure/burial mm and walking grade in per mille. Leave plots and roads to the engine.",
 };
 
 /** @param journal - Cold archive fork at its admission head. @param signal - Closed with the view.
@@ -1302,14 +1370,7 @@ export const registration = {
       {
         label: "Reviewed regional expansion",
         catalog: regionalContinuationCatalog,
-        capability: {
-          ...site,
-          ...siteAuthoring(() => siteForLock(regionalContinuationCatalog)),
-          requirementsHint:
-            "Save an explicit continuation rule in Director JSON, then review one region in free flight. An eligible raised result can be reserved and built with separate approvals.",
-          promptHint:
-            "Use continuation:region with a centered metric volume covering whole 16×16-station regions, abstract frontage type, plot and floor ranges, and pavement width in mm. Optional continuation:retaining supplies road and lot exposure/burial mm and walking grade in per mille. Leave plots and roads to the engine.",
-        },
+        capability: regionalContinuationTool,
       },
       {
         label: "Mixed-use signed blocks",
@@ -1328,6 +1389,8 @@ export const registration = {
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
     const native = lock && nativeArchives.get(lock);
     if (native) return [native];
+    // This exact catalog already has its ordinary author-and-read tool.
+    if (lock === regionalContinuationCatalog) return [];
     const companion = lock && installedSiteCompanion(lock);
     if (lock && companion) return [companionRecipient(lock, companion)];
     // Older commands, fields and catalogs stay bound to the same grant without

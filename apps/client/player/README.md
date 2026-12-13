@@ -155,11 +155,13 @@ is still required. It cannot resume a closed or forked World.
 
 The open flight scene does not load the newly recorded owners. The status
 shows the authored revision separately from the earlier displayed survey.
-**Save a checkpoint** retains the logical road and building; a verified
-native reader can reopen both without re-running placement. Do not expect
-the ordinary Continue viewport to render the new pair yet. The current
-reader also requires a complete bounded original terrain carrier and does
-not assume an occupied world is vacant.
+Choose **Save checkpoint**, then **Continue → Free flight → G** to request
+the bounded 25 native pages around the verified building bookmark. The
+ordinary Continue reader independently recovers both co-born owners, the
+pitched apron and the retaining foundation before displaying them; it does
+not re-run placement or grant authoring on the fork. If it cannot recover
+the complete pair and original signed terrain/ownership evidence, Continue
+shows the earlier survey rather than making up or displaying half a pair.
 
 The [flight integration](../../../tests/integration/settlement/site-flight-region.test.ts)
 uses a real scoped Director charter at over 7,700 km from the original

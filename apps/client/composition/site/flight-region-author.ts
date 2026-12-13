@@ -1,5 +1,6 @@
 import { freezeData, parseDurableId, type DurableId, type Vec3 } from "@scenurgy/contracts";
 import type { GenerationSnapshot } from "@scenurgy/generation";
+import type { Cell } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { WorldJournal } from "@scenurgy/world";
 import { reserveReviewedSettlement, reviewSelectedSettlementHold } from "../settlement-hold";
@@ -23,6 +24,8 @@ export interface FlightRegionalBuilt {
   readonly road: DurableId;
   readonly dwelling: DurableId;
   readonly revision: number;
+  /** Exact native page for an optional camera bookmark; never an owner grant. */
+  readonly focus: Cell;
 }
 type Unresolved = { readonly kind: "Unresolved"; readonly reason: string };
 /** Publication returned a terminal receipt but the latest UI reader could
@@ -38,6 +41,7 @@ type FlightReceipt = QualifiedFlightRegion | FlightRegionalHold;
 interface HeldEvidence {
   readonly allowed: GenerationSnapshot;
   readonly qualification: string;
+  readonly focus: Cell;
   readonly at: (eye: Vec3) => boolean;
 }
 const stale = { kind: "Unresolved", reason: "Stale" } as const;
@@ -133,7 +137,7 @@ export function createFlightRegionalAuthor(
       cancellable(receipt, signal, async () => {
         const proof = readFlightRegionalChoice(journal, kit, receipt);
         const permitted = fence(receipt, camera, signal);
-        if (!proof || !permitted()) return stale;
+        if (!proof?.selected.retaining || !permitted()) return stale;
         const approval = await reviewSelectedSettlementHold(
           journal,
           proof.selected,
@@ -170,6 +174,7 @@ export function createFlightRegionalAuthor(
           held.set(receiptForBuild, {
             allowed,
             qualification: proof.selected.digest,
+            focus: proof.selected.retaining.lot.sourcePage,
             at: proof.at,
           });
         return receiptForBuild;
@@ -246,7 +251,13 @@ export function createFlightRegionalAuthor(
         )
           return { kind: "Recorded", revision };
         held.delete(receipt);
-        return freezeData({ kind: "Built", road: approved.owner, dwelling, revision });
+        return freezeData({
+          kind: "Built",
+          road: approved.owner,
+          dwelling,
+          revision,
+          focus: proof.focus,
+        });
       }),
   };
 }

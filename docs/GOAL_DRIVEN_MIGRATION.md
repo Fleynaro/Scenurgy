@@ -196,13 +196,16 @@ native test the same declared role and verified dwelling are observed after
 reopen. The browser test checks cancellation and out-of-scope review without
 a World write. Old worlds without that declaration gain no authority.
 
-An eligible live root can now separately approve the hold and apply the
-pair through those flight controls. Cancelling during verification or leaving
-the reviewed region creates neither body; an already approved hold remains
-until the ordinary reservation lifecycle changes it. Read-only Continue
-cannot submit either action. The next slice is to stage the verified authored
-region for ordinary presentation: the original viewport must not claim to
-show the new owners. See the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
+An eligible live root can separately approve the hold and apply the pair
+through the flight controls. Cancelling during verification or leaving the
+reviewed region creates neither body; an already approved hold is retained.
+An ordinary saved checkpoint now reopens both verified native owners at the
+authored far window with the same Player tool: use **Continue → Free flight → G**.
+The [cold window test](../tests/integration/settlement/site-flight-region.test.ts)
+checks 25 terrain pages, distinct owners, the pitched threshold, and the
+original terrain alone if either member cannot be verified. Continue remains
+read-only and the initial live viewport is not a new edit authority. These
+are steps toward, not proof of, continuous city-scale placement.
 
 ## Mixed-scale checkpoint
 

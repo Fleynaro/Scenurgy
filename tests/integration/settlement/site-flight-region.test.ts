@@ -29,6 +29,14 @@ import { createFlightRegionalAuthor } from "../../../apps/client/composition/sit
 import { restoreRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
 import { routeConnect } from "../../../apps/client/composition/transport/native-connect-contract";
 import { transport } from "../assets/site-transport";
+import { continueSaved } from "../spatial/signed-companion-continue";
+import { readPlayerSiteCompanions } from "../../../apps/client/player/capabilities/site.player";
+import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
+import {
+  reviewRegionalFrontage,
+  submitRegionalFrontage,
+} from "../../../apps/client/composition/site/regional-frontage";
+import { inspectRaisedCompanionWindow } from "./raised-companion-window";
 
 const id = (name: string) => parseDurableId("flight-region:" + name, "");
 const signal = new AbortController().signal;
@@ -47,10 +55,10 @@ const role = "built:Housing";
 
 /** Authored original seed/terrain requirements, tightened by a distinct
  * deferred clause; no exact lot, path, provider or region order in the draft. */
-function request(kit: SiteInstallation, name: string, continuation: boolean) {
+function request(kit: SiteInstallation, name: string, continuation: boolean, playerId?: string) {
   const root = {
-    world: id(name),
-    timeline: id("director"),
+    world: playerId ? parseDurableId("player:world-" + playerId, "") : id(name),
+    timeline: playerId ? parseDurableId("player:root-" + playerId, "") : id("director"),
     revision: 0,
     nextSequence: 1,
     writerEpoch: 1,
@@ -480,3 +488,121 @@ it.each(["cancel", "move"] as const)(
   },
   30_000,
 );
+
+it("reopens a legally authored raised flight pair from the ordinary saved Player", async () => {
+  const kit = await siteForLock(regionalContinuationCatalog);
+  const { root, draft } = request(
+    kit,
+    "ordinary-continue",
+    true,
+    "06cbb94c-094a-4c46-99b1-325f528af387",
+  );
+  const world = new WorldJournal(root);
+  const host = await siteGeneration(world, undefined, { installation: kit });
+  assert((await host.handle(draft, signal)).kind === "Committed");
+  const source = await restoreSite(world, undefined, kit);
+  const telemetry = new Telemetry("test.raised-continue", false),
+    span = telemetry.start("ordinary.archive");
+  const services = () => ({
+    pool: transportLane.pool,
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  const transportLane = transport(telemetry, kit);
+  try {
+    const current = () => camera(box.min);
+    const review = await reviewSavedFlightRegion(
+      world,
+      kit,
+      current(),
+      () => ({ ...services(), pool: { prepareAfterAdmission: services().pool } }),
+      signal,
+    );
+    assert(review.kind === "Qualified", JSON.stringify(review));
+    const author = createFlightRegionalAuthor(world, kit, () => ({
+      ...services(),
+      pool: { prepareAfterAdmission: services().pool },
+    }));
+    assert(author);
+    const hold = await author.reserve(review, current, signal);
+    assert(hold.kind === "Held", JSON.stringify(hold));
+    const held = world.captureRootCheckpoint();
+    const built = await author.build(hold, current, signal);
+    assert(built.kind === "Built", JSON.stringify(built));
+    const saved = world.captureRootCheckpoint();
+    const house = world.read().asset(built.dwelling);
+    assert(house);
+    const bookmark = await regionalFlightBookmark(
+      kit.metadata.lock,
+      root.seed,
+      source.request,
+      source.plan,
+      built.focus,
+      house.pose.position,
+    );
+    assert(bookmark);
+    expect(Math.hypot(bookmark.centre[0], bookmark.centre[2])).toBeGreaterThan(7_700_000);
+    const resumed = await continueSaved(saved, bookmark);
+    expect(resumed.viewpoint).toEqual(bookmark);
+    assert(resumed.viewpoint);
+    const inert = resumed.journal.snapshot();
+    const projection = await readPlayerSiteCompanions(resumed.capability, resumed.journal, signal, {
+      services: services(),
+    });
+    assert(projection);
+    expect(resumed.journal.head().parent?.revision).toBe(3);
+    expect(projection.members).toHaveLength(3);
+    expect(new Set(projection.members.map(({ asset }) => asset.owner))).toEqual(
+      new Set([built.road, built.dwelling]),
+    );
+    const checked = await restoreRegionalRaisedPair(
+      WorldJournal.recover(root, saved),
+      kit,
+      built.dwelling,
+      services(),
+      signal,
+    );
+    assert(checked);
+    await inspectRaisedCompanionWindow(kit, projection, resumed.viewpoint, root.seed, checked);
+    expect(resumed.journal.snapshot()).toStrictEqual(inert);
+    expect(world.captureRootCheckpoint()).toStrictEqual(saved);
+
+    // Real negative journal states, not a fabricated invalid checkpoint:
+    // a reserved program has no native residents, and a lawful standalone
+    // road on the same edition must not be offered as half a reviewed pair.
+    const beforeMaterialization = await continueSaved(held, bookmark);
+    await expect(
+      readPlayerSiteCompanions(
+        beforeMaterialization.capability,
+        beforeMaterialization.journal,
+        signal,
+        { services: services() },
+      ),
+    ).resolves.toBeUndefined();
+    const single = WorldJournal.recover(root, held);
+    const standAlone = await reviewRegionalFrontage(
+      single,
+      kit,
+      hold.reservation,
+      2500,
+      id("saved-standalone-road"),
+      services(),
+      signal,
+      { maxExposedMm: 750, maxBuriedMm: 750 },
+    );
+    assert(standAlone.kind === "Review", JSON.stringify(standAlone));
+    assert((await submitRegionalFrontage(single, standAlone, signal)).kind === "Committed");
+    const partial = await continueSaved(single.captureRootCheckpoint(), bookmark);
+    const before = partial.journal.snapshot();
+    await expect(
+      readPlayerSiteCompanions(partial.capability, partial.journal, signal, {
+        services: services(),
+      }),
+    ).resolves.toBeUndefined();
+    expect((await restoreSite(partial.journal, undefined, kit)).plan).toEqual(source.plan);
+    expect(partial.journal.snapshot()).toStrictEqual(before);
+  } finally {
+    transportLane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);

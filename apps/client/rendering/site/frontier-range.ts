@@ -9,6 +9,7 @@ import {
   surfaceCellMetres,
   type SurfaceCell,
   type Vec2,
+  type Vec3,
 } from "@scenurgy/contracts";
 import type { GroundViewpoint } from "@scenurgy/player-sdk";
 import type {
@@ -21,6 +22,7 @@ import type {
   SiteStockRegistry,
 } from "@scenurgy/settlement-pack";
 import {
+  frontierOrigin,
   frontierSide,
   planSiteFrontier,
   siteFrontierVersion,
@@ -280,6 +282,52 @@ export function siteFlightBookmark(
   return x === check[0] && z === check[1] ? value : undefined;
 }
 
+const surveyWitness = (catalog: string, seed: string, request: SiteRequest, plan: SitePlan) =>
+  canonicalHash([siteFrontierVersion, catalog, seed, request, plan]);
+
+/** Build an observer preference against the same retained survey digest as G.
+ * The page is from a successfully checked lot, never an inferred grant. */
+export async function regionalFlightBookmark(
+  catalog: string,
+  seed: string,
+  request: SiteRequest,
+  plan: SitePlan,
+  cell: Cell,
+  subject?: Vec3,
+): Promise<GroundViewpoint | undefined> {
+  const focus = { x: cell[0], z: cell[1] };
+  if (!isFlightCentre(focus)) return;
+  const witness = await surveyWitness(catalog, seed, request, plan);
+  const width = frontierSide * plan.cellSize,
+    half = (plan.size * plan.cellSize) / 2;
+  // The committed owner is the natural camera target. Keep the bookmark
+  // within the existing footprint guard; it is not another signed source.
+  if (subject?.every(Number.isFinite)) {
+    const [x, y, z] = subject;
+    const elevated = siteFlightBookmark(
+      {
+        frame,
+        witness,
+        focus,
+        centre: [x + 18, y + 18, z - 22],
+        yaw: Math.atan2(-18, 22),
+        pitch: Math.atan2(-18, Math.hypot(18, 22)),
+      },
+      witness,
+      width,
+      half,
+    );
+    if (elevated) return elevated;
+  }
+  const [x, z] = frontierOrigin(plan, cell);
+  return siteFlightBookmark(
+    { frame, witness, focus, centre: [x, 30, z], yaw: Math.PI / 3, pitch: -Math.PI / 5 },
+    witness,
+    width,
+    half,
+  );
+}
+
 /** @param host - Open World and original retained rendering.
  * @returns A manual signed flight continuation with a recipe-bound camera bookmark.
  * No worker, second physics scene or excess vegetation is requested until explicit G. */
@@ -302,8 +350,7 @@ export async function openFrontier(host: DisplayHost) {
       return false;
     }
   };
-  const sourceKey = () =>
-    canonicalHash([siteFrontierVersion, host.catalog, host.seed, host.request, host.plan]);
+  const sourceKey = () => surveyWitness(host.catalog, host.seed, host.request, host.plan);
   const witness = await sourceKey();
   if (spring && !live()) throw Error("Retired spring display");
   const width = frontierSide * plan.cellSize,

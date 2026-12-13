@@ -1,5 +1,5 @@
 import { validatePreparedAsset, type GeometryBatch } from "@scenurgy/asset-sdk";
-import type { Vec3 } from "@scenurgy/contracts";
+import type { LocalId, Vec3 } from "@scenurgy/contracts";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 import type { Cell, SiteBatch, SitePartRange } from "@scenurgy/settlement-pack";
 import { frontierSide } from "@scenurgy/settlement-pack/frontier";
@@ -339,7 +339,8 @@ interface HomeTier {
 }
 
 /** Retain the actual attributed dwelling draws, its independently cooked
- * contact and verified thin two-end apron on the one selected signed page. */
+ * contact, thin two-end apron and optional approved retaining plate on the
+ * one selected signed page. */
 export function regionalHomeCompanion(
   asset: AssetBinding,
   near: HomeTier,
@@ -347,37 +348,49 @@ export function regionalHomeCompanion(
   origin: Cell,
   turn: Turn,
   page: SignedPage,
+  foundation?: HomeTier["join"],
 ): SiteCompanionMember | undefined {
   if (!boundPose(asset, origin, turn)) return;
-  const slots = validatePreparedAsset(asset.recipe).construction.slots,
-    slab = slots.find(
-      (s) =>
-        s.id === "threshold-link" && s.substance === "site:stone" && s.optical.kind === "opaque",
-    );
-  if (!slab) return;
-  const get = (value: HomeTier): Indexed["near"] => {
-    const native = nativeIndexedDraw(slab.part, value.join.geometry);
+  const slots = validatePreparedAsset(asset.recipe).construction.slots;
+  const stone = (id: string) =>
+    slots.find((s) => s.id === id && s.substance === "site:stone" && s.optical.kind === "opaque");
+  const slab = stone("threshold-link"),
+    bearing = stone("retaining-foundation");
+  if (!slab || (bearing !== undefined) !== (foundation !== undefined)) return;
+  const component = (
+    part: LocalId,
+    geometry: RouteMesh,
+    tint: readonly [number, number, number, number],
+  ): SiteBatch => {
+    const native = nativeIndexedDraw(part, geometry);
     const shade = new Float32Array((native.positions.length / 3) * 4);
-    for (let i = 0; i < shade.length; i += 4) shade.set([0.31, 0.295, 0.26, 1], i);
-    const link: SiteBatch = {
+    for (let i = 0; i < shade.length; i += 4) shade.set(tint, i);
+    return {
       positions: native.positions,
       normals: native.normals,
       colors: shade,
       indices: native.indices,
       material: "stone",
-      parts: [
-        { owner: asset.owner, part: slab.part, firstFace: 0, faceCount: native.indices.length / 3 },
-      ],
+      parts: [{ owner: asset.owner, part, firstFace: 0, faceCount: native.indices.length / 3 }],
     };
+  };
+  const get = (value: HomeTier): Indexed["near"] => {
     const batches = [
       ...value.geometry.batches.map((m) => ({
         ...m,
         parts: m.parts.map((p) => ({ ...p, owner: asset.owner })),
       })),
-      link,
+      component(slab.part, value.join.geometry, [0.31, 0.295, 0.26, 1]),
+      ...(bearing && foundation
+        ? [component(bearing.part, foundation.geometry, [0.34, 0.33, 0.31, 1])]
+        : []),
     ].map((m) => posed(m, origin, page.nativeMm, turn));
     const collision = posed(
-      combined([value.contact, value.join.collision]),
+      combined([
+        value.contact,
+        value.join.collision,
+        ...(foundation ? [foundation.collision] : []),
+      ]),
       origin,
       page.nativeMm,
       turn,

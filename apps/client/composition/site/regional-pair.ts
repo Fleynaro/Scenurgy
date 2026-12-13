@@ -110,9 +110,10 @@ async function preparePair(
     canonicalJson(selected.profile) !== canonicalJson(requested)
   )
     return;
-  const allowance = road.stock.lotSource?.holdBudget;
+  const lotSource = road.stock.lotSource;
   const claims = road.stock.liveClaims;
-  if (!allowance || road.stock.charge >= allowance) return;
+  if (!lotSource?.holdBudget || road.stock.charge >= lotSource.holdBudget) return;
+  const allowance = lotSource.holdBudget;
   const home = await measureRaisedPairLot(
     kit,
     hold,
@@ -236,6 +237,17 @@ async function preparePair(
       proposal,
       dwelling,
       native: home,
+      // Renderer evidence is ephemeral: the retained witness above, not
+      // these arrays, is what fixes the versioned F11 event bytes.
+      display: {
+        originMm: road.stock.evidence.originMm,
+        pages: road.stock.evidence.pages,
+        lotPage: lotSource.page,
+        lotPageMm: lotSource.nativeMm,
+        pitchMm: lotSource.chart.pitchMm,
+        contacts: [road.near.stock.layer.collision, road.far.stock.layer.collision] as const,
+        claims,
+      },
       companions: [
         { asset: dwelling.asset, role: houseRole, type: houseType, used: dwelling.used },
       ],
