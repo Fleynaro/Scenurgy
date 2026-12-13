@@ -19,10 +19,17 @@ export const signedRetainedSourceSiteCore = freezeData({
   ...countedRetainedSourceSiteCore,
   version: "1.7.0",
 } as const);
+/** Direct disjoint local signed groups keep one shared native proof and one
+ * original command. No change to overlapping or successor scope authority. */
+export const disjointSignedRetainedSourceSiteCore = freezeData({
+  ...signedRetainedSourceSiteCore,
+  version: "1.8.0",
+} as const);
 const compiledCores = [
   retainedSourceSiteCore,
   countedRetainedSourceSiteCore,
   signedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
 ] as const;
 export type RetainedSourceCoreDeclaration = (typeof compiledCores)[number];
 const editions = new WeakMap<Catalog, RetainedSourceCoreDeclaration>();
@@ -57,9 +64,19 @@ export const hasRetainedSourceCore = (catalog: Catalog) => editions.has(catalog)
 /** @param catalog - Immutable linked core. @returns Whether it replays a fixed direct roster. */
 export const hasCountedRetainedSourceCore = (catalog: Catalog) => {
   const core = editions.get(catalog);
-  return core === countedRetainedSourceSiteCore || core === signedRetainedSourceSiteCore;
+  return (
+    core === countedRetainedSourceSiteCore ||
+    core === signedRetainedSourceSiteCore ||
+    core === disjointSignedRetainedSourceSiteCore
+  );
 };
 
 /** @param catalog - Exact compiled core. @returns Its narrow signed birth eligibility. */
-export const hasSignedRetainedSourceCore = (catalog: Catalog) =>
-  editions.get(catalog) === signedRetainedSourceSiteCore;
+export const hasSignedRetainedSourceCore = (catalog: Catalog) => {
+  const core = editions.get(catalog);
+  return core === signedRetainedSourceSiteCore || core === disjointSignedRetainedSourceSiteCore;
+};
+
+/** @param catalog - Exact compiled core. @returns Whether it accepts several direct disjoint domains. */
+export const hasDisjointSignedRetainedSourceCore = (catalog: Catalog) =>
+  editions.get(catalog) === disjointSignedRetainedSourceSiteCore;

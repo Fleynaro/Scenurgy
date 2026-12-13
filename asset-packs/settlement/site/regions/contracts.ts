@@ -45,6 +45,8 @@ export const avenueId = (zone: string) => "avenue:" + zone;
  * installation may amortise one sparse owner directory across districts.
  * Neither count increases the measured work or transfer limit on any page. */
 export const frontageGroupLimit = 48;
+/** Maximum distinct authored groups in one regional scan and verification account. */
+export const frontageZoneLimit = 16;
 export const blockPremisesLimit = 128;
 /** Physical authoring grant, independent of free-flight addressing. */
 export const regionalLimitM = 2 ** 24;
@@ -304,7 +306,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     grant.excluded.some((b) => !valid(b))
   )
     return "Authority";
-  if (!list(zones) || zones.length < 1 || zones.length > 16) return "InvalidZones";
+  if (!list(zones) || zones.length < 1 || zones.length > frontageZoneLimit) return "InvalidZones";
   let sites = 0,
     limit = 0;
   const seen: FrontageZone[] = [];

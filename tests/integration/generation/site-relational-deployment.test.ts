@@ -9,6 +9,7 @@ import {
 import {
   countedRelationalSourceSitePack,
   countedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
   installSiteProviders,
   regionalContinuationSitePack,
   regionalSitePack,
@@ -205,7 +206,11 @@ it("links the successor core with all existing Standard slots and no default reg
   expect(reopened.captureRootCheckpoint()).toEqual(snapshot);
 }, 15_000);
 
-it.each([countedRetainedSourceSiteCore, signedRetainedSourceSiteCore])(
+it.each([
+  countedRetainedSourceSiteCore,
+  signedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
+])(
   "never turns a successor into a signed future reader ($version)",
   async (edition) => {
     const sitePacks = [siteBuildings, regionalSitePack, regionalContinuationSitePack];

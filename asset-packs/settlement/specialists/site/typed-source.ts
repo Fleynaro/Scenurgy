@@ -1,4 +1,6 @@
 import { projectRegionalContinuation, supportsRegionalContinuation } from "./regional-continuation";
+import { projectRegions } from "./regional";
+import { frontageScopesConflict, frontageZoneLimit } from "../../site/regions/contracts";
 import { socketTargets, checkSocketTargets } from "./socket-source";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
@@ -33,6 +35,7 @@ import {
 import { sitePopulations } from "./populations";
 import {
   hasCountedRetainedSourceCore,
+  hasDisjointSignedRetainedSourceCore,
   hasRetainedSourceCore,
   hasSignedRetainedSourceCore,
 } from "./source-core";
@@ -198,6 +201,14 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
   if (successor) {
     ensure(!kit.stock.hasMeasurements && !decks);
     countedRelationalRoots(ir);
+    if (hasDisjointSignedRetainedSourceCore(kit.metadata))
+      ensure(
+        !ir.rules.some(({ derive }) =>
+          derive.some(
+            ({ expression }) => expression.kind === "call" && expression.op.startsWith("regional:"),
+          ),
+        ),
+      );
     if (revision !== 0) admitSourceCoreAppend(ir, kit.stock, revision);
   }
   if (supportsCountedRelationalSiteSource(kit.metadata)) countedRelationalRoots(ir);
@@ -259,13 +270,18 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
 }
 
 const ordinarySignedKeys = new Set(["id", "type", "min", "end", "count", "floors", "style"]);
+const ordinarySignedRoots = new Set([
+  "regional:survey",
+  "regional:frontage",
+  "regional:levels",
+  "regional:palette",
+]);
 
 /** @param ir - Original untouched normalized command.
  * @param request - This exact branch before physical trial, or the reopened construction.
  * @param kit - Independently linked pin. @param birth - Authority of the initial survey.
- * Admit one authored rectangular frontage only. A separate signed future,
- * specialized source grammar, derived grant or retained mutation is not a
- * consequence of a real street satisfying this finite birth request. */
+ * A finite direct rectangle (or bounded disjoint rectangles) grants neither
+ * remote continuation nor the right to change existing signed land. */
 export function checkSiteCoreProjection(
   ir: GenerationIR,
   request: SiteRequest,
@@ -274,22 +290,69 @@ export function checkSiteCoreProjection(
 ) {
   ensure(!genesisSiteSource(request, kit));
   const groups = request.frontages;
-  if (groups === undefined) return;
-  const [local] = groups;
+  const disjoint = hasDisjointSignedRetainedSourceCore(kit.metadata);
+  if (groups === undefined) {
+    if (disjoint)
+      ensure(
+        !ir.constraints.some(
+          ({ expression }) => expression.kind === "call" && expression.op === "regional:frontage",
+        ),
+        "RejectedAssignment",
+      );
+    return;
+  }
   ensure(
     birth &&
       kit.regional &&
       hasSignedRetainedSourceCore(kit.metadata) &&
-      groups.length === 1 &&
+      groups.length > 0 &&
+      groups.length <= (disjoint ? frontageZoneLimit : 1) &&
       !request.populations?.length &&
-      local &&
-      Object.keys(local).every((key) => ordinarySignedKeys.has(key)) &&
-      ir.constraints.filter(
+      Array.from<unknown>(groups).every(
+        (local) =>
+          local !== null &&
+          typeof local === "object" &&
+          Object.keys(local).every((key) => ordinarySignedKeys.has(key)),
+      ),
+  );
+  const roots = ir.constraints.filter(
+    ({ expression }) => expression.kind === "call" && expression.op.startsWith("regional:"),
+  );
+  if (!disjoint) {
+    // Preserve the exact signed 1.7 proof. Its meaning does not grow merely
+    // because it shares the source ABI with the next compiled foundation.
+    ensure(
+      roots.filter(
         ({ expression, strength }) =>
           strength === "hard" &&
           expression.kind === "call" &&
           expression.op === "regional:frontage",
       ).length === 1,
+    );
+    return;
+  }
+  ensure(
+    roots.every(
+      ({ expression, strength }) =>
+        strength === "hard" &&
+        expression.kind === "call" &&
+        !expression.connective &&
+        ordinarySignedRoots.has(expression.op),
+    ) &&
+      groups.every((g, i) =>
+        groups.every(
+          (other, j) => j >= i || (other.id !== g.id && !frontageScopesConflict(g, other)),
+        ),
+      ),
+  );
+  // One input partition, not independently replaceable per-district tickets.
+  // In particular, neither a grounded rule nor a decoded recipe can exchange
+  // boxes/finishes or use a narrower surviving group as the source. The same
+  // regional parser rechecks the original metre envelope, exact shape and
+  // by-key attributes; its geometry still uses the shared district budget.
+  ensure(
+    canonicalJson(projectRegions(ir, request.cellSize).frontages) === canonicalJson(groups),
+    "RejectedAssignment",
   );
 }
 

@@ -61,16 +61,22 @@ contract. The 1.6 exact core keeps the same ABI and admits `site:count` and
 `site:include` at that birth. It never adds a second package or selector.
 The 1.7 exact core uses that same ABI for one directly authored local
 signed frontage group at birth: its ordinary rectangular grant, count,
-floor interval and finish are reprojection inputs. No multiple, subdivided
-or auxiliary scoped grants are accepted. A signed birth is still not an
+floor interval and finish are reprojection inputs. The exact 1.8 core
+accepts disjoint groups of that same grammar, under the existing regional
+limits. Group identities, metric boxes, counts, floor intervals and local
+finishes must project from the direct hard source, keyed by the rule-free
+group declarations. Merely obtaining a valid site with the same aggregate
+counts cannot exchange or erase a district grant. Shared/equal or partially
+overlapping volumes, conditional grants, subdivision and auxiliary signed
+scope fields keep their separate contracts. A signed birth is still not an
 occupied or future-write path. A successor birth following unrelated World
 work is not yet supported.
 
-| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For unmeasured direct roots replay one selected constructive branch. In 1.6 a direct roster is first reconstructed by narrowing the ordinary population compiler to the one retained cardinality vector; the original bounds, named members and generated IDs must match. For a 1.7 local signed group, replay the same hard zone and use the existing signed physical reader for the exact stored parcels, grade and public access, not the search that found them. Density, coverage, signed future and paired/rule-derived measurements remain outside this route. |
-| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.                                                                                                                                                                                                                                                                                                                      |
-| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Verified origin                                  | Source evidence and route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root of this survey under the successor core pin | Require the original hash-matched normalized IR. Classify from that IR and the installed policy, never from a claim in construction. For unmeasured direct roots replay one selected constructive branch. In 1.6 a direct roster is first reconstructed by narrowing the ordinary population compiler to the one retained cardinality vector; the original bounds, named members and generated IDs must match. For a 1.7 local signed group or 1.8 disjoint groups, replay every exact hard zone and use the existing signed physical reader for the stored parcels, grade and public access, not the search that found them. The proof shares one occupancy, scan and measurement account across all groups. Density, coverage, signed future and paired/rule-derived measurements remain outside this route. |
+| Explicit occupied-only service/use update        | Require the same verified prior survey and exact revision, stable owner/recipe aliases and the existing fenced appendix or directed relation evidence. Do not accept a second genesis carrier on this path. Recheck both cumulative obligations and retained physical state; an occupied appendix may not activate a new constructive measurement or reinterpret a birth-time choice.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Existing published pins                          | Use the original readers and event encodings unchanged; no successor fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 Routing every supported successor birth through a required original IR avoids
 a World receipt ABI change. The first proof should cover only documented,
@@ -108,7 +114,7 @@ derivations for all existing roots.
   builds all 32 Standard stock links under the same new core with no proof
   package. It can write only through an explicitly installed recipient.
   A separate [measurement test](../../../../tests/integration/generation/site-paired-measurements.test.ts)
-  confirms a paired demand stops before geometry under either core. The
+  confirms a paired demand stops before geometry under the successor cores. The
   counted same-World control preserves four members across the sparse append;
   changes to the birth count bound and retained role assignment fail even
   with unchanged native geometry. The direct counted compiler and the
@@ -122,4 +128,17 @@ derivations for all existing roots.
   retain dry access. Reopening checks one typed branch and independently
   reads the saved geometry. Physically valid resealed floor/count relaxations
   fail source equality. A second group, signed future, and later amendments
-  are not authorized by the local result.
+  are not authorized by the 1.7 result.
+- The disjoint control in the same test links 1.8 into the same foundation
+  slot and joins physically different Buildings programs in two distinct
+  style/floor grants. The ordinary coordinator publishes one batch; cold
+  reads the native heights, wall swatches and dry approach at both tiers.
+  Exchanging the two scope locations in the purported original command,
+  narrowing one resulting scope without moving any geometry, and removing
+  an entire group with its parcels each fail the original source check.
+  A combined area above the existing scan limit cannot take two allowances,
+  overlapping or conditional scopes cannot start a physical job, and an
+  otherwise legal occupied-only update cannot follow the signed birth.
+  A second seed for this brief exhausts the actual native approach search
+  without leaving a prefix. This is not a universal physical-success claim.
+  Active Standard and 1.7 controls retain their exact prior archive hashes.

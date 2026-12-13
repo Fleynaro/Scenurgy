@@ -28,6 +28,7 @@ import {
 import {
   countedRelationalSourceSitePack,
   countedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
   installSiteProviders,
   retainedSourceSiteCore,
   restoreSite,
@@ -996,7 +997,12 @@ it("keeps independent source grammars pinned before any paired layout or archive
   expect(original.journal.captureRootCheckpoint()).toEqual(saved);
 }, 15_000);
 
-it.each([retainedSourceSiteCore, countedRetainedSourceSiteCore, signedRetainedSourceSiteCore])(
+it.each([
+  retainedSourceSiteCore,
+  countedRetainedSourceSiteCore,
+  signedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
+])(
   "keeps a paired length demand outside the successor source grammar ($version)",
   async (edition) => {
     const v = variants[0];

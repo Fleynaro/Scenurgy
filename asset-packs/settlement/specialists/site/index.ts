@@ -26,6 +26,7 @@ export { siteGeneration, restoreSite } from "./generation";
 export { siteSeed } from "./typed-source";
 export {
   countedRetainedSourceSiteCore,
+  disjointSignedRetainedSourceSiteCore,
   retainedSourceSiteCore,
   signedRetainedSourceSiteCore,
 } from "./source-core";
