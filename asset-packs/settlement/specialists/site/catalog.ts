@@ -1,3 +1,5 @@
+import { namedPair } from "../../site/landings";
+import { portalOperation } from "./portals";
 import { projectRoadside } from "../../site/roadside";
 import { sketchPassage } from "../../site/sketch";
 import { regionalLimitM } from "../../site/regions/contracts";
@@ -269,6 +271,27 @@ export function siteDraft(head: WorldGenesis, authored: SiteSketch): GenerationD
       );
   }
   for (const [index, link] of sketch.links.entries()) {
+    if (link.terminals !== undefined) {
+      if (
+        link.kind !== "connect" ||
+        link.distance !== 1 ||
+        link.from === link.to ||
+        link.via !== undefined ||
+        link.along !== undefined ||
+        !namedPair(link.terminals)
+      )
+        throw RangeError("Select two named terminals on a plain road");
+      constraints.push(
+        author.require(
+          "link" + String(index),
+          portalOperation,
+          author.ref(link.from),
+          author.ref(link.to),
+          ...link.terminals,
+        ),
+      );
+      continue;
+    }
     if (link.via !== undefined) {
       if (
         link.kind !== "connect" ||

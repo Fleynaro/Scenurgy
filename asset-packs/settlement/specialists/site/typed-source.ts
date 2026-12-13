@@ -1,3 +1,4 @@
+import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
 import { walkNetworkOperation } from "./walk-network";
 import {
@@ -59,13 +60,17 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     )
   )
     ensure(kit.walkNetworks);
-  if (kit.walkNetworks)
+  const portals = supportsPortalLinks(kit.metadata);
+  if (portals) ensure(revision === 0);
+  if (kit.walkNetworks || portals)
     ensure(
       !ir.rules.some((r) =>
         r.derive.some(
           (c) =>
             c.expression.kind === "call" &&
-            [walkNetworkOperation, "site:connect", "site:network"].includes(c.expression.op),
+            [walkNetworkOperation, "site:connect", "site:network", portalOperation].includes(
+              c.expression.op,
+            ),
         ),
       ),
     );
@@ -97,6 +102,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
   const measurements = projectSiteMeasurements(ir, kit.stock, undefined, occupied);
   if (occupied) ensure(measurements.length > 0, "RejectedAssignment");
   if (
+    !portals &&
     !kit.promenades &&
     !kit.packedFloors &&
     !kit.strata &&
@@ -136,6 +142,7 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.promenades === true ||
     kit.packedFloors === true ||
     kit.walkNetworks === true ||
+    supportsPortalLinks(kit.metadata) ||
     kit.stock.hasMeasuredRules ||
     request.measurements?.some(({ peer }) => peer !== undefined) === true ||
     request.crossings !== undefined ||
@@ -215,6 +222,7 @@ export async function checkSiteSource(
     kit.packedFloors ||
     kit.strata ||
     kit.walkNetworks ||
+    supportsPortalLinks(kit.metadata) ||
     kit.stock.hasMeasurements
   )
     ensure(priorRevision === 0);
@@ -264,6 +272,7 @@ export async function checkSiteSource(
     kit.strata ||
     kit.packedFloors ||
     kit.walkNetworks ||
+    supportsPortalLinks(kit.metadata) ||
     request.crossings ||
     (kit.promenades && requestedPassage(ir))
   )

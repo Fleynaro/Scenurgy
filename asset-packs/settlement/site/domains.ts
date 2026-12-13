@@ -1,3 +1,4 @@
+import { demandedLandings } from "./landings";
 import {
   type SpatialBudget,
   propagateBounds,
@@ -148,12 +149,15 @@ function canConnect(
   const labels = gridComponents({ width: size, height: size }, open, budget);
   const participants = new Set(links.flatMap((l) => [l.from, l.to]));
   const options = new Map<string, Set<number>>();
+  const rearOptions = new Map<string, Set<number>>();
+  const demanded = demandedLandings(links);
   for (const item of request.items) {
     if (!participants.has(item.id)) continue;
     const range = bounds.get(item.id);
     if (!range) return false;
     const [x, z, u, v] = range;
     const pool = new Set<number>();
+    const rear = demanded.rear.has(item.id) ? new Set<number>() : undefined;
     const permitted = item.allowedCells && new Set(item.allowedCells);
     // Stock rotates with its front. For odd depth D, the body extends (D-1)/2
     // cells along that axis; its road port is one station farther, even when
@@ -170,24 +174,32 @@ function canConnect(
           // With only shared obstacles the whole footprint touches its port
           // inside one component. One centre lookup then covers every facing.
           const component = labels[i];
-          if (component) pool.add(component);
+          if (component) {
+            pool.add(component);
+            rear?.add(component);
+          }
           continue;
         }
         const p = paint[i];
         if (!p || p.exclude || requiresCover(p) || (p.road ?? 0) > 0) continue;
-        budget.spend(approaches.length);
+        budget.spend(approaches.length * (rear ? 2 : 1));
         for (const [dx, dz] of approaches) {
           const port = address(a + dx * reach, b + dz * reach, size);
           const component = labels[port];
           if (component) pool.add(component);
+          if (rear) {
+            const other = labels[address(a - dx * reach, b - dz * reach, size)];
+            if (other) rear.add(other);
+          }
         }
       }
-    if (!pool.size) return false;
+    if ((!pool.size && demanded.front.has(item.id)) || (rear && !rear.size)) return false;
+    if (rear) rearOptions.set(item.id, rear);
     options.set(item.id, pool);
   }
-  for (const { from, to } of links) {
-    const left = options.get(from),
-      right = options.get(to);
+  for (const { from, to, terminals } of links) {
+    const left = (terminals?.[0] === "rear" ? rearOptions : options).get(from),
+      right = (terminals?.[1] === "rear" ? rearOptions : options).get(to);
     if (!left || !right) return false;
     budget.spend(left.size);
     if (![...left].some((n) => right.has(n))) return false;

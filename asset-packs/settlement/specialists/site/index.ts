@@ -63,6 +63,7 @@ export {
 export { tributarySitePack, type TributaryGrant } from "./tributary";
 export { siteLayoutCapability } from "./recipient";
 export { scopedPaletteSitePack, spatialPaletteSitePack } from "./palette";
+export { portalSitePack, portalOperation, supportsPortalLinks } from "./portals";
 export { siteFacingOperation, siteOrientationPack, supportsSiteOrientation } from "./orientation";
 
 export { layeredRoadSitePack } from "./roads";

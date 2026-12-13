@@ -1,3 +1,4 @@
+import { namedPair } from "./landings";
 import type { SiteStockRegistry } from "../builders/site/stock";
 import { validMask, validReaches } from "./reaches";
 import { centreMaskWordLimit, validCentreMask } from "./centres";
@@ -113,6 +114,11 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
     // Only an independently registered metric reservation may exceed nine cells.
     // Reject compromised dimensions before allocating or iterating a projected area.
     const row = stock?.form(item.form);
+    if (
+      row?.approaches === "opposed/v1" &&
+      (!item.entrance || item.bay || item.joint || item.support !== "land")
+    )
+      return "Invalid opposed joint";
     if (!acceptsGraph(row, item.topology)) return "Unbound stock graph";
     if (item.topology !== undefined) {
       const bytes = topologySize(item.topology);
@@ -176,8 +182,20 @@ function validateInput(r: SiteRequest, stock?: SiteStockRegistry): string | unde
       s.value > 1
     )
       return "Invalid survey sample";
+  const opposed = new Set(
+    r.items
+      .filter((item) => stock?.form(item.form)?.approaches === "opposed/v1")
+      .map((item) => item.id),
+  );
   for (const l of r.links)
     if (
+      (l.terminals !== undefined &&
+        (l.kind !== "connect" ||
+          l.from === l.to ||
+          l.via !== undefined ||
+          !namedPair(l.terminals) ||
+          (l.terminals[0] === "rear" && !opposed.has(l.from)) ||
+          (l.terminals[1] === "rear" && !opposed.has(l.to)))) ||
       !ids.has(l.from) ||
       !ids.has(l.to) ||
       !["near", "apart", "west", "north", "connect"].includes(l.kind) ||

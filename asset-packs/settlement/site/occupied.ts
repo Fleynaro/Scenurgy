@@ -119,6 +119,10 @@ export function unobstructed(
     request.links.some((l) => l.kind === "connect" && (l.from === piece.id || l.to === piece.id));
   const port = needs ? (z + dz * (hz + 1)) * request.size + x + dx * (hx + 1) : -1;
   if (blocked.has(port)) return false;
+  if (stock.form(piece.form)?.approaches === "opposed/v1") {
+    const rear = address(x - dx * (hx + 1), z - dz * (hz + 1), request.size);
+    if (rear < 0 || blocked.has(rear)) return false;
+  }
   const bounds = stockExtents(piece, request.cellSize, request.seed, undefined, stock);
   const shared: number[] = [];
   const spill =
@@ -168,6 +172,13 @@ export function preservesSite(
   if (!changed && !blocked.size) return true;
   const ports = new Map<string, number>();
   const body = new Int16Array(old.tiles.length);
+  const rears = new Map<string, number>();
+  for (const p of result.placed) {
+    if (stock.form(p.form)?.approaches !== "opposed/v1") continue;
+    const [dx, dz] = directions[p.turn],
+      offset = (p.depth + 1) / 2;
+    rears.set(p.id, address(p.at[0] - dx * offset, p.at[1] - dz * offset, request.size));
+  }
   if (!result.placed.every((p) => unobstructed(p, request, blocked, stock, body, ports)))
     return false;
   if (!changed) return true;
@@ -182,7 +193,7 @@ export function preservesSite(
     const { tiles } = observedTerrain(old);
     const fixed = Float64Array.from(old.tiles, (t) => t.y);
     return (
-      routeSite(request, tiles, paint, body, fixed, ports, budget, old) &&
+      routeSite(request, tiles, paint, body, fixed, ports, budget, old, old.rivers, rears) &&
       canonicalJson(tiles) === canonicalJson(result.tiles)
     );
   } catch (error) {

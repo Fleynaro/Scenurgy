@@ -18,13 +18,15 @@ export function transport(
   const packets: number[] = [],
     sent: number[] = [];
   let detached = true;
-  let defer: ((release: () => void) => void) | undefined;
-  // Delay delivery after ownership actually moved across both boundaries.
-  // The caller does not receive the message until it releases this gate.
-  function holdNext() {
+  let defer: { skip: number; resolve: (release: () => void) => void } | undefined;
+  /** @param skip - Number of replies to deliver before holding the next result.
+   * Delay only after ownership moved across both boundaries. The caller
+   * does not receive the pending message until it releases this gate. */
+  function holdNext(skip = 0) {
     if (defer) throw Error("A receipt is already delayed");
+    if (!Number.isSafeInteger(skip) || skip < 0) throw Error("Invalid receipt delay");
     return new Promise<() => void>((resolve) => {
-      defer = resolve;
+      defer = { skip, resolve };
     });
   }
   let receive: (value: unknown) => void = () => {};
@@ -55,9 +57,13 @@ export function transport(
             receive({ kind: "compute.completed", version: 1, id: command.id, output: copy });
           };
           const blocked = defer;
-          defer = undefined;
-          if (blocked) blocked(deliver);
-          else deliver();
+          if (blocked && blocked.skip === 0) {
+            defer = undefined;
+            blocked.resolve(deliver);
+          } else {
+            if (blocked) blocked.skip--;
+            deliver();
+          }
         },
         () => {
           receive({ kind: "compute.failed", version: 1, id: command.id });

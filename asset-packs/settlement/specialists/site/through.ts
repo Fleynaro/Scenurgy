@@ -6,16 +6,24 @@ import { throughParcel, type ThroughDemand } from "../../builders/site/through/r
 /** @param parameters - Exact service envelope. All dimensions and the
  * phase become part of the authenticated installation version, even if
  * the minimum rounded cells happen to coincide.
- * @returns A self-contained, dry, daylight-to-daylight passage. The
- * return court is not a second road reservation outside the lease. */
-export function throughSitePack(parameters: ThroughDemand): SiteProviderPack {
+ * @param edition - Opt into two exclusive exterior leases. Omission
+ * retains the original internal return and the complete 1.0 lock.
+ * @returns A self-contained, dry, daylight-to-daylight passage. */
+export function throughSitePack(
+  parameters: ThroughDemand,
+  edition?: "opposed/v1",
+): SiteProviderPack {
+  if (edition !== undefined && !Object.is(edition, "opposed/v1"))
+    throw RangeError("Unsupported passage edition");
+  const opposed = edition === "opposed/v1";
   const { fallMm, gradePermille, bowMm, bedMm, bank } = parameters;
   const q = Object.freeze({ fallMm, gradePermille, bowMm, bedMm, bank });
   const parcel = throughParcel(q);
   const type = "through:DaylightTraverse",
     form = "through:Passage",
     provider = "through:cut";
-  const version = "1.0.0-" + [fallMm, gradePermille, bowMm, bedMm, bank].join(".");
+  const version =
+    (opposed ? "1.1.0-" : "1.0.0-") + [fallMm, gradePermille, bowMm, bedMm, bank].join(".");
   return {
     namespace: "through",
     version,
@@ -30,8 +38,9 @@ export function throughSitePack(parameters: ThroughDemand): SiteProviderPack {
       { id: provider, kind: "provider", label: "Incise a daylight return", outputs: [form] },
     ],
     usage: {
-      [type]:
-        "Walk down a dry grade, wind under a ridge and climb out through a different daylight portal. One public approach; the rear landing is inside the same parcel.",
+      [type]: opposed
+        ? "Traverse a dry ridge between two independently leased, level exterior stations. Address rear (-Z) or front (+Z) explicitly with a named surface connection."
+        : "Walk down a dry grade, wind under a ridge and climb out through a different daylight portal. One public approach; the rear landing is inside the same parcel.",
       [form]:
         "Descend " +
         String(fallMm) +
@@ -59,13 +68,14 @@ export function throughSitePack(parameters: ThroughDemand): SiteProviderPack {
         water: false,
         entrance: true,
         useApproach: false,
+        ...(opposed && { approaches: "opposed/v1" as const }),
         groundJoint: "replace-graded-pad/v1",
         services: [type, "site:Explore"],
         build(s, item, width, depth, seed) {
-          buildThrough(s, item, width, depth, seed, s.fine ? 16 : 8, q);
+          buildThrough(s, item, width, depth, seed, s.fine ? 16 : 8, q, edition);
         },
         verify(item, mesh) {
-          return inspectThrough(item, mesh, q).kind === "Measured";
+          return inspectThrough(item, mesh, q, edition).kind === "Measured";
         },
       },
     ],

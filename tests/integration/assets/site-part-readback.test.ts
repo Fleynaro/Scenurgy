@@ -7,9 +7,10 @@ import { Telemetry } from "@scenurgy/telemetry";
 import type { SiteBatch, SitePoint, SiteSketch } from "@scenurgy/settlement-pack";
 import { restoreSite, siteDraft } from "@scenurgy/settlement-pack/specialists";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { siteAddition } from "../../../apps/client/player/site-editor/addition";
 import { bundledSite } from "../../../apps/client/composition/site-installation";
 import { ComputePool } from "../../../apps/client/compute/compute-pool";
-import { materializeSite } from "../../../apps/client/compute/site";
+import { materializeSite, type SiteCompute } from "../../../apps/client/compute/site";
 import { geometryReply, siteOutputBytes } from "../../../apps/client/compute/site/packet";
 import { isSiteJob } from "../../../apps/client/compute/site/wire";
 import { executeSiteWork } from "../../../apps/client/compute/site/worker";
@@ -86,14 +87,15 @@ function probe(t: Telemetry, retag: boolean) {
   return { pool, changes, continuations: () => continuations };
 }
 
-/** @param sketch - Public inputs only, never prepared roles or a forged fixture. */
-async function cold(sketch: SiteSketch) {
+/** @param sketch - Public inputs only, never prepared roles or a forged fixture.
+ * @param seed - Original World seed shared by generation and independent restoration. */
+async function cold(sketch: SiteSketch, seed = 26170953) {
   const kit = await bundledSite();
   const registry = await installedWorldGeneration();
   const root = {
     world: parseDurableId("audit:registered", ""),
     timeline: parseDurableId("audit:arrival", ""),
-    seed: parseWorldSeed(26170953),
+    seed: parseWorldSeed(seed),
     catalog: kit.metadata.lock,
     revision: 0,
     writerEpoch: 1,
@@ -116,7 +118,7 @@ async function cold(sketch: SiteSketch) {
     return {
       plan,
       open: () => readback.open(request, plan, root.catalog, detail, lifetime),
-      run(pool: ComputePool, t: Telemetry) {
+      run(pool: SiteCompute, t: Telemetry) {
         const span = t.start("test.site.transfer");
         return materializeSite(
           pool,
@@ -142,7 +144,7 @@ async function cold(sketch: SiteSketch) {
       },
     };
   };
-  return { journal, issue, kit };
+  return { journal, issue, kit, root, registry };
 }
 
 it("admits the actual cold stock, rejects a transferred tag-only loss of the same two triangles", async () => {
@@ -246,11 +248,15 @@ it("retains only verified face ordinals across a real continuation and a separat
   }
 }, 30000);
 
-it("retires a writer after the worker transferred ownership and before its pending reply", async () => {
+it("prioritizes cancellation and writer retirement over a pending corrupt site result", async () => {
   const { journal, issue } = await cold(survey);
   await expect(issue("near", undefined, 64)).rejects.toThrow("attribution: budget");
   const t = new Telemetry("test.site.retired", false);
-  const client = transport(t);
+  let corrupt = false;
+  const client = transport(t, undefined, (received) => {
+    if (corrupt && typeof received === "object" && received !== null)
+      Object.assign(received, { hash: "0".repeat(64) });
+  });
   try {
     const stop = new AbortController();
     const revoked = await issue("near", stop.signal);
@@ -261,13 +267,118 @@ it("retires a writer after the worker transferred ownership and before its pendi
     const pending = issued.run(client.pool, t);
     const release = await block;
     journal.acquireWriter();
+    corrupt = true;
     release();
     await expect(pending).rejects.toThrow("Retired site readback");
+
+    // Healthy authority does not mask a genuine malformed result. Give
+    // each trial a distinct one-use lease over the same retained world.
+    const live = await issue("near");
+    await expect(live.run(client.pool, t)).rejects.toThrow("Invalid compute result");
+
+    const abort = new AbortController();
+    const finishing = await issue("near", abort.signal);
+    const last = client.holdNext();
+    const retiredAndCancelled = finishing.run(client.pool, t);
+    const releaseLast = await last;
+    journal.acquireWriter();
+    const refused = expect(retiredAndCancelled).rejects.toMatchObject({ name: "AbortError" });
+    abort.abort();
+    releaseLast();
+    await refused;
     expect(journal.head().revision).toBe(1);
   } finally {
     client.pool.dispose();
+    await t.shutdown();
   }
 }, 20000);
+
+it("cannot reuse partially accepted old strips or an old job ID after an ordinary World amendment", async () => {
+  // Larger than 32 rows makes the ordinary receiver join several work
+  // strips even when their reference stock does not overrun a page.
+  const { journal, issue, kit, root, registry } = await cold(
+    {
+      ...survey,
+      size: 34,
+      cellSize: 3,
+      links: [],
+      items: [{ id: "parcel", form: "house", pin: [4, 12] }],
+    },
+    723047,
+  );
+  const t = new Telemetry("test.site.old-strips", false);
+  const client = transport(t);
+  const lifetime = new AbortController();
+  try {
+    const before = journal.captureRootCheckpoint();
+    const shared = { prepareAfterAdmission: client.pool };
+    const old = await issue("near");
+    const block = client.holdNext(2);
+    const pending = old.run(shared, t);
+    const refused = expect(pending).rejects.toThrow("Retired site readback");
+    const release = await block;
+    // Two complete strips (including the retained owner at z=12) are
+    // already consumed by the old receiver. No partial geometry escaped.
+    expect(client.sent).toHaveLength(3);
+    expect(client.packets.every((size) => size > 0)).toBe(true);
+
+    const initial = await restoreSite(journal, undefined, kit);
+    const edit = siteAddition(
+      journal,
+      kit,
+      initial.request,
+      initial.plan,
+      registry,
+      lifetime.signal,
+    );
+    if (!edit) throw Error("Missing ordinary amendment capability");
+    const approved = await edit.review(
+      new Map([
+        ["type", "site:House"],
+        ["target", "site:parcel"],
+        ["x", "14"],
+        ["z", "5"],
+      ]),
+    );
+    const amended = await edit.submit(approved, lifetime.signal);
+    expect(amended.kind, JSON.stringify(amended)).toBe("Committed");
+    const after = journal.captureRootCheckpoint();
+    expect(after.head.revision).toBe(2);
+    expect(after.batches.slice(0, 1)).toEqual(before.batches);
+
+    const fresh = await issue("near");
+    const nextBlock = client.holdNext();
+    let finished = false;
+    const reopened = fresh.run(shared, t).then((geometry) => {
+      finished = true;
+      return geometry;
+    });
+    expect(client.sent).toHaveLength(3);
+    release();
+    await refused;
+    const releaseNext = await nextBlock;
+    // Replayed after the successor has taken the only slot. Correctness
+    // still depends on the existing scheduler's job and packet identity.
+    release();
+    await Promise.resolve();
+    expect(finished).toBe(false);
+    releaseNext();
+    const complete = await reopened;
+    expect(complete.coverage).toMatchObject({ firstRow: 0, endRow: fresh.plan.size });
+    expect(complete.owners.map(({ id }) => id).sort()).toEqual(["parcel", "parcel.new1"]);
+    expect(() => old.open()).toThrow("Consumed site readback");
+    expect(journal.captureRootCheckpoint()).toEqual(after);
+
+    const recovered = WorldJournal.recover(root, structuredClone(after));
+    const replay = await restoreSite(recovered, undefined, kit);
+    expect(replay.plan).toEqual(fresh.plan);
+    expect(recovered.captureRootCheckpoint()).toEqual(after);
+  } finally {
+    client.pool.dispose();
+    lifetime.abort();
+    await t.shutdown();
+  }
+}, 30000);
 
 it("keeps a mirror opaque beside a transmissive windscreen in the same joined Glass draw", async () => {
   const { inspectOptics } = await import("./site-optics");

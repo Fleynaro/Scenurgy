@@ -328,8 +328,11 @@ See [the joint and measured readback](../../builders/site/README.md#graded-excav
 [throughSitePack](through.ts) installs the optional
 [daylight traverse](../../builders/site/through/README.md).
 Its service `through:DaylightTraverse` asks for two open cuts and a dry,
-winding physical route. One public approach leads to an exit court within
-the same owner, not an independently occupied parcel beyond it.
+winding physical route. By default one public approach leads to an exit
+court within the same owner. For two independently leased exterior
+approaches, opt into [the opposed service](../../builders/site/through/README.md#two-public-approaches)
+and the separate [named surface link](portals.ts). The latter is a
+typed genesis operation, not a retrofit or a change to old links.
 
 [karstSitePack](karst.ts) adds a different **opt-in** capability:
 `karst:UndergroundNetwork` is an abstract descendant of `site:Explore`.

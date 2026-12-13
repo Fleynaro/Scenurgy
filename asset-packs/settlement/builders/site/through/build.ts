@@ -1,3 +1,4 @@
+import { outcrop } from "./outcrop";
 import type { SiteItem } from "../../../site/model";
 import { buildCavern } from "../cavern";
 import { sweep } from "../karst-sweep";
@@ -21,8 +22,8 @@ function opening(arch: Row) {
  * @param width - X reservation. @param depth - Z reservation. @param seed -
  * Owner key. @param detail - One LOD. @param q - Immutable service bounds.
  * Two separate Nature cuts share a ridge seam, not two superposed pads.
- * Only the forward exit has a granted exterior approach; seal the rear
- * apron inside the owner's ring. Nothing writes into a neighbour. */
+ * @param edition - Exterior access contract. Even the two-ended version
+ * seals the return apron inside the ring. No geometry trespasses. */
 export function buildThrough(
   stock: Stock,
   item: SiteItem,
@@ -31,7 +32,10 @@ export function buildThrough(
   seed: number,
   detail: 8 | 16 | 32,
   q: ThroughDemand,
+  edition?: "opposed/v1",
 ) {
+  if (edition !== undefined && !Object.is(edition, "opposed/v1"))
+    throw RangeError("Unknown passage surface");
   const parcel = throughParcel(q);
   const step = width / item.width,
     half = (width - step) / 2,
@@ -72,6 +76,10 @@ export function buildThrough(
    * symmetrically at the common row and untouched along both outer walls. */
   function mouth(sign: 1 | -1) {
     const prefix = sign === 1 ? "entry:" : "exit:";
+    const cut =
+      edition === "opposed/v1"
+        ? outcrop(half, run, phase, sign, apron / 2 + sign * run)
+        : undefined;
     const label = (name: string) =>
       prefix + (name === "approach" || name === "mantle" ? name + ":floor" : name);
     const move = ([x, y, z]: SitePoint, top = false): SitePoint => {
@@ -80,7 +88,8 @@ export function buildThrough(
       const ridge = top
         ? t * t * (3 - 2 * t) * (1 - (u / half) ** 2) * (1.4 + 0.35 * Math.sin(u + phase))
         : 0;
-      return [u, Math.min(4.8, y + ridge), apron / 2 + sign * run * (1 - t)];
+      const v = Math.min(4.8, y + ridge);
+      return [u, v, apron / 2 + sign * run * (1 - t) + (cut?.roll(u, v, t) ?? 0)];
     };
     let seam: Row = [];
     const arch: Triangle[] = [];
@@ -113,8 +122,8 @@ export function buildThrough(
         seam = edge.map((p) => move(p));
       },
     });
-    for (const [a, b, c] of lintel(arch))
-      s.face(label("arch"), "stone", 0, move(a), move(b), move(c));
+    const rock = lintel(arch).map(([a, b, c]): Triangle => [move(a), move(b), move(c)]);
+    for (const [a, b, c] of cut?.split(rock) ?? rock) s.face(label("arch"), "stone", 0, a, b, c);
     if (sign < 0) {
       const edge = Array.from(landing.values()).sort((a, b) => b[0] - a[0]);
       if (edge.length < 3) throw Error("Missing return apron");
@@ -166,13 +175,15 @@ export function buildThrough(
 
 /** @param item - Approved owner. @param step - Survey pitch in metres.
  * @param seed - World key. @param detail - One representation only.
- * @param q - Exact installation. @returns Isolated geometry for the reader. */
+ * @param q - Exact installation. @param edition - Installed surface contract.
+ * @returns Isolated geometry for the reader. */
 export function materializeThrough(
   item: SiteItem,
   step: number,
   seed: number,
   detail: 8 | 16 | 32,
   q: ThroughDemand,
+  edition?: "opposed/v1",
 ) {
   if (!Number.isSafeInteger(seed)) throw Error("Invalid World seed");
   const mesh = new SiteMesh(detail === 8 ? "far" : "near");
@@ -184,6 +195,7 @@ export function materializeThrough(
     stockSeed(item.id, seed),
     detail,
     q,
+    edition,
   );
   return mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 });
 }

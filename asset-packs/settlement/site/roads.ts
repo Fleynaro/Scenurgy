@@ -158,6 +158,7 @@ function grade(
  * @param locked - Foundation, entrance and paint heights. @param ports - Selected frontages.
  * @param budget - Shared work. @param retained - Immutable survey when extending an existing network.
  * @param rivers - Actual provisional stream witnesses, in named order before anonymous flows.
+ * @param rears - Additional leased, oriented terminals. Never infer them from an owner name.
  * @returns False on failure. Success modifies only the detached tiles and returns any
  * required span identities for independent readback, absent for historical requests. */
 export function routeSite(
@@ -170,6 +171,7 @@ export function routeSite(
   budget: SpatialBudget,
   retained?: SitePlan,
   rivers: SitePlan["rivers"] = retained?.rivers ?? [],
+  rears?: ReadonlyMap<string, number>,
 ): false | Pick<SitePlan, "crossings"> {
   const { size } = r;
   const allows = (i: number) => {
@@ -364,12 +366,20 @@ export function routeSite(
       (l) =>
         l.kind === "connect" && (l.via !== undefined || !known.has(l.from) || !known.has(l.to)),
     )
-    .map((l) => ({ pair: [l.from, l.to].sort(), via: l.via }))
+    .map((l) => {
+      const pair = [l.from, l.to].sort();
+      // Canonical search order must preserve the side attached to each
+      // role, even when lexicographic order reverses the submitted edge.
+      const terminals =
+        l.terminals && (pair[0] === l.from ? l.terminals : [l.terminals[1], l.terminals[0]]);
+      return { pair, via: l.via, terminals };
+    })
     .sort(
       (a, b) =>
         (a.pair[0] ?? "").localeCompare(b.pair[0] ?? "", "en") ||
         (a.pair[1] ?? "").localeCompare(b.pair[1] ?? "", "en") ||
-        (a.via ?? "").localeCompare(b.via ?? "", "en"),
+        (a.via ?? "").localeCompare(b.via ?? "", "en") ||
+        (a.terminals?.join("/") ?? "").localeCompare(b.terminals?.join("/") ?? "", "en"),
     );
   // A via link must stay on its own bank until reaching the selected bearing.
   // A cheaper bridge elsewhere is not valid evidence for this relationship.
@@ -413,9 +423,9 @@ export function routeSite(
   };
   const connect = () => {
     const joined = new Set<string>();
-    for (const { pair, via } of connections) {
-      const from = ports.get(pair[0] ?? ""),
-        to = ports.get(pair[1] ?? "");
+    for (const { pair, via, terminals } of connections) {
+      const from = (terminals?.[0] === "rear" ? rears : ports)?.get(pair[0] ?? ""),
+        to = (terminals?.[1] === "rear" ? rears : ports)?.get(pair[1] ?? "");
       if (from === undefined || to === undefined) return false;
       if (!via) {
         if (!walk(from, to)) return false;

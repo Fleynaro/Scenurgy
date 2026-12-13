@@ -113,6 +113,9 @@ export interface SiteStockRecipe {
   /** A signed provider may own all ground quads strictly inside a complete graded
    * foundation. The exact replacement boundary is the outer row of cell centres. */
   readonly groundJoint?: "replace-graded-pad/v1";
+  /** Optional second, independently usable exterior landing opposite the
+   * front. The stock verifier must measure a route to both outer rims. */
+  readonly approaches?: "opposed/v1";
   /** Internal construction capability of the installed stock shell, not a foreign offer flag. */
   readonly pavedSill?: true;
   /** Optional metre-based minimum and selection context, sealed into the installation. */

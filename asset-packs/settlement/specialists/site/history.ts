@@ -1,3 +1,4 @@
+import { portalOperation, supportsPortalLinks } from "./portals";
 import { ColdDistrictMeasurements } from "../../site/regions/cold-measurement";
 import { checkDistricts } from "../../site/regions/binding";
 import { verifyPassage, type CourseReader } from "../course/activation";
@@ -675,6 +676,10 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation, cold?: ColdDist
     throw Error("Invalid site survey");
   // Historical catalogs cannot acquire the meaning of a new predicate from forged
   // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
+  if (data.request.links.some((l) => l.terminals !== undefined)) {
+    if (!supportsPortalLinks(metadata)) throw Error("Unavailable named approaches");
+    metadata.resolve(portalOperation, "operation", siteContext, "/site/links");
+  }
   if (data.request.items.some((p) => p.facing !== undefined)) {
     if (!supportsSiteOrientation(metadata)) throw Error("Unavailable orientation authority");
     metadata.resolve(siteFacingOperation, "operation", siteContext, "/site/facing");

@@ -485,6 +485,18 @@ export function surfaceFeatures(
     fronts.add(key);
     const recipe = registry.form(o.form);
     if (recipe?.groundJoint) gradeFronts.add(key);
+    if (recipe?.approaches === "opposed/v1") {
+      // Taper a separate road arm into the opposite graded threshold.
+      // Merely drawing a reverse doorway would leave the full ledge.
+      const reverse = [
+        o.at[0] - delta[0] * offset,
+        o.at[1] - delta[1] * offset,
+        delta[0],
+        delta[1],
+      ].join(",");
+      fronts.add(reverse);
+      gradeFronts.add(reverse);
+    }
     if (o.pavedEntry && recipe?.pavedSill && hasFrontage(o, p)) {
       const sill = pavedSill(o, p.cellSize);
       if (!sill) throw Error("Unverified shell access");

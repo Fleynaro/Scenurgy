@@ -1,3 +1,4 @@
+import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
 import { walkPairKey } from "./walk-network";
 import { projectZonePaint } from "./zone-paint";
 import { canonicalJson } from "@scenurgy/contracts";
@@ -19,7 +20,11 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
   ensure(
     request.crossings
       ? kit.reaches
-      : kit.promenades || kit.packedFloors || kit.strata || kit.walkNetworks,
+      : kit.promenades ||
+          kit.packedFloors ||
+          kit.strata ||
+          kit.walkNetworks ||
+          supportsPortalLinks(kit.metadata),
   );
   const budget: ProjectionBudget = { remaining: 2_000_000, regions: new WeakMap() };
   let work = 100_000;
@@ -144,7 +149,14 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
       routes.push({ kind: "connect", from: a.ref, to: b.ref, via, distance: 1 });
     }
   }
-  if (kit.walkNetworks) {
+  // Re-read the original terminal operands after population expansion. A
+  // plausible road or a second mouth cannot authorise a swapped endpoint.
+  const named = calls
+    .filter(({ op }) => op === portalOperation)
+    .map(({ args }) => portalLink(args));
+  if (named.length) ensure(supportsPortalLinks(kit.metadata));
+  ensure(ordered(named) === ordered(request.links.filter((l) => l.terminals !== undefined)));
+  if (kit.walkNetworks || supportsPortalLinks(kit.metadata)) {
     const required = new Set<string>();
     for (const { op, args } of calls) {
       if (op === "site:network") {
@@ -161,7 +173,7 @@ export function checkReachSource(ir: GenerationIR, request: SiteRequest, kit: Si
     }
     const recorded = new Set(
       request.links
-        .filter((l) => l.kind === "connect" && l.via === undefined)
+        .filter((l) => l.kind === "connect" && l.via === undefined && l.terminals === undefined)
         .map((l) => walkPairKey(l.from, l.to)),
     );
     // A plausible road network is not evidence of the original command.

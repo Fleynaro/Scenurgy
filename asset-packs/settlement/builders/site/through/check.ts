@@ -56,10 +56,17 @@ function readBends(floor: readonly Triangle[], q: ThroughDemand) {
 }
 
 /** @param item - Resolved dry lease. @param g - Actual local draw and cook.
- * @param q - Versioned provider envelope. @returns Either the physical
+ * @param q - Versioned provider envelope. @param edition - An opposed
+ * approach requires a bed through the entire return court, not just its
+ * interior standing position. @returns Either the physical
  * light-to-light path or the first refusal. No route seed, owner-reported
  * polyline or hinted index range participates in this measurement. */
-export function inspectThrough(item: SiteItem, g: SiteGeometry, q: ThroughDemand) {
+export function inspectThrough(
+  item: SiteItem,
+  g: SiteGeometry,
+  q: ThroughDemand,
+  edition?: "opposed/v1",
+) {
   const step = g.coverage.cellSize;
   const parcel = throughParcel(q);
   if (
@@ -81,10 +88,27 @@ export function inspectThrough(item: SiteItem, g: SiteGeometry, q: ThroughDemand
   const groups = passageClaims(g, faces);
   if (!groups || groups.size !== 13 || !groups.has("traverse:vault"))
     return { kind: "Refused" as const, reason: "Claims" };
+  const mid = apron / 2,
+    run = (2 * depth - apron) / 4;
   for (const side of ["entry", "exit"]) {
     const prefix = side + ":";
     if (!groups.has(prefix + "vault")) return { kind: "Refused" as const, reason: "Claims" };
     const arch = groups.get(prefix + "arch") ?? [];
+    if (edition === "opposed/v1") {
+      // A single old planar lip cannot impersonate a weathered one.
+      // Bound every vertex, hence the complete linear interpolation;
+      // exterior daylight is not a sparse set of vertical centre rays.
+      const direction = side === "entry" ? 1 : -1;
+      let projection = 0;
+      for (const tri of arch)
+        for (const [, y, z] of tri) {
+          const edge = direction * (z - mid) - run;
+          if (edge < -0.00002 || edge > (1.35 * run) / 16 + 0.00002)
+            return { kind: "Refused" as const, reason: "Lip" };
+          if (y > 0) projection = Math.max(projection, edge);
+        }
+      if (projection < 0.08) return { kind: "Refused" as const, reason: "Lip" };
+    }
     const reverse = ([x, y, z]: SitePoint): SitePoint => [-x, y, -z];
     if (
       !openSheet(
@@ -104,9 +128,7 @@ export function inspectThrough(item: SiteItem, g: SiteGeometry, q: ThroughDemand
     return { kind: "Refused" as const, reason: "Sheet" };
   const bends = readBends(floor, q);
   if (!bends) return { kind: "Refused" as const, reason: "Bends" };
-  const mid = apron / 2,
-    run = (2 * depth - apron) / 4,
-    gate = (-4.7 * q.fallMm) / 4940;
+  const gate = (-4.7 * q.fallMm) / 4940;
   const { rail, waves, bank } = bends;
   if (
     Math.abs(Number(rail[0]?.[2]) - mid - run + collar) > 0.00002 ||
@@ -119,7 +141,7 @@ export function inspectThrough(item: SiteItem, g: SiteGeometry, q: ThroughDemand
     ...rail,
     [0, gate, mid - run],
     [0, 0, -depth + apron],
-    [0, 0, -depth + mid],
+    [0, 0, edition === "opposed/v1" ? -depth : -depth + mid],
   ];
   let headroom = Infinity,
     grade = 0;

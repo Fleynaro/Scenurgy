@@ -24,6 +24,18 @@ Before scanning a station domain the planner intersects its region and pin with 
 
 The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](../builders/site/README.md).
 
+### Independent surface terminals
+
+A trusted dry replacement recipe can opt into `approaches: "opposed/v1"`.
+The two exclusive stations lie one cell beyond the local ±Z body ends.
+[Demands](landings.ts), flood pruning, assignment, grade locks, water
+controls and [verification](verify.ts) distinguish them by endpoint,
+not by request ordering or the owner's type. A rejected choice releases
+both leases. Legacy requests and ordinary doors still connect front to
+front. A different compatible supplier must prove both physical rims and
+the continuous interior itself: a name is not geometry. See the
+[typed opposed request and cold checks](../builders/site/through/README.md#two-public-approaches).
+
 ## Roadside setbacks on the local survey
 
 [Straight roadside bands](roadside.ts) are an authoring convenience, not a parallel

@@ -195,6 +195,13 @@ async function dispatch<T>(
     check?.();
     status = "ok";
     return result;
+  } catch (error) {
+    // The pool deliberately hides exceptions thrown by a result decoder.
+    // Recheck only host-owned state here: a retired lease is not corrupt
+    // worker output, even when its arriving transport packet was also invalid.
+    signal.throwIfAborted();
+    check?.();
+    throw error;
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
@@ -392,7 +399,11 @@ export async function materializeSite(
       connector,
       reader?.check,
     ).catch((error: unknown) => {
-      throw signal.aborted ? error : (refusal ?? error);
+      // A previously observed local attribution fault cannot revive or
+      // override the current read lease after an intervening writer change.
+      signal.throwIfAborted();
+      reader?.check();
+      throw refusal ?? error;
     });
     if (chunk === "split") {
       const mid = (begin + end) >>> 1;
@@ -405,6 +416,9 @@ export async function materializeSite(
   const rows = plan.size > 32 ? 8 : plan.size;
   for (let begin = 0; begin < plan.size; begin += rows)
     await build(begin, Math.min(plan.size, begin + rows));
+  // A terminal join is still private while the final dispatch settles.
+  signal.throwIfAborted();
+  reader?.check();
   if (!joined) throw Error("Missing terminal site geometry");
   return joined;
 }

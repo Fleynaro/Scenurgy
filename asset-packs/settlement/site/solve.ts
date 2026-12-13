@@ -1,3 +1,4 @@
+import { demandedLandings } from "./landings";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import { AssessmentGap } from "./assessment";
 import { strongerTrialFailure } from "@scenurgy/solver";
@@ -56,6 +57,7 @@ interface Choice {
   body: number[];
   level: number[];
   port: number;
+  rear?: number;
   wet: number[];
 }
 
@@ -143,6 +145,7 @@ function assign(
   const locks = new Float64Array(count).fill(NaN),
     byId = new Map(r.items.map((i) => [i.id, i])),
     connected = new Set<string>(),
+    demanded = demandedLandings(r.links),
     links = new Map<string, SiteLink[]>();
   const projected = new Map<string, SitePopulation>();
   for (const group of r.populations ?? [])
@@ -235,13 +238,31 @@ function assign(
       item.entrance || item.joint || connected.has(item.id)
         ? address(x + dx * (hx + 1), z + dz * (hz + 1), size)
         : -1;
+    const opposed = registry.form(item.form)?.approaches === "opposed/v1";
+    const rear = opposed ? address(x - dx * (hx + 1), z - dz * (hz + 1), size) : undefined;
+    if (rear !== undefined) {
+      budget.spend();
+      if (
+        rear < 0 ||
+        rear === port ||
+        !looksClear(rear) ||
+        occupied[rear] ||
+        access[rear] ||
+        wet(rear) ||
+        (demanded.rear.has(item.id) && paint[rear]?.road === 0)
+      )
+        return;
+    }
+    // Negative entries are single-owner landing leases. Historical
+    // doors may still share each other's ordinary positive counters.
     if (
       (item.entrance || item.joint || connected.has(item.id)) &&
       (port < 0 ||
         !looksClear(port) ||
         occupied[port] ||
+        (opposed ? access[port] : (access[port] ?? 0) < 0) ||
         wet(port) ||
-        (connected.has(item.id) && paint[port]?.road === 0))
+        (demanded.front.has(item.id) && paint[port]?.road === 0))
     )
       return;
     if (viaBanks.size)
@@ -300,17 +321,35 @@ function assign(
         // there also overlaps the *outward* triangles. Lock exactly their
         // three outer vertices; a conflicting pin must reopen the placement
         // instead of leaving a valid-looking, physically unusable opening.
-        budget.spend(3);
-        for (let k = -1; k <= 1; ++k) {
-          const i = address(x + dx * (hx + 2) + dz * k, z + dz * (hz + 2) - dx * k, size);
-          if (i < 0) continue;
-          const h = wet(i) ? 0 : (locks[i] ?? NaN);
-          if (Number.isFinite(h)) {
-            if (!Number.isNaN(fixed) && Math.abs(h - fixed) > 1e-8) return;
-            fixed = h;
+        budget.spend(opposed ? 12 : 3);
+        for (const sign of opposed ? [1, -1] : [1])
+          for (let k = -1; k <= 1; ++k) {
+            const i = address(
+              x + sign * dx * (hx + 2) + dz * k,
+              z + sign * dz * (hz + 2) - dx * k,
+              size,
+            );
+            if (
+              opposed &&
+              (i < 0 ||
+                wet(i) ||
+                wet(
+                  address(
+                    x + sign * dx * (hx + 1) + dz * k,
+                    z + sign * dz * (hz + 1) - dx * k,
+                    size,
+                  ),
+                ))
+            )
+              return;
+            if (i < 0) continue;
+            const h = wet(i) ? 0 : (locks[i] ?? NaN);
+            if (Number.isFinite(h)) {
+              if (!Number.isNaN(fixed) && Math.abs(h - fixed) > 1e-8) return;
+              fixed = h;
+            }
+            level.push(i);
           }
-          level.push(i);
-        }
       }
     } else if (port >= 0) level.push(port);
     if (peer) {
@@ -359,7 +398,7 @@ function assign(
         if (from && to && !relation(link, from, to)) return;
       }
     }
-    return { placed, body, level, port, wet: pocket };
+    return { placed, body, level, port, ...(rear !== undefined && { rear }), wet: pocket };
   };
   const position = (id: string): Cell | undefined => {
     const entry = choices.get(id)?.placed;
@@ -440,6 +479,7 @@ function assign(
     budget.spend(count);
     const tiles = terrain.tiles.map((t) => ({ ...t })),
       ports = new Map<string, number>(),
+      returns = new Map<string, number>(),
       placed: SitePlacement[] = [],
       preparedWater: string[] = [...(observation?.plan.preparedWater ?? [])];
     for (let i = 0; i < count; i++) {
@@ -457,11 +497,16 @@ function assign(
       placed.push(ch.placed);
       if (ch.wet.length) preparedWater.push(item.id);
       if (ch.port >= 0) ports.set(item.id, ch.port);
+      if (ch.rear !== undefined) returns.set(item.id, ch.rear);
       for (const i of ch.level) {
         const t = tiles[i];
         if (t) t.y = ch.placed.y;
       }
-      for (const i of ch.port < 0 ? ch.body : [...ch.body, ch.port]) {
+      for (const i of ch.port < 0
+        ? ch.body
+        : ch.rear === undefined
+          ? [...ch.body, ch.port]
+          : [...ch.body, ch.port, ch.rear]) {
         const t = tiles[i];
         if (t) {
           t.vegetation = 0;
@@ -479,6 +524,7 @@ function assign(
       budget,
       observation?.plan,
       terrain.rivers,
+      returns,
     );
     if (!transport) return;
     if (registry.landscape && !observation) featherEarthwork(r, tiles, locks, budget);
@@ -672,13 +718,15 @@ function assign(
       const prior = footprint.map((i) => locks[i] ?? NaN);
       for (const i of ch.body) occupied[i] = 1;
       for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) + 1;
-      if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
+      if (ch.rear !== undefined) access[ch.rear] = access[ch.port] = -1;
+      else if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) + 1;
       for (const i of footprint) locks[i] = ch.placed.y;
       return () => {
         footprint.forEach((i, k) => {
           locks[i] = prior[k] ?? NaN;
         });
-        if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
+        if (ch.rear !== undefined) access[ch.rear] = access[ch.port] = 0;
+        else if (ch.port >= 0) access[ch.port] = (access[ch.port] ?? 0) - 1;
         for (const i of ch.body) occupied[i] = 0;
         for (const i of ch.wet) wetUse[i] = (wetUse[i] ?? 0) - 1;
         choices.delete(next.id);

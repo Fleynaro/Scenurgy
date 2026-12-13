@@ -97,6 +97,9 @@ export interface SiteLink {
   /** On a connect link only. Name the required crossing, not a terrain shortcut.
    * The historical shared crossing uses the river name as its own name. */
   readonly via?: string;
+  /** Optional explicit surface access in [from,to] order. Omission always
+   * means the historical [front,front], never an inferred reverse turn. */
+  readonly terminals?: readonly ["front" | "rear", "front" | "rear"];
 }
 /** A distinct crossing consumes one whole transverse span including both dry landings.
  * Multiple obligations can share a hydrological course but not a single physical station. */

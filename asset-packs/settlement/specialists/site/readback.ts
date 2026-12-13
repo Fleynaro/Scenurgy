@@ -67,8 +67,8 @@ export function collectReadback(
   let failure: Error | undefined;
   function check() {
     signal.throwIfAborted();
-    if (failure !== undefined) throw failure;
     if (!current()) throw Error("Retired site readback");
+    if (failure !== undefined) throw failure;
   }
   check();
 

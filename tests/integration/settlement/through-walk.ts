@@ -12,6 +12,8 @@ import { withGalleryGround } from "./gallery-walk";
 /** @param plan - Signed plan, cold. @param role - Its assigned replacement.
  * @param mesh - Actual retained physical schedule. @param route - Centre line
  * independently measured on the owner's triangles.
+ * @param roads - Additional public road intervals beyond each exterior
+ * station, in the orientation of this particular straight approach pair.
  * @returns Total accepted native ticks from a single spawn in daylight.
  * Segment endpoints are approached by whole strides, not reset into place.
  * No switch of the movement profile on the rock or on the steep outer ramps. */
@@ -20,6 +22,7 @@ export function walkThrough(
   role: SitePlacement,
   mesh: SiteGeometry,
   route: readonly SitePoint[],
+  roads?: { front: number; rear: number },
 ) {
   return withGalleryGround(plan, mesh, (ground, surfaces) => {
     const pose = sitePose(role, plan.cellSize),
@@ -27,7 +30,8 @@ export function walkThrough(
     const sin = Math.round(Math.sin(angle)),
       cos = Math.round(Math.cos(angle)),
       middle = (plan.size * plan.cellSize) / 2;
-    const front = ((role.depth + 1) * plan.cellSize) / 2;
+    const terminal = ((role.depth + 1) * plan.cellSize) / 2,
+      front = terminal + (roads?.front ?? 0) * plan.cellSize;
     const x0 = pose.x - middle + sin * front,
       z0 = pose.z - middle + cos * front;
     expect(ground.controller.reset(ground.current(), [x0, role.y + 1.15, z0])).toMatchObject({
@@ -54,7 +58,7 @@ export function walkThrough(
     };
     const journal: [number, number][] = [];
     const stride = siteWalker.stepMetres;
-    for (const [i, [u, , v]] of route.entries()) {
+    const travel = (u: number, v: number) => {
       const [x, , z] = measure().centre,
         dx = pose.x - middle + u * cos + v * sin - x,
         dz = pose.z - middle + v * cos - u * sin - z;
@@ -65,6 +69,19 @@ export function walkThrough(
         step(ax, az);
         journal.push([ax, az]);
       }
+    };
+    const road = (v: number) => {
+      travel(0, v);
+      const here = measure();
+      expect(here.support).toBe("survey:land");
+      expect(surfaces.inspect(here.centre, [0, -1, 0], 3)).toMatchObject({
+        owner: null,
+        part: "path",
+      });
+    };
+    if (roads) for (let i = roads.front; i >= 0; i--) road(terminal + i * plan.cellSize);
+    for (const [i, [u, , v]] of route.entries()) {
+      travel(u, v);
       const current = measure();
       if (i === 0) continue;
       expect(current.support).toBe(owner);
@@ -86,6 +103,7 @@ export function walkThrough(
       owner: role.id,
       part: "landing:floor",
     });
+    if (roads) for (let i = 0; i <= roads.rear; i++) road(-terminal - i * plan.cellSize);
     for (const [x, z] of journal.reverse()) step(-x, -z);
     const finish = measure();
     expect(finish.support).toBe("survey:land");

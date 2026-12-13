@@ -58,11 +58,14 @@ function controls(r: SiteRequest, plan: SitePlan, registry: SiteStockRegistry): 
       // Keep the cut landing out of secondary bank uplift as well as the
       // hydrograph itself, even when a tributary grazes a diagonal vertex.
       const [dx, dz] = directions[p.turn];
-      const port = address(x + a * dx, z + b * dz, n);
-      if (port < 0) throw Error("Missing ground landing");
-      around(n, port, (i) => {
-        keep[i] = 1;
-      });
+      const opposed = registry.form(p.form)?.approaches === "opposed/v1";
+      for (const sign of opposed ? [1, -1] : [1]) {
+        const port = address(x + sign * a * dx, z + sign * b * dz, n);
+        if (port < 0) throw Error("Missing ground landing");
+        around(n, port, (i) => {
+          keep[i] = 1;
+        });
+      }
     }
   }
   return keep;
@@ -174,7 +177,13 @@ export function gradeChannels(
   // for the true padded reservation even when it reaches the survey edge.
   const footprints = plan.placed.reduce(
     (n, p) =>
-      n + Math.max(121, (p.width + 2) * (p.depth + 2)) + (needsLanding(registry, p) ? 9 : 0),
+      n +
+      Math.max(121, (p.width + 2) * (p.depth + 2)) +
+      (needsLanding(registry, p)
+        ? registry.form(p.form)?.approaches === "opposed/v1"
+          ? 18
+          : 9
+        : 0),
     0,
   );
   budget.spend(5 * tiles.length + footprints);

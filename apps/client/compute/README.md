@@ -73,6 +73,14 @@ new World request. The loan ends after final Site readback. A later
 uses its own loan on the same transport, not the initial one. Walking and
 continuing authoring keep separate lifetime fences through the same ledger.
 
+The Site receiver checks cancellation and its own World lease before
+interpreting a transport failure or handing off a terminal join. Only live
+output is eligible for geometry and attribution diagnostics; copied Worker
+packets cannot supply a host lifetime. The [readback race](../../../tests/integration/assets/site-part-readback.test.ts)
+holds a partially read revision, commits a normal amendment and delivers the
+old packet twice while a fresh verified join takes the same single Worker.
+The prior event prefix and resumed World remain byte-exact.
+
 Submodules: [logic](logic/README.md) and [bounded road-footing trials](road-seats/README.md).
 
 [Static optical snapshots](../perception/README.md#shared-worker-execution) use one bounded realm-local index. Installing, casting and releasing are ordinary read-only compute jobs with explicit trace context.

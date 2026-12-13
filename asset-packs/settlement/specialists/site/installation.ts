@@ -1,3 +1,4 @@
+import { portalSitePack } from "./portals";
 import { layeredRoadSitePack } from "./roads";
 import { strataSitePack } from "./strata";
 import { walkNetworkSitePack } from "./walk-network";
@@ -218,6 +219,8 @@ export async function installSiteProviders(
       "Site package or offer limit exceeded",
     );
   const layeredRoads = paths.includes(layeredRoadSitePack);
+  if (paths.some((p) => p.namespace === portalSitePack.namespace && p !== portalSitePack))
+    fault("Named approaches require the exact installed operation");
   const walkNetworks = paths.includes(walkNetworkSitePack);
   if (paths.some((p) => p.namespace === walkNetworkSitePack.namespace && p !== walkNetworkSitePack))
     fault("Walkable network semantics require the exact installed reader");
@@ -458,6 +461,8 @@ export async function installSiteProviders(
         typeof build !== "function" ||
         typeof verify !== "function" ||
         [row.width, row.depth].some((n) => !Number.isInteger(n) || n < 1 || n > 9 || n % 2 !== 1) ||
+        (row.approaches !== undefined &&
+          (!Object.is(row.approaches, "opposed/v1") || !row.groundJoint)) ||
         (row.groundJoint !== undefined &&
           (!Object.is(row.groundJoint, "replace-graded-pad/v1") ||
             row.water ||

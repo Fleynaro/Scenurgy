@@ -33,10 +33,11 @@ export interface SiteGroundProvider {
  * @returns Whether a cut needs a supported capsule on both sides of its
  * access station. Use the geometric contract, not a cave or preset name. */
 export function needsLanding(stock: SiteStockRegistry, item: SiteItem): boolean {
+  const row = stock.form(item.form);
   return (
-    stock.landscape?.shoulder === "upland/v2" &&
+    (stock.landscape?.shoulder === "upland/v2" || row?.approaches === "opposed/v1") &&
     item.entrance &&
-    !!stock.form(item.form)?.groundJoint
+    !!row?.groundJoint
   );
 }
 

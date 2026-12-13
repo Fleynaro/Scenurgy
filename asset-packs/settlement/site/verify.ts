@@ -1,3 +1,4 @@
+import { demandedLandings } from "./landings";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
@@ -415,6 +416,9 @@ function measure(
     seen = new Map<string, Cell>(),
     occupied = new Uint8Array(area),
     mouths = new Map<string, number>(),
+    rears = new Map<string, number>(),
+    demanded = demandedLandings(r.links),
+    exclusive = new Set<number>(),
     access = new Set<number>(),
     connected = new Set(r.links.filter((l) => l.kind === "connect").flatMap((l) => [l.from, l.to]));
   for (const p of plan.placed) {
@@ -535,37 +539,49 @@ function measure(
         return false;
       occupied[i] = 1;
     }
-    if (needsPort) {
-      const i = idx(front),
-        t = plan.tiles[i];
-      if (
-        !inGrid(front) ||
-        !t ||
-        t.excluded ||
-        t.water ||
-        t.vegetation !== 0 ||
-        t.rock !== 0 ||
-        Math.abs(t.y - p.y) > eps
-      )
-        return false;
-      // Read all incident triangles from the final survey. In particular
-      // do not trust the solver's outward direction or its transient locks.
-      if (needsLanding(registry, p)) {
-        for (let dz = -1; dz <= 1; ++dz)
-          for (let dx = -1; dx <= 1; ++dx) {
-            const vertex: Cell = [front[0] + dx, front[1] + dz];
-            if (!inGrid(vertex)) continue;
-            const t = plan.tiles[idx(vertex)];
-            if (!t || Math.abs(t.y - p.y) > eps) return false;
-          }
+    const opposed = registry.form(p.form)?.approaches === "opposed/v1";
+    // Transform both terminals independently from the actual owner pose.
+    // Neither a painted path nor a producer's reported port may witness a
+    // blind return: each endpoint needs an unobstructed, dry native stance.
+    if (needsPort)
+      for (const reverse of opposed ? [false, true] : [false]) {
+        const landing = reverse ? transform(0, -halfZ - 1) : front,
+          i = idx(landing),
+          t = plan.tiles[i];
+        if (
+          !inGrid(landing) ||
+          exclusive.has(i) ||
+          (opposed && access.has(i)) ||
+          !t ||
+          t.excluded ||
+          t.water ||
+          t.vegetation !== 0 ||
+          t.rock !== 0 ||
+          Math.abs(t.y - p.y) > eps
+        )
+          return false;
+        // Read all incident triangles from the final survey. In particular
+        // do not trust the solver's outward direction or its transient locks.
+        if (needsLanding(registry, p)) {
+          for (let dz = -1; dz <= 1; ++dz)
+            for (let dx = -1; dx <= 1; ++dx) {
+              const vertex: Cell = [landing[0] + dx, landing[1] + dz];
+              if (!inGrid(vertex)) {
+                if (opposed) return false;
+                continue;
+              }
+              const t = plan.tiles[idx(vertex)];
+              if (!t || (opposed && t.water) || Math.abs(t.y - p.y) > eps) return false;
+            }
+        }
+        if (opposed) exclusive.add(i);
+        (reverse ? rears : mouths).set(p.id, i);
+        access.add(i);
+        if ((reverse ? demanded.rear : demanded.front).has(p.id)) {
+          if (!t.road) return false;
+          demands.add(i);
+        }
       }
-      mouths.set(p.id, i);
-      access.add(i);
-      if (connected.has(p.id)) {
-        if (!t.road) return false;
-        demands.add(i);
-      }
-    }
   }
   // Always start with the original members. A worker cannot assert a cached
   // total or switch a contact back to the older nominal counting convention.
@@ -615,8 +631,8 @@ function measure(
         if (Math.max(1, link.distance) - dz > centreRoundoff(a, b, 1)) return false;
         break;
       case "connect": {
-        const s = mouths.get(link.from),
-          t = mouths.get(link.to);
+        const s = (link.terminals?.[0] === "rear" ? rears : mouths).get(link.from),
+          t = (link.terminals?.[1] === "rear" ? rears : mouths).get(link.to);
         if (s === undefined || t === undefined || component[s] !== component[t]) return false;
       }
     }

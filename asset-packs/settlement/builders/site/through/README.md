@@ -4,12 +4,11 @@
 
 This optional Site stock replaces a single **dry** terrain pad with two
 opposed cuts, both physically open to daylight. It is not a second instance
-laid over the first chamber, a road planner or a second public connection.
-Only the front approach is reserved in the transport survey. The return
-landing is inside the same graded ring. A route which must connect two
-independent roads or persist across independent chunk owners needs a
-multi-port reservation, a shared vertical clearance corridor and a signed
-joint with a reciprocal owner on both sides before their terrain retires.
+laid over the first chamber. The original 1.0 contract reserves **only**
+the front approach. The exit court is inside the same graded ring. The
+opt-in [two-approach edition](#two-public-approaches) extends this
+witness to two distinct roads in the same ordinary survey. Neither
+version crosses the boundary between independent terrain leases.
 
 ## Request
 
@@ -78,7 +77,7 @@ drawing schedule exceeded 2.20 m. The largest measured floor-to-grade
 residual was below 0.000002 m. These are local World and native walk
 observations, not throughput or mobile GPU gates.
 
-## Cold view
+## One-approach cold view
 
 Actual Babylon WebGL2 captures of the first request above, not an
 isolated model or the default Standard inventory. The installation used
@@ -91,3 +90,65 @@ the flat central bed and rock material are not a photorealism claim.
 ![Looking round the first bend under the ridge](through-central.jpg)
 
 ![Daylight through the other opening, with foreground rock overhead](through-clear.jpg)
+
+## Two public approaches
+
+Opt into both `throughSitePack(parameters, "opposed/v1")` (service 1.1)
+and [portalSitePack](../../../specialists/site/portals.ts) on all three
+hosts. The first leases the two exterior stations even if no road is
+requested. The second lets a typed, ordinary `World.Generate` ticket
+address them. Neither is installed by default. Example sketch links:
+
+```ts
+[
+  { kind: "connect", from: "ridge", to: "south", distance: 1 },
+  { kind: "connect", from: "ridge", to: "alpine", distance: 1, terminals: ["rear", "front"] },
+];
+```
+
+The first link still means front/front. The second compiles to
+`portals:connect(ridge, alpine, "rear", "front")`. Each local sign travels
+with its endpoint, even when the router sorts approach pairs. Both
+stations are exclusive, dry, level, outside the replacement patch, and
+clear of stock and scatter. Inside the pad the reader clips the supported
+bed and upright body all the way to the last welded edge. Outside it,
+the independent terrain reader measures all incident triangles. A road
+tapers to grade at either rim. Neither surface component is evidence
+for the other. No synthetic below-ground edge is added to the road graph.
+
+The [exterior cut](outcrop.ts) rolls the upper rock lip and its adjoining
+mantle together. The relief field samples each common interior edge once
+per incident triangle with identical coordinates; it never splits a seam.
+At most six triangles replace each original exposed face. The sky bound
+of 1.35 canonical metres still holds on the full projected wall. The
+original apron, aperture, vault, foot grade and rim stay put. The cold
+reader rejects the previous planar lip even if its bed fits.
+
+[World checks](../../../../../tests/integration/settlement/portals.test.ts)
+place two light roles across a no-road transect (seed 556159, pitch 5.6 m,
+5 × 15 stations). The two separate road runs occupy Z=3…6 and Z=22…25;
+there is no surface bypass. After recovery the native capsule covered both
+roads and the underground leg in both directions with **2,390** accepted
+ticks from one spawn. Survey contacts and cold optical probes agreed
+within 0.000001 m on the centre line. The far / near owner emitted 542 /
+1,130 faces; the entire survey transferred 2,794,258 / 4,400,892 buffer
+bytes. A rotated rear-only request kept the front dry and unpaved.
+A shared station, wet return, incompatible grade or missing authority
+cannot silently fall back to a one-door route. A rehashed, geometrically
+equivalent reversal cannot replace the signed request.
+
+Run `npx vitest run tests/integration/settlement/{portals,through,site-spatial}.test.ts --maxWorkers=1 --minWorkers=1`.
+The two schedules used by World plus the close standalone schedule cover
+four envelopes × six pitches × two seeds per edition. This is a bounded
+single-survey genesis feature, not a multi-page tunnel, traffic solver,
+authored course, forced crossing, automatic town connector or release
+benchmark. A director requiring those combinations needs further grants.
+
+The image below is a **different** cold World: replay the first one-approach
+request above with `"opposed/v1"`, no requested surface links. WebGL2 near
+at 1180 × 780, 92,810 survey triangles, five batches. The camera in local
+metres is (-4.1, -0.96, 32.1), looking at (0.24, -1.71, 19.21), FOV 1.02.
+The face is now uneven, but the long top edge and straight toe still read
+like a quarry. These are not final natural slopes or a mobile visual gate.
+
+![Cold view of the exposed cut and open graded passage](opposed-lintel.jpg)

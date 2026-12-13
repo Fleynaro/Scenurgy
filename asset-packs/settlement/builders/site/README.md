@@ -316,9 +316,10 @@ not a teleport, an overlay or a change to earlier single-level cuts.
 ## Two daylight portals
 
 A [dry traverse](through/README.md) winds between two independently
-sampled openings. The back court remains inside the graded ring, not a
-second public road reservation. The reader derives actual bends and
-checks the swept walking strip before admission.
+sampled openings. The original back court remains inside the graded
+ring. The [opposed edition](through/README.md#two-public-approaches)
+adds two distinct public landing leases. Its reader derives actual
+bends and checks the swept walking strip up to both dry rims.
 
 ## Branching dry cuts
 

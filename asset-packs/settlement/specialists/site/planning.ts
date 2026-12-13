@@ -1,3 +1,5 @@
+import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
+import { demandedLandings } from "../../site/landings";
 import { componentGraphs } from "./topology";
 import { acceptsGraph } from "../../site/topology";
 import { projectZonePaint } from "./zone-paint";
@@ -164,6 +166,13 @@ function prepare(
     relations: SiteLink[],
   ) => {
     const { op, args } = source;
+    if (op === portalOperation) {
+      ensure(supportsPortalLinks(catalog) && !identities);
+      const link = portalLink(args);
+      ensure(roles.has(link.from) && roles.has(link.to), "RejectedAssignment");
+      relations.push(link);
+      return;
+    }
     if (op === "traverse:via" || op === "reach:via") {
       const from = role(args[0]),
         to = role(args[1]),
@@ -312,6 +321,7 @@ function prepare(
     } else apply(c, demands, links);
   }
   if (land) ensure([land.rivers, land.lakes].every((n) => Number.isInteger(n) && n >= 0));
+  const opposed = demandedLandings(links).rear;
   const base = {
     size: survey.size,
     cellSize: survey.step,
@@ -394,6 +404,7 @@ function prepare(
         if (e === ground) return e.design ? "RejectedAssignment" : { role: e.id, cost: 0 };
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";
+        if (opposed.has(e.id) && recipe.approaches !== "opposed/v1") return "RejectedAssignment";
         const topology = graphs.get(e.id);
         if (!acceptsGraph(recipe, topology)) return "RejectedAssignment";
         if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
