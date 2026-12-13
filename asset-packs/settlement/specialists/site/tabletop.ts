@@ -318,6 +318,41 @@ export async function restoreTabletopAtBoundary(
   }
 }
 
+/** Preview the same occupied frame without issuing a live recipient lease.
+ * @param journal - The original open World at the author's current root view.
+ * @param kit - Original exact authoring catalog.
+ * @param demand - Bounded donor, receiver, body and vacant work volumes.
+ * @param options - Same physical work and cancellation envelope as ordinary F11.
+ * @returns A measurement, never transferable publication authority. */
+export async function inspectSiteTabletopUse(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  demand: SiteTabletopDemand,
+  options: SiteFloorClearanceOptions = {},
+): Promise<TabletopObservation> {
+  options.signal?.throwIfAborted();
+  const { head, view } = journal.snapshot();
+  if (head.parent) return unresolved("Unsupported");
+  const current = () => journal.head() === head && journal.read() === view;
+  try {
+    const measured = await measureTabletop(
+      journal,
+      journal,
+      kit,
+      freezeData(structuredClone(demand)),
+      options,
+    );
+    options.signal?.throwIfAborted();
+    return current() ? measured : unresolved("Stale");
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    if (!current()) return unresolved("Stale");
+    if (error instanceof WorldFault && error.code === "BudgetExceeded")
+      return unresolved(error.code);
+    throw error;
+  }
+}
+
 /** Issue only through the existing bounded receiver lease. The trusted
  * host must still authorize an exact F11 operation and validate its result. */
 export async function restoreSiteTabletopUse(

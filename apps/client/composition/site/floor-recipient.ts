@@ -1,4 +1,4 @@
-import { AssetRegistry } from "@scenurgy/asset-runtime";
+import { AssetRegistry, createSurfacePalette, type SurfaceLookup } from "@scenurgy/asset-runtime";
 import {
   placedFloorSupportQuery,
   sealAssetRecipe,
@@ -51,7 +51,6 @@ import {
   floorRecipientOwner,
   floorRecipientRequest,
   wantsFloorRecipient,
-  type FloorRecipientLink,
   type FloorRecipientProgram,
   type FloorRecipientReceiver,
   type FloorRecipientRequest,
@@ -486,6 +485,51 @@ export function joinedFloorGeneration(
   });
 }
 
+/** Immutable, per-recipe presentation resolved only for an independently
+ * retained recipient. Authority, physical contact and part opticity are unchanged. */
+interface JoinedFloorFinish {
+  readonly factors: SurfaceLookup;
+  readonly opacity: (appearance: string) => number | undefined;
+}
+
+/** @param receiver - Exact selected installation, after whole-event comparison.
+ * @param binding - Independently rebuilt and matched native World actor.
+ * @returns A complete listed appearance lookup, or absence of safe presentation. */
+function joinedFloorFinish(
+  receiver: FloorRecipientReceiver,
+  binding: AssetBinding,
+): JoinedFloorFinish | undefined {
+  if (!receiver.surfaceProfiles || receiver.operation.pin.digest !== binding.recipe.packageDigest)
+    return;
+  try {
+    const prepared = validatePreparedAsset(binding.recipe);
+    const appearances = new Set<string>(
+      prepared.construction.slots.map(({ appearance }) => appearance),
+    );
+    const surfaces = receiver.surfaceProfiles(prepared);
+    if (!appearances.size || surfaces.length !== appearances.size || surfaces.length > 64) return;
+    const opacity = new Map<string, number>();
+    const profiles = surfaces.map(({ opacity: alpha, ...profile }) => {
+      // Deleting the exact matching key catches both unrelated entries and
+      // duplicates, even when the lengths coincide. No built-in alias is tried.
+      if (!appearances.delete(profile.appearance)) throw RangeError("Foreign joined appearance");
+      if (alpha !== undefined) {
+        if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1)
+          throw RangeError("Invalid joined appearance opacity");
+        opacity.set(profile.appearance, alpha);
+      }
+      return profile;
+    });
+    return Object.freeze({
+      factors: createSurfacePalette(profiles),
+      opacity: (appearance: string) => opacity.get(appearance),
+    });
+  } catch (error) {
+    if (error instanceof RangeError || error instanceof ContractFault) return;
+    throw error;
+  }
+}
+
 /** Verified actual render data and contact labels, not a native runtime body. */
 export interface JoinedFloorDisplayProof {
   readonly asset: AssetBinding;
@@ -494,6 +538,7 @@ export interface JoinedFloorDisplayProof {
   readonly geometry: BuiltAsset;
   readonly bounds: AssetBounds;
   readonly site: Awaited<ReturnType<typeof restoreSite>>;
+  readonly finishes?: JoinedFloorFinish;
 }
 
 type MeasuredRecipient = Pick<JoinedFloorDisplayProof, "geometry" | "bounds" | "contacts">;
@@ -548,6 +593,7 @@ export type JoinedFloorReview = NonNullable<Parameters<InstalledLayoutRegistry["
   readonly ir: GenerationIR;
   readonly edge: RelationRecord;
   readonly contacts: readonly LocalId[];
+  readonly outputLabel: string;
 };
 
 /** @param journal - Exact live opted-in Player World, not a recovered fork.
@@ -558,7 +604,7 @@ export type JoinedFloorReview = NonNullable<Parameters<InstalledLayoutRegistry["
 export async function reviewJoinedFloorRecipient(
   journal: WorldJournal,
   kit: SiteInstallation,
-  link: FloorRecipientLink,
+  link: FloorRecipientProgram,
   command: string,
   signal: AbortSignal,
 ): Promise<JoinedFloorReview | undefined> {
@@ -573,7 +619,9 @@ export async function reviewJoinedFloorRecipient(
   if (admitted.kind !== "Admitted" || journal.receipt(admitted.ir.commandId) || !stillCurrent())
     return;
   const request = floorRecipientRequest(admitted.ir, link);
-  if (!request || !subjects(request, snap, kit, link, admitted.hash)) return;
+  const linked = installed(kit, link);
+  if (!request || !linked.receivers.some((r) => subjects(request, snap, kit, r, admitted.hash)))
+    return;
   const reconstructed = await new GenerationGateway(
     kit.metadata,
     siteAuthority(snap.head, kit),
@@ -586,7 +634,7 @@ export async function reviewJoinedFloorRecipient(
     request,
     intent: admitted.hash,
     kit,
-    linked: installed(kit, link),
+    linked,
     signal,
     live: false,
   });
@@ -600,6 +648,8 @@ export async function reviewJoinedFloorRecipient(
     ir: admitted.ir,
     edge: Object.freeze(checked.edge),
     contacts: Object.freeze([...actual.contacts]),
+    outputLabel: kit.metadata.resolve(checked.receiver.outputType, "type", siteContext, "/type")
+      .label,
   });
 }
 
@@ -688,12 +738,15 @@ export async function restoreJoinedFloorRecipient(
     !current(journal, full)
   )
     return;
+  const finishes = joinedFloorFinish(declared, binding);
+  if (declared.surfaceProfiles && !finishes) return;
   const proof = Object.freeze({
     asset: binding,
     edge: Object.freeze(checked.edge),
     site: checked.site,
     ...actual,
     contacts: Object.freeze([...actual.contacts]),
+    ...(finishes && { finishes }),
   });
   displays.set(
     proof,

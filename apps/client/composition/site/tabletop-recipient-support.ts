@@ -1,4 +1,5 @@
 import {
+  inspectSiteTabletopUse,
   restoreSiteTabletopUse,
   restoreTabletopAtBoundary,
   siteTabletopForReceiver,
@@ -7,7 +8,8 @@ import type { FloorRecipientSupport } from "./floor-recipient-support";
 
 /** Reopen the exact measured existing tabletop and its installed material/use
  * policy. The live branch alone may issue the scoped lease. A replay must
- * present the child's authenticated before-publication boundary. */
+ * present the child's authenticated before-publication boundary. A current
+ * root preview measures without a lease or staged binding. */
 export const readTabletopForRecipient: FloorRecipientSupport = async ({
   journal,
   source,
@@ -30,10 +32,11 @@ export const readTabletopForRecipient: FloorRecipientSupport = async ({
       ? { kind: "Witness", demand, height: certified.value.scope.min[1], lease: certified.value }
       : certified;
   }
-  if (live || !boundary) return { kind: "Unresolved", reason: "IncompleteContext" };
-  const measured = await restoreTabletopAtBoundary(journal, kit, boundary, "before", demand, {
-    signal,
-  });
+  if (live || (!boundary && source !== journal))
+    return { kind: "Unresolved", reason: "IncompleteContext" };
+  const measured = boundary
+    ? await restoreTabletopAtBoundary(journal, kit, boundary, "before", demand, { signal })
+    : await inspectSiteTabletopUse(journal, kit, demand, { signal });
   return measured.kind === "Witness"
     ? { kind: "Witness", demand, height: measured.height }
     : measured;

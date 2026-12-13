@@ -130,6 +130,7 @@ export {
 export { regionalTechnologySitePack, technologyAvailability } from "./technology";
 export {
   siteTabletopForReceiver,
+  inspectSiteTabletopUse,
   restoreSiteTabletopUse,
   restoreTabletopAtBoundary,
   type SiteTabletopDemand,

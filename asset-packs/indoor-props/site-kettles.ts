@@ -24,6 +24,7 @@ import {
 import type { SiteProviderPack } from "@scenurgy/settlement-pack/specialists";
 import { construct } from "./home/construct";
 import { type Level } from "./home/forge";
+import { homewareSurfaceProfile, materialId } from "./home/materials";
 import kettle, { buildSeatedKettle } from "./kitchen/kettle";
 
 const key = (s: string) => parseSymbol("cookware:" + s, "");
@@ -114,7 +115,8 @@ export const placeCountertopKettles: SiteProviderPack = {
 export function countertopKettleReceivers(pin: PackPin) {
   if (!pin.version.startsWith("1.1.0-")) throw RangeError("Exact cookware authoring pin required");
   const linked = new Map(linkCountertopKettles(pin).map((operation) => [operation.id, operation]));
-  return [...operations].reverse().map(({ provider, type: output }) => {
+  return [...operations].reverse().map((assembly) => {
+    const { provider, type: output } = assembly;
     const operation = linked.get(provider);
     if (!operation) throw Error("Missing declared countertop receiver");
     return Object.freeze({
@@ -122,6 +124,7 @@ export function countertopKettleReceivers(pin: PackPin) {
       output,
       sourceField: countertopPlacement.sourceField,
       operation,
+      surfaceProfiles: (recipe: PreparedAsset) => kettleSurfaceProfiles(assembly, pin, recipe),
     });
   });
 }
@@ -154,6 +157,27 @@ const kettleValues = (recipe: Assembly, { radius, height, colour }: Controls): G
   footHeight: recipe === operations[0] ? 24 : 0,
   dock: recipe === operations[0] ? 0 : 19,
 });
+/** @param assembly - Same linked native implementation as the accepted recipe.
+ * @param pin - Exact enrolled provider release. @param recipe - Verified retained binding.
+ * @returns Only actual named surfaces, keeping recipe tint, optics and finishes distinct. */
+function kettleSurfaceProfiles(assembly: Assembly, pin: PackPin, recipe: PreparedAsset) {
+  if (recipe.packageDigest !== pin.digest) throw RangeError("Foreign cookware presentation pin");
+  const controls = unpack(assembly, recipe).controls;
+  const { accent, trim, polish, wear } = kettleValues(assembly, controls);
+  if (
+    typeof accent !== "number" ||
+    typeof trim !== "number" ||
+    typeof polish !== "number" ||
+    typeof wear !== "number"
+  )
+    throw RangeError("Unlinked cookware finish controls");
+  const settings = { body: controls.colour, accent, trim, polish, wear };
+  return [...new Set(recipe.construction.slots.map(({ appearance }) => appearance))].map((id) => {
+    if (!id.startsWith("homeware:")) throw RangeError("Foreign native cookware finish");
+    return homewareSurfaceProfile(materialId({ material: id.slice("homeware:".length) }), settings);
+  });
+}
+
 const render = (recipe: Assembly, values: GalleryValues, level: Level) =>
   recipe === operations[0] ? buildSeatedKettle(values, level, 7) : kettle.render(values, level);
 

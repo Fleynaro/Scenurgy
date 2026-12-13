@@ -9,7 +9,7 @@ import {
   type Role,
   type Term,
 } from "@scenurgy/contracts";
-import type { InstalledProvider } from "@scenurgy/asset-sdk";
+import type { InstalledProvider, PreparedAsset, SurfaceProfile } from "@scenurgy/asset-sdk";
 import { supportRelation } from "@scenurgy/settlement-pack";
 import type { FloorRecipientSupport } from "./floor-recipient-support";
 
@@ -19,6 +19,10 @@ export interface FloorRecipientReceiver {
   readonly output: QualifiedSymbol;
   readonly sourceField: QualifiedSymbol;
   readonly operation: InstalledProvider;
+  /** Optional native presentation factors, not a grant or a global palette. */
+  readonly surfaceProfiles?: (
+    recipe: PreparedAsset,
+  ) => readonly (SurfaceProfile & { readonly opacity?: number })[];
 }
 
 /** Retained single-implementation room-floor deployment. */

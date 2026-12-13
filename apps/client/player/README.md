@@ -310,6 +310,41 @@ walking, exterior flight, and physical activation are disabled in this view.
 See [the focused Player test](../../../tests/integration/player/p20-joined-floor-player.test.ts)
 for a complete reviewed request and cold proof.
 
+### Compare two kettles on the same worktop (opt-in)
+
+1. Use **Custom presets → Open preset file** with either the
+   [powered workshop](examples/worktop-workshop-powered.json) or the
+   [unpowered workshop](examples/worktop-workshop-unpowered.json).
+   Generate with the original seed and requirements. Both build the same
+   furnished room and real worktop. Only the local hard electric-supply fact
+   is different; the other powered district remains separate in both files.
+2. Open **Add a supported furnishing**. Open the
+   [shared worked amendment](examples/worktop-workshop.amendment.json) as
+   text, not as a preset. Replace only the two placeholder values in
+   `world` and `timeline` with the exact values shown in the live panel.
+   Leave revision 1, the `site:bench` donor, catalogue, metres and seed as
+   written. Paste the result into **Joined furnishing JSON**.
+3. Choose **Review furnishing**. The same abstract kettle should review as
+   an electric dock with one verified support in the powered workshop, or
+   three hearth feet in the unpowered one. **Apply reviewed furnishing**,
+   then **Save checkpoint → Continue** to compare the retained results.
+
+This uses the same one-shot review and the ordinary World writer, not a
+separate player tool. To author a different worktop, use its real measured
+datum and the explicit `cookware:keepUseClear` work box. A concrete electric
+request cannot borrow power from the adjacent district or silently substitute
+a hearth kettle. The published view is optical only: selections carry actual
+material and part semantics, but there is no kettle physics, walking or
+electrical simulation in this view.
+
+[Focused native test](../../../tests/integration/player/p20-joined-tabletop-player.test.ts):
+one worker opens both imported worlds, and Babylon's CPU NullEngine checks
+the real retained worktop (1,120 triangles at the 0.955 m bearing datum) and
+the kettle (5,944 triangles docked, 5,032 on hearth feet). Both select the
+actual carry grip; the adapter verifies native enamel and glass factors
+without silently replacing missing appearances. This is not a WebGL
+screenshot or a mobile measurement.
+
 ## Free flight and selection
 
 Generate a world, **Continue** a checkpoint or open **Explore terrain demo**. Select **Free flight** above the loaded viewport. The [fullscreen controller](flight-mode.ts) expands the scene and inspector together, using the whole browser window if native fullscreen is unavailable. The [camera](../rendering/flight/README.md) starts at the current view. It passes through geometry and can leave the visible area. Flying does not move an actor. If **Extend terrain** is present, press **G** or tap the button to request adjoining terrain as you fly.

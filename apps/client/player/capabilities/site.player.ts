@@ -6,6 +6,10 @@ import {
   joinedFloorCatalog,
   loadJoinedFloor,
 } from "../../composition/site/floor-recipient.edition";
+import {
+  joinedTabletopCatalog,
+  loadJoinedTabletop,
+} from "../../composition/site/tabletop-recipient.edition";
 import type { JoinedFloorDisplayProof } from "../../composition/site/floor-recipient";
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
 import { sidewalkFenceCatalog } from "../../composition/site/sidewalk-fixtures.edition";
@@ -1084,7 +1088,7 @@ const sitePresentation: {
         status.textContent =
           "Joined furnishing · " +
           String(floorActor.contacts.length) +
-          " verified floor contacts · Visual inspection only. Collision is not active.";
+          " verified support contacts · Visual inspection only. Collision is not active.";
         status.dataset.joinedFloorOwner = floorActor.asset.owner;
         status.dataset.joinedFloorDonor = floorActor.edge.from;
         status.dataset.joinedFloorContacts = String(floorActor.contacts.length);
@@ -1618,87 +1622,107 @@ function companionRecipient(catalog: string, load: CompanionLink): PlayerCapabil
 // Only the exact fresh caller owns a live amendment. Continue borrows the
 // independent verifier but never revives that caller's authority.
 const liveJoinedFloors = new WeakMap<WorldJournal, AbortSignal>();
-const joinedFloorRecipient: PlayerCapability = {
-  ...site,
-  ...siteAuthoring(() => siteForLock(joinedFloorCatalog)),
-  async open(source, controls, telemetry, signal) {
-    const [{ kit, link }, reader] = await Promise.all([
-      loadJoinedFloor(),
-      import("../../composition/site/floor-recipient"),
-    ]);
-    const original = source.kind === "restored" ? source.journal : undefined;
-    const head = original?.head();
-    const cold = source.kind === "restored" && !source.continueLiveEdits && !!head?.parent;
-    const live =
-      source.kind === "fresh" ||
-      (source.continueLiveEdits === true &&
-        !head?.parent &&
-        liveJoinedFloors.get(source.journal) === signal);
-    if ((!cold && !live) || (head && head.catalog !== joinedFloorCatalog))
-      throw new PlayerPlanningFault("This view does not own the joined floor edition.");
-    const owners = original?.read().byType(link.output, undefined, 2) ?? [];
-    if (owners.length > 1)
-      throw new PlayerPlanningFault(
-        "More than one joined furnishing cannot be verified in this view.",
+/** @param catalog - An exact installed native joined-usage edition.
+ * @param load - Independently linked producer and receiver(s) for this edition.
+ * @returns The same scoped review, readback and optical-only viewport. A
+ * selected scene or quoted asset ID does not select a new authority. */
+function joinedSupportTool(
+  catalog: string,
+  load: typeof loadJoinedFloor | typeof loadJoinedTabletop,
+): PlayerCapability {
+  const recipient: PlayerCapability = {
+    ...site,
+    ...siteAuthoring(() => siteForLock(catalog)),
+    async open(source, controls, telemetry, signal) {
+      const [{ kit, link }, reader] = await Promise.all([
+        load(),
+        import("../../composition/site/floor-recipient"),
+      ]);
+      const original = source.kind === "restored" ? source.journal : undefined;
+      const head = original?.head();
+      const cold = source.kind === "restored" && !source.continueLiveEdits && !!head?.parent;
+      const live =
+        source.kind === "fresh" ||
+        (source.continueLiveEdits === true &&
+          !head?.parent &&
+          liveJoinedFloors.get(source.journal) === signal);
+      if ((!cold && !live) || (head && head.catalog !== catalog))
+        throw new PlayerPlanningFault("This view does not own the joined floor edition.");
+      const outputs = "receivers" in link ? link.receivers : [link];
+      const ownerIds = new Map(
+        outputs.flatMap(({ output }) =>
+          (original?.read().byType(output, undefined, 2) ?? []).map(
+            (owner) => [owner.id, owner] as const,
+          ),
+        ),
       );
-    const owner = owners[0];
-    const display = await sitePresentation.open.call(
-      joinedFloorRecipient,
-      source,
-      controls,
-      telemetry,
-      signal,
-      owner
-        ? {
-            joinedFloor: {
-              current: reader.joinedFloorDisplayCurrent,
-              async read(journal, stop, readback) {
-                const proof =
-                  owner.status === "live" &&
-                  (await reader.restoreJoinedFloorRecipient(
-                    journal,
-                    kit,
-                    link,
-                    owner.id,
-                    stop,
-                    readback,
-                  ));
-                if (!proof)
-                  throw new PlayerPlanningFault(
-                    "The saved furnishing, support link or native floor could not be verified.",
-                  );
-                return proof;
-              },
-            },
-          }
-        : live
+      if (ownerIds.size > 1)
+        throw new PlayerPlanningFault(
+          "More than one joined furnishing cannot be verified in this view.",
+        );
+      const owner = ownerIds.values().next().value;
+      const display = await sitePresentation.open.call(
+        recipient,
+        source,
+        controls,
+        telemetry,
+        signal,
+        owner
           ? {
-              siteLayout: (nativeKit, operation, ports) => ({
-                catalog: joinedFloorCatalog,
-                open(journal, trace) {
-                  if (nativeKit !== kit) throw Error("Foreign joined floor installation");
-                  return reader.joinedFloorGeneration(journal, kit, link, {
-                    ...trace,
-                    ...(operation && { operation }),
-                    ...(ports && { ports }),
-                    explicitReview: true,
-                  });
+              joinedFloor: {
+                current: reader.joinedFloorDisplayCurrent,
+                async read(journal, stop, readback) {
+                  const proof =
+                    owner.status === "live" &&
+                    (await reader.restoreJoinedFloorRecipient(
+                      journal,
+                      kit,
+                      link,
+                      owner.id,
+                      stop,
+                      readback,
+                    ));
+                  if (!proof)
+                    throw new PlayerPlanningFault(
+                      "The saved furnishing, support link or native floor could not be verified.",
+                    );
+                  return proof;
                 },
-              }),
-              async liveAmendment(journal, _worker, _trace, _attachment, gateway, lifetime) {
-                if (!gateway || !lifetime) return;
-                const { joinedFloorAmendment } = await import("../joined-floor-amendment");
-                return joinedFloorAmendment(journal, gateway, signal, lifetime, (command, stop) =>
-                  reader.reviewJoinedFloorRecipient(journal, kit, link, command, stop),
-                );
               },
             }
-          : {},
-    );
-    if (source.kind === "fresh") liveJoinedFloors.set(display.journal, signal);
-    return display;
-  },
-};
+          : live
+            ? {
+                siteLayout: (nativeKit, operation, ports) => ({
+                  catalog,
+                  open(journal, trace) {
+                    if (nativeKit !== kit) throw Error("Foreign joined floor installation");
+                    return reader.joinedFloorGeneration(journal, kit, link, {
+                      ...trace,
+                      ...(operation && { operation }),
+                      ...(ports && { ports }),
+                      explicitReview: true,
+                    });
+                  },
+                }),
+                async liveAmendment(journal, _worker, _trace, _attachment, gateway, lifetime) {
+                  if (!gateway || !lifetime) return;
+                  const { joinedFloorAmendment } = await import("../joined-floor-amendment");
+                  return joinedFloorAmendment(journal, gateway, signal, lifetime, (command, stop) =>
+                    reader.reviewJoinedFloorRecipient(journal, kit, link, command, stop),
+                  );
+                },
+              }
+            : {},
+      );
+      if (source.kind === "fresh") liveJoinedFloors.set(display.journal, signal);
+      return display;
+    },
+  };
+  return recipient;
+}
+
+const joinedFloorRecipient = joinedSupportTool(joinedFloorCatalog, loadJoinedFloor);
+const joinedTabletopRecipient = joinedSupportTool(joinedTabletopCatalog, loadJoinedTabletop);
 
 /** An imported sketch can be edited, generated and reopened in its exact
  * original edition. This is not a replacement for the 1.9 tool or a prompt
@@ -1842,6 +1866,7 @@ export const registration = {
   },
   async retained(lock?: string): Promise<readonly PlayerCapability[]> {
     if (lock === joinedFloorCatalog) return [joinedFloorRecipient];
+    if (lock === joinedTabletopCatalog) return [joinedTabletopRecipient];
     const imported = lock ? importedSiteSketch(lock) : undefined;
     if (lock && (lock === sampledRoomsCatalog || imported)) {
       const previous = importedSketches.get(lock);

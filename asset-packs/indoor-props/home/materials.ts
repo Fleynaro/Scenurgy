@@ -1,4 +1,4 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, SurfaceProfile } from "@scenurgy/asset-sdk";
 
 /** Roles carry physical meaning: a painted iron pan is not made of glaze,
  * and a translucent bottle does not inherit the response of its metal pump. */
@@ -72,7 +72,9 @@ export const materialId = (item: Pick<GalleryMesh, "material">): Finish => {
   if (!Object.hasOwn(finishes, name)) throw Error("Homeware surface is not registered");
   return name as Finish;
 };
-export function finish(kind: Finish, p: SurfaceSettings) {
+type FinishControls = Pick<SurfaceSettings, "body" | "accent" | "trim" | "polish" | "wear">;
+
+export function finish(kind: Finish, p: FinishControls) {
   const [, palette, r, m, detail, opacity] = response(kind);
   const rgb = typeof palette === "number" ? palette : p[palette];
   const color = [((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255] as const;
@@ -85,5 +87,49 @@ export function finish(kind: Finish, p: SurfaceSettings) {
     weathering: p.wear * 0.01,
     ...(detail ? { detail: { kind: detail, strength: 0.38 + 0.004 * p.wear } } : {}),
     ...(opacity ? { opacity } : {}),
+  };
+}
+
+/** Project the same native finish into the standard constant-factor PBR
+ * contract, without reopening geometry or changing the Gallery recipe.
+ * @param kind - Native finish addressed by an exact prepared slot.
+ * @param settings - The original checked recipe controls.
+ * @returns Its installed appearance, with optional authored raster opacity.
+ * Opacity is presentation data; the independent SDK optical contract stays intact. */
+export function homewareSurfaceProfile(
+  kind: Finish,
+  settings: FinishControls,
+): SurfaceProfile & { readonly opacity?: number } {
+  const native = finish(kind, settings);
+  const {
+    color: [r, g, b],
+    emission,
+  } = native;
+  const hex =
+    "#" +
+    [r, g, b]
+      .map((c) =>
+        Math.round(c * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("");
+  // Match the shared surface transfer before scaling light. Multiplying
+  // encoded sRGB would give a different emission factor in dark swatches.
+  const light = (c: number, power: number) =>
+    (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * power;
+  return {
+    appearance: "homeware:" + kind,
+    version: 1,
+    albedo: { space: "srgb8", hex },
+    roughness: native.roughness,
+    metallic: native.metallic,
+    ...(emission !== undefined && {
+      emission: {
+        space: "linear",
+        rgb: [light(r, emission), light(g, emission), light(b, emission)],
+      },
+    }),
+    ...(native.opacity !== undefined && { opacity: native.opacity }),
   };
 }

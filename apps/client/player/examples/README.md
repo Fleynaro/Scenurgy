@@ -253,3 +253,15 @@ edition does not resume that pending reservation from a checkpoint.
 checks a freshly rebound import, both distinct actual co-births, the
 ordinary Continue recipient and both local optical/Havok windows. It is
 not a Chromium run or a mobile performance measurement.
+
+### Joined tabletop comparison
+
+Import [powered workshop](worktop-workshop-powered.json) and
+[unpowered workshop](worktop-workshop-unpowered.json) separately. They have
+the same seed, fitted room and worktop; the original local electric supply
+is the only change. The [worked amendment](worktop-workshop.amendment.json)
+is raw JSON for the live review of either World, not a third portable preset.
+Replace its World and timeline placeholders as described in the
+[Player walkthrough](../README.md#compare-two-kettles-on-the-same-worktop-opt-in).
+Nothing is added without explicit Review and Apply. These examples are not
+menu defaults and do not open electrical or physics simulation.

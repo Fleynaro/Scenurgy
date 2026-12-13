@@ -1,3 +1,4 @@
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -44,7 +45,14 @@ export function mountRetainedFloorActor(
   const finish = (id: QualifiedSymbol) => {
     const cached = finishes.get(id);
     if (cached) return cached;
-    const material = makePreviewFinish(id, scene);
+    const material = makePreviewFinish(id, scene, proof.finishes?.factors);
+    const opacity = proof.finishes?.opacity(id);
+    if (opacity !== undefined && opacity < 1) {
+      // This is the provider's authored raster opacity, not an inference from
+      // the verified optical transmission or a physics-obstruction decision.
+      material.alpha = opacity;
+      material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    }
     finishes.set(id, material);
     return material;
   };

@@ -146,8 +146,16 @@ with one Vitest worker. It checks two real near/far models, local context vs
 copied unrelated power, explicit denial, changed native recipe and envelope,
 plus independent original Workbench custody. This bounded operation places
 one receiver, not an arbitrary layout or electrical simulation. The explicit
-host API and retained cold reader are provided; no default activation, new
-Player menu, or claim of a general shelf/worktop editor.
+host API and retained cold reader also serve
+[two portable Player imports](../../player/README.md#compare-two-kettles-on-the-same-worktop-opt-in).
+Their normal explicit preview uses the same physical read without issuing a
+lease. Apply still goes through the exact authenticated F11 path. Post-join
+Player remains optical, with no default activation or new menu. After the
+whole retained outcome matches, the chosen provider may resolve its exact
+recipe-local appearances through the shared PBR adapter. Missing names,
+foreign names and invalid factor vectors refuse the display, not acquire a
+generic finish. Constant surface factors neither change the saved receipt
+nor make an emissive slot a light source.
 
 ## Pin a retained supplier version
 

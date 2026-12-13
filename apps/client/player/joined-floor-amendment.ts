@@ -53,7 +53,7 @@ export function joinedFloorAmendment(
       container.append(
         element(
           "p",
-          "Paste one World.Generate command for this live root. Choose an existing room, a new furnishing, its body box and at least one keep-clear box.",
+          "Paste one World.Generate command for this live root. Choose an existing support owner, a new object, its body box and at least one keep-clear box.",
         ),
         element(
           "p",
@@ -99,11 +99,13 @@ export function joinedFloorAmendment(
     describeReview(request) {
       const proof = issued?.request === request ? issued.proof : undefined;
       return proof
-        ? "Verified incoming support from " +
+        ? "Verified " +
+            proof.outputLabel +
+            " with incoming support from " +
             proof.edge.from +
             " and " +
             String(proof.contacts.length) +
-            " measured contacts. The reserved aisle is clear. Nothing has changed."
+            " measured contacts. The reserved use volume is clear. Nothing has changed."
         : undefined;
     },
     async submit(request, stop) {
