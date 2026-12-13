@@ -22,6 +22,14 @@ The **Republic · red** preset paints the trunk, four longitudinal bars per shou
 
 ![Two main drives and two smaller outer apertures, seen from astern](drives.jpg)
 ![Service bay close-up showing pipes, grilles and isolated lights](flank.jpg)
+![Same port detail at mid LOD: full-height supports stay in place](flank-mid.jpg)
+
+### Recessed service belt
+
+The continuous backing and top and bottom flanges do not depend on the number of partitions. The default has **seven structural posts per side**, not one for each of the 32 service cassettes. The plan restarts at the shoulder break. Within each straight run the next post spans three to six cassette pitches, never the same stride twice in succession. Both sides use the same structural stations. Lamps, grilles and projecting pipes vary independently. The near and mid cameras below are identical; the close-ups above show why simplifying small equipment must not move the supports.
+
+![Unmarked hull, port belt at near LOD](side.jpg)
+![Same ship at mid LOD](side-mid.jpg)
 ![Profile: one high command pod and a lower stern fin](profile.jpg)
 ![Patrol: altered proportions, stance and markings](patrol.jpg)
 
@@ -58,18 +66,18 @@ const p = decodeAcclamatorParameters({
 const construction = acclamatorConstruction(p);
 ```
 
-Use `acclamatorInspectionManifest()` and `linkAcclamator(pin)` with the matching opt-in Models catalog. The installed World lock is unchanged. Admission checks sparse values, but replay requires a complete sealed assignment. Geometry is produced on demand, grouped by finish. Each indexed range points back to a construction slot and part, not just to a batch. For example, `bridge.window3` belongs to `bridge.brow`; `port.drive.lens` belongs to `port.drive.nozzle`. A hidden or dropped part cannot be reported from the draw ranges.
+Use `acclamatorInspectionManifest()` (inspection edition `1.18.0-acclamator.2`, with sparse support ownership) and `linkAcclamator(pin)` with the matching opt-in Models catalog. The installed World lock is unchanged. Admission checks sparse values, but replay requires a complete sealed assignment. Geometry is produced on demand, grouped by finish. Each indexed range points back to a construction slot and part, not just to a batch. For example, `bridge.window3` belongs to `bridge.brow`; `port.drive.lens` belongs to `port.drive.nozzle`. A hidden or dropped part cannot be reported from the draw ranges.
 
-The default has 954 logical parts and 954 slots, with 954 / 497 / 97 represented owners at near / mid / far. Its construction alone occupies 366,240 bytes as canonical UTF-8 JSON; the all-upper-bound assignment measured 554,569 bytes. Reuse recipes rather than duplicating this metadata per frame. Collision uses kinematic section boxes, not optical geometry. No walkable rooms, crew, landing mechanics, interaction ports or simulated flight are implied.
+The default has 904 logical parts and 904 slots, with 904 / 470 / 87 represented owners at near / mid / far. Its construction alone occupies 347,250 bytes as canonical UTF-8 JSON; the all-upper-bound assignment measured 527,092 bytes. Reuse recipes rather than duplicating this metadata per frame. Collision uses kinematic section boxes, not optical geometry. No walkable rooms, crew, landing mechanics, interaction ports or simulated flight are implied.
 
 ## Native inspection
 
 | Same camera     | Triangles | Subject geometry (bytes) | Subject draws |
 | --------------- | --------: | -----------------------: | ------------: |
-| Republic · near |    16,838 |                  955,092 |            18 |
-| Republic · mid  |     7,364 |                  405,000 |            18 |
-| Republic · far  |     1,874 |                  104,604 |            13 |
-| Unmarked · near |    16,550 |                  937,236 |            16 |
+| Republic · near |    16,338 |                  928,092 |            18 |
+| Republic · mid  |     7,094 |                  390,420 |            18 |
+| Republic · far  |     1,774 |                   99,204 |            13 |
+| Unmarked · near |    16,050 |                  910,236 |            16 |
 
 Near retains grilles, projections, cable runs, panel tabs and fine radial sections. Mid thins repairs, light rows, sleeves and vents. Far drops secondary fittings and keeps the principal shells, paired large apertures, optional small drives, bridge glass and livery. The declared ceilings are 34,000 / 16,000 / 5,500 triangles. These are geometry bounds, not frame-time measurements on a phone.
 

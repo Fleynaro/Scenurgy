@@ -69,7 +69,9 @@ export async function acclamatorInspectionManifest() {
   const { starWarsManifest } = await import("../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: "1.18.0-acclamator.1",
+    // Sparse braces change the prepared owner graph. Use a different
+    // inspection digest so old dense-belt recipes cannot cross this boundary.
+    version: "1.18.0-acclamator.2",
     symbols: [...starWarsManifest.symbols, ...acclamatorSymbols],
   };
 }

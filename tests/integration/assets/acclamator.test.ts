@@ -118,6 +118,60 @@ it("publishes an opt-in Acclamator with a high single bridge, continuous trunk a
     }
   }
 }, 20000);
+it("retains a continuous side recess with sparse, unequally spaced structural posts at every LOD", async () => {
+  const { prepare, build } = await setup();
+  for (const assignment of [
+    {},
+    { detailSeed: 907, shoulder: -126, cassettes: 15, pipes: false, beltHeight: 10 },
+    { detailSeed: 26702, shoulder: -58, cassettes: 46, beltHeight: 19, recess: 7 },
+  ]) {
+    const p = decodeAcclamatorParameters(assignment);
+    const recipe = await prepare(assignment);
+    const rim = p.beltHeight / 2;
+    let near: number[] | undefined;
+    for (const level of [0, 1, 2]) {
+      const all = draws(recipe, await build(recipe, level));
+      for (const sign of [-1, 1] as const) {
+        const belt = (sign < 0 ? "port" : "starboard") + ".belt";
+        const details = all.filter((d) => d.part.startsWith(belt + "."));
+        // Measure the actual full-height partitions, not a list of IDs.
+        // A renamed or relabelled row of shutters would still fail here.
+        const posts = details.filter((d) => {
+          const [lo, hi] = extents([d], 1);
+          return lo <= -rim && hi >= rim;
+        });
+        const stations = posts
+          .map((d) => {
+            const [a, b] = extents([d], 2);
+            expect(b - a).toBeLessThanOrEqual(1.501);
+            return (a + b) / 2;
+          })
+          .sort((a, b) => a - b);
+        expect(stations.length).toBeGreaterThanOrEqual(3);
+        expect(stations.length).toBeLessThanOrEqual(Math.ceil(p.cassettes * 0.38));
+        if (p.cassettes === 32) expect(stations).toHaveLength(7);
+        near ??= stations;
+        expect(stations).toEqual(near);
+        // The forward run excludes the shoulder break. All stations
+        // there lie on the same surface; equal distances cannot be
+        // disguised by the change of direction at the knuckle.
+        const forward = stations.filter((z) => z > p.shoulder);
+        const gaps = forward.slice(1).map((z, i) => z - (forward[i] ?? 0));
+        for (const [i, gap] of gaps.entries()) {
+          if (i > 0) expect(Math.abs(gap - (gaps[i - 1] ?? 0))).toBeGreaterThan(1);
+          const start = forward[i] ?? 0;
+          expect(axisHit(all, rim * 0.94, start, 0, sign)?.part).toMatch(/\.rib$/u);
+          expect(axisHit(all, rim * 0.94, start + gap / 2, 0, sign)?.part).toBe(belt);
+        }
+        if (level < 2) {
+          // Sparsity belongs to the supports, not the fittings.
+          expect(details.filter((d) => /\.s[01]\.\d+$/u.test(d.part))).toHaveLength(p.cassettes);
+          expect(details.some((d) => d.part.endsWith(".row0"))).toBe(true);
+        }
+      }
+    }
+  }
+}, 20000);
 it("keeps the solid command pod behind each flat window, including the widest three-pane chord", async () => {
   const { prepare, build } = await setup();
   for (const panes of [3, 7, 11]) {

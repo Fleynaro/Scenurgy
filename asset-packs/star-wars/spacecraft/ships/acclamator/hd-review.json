@@ -5,6 +5,48 @@
       "pack": "star-wars",
       "model": "acclamator",
       "preset": 0,
+      "file": "flank.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-306, 8, 32, -177, 0, -17, 0.418]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
+      "file": "flank-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-306, 8, 32, -177, 0, -17, 0.418],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 1,
+      "file": "side.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-996, 406, 660, 10, 15, -29, 0.39]
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 1,
+      "file": "side-mid.jpg",
+      "quality": "hd",
+      "context": true,
+      "camera": [-996, 406, 660, 10, 15, -29, 0.39],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "acclamator",
+      "preset": 0,
       "file": "hd.jpg",
       "quality": "hd",
       "context": true,
@@ -45,15 +87,6 @@
       "quality": "hd",
       "context": true,
       "camera": [-212, -205, -825, 0, -18, -229, 0.54]
-    },
-    {
-      "pack": "star-wars",
-      "model": "acclamator",
-      "preset": 0,
-      "file": "flank.jpg",
-      "quality": "hd",
-      "context": true,
-      "camera": [-306, 8, 32, -177, 0, -17, 0.418]
     },
     {
       "pack": "star-wars",

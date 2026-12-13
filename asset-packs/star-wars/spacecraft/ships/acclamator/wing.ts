@@ -231,6 +231,39 @@ export function shoulders(p: P, f: Frame, put: Put) {
       const aft = Math.round((p.cassettes * (p.shoulder - stern)) / (bow - stern));
       const n = seg === 0 ? aft : p.cassettes - aft,
         pitch = (b - a) / n;
+      // A single recessed wall backs the whole run. Braces are structural
+      // stations, NOT cassette edges. Both shoulders use the same station
+      // plan; port and starboard equipment still vary independently.
+      // Reserve 64 hash addresses per straight run (at most 46 cassettes).
+      const station = (index: number) => grain(p.detailSeed, 36000 + 64 * seg + index);
+      // Start in one of the first three interior gaps. An abbreviated
+      // afterbody can have just two cassettes, hence only one legal gap.
+      let cut = 1 + Math.floor(station(0) * Math.min(3, n - 1));
+      let previous = 0;
+      while (cut < n) {
+        const z = a + cut * pitch;
+        // The nearest pipe ends 10% of a pitch before the boundary.
+        // Keep plenty of clearance, capping each half-section at 0.75 m
+        // so a low-density drawing cannot inflate a brace into a wall.
+        const halfBrace = Math.min(0.75, 0.035 * pitch);
+        const depth = p.recess * 0.85;
+        put(
+          id + ".belt.s" + String(seg) + "." + String(cut) + ".rib",
+          "frame",
+          id + ".belt",
+          wall(z, 0, depth * 0.5),
+          "rim",
+          (s) => {
+            tile(s, wall, out, [z - halfBrace, z + halfBrace], [-rim, rim], depth, 0);
+          },
+        );
+        // Separate supports by three to six service lengths. Never
+        // repeat the last stride, even if two adjacent hashes agree.
+        // No LOD-dependent decimation: the same braces survive at far.
+        const stride = 3 + Math.floor(station(cut) * 4);
+        previous = stride === previous ? (stride === 6 ? 3 : stride + 1) : stride;
+        cut += previous;
+      }
       for (let i = 0; i < n; i++) {
         const z = a + (i + 0.5) * pitch,
           name = id + ".belt.s" + String(seg) + "." + String(i);
@@ -261,25 +294,6 @@ export function shoulders(p: P, f: Frame, put: Put) {
             );
           },
           1,
-        );
-        put(
-          name + ".rib",
-          "frame",
-          id + ".belt",
-          wall(z - 0.45 * pitch, 0, 0),
-          "rim",
-          (s) => {
-            tile(
-              s,
-              wall,
-              out,
-              [z - pitch * 0.49, z - pitch * 0.415],
-              [-rim, rim],
-              p.recess * (i % 3 === 0 ? 0.93 : 0.45),
-              0,
-            );
-          },
-          i % 3 === 0 ? 2 : channel(2) < 0.35 ? 1 : 0,
         );
         if (!live && p.pipes && channel(4) > 0.42) {
           put(
