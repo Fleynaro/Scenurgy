@@ -603,6 +603,28 @@ Pass [districtSitePack](district.ts) to [installSiteProviders](installation.ts) 
 - `district:through(name, region)` requires the real named river to visit the polygon. `district:cross(name, region)` also requires a supported pedestrian bridge over that river, including both dry road supports, inside the polygon. Multiple assignments intersect; each river has at most one jointly required crossing, not one per polygon.
 - The [sketch compiler](catalog.ts) accepts `features: [{id:"stream",kind:"river",zones:["outer","inner"],crossing:true}]` with declared polygons. Absolute deck and channel coordinates remain unspecified. The [inspector](inspection.ts) reconstructs measured deck stations from the accepted terrain on live and cold reads. [Regression tests](../../../../tests/integration/settlement/site-regions.test.ts) cover the actual command, journal and replay. In an occupied site, the established feature declarations remain immutable. This API is not a retrofit or a claim that a crossing supplies every desired approach.
 
+## Raised rock ledge
+
+Install [raisedGallerySitePack](raised-gallery.ts) **instead of**
+`cavernSitePack` for Hollow 1.2, alongside an independent issuer such
+as [Levels 1.16](../../../levels/site/README.md#independent-upper-receiver).
+Use `await raisedGallerySitePack(sillM, insideCells)` with a local deck
+height of 2–7 m over this role's surveyed grade and 4–12 half-metre
+stations under cover. A fresh role of type `hollow:RockLedge` owns its
+foundation, rock walls and shelf all the way to its +Z boundary.
+The old `hollow:Cavern` remains available with its original contract.
+
+The [opposed aperture reader](../../site/raised-socket.ts) requires
+one independently verified mate per role in the same survey. The
+outdoor 1.5 m shelf carries the entire 2.5 × 3 m profile; the covered
+walk ends before a closed wall. Nature's [volume verifier](../../../nature/volumetric/portal.ts)
+measures the welded source and both projected detail streams. Each
+projected coordinate must decode exactly on this provider's lattice;
+unknown, invisible or non-solid contact never proves support. A signed
+terrain replacement, a second ground exit or free excavation is
+**not** implied. This is opt-in stock, not a Player menu or an upgrade
+of existing saves.
+
 ## Underground exploration
 
 [cavernSitePack](cavern.ts) is an optional installation. A role may require the

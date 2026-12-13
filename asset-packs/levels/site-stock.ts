@@ -177,7 +177,7 @@ const traced: SiteProviderLink = {
       : "Use a directed tree of 3–8 rooms. Branch 2–3 ways from the entry, at most 3 elsewhere. Start each name with a letter. Use up to 20 ASCII letters, digits, underscores or hyphens.",
   parcel: { widthM: 39, depthM: 72 },
   build: buildWing(true, true, 0, circulationOperation),
-  verify: verifyCirculation,
+  verify: (item, mesh) => verifyCirculation(item, mesh),
 };
 export const legacyRoomsV13: SiteProviderPack = {
   ...legacyRoomsV12,
@@ -567,17 +567,22 @@ export function calibratedRooms(lowerM: number, upperM: number): SiteProviderPac
 
 /** @param lowerM - Lower rise in metres. @param upperM - Upper rise in metres.
  * @param column - Signed lateral station, relative to the host front.
+ * @param contract - Opt into a cross-pack 3 m opening; omission retains 1.15.
  * @returns A closed-by-default installation offering a matched external
  * landing. The old ground access contract and historical locks are unchanged. */
 export function linkedRooms(
   lowerM: number,
   upperM: number,
   column: -2 | -1 | 1 | 2,
+  contract?: "opposed-upper/v1",
 ): SiteProviderPack {
+  if (contract !== undefined && !Object.is(contract, "opposed-upper/v1"))
+    throw RangeError("Unsupported raised contract");
   return connectRelay(
     calibratedRooms(lowerM, upperM),
     stackedInterior.form,
     [lowerM, upperM],
     column,
+    contract !== undefined,
   );
 }

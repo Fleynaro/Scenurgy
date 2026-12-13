@@ -1,5 +1,6 @@
 import { parseSymbol, type BoundedGraph, type Catalog } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
+import { raisedAssessment, type RaisedSocket } from "../../site/raised-socket";
 import type { SiteFloorSocket } from "../../site/socket";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
@@ -148,6 +149,9 @@ export interface SiteStockRecipe {
    * projection of named edges in this recipe's main graph, never an overlay
    * that silently changes endpoints or authorizes additional geometry. */
   readonly graphSelection?: { readonly operation: string; readonly maxEdges: number };
+  /** Local mouth, in metres. Each opted-in native verifier receives this
+   * immutable copy; pairing is mandatory even without a semantic measured goal. */
+  readonly raisedSocket?: RaisedSocket;
   /** Host-owned (host, dependent, address) -> Boolean hard predicate.
    * The operation, constructor and contact policy all enter the catalog
    * digest; the implementation remains local to the trusted supplier. */
@@ -223,7 +227,11 @@ export interface SiteStockRecipe {
    * preserves legacy readers whose local checks use material defaults. */
   readonly verifySlots?: "native/v1";
   /** Independently inspect actual local triangles and attributed part ranges at this detail. */
-  readonly verify?: (item: SiteItem, geometry: SiteGeometry) => boolean;
+  readonly verify?: (
+    item: SiteItem,
+    geometry: SiteGeometry,
+    raisedSocket?: RaisedSocket,
+  ) => boolean;
 }
 
 /** Realm-local trusted recipe index. Serialized commands and recovered Worlds carry only keys.
@@ -331,6 +339,9 @@ export function siteStockRegistry(
     const row = Object.freeze({
       ...recipe,
       ...(selection && { graphSelection: Object.freeze({ ...selection }) }),
+      ...(recipe.raisedSocket !== undefined && {
+        raisedSocket: Object.freeze({ ...recipe.raisedSocket }),
+      }),
       ...(recipe.walkApproach && { walkApproach: Object.freeze({ ...recipe.walkApproach }) }),
       services: Object.freeze([...recipe.services]),
     });
@@ -338,6 +349,7 @@ export function siteStockRegistry(
     forms.set(row.form, row);
     offers.set(key, row);
   }
+  const raised = raisedAssessment(forms);
   return Object.freeze({
     policy,
     landscape: landscape && Object.freeze({ ...landscape }),
@@ -347,7 +359,9 @@ export function siteStockRegistry(
         port ? [Object.freeze({ ...port, source: parent, target: dependency })] : [],
       ),
     ),
-    assessments: Object.freeze(assessments.map((s) => Object.freeze({ ...s }))),
+    assessments: Object.freeze(
+      (raised ? [...assessments, raised] : assessments).map((s) => Object.freeze({ ...s })),
+    ),
     rows: Object.freeze([...forms.values()]),
     hasWalkApproach,
     hasMeasurements: measurements.size !== 0,
@@ -588,7 +602,12 @@ export function stockExtents(
           receipt.accept(geometry);
           receipt.finish(geometry);
         }
-        if (!recipe.verify?.(item, geometry)) return;
+        if (
+          !(recipe.raisedSocket
+            ? recipe.verify?.(item, geometry, recipe.raisedSocket)
+            : recipe.verify?.(item, geometry))
+        )
+          return;
       }
     } catch (error) {
       if ("cause" in interrupted) throw interrupted.cause;

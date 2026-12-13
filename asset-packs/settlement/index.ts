@@ -1,4 +1,10 @@
 export * from "./parcels/frontage-placement";
+export {
+  pairSockets,
+  sameRaisedSocket,
+  type UpperSocket,
+  type RaisedSocket,
+} from "./site/raised-socket";
 export * from "./hall-stair";
 export {
   parcelApproachVersion,

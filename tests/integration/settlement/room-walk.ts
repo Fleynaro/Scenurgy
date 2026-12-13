@@ -27,6 +27,8 @@ interface Handoff {
   readonly owner: string;
   readonly part: string;
   readonly passage: string;
+  /** Quads name a walk target by their diagonal midpoint; native room fans already start at their centre. */
+  readonly tileCentre?: boolean;
 }
 
 /** @param plan - A real decoded foreground survey. @param mesh - Joined
@@ -58,7 +60,9 @@ export function roomCircuit(
   for (const b of mesh.batches)
     for (const run of b.parts) {
       if (handoff && run.owner === handoff.owner && run.part === handoff.part)
-        destination = point(b, 3 * run.firstFace);
+        destination = handoff.tileCentre
+          ? middle(point(b, 3 * run.firstFace), point(b, 3 * run.firstFace + 2))
+          : point(b, 3 * run.firstFace);
       if (run.owner !== host.id) continue;
       if (/\.(?:tread|floor)\.deck$/u.test(run.part)) inventory.add(run.part);
       const name = /^cell\.n_([^.]+)\.floor\.deck$/u.exec(run.part)?.[1];

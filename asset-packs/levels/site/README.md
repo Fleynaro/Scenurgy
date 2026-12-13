@@ -443,6 +443,17 @@ This is a parcel-to-parcel transfer in a single survey, **not** a second
 street terminal, a ground cut, a cave, arbitrary routing or a change to
 the default Player. Existing 1.13 and 1.14 receipts stay closed.
 
+### Independent upper receiver
+
+Use `linkedRooms(lowerM, upperM, column, "opposed-upper/v1")` to opt
+into **1.16.0**. The sketch and selected directed edge are unchanged.
+The measured aperture is now 2.5 × 3 m and the one-to-one survey check
+comes from [independent stock declarations](../../settlement/site/raised-socket.ts),
+not a lookup of two room names. Besides the room receiver, you can
+install [Hollow's carved ledge](../../settlement/specialists/site/README.md#raised-rock-ledge)
+and request `hollow:RockLedge` instead. No extra placement grant or
+rear street access follows. Omitting the fourth argument retains 1.15.
+
 ## Fitting a supplied shell
 
 The [partition provider](fit-out.ts) consumes the typed

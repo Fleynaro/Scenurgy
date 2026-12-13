@@ -2,7 +2,13 @@ import type {
   SiteProviderLink,
   SiteProviderPack,
 } from "@scenurgy/settlement-pack/specialists/input";
-import type { SiteItem } from "@scenurgy/settlement-pack";
+import {
+  pairSockets,
+  sameRaisedSocket,
+  type SiteItem,
+  type UpperSocket,
+  type RaisedSocket,
+} from "@scenurgy/settlement-pack";
 import { cell, slab, slices, conflict, type Cell, type Run, type Socket } from "../plan/spatial";
 import { arrivingAt } from "./relay";
 import { nodeId, seatLandings, type TierPitches } from "./circulation";
@@ -10,7 +16,7 @@ import { datum, lining, stairCount } from "./plan";
 import { buildWing, mount } from "./project";
 import { supportedNetwork } from "./circuit";
 import { circulationOperation, verifyCirculation } from "./survey-network";
-import { crossing, pairSockets, receives, type UpperSocket } from "./read-exchange";
+import { crossing, receives } from "./read-exchange";
 
 const upperExit = "rooms:upperExit";
 
@@ -80,6 +86,7 @@ function selection(item: SiteItem) {
 /** @param pack - Closed, calibrated three-storey pack. @param form - Exact eligible recipe.
  * @param pitches - The two independently verified rises, in metres.
  * @param column - One immutable off-axis position in the station domain.
+ * @param shared - Install the independent cross-pack 3 m aperture contract.
  * @returns A distinct, opt-in reader. The exterior half depends on the
  * named graph edge, never on a room label or a relative street offset. */
 export function connectRelay(
@@ -87,20 +94,31 @@ export function connectRelay(
   form: string,
   pitches: TierPitches,
   column: number,
+  shared = false,
 ): SiteProviderPack {
   const relay = pack.recipes.find((r) => r.form === form);
   if (!relay || ![-2, -1, 1, 2].includes(column)) throw RangeError("Invalid landing station");
   const version =
-    "1.15.0-" + pitches.map((m) => (m * 512) / stairCount).join(".") + "." + String(column + 2);
+    (shared ? "1.16.0-" : "1.15.0-") +
+    pitches.map((m) => (m * 512) / stairCount).join(".") +
+    "." +
+    String(column + 2);
   const source: UpperSocket = {
     side: -1,
     x: column * 8,
     y: datum + pitches[0] + pitches[1],
     width: 2.5,
-    height: 2.625,
+    height: shared ? 3 : 2.625,
   };
   const target: UpperSocket = { ...source, side: 1, x: 0 };
+  const departure: RaisedSocket | undefined = shared
+    ? Object.freeze({ ...source, contract: "opposed-upper/v1" as const })
+    : undefined;
+  const arrival: RaisedSocket | undefined = shared
+    ? Object.freeze({ ...target, contract: "opposed-upper/v1" as const })
+    : undefined;
   const issuer: SiteProviderLink = {
+    ...(departure && { raisedSocket: departure }),
     ...relay,
     version,
     graphSelection: { operation: upperExit, maxEdges: 1 },
@@ -134,7 +152,8 @@ export function connectRelay(
       );
       project(frame, item, ...args);
     },
-    verify(item, mesh) {
+    verify(item, mesh, installed) {
+      if (!sameRaisedSocket(departure, installed)) return false;
       const topology = item.topology;
       if (!topology?.selection) return relay.verify(item, mesh);
       const edge = selection(item);
@@ -154,6 +173,7 @@ export function connectRelay(
     },
   };
   const receiver: SiteProviderLink = {
+    ...(arrival && { raisedSocket: arrival }),
     form: "rooms:Annex",
     type: "rooms:Annex",
     provider: "rooms:build.Annex",
@@ -186,7 +206,10 @@ export function connectRelay(
       mount(frame, opened, seed, true, true, undefined, true);
       mount(frame, run, seed, true, true, undefined, true);
     },
-    verify: (item, mesh) => item.floors === 1 && receives(mesh, item, "landing", target),
+    verify: (item, mesh, installed) =>
+      sameRaisedSocket(arrival, installed) &&
+      item.floors === 1 &&
+      receives(mesh, item, "landing", target),
   };
   return {
     ...pack,
@@ -215,13 +238,17 @@ export function connectRelay(
     recipes: [...pack.recipes.map((r) => (r === relay ? issuer : r)), receiver],
     assessments: [
       ...(pack.assessments ?? []),
-      pairSockets(version, (item) =>
-        item.form === receiver.form
-          ? target
-          : item.form === issuer.form && selection(item)
-            ? source
-            : undefined,
-      ),
+      ...(shared
+        ? []
+        : [
+            pairSockets("rooms:pairedOpenings", version, (item) =>
+              item.form === receiver.form
+                ? target
+                : item.form === issuer.form && selection(item)
+                  ? source
+                  : undefined,
+            ),
+          ]),
     ],
   };
 }

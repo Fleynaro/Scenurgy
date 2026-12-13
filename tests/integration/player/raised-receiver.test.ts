@@ -10,7 +10,7 @@ import {
   stockExtents,
 } from "@scenurgy/settlement-pack";
 import { restoreSite, siteDraft, siteGeneration } from "@scenurgy/settlement-pack/specialists";
-import { rootedSitePack } from "@scenurgy/settlement-pack/specialists/input";
+import { rootedSitePack, raisedGallerySitePack } from "@scenurgy/settlement-pack/specialists/input";
 import { calibratedRooms, linkedRooms, stackedRooms } from "@scenurgy/levels-pack/site-stock";
 import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
 import { sampledRoomsCompanions } from "../../../apps/client/composition/site/sampled-rooms.edition";
@@ -34,8 +34,12 @@ function graph(...arcs: string[]) {
     edges: arcs.map((id) => ({ id, from: id.slice(0, 1), to: id.slice(1) })),
   };
 }
-async function publish(kind?: "orphan" | "misaligned" | "closed" | "reversed") {
-  const kit = await installed();
+async function publish(
+  kind?: "orphan" | "misaligned" | "closed" | "reversed",
+  kitArg?: Awaited<ReturnType<typeof installed>>,
+  receiver: "rooms:Annex" | "hollow:RockLedge" = "rooms:Annex",
+) {
+  const kit = kitArg ?? (await installed());
   const root = playerGenesis(
     allocatePlayerDraft(parseWorldSeed(38017), "e5959731-5096-4346-b26e-0006c5509133"),
     kit.metadata.lock,
@@ -60,7 +64,7 @@ async function publish(kind?: "orphan" | "misaligned" | "closed" | "reversed") {
         : [
             {
               id: "annex",
-              form: "rooms:Annex",
+              form: receiver,
               pin: [kind === "misaligned" ? 18 : 17, 4],
               facing: "south",
             } as const,
@@ -305,3 +309,193 @@ it.each(["orphan", "misaligned", "closed", "reversed"] as const)(
   },
   35000,
 );
+
+const shared = linkedRooms(lower, upper, 1, "opposed-upper/v1");
+const withRock = (rock: typeof offered, pack = shared) =>
+  installPinnedSiteProviders(
+    sampledRoomsCompanions.filter(([ns]) => ns !== "habitat" && ns !== "hollow"),
+    [pack, rootedSitePack, rock],
+  );
+it("joins a real Nature boundary in a cold World and walks from the street to the sheltered end and back", async () => {
+  const rock = await raisedGallerySitePack(0.09 + lower + upper);
+  const { kit, root, journal, result } = await publish(
+    undefined,
+    await withRock(rock),
+    "hollow:RockLedge",
+  );
+  expect(result, JSON.stringify(result).slice(0, 600)).toMatchObject({ kind: "Committed" });
+  const cold = WorldJournal.recover(root, structuredClone(journal.captureRootCheckpoint()));
+  await expect(restoreSite(cold, undefined, await installed())).rejects.toThrow();
+  const altered = await withRock(await raisedGallerySitePack(0.09 + lower + upper + 1 / 512));
+  expect(altered.metadata.lock).not.toBe(kit.metadata.lock);
+  await expect(restoreSite(cold, undefined, altered)).rejects.toThrow();
+  // Reinstall both suppliers, not just a second reader of a retained mesh.
+  const fresh = await withRock(
+    await raisedGallerySitePack(0.09 + lower + upper),
+    linkedRooms(lower, upper, 1, "opposed-upper/v1"),
+  );
+  expect(fresh.metadata.lock).toBe(kit.metadata.lock);
+  const damaged = badLedge(rock, "screen");
+  const replacement = await withRock(damaged.pack);
+  expect(replacement.metadata.lock).toBe(kit.metadata.lock);
+  await expect(restoreSite(cold, undefined, replacement)).rejects.toThrow();
+  expect(damaged.edits()).toBeGreaterThan(0);
+  for (const detail of ["far", "near"] as const) {
+    const { request, plan, readback } = await restoreSite(cold, undefined, fresh, undefined, {
+      detail,
+      maxBytes: siteOutputBytes,
+      signal,
+    });
+    const tower = plan.placed.find((p) => p.id === "tower"),
+      annex = plan.placed.find((p) => p.id === "annex");
+    assert(tower && annex);
+    expect(annex.form).toBe("hollow:RockLedge");
+    expect(tower.topology?.selection?.edges).toEqual(["cd"]);
+    expect(verifySite(request, plan, fresh.stock)).toBe(true);
+    const mesh = buildSiteGeometry(plan, detail, 0, plan.size, undefined, fresh.stock);
+    const proof = readback?.open(request, plan, root.catalog, detail, signal);
+    assert(proof);
+    proof.accept(0, mesh);
+    const bytes = proof.finish(mesh);
+    expect(bytes).toBeLessThan(siteOutputBytes);
+    const contact = new Map<string, Set<number>>();
+    for (const b of mesh.batches)
+      for (const run of b.parts) {
+        if (run.part !== "rock.walk.lip" && run.part !== "link.transfer.bay.0.floor.deck") continue;
+        const lip = contact.get(run.part) ?? new Set<number>();
+        for (let i = 3 * run.firstFace; i < 3 * (run.firstFace + run.faceCount); i++) {
+          const j = 3 * Number(b.indices[i]);
+          if (b.positions[j + 2] === -38 && b.positions[j + 1] === 6)
+            lip.add(Number(b.positions[j]));
+        }
+        contact.set(run.part, lip);
+      }
+    // Different tessellations of the same 2.5 m interface. The shelf's
+    // five supported cells exactly cover the measured lip on both tiers.
+    expect(contact.get("rock.walk.lip")).toEqual(new Set([6.75, 7.25, 7.75, 8.25, 8.75, 9.25]));
+    expect(contact.get("link.transfer.bay.0.floor.deck")).toEqual(new Set([6.75, 9.25]));
+    const moves =
+      detail === "near"
+        ? await walkRooms(plan, mesh, tower, [50 / 512, 46 / 512], {
+            owner: annex.id,
+            part: "rock.walk.end",
+            passage: "rock.walk.lip",
+            tileCentre: true,
+          })
+        : 0;
+    if (detail === "near") expect(moves).toBeGreaterThan(1200);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.info({ detail, bytes, moves, lock: kit.metadata.lock });
+  }
+}, 35000);
+
+function badLedge(rock: typeof offered, fault: "screen" | "ceiling" | "shift") {
+  const row = rock.recipes.find((r) => r.type === "hollow:RockLedge");
+  assert(row);
+  let edits = 0;
+  const seen: string[] = [];
+  const faulty: typeof row = {
+    ...row,
+    build(frame, ...args) {
+      const emit = frame.mesh.face.bind(frame.mesh);
+      if (!frame.fine)
+        frame.mesh.face = (...face) => {
+          if (fault === "ceiling" && face[1] === "rock.soffit") {
+            edits++;
+            return;
+          }
+          if (face[1] === "rock.walk.lip") {
+            if (fault === "screen") {
+              face[9] = false;
+              edits++;
+            }
+            if (fault === "shift") {
+              face[4] = face[4].map(([x, y, z]) => [x, y + 2 ** -21, z]);
+              edits++;
+            }
+          }
+          emit(...face);
+        };
+      try {
+        row.build(frame, ...args);
+      } finally {
+        frame.mesh.face = emit;
+      }
+    },
+    verify(item, mesh, port) {
+      const ok = row.verify(item, mesh, port);
+      seen.push(mesh.detail + ":" + String(ok));
+      return ok;
+    },
+  };
+  return {
+    faulty,
+    seen,
+    edits: () => edits,
+    pack: { ...rock, recipes: rock.recipes.map((r) => (r === row ? faulty : r)) },
+  };
+}
+const shelf = {
+  id: "shelf",
+  form: "hollow:RockLedge",
+  width: 3,
+  depth: 3,
+  floors: 1,
+  support: "land",
+  entrance: false,
+  style: { period: 0.2, richness: 0.3, hue: 250 },
+} as const;
+it("requires actual Nature cover and solid unshifted lips on each projected tier", async () => {
+  const rock = await raisedGallerySitePack(0.09 + lower + upper);
+  for (const fault of ["screen", "shift", "ceiling"] as const) {
+    const bad = badLedge(rock, fault);
+    expect(stockExtents(shelf, 4, 33, undefined, siteStockRegistry([bad.faulty]))).toBeUndefined();
+    expect(bad.edits()).toBeGreaterThan(0);
+    expect(bad.seen).toEqual(["near:true", "far:false"]);
+  }
+});
+it("binds sealed Nature descriptors to their measured source and keeps finite envelope limits", async () => {
+  for (const [sill, inside] of [
+    [2, 4],
+    [7, 12],
+  ] as const) {
+    const pack = await raisedGallerySitePack(sill, inside);
+    const row = pack.recipes.find((r) => r.form === shelf.form);
+    assert(row?.raisedSocket);
+    const port = row.raisedSocket;
+    expect(stockExtents(shelf, 4, 33, undefined, siteStockRegistry([row]))).toBeDefined();
+    expect(
+      stockExtents(
+        shelf,
+        4,
+        33,
+        undefined,
+        siteStockRegistry([{ ...row, raisedSocket: { ...port, x: 0.5 } }]),
+      ),
+    ).toBeUndefined();
+    expect(() => siteStockRegistry([{ ...row, raisedSocket: { ...port, width: 2.51 } }])).toThrow(
+      "Invalid raised aperture",
+    );
+    expect(() => siteStockRegistry([{ ...row, entrance: true }])).toThrow(
+      "Invalid raised aperture",
+    );
+  }
+  await expect(raisedGallerySitePack(3, 13)).rejects.toThrow("Unsupported");
+  await expect(raisedGallerySitePack(1.9)).rejects.toThrow("Unsupported");
+});
+it("never matches a Nature receiver to a legacy room or a closed host", async () => {
+  const rock = await raisedGallerySitePack(0.09 + lower + upper);
+  for (const [input, pack] of [
+    [undefined, offered],
+    ["closed", shared],
+  ] as const) {
+    const { journal, result } = await publish(
+      input,
+      await withRock(rock, pack),
+      "hollow:RockLedge",
+    );
+    expect(result).toMatchObject({ kind: "Unresolved" });
+    expect(journal.head().revision).toBe(0);
+    expect(journal.commandReceipts(undefined, 1)).toHaveLength(0);
+  }
+}, 35000);

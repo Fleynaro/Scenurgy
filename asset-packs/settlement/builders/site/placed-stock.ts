@@ -104,7 +104,13 @@ export function materializeMeasuredPlacedStock(
     const placement = optics.seal(flight?.bytes ?? 0);
     placement.accept(geometry);
     const slotBytes = placement.finish(geometry);
-    if (row.verifySlots && !row.verify(item, geometry)) return;
+    if (
+      row.verifySlots &&
+      !(row.raisedSocket
+        ? row.verify(item, geometry, row.raisedSocket)
+        : row.verify(item, geometry))
+    )
+      return;
     return { geometry, slotBytes };
   } catch {
     // Missing or incompatible exact geometry must not publish an envelope.
