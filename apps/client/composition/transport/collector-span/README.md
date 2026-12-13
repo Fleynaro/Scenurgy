@@ -71,3 +71,35 @@ the prospective cut/fill and level seats against every affected parcel and
 neighboring page. Only then may replay prove a new fourth arm at each T and
 independently verify the intervening wet span. No old cap, doorway or bearing
 can be rewritten by this read. Page and exact-face limits remain unchanged.
+
+## Measure an occupied collector joint
+
+[The optional read](mated.ts) is the positive counterpart to the closed
+river-facing returns. Call `inspectCollectorJoint` with one original or
+recovered World journal, a frontage group, **two adjacent signed station
+addresses** in either order, hard per-lane and per-clear-walk minima in
+millimetres, a horizontal bearing length per side (250–1000 mm in 125 mm
+steps) and a cancellation signal. A successful `AlreadyJoined` observation
+is an occupied connection. It is **not** a free opening, a geometry edit,
+a bridge seat of any structural depth, a new reservation or permission to
+publish. Use `current()` before relying on the transient read.
+
+The read requires an authenticated single-birth Site, existing signed motor
+junction and ordinary adjoining strip in the same district. The narrow
+receiver covers two otherwise unoccupied exterior pages and half-metre
+pitches. It proves both travel strips, both flush kerbs and both clear
+footways on either side in near/far render geometry and the original
+physical contacts. It never rebuilds a contact from the far visual tier.
+One page must own the full, level soil collar across the seam. The same
+8,192-face measurement limit, exact rectangle bounds and original 3 MiB
+per-page charges apply. A missing side, protected landing, off-grade soil,
+third-page requirement or unmeasurable receipt returns no evidence.
+
+The [bank and joint tests](../../../../../tests/integration/spatial/collector-banks.test.ts)
+cover longitudinal and transverse arms, both horizontal axes and reversed
+cold reads. On flat sites, seeds 9811 and 7376 give 3 m and 3.25 m per
+lane and approximately 1.13 m of clear walk. The read checks each delivered
+Float32 cut without rounding up to the nominal width; the small difference
+in the strict minimum test is numerical, not a distinct sidewalk design.
+The observed ground is level 750 mm **along** each side of the join,
+45 mm below the existing running surface. This is not a test of a new slab.

@@ -40,9 +40,13 @@ import {
 import { type Face, type Point, clippedPatchElevation } from "@scenurgy/generation/routes/mesh";
 import { literalScale as L } from "@scenurgy/settlement-pack/transport/literal-exact";
 import { corners } from "../settlement/street-lanes";
+import {
+  inspectCollectorJoint,
+  type CollectorJoint,
+} from "../../../apps/client/composition/transport/collector-span/mated";
 const id = (x: string) => parseDurableId("banklink:" + x, "");
 const signal = new AbortController().signal;
-async function verifyBanks(seed: number, pitch: number, lane: number, rotate: boolean) {
+async function bankWorld(seed: number, pitch: number, lane: number, rotate: boolean, relief = 2) {
   const [kit, host] = await Promise.all([bundledSite(), installedWorldGeneration()]);
   const genesis = {
     world: id("head"),
@@ -76,7 +80,7 @@ async function verifyBanks(seed: number, pitch: number, lane: number, rotate: bo
     style: { hue: 192, period: 0.8, richness: 0.4 },
     rivers: 0,
     lakes: 0,
-    relief: 2,
+    relief,
     vegetation: 0,
     items: [],
     links: [],
@@ -103,6 +107,11 @@ async function verifyBanks(seed: number, pitch: number, lane: number, rotate: bo
   const saved = journal.captureRootCheckpoint();
   const cold = WorldJournal.recover(genesis, structuredClone(saved));
 
+  return { kit, xy, journal, cold, saved };
+}
+
+async function verifyBanks(seed: number, pitch: number, lane: number, rotate: boolean) {
+  const { kit, xy, journal, cold, saved } = await bankWorld(seed, pitch, lane, rotate);
   // Resolve from a new signed field twice: once from the committing journal,
   // once from an independent checkpoint replay, never from a reused mesh.
   async function observe(source: WorldJournal) {
@@ -352,5 +361,128 @@ it.each([
 ] as const)(
   "restores real motor lips but no open collector pair over the river, seed %i",
   verifyBanks,
+  45000,
+);
+
+// Opposite axes, different signed pages and lane widths. The retained
+// road is an occupied joint: it never becomes an available bridge socket.
+it.each([
+  [
+    9811,
+    8.5,
+    3,
+    false,
+    "homes",
+    [
+      [-25, 15],
+      [-24, 15],
+    ],
+    0,
+  ],
+  [
+    7376,
+    9,
+    3.25,
+    true,
+    "shops",
+    [
+      [23, -17],
+      [23, -16],
+    ],
+    2,
+  ],
+] as const)(
+  "measures both occupied sides across a signed page seam, seed %i",
+  async (seed, pitch, lane, rotate, zone, pair, axis) => {
+    const { journal, cold, saved } = await bankWorld(seed, pitch, lane, rotate, 0);
+    const request: CollectorJoint = {
+      pair,
+      zone,
+      minimumLaneMm: lane * 1000,
+      minimumWalkMm: 1120,
+      bearingMm: 750,
+    };
+    const first = await inspectCollectorJoint(journal, request, signal);
+    if (!first) throw Error("No mated cut");
+    const second = await inspectCollectorJoint(
+      cold,
+      { ...request, pair: [pair[1], pair[0]] },
+      signal,
+    );
+    expect(second?.fingerprint).toBe(first.fingerprint);
+    expect(first.kind).toBe("AlreadyJoined");
+    expect(first.current()).toBe(true);
+    expect(first.axis).toBe(axis);
+    expect(first.lanes).toEqual([lane, lane]);
+    expect(first.bed).toBe(0);
+    expect(first.top).toBe(Math.fround(0.045));
+    for (const m of first.clearWalks) expect(m).toBeCloseTo(1.13, 4);
+    expect(Math.max(...first.bytes)).toBeLessThan(densePageBytes);
+    expect(first.faces).toBeLessThan(8192);
+    const probe = (change: Partial<CollectorJoint>) =>
+      inspectCollectorJoint(cold, { ...request, ...change }, signal);
+    expect(await probe({ minimumLaneMm: lane * 1000 + 1 })).toBeUndefined();
+    // A nominal 1.13 m walk does not authorize even a fraction over
+    // the smaller actual float cut. Keep both shoulders, not their average.
+    expect(await probe({ minimumWalkMm: 1130 })).toBeUndefined();
+    if (rotate) {
+      expect(
+        await probe({
+          zone: "homes",
+          pair: [
+            [16, -17],
+            [15, -17],
+          ],
+        }),
+      ).toBeUndefined(); // lot collar
+      expect(
+        await probe({
+          pair: [
+            [23, -17],
+            [22, -17],
+          ],
+        }),
+      ).toBeUndefined(); // no river arm
+    } else {
+      // An already mated transverse T with the junction on the high page.
+      const branch = await probe({
+        zone: "shops",
+        pair: [
+          [-25, 40],
+          [-25, 39],
+        ],
+      });
+      expect(branch?.axis).toBe(2);
+      expect(branch?.lanes).toEqual(first.lanes);
+    }
+    expect(cold.captureRootCheckpoint()).toEqual(saved);
+    const blocked = await bankWorld(seed, pitch, lane, rotate);
+    expect(await inspectCollectorJoint(blocked.cold, request, signal)).toBeUndefined();
+    // Check the actual failed seat independently. Equal dry station heights
+    // are insufficient: this strip also cuts triangles from off-axis neighbours.
+    const { plan, request: original } = await restoreSite(blocked.cold, undefined, blocked.kit);
+    const field = planSiteFrontier(original, plan, blocked.kit.stock, blocked.kit);
+    if (field.kind !== "Planned") throw Error("No recovered terrain");
+    const a = pair[0],
+      b = pair[1],
+      y = field.sample(a[0], a[1]).y;
+    expect(field.sample(b[0], b[1]).y).toBe(y);
+    const ground = await read(field, [Math.floor(a[0] / M), Math.floor(a[1] / M)]);
+    const floor = splitGroundSheet(ground.near, ground.body);
+    if (!floor) throw Error("No indexed ground");
+    const seam = (M * pitch) / 2;
+    const seat = box(
+      { axis, center: seam - pitch / 2, top: y + 0.045, bed: y, lane, walk: pitch / 2 - lane },
+      seam - 0.75,
+      seam + 0.75,
+    );
+    const survey = new Survey();
+    for (const stream of [floor.geometry, floor.collision]) {
+      const soil = survey.read(stream, seat);
+      if (!soil) throw Error("No soil read");
+      expect(full(soil.faces.map(project), seat, 0)).toBe(true);
+      expect(full(soil.faces, seat, y)).toBe(false);
+    }
+  },
   45000,
 );
