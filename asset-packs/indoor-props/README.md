@@ -4,6 +4,14 @@
 
 The optional [Site connector](site-stock.ts) supplies `props:Hamper`, `props:Pail` and `props:TravelChest` as separate storage choices. Local palette, period and richness vary basket coverage, bail angle, coffer trim and hardware. The connector measures indexed ground-bearing faces at both detail tiers before admission; no universal support port is assumed for other Gallery articles. See [furnishing a measured room](../levels/site/README.md).
 
+Hosts can explicitly install the separately versioned
+`staticDisplaySiteStock` from the [display connector](site-display.ts) for new Site worlds. The
+[standing sandglass](decor/hourglass/README.md#optional-site-stock) projects
+its qualified sand, glass and frame substrates through the ordinary Site
+contract without a core material alias. It does not become an active
+Standard supplier, receive a mounting/clock/illumination operation or
+change storage pack `props@1.0.0`.
+
 This pack owns loose and mounted indoor objects distinct from room-scale furniture. The model library discovers the pack's trusted Gallery entry. Per-item presets are ordinary editable assignments; parts, materials, styles and eras do not select separate engines. These builders may expose independently inspectable construction evidence, but the Gallery entry does not grant World placement.
 
 ## Kitchen

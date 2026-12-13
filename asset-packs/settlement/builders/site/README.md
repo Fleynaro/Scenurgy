@@ -51,6 +51,16 @@ A provider may declare `serviceCapacity` as an integer number of distinct simult
 
 [Fabrication](fabrication.ts) connects independent metric providers to the established survey and mesh stream. It accepts right-handed native SDK triangles in metres. The only transform is a quarter turn and a translation into the owner's frame. Normals rotate without translation. Each range keeps the builder's complete local surface slot and World owner. Attribute and budget checks reject unknown substrates, missing swatches, malformed ranges, out-of-bounds indices and unsupported skin or vertex colours. The existing site PBR families share draws; the native palette supplies exact sRGB colour per role. This does not reproduce each standalone per-swatch roughness or coating. Glazing stays transmissive and physically solid. Surface collision is derived from the emitted site mesh, not a second invisible copy of the native collider inventory.
 
+An optional provider may version its fabrication with a complete
+`substrateFamilies` projection over the exact qualified SDK substances it
+actually emits. The common projector validates each face run against the
+same native appearance, substance, optical and contact inventory before
+selecting a shared draw family. A map is bounded to 64 native symbols; it
+cannot supply a missing slot, promote opaque stock to glass, or declare
+water or lighting effects. This removes the need to amend the historical
+core alias list for each newly installed material. Omitting the map keeps
+the historical material path and native recipe identities unchanged.
+
 The whole-site detail levels use the native middle and distant schedules. Neither the camera nor distance determines the logical owner, construction assignment, seed or site reservation. The independent site readback measures both levels, verifies the graded envelope and calls the supplying package's contact probe. The native fine schedule is not co-resident in this projection. A large installation remains constrained by the shared solver's work budget, 65,536 faces per stock per tier and the compute pool's 5 MiB mesh pages.
 
 ### Native flat-grade fixtures

@@ -10,6 +10,20 @@ import { sitePalette } from "./palette";
 import { enrolledGroundSurvey } from "./native-ground";
 import type { SiteGeometry, SiteMaterial, SitePoint, Stock } from "./stream";
 
+/** Only existing non-emissive surface families are opt-in projections.
+ * Water and light have renderer-wide behavior and need their own adapters. */
+type NativeDrawFamily = Exclude<SiteMaterial, "water" | "light">;
+const nativeDrawFamilies = new Set<SiteMaterial>([
+  "earth",
+  "stone",
+  "wood",
+  "roof",
+  "leaf",
+  "cloth",
+  "metal",
+  "glass",
+]);
+
 /** One independent native survey. No asset is scaled to fill a painted region.
  * Batches use SDK winding, X/Y-up/Z metres and the common site-facing +Z. */
 export interface SiteFabrication {
@@ -27,6 +41,10 @@ export interface SiteFabrication {
   readonly appearances?: Readonly<Record<string, string>>;
   /** Native substrate namespace when the SDK uses qualified substance.* symbols. */
   readonly substancePrefix?: string;
+  /** Provider-owned Site rendering for complete, qualified SDK substrates.
+   * When supplied, every emitted slot must have an entry. Appearance, opacity
+   * and contact still come from the exact native inventory, never this map. */
+  readonly substrateFamilies?: Readonly<Record<string, NativeDrawFamily>>;
   /** Parts whose native construction independently assigns a rigid collider. */
   readonly solidParts?: ReadonlySet<string>;
   /** Registration of the native datum relative to the level parcel centre. */
@@ -193,6 +211,26 @@ function nativeSlots(result: SiteFabrication, namespace: string) {
   };
 }
 
+/** @param result - A trusted enrolled realization, never Director data.
+ * @param namespace - Its exact native inventory namespace.
+ * @returns Bounded pack declarations keyed by full SDK substance, not batch or paint.
+ * Existing suppliers opt in by versioning their recipe; no old mapping changes. */
+function nativeFamilies(result: SiteFabrication, namespace: string | undefined) {
+  const rows = result.substrateFamilies;
+  if (!rows) return;
+  if (!namespace || !result.slots || !result.solidParts)
+    throw Error("Native Site finish projection requires explicit slots and contact");
+  const prefix = result.substancePrefix ?? namespace + ":";
+  const table = new Map<string, NativeDrawFamily>();
+  for (const [substance, family] of Object.entries(rows)) {
+    if (table.size >= 64 || !substance.startsWith(prefix) || !nativeDrawFamilies.has(family))
+      throw Error("Invalid native Site finish projection");
+    parseSymbol(substance, "/site/projectedSubstance");
+    table.set(substance, family);
+  }
+  return table;
+}
+
 /** @param frame - Orientation, owner, measured envelope and bounded mesh stream.
  * @param slotNamespace - Independently enrolled slot provider, if any.
  * @param result - Native SDK batches, already in metres at their physical datum.
@@ -204,8 +242,9 @@ export function projectSiteAsset(
   slotNamespace?: string,
 ): void {
   if (!!slotNamespace !== !!result.slots) throw Error("Incomplete native slot enrollment");
+  const families = nativeFamilies(result, slotNamespace);
   const resolve =
-    (frame.mesh.observeSlots || result.substancePrefix) && slotNamespace
+    (frame.mesh.observeSlots || result.substancePrefix || families) && slotNamespace
       ? nativeSlots(result, slotNamespace)
       : undefined;
   const origin = result.offset ? frame.child(result.offset) : frame;
@@ -226,7 +265,9 @@ export function projectSiteAsset(
       positions.length % 3
     )
       throw Error("Unsupported native surface binding");
-    const material = finish(substance);
+    // Preserve the historical one-family-per-batch path without resolving
+    // extra slots when there is no new pack-declared projection.
+    const historical = families ? undefined : finish(substance);
     let cursor = 0;
     const vertex = (i: number) => {
       const index = indices[i];
@@ -252,7 +293,12 @@ export function projectSiteAsset(
         throw Error("Broken native slot partition");
       const surface = resolve?.(slot, id, substance),
         optical: OpticalSurface | undefined = surface?.optical,
-        solid = surface && result.solidParts?.has(surface.part);
+        solid = surface && result.solidParts?.has(surface.part),
+        family = surface && families?.get(surface.substance);
+      if (families && (!family || (family === "glass") !== (optical?.kind === "transmissive")))
+        throw Error("Missing or incompatible native Site finish");
+      const material = family ?? historical;
+      if (!material) throw Error("Unbound native Site finish");
       while (cursor < end) {
         const a = vertex(cursor),
           b = vertex(cursor + 1),

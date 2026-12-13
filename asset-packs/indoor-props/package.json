@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./site-stock": "./site-stock.ts",
+    "./site-display": "./site-display.ts",
     "./gallery": "./gallery.ts",
     "./home": "./home/gallery.ts",
     "./technical": "./technical/gallery.ts"

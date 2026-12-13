@@ -3,6 +3,7 @@ import {
   siteAssetPack,
   sitePalette,
   type SiteAssetOffer,
+  type SiteFabrication,
   type SiteGeometry,
   type SiteStyle,
 } from "@scenurgy/settlement-pack";
@@ -50,23 +51,37 @@ function bears(mesh: SiteGeometry) {
   return area > 0.0005 && left < 0 && right > 0 && back < 0 && front > 0;
 }
 
+/** Native stock adapters do not invent a mounting or force an abstract service.
+ * Both the parcel and any surface family are owned by the installed offer. */
+interface StockUse extends Pick<SiteAssetOffer, "services" | "parcel" | "useApproach"> {
+  readonly substrateFamilies?: NonNullable<SiteFabrication["substrateFamilies"]>;
+  /** Nonrigid native substrates do not become collision triangles in this offer. */
+  readonly passiveSubstances?: ReadonlySet<string>;
+}
+const storage: StockUse = {
+  services: ["site:Storage"],
+  parcel: { widthM: 0.92, depthM: 0.86 },
+  useApproach: true,
+};
+
 /** @param article - One directly linked native recipe. @param name - Stable role.
  * @param controls - Sparse craft controls, not a preauthored scene.
- * @returns Dry storage stock with exact per-finish semantics. These articles
+ * @param use - Explicit permitted measurement and optional substrate projection.
+ * @returns Dry Homeware stock with exact per-finish semantics. These articles
  * have a static enclosing body but no SDK floor ports; the bearing test is
  * deliberately based on the indexed feet or bottom, not invented ports. */
-function container(
+export function siteStaticArticle(
   article: Article,
   name: string,
   controls: (style: SiteStyle, p: ReturnType<typeof sitePalette>) => GalleryValues,
+  use: StockUse = storage,
 ): SiteAssetOffer {
+  const { passiveSubstances, substrateFamilies, ...offer } = use;
   return {
     name,
     label: article.name,
-    services: ["site:Storage"],
+    ...offer,
     slotNamespace: "homeware",
-    parcel: { widthM: 0.92, depthM: 0.86 },
-    useApproach: true,
     survey(style, _floors, seed, level) {
       const p = sitePalette(style, seed);
       const defaults = at(article.presets, 0).values;
@@ -103,14 +118,17 @@ function container(
         finishPrefix: "homeware:",
         substancePrefix: "homeware:",
         slots: () => slots,
-        solidParts: new Set(slots.map((slot) => slot.part)),
+        solidParts: new Set(
+          slots.filter((slot) => !passiveSubstances?.has(slot.substance)).map((slot) => slot.part),
+        ),
+        ...(substrateFamilies && { substrateFamilies }),
       };
     },
     inspect: (_item, mesh) => bears(mesh),
   };
 }
 const pack = siteAssetPack("props", "1.0.0", {}, [
-  container(hamper, "Hamper", (s, p) => ({
+  siteStaticArticle(hamper, "Hamper", (s, p) => ({
     body: p.cut,
     accent: p.wood,
     courses: 6 + Math.round(8 * s.richness),
@@ -118,14 +136,14 @@ const pack = siteAssetPack("props", "1.0.0", {}, [
     gauge: 5,
     coverage: Math.round(52 + s.period * 25),
   })),
-  container(pail, "Pail", (s, p) => ({
+  siteStaticArticle(pail, "Pail", (s, p) => ({
     body: p.metal,
     accent: p.wood,
     trim: p.accent,
     beads: 1 + Math.round(s.richness * 2),
     angle: Math.round(60 * s.period),
   })),
-  container(coffer, "TravelChest", (s, p) => ({
+  siteStaticArticle(coffer, "TravelChest", (s, p) => ({
     body: p.wood,
     accent: p.cut,
     trim: p.accent,
