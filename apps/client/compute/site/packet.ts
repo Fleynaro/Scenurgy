@@ -30,6 +30,7 @@ import {
   installedPromenade,
   installedPromenadeWalk,
   installedUrbanContinuity,
+  installedUrbanWallShare,
   installedPublicLead,
   validPublicLead,
   fitsCollectorLane,
@@ -216,6 +217,8 @@ function request(v: unknown): v is SiteRequest {
             vec(f.count, 2) &&
             (f.publicLead === undefined || validPublicLead(f.publicLead)) &&
             (f.continuity === undefined || f.continuity === true) &&
+            (f.wallShare === undefined ||
+              (finite(f.wallShare) && f.wallShare > 0 && f.wallShare <= 1)) &&
             (f.walkWidth === undefined ||
               (typeof f.walkWidth === "number" && f.walkWidth >= 0.9 && f.walkWidth < 2.5)) &&
             (f.promenade === undefined ||
@@ -621,6 +624,11 @@ export function payload(
     !installedUrbanContinuity(installation, v.catalog)
   )
     throw Error("Unlinked promenade continuity preference");
+  if (
+    v.request.frontages?.some((z) => z.wallShare !== undefined) &&
+    !installedUrbanWallShare(installation, v.catalog)
+  )
+    throw Error("Unlinked measured wall share");
   if (
     v.request.frontages?.some((z) => z.sharedGrade) &&
     !installedSharedGrade(installation, v.catalog)

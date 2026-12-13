@@ -9,6 +9,7 @@ import { Scene } from "@babylonjs/core/scene";
 import {
   frontierContacts,
   prepareFrontierSolids,
+  type FrontierReady,
   type FrontierSolids,
 } from "../../../apps/client/rendering/site/frontier-contact";
 import { createSolidRayQuery } from "../../../apps/client/physics/physical-ray";
@@ -306,6 +307,7 @@ async function verifyWindow(
   centre: Cell,
   cut?: Awaited<ReturnType<typeof inspectSplit>>,
   control?: SiteFrontier,
+  exercise?: (ready: FrontierReady) => void,
 ) {
   if (!field.growth) throw Error("Missing physical stock");
   const bytes = await readFile(
@@ -378,6 +380,7 @@ async function verifyWindow(
     if (!current) throw Error("Missing resident evidence");
     expect(current.districtOwners.map((o) => o.id)).toEqual([...ids].sort());
     expect(current.premises).toBe(ids.size);
+    exercise?.(current);
     if (!cut) {
       expect(current.premises).toBeGreaterThan(0);
       expect(current.districtOwners.some((o) => o.measured)).toBe(true);
@@ -436,4 +439,102 @@ async function verifyWindow(
     scene.dispose();
     engine.dispose();
   }
+}
+
+/** @param field - Complete cold district. @param axis - Authored direction.
+ * @returns A real two-sided round trip in one admitted Havok contact window.
+ * Pick a transverse pair by its actual nominations, not a known fixture
+ * address. Never ask the actor to walk through a closed exterior door. */
+export async function inspectOppositeAccess(field: SiteFrontier, axis: 0 | 1) {
+  const route = field.plan.blockStreets?.[0],
+    ends = route?.promenade;
+  if (!route || !ends) throw Error("No actual promenade");
+  const [a, b] = ends[0][axis] < ends[1][axis] ? ends : ([ends[1], ends[0]] as const);
+  const cross = axis === 0 ? 1 : 0,
+    pitch = field.plan.cellSize;
+  const roles = field.plan.districts?.filter((p) => p.port === route.port) ?? [];
+  const side = (p: StreetPlot) => Math.sign(p.item.at[cross] - p.front[cross]);
+  const left = roles.find(
+    (p) => side(p) < 0 && roles.some((q) => side(q) > 0 && q.front[axis] === p.front[axis]),
+  );
+  const right = roles.find((q) => side(q) > 0 && q.front[axis] === left?.front[axis]);
+  if (!left || !right) throw Error("Expected two opposed verified entrances");
+  const u = left.front[axis],
+    v = a[cross] + ((u - a[axis] - 2) * (b[cross] - a[cross])) / (b[axis] - a[axis] - 4);
+  const centre: Cell = axis === 0 ? [u, v] : [v, u];
+  const page: Cell = [Math.floor(centre[0] / frontierSide), Math.floor(centre[1] / frontierSide)];
+  let ticks = 0,
+    distance = 0;
+  const peak = await verifyWindow(field, page, undefined, undefined, (ready) => {
+    const { ground, shift } = ready;
+    const start: Cell = [
+      (centre[0] + 0.5 - (page[0] + 0.5) * frontierSide) * pitch + shift[0],
+      (centre[1] + 0.5 - (page[1] + 0.5) * frontierSide) * pitch + shift[1],
+    ];
+    const begin = ground.controller.reset(ground.current(), [
+      start[0],
+      left.item.y + 1.12,
+      start[1],
+    ]);
+    if (begin.kind !== "Placed") throw Error("No street support " + JSON.stringify(begin));
+    const walk = ([X, Z]: Cell) => {
+      for (;;) {
+        const p = ground.controller.snapshot();
+        if (!p || ticks > 2000) throw Error("Cannot reach actual entrance");
+        const dx = X - p.centre[0],
+          dz = Z - p.centre[2],
+          remaining = Math.hypot(dx, dz);
+        if (remaining < 0.0001) break;
+        ground.advance();
+        ticks++;
+        const step = Math.max(remaining, siteWalker.stepMetres);
+        const next = ground.controller.step(ground.current(), [dx / step, dz / step]);
+        if (next.kind !== "Moved") throw Error(JSON.stringify({ next, p, X, Z, ticks }));
+        distance += Math.hypot(
+          next.pose.centre[0] - p.centre[0],
+          next.pose.centre[2] - p.centre[2],
+        );
+      }
+    };
+    for (const owner of [left, right]) {
+      // Reconstruct the actual two entry quads in the live rebased frame.
+      // This includes one possible guest-owned walk on a split foundation.
+      const entry: Cell[] = [];
+      for (const block of occupiedPages(owner.item)) {
+        const mesh = buildFrontierBlock(field, block).geometry;
+        if (!mesh) throw Error("Lost installed entry page");
+        for (const batch of mesh.batches)
+          for (const part of batch.parts) {
+            if (part.owner !== owner.item.id || part.part !== "frontage.walk") continue;
+            for (const [x, , z] of corners(batch, part))
+              entry.push([
+                x + (block[0] - page[0]) * frontierSide * pitch + shift[0],
+                z + (block[1] - page[1]) * frontierSide * pitch + shift[1],
+              ]);
+          }
+      }
+      expect(entry.length).toBe(12);
+      const middle = (i: number, j: number): Cell => {
+        const p = entry[i],
+          q = entry[j];
+        if (!p || !q) throw Error("Missing ground strip");
+        return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      };
+      const lip = middle(7, 8),
+        turn = middle(1, 2),
+        door = middle(0, 5);
+      const dx = turn[0] - door[0],
+        dz = turn[1] - door[1],
+        k = 0.7 / Math.hypot(dx, dz);
+      walk(lip);
+      if (k < 1) walk(turn);
+      walk([door[0] + dx * k, door[1] + dz * k]);
+      expect(ground.controller.snapshot()?.support).toBe("district:" + owner.item.id);
+      if (k < 1) walk(turn);
+      walk(lip);
+      walk(start);
+      expect(ground.controller.snapshot()?.support).toBe(begin.pose.support);
+    }
+  });
+  return { ticks, distance, peak };
 }

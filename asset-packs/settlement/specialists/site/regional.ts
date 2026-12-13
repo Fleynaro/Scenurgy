@@ -444,6 +444,10 @@ export function regionalDraft(
       ensure(Object.is(zone.continuity, true));
       constraints.push(author.require(key + "Continuity", "urbanrims:continuity", zone.id));
     }
+    if (zone.wallShare !== undefined)
+      constraints.push(
+        author.require(key + "WallShare", "urbanrims:wallShare", zone.id, zone.wallShare),
+      );
     if (zone.walkWidth !== undefined)
       constraints.push(
         author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
@@ -562,6 +566,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
   const seams = new Set<string>();
   const lateral = new Set<string>();
   const subdivisions = new Set<string>();
+  const shares = new Map<string, number>();
   const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
     transverses = new Map<string, number>();
@@ -632,17 +637,20 @@ export function projectRegions(ir: GenerationIR, step: number) {
       continue;
     }
     if (
+      t.op === "urbanrims:wallShare" ||
       t.op === "urbanrims:sidewalk" ||
       t.op === "streetlanes:collector" ||
       t.op === "streetjunctions:transverse"
     ) {
       const key = label(t.args[0]);
       const target =
-        t.op === "urbanrims:sidewalk"
-          ? sidewalks
-          : t.op === "streetlanes:collector"
-            ? collectors
-            : transverses;
+        t.op === "urbanrims:wallShare"
+          ? shares
+          : t.op === "urbanrims:sidewalk"
+            ? sidewalks
+            : t.op === "streetlanes:collector"
+              ? collectors
+              : transverses;
       ensure(!target.has(key));
       target.set(key, number(t.args[1]));
       continue;
@@ -689,6 +697,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(!grades.has(z.id) || subdivisions.has(z.id));
     ensure(!lateral.has(z.id) || seams.has(z.id));
     ensure(!seams.has(z.id) || subdivisions.has(z.id));
+    const wallShare = shares.get(z.id);
+    shares.delete(z.id);
     const walkWidth = sidewalks.get(z.id);
     sidewalks.delete(z.id);
     const publicLead = leads.get(z.id);
@@ -707,6 +717,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     floors.delete(z.id);
     return {
       ...z,
+      ...(wallShare !== undefined && { wallShare }),
       ...(walkWidth !== undefined && { walkWidth }),
       ...(publicLead && { publicLead }),
       ...(promenade && { promenade }),
@@ -723,7 +734,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     };
   });
   ensure(
-    sidewalks.size === 0 &&
+    shares.size === 0 &&
+      sidewalks.size === 0 &&
       leads.size === 0 &&
       axes.size === 0 &&
       outlines.size === 0 &&
@@ -796,5 +808,26 @@ export const urbanSpacingSitePack: SiteProviderPack = freezeData({
     ...urbanCapacitySitePack.usage,
     "urbanrims:continuity":
       "Signed frontage group key. Declare at most once per common district with a promenade and measured sidewalk. Prefer distributing the required premises across both sides using available lot widths and unoccupied lengths. This is a bounded preference, not a density guarantee. It grants no subdivision, page cut or right to build on protected ground.",
+  },
+});
+
+/** Measured coverage restricts already requested street uses. It grants
+ * no extra station, partition, storey, source or right to change a road. */
+export const urbanWallShareSitePack: SiteProviderPack = freezeData({
+  ...urbanSpacingSitePack,
+  version: "1.8.0",
+  symbols: [
+    ...urbanSpacingSitePack.symbols,
+    {
+      id: "urbanrims:wallShare",
+      kind: "operation",
+      label: "Minimum measured ground-wall share per street side",
+      signature: { args: [text, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanSpacingSitePack.usage,
+    "urbanrims:wallShare":
+      "Signed frontage group key and minimum fraction above zero through 1. Require this much ground-floor building frontage on EACH side of the entire surveyed promenade. Count both end hubs, transitions and all gaps in its length. Set once per district with a measured sidewalk; specify exact counts for all services sharing these bounds. A missing physical wall witness cannot satisfy the requirement. No implied permissions or extra buildings.",
   },
 });

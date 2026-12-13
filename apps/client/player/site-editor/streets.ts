@@ -350,6 +350,22 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       ),
     );
   }
+  const wallShare = element("input");
+  if (vocabulary.urbanWallShare) {
+    wallShare.type = "number";
+    wallShare.min = "0";
+    wallShare.max = "1";
+    wallShare.step = "any";
+    wallShare.placeholder = "No minimum";
+    optional.append(
+      labeled("Minimum occupied frontage per side (fraction)", wallShare),
+      element(
+        "p",
+        "Use once per measured promenade with exact counts. For example, 0.30 requires ground-floor walls on at least 30% of each entire side, including both junctions and every gap.",
+        "site-intro",
+      ),
+    );
+  }
   const continuity = element("input");
   continuity.type = "checkbox";
   if (vocabulary.urbanContinuity)
@@ -530,12 +546,21 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Allow page crossing here before requesting a lateral cut.";
       return;
     }
+    if (
+      wallShare.validity.badInput ||
+      (wallShare.value.trim() && !(wallShare.valueAsNumber > 0 && wallShare.valueAsNumber <= 1))
+    ) {
+      feedback.textContent = "Enter a fraction above 0 through 1, or clear the field.";
+      return;
+    }
     if (sidewalk.validity.badInput) {
       feedback.textContent = "Enter a width in metres or clear the field.";
       return;
     }
     const draft: Zone = {
       ...(vocabulary.urbanContinuity && continuity.checked && { continuity: true as const }),
+      ...(vocabulary.urbanWallShare &&
+        wallShare.value.trim() && { wallShare: wallShare.valueAsNumber }),
       ...(vocabulary.urbanWalks && sidewalk.value.trim() && { walkWidth: sidewalk.valueAsNumber }),
       ...(start && end && { publicLead: [start, end] as const }),
       ...(a && b && { promenade: [a, b] as const }),
@@ -609,6 +634,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     lead.value = zone?.publicLead?.map((v) => v.join(",")).join("; ") ?? "";
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
+    wallShare.value = zone?.wallShare === undefined ? "" : String(zone.wallShare);
     continuity.checked = !!zone?.continuity;
     common.checked = !!zone?.sharedGrade;
     seam.checked = !!zone?.pageSeam;
@@ -624,6 +650,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     hue.value = String(style.hue);
     optional.open =
       seam.checked ||
+      zone?.wallShare !== undefined ||
       continuity.checked ||
       zone?.walkWidth !== undefined ||
       !!zone?.publicLead ||
@@ -723,6 +750,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.sideSeam ? " · front or side cut" : zone.pageSeam ? " · front cut" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +
+              (zone.wallShare !== undefined
+                ? " · wall fraction ≥ " + String(zone.wallShare) + " per side"
+                : "") +
               (zone.continuity ? " · balance entrances" : "") +
               (zone.sharedGrade ? " · common side grading" : "") +
               (zone.collectorLane !== undefined

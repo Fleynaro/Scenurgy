@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "urban-wall-share"
   | "urban-spacing"
   | "urban-capacity"
   | "urban-lead"
@@ -235,7 +236,14 @@ export function installedUrbanCapacity(kit: RegionKit | undefined, catalog: unkn
  * @returns Permission to compare measured adjacent street-wall gaps.
  * The preceding edition retains its exact one-door ranking and work cost. */
 export function installedUrbanSpacing(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "urban-spacing");
+  return installed(kit, catalog, "urban-spacing") || installedUrbanWallShare(kit, catalog);
+}
+
+/** @param kit - Locally approved writer and independent receiver.
+ * @param catalog - The command's issuer. @returns Whether native street-wall
+ * coverage may be required in this exact world. A recipe tag is not enough. */
+export function installedUrbanWallShare(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "urban-wall-share");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

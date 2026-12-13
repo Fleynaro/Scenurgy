@@ -1,4 +1,5 @@
 import { foundationCut, seamCharge } from "./page-seam";
+import { wallDemand } from "./wall-share";
 import type { FrontSpan } from "./wall-read";
 import { continuityOrder } from "./continuity";
 import { gradeScopes, commonGrade } from "./side-grade";
@@ -130,6 +131,11 @@ export function planDistricts(
     ) {
       decisions?.record("road_graph_missing");
       return { kind: "Unresolved", reason: "NoFrontage" };
+    }
+    const share = wallDemand(effective, field.plan.cellSize);
+    if (share?.impossible) {
+      decisions?.record("frontage_share_declined");
+      return { kind: "Unresolved", reason: "InvalidZones" };
     }
     const grants = gradeScopes(effective, paired);
     const fitState = { resourceRefused: false };
@@ -300,7 +306,7 @@ export function planDistricts(
     const path = policy?.shift ? ([] as Offer[]) : undefined;
     const alignments = new Set(effective.filter((z) => z.promenade).map((z) => z.id));
     const inset = new Set(effective.filter((z) => z.walkWidth !== undefined).map((z) => z.id));
-    const walls = path ? new WeakMap<SitePlacement, FrontSpan>() : undefined;
+    const walls = path || share ? new WeakMap<SitePlacement, FrontSpan>() : undefined;
     const measure = districtProof(context, walls);
     const checks = new WeakMap<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
@@ -464,7 +470,23 @@ export function planDistricts(
       restore(index, old);
       return false;
     };
-    const fit = () => admitted?.(selected) ?? "Fits";
+    const fit = (): DistrictFit => {
+      if (share) {
+        probes += share.work(selected.length);
+        // A metered refusal is fatal for mandatory placement. When an
+        // unrelated volume is trying optional infill, return through
+        // its standard undo path and preserve the measured minimum.
+        if (probes > probeLimit) return "Exhausted";
+        // Reject a short side before paying for the independent whole-page
+        // audit. A different lawful selection can still meet the same role
+        // counts. Never transfer unused width from the opposite frontage.
+        if (!walls || !share.fits(selected, walls)) {
+          decisions?.record("frontage_share_declined");
+          return "Rejected";
+        }
+      }
+      return admitted?.(selected) ?? "Fits";
+    };
     // Enumerate combinations, not permutations. No existing occupancy is
     // rewritten during a backtrack. At most 128 owners and 16 service groups bound the recursion.
     const place = (

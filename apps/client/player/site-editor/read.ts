@@ -347,6 +347,7 @@ export function readSiteSketch(
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
           ...(vocabulary.publicLeads ? ["publicLead"] : []),
           ...(vocabulary.urbanContinuity ? ["continuity"] : []),
+          ...(vocabulary.urbanWallShare ? ["wallShare"] : []),
           ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
@@ -543,6 +544,9 @@ export function readSiteSketch(
       frontages.push({
         ...(publicLead && { publicLead }),
         ...(row.continuity && { continuity: true as const }),
+        ...(row.wallShare !== undefined && {
+          wallShare: number(row.wallShare, 0, 1, path + "/wallShare"),
+        }),
         ...(row.walkWidth !== undefined && {
           walkWidth: number(row.walkWidth, 0.9, 2.5, path + "/walkWidth"),
         }),
@@ -567,9 +571,11 @@ export function readSiteSketch(
   if (!validPromenadeWalks(frontages, cellSize))
     return invalid(
       "/frontages",
-      frontages.some((z) => z.continuity)
-        ? "Use the gap preference once per aligned district, with a feasible promenade and a measured sidewalk."
-        : "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
+      frontages.some((z) => z.wallShare !== undefined)
+        ? "Use one wall share above 0 through 1 in a district with exact counts, a measured sidewalk and an oblique promenade."
+        : frontages.some((z) => z.continuity)
+          ? "Use the gap preference once per aligned district, with a feasible promenade and a measured sidewalk."
+          : "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
     );
   for (const z of frontages)
     if (

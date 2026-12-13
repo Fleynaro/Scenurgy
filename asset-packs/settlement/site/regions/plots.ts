@@ -5,6 +5,7 @@ import { commonRims, fitsRim } from "./urban-rim";
 import { pairedDistricts } from "./urban-pairs";
 import { streetChord } from "./street-chord";
 import { FrontEnvelope, angledFaceBytes, frontSweep } from "../../builders/site/oblique-front";
+import { wallDemand } from "./wall-share";
 import { WallRead, type FrontSpan } from "./wall-read";
 import { rigidOpening } from "../../builders/site/fabrication";
 import { rigidVariant } from "../../builders/site/rigid-variant";
@@ -245,7 +246,7 @@ export function districtProof(context: RegionContext, walls?: WeakMap<SitePlacem
     } else size(bytes);
     return true;
   };
-  return context.coldGeometry?.wrap(context, proof) ?? proof;
+  return context.coldGeometry?.wrap(context, proof, walls) ?? proof;
 }
 
 /** Per-candidate physical verification. Both emitted tiers must fit the same
@@ -368,7 +369,9 @@ export function verifyDistricts(
       // Reconstruct occupancy from the actual receivers, never solver order.
       locks = new Map<string, StreetPlot | null>(),
       counts = new Map<string, number>();
-    const measure = districtProof(context);
+    const share = wallDemand(effective, context.field.plan.cellSize);
+    const walls = share ? new WeakMap<SitePlacement, FrontSpan>() : undefined;
+    const measure = districtProof(context, walls);
     let faces = 0;
     for (const lot of plots) {
       const zone = effective.find((s) => s.id === lot.zone);
@@ -478,7 +481,9 @@ export function verifyDistricts(
       zones.every((zone) => {
         const n = counts.get(zone.id) ?? 0;
         return n >= zone.count[0] && n <= zone.count[1];
-      }) && withinLimits(context, plots);
+      }) &&
+      withinLimits(context, plots) &&
+      (!share || (!!walls && share.fits(plots, walls)));
     if (ready && observe) {
       let bytes = 0;
       for (const entry of owned.values()) bytes += entry.bytes;

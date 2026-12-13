@@ -94,7 +94,13 @@ export function fitsPromenadeWalk(
  * specify the line, its walks and subdivision in any declaration order. */
 export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: number) {
   for (const z of zones) {
-    if (z.walkWidth === undefined && !z.subdivide && z.continuity === undefined) continue;
+    if (
+      z.walkWidth === undefined &&
+      !z.subdivide &&
+      z.continuity === undefined &&
+      z.wallShare === undefined
+    )
+      continue;
     const group = zones.filter(
       (q) =>
         q.min[0] === z.min[0] &&
@@ -104,7 +110,8 @@ export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: numbe
     );
     const axis = group.find((q) => q.promenade)?.promenade;
     if (!axis) {
-      if (z.walkWidth !== undefined || z.continuity !== undefined) return false;
+      if (z.walkWidth !== undefined || z.continuity !== undefined || z.wallShare !== undefined)
+        return false;
       continue;
     }
     // This policy acts on all uses of the street, not on the issuing
@@ -112,6 +119,21 @@ export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: numbe
     if (
       z.continuity !== undefined &&
       (!Object.is(z.continuity, true) || group.some((q) => q !== z && q.continuity !== undefined))
+    )
+      return false;
+    // A signed issue is measured against the complete commissioned roster.
+    // The prefix before discretionary infill cannot attest a hard minimum.
+    // Other, disjoint surveys retain their ordinary discretionary ranges.
+    if (
+      z.wallShare !== undefined &&
+      (typeof z.wallShare !== "number" ||
+        !(z.wallShare > 0 && z.wallShare <= 1) ||
+        group.some(
+          (q) =>
+            (q !== z && q.wallShare !== undefined) ||
+            !Array.isArray(q.count) ||
+            q.count[0] !== q.count[1],
+        ))
     )
       return false;
     const width = group.find((q) => q.walkWidth !== undefined)?.walkWidth;

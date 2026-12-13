@@ -1,3 +1,4 @@
+import type { FrontSpan } from "./wall-read";
 import { rigidExterior } from "../../builders/site/fabrication";
 import type { SiteStockRecipe } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SitePlan, SiteRequest } from "../model";
@@ -21,6 +22,8 @@ interface ExactReading {
   readonly inset: boolean;
   readonly advanceMm: number | undefined;
   readonly faces: number;
+  /** Local rigid prototype extremes only. No side, grouping or pass verdict. */
+  readonly wall?: FrontSpan;
 }
 
 /** @param value - Previously decoded World JSON. @returns Whether every node is
@@ -115,8 +118,14 @@ export class ColdDistrictMeasurements {
 
   /** @param context - Reconstructed environment; its route/ownership checks are never cached.
    * @param direct - Normally measured, per-pass bounded rigid stock proof.
+   * @param walls - If present, repopulate only the local observation. Each
+   * call still reprojects it against the verified physical pose and street.
    * @returns A local replay of only an exact approved native observation. */
-  public wrap(context: RegionContext, direct: DistrictMeasure): DistrictMeasure {
+  public wrap(
+    context: RegionContext,
+    direct: DistrictMeasure,
+    walls?: WeakMap<SitePlacement, FrontSpan>,
+  ): DistrictMeasure {
     const { kit, field, grant } = context;
     if (
       kit !== this.kit ||
@@ -140,11 +149,13 @@ export class ColdDistrictMeasurements {
       if (
         seen?.recipe === recipe &&
         seen.inset === inset &&
+        (!walls || seen.wall !== undefined) &&
         sameDirection(seen.direction, normal)
       ) {
         // Preserve the fresh pass's meter even though the independently
         // measured instances no longer need scratch geometry on replay.
         for (let i = 0; i < seen.faces; i++) spend();
+        if (seen.wall) walls?.set(plot, seen.wall);
         report(seen.bytes, seen.angle, seen.advanceMm);
         return true;
       }
@@ -169,6 +180,7 @@ export class ColdDistrictMeasurements {
         normal,
         inset,
       );
+      const wall = walls?.get(plot);
       if (accepted && result && !seen)
         this.readings.set(plot, {
           recipe,
@@ -178,6 +190,7 @@ export class ColdDistrictMeasurements {
           inset,
           advanceMm: result.advanceMm,
           faces: faceCount,
+          ...(wall && { wall: Object.freeze([wall[0], wall[1]] as const) }),
         });
       return accepted;
     };

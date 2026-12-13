@@ -33,6 +33,7 @@ import {
   urbanLeadSitePack,
   urbanCapacitySitePack,
   urbanSpacingSitePack,
+  urbanWallShareSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -159,6 +160,7 @@ export interface SiteInstallation {
   /** Optional side cuts with native threshold verification. */ readonly sideSeams?: true;
   /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
+  /** Require a minimum surveyed wall share on each complete street side. */ readonly urbanWallShare?: true;
   /** Prefer smaller gaps on both sides of a measured walking street. */ readonly urbanContinuity?: true;
   /** Verified finite axial alignment of a public road. */ readonly publicLeads?: true;
   /** Inset sidewalk and native flare reader. */ readonly urbanWalks?: true;
@@ -417,7 +419,8 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanSpacing = paths.includes(urbanSpacingSitePack);
+  const urbanWallShare = paths.includes(urbanWallShareSitePack);
+  const urbanSpacing = urbanWallShare || paths.includes(urbanSpacingSitePack);
   const urbanCapacity = urbanSpacing || paths.includes(urbanCapacitySitePack);
   const publicLeads = urbanCapacity || paths.includes(urbanLeadSitePack);
   const urbanSupport = publicLeads || paths.includes(urbanSupportSitePack);
@@ -439,7 +442,8 @@ export async function installSiteProviders(
         p !== urbanSupportSitePack &&
         p !== urbanLeadSitePack &&
         p !== urbanCapacitySitePack &&
-        p !== urbanSpacingSitePack,
+        p !== urbanSpacingSitePack &&
+        p !== urbanWallShareSitePack,
     ) ||
     paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
@@ -955,6 +959,7 @@ export async function installSiteProviders(
     ...(pageSeams && { pageSeams: true as const }),
     ...(subdivision && { urbanPairs: true as const }),
     ...(publicLeads && { publicLeads: true as const }),
+    ...(urbanWallShare && { urbanWallShare: true as const }),
     ...(urbanContinuity && { urbanContinuity: true as const }),
     ...(urbanWalks && { urbanWalks: true as const }),
     ...(urbanAxes && { urbanAxes: true as const }),
@@ -987,7 +992,9 @@ export async function installSiteProviders(
       publicLeads
         ? urbanCapacity
           ? urbanSpacing
-            ? "urban-spacing"
+            ? urbanWallShare
+              ? "urban-wall-share"
+              : "urban-spacing"
             : "urban-capacity"
           : "urban-lead"
         : urbanSupport

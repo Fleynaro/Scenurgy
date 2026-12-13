@@ -1824,3 +1824,63 @@ either side. This is not a global optimum, a guarantee of extra premises,
 or a dense city: the long streets still have under 14% wall coverage.
 
 Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'measured gaps' --maxWorkers=1 --minWorkers=1`.
+
+## Requiring ground frontage on each side of a mixed street
+
+The opt-in `urbanrims@1.8.0` operation `urbanrims:wallShare(groupId, fraction)`
+is a **hard minimum**, independent of the `continuity` ranking preference.
+For example, give a service `wallShare: 0.35` to require buildings along
+at least 35% of **each** side of its approved promenade. Specify this
+once per common district, with a measured walk and exact counts for
+all services sharing that district. The sidewalk, alignment and minimum
+may be specified by different co-located groups. Other districts do not
+contribute. A fraction must be above 0 and at most 1. Earlier receivers
+reject this vocabulary; the ordinary installation is unchanged.
+
+The [coverage judge](wall-share.ts) uses the entire street length per
+side, including two full terminal hubs, returns and tapers. Parks, unusable
+land and other gaps stay in the denominator. Only ground walls on the
+constant-heading run earn credit. Project the independent registered
+wall measurement at the actual physical pose, trim one millimetre at
+each end for floating-point uncertainty and merge overlaps per side.
+No credit comes from pavement, collars, roofs, a second LOD or split-page
+copies. A missing measurement fails the claim. A station selection can
+fail before the final page audit; the planner then tries another legal
+selection under the original work limits. It never reduces the minimum,
+borrows from the opposite side or grants more land. Cold validation
+recreates the measurement and tests both sides against the saved request.
+
+In the [two cold Composer cases](../../../../tests/integration/settlement/city-directions.test.ts),
+each street is **259.31 m per side**, including 37.54 m beyond the
+221.77 m central run. Both have 1.15 m clear sidewalk requirements and
+five occupied sites per side. The first commissions two dwellings,
+three apartment buildings, four shops and one office. The second swaps
+axes and replaces a shop with another dwelling.
+
+| Seed and target   | Observed ground walls − / + (m) | Minimum side    | Native ground plates (m²) | Cold work        |
+| ----------------- | ------------------------------- | --------------- | ------------------------- | ---------------- |
+| 729, none → 35%   | 106.65 / 85.66 → 101.28 / 91.31 | 33.04% → 35.21% | 3147.62 → 3155.39         | 127290 → 122282  |
+| 34921, none → 33% | 93.36 / 85.68 unchanged         | 33.04%          | 2822.43 unchanged         | 120490 unchanged |
+
+The first control would pass a **mean** 35% test. The new requirement
+changes addresses, not road geometry or pinned objects. Increasing
+coverage on the weaker side does not minimize gaps: the negative-side
+longest gap on the tangent grows from 40.73 m to 46.85 m. The second
+control already meets its target. Neither case establishes a continuous
+downtown or general network coverage.
+
+Both cases check all ten entrances, four split foundations and nine
+pavement pages. A [Havok traversal](../../../../tests/integration/settlement/street-seams.ts)
+follows the actual approach geometry from the street to two opposing
+closed doors and back, covering 37.58 and 35.84 m respectively. A 100%
+request fails without publication: the returns alone prevent that target.
+Raising the saved minimum just above the shorter measured side also
+fails independent verification.
+
+A third survey (70112) requires 6% on each side of its western street
+and allows optional infill only on the east. With 240,000 page work
+units, exhausting the next optional candidate preserves all twelve
+required addresses and the same road graph. With one unit even the
+required roster must fail. No work or owner ceiling is raised.
+
+Run `SCENURGY_REPORT_SETTLEMENT=1 npm exec -- vitest run tests/integration/settlement/city-directions.test.ts -t 'real wall share' --maxWorkers=1 --minWorkers=1`.

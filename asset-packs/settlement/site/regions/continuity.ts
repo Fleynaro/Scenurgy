@@ -1,3 +1,4 @@
+import { projected } from "./wall-share";
 import type { FrontSpan } from "./wall-read";
 import type { Cell, SitePlacement } from "../model";
 import { installedUrbanSpacing } from "./connection-identity";
@@ -192,37 +193,6 @@ export function continuityOrder<T extends Candidate>(
   return { rank, shift };
 }
 
-/** @param street - Authored rising or falling tangent and its dry masks.
- * @param p - One physically approved frontage, including its measured inset.
- * @param walls - Private readings in the stock's native frame.
- * @param pitch - Metres per station.
- * @returns The near and far piers along the street, not its nominal pad.
- * Subtract signed station coordinates before scaling; station zero is half
- * a tangent step after the entry transition. Stock local +X follows or
- * opposes the tangent depending on the actual +Z doorway normal. */
-function projected(
-  street: Street,
-  p: StreetPlot,
-  walls: WeakMap<SitePlacement, FrontSpan>,
-  pitch: number,
-) {
-  const pair = walls.get(p.item);
-  const f = street.axis,
-    normal = p.frontNormal;
-  if (!pair || !normal) return;
-  const slope = f.rise / f.run;
-  const cross = Math.sign(normal[f.cross]);
-  const tangent = (f.axis === 0 ? 1 : -1) * cross;
-  const x = pitch * (p.item.at[f.axis] - f.first - 2);
-  const z = pitch * (p.item.at[f.cross] - f.start) + (cross * (p.advanceMm ?? 0)) / 1000;
-  const scale = Math.hypot(1, slope);
-  const middle = (x + slope * z) / scale - (pitch * scale) / 2;
-  return {
-    low: middle + tangent * pair[tangent > 0 ? 0 : 1],
-    high: middle + tangent * pair[tangent > 0 ? 1 : 0],
-    width: pair[1] - pair[0],
-  };
-}
 // Each current placement gets one bounded turn. Its two adjacent blank
 // lengths can change; all other gaps remain untouched. Minimize the worst
 // of those two, with at least as much actual frontage. No cross-side exchanges,
@@ -252,7 +222,7 @@ function closeGaps<T extends Candidate>(
       continue;
     const { item } = plot;
     if (item.pin || item.facing !== undefined) continue;
-    const old = projected(street, plot, observations, pitch);
+    const old = projected(street.axis, plot, observations, pitch);
     if (!old) continue;
     const n = street.eligible.length / 2;
     const u = slot(street, plot);
@@ -271,7 +241,7 @@ function closeGaps<T extends Candidate>(
       if (q === plot || roads.get(q.zone) !== street) continue;
       const j = slot(street, q);
       if (j <= left || j >= right) continue;
-      const span = projected(street, q, observations, pitch);
+      const span = projected(street.axis, q, observations, pitch);
       if (!span) {
         start = Infinity;
         break;
@@ -316,7 +286,7 @@ function closeGaps<T extends Candidate>(
       const proposal = { ...q, plot: { ...q.plot, item: { ...q.plot.item, floors: item.floors } } };
       const move = read(proposal);
       if (!move) continue;
-      const span = projected(street, move, observations, pitch);
+      const span = projected(street.axis, move, observations, pitch);
       if (!span || span.width < old.width || span.low <= start || span.high >= stop) continue;
       const next = Math.max(span.low - start, stop - span.high);
       if (next + 1e-4 >= worst) continue;

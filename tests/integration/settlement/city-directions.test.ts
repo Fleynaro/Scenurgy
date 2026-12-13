@@ -1,9 +1,10 @@
-import { inspectSplit, occupiedPages } from "./street-seams";
+import { inspectOppositeAccess, inspectSplit, occupiedPages } from "./street-seams";
 import { SpatialBudget } from "@scenurgy/spatial-solver";
 import { inspectCapacity, inspectFrontCuts } from "./street-capacity";
 import {
   urbanCapacityCatalog,
   urbanSpacingCatalog,
+  urbanWallShareCatalog,
   urbanLeadCatalog,
   urbanLateralCatalog,
 } from "../../../apps/client/composition/site/urban-seam.edition";
@@ -19,6 +20,8 @@ import {
   denseProofWork,
   planSiteFrontier,
   checkDistricts,
+  populateDistricts,
+  SignedPlanTrace,
   verifyFrontierStock,
   frontierSide,
   densePageBytes,
@@ -769,3 +772,166 @@ it.each([
   },
   60000,
 );
+
+// Commission a fraction of *all* signed frontage per side, not a number
+// of lots, their projected collars or two services sharing one slab.
+function requiredWalls(flip: boolean, share: number): SiteSketch {
+  const source = exactSurvey(compactDistrict(1), flip, flip ? [3, 3, 3, 1] : [2, 3, 4, 1]);
+  return {
+    ...source,
+    frontages:
+      source.frontages?.map((z) => (z.id === "residents" ? { ...z, wallShare: share } : z)) ?? [],
+  };
+}
+
+it.each([
+  { seed: 729, flip: false, share: 0.35 },
+  { seed: 34921, flip: true, share: 0.33 },
+])(
+  "holds a real wall share on both entire sides of one short street ($seed)",
+  async ({ seed, flip, share }) => {
+    const axis = flip ? 0 : 1;
+    const input = requiredWalls(flip, share);
+    const prior = await siteForLock(urbanSpacingCatalog);
+    expect(() => readSiteSketch(canonicalJson(input), sketchVocabulary(prior))).toThrow();
+    const without = {
+      ...input,
+      frontages:
+        input.frontages?.map((z) => {
+          const copy = { ...z };
+          delete copy.wallShare;
+          return copy;
+        }) ?? [],
+    };
+    const control = await world(without, seed, urbanSpacingCatalog);
+    const q = await world(input, seed, urbanWallShareCatalog);
+    expect(q.request.frontages).toEqual(input.frontages);
+    expect(q.streets).toEqual(control.streets);
+    expect(q.plan.placed).toEqual(control.plan.placed);
+    expect(q.plots).toHaveLength(10);
+    expect(new Set(q.plots.map((p) => p.item.form)).size).toBe(4);
+    expect(new Set(q.plots.map((p) => p.item.floors)).size).toBeGreaterThan(2);
+    expect(new Set(q.plots.map((p) => p.item.width * p.item.depth)).size).toBeGreaterThan(1);
+    for (const demand of input.frontages ?? [])
+      expect(q.plots.filter((p) => p.zone === demand.id)).toHaveLength(demand.count[0]);
+    const [street] = q.streets;
+    if (!street) throw Error("Missing measured street");
+    const {
+      rows: [row],
+      work,
+    } = gapRead(q, axis);
+    if (!row) throw Error("Missing wall metrics");
+    // The existing independent reader's 'whole' includes both transition
+    // strips. Add the two complete endpoint hubs, even where unbuildable.
+    const length = row.whole + 2 * q.plan.cellSize;
+    const small = Math.min(row.minus.all.occupied, row.plus.all.occupied) / length;
+    const mean = row.total / (2 * length);
+    expect(length).toBeCloseTo(259.311, 3);
+    expect(small).toBeGreaterThanOrEqual(share);
+    expect(mean).toBeGreaterThan(small);
+    // A threshold between the shorter side and the mean would pass an
+    // aggregate-only or clipped denominator test. Never accept it.
+    const stricter = (small + mean) / 2;
+    const raised = {
+      ...q.request,
+      frontages:
+        q.request.frontages?.map((z) => (z.wallShare ? { ...z, wallShare: stricter } : z)) ?? [],
+    };
+    expect(checkDistricts(raised, q.plan, q.kit)).toBe(false);
+    const amended = {
+      ...q.request,
+      frontages:
+        q.request.frontages?.map((z) => (z.wallShare ? { ...z, wallShare: small + 0.00001 } : z)) ??
+        [],
+    };
+    expect(checkDistricts(amended, q.plan, q.kit)).toBe(false);
+    const packet = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request: q.request,
+      plan: q.plan,
+      cell: [0, 0],
+      catalog: q.kit.metadata.lock,
+    };
+    expect(payload(packet, q.kit).op).toBe("frontier");
+    expect(() => payload({ ...packet, catalog: prior.metadata.lock }, prior)).toThrow();
+    if (!flip) {
+      const old = inspectContinuity(control.field, axis, slabAreas);
+      expect(Math.min(old.plus.all.occupied, old.minus.all.occupied)).toBeLessThan(share * length);
+      expect(old.total).toBeGreaterThan(share * 2 * length);
+      expect(q.plots).not.toEqual(control.plots);
+      expect(checkDistricts(q.request, control.plan, q.kit)).toBe(false);
+    } else expect(q.plots).toEqual(control.plots);
+    const profile = await inspectPromenade(q.field, street, axis);
+    const access = await inspectOppositeAccess(q.field, axis);
+    let cuts = 0;
+    for (const owner of q.plots) {
+      if (occupiedPages(owner.item).length === 2) {
+        await inspectSplit(q.field, owner, slabAreas, 1);
+        cuts++;
+      } else await inspectMetricFront(q.field, owner);
+    }
+    expect(cuts).toBeGreaterThan(0);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("WALLSHARE", seed, JSON.stringify({ row, work, length, profile, access, cuts }));
+  },
+  90000,
+);
+it("rejects an impossible real wall share without publishing the lower target", async () => {
+  await expect(world(requiredWalls(false, 1), 729, urbanWallShareCatalog)).rejects.toThrow(
+    /Unresolved/,
+  );
+  const kit = await siteForLock(urbanWallShareCatalog);
+  const checked = (s: SiteSketch) => readSiteSketch(canonicalJson(s), sketchVocabulary(kit));
+  const input = requiredWalls(true, 0.3);
+  for (const t of [-0.5, 0, 1.001]) expect(() => checked(requiredWalls(true, t))).toThrow();
+  const changed = (patch: object) => ({
+    ...input,
+    frontages: input.frontages?.map((z) => (z.id === "courts" ? { ...z, ...patch } : z)) ?? [],
+  });
+  expect(() => checked(changed({ wallShare: 0.1 }))).toThrow();
+  expect(() => checked(changed({ count: [3, 4] }))).toThrow();
+  expect(() => checked(changed({ promenade: null }))).toThrow();
+}, 30000);
+
+it("keeps the real wall share when a disjoint optional page exhausts its allowance", async () => {
+  const source = districtInput();
+  // Only the west survey has a measured minimum. The eastern services
+  // retain variable upper counts but cannot supply that frontage.
+  const input: SiteSketch = {
+    ...source,
+    frontages:
+      source.frontages?.map((z) =>
+        z.min[0] < 0
+          ? {
+              ...z,
+              count: [z.count[0], z.count[0]] as const,
+              ...(z.id === "goods" && { wallShare: 0.06 }),
+            }
+          : z,
+      ) ?? [],
+  };
+  const { plan, kit, request, plots } = await world(input, 70112, urbanWallShareCatalog);
+  const base = { ...plan };
+  delete base.districts;
+  delete base.blockStreets;
+  const mandatory = input.frontages?.reduce((n, z) => n + z.count[0], 0) ?? 0;
+  expect(plots.length).toBeGreaterThan(mandatory);
+  const decisions = new SignedPlanTrace();
+  const serve = (cap: number) =>
+    populateDistricts(request, { kind: "Witness", plan: base, work: 0 }, kit, {
+      signal,
+      retained: false,
+      decisions,
+      dense: new SpatialBudget(cap),
+    });
+  // Charge the actual approved terrain and all native stock on the
+  // original roster. No mock page receipt or synthetic role may pass.
+  const kept = serve(240000);
+  if (kept.kind !== "Witness") throw Error(canonicalJson(kept));
+  expect(kept.plan.districts?.length).toBe(mandatory);
+  expect(kept.plan.blockStreets).toEqual(plan.blockStreets);
+  expect(checkDistricts(request, kept.plan, kit)).toBe(true);
+  expect(decisions.attributes()["scenurgy.site.signed.work_limit"]).toBe(1);
+  expect(serve(1)).toMatchObject({ kind: "Unresolved", reason: "BudgetExceeded" });
+}, 30000);

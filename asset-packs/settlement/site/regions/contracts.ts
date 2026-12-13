@@ -25,6 +25,7 @@ import {
   installedPromenade,
   installedPromenadeWalk,
   installedUrbanContinuity,
+  installedUrbanWallShare,
   installedPublicLead,
   installedUrbanBlocks,
   installedMixedFrontages,
@@ -106,6 +107,9 @@ export interface FrontageZone extends StationBox {
   /** One optional preference per exact shared volume, not permission to
    * remove a park, reduce a setback or relocate a pinned building. */
   readonly continuity?: true;
+  /** Hard fraction of the entire signed street occupied by measured ground
+   * walls per side. This is not a share of the buildable station subset. */
+  readonly wallShare?: number;
   /** Exact minimum clear width in metres on either side, normal to the axis. */
   readonly walkWidth?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
@@ -326,6 +330,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
           seen.some((old) => old.publicLead && containsStation(old, ...zone.min)))) ||
       (zone.continuity !== undefined &&
         (!Object.is(zone.continuity, true) || !installedUrbanContinuity(kit, grant.catalog))) ||
+      (zone.wallShare !== undefined && !installedUrbanWallShare(kit, grant.catalog)) ||
       (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||

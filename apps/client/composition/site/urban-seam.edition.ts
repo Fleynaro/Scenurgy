@@ -22,7 +22,10 @@ export const urbanCapacityCatalog =
 /** Bounded distribution of mandatory entrance addresses, not extra rights. */
 export const urbanSpacingCatalog =
   "a9b6e52a77a69172454200800590fab917bf4ecdca20e33d44ef864cf31e8647";
-type Survey = "seam" | "support" | "lateral" | "lead" | "capacity" | "spacing";
+/** Same authorities; both sides now admit an independently measured minimum. */
+export const urbanWallShareCatalog =
+  "1b18ed1c4185c40e0c5322c85cbd7a47e9b41b64565ecce009b973c2a1af77af";
+type Survey = "seam" | "support" | "lateral" | "lead" | "capacity" | "spacing" | "share";
 async function load(survey: Survey) {
   const [
     { installPinnedSiteProviders },
@@ -33,6 +36,7 @@ async function load(survey: Survey) {
       urbanLeadSitePack,
       urbanCapacitySitePack,
       urbanSpacingSitePack,
+      urbanWallShareSitePack,
     },
   ] = await Promise.all([
     import("../site-installation"),
@@ -46,6 +50,7 @@ async function load(survey: Survey) {
     lead: urbanLeadSitePack,
     capacity: urbanCapacitySitePack,
     spacing: urbanSpacingSitePack,
+    share: urbanWallShareSitePack,
   };
   // Keep the archived terrain and stock interpretation fixed while
   // varying only the explicitly authorized projection contract.
@@ -95,4 +100,5 @@ export default [
   { catalog: urbanLeadCatalog, load: () => load("lead") },
   { catalog: urbanCapacityCatalog, load: () => load("capacity") },
   { catalog: urbanSpacingCatalog, load: () => load("spacing") },
+  { catalog: urbanWallShareCatalog, load: () => load("share") },
 ] satisfies readonly SiteEditionLink[];
