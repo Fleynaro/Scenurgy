@@ -33,6 +33,7 @@ import { openSidewalkRead, type ScopedSidewalk } from "../sidewalk-receiver";
 import {
   decodeFixtureCommand,
   fixtureRoleLimit,
+  groupVergeEdition,
   placeSidewalkFixtureDraft,
   readFixtureCommand,
   sidewalkFixtureOwner,
@@ -47,6 +48,7 @@ import { buildSidewalkFixtures, eligibleFixtures, type FixtureNomination } from 
 
 type Review = NonNullable<Parameters<InstalledLayoutRegistry["handle"]>[3]>;
 const commandVersion = (edition: FixtureEdition, demand: FixtureCommand) =>
+  (edition === 4) === (demand.style !== undefined) &&
   demand.placements.every(({ verge }) => (verge !== undefined) === edition > 1);
 
 interface SelectedStock extends FixtureNomination {
@@ -113,7 +115,7 @@ async function prepare(
   if (
     !edition ||
     !demand ||
-    (selection && (edition !== 3 || selection.hash !== hash)) ||
+    (selection && (!groupVergeEdition(edition) || selection.hash !== hash)) ||
     snap.head.revision !== 1 ||
     snap.head.parent ||
     !(await exactAdmission(kit, snap.head, ir.commandId, demand, hash))
@@ -165,7 +167,7 @@ function composed(
         !edition ||
         !demand ||
         (selection &&
-          (edition !== 3 ||
+          (!groupVergeEdition(edition) ||
             selection.hash !== ticket.intent.hash ||
             selection.stock.size !== demand.placements.length)) ||
         head.parent ||
@@ -341,6 +343,7 @@ async function lowerSelection(
     placeSidewalkFixtureDraft(snap.head, original.ir.commandId, {
       bounds: { min: original.ir.scope.min, max: original.ir.scope.max },
       placements,
+      ...(selected.advisory.style && { style: selected.advisory.style }),
     }),
   );
   const admitted = await gateway.admit(command);
@@ -392,7 +395,8 @@ export async function exportSidewalkVergeProposal(
   const { head } = snap;
   const current = () => isCurrent(journal, snap, signal);
   if (!current()) return refuse("Stale");
-  if (sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1 || head.parent)
+  const edition = sidewalkFixtureEdition(head.catalog);
+  if (!groupVergeEdition(edition) || head.revision !== 1 || head.parent)
     return refuse("Unsupported");
   // Snapshot caller-owned options before any asynchronous source read.
   // Hard clear width is supplied only by the selected retained street.
@@ -408,7 +412,7 @@ export async function exportSidewalkVergeProposal(
     const original = await gateway.admit(command);
     if (!current()) return refuse("Stale");
     if (original.kind !== "Admitted") return refuse("Unsupported");
-    const inventory = vergeInventory(original.ir, kit);
+    const inventory = vergeInventory(original.ir, kit, edition === 4);
     if (!inventory) return refuse("Unsupported");
     const prefix = fixtureSitePrefix(journal, snap);
     const read = prefix && (await openSidewalkRead(prefix.source, signal));
@@ -474,7 +478,8 @@ export async function reviewSelectedSidewalkVerge(
   const { head } = snap;
   const current = () => isCurrent(journal, snap, signal);
   if (!current()) return refuse("Stale");
-  if (sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1 || head.parent)
+  const edition = sidewalkFixtureEdition(head.catalog);
+  if (!groupVergeEdition(edition) || head.revision !== 1 || head.parent)
     return refuse("Unsupported");
   // Capture prior to async work. Later code uses only the freshly reproduced
   // result, never provider selectors or poses from the caller's advisory copy.

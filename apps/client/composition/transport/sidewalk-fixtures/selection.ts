@@ -8,7 +8,7 @@ import {
   type LocalId,
   type Role,
 } from "@scenurgy/contracts";
-import { nativeGroundFixture } from "@scenurgy/settlement-pack";
+import { nativeGroundFixture, type SiteStyle } from "@scenurgy/settlement-pack";
 import { blockPremisesLimit, frontierSide } from "@scenurgy/settlement-pack/frontier";
 import { siteAuthority, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import {
@@ -23,7 +23,12 @@ import { sidewalkFixtureEdition } from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
 import { openSidewalkRead, type SidewalkAddress } from "../sidewalk-receiver";
-import { fixturePageLimit, fixtureRoleLimit, type FixturePlacement } from "./contract";
+import {
+  fixturePageLimit,
+  fixtureRoleLimit,
+  groupVergeEdition,
+  type FixturePlacement,
+} from "./contract";
 import { fixtureSitePrefix } from "./custody";
 import { vergeInventory, vergeWindow, type VergeSelectionWindow } from "./selection-demand";
 import { fitFixtureSpace, inspectFixtureSelection, separateVerge } from "./stock";
@@ -48,6 +53,7 @@ export interface VergeSelection {
   readonly edition: typeof edition;
   readonly intent: string;
   readonly window: NonNullable<ReturnType<typeof vergeWindow>>;
+  readonly style?: SiteStyle;
   readonly groups: readonly { readonly role: LocalId; readonly ids: readonly LocalId[] }[];
   readonly placements: readonly FixturePlacement[];
   readonly bodies: readonly Omit<WitnessBody, "physical">[];
@@ -165,7 +171,8 @@ export async function qualifySidewalkVerge(
     if (!current()) return unresolved("Stale");
     const { head } = snap;
     const authorizedWindow = vergeWindow(input);
-    if (!authorizedWindow || sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1)
+    const fixtureEdition = sidewalkFixtureEdition(head.catalog);
+    if (!authorizedWindow || !groupVergeEdition(fixtureEdition) || head.revision !== 1)
       return unresolved("Unsupported");
     const window = authorizedWindow;
     const kit = await siteForLock(head.catalog);
@@ -183,9 +190,9 @@ export async function qualifySidewalkVerge(
     if (!current()) return unresolved("Stale");
     if (ticket.kind !== "Admitted") return unresolved("Unsupported");
     const { ir, hash } = ticket,
-      inventory = vergeInventory(ir, kit);
+      inventory = vergeInventory(ir, kit, fixtureEdition === 4);
     if (!inventory) return unresolved("Unsupported");
-    const bounds = inventory.bounds;
+    const { bounds, style } = inventory;
     const prefix = fixtureSitePrefix(journal, snap);
     if (!prefix) return unresolved("IncompleteContext");
     const source = prefix.surface;
@@ -198,9 +205,14 @@ export async function qualifySidewalkVerge(
     );
     if (!current()) return unresolved("Stale");
     if (!read || !addresses) return unresolved("IncompleteContext");
+    if (style) {
+      const [street, other] = read.vergeStreets(bounds);
+      if (!street || other || street.zone !== window.zone) return unresolved("IncompleteContext");
+    }
     if (!addresses.length) return unresolved("SearchExhausted");
     const boundRead = read,
-      stations = addresses;
+      stations = addresses,
+      selectedEdition = fixtureEdition;
     // The street and both indexed pavement tiers do not depend on the role,
     // its seed or the chosen count. Reuse only the exact station/side in the
     // currently open page under this read lifetime. Its receivers share one
@@ -233,7 +245,7 @@ export async function qualifySidewalkVerge(
     const counts = rolePopulations(
       inventory.ir,
       inventory.multiplicities,
-      fixtureRoleLimit(3),
+      fixtureRoleLimit(selectedEdition),
       (n) => {
         debit("inventory", n);
       },
@@ -284,6 +296,7 @@ export async function qualifySidewalkVerge(
               edition,
               intent: hash,
               window,
+              ...(style && { style }),
               groups: entry.value.groups.map(({ role, ids }) => ({ role, ids })),
               placements: proof.placements,
               bodies: proof.bodies.map(
@@ -322,9 +335,10 @@ export async function qualifySidewalkVerge(
             snap,
             kit,
             hash,
-            { bounds: bounds, placements },
+            { bounds, placements, ...(style && { style }) },
             signal,
             new Map(chosen.map(({ placement, offer }) => [placement.role, offer])),
+            selectedEdition,
           );
           return bodies ? { placements, bodies } : undefined;
         }
@@ -396,6 +410,7 @@ export async function qualifySidewalkVerge(
           ...placement,
           exactProvider: offer.provider,
           exactType: offer.type,
+          ...(style && { style }),
         });
         const space = body && fitFixtureSpace(bounds, body);
         if (space?.verge && space.otherClear) found.push({ placement, offer, space });

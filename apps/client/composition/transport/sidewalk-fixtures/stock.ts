@@ -33,6 +33,7 @@ import {
 import { fixtureSitePrefix } from "./custody";
 import {
   fixturePageLimit,
+  groupVergeEdition,
   sidewalkFixtureOwner,
   type FixtureCommand,
   type FixtureEdition,
@@ -182,12 +183,22 @@ async function assembleSidewalkFixtures(
   if (!prefix || !current()) return;
   const read = await openSidewalkRead(prefix.source, signal);
   if (!read || !current()) return;
+  const { style } = demand;
+  if ((edition === 4) !== (style !== undefined)) return;
+  if (style) {
+    // Direct exact-place commands cannot bypass the detached scope check.
+    // Authenticate the unique pavement again before measuring either tier.
+    const [street, other] = read.vergeStreets(demand.bounds);
+    if (!street || other || demand.placements.some((p) => p.address.zone !== street.zone)) return;
+  }
   const bindings: Record<string, DurableId> = Object.create(null) as Record<string, DurableId>;
   const events: Proposal["events"][number][] = [];
   const pages = new Map<string, { readonly owners: number; readonly bytes: number }>(),
     zones = new Map<string, number>();
   const bodies: Body[] = [];
-  const placements = edition === 3 ? [...demand.placements].sort(byStation) : demand.placements;
+  const placements = groupVergeEdition(edition)
+    ? [...demand.placements].sort(byStation)
+    : demand.placements;
   for (const p of placements) {
     const lease = await read(p.address);
     if (
@@ -212,8 +223,9 @@ async function assembleSidewalkFixtures(
     zones.set(p.address.zone, inZone);
     const nominee = nominations?.get(p.role);
     if (nominations && !nominee) return;
+    const site = style ? { ...p, style } : p;
     const measured = lease.measure(
-      nominee ? { ...p, exactType: nominee.type, exactProvider: nominee.provider } : p,
+      nominee ? { ...site, exactType: nominee.type, exactProvider: nominee.provider } : site,
     );
     if (!measured || measured.frame !== prefix.surface.frame) return;
     const { native, source } = measured;
@@ -227,7 +239,7 @@ async function assembleSidewalkFixtures(
     if (
       !pin ||
       (p.verge !== undefined) !== !!(verge && otherClear && measured.vergeEvidence) ||
-      (edition === 3
+      (groupVergeEdition(edition)
         ? !verge || bodies.some((b) => !separateVerge(candidate, b))
         : bodies.some(
             (b) =>
@@ -254,6 +266,7 @@ async function assembleSidewalkFixtures(
       feet: measured.feet,
       passage: measured.passage,
       finishes: [native.near.palette, native.far.palette],
+      ...(style && { style }),
       ...(p.verge && {
         otherClear,
         verge,
@@ -268,11 +281,13 @@ async function assembleSidewalkFixtures(
     };
     const proof = await canonicalHash({
       policy:
-        edition === 3
-          ? "signed-sidewalk-verge-group-bind/3"
-          : p.verge
-            ? "signed-sidewalk-verge-bind/2"
-            : "signed-sidewalk-fixture-bind/1",
+        edition === 4
+          ? "signed-sidewalk-styled-verge-group-bind/4"
+          : edition === 3
+            ? "signed-sidewalk-verge-group-bind/3"
+            : p.verge
+              ? "signed-sidewalk-verge-bind/2"
+              : "signed-sidewalk-fixture-bind/1",
       owner,
       ...evidence,
     });
@@ -354,7 +369,7 @@ async function assembleSidewalkFixtures(
   };
 }
 
-/** A normal V1–V3 writer or archive reader never accepts prospective offer
+/** A normal V1–V4 writer or archive reader never accepts prospective offer
  * picks. Both remeasure the exact explicit demand from the original source. */
 export function buildSidewalkFixtures(
   journal: WorldJournal,
@@ -387,7 +402,7 @@ export interface FixtureNomination {
   readonly type: string;
 }
 
-/** Independently rebuild a detached V3 selection's exact physical offers.
+/** Independently rebuild a detached group selection's exact physical offers.
  * This entry shares the writer's checks and byte accounting, but exposes no
  * proposal, command, entity identities, authorization or mutable World handle.
  * @param nominations - Already projected semantic alternatives; never raw geometry. */
@@ -399,6 +414,7 @@ export async function inspectFixtureSelection(
   demand: FixtureCommand,
   signal: AbortSignal,
   nominations: ReadonlyMap<LocalId, FixtureNomination>,
+  edition: 3 | 4,
 ) {
   const result = await assembleSidewalkFixtures(
     journal,
@@ -407,7 +423,7 @@ export async function inspectFixtureSelection(
     hash,
     demand,
     signal,
-    3,
+    edition,
     undefined,
     nominations,
   );

@@ -23,6 +23,10 @@ export const sidewalkUtilityVergeCatalog =
 export const sidewalkFenceCatalog =
   "15907b8f5633942baeed91ad0c5807f8af641e4795938ab6aca57c21adc95ba9";
 
+/** Optional V4 hard local style; no change to the historical palettes or writer. */
+export const sidewalkStyledVergeCatalog =
+  "c3044e50293ac9751522345d363c978b285b4f67ee7a10e3e91955e35169dcf3";
+
 /** @param verge - Select true measured-width walks, never a mutable default. */
 export function installSidewalkFixtureEdition(verge = false) {
   return pinnedSidewalk(verge ? 2 : 1);
@@ -39,6 +43,11 @@ export const installSidewalkUtilityVergeEdition = () =>
 export async function installSidewalkFenceEdition() {
   const { gatedFenceSiteStock } = await import("@scenurgy/streetscape-pack/site-gate");
   return pinnedSidewalk(3, [], [gatedFenceSiteStock]);
+}
+
+export async function installSidewalkStyledVergeEdition() {
+  const { gatedFenceSiteStock } = await import("@scenurgy/streetscape-pack/site-gate");
+  return pinnedSidewalk(4, [], [gatedFenceSiteStock]);
 }
 
 async function pinnedSidewalk(
@@ -74,11 +83,13 @@ async function pinnedSidewalk(
       ...additional,
     ],
     [
-      edition === 3
-        ? fixtures.sidewalkVergeGroupPack
-        : edition === 2
-          ? fixtures.sidewalkVergePack
-          : fixtures.sidewalkFixturePack,
+      edition === 4
+        ? fixtures.sidewalkStyledVergeGroupPack
+        : edition === 3
+          ? fixtures.sidewalkVergeGroupPack
+          : edition === 2
+            ? fixtures.sidewalkVergePack
+            : fixtures.sidewalkFixturePack,
       ...packs,
     ],
   );
@@ -108,6 +119,12 @@ const sidewalkEditions = [
     fixture: 3,
   },
   { catalog: sidewalkFenceCatalog, load: installSidewalkFenceEdition, companions, fixture: 3 },
+  {
+    catalog: sidewalkStyledVergeCatalog,
+    load: installSidewalkStyledVergeEdition,
+    companions,
+    fixture: 4,
+  },
 ] satisfies readonly (SiteEditionLink & { readonly fixture: FixtureEdition })[];
 
 /** Only exact checked-in editions bind this reviewed capability. Neither an

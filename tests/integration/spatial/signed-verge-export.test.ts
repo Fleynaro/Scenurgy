@@ -16,7 +16,10 @@ import {
   siteFrame,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
-import { sidewalkVergeGroupCatalog } from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
+import {
+  sidewalkStyledVergeCatalog,
+  sidewalkVergeGroupCatalog,
+} from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import {
@@ -28,9 +31,9 @@ import {
 import { continueSaved } from "./signed-companion-continue";
 
 const signal = new AbortController().signal;
-async function twoPromenades() {
+async function twoPromenades(catalog = sidewalkVergeGroupCatalog) {
   const genesis = {
-    catalog: sidewalkVergeGroupCatalog,
+    catalog,
     world: parseDurableId("player:world-74b83cb5-0c00-4350-a441-c012b3f082aa", ""),
     timeline: parseDurableId("player:root-74b83cb5-0c00-4350-a441-c012b3f082aa", ""),
     seed: parseWorldSeed(238),
@@ -217,3 +220,44 @@ it("asks which genuine signed street, then exports separate exact Director and e
     expect(reopened.measured.native.far.geometry.length).toBeGreaterThan(0);
   }
 }, 70_000);
+
+it("requires one measured street for a V4 palette even when the exact owner already has a station", async () => {
+  const { world, genesis } = await twoPromenades(sidewalkStyledVergeCatalog);
+  const before = world.captureRootCheckpoint();
+  const profile = { headroomMm: 2200, edgeInsetMm: 18, verge: { widthMm: 670, gapMm: 35 } };
+  const draft: GenerationDraft = {
+    schemaVersion: 1,
+    op: "World.Generate",
+    commandId: "verge-style:two-corridors",
+    world: genesis.world,
+    timeline: genesis.timeline,
+    catalog: genesis.catalog,
+    seed: genesis.seed,
+    context: siteContext,
+    expectedRevision: 1,
+    scope: { frame: siteFrame, unit: "m", min: [50, -5, -535], max: [205, 12, -305] },
+    commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
+    entities: [{ id: "public-time", type: "civic-fixtures:PublicClock", reuse: "new" }],
+    constraints: [author.require("colour", "site:palette", 0.79, 0.43, 24)],
+  };
+  expect(await exportSidewalkVergeProposal(world, canonicalJson(draft), profile, signal)).toEqual({
+    kind: "NeedsInput",
+    reason: "AmbiguousStreet",
+    streets: [
+      { zone: "gallery-cut", clearWidthMm: 1200 },
+      { zone: "north-homes", clearWidthMm: 1200 },
+    ],
+  });
+  const single: GenerationDraft = {
+    ...draft,
+    scope: { ...draft.scope, min: [50, -5, -440], max: [205, 12, -245] },
+  };
+  const ready = await exportSidewalkVergeProposal(world, canonicalJson(single), profile, signal);
+  assert(ready.kind === "Proposal", canonicalJson(ready));
+  expect(ready.selected.window.zone).toBe("north-homes");
+  const exact = JSON.parse(ready.explicit.command) as GenerationDraft;
+  expect(await reviewSidewalkFixtures(world, ready.explicit.command, signal)).toBeDefined();
+  const widened = canonicalJson({ ...exact, scope: draft.scope });
+  expect(await reviewSidewalkFixtures(world, widened, signal)).toBeUndefined();
+  expect(world.captureRootCheckpoint()).toStrictEqual(before);
+}, 65_000);

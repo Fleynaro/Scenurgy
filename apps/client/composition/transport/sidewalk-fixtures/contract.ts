@@ -10,6 +10,7 @@ import {
   type LocalId,
   type Vec3,
 } from "@scenurgy/contracts";
+import type { SiteStyle } from "@scenurgy/settlement-pack";
 import {
   siteContext,
   siteFrame,
@@ -92,9 +93,23 @@ export const sidewalkVergeGroupPack: SiteProviderPack = freezeData({
   },
 });
 
-export type FixtureEdition = 1 | 2 | 3;
-export const fixtureRoleLimit = (edition: FixtureEdition) => (edition === 3 ? 6 : 2);
-export const fixturePageLimit = (edition: FixtureEdition) => (edition === 3 ? 3 : 1);
+/** Exact opt-in for the already registered Site palette triple. The full
+ * scoped command and independent reader bind a single existing promenade. */
+export const sidewalkStyledVergeGroupPack: SiteProviderPack = freezeData({
+  ...sidewalkVergeGroupPack,
+  version: "4.0.0",
+  usage: {
+    [placeVergeFixture]:
+      "One existing unambiguous signed promenade in scope and one hard site:palette(period, richness, hue). Every new role keeps its independent measured dry footprint. Up to six roles, at most three per previously empty page, with both entire public walks retained.",
+  },
+});
+
+export type FixtureEdition = 1 | 2 | 3 | 4;
+export const groupVergeEdition = (edition: FixtureEdition | undefined): edition is 3 | 4 =>
+  edition === 3 || edition === 4;
+export const fixtureRoleLimit = (edition: FixtureEdition) => (groupVergeEdition(edition) ? 6 : 2);
+export const fixturePageLimit = (edition: FixtureEdition) => (groupVergeEdition(edition) ? 3 : 1);
+export const vergeStyleOperation = "site:palette";
 
 export interface FixturePlacement {
   readonly role: LocalId;
@@ -109,6 +124,8 @@ export interface FixturePlacement {
 export interface FixtureCommand {
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
   readonly placements: readonly FixturePlacement[];
+  /** Hard explicit palette of one selected signed promenade; V4 only. */
+  readonly style?: SiteStyle;
 }
 
 /** @param input - Unknown retained scalar. @param lo - Minimum. @param hi - Maximum.
@@ -119,6 +136,36 @@ function integer(input: unknown, lo: number, hi: number): input is number {
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function siteStyle(value: unknown): SiteStyle | undefined {
+  if (!record(value) || Object.keys(value).length !== 3) return;
+  const { period, richness, hue } = value;
+  const scalar = (n: unknown, max: number): n is number =>
+    typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
+  if (!scalar(period, 1) || !scalar(richness, 1) || !scalar(hue, 360)) return;
+  return { period, richness, hue };
+}
+
+/** Read one literal Site palette already admitted by the common gateway.
+ * An inherited, preferred or partial alternative is not this exact proof. */
+export function readVergeStyle({
+  expression,
+  strength,
+  inherited,
+}: GenerationIR["constraints"][number]) {
+  if (
+    strength !== "hard" ||
+    inherited ||
+    expression.kind !== "call" ||
+    expression.op !== vergeStyleOperation ||
+    expression.args.length !== 3
+  )
+    return;
+  const [period, richness, hue] = expression.args.map((term) =>
+    term.kind === "literal" ? term.value : undefined,
+  );
+  return siteStyle({ period, richness, hue });
 }
 
 function point(value: unknown): Vec3 | undefined {
@@ -190,7 +237,8 @@ export function decodeFixtureCommand(
   )
     return;
   const bounds = fixtureBounds(value.bounds);
-  if (!bounds) return;
+  const style = edition === 4 ? siteStyle(value.style) : undefined;
+  if (!bounds || (edition === 4 ? !style : value.style !== undefined)) return;
   const placements: FixturePlacement[] = [];
   for (const p of value.placements as readonly unknown[]) {
     if (!record(p) || !record(p.address)) return;
@@ -230,7 +278,19 @@ export function decodeFixtureCommand(
     placements.some((p) => p.verge === undefined)
   )
     return;
-  return { bounds, placements };
+  if (
+    edition === 4 &&
+    placements.some((p) => !p.verge || p.address.zone !== placements[0]?.address.zone)
+  )
+    return;
+  return { bounds, placements, ...(style && { style }) };
+}
+
+function styleClauseId(placements: readonly FixturePlacement[]) {
+  let id = "verge.palette";
+  for (let i = 1; placements.some(({ role }) => role === id); i++)
+    id = "verge.palette." + String(i);
+  return id;
 }
 
 /** @param head - Exact root to amend. @param commandId - Stable command ID.
@@ -258,22 +318,43 @@ export function placeSidewalkFixtureDraft(
       type: capability,
       reuse: "new",
     })),
-    constraints: input.placements.map(
-      ({ role, address: { zone, at, side }, clearWidthMm, headroomMm, edgeInsetMm, seed, verge }) =>
-        author.require(
+    constraints: [
+      ...input.placements.map(
+        ({
           role,
-          verge ? placeVergeFixture : placeSidewalkFixture,
-          author.ref(role),
-          zone,
-          ...at,
-          side,
+          address: { zone, at, side },
           clearWidthMm,
           headroomMm,
           edgeInsetMm,
           seed,
-          ...(verge ? [verge.widthMm, verge.gapMm] : []),
-        ),
-    ),
+          verge,
+        }) =>
+          author.require(
+            role,
+            verge ? placeVergeFixture : placeSidewalkFixture,
+            author.ref(role),
+            zone,
+            ...at,
+            side,
+            clearWidthMm,
+            headroomMm,
+            edgeInsetMm,
+            seed,
+            ...(verge ? [verge.widthMm, verge.gapMm] : []),
+          ),
+      ),
+      ...(input.style
+        ? [
+            author.require(
+              styleClauseId(input.placements),
+              vergeStyleOperation,
+              input.style.period,
+              input.style.richness,
+              input.style.hue,
+            ),
+          ]
+        : []),
+    ],
   };
 }
 
@@ -290,11 +371,19 @@ export function readFixtureCommand(ir: GenerationIR, edition: FixtureEdition = 1
   if (
     ir.expectedRevision !== 1 ||
     ir.scope.frame !== siteFrame ||
-    ir.entities.length !== ir.constraints.length
+    ir.entities.length + Number(edition === 4) !== ir.constraints.length
   )
     return;
   const placements: unknown[] = [];
-  for (const { id, expression } of ir.constraints) {
+  let style: SiteStyle | undefined;
+  for (const condition of ir.constraints) {
+    const { id, expression } = condition;
+    if (expression.kind === "call" && expression.op === vergeStyleOperation) {
+      if (edition !== 4 || style) return;
+      style = readVergeStyle(condition);
+      if (!style) return;
+      continue;
+    }
     if (
       expression.kind !== "call" ||
       (expression.op !== placeSidewalkFixture && expression.op !== placeVergeFixture)
@@ -324,7 +413,7 @@ export function readFixtureCommand(ir: GenerationIR, edition: FixtureEdition = 1
       ...(extra && { verge: { widthMm, gapMm } }),
     });
   }
-  return decodeFixtureCommand({ bounds: ir.scope, placements }, edition);
+  return decodeFixtureCommand({ bounds: ir.scope, placements, ...(style && { style }) }, edition);
 }
 
 /** @param hash - Canonical admitted intent. @param role - Independently requested body.

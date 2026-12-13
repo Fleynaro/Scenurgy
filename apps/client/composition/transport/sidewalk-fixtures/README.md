@@ -462,3 +462,33 @@ Compare the admitted emitter identity and the occluded sensor response
 through both LODs and cold restore; an ordinary glowing material, unrelated
 mounting datum or stale/replaced owner must not contribute illumination.
 This is a verification plan, not a new renderer or writer.
+
+### One explicit style on an authenticated verge (V4)
+
+The [separate exact V4 deployment](../../site/sidewalk-fixtures.edition.ts)
+opts into one existing hard Site palette triple: `site:palette(period,
+richness, hue)` within the ordinary command's metric scope. Declare
+abstract fixture roles and counts there as before. The profile still
+specifies physical clearance and separate dry verge width. The scope must
+identify exactly one existing signed promenade; all chosen stations must
+belong to it. Empty or ambiguous scope, an omitted triple, duplicates, and
+nonliteral or nonhard style are refused. There is no inherited nearest-lot
+or genre selection, and no shared palette inferred from a plot type.
+
+Detached selection and the existing explicit approval independently
+remeasure the same admitted hulls with that triple. The single ordinary
+writer records the explicit style with its allocated bounds/roles and a
+distinct V4 native proof. Cold read re-admits against the authentic first
+survey and verifies both computed geometry and finish; replacing a saved
+triple and recomputing SDK record digests does not recreate its authority.
+The old V1–V3 recipes, selector bytes, budgets and startup behavior remain.
+
+The [paired same-scope proof](../../../../../tests/integration/spatial/signed-verge-style.test.ts)
+compares real fixture stock across two pinned deployments. An explicit
+hue-only change affects an emitted hinge and a flower's petals in both
+native LODs, with the same body dimensions, poses, near/far indexed streams
+and two complete 1.18 m public walks. The original V3 archive is compared
+against its pre-change checksum. The [two-promenade control](../../../../../tests/integration/spatial/signed-verge-export.test.ts)
+also rejects a widened command even when it explicitly names an otherwise
+valid station. This is a bounded authoring contract, not a menu feature,
+physical illumination or general district-wide styling.

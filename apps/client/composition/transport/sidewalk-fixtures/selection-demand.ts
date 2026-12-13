@@ -1,9 +1,17 @@
 import { freezeData, type GenerationIR, type LocalId, type Term } from "@scenurgy/contracts";
 import { siteFrame, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { Multiplicity } from "@scenurgy/solver";
+import type { SiteStyle } from "@scenurgy/settlement-pack";
 import type { SidewalkAddress } from "../sidewalk-receiver";
 import type { ExtraDryVerge } from "../sidewalk-receiver/verge";
-import { fixtureBounds, fixtureClearance, fixtureRoleLimit, signedFixtureZone } from "./contract";
+import {
+  fixtureBounds,
+  fixtureClearance,
+  fixtureRoleLimit,
+  readVergeStyle,
+  signedFixtureZone,
+  vergeStyleOperation,
+} from "./contract";
 
 /** Host-selected read of an already signed street. This is not a new Director
  * predicate or an occupancy grant; the typed request still owns roles, bounds,
@@ -55,7 +63,7 @@ const ref = (t?: Term) => (t?.kind === "role" && !t.path.length ? t.ref : undefi
  * inventory enumerator. Other spatial or lexical constraints have not been
  * proven against this exact indexed placement and must not be discarded.
  * Nested groups, density and partial timing are not a witness in this profile. */
-export function vergeInventory(ir: GenerationIR, kit: SiteInstallation) {
+export function vergeInventory(ir: GenerationIR, kit: SiteInstallation, styled = false) {
   const bounds = fixtureBounds(ir.scope);
   if (
     !bounds ||
@@ -76,8 +84,16 @@ export function vergeInventory(ir: GenerationIR, kit: SiteInstallation) {
   const groups = new Map<LocalId, Multiplicity>();
   const members = new Map<LocalId, LocalId>();
   const quantified = new Set<LocalId>();
-  for (const { expression: term, strength, inherited } of ir.constraints) {
+  let style: SiteStyle | undefined;
+  for (const condition of ir.constraints) {
+    const { expression: term, strength, inherited } = condition;
     if (term.kind !== "call" || strength !== "hard" || inherited) return;
+    if (term.op === vergeStyleOperation) {
+      if (!styled || style) return;
+      style = readVergeStyle(condition);
+      if (!style) return;
+      continue;
+    }
     const id = ref(term.args[0]),
       role = id && rows.get(id);
     if (!id || !role) return;
@@ -112,6 +128,7 @@ export function vergeInventory(ir: GenerationIR, kit: SiteInstallation) {
   }
   const multiplicities = [...groups.values()];
   if (
+    (styled && !style) ||
     multiplicities.some(
       (g) => !quantified.has(g.role) || members.has(g.role) || g.members.length > g.max,
     )
@@ -120,6 +137,7 @@ export function vergeInventory(ir: GenerationIR, kit: SiteInstallation) {
   return {
     bounds,
     multiplicities,
+    ...(style && { style }),
     ir: {
       ...ir,
       constraints: [],
