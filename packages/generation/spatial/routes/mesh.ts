@@ -148,7 +148,7 @@ export function isClosedIndexedShell(faces: readonly Face[]) {
 }
 
 /** Homogeneous integer coordinates allow exact plane intersections, even off the input lattice. */
-type HPoint = readonly [bigint, bigint, bigint, bigint];
+export type HPoint = readonly [bigint, bigint, bigint, bigint];
 
 function gcd(a: bigint, b: bigint): bigint {
   let x = a < 0n ? -a : a,
@@ -177,30 +177,34 @@ function crossing(a: HPoint, b: HPoint, da: bigint, db: bigint): HPoint {
   return [x / g, y / g, z / g, w / g];
 }
 
-/** @param polygon - Convex portion of a triangle remaining after earlier planes.
- * @param axis - Plane normal axis. @param offset - Local integral plane coordinate.
- * @param keepAbove - Keep coordinates >= offset; otherwise <= offset.
- * @returns The closed half-space intersection, including zero-thickness caps and tangent edges. */
-function clip(
+/** @param polygon - Convex portion of a face remaining after earlier planes.
+ * @param distance - Exact homogeneous numerator, positive on the included side.
+ * @returns Closed plane intersection; no rounded or tolerance-inflated coordinates. */
+export function clipExactPlane(
   polygon: readonly HPoint[],
-  axis: Axis,
-  offset: bigint,
-  keepAbove: boolean,
+  distance: (vertex: HPoint) => bigint,
 ): HPoint[] {
   let a = polygon.at(-1);
   if (!a) return [];
   const out: HPoint[] = [];
-  let da = a[axis] - offset * a[3];
+  let da = distance(a);
   for (const b of polygon) {
-    const db = b[axis] - offset * b[3];
-    const ain = keepAbove ? da >= 0n : da <= 0n,
-      bin = keepAbove ? db >= 0n : db <= 0n;
-    if (ain !== bin) out.push(crossing(a, b, da, db));
-    if (bin) out.push(b);
+    const db = distance(b);
+    if (da >= 0n !== db >= 0n) out.push(crossing(a, b, da, db));
+    if (db >= 0n) out.push(b);
     a = b;
     da = db;
   }
   return out;
+}
+
+/** @param polygon - Current exact polygon. @param axis - Plane normal axis.
+ * @param offset - Signed plane coordinate. @param keepAbove - Which half is admitted. */
+function clip(polygon: readonly HPoint[], axis: Axis, offset: bigint, keepAbove: boolean) {
+  return clipExactPlane(polygon, (p) => {
+    const delta = p[axis] - offset * p[3];
+    return keepAbove ? delta : -delta;
+  });
 }
 
 /**

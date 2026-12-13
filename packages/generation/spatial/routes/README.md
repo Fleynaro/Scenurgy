@@ -63,3 +63,35 @@ area and overhead in both materializations before confirming requested directed 
 Perpendicular centre strips do not by themselves prove an open turning corner. Exact
 edge ports are checked in the pad frame; exterior arms and a vehicle's steering radius
 are separate contracts.
+
+### Curved grade surface and mouths
+
+[Curved strip evidence](curved-strip.ts) reads the actual bare swept slab
+and two separate adjoining terminal owners. Both visible and native indexed
+streams must provide every oriented triangle of every convex, non-overlapping
+chord bay and the full matching edge at each terminal. Each terminal's
+prepared mesh must live in the opposing vertical half-space. Provider
+metadata or one centre hit does not supply either edge. A strict outward
+ownership read and an inward continuation beyond the measured edge are
+still the later route planner's responsibility.
+
+The continuous minimum lateral width and distance from the inner rail to the
+declared pivot are computed on the actual chord edges, not just at
+stations. Each floor triangle's maximum directional gradient is bounded
+independently. Coordinates are decoded as exact Float32 dyadics so an
+arbitrarily oriented cut is not rounded onto the existing cardinal lattice.
+Clearance clips each actual observed face against the closed projected floor
+triangle and the open sloping headroom band. A wall exactly on an interior
+diagonal or station cannot evade this check. The bounded observations have
+at most 60 bays, 8 contributors and 3,072 decoded faces per stream; exact
+narrow-phase work is capped across both streams.
+
+This is **detached surface evidence**. It does not prove an unobserved
+solid is absent, approve loss of retained pavement, find the subsurface or
+certify footing contact/load. A World curved ramp still needs source/land
+authority, full curved base contact or placed supporting owners, and
+the exact atomic writer/replay. The [Routes held-outs](../../../../tests/integration/spatial/native-curve-measurement.test.ts)
+include opposite bends and non-cardinal joins, plus native-only geometry,
+insufficient radius, width and grade controls. Havok reads both real
+materials at the inside/outside strips; no browser or performance release
+claim is included.

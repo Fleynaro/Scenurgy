@@ -11,6 +11,7 @@
     "./routes/strip": "./spatial/routes/strip.ts",
     "./routes/joint": "./spatial/routes/joint.ts",
     "./routes/overpass": "./spatial/routes/overpass.ts",
+    "./routes/curved-strip": "./spatial/routes/curved-strip.ts",
     "./routes/ramp": "./spatial/routes/ramp.ts",
     "./routes/road-network": "./spatial/routes/road-network.ts",
     "./routes/road-junction": "./spatial/routes/road-junction.ts",

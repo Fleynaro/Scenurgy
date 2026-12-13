@@ -11,6 +11,7 @@
     "./bridges": "./bridges/index.ts",
     "./bridges/gallery": "./bridges/gallery.ts",
     "./roadway": "./roadway/index.ts",
+    "./roadway/curve-survey": "./roadway/curve-survey.ts",
     "./roadway/gallery": "./roadway/gallery.ts",
     "./rail/crossing": "./rail/crossing/index.ts"
   },

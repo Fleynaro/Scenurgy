@@ -36,3 +36,15 @@ Logical tangent sockets retain their real grade. There is no automatic
 connection merely because a new structural cut exists; the
 [World approach](../../../apps/client/composition/transport/README.md#add-one-measured-grade-to-a-new-upper-crossing)
 measures both full meshes, clearance and foundations before publishing.
+
+### Survey an inclined curve before placement
+
+[`surveyRouteCurve`](curve-survey.ts) exports the native path's paired bare
+road strip cuts and centre of turn in the provider's existing metre frame.
+It accepts an unbanked 5–135° circular turn, 2–80 m arc length and a 1.8–6 m
+cross-section. Grade and easing are the normal independent path properties.
+Its packed values say **what to verify**, not what has been built. Pass
+actual independent mesh streams and the two effective mouths to the
+[exact curved grade measurement](../../../packages/generation/spatial/routes/README.md#curved-grade-surface-and-mouths).
+The measurement is detached; it cannot replace a ground, bearing or runtime
+World connection contract.
