@@ -765,9 +765,10 @@ export function createViewer(
   stage.light(options.light, options.intensity);
   return {
     flight(start) {
-      if (!alive || player || layer || flight || !items.length)
-        throw Error("Flight requires a static preview.");
+      if (!alive || layer || flight || !items.length)
+        throw Error("Flight requires a loaded model.");
       const previous = options;
+      const previousView = view;
       this.setOptions({ ...options, grid: false, rotate: false, isolate: false, wireframe: false });
       const fit = () => {
         frameView(context() ? "scene" : "perspective");
@@ -775,12 +776,31 @@ export function createViewer(
       };
       camera.detachControl();
       press = undefined;
-      fit();
+      // Keep concealed draws separate from the inspector and orbit bounds.
+      // Release temporary finishes on each reset, not just on leaving the
+      // page: a rebuilt chart may arrive on a new ArrayBuffer.
+      const extra: Mesh[] = [];
+      const original = (index: number) => items[index]?.mesh ?? extra[index - items.length];
+      const priorMaterials = new Set(finishes.keys());
+      const priorMaps = new Set(maps.keys());
+      const priorDetails = finishLeases.length;
       const restore = () => {
+        for (const mesh of extra) mesh.dispose();
+        for (const [key, finish] of finishes) {
+          if (priorMaterials.has(key)) continue;
+          finish.dispose();
+          finishes.delete(key);
+        }
+        for (const [key, map] of maps) {
+          if (priorMaps.has(key)) continue;
+          map.texture.dispose();
+          maps.delete(key);
+        }
+        finishLeases.length = priorDetails;
         if (!alive) return;
         camera.attachControl(canvas, false);
         this.setOptions(previous);
-        fit();
+        frameView(previousView);
       };
       try {
         const mounted = start({
@@ -790,14 +810,34 @@ export function createViewer(
           group: space ? 1 : 0,
           fit,
           wake,
-          original: (index) => items[index]?.mesh,
+          span: box.span,
+          framedEye: !!context()?.camera,
+          prefix: () =>
+            items.map(({ source }) => ({
+              part: source.part,
+              material: source.material,
+              coordinates: source.positions.length,
+              indices: source.indices.length,
+            })),
+          extend: (draws) => {
+            for (const source of draws) {
+              const mesh = new Mesh(source.part, scene);
+              extra.push(mesh);
+              geometry(mesh, source);
+              mesh.material = material(source, false);
+              mesh.isPickable = false;
+              mesh.renderingGroupId = space ? 1 : 0;
+            }
+            if (draws.length) dirty();
+          },
+          original,
           upload: (mesh, source, index) => {
             geometry(mesh, source);
             mesh.isPickable = false;
             mesh.renderingGroupId = space ? 1 : 0;
             // Structured cloning duplicates pixels by identity; keep the original GPU texture.
             mesh.material =
-              (index === undefined ? undefined : items[index]?.mesh.material) ??
+              (index === undefined ? undefined : original(index)?.material) ??
               material(source, false);
             dirty();
           },

@@ -23,14 +23,18 @@ export function navigation(
     motion = Vector3.Zero();
   let press: { id: number; x: number; y: number; drag: boolean } | undefined;
 
+  let stride = scale;
   function fit() {
     keys.clear();
     host.fit();
     // The flight deck occupies the lower strip, unlike a clean gallery PNG.
     // Reserve enough margin for the silhouette without changing authored FOV.
-    camera.radius *= canvas.clientWidth < 810 ? 1.22 : 1.12;
+    // Do not push the eye through a wall in authored cabin/interior views.
+    // Their movement stride follows the local view, not the entire building.
+    if (host.framedEye) stride = Math.min(scale, Math.max(1e-4, camera.radius));
+    else camera.radius *= canvas.clientWidth < 810 ? 1.22 : 1.12;
     camera.getViewMatrix(true);
-    camera.minZ = scale * 0.00012;
+    camera.minZ = Math.max(1e-6, stride * 0.00012);
     camera.maxZ = Math.max(camera.maxZ, scale * 40);
     wake();
   }
@@ -60,7 +64,12 @@ export function navigation(
       y = axis("KeyE", "KeyQ"),
       z = axis("KeyW", "KeyS");
     if (!x && !y && !z) return false;
-    move(x, y, z, scale * dt * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 1.1 : 0.24));
+    move(
+      x,
+      y,
+      z,
+      dt * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? scale * 1.1 : stride * 0.24),
+    );
     return true;
   }
   function fire(x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
@@ -114,7 +123,7 @@ export function navigation(
         0,
         0,
         1,
-        -scale *
+        -stride *
           Math.min(0.1, Math.max(-0.1, event.deltaY * (event.deltaMode === 0 ? 0.00043 : 0.012))),
       );
     },
@@ -178,7 +187,7 @@ export function navigation(
     fit,
     tick,
     nudge: (sign: number) => {
-      move(0, 0, 1, scale * 0.05 * sign);
+      move(0, 0, 1, stride * 0.05 * sign);
     },
     dispose: () => {
       release();

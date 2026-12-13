@@ -2,8 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { galleryContactRadius } from "@scenurgy/asset-sdk";
 import type { FractureHit } from "@scenurgy/asset-runtime";
 import type { GallerySession } from "../session";
-import type { FlightHost, FlightLayer } from "./host";
-import { navigation } from "./navigation";
+import type { FlightHost } from "./host";
 import { fragments, tracer } from "./draws";
 import { contactGuide } from "./contact";
 import { createImpactFx } from "./impact-fx";
@@ -45,12 +44,6 @@ export const initial: Readout = {
   removed: 0,
   paused: false,
 };
-export interface Controls {
-  fit(): void;
-  nudge(sign: number): void;
-  pause(): void;
-  step(): void;
-}
 interface Round {
   readonly hit: FractureHit | undefined;
   readonly cool: boolean;
@@ -68,7 +61,7 @@ interface Round {
  * @param fail - Report worker rejection instead of claiming damage.
  * @returns An isolated session, with at most one pending contact at a time.
  */
-export function mountFlight(
+export function mountDamage(
   host: FlightHost,
   session: GallerySession,
   epoch: number,
@@ -76,7 +69,7 @@ export function mountFlight(
   choices: () => Settings,
   report: (value: Readout) => void,
   fail: (message: string) => void,
-): FlightLayer & Controls {
+) {
   const chips = fragments(host, scale);
   const projectile = tracer(host);
   const fx = createImpactFx(host.scene, host.group);
@@ -204,17 +197,31 @@ export function mountFlight(
       }
     });
   }
-  const nav = navigation(host, scale, launch, pause);
   return {
-    fit: nav.fit,
-    nudge: nav.nudge,
+    launch,
+    disarm() {
+      // A hit already accepted at Contact owns a worker revision and must
+      // finish publishing. A pending ray or in-flight aid owns no edit:
+      // fence its reply and hide it synchronously, even when paused.
+      freezeAfter = 0;
+      if (state.phase === "Tracking") {
+        cancel?.();
+        cancel = undefined;
+      }
+      if (round || state.phase === "Tracking") {
+        round = undefined;
+        projectile.hide();
+        contact?.hide();
+        update({ phase: "Ready" });
+        host.wake();
+      }
+    },
     pause,
     step() {
       step = true;
       host.wake();
     },
-    tick(seconds) {
-      const moving = nav.tick(seconds);
+    tick(seconds: number) {
       let dt = state.paused ? (step ? 1 / 30 : 0) : seconds;
       if (freezeAfter > 0) {
         dt = Math.min(freezeAfter, dt);
@@ -234,13 +241,12 @@ export function mountFlight(
       const marked = contact?.tick(dt);
       const glowing = fx.update(dt);
       return (
-        moving ||
-        (!state.paused && (freezeAfter > 0 || glowing || marked || !!round || chips.count > 0))
+        !state.paused && (freezeAfter > 0 || glowing || !!marked || !!round || chips.count > 0)
       );
     },
     dispose() {
       cancel?.();
-      nav.dispose();
+
       projectile.dispose();
       contact?.dispose();
       fx.dispose();

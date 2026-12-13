@@ -4,17 +4,17 @@ import { readFile } from "node:fs/promises";
 
 // Exercise the real installed builder, worker picker and painted framebuffer.
 // No script injection into the scene and no hardcoded surface identifiers.
-async function openFlight(page: Page, info: TestInfo) {
+async function inspect(page: Page, info: TestInfo, key = "star-wars/venator") {
   test.setTimeout(150_000);
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
   const failures: string[] = [];
   page.on("pageerror", (err) => failures.push(err.message));
-  await page.goto("/models.html?model=star-wars%2Fvenator");
+  await page.goto("/models.html?model=" + encodeURIComponent(key));
   const canvas = page.getByLabel("3D model");
   const ready = () => expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 40000 });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const range = page.getByRole("group", { name: "Destruction range" });
+  const range = page.getByRole("group", { name: "Flight mode" });
   const capture = async (file: string) => {
     await ready();
     const pending = page.waitForEvent("download");
@@ -32,12 +32,25 @@ async function openFlight(page: Page, info: TestInfo) {
   await ready();
   const original = await canvas.elementHandle();
   const amount = await page.locator(".stage-info").getAttribute("data-triangles");
-  const enter = button("Destruction range");
+  const enter = button("Flight mode");
   await enter.click();
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 30000 });
   await expect(page.getByRole("complementary", { name: "Model inspector" })).toBeHidden();
   await expect(canvas).toHaveAttribute("data-quality", "hd");
-  return { button, canvas, range, capture, ready, original, amount, enter, failures };
+  await expect(range).toHaveAttribute("data-damage", "safe");
+  await expect(page.getByLabel("Impact tool")).toHaveCount(0);
+  const toggle = page.getByRole("checkbox", { name: "Enable damage" });
+  const arm = async () => {
+    await toggle.check();
+    await expect(range).toHaveAttribute("data-damage", "armed", { timeout: 30000 });
+  };
+  return { button, canvas, range, capture, ready, original, amount, enter, failures, arm, toggle };
+}
+
+async function openFlight(page: Page, info: TestInfo) {
+  const view = await inspect(page, info);
+  await view.arm();
+  return view;
 }
 
 test("flies, damages separate points, resets and exits without replacing the ordinary model", async ({
@@ -90,6 +103,7 @@ test("flies, damages separate points, resets and exits without replacing the ord
   await expect(range).toHaveAttribute("data-hits", "2");
   await button("Reset damage").click();
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 16000 });
+  await expect(range).toHaveAttribute("data-damage", "armed", { timeout: 30000 });
   await expect(range).toHaveAttribute("data-pieces", "0");
   expect(await capture("reset")).toBe(clean);
 
@@ -105,6 +119,8 @@ test("flies, damages separate points, resets and exits without replacing the ord
   await expect(button("Wireframe")).toHaveAttribute("aria-pressed", "false");
   await enter.click();
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 15000 });
+  await expect(range).toHaveAttribute("data-damage", "safe");
+  await expect(page.getByLabel("Enable damage")).not.toBeChecked();
   await button("Exit flight").click();
   await expect(enter).toBeVisible();
   expect(failures).toEqual([]);
@@ -181,7 +197,80 @@ test("bends the current hull, revisits it with a wider contact, cuts the dent an
   expect(await capture("ram-whole")).not.toBe(intact);
   await button("Reset damage").click();
   await expect(range).toHaveAttribute("data-hits", "0", { timeout: 16000 });
+  await expect(range).toHaveAttribute("data-damage", "armed", { timeout: 30000 });
   await expect(range).toHaveAttribute("data-dents", "0");
   expect(await capture("ram-reset")).toBe(intact);
   expect(failures).toEqual([]);
 });
+
+test("safe flight is the default; disarm cancels a paused approach without healing an accepted hit", async ({
+  page,
+}, info) => {
+  const { range, canvas, toggle, button, capture, arm, failures } = await inspect(page, info);
+  await expect(toggle).not.toBeChecked();
+  const safe = await capture("safe");
+  await canvas.click();
+  await page.keyboard.press("Space");
+  await button("Move closer").click();
+  expect(await capture("free-flight")).not.toBe(safe);
+  await expect(range).toHaveAttribute("data-hits", "0");
+  await expect(range).toHaveAttribute("data-phase", "Ready");
+  await expect(button("Reset damage")).toHaveCount(0);
+  await button("Fit flight view").click();
+
+  await arm();
+  const armed = await capture("armed");
+  await page.getByLabel("Freeze on hit").check();
+  await button("Pause effects").click();
+  await canvas.click();
+  await expect(range).toHaveAttribute("data-phase", "In flight");
+  await toggle.uncheck();
+  await expect(range).toHaveAttribute("data-phase", "Ready");
+  await expect(page.getByLabel("Impact tool")).toHaveCount(0);
+  expect(await capture("cancelled")).toBe(armed);
+  await arm();
+  await button("Resume effects").click();
+  await expect(range).toHaveAttribute("data-hits", "0");
+  await canvas.click();
+  await expect(range).toHaveAttribute("data-hits", "1", { timeout: 18000 });
+  await expect(button("Resume effects")).toBeVisible({ timeout: 12000 });
+  const after = await capture("after");
+  expect(after).not.toBe(armed);
+  await toggle.uncheck();
+  await canvas.click();
+  await page.keyboard.press("Space");
+  await expect(range).toHaveAttribute("data-phase", "Ready");
+  expect(await capture("retained")).toBe(after);
+  await arm();
+  expect(await capture("retained-rearmed")).toBe(after);
+  await toggle.uncheck();
+  await button("Reset damage").click();
+  await expect(range).toHaveAttribute("data-hits", "0");
+  await expect(toggle).not.toBeChecked();
+  expect(await capture("safe-reset")).toBe(safe);
+  expect(failures).toEqual([]);
+});
+
+for (const key of ["levels/corridor", "characters/human"]) {
+  test("flight without damage tools: " + key, async ({ page }, info) => {
+    const { canvas, toggle, button, capture, range, original, failures } = await inspect(
+      page,
+      info,
+      key,
+    );
+    await expect(toggle).toHaveCount(0);
+    const before = await capture("overview");
+    await canvas.click();
+    await page.keyboard.press("Space");
+    await button("Move closer").click();
+    expect(await capture("closer")).not.toBe(before);
+    await expect(range).toHaveAttribute("data-damage", "safe");
+    await expect(range).toHaveAttribute("data-phase", "Ready");
+    await expect(range).toHaveAttribute("data-hits", "0");
+    await expect(button("Reset damage")).toHaveCount(0);
+    await button("Exit flight").click();
+    await expect(button("Flight mode")).toBeVisible();
+    expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+    expect(failures).toEqual([]);
+  });
+}

@@ -762,7 +762,7 @@
   flex: 1;
   height: auto;
 }
-.model-viewer[data-range="true"] canvas:not(:active) {
+.model-viewer[data-range="true"]:has(.flight[data-damage="armed"]) canvas:not(:active) {
   cursor: crosshair;
 }
 .model-viewer[data-range="true"]

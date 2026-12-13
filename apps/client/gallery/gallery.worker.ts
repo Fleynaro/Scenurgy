@@ -136,9 +136,24 @@ async function run(task: Task): Promise<void> {
         values: { ...task.values, destructible: true },
       });
       measure(model);
+      // A capable builder may add concealed geometry at the tail. A missed
+      // prefix would bind an edited surface to the wrong material or hide
+      // the wrong intact draw. Reject it before installing any live session.
+      for (const [index, base] of task.prefix.entries()) {
+        const draw = model.meshes[index];
+        if (
+          !draw ||
+          draw.part !== base.part ||
+          draw.material !== base.material ||
+          draw.positions.length !== base.coordinates ||
+          draw.indices.length !== base.indices
+        )
+          throw Error("Damage projection did not preserve the displayed model.");
+      }
+      const extra = model.meshes.slice(task.prefix.length);
       const damage = createGalleryDamageSession(model);
       range = { epoch: task.token, damage, hit: undefined };
-      send({ kind: task.kind, epoch: task.token, scale: damage.scale });
+      send({ kind: task.kind, epoch: task.token, scale: damage.scale, extra });
       return;
     }
     const model = await buildPreview(registry, task.key, task.kind === "build" ? task : undefined);

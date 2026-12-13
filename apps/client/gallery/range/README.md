@@ -1,12 +1,17 @@
-# Models · Destruction range
+# Models · Flight mode
 
-Open **Models → Star Wars → Venator-class Star Destroyer → Destruction range**.
-The button uses the applied model, including the chosen geometry detail,
-inspection light and HD sampling. Regenerate a pending draft first. Entering
-temporarily requests the builder's destructible projection, even if the
-ordinary **Destructible** setting was left off. No changes to saved settings,
-World assets or authored mesh buffers are made.
+Choose **Flight mode** on any applied Models preview. Regenerate a pending draft
+first. The current model, lighting and HD quality stay in place. Flight starts
+with navigation only, including for a model built with the **Destructible**
+option already selected. The viewer does not open a damage session for browsing.
 
+- **Enable damage** appears only for builders advertising a damage projection,
+  such as **Star Wars → Venator-class Star Destroyer**. Turning it on prepares
+  that projection once; navigation stays live. Disabling it immediately cancels
+  an outstanding ray or approach, including a paused one, not an edit already at
+  contact. Existing dents, breaches and moving pieces stay in the same preview.
+  Enable again to work on the current surface. Use **Reset damage** or leave
+  flight to discard it. The inspector recipe and signed World remain unchanged.
 - Tap or click a surface; Space uses the center reticle. A round travels before
   making contact. Wait for it to arrive before firing the next round.
 - Drag to look, scroll or use + / − to move, WASD to fly, Q/E to descend/ascend,
@@ -25,14 +30,18 @@ World assets or authored mesh buffers are made.
   a different tool. A dent does not launch debris or ignite a plume.
 - **Freeze on hit** pauses near peak plume or after the contact guide fades. Advance a frame to inspect the impact. **Save PNG** exports the
   live canvas without controls. **Reset damage** or leaving flight discards
-  this sandbox. Escape exits the range.
+  this sandbox. Escape exits flight.
 
 ## Ownership and budgets
 
-The builder advertises a boolean **destructible** control. Enabling it must
-add a valid fracture recipe, not reorder draws or alter intact geometry.
-The [Gallery worker](../gallery.worker.ts) replays the selected recipe once,
-retains the mutable session and uses its current triangles for every pick.
+[Navigation](navigation.ts) uses the measured span and respects authored eyes
+inside rooms. [Inspection](inspection.ts) owns the camera controls and lazily
+attaches [damage tools](flight.ts) without refitting the camera. The builder
+advertises a boolean **destructible** control. Enabling it must add a valid
+fracture recipe, not reorder draws or alter intact geometry. Concealed draws
+may be appended. The [Gallery worker](../gallery.worker.ts) replays the applied
+recipe at first enable, checks the layout of the common prefix, returns only
+the new draws, retains the session and uses its current triangles for picks.
 Each open has its own epoch. Cancellation discards stale replies, including
 a close from the preceding flight. Only changed geometry and transient
 fragments are returned; no frame-by-frame model transfers.
@@ -71,3 +80,7 @@ A second pass covers a paused ram, mid-flight tool change, a wider repeat
 contact and a burst on the changed hull. Both compare reset and intact PNG
 digests from the same browser session. For the bounded draw pool and contact
 aid lifecycle run `npx vitest run tests/unit/gallery-range.test.ts` directly.
+
+The flight-only checks cover a level corridor and a rigged character with no
+damage capability. The safe-switch regression also cancels a paused approach,
+compares the exact frame across disarm and rearm, and resets while disarmed.

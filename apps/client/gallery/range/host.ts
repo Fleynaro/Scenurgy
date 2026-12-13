@@ -1,6 +1,7 @@
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
+import type { StockDraw } from "../jobs";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 
 /** Narrow lease on one already-lit inspection stage. The range never creates
@@ -10,6 +11,14 @@ export interface FlightHost {
   readonly camera: ArcRotateCamera;
   readonly canvas: HTMLCanvasElement;
   readonly group: number;
+  /** Measured independently of any optional inspection capabilities. */
+  readonly span: number;
+  /** A room's authored viewpoint may sit only centimetres from its wall. */
+  readonly framedEye: boolean;
+  /** @returns Layout of existing, ordered material batches. No model buffer copies. */
+  prefix(): readonly StockDraw[];
+  /** @param draws - Concealed layers built only when damage is enabled. */
+  extend(draws: readonly GalleryMesh[]): void;
   /** @param index - Stable display order. Hide only modified original batches. */
   original(index: number): Mesh | undefined;
   /** @param mesh - Range-owned target. @param source - Current streams.
