@@ -10,3 +10,5 @@ The [TIE/ln Fighter](tie-fighter/README.md), [TIE/IN Interceptor](tie-intercepto
 are independent Models cards and SDK builds. Both accept the [same flight deck](../shared/tie/README.md).
 
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
+
+The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.

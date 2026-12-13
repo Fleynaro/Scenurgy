@@ -5,6 +5,7 @@
 - **Ships:** [Arclight](ships/cruiser/README.md), [Venator](ships/venator/README.md), [Invisible Hand](ships/invisible-hand/README.md), [Millennium Falcon](ships/millennium-falcon/README.md), [LAAT/i](ships/laat/README.md), [Munificent](ships/munificent/README.md) and [Imperial Star Destroyer](ships/star-destroyer/README.md).
 - **Imperial starfighters:** [TIE/ln Fighter](ships/tie-fighter/README.md), [TIE/IN Interceptor](ships/tie-interceptor/README.md) and [TIE/sa Bomber](ships/tie-bomber/README.md), sharing a [fitted pilot cell](shared/tie/README.md).
 - **Rebel starfighters:** [T-65 X-wing](ships/x-wing/README.md), with folding S-foils and a detachable astromech.
+- **Patrol craft:** [Slave I · Firespray-31](ships/slave-i/README.md), with a boarding ramp, a cargo hold and a cockpit.
 - **Naboo spacecraft:** [Naboo Royal Starship](ships/naboo-royal-starship/README.md) and [Naboo N-1 Starfighter](ships/naboo-n1-starfighter/README.md).
 - **Stations:** [Death Star](stations/death-star/README.md).
 - **Shared implementations:** version-aware [exterior recipes](shared/exterior.ts), paint and common ship controls.

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "eco.jpg",
+      "camera": [-23, 17.85, 30.8, 0, 10.38, -0.51, 0.681],
+      "quality": "eco",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "slave-i",
+      "preset": 0,
+      "file": "standard.jpg",
+      "camera": [-23, 17.85, 30.8, 0, 10.38, -0.51, 0.681],
+      "quality": "standard",
+      "context": true
+    }
+  ]
+}

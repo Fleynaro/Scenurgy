@@ -1742,6 +1742,11 @@
       "sha256": "f25b9bb3c8ff225ee8de6492eea187dfb0e6ee8536461a757c8faf1e47e3524c"
     },
     {
+      "key": "star-wars/slave-i",
+      "image": "asset-packs/star-wars/spacecraft/ships/slave-i/hd.jpg",
+      "sha256": "e5a81f3909140721b95602d8cb9af9e6054922ee0a876d7547b00f6f2cc0236b"
+    },
+    {
       "key": "star-wars/star-destroyer",
       "image": "asset-packs/star-wars/spacecraft/ships/star-destroyer/hd.jpg",
       "sha256": "b41e8e88cee282e631c67766f0850c349cbb09b653f1ee5dc18350eeb9355323"
