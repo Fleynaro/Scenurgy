@@ -6,10 +6,9 @@ import {
   fitsEmbeddedEnvelope,
   minimumEmbeddedSoleMm,
   observeGroundBand,
-  readEmbeddedBearingLimits,
+  type RaisedLotLimits,
   selectEmbeddedSection,
   verifyEmbeddedSlab,
-  type EmbeddedBearingLimits,
 } from "@scenurgy/settlement-pack/transport/embedded-bearing";
 import {
   literalFaces,
@@ -19,11 +18,10 @@ import {
 import { buildPlanarRoadDeck } from "@scenurgy/settlement-pack/transport/planar-deck";
 import type { Sheet } from "../../rendering/site/transport/streams";
 
-/** Explicit separate terrain-bearing and walking-grade ceilings for one lot.
- * The prior road approval cannot be reused as an approval of a new terrace. */
-export interface RaisedLotLimits extends EmbeddedBearingLimits {
-  readonly gradePermille: number;
-}
+export {
+  readRaisedLotLimits,
+  type RaisedLotLimits,
+} from "@scenurgy/settlement-pack/transport/embedded-bearing";
 export const raisedLotEdition = "site:exact-raised-held-lot/v1";
 
 const solidStreams = ["geometry", "collision"] as const;
@@ -34,32 +32,6 @@ const metreMm = 1000;
 const scanRadius = 48 * literalScale; // Charged lot authority never observes a broader native frame.
 const fullLocal = { x0: -scanRadius, x1: scanRadius, z0: -scanRadius, z1: scanRadius };
 const horizontal = { normal: 1, u: 0, v: 2 } as const;
-
-/** @param data - The explicit review or cold stored profile.
- * @returns Finite construction limits only, not placement, ground, or permission. */
-export function readRaisedLotLimits(data: unknown): RaisedLotLimits | undefined {
-  if (
-    data === null ||
-    typeof data !== "object" ||
-    Array.isArray(data) ||
-    Object.keys(data).length !== 3 ||
-    !("maxExposedMm" in data) ||
-    !("maxBuriedMm" in data) ||
-    !("gradePermille" in data)
-  )
-    return;
-  const { maxExposedMm, maxBuriedMm, gradePermille } = data;
-  const bounds = readEmbeddedBearingLimits({ maxExposedMm, maxBuriedMm });
-  // This profile only certifies the short pedestrian access supported by
-  // the existing static Site controller; it is not a carriageway grade.
-  return bounds &&
-    typeof gradePermille === "number" &&
-    Number.isSafeInteger(gradePermille) &&
-    gradePermille >= 1 &&
-    gradePermille <= 150
-    ? { ...bounds, gradePermille }
-    : undefined;
-}
 
 interface Sole {
   /** Bounded real downward support plane and its complete projected rectangle, in ticks. */

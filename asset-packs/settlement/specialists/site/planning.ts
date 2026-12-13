@@ -1,3 +1,4 @@
+import { projectRegionalContinuation, regionalContinuationClause } from "./regional-continuation";
 import { socketTargets } from "./socket-source";
 import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
 import { demandedLandings } from "../../site/landings";
@@ -149,6 +150,7 @@ function prepare(
   // alter the frontages of a committed boundary graph.
   ensure(!identities || (!old?.frontages && !frontages.length));
   ensure(!identities?.site.record.plan.tributary);
+  projectRegionalContinuation(ir, { metadata: catalog, stock }, { size, cellSize: step });
   const survey = new Survey(size, step, budget);
   const links: SiteLink[] = [...services];
   const demands = new Map<string, Demand>();
@@ -278,6 +280,7 @@ function prepare(
       c.op === "urbanrims:sidewalk" ||
       c.op === "urbanrims:promenade" ||
       c.op === "urbanrims:boundary" ||
+      regionalContinuationClause(c.op) ||
       c.op.startsWith("regional:")
     )
       continue;

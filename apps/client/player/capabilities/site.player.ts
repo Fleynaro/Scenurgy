@@ -1,3 +1,5 @@
+import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
+import { publishFlightRegionControl } from "../flight-region-control";
 import {
   bundledSite,
   densePageAuthorSite,
@@ -341,6 +343,7 @@ const sitePresentation: {
       released = false;
     let view: SiteView | undefined;
     let releaseActive: (() => void) | undefined;
+    let releaseReview: (() => void) | undefined;
     let releaseInitial: (() => void) | undefined;
     let spring: ReturnType<typeof openSpringSource>;
     let navigation: ReturnType<typeof siteNavigation> | undefined;
@@ -355,6 +358,7 @@ const sitePresentation: {
       controls.abort();
       spring?.dispose();
       navigation?.dispose();
+      releaseReview?.();
       view?.dispose();
       releaseInitial?.();
       releaseActive?.();
@@ -639,6 +643,36 @@ const sitePresentation: {
         request,
         !opticalOnly,
       );
+      if (kit.metadata.lock === regionalContinuationCatalog && !opticalOnly) {
+        releaseReview = publishFlightRegionControl(display.flight, {
+          async review(eye, attempt) {
+            const { reviewSavedFlightRegion } = await import(
+              "../../composition/site/flight-region-review"
+            );
+            const lifetime = AbortSignal.any([attempt, controls.signal]);
+            const review = telemetry.start("player.site.review-region", {}, parent);
+            try {
+              const result = await reviewSavedFlightRegion(
+                journal,
+                kit,
+                eye,
+                () => ({
+                  pool: { prepareAfterAdmission: activeCompute() },
+                  telemetry,
+                  trace: telemetry.inject(review),
+                }),
+                lifetime,
+              );
+              review.setAttribute("scenurgy.site.region_review", result.kind);
+              telemetry.finish(review, "ok");
+              return result;
+            } catch (error) {
+              telemetry.finish(review, lifetime.aborted ? "cancelled" : "error");
+              throw error;
+            }
+          },
+        });
+      }
       const actions = step.parentElement;
       if (
         this.id === "site" &&
@@ -1194,6 +1228,18 @@ export const registration = {
             "Draw dry streets to the map boundary and specify counted premises in an outside region. When space and the shared page budget permit, up to two buildings can share a signed page.",
           promptHint:
             "Use regional:frontage to set counts and broad outside regions along signed dry streets. Leave building placement and compatible stock to the engine. This edition does not infer a new access road.",
+        },
+      },
+      {
+        label: "Reviewed regional expansion",
+        catalog: regionalContinuationCatalog,
+        capability: {
+          ...site,
+          ...siteAuthoring(() => siteForLock(regionalContinuationCatalog)),
+          requirementsHint:
+            "Save an explicit regional continuation rule in Director JSON. In free flight, Review next region checks one approved area; it never builds automatically.",
+          promptHint:
+            "Use continuation:region with a centered metric volume covering whole 16×16-station regions, abstract frontage type, plot and floor ranges, and pavement width in mm. Optional continuation:retaining supplies road and lot exposure/burial mm and walking grade in per mille. Leave plots and roads to the engine.",
         },
       },
       {

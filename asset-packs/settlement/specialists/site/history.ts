@@ -1,3 +1,7 @@
+import {
+  projectRegionalContinuation,
+  type SiteRegionalContinuation,
+} from "./regional-continuation";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { ColdDistrictMeasurements } from "../../site/regions/cold-measurement";
 import { checkDistricts } from "../../site/regions/binding";
@@ -293,7 +297,13 @@ export async function restoreSite(
   installation?: SiteInstallation,
   course?: { readonly read: CourseReader; readonly signal: AbortSignal },
   demand?: ReadbackDemand,
-): Promise<SiteRecord & { readonly readback?: SiteReadback }> {
+): Promise<
+  SiteRecord & {
+    readonly readback?: SiteReadback;
+    /** Checked original future scope, absent even on typed archives that never authored one. */
+    readonly continuation?: SiteRegionalContinuation;
+  }
+> {
   const kit = installation ?? (await installedSite());
   const { view, head } = journal.snapshot();
   if (head.catalog !== kit.metadata.lock) throw Error("Unsupported site edition");
@@ -391,6 +401,9 @@ export async function restoreSite(
       throw Error("Unverified external occupancy at signed frontage");
   }
   const data = checked;
+  const continuation = data.siteSource
+    ? projectRegionalContinuation(data.siteSource.ir, kit, data.request)
+    : undefined;
   if (inspect) {
     try {
       void Promise.resolve(inspectSite(checked, checked.assets))
@@ -405,6 +418,7 @@ export async function restoreSite(
     plan: data.plan,
     decisions: data.decisions,
     edges: data.edges,
+    ...(continuation && { continuation }),
     ...(delivery && { readback: delivery.seal() }),
   };
 }

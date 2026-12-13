@@ -1,6 +1,7 @@
 // Detached previews only. Not part of the durable writer or resident source.
 export {
   discoverySide,
+  includesDiscoveryCell,
   siteDiscoveryPartition,
   scopeDiscovery as planRegionalCrossingScope,
   scopeDiscovery as planRegionalDiscoveryScope,

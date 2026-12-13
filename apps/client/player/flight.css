@@ -300,6 +300,16 @@ html:has(.flight-stage.in-flight) {
   border-radius: inherit;
   font-size: 0.83rem;
 }
+.flight-region-review {
+  border-top: 1px solid var(--line);
+}
+.flight-region-review p {
+  width: min(16rem, 42vw);
+  margin: 0;
+  padding: 0 0.65rem 0.65rem;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
 .flight-expand kbd {
   border-radius: 4px;
   padding-inline: 0.35rem;

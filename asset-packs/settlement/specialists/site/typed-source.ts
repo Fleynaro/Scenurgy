@@ -1,3 +1,4 @@
+import { projectRegionalContinuation, supportsRegionalContinuation } from "./regional-continuation";
 import { socketTargets, checkSocketTargets } from "./socket-source";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
@@ -62,6 +63,8 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
   )
     ensure(kit.walkNetworks);
   const portals = supportsPortalLinks(kit.metadata);
+  const continuation = supportsRegionalContinuation(kit.metadata);
+  if (continuation) ensure(revision === 0 && kit.regional);
   if (portals) ensure(revision === 0);
   if (kit.walkNetworks || portals)
     ensure(
@@ -115,6 +118,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     !kit.packedFloors &&
     !kit.strata &&
     !kit.walkNetworks &&
+    !continuation &&
     !kit.stock.hasMeasurements &&
     !decks &&
     !scoped &&
@@ -147,6 +151,7 @@ export async function siteSeed(seed: WorldSeed, providerVersion: string) {
  * @returns Whether reprojecting the original typed source requires a genesis carrier. */
 export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
   return (
+    supportsRegionalContinuation(kit.metadata) ||
     kit.strata === true ||
     kit.promenades === true ||
     kit.packedFloors === true ||
@@ -227,6 +232,7 @@ export async function checkSiteSource(
     return;
   }
   ensure(request.seed === (await siteSeed(ir.effectiveSeed, kit.pin.version)));
+  if (supportsRegionalContinuation(kit.metadata)) ensure(priorRevision === 0 && kit.regional);
   if (
     kit.promenades ||
     kit.packedFloors ||
@@ -274,6 +280,7 @@ export async function checkSiteSource(
       "RejectedAssignment",
     );
   }
+  projectRegionalContinuation(ir, kit, request);
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);
   if (kit.stock.rows.some((r) => r.socketOperation)) {
     ensure(priorRevision === 0);

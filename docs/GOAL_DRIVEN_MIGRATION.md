@@ -187,15 +187,20 @@ publishes both or neither through the ordinary world writer. A missing or
 changed survey is not evidence that the region is empty. The proof covers one
 road and one dwelling, not a complete new city.
 
-The next acceptance slice is an explicit **Review next region** from flight.
-Reconstruct eligible goals from the original authenticated Director request;
-use the viewed location only to choose the bounded region. Preserve exact
-requirements and versioned provider pins, and show incomplete evidence or
-missing intent without changing the saved world. Use the existing approval
-path for publication. Moving the camera, pressing G to extend visible terrain,
-and cancelling the review must never publish a new owner. Verify both the
-approved and unchanged paths, then reopen the same region without duplicate
-owners or a scan from the start. See the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
+The optional **Reviewed regional expansion** tool now provides an explicit
+[Review next region](../apps/client/player/README.md#review-the-next-region-during-free-flight)
+action. It reads a hard continuation declaration from the authenticated
+original Director request; the viewed location only selects a bounded window.
+The ordinary flight G key still requests projected terrain. In a separate
+native test the same declared role and verified dwelling are observed after
+reopen. The browser test checks cancellation and out-of-scope review without
+a World write. Old worlds without that declaration gain no authority.
+
+The remaining flight slice is to offer the already verified prior-hold and
+joint-publication decisions in the UI, then reopen the authored revision at
+that window without duplicate owners or a scan from the start. Cancelled or
+missing intent, camera motion, and read-only Continue must not publish. See
+the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
 
 ## Mixed-scale checkpoint
 

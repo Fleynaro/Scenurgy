@@ -2,6 +2,8 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { extensionChoice } from "../rendering/flight/extension-choice";
 import { Expand } from "./FlightExtension";
+import { FlightRegionReviewControl } from "./FlightRegionReview";
+import { flightRegionControl } from "./flight-region-control";
 import type { PlayerInspection, PlayerView } from "./capabilities/contract";
 import type { FlightAction, FlightSession } from "../rendering/flight";
 import { Icon } from "../ui/Icon";
@@ -158,6 +160,7 @@ export function FlightViewport({
     canvas = useRef<HTMLCanvasElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const sky = skyFor(flight);
+  const regionReview = flightRegionControl(flight);
   const current = useRef<FlightMode | null>(null);
   const [mode, change] = useState<FlightMode | null>(null);
   const [selection, select] = useState<PlayerInspection | null>(null);
@@ -247,7 +250,11 @@ export function FlightViewport({
                 control={mode.session.expansion}
                 focus={resume}
                 choice={extensionChoice(flight)}
-              />
+              >
+                {regionReview && (
+                  <FlightRegionReviewControl control={regionReview} session={mode.session} />
+                )}
+              </Expand>
             )}
             <div className="flight-tools flight-glass">
               <button

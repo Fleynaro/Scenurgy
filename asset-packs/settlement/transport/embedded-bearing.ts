@@ -66,6 +66,38 @@ export function readEmbeddedBearingLimits(value: unknown): EmbeddedBearingLimits
   return valid(maxExposedMm) && valid(maxBuriedMm) ? { maxExposedMm, maxBuriedMm } : undefined;
 }
 
+/** Explicit separate terrain-bearing and walking-grade ceilings for one lot.
+ * The prior road approval cannot be reused as an approval of a new terrace. */
+export interface RaisedLotLimits extends EmbeddedBearingLimits {
+  readonly gradePermille: number;
+}
+
+/** @param data - The explicit review or cold stored profile.
+ * @returns Finite construction limits only, not placement, ground, or permission. */
+export function readRaisedLotLimits(data: unknown): RaisedLotLimits | undefined {
+  if (
+    data === null ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    Object.keys(data).length !== 3 ||
+    !("maxExposedMm" in data) ||
+    !("maxBuriedMm" in data) ||
+    !("gradePermille" in data)
+  )
+    return;
+  const { maxExposedMm, maxBuriedMm, gradePermille } = data;
+  const bounds = readEmbeddedBearingLimits({ maxExposedMm, maxBuriedMm });
+  // This profile only certifies the short pedestrian access supported by
+  // the existing static Site controller; it is not a carriageway grade.
+  return bounds &&
+    typeof gradePermille === "number" &&
+    Number.isSafeInteger(gradePermille) &&
+    gradePermille >= 1 &&
+    gradePermille <= 150
+    ? { ...bounds, gradePermille }
+    : undefined;
+}
+
 /** Keep projected topology separate from elevation evidence. Only the
  * independently clipped original triangles participate; a sample at each
  * corner, equal aggregate area, or an upward range box cannot hide a hole.

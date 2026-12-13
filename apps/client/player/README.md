@@ -102,6 +102,57 @@ uses the normal editor and actual saved World, not a preset witness.
 The [browser proof](../../../tests/browser/graded-road-authoring.spec.ts)
 uses the ordinary controls and production save slot without a preloaded World.
 
+## Review the next region during free flight
+
+Choose **Reviewed regional expansion** in World composer and use Director
+JSON to add one hard `continuation:region` requirement to an ordinary
+terrain request. Its operands are a common named `volume` shape in centred
+logical metres, a registered abstract dry-frontage type, inclusive plot and
+floor ranges, and native pavement width in millimetres (2,000–4,000, in
+250 mm steps). For example:
+
+```json
+{
+  "id": "continue.housing",
+  "op": "continuation:region",
+  "args": [{ "shape": "approved.country" }, "built:Housing", 2, 2, 1, 2, 2500]
+}
+```
+
+The volume uses vertical bounds −64 and 256 m and exact coarse-region
+edges in the initial survey chart. For original side `size` and spacing
+`pitch` in metres, edge `n` is `(-size / 2 + n * 16) * pitch`. The
+finite envelope must cover 2–4,096 whole regions but does not expand the
+first committed site's footprint. The optional hard
+`continuation:retaining` supplies five numbers: maximum exposure and
+burial in millimetres for the road, maximum exposure and burial for the
+lot, and maximum walking grade in per mille. Omission leaves the existing
+level dry-bearing check; the system does not silently flatten a slope.
+
+During **Free flight**, press **Review next region**. This button samples
+the logical camera coordinate once and reads one deterministic neighboring
+pair inside the original verified scope. It uses the existing shared Site
+Worker with at most 1,024 station reads, four distinct candidate pages
+and 3 MiB of combined allowance per request. **Cancel regional review**, exiting flight, or replacing the view
+retires the attempt. **G / Extend terrain** remains presentation-only.
+The result distinguishes the number of provisionally planned plots from
+the one physical provider measurement. It does not reserve land, create
+a building, or turn the camera into Director authority. An old finite
+population or frontage does not become a repeatable rule; unmarked
+surveys return **No saved regional continuation rule** without starting
+Workers. Standard worlds do not gain the new control.
+
+The [flight review regression](../../../tests/integration/settlement/site-flight-region.test.ts)
+reopens the original scope with the normal bounded cold Continue prefix
+(up to 16 retained batches and terminal receipts) and checks the same
+native result and unchanged archive. The [browser smoke](../../../tests/browser/site-flight-region.spec.ts)
+submits the real Director JSON, cancels explicitly, checks the
+out-of-scope status, and leaves the ordinary G action and revision intact. The current reader requires a complete bounded original interior-free
+terrain carrier; a world with other established regional constructions
+is not assumed vacant. This is not a writer UI. Later owner materialization needs the ordinary separately authorized
+scope/hold and existing exact F11 checks, and this review cannot promise
+arbitrary terrain/slope support.
+
 ## Preview a regional crossing without saving it
 
 On an eligible ordinary **Standard** survey with a river and no placed or

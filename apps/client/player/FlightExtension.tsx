@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { FlightExpansion } from "@scenurgy/player-sdk";
 import type { ExtensionChoice } from "../rendering/flight/extension-choice";
 
@@ -8,10 +8,12 @@ export function Expand({
   control,
   focus,
   choice,
+  children,
 }: {
   readonly control: FlightExpansion;
   readonly focus: () => void;
   readonly choice: ExtensionChoice | undefined;
+  readonly children?: ReactNode;
 }) {
   const [state, change] = useState(() => control.status());
   const preference = useRef<HTMLInputElement>(null);
@@ -65,6 +67,7 @@ export function Expand({
           {state === "blocked" ? (control.reason?.() ?? labels.blocked) : labels[state]}
         </span>
       </button>
+      {children}
       {state === "off" && choice && choice.read() !== undefined && (
         <label className="flight-detail-choice">
           <input

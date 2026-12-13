@@ -42,11 +42,22 @@ export const districtBlock = ([x, z]: Cell) =>
  * @param row - Local provider. @returns Whether the declared service, dry support
  * and approach contracts match. Subtractive ground joints need their own cut proof. */
 export function serves({ kit }: RegionContext, zone: FrontageZone, row: SiteStockRecipe): boolean {
+  return suppliesDryFrontage(kit.metadata, zone.type, row);
+}
+
+/** @param catalog - Exact active type hierarchy. @param role - Requested abstract type.
+ * @param row - One installed native provider. @returns Shared dry frontage eligibility.
+ * This tests a capability, never proof that a particular ground parcel is free. */
+export function suppliesDryFrontage(
+  catalog: RegionContext["kit"]["metadata"],
+  role: string,
+  row: SiteStockRecipe,
+): boolean {
   return (
     !row.water &&
     !row.groundJoint &&
     (row.entrance || row.useApproach) &&
-    kit.metadata.isSubtype(row.type, zone.type)
+    catalog.isSubtype(row.type, role)
   );
 }
 

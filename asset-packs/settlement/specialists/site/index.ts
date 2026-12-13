@@ -74,3 +74,10 @@ export { portalSitePack, portalOperation, supportsPortalLinks } from "./portals"
 export { siteFacingOperation, siteOrientationPack, supportsSiteOrientation } from "./orientation";
 
 export { layeredRoadSitePack } from "./roads";
+
+export {
+  regionalContinuationSitePack,
+  supportsRegionalContinuation,
+  regionAtSiteCamera,
+  type SiteRegionalContinuation,
+} from "./regional-continuation";
