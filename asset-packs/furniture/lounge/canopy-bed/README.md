@@ -64,3 +64,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 640       | 1098     | 30192        | 49             | 4     | 952                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "canopy-bed"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fcanopy-bed`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Four-poster bed · Manor · native Babylon HD](context.jpg)
+
+**Four-poster bed · Manor** · 13,680 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

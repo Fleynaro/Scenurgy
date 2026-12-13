@@ -74,3 +74,11 @@ npx playwright test tests/browser/ships.spec.ts --project chromium-reference
 ```
 
 The [layout sweep](../../../tests/unit/ship-layout.test.ts) covers 120 mixed profiles. [Worker and contact probes](../../../tests/integration/assets/ship.test.ts) include forged recipes, actual triangle hits, 67 native floor rays and a 1.8 m tall, 0.6 m wide Havok capsule crossing a 15 m room both ways. Offset, over-height and closed-wall controls must block. [The matrix](../../../tests/integration/assets/ship-gallery.test.ts) checks distinct opaque silhouettes, exact range coverage, LOD savings and a non-catalogue combination. [The browser fixture](../../../tests/browser/ships.spec.ts) checks the atlas, toggles, preserved controls and all 15 downloads. On a headless host without a gamepad service set `SCENURGY_NO_GAMEPADS=1` for that fixture.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Ships and boats · Riviera 27**
+
+![Ships and boats, Riviera 27, rendered in the asset inspector](../previews/hd/procedural-ships.jpg)

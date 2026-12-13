@@ -40,14 +40,17 @@ export function palaceGallery(manifest: {
         if (level < 0) throw RangeError("Invalid palace prop detail");
         const p = model.settings(raw);
         const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+        const subject = await buildGalleryProvider(
           manifest,
           (pin) => linkPalaceProp(pin, kind),
           p,
           level,
           1,
-          model.finishes(p),
+          model.finishes(p, level === 0),
         );
+        // A quiet receiver preserves stone and fabric contrast without putting
+        // a spacecraft parking stripe through the palace furnishings.
+        return { ...subject, stage: { profile: "deck", floor: "matte" } as const };
       },
     };
   });

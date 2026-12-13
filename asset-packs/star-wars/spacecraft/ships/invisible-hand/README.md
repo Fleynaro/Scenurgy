@@ -1,5 +1,11 @@
 # Invisible Hand • Providence class
 
+![Invisible Hand · Invisible Hand · Babylon HD, orbit](hd.jpg)
+
+The thin tower and the forward flanks are both visible here. Check the oblique blue bands for broken normals where the hull narrows.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Class builder](builder.ts) · [Gallery](gallery.ts) · [Catalog](../../../worker-assets.ts)
 
 ![The standard flagship viewed from the bow quarter in Babylon.js](invisible-hand.jpg)

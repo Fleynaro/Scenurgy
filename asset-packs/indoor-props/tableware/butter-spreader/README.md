@@ -47,3 +47,11 @@ The first preset resolves 7 surface parts under `object`, including `paddle`, `n
 |   0 |               528 |        22176 |            7 |
 |   1 |               288 |        12096 |            7 |
 |   2 |               128 |         5376 |            4 |
+
+## Native Models review
+
+![Butter spreader · Breakfast spreader · native Babylon HD](context.jpg)
+
+**Butter spreader · Breakfast spreader** · 528 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -47,3 +47,11 @@ The first preset resolves 39 surface parts under `object`, including `bottom`, `
 |   0 |              4336 |       128448 |           39 |
 |   1 |              1632 |        51312 |           39 |
 |   2 |               912 |        32544 |           39 |
+
+## Native Models review
+
+![Laundry basket · Wicker hamper · native Babylon HD](context.jpg)
+
+**Laundry basket · Wicker hamper** · 4,336 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

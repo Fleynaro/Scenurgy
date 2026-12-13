@@ -1,5 +1,15 @@
 # Venator bridge turbolift
 
+## HD inspection
+
+![Lift doors framed by horizontal light strips and a call panel](../hd/venator-turbolift.jpg)
+
+**Venator · Bridge turbolift** · LOD 0 · 3,516 triangles · 8 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Venator levels](../README.md) · [Command bridge](../bridge/README.md) · [Builder contracts](../../../../AGENTS.md)
 
 ![Boarding: lower opening, cabin, far cabin doors and separate illuminated controls](lift.jpg)
@@ -42,7 +52,7 @@ The [fabricator](../bridge/stock.ts) batches by finish while retaining separate 
 | LOD1                   |     2,316 |            9 |        213,064 |   198 |           480 |
 | LOD2                   |     1,080 |            9 |         58,320 |    95 |           480 |
 
-Desktop Babylon measurements, not a mobile benchmark. The [focused fixture](../../../../../tests/unit/star-wars-venator-tower.test.ts) checks optical and physical passage, solid remote landing, deck support, non-preset rise and stable parked facts across detail levels. To reproduce the screenshots use a new path for each JPEG; coordinates are eye XYZ, target XYZ and FOV in radians:
+Desktop Babylon measurements, not a mobile benchmark. The [focused fixture](https://github.com/Fleynaro/Scenurgy/blob/7347935d9c73e65703007a0df359598fb2f3166b/tests/unit/star-wars-venator-tower.test.ts) checks optical and physical passage, solid remote landing, deck support, non-preset rise and stable parked facts across detail levels. To reproduce the screenshots use a new path for each JPEG; coordinates are eye XYZ, target XYZ and FOV in radians:
 
 ```bash
 npx vitest run tests/unit/star-wars-venator-tower.test.ts

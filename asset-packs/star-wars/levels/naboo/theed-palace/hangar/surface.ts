@@ -86,7 +86,6 @@ export class Masonry {
   constructor(
     readonly c: HangarControls,
     readonly lod: Detail,
-    readonly assembly = false,
   ) {
     this.pigment = finishes(c);
   }
@@ -209,18 +208,19 @@ export class Masonry {
     );
     const coat = sides ? limestone(this.c, this.lod) : undefined;
     return Array.from(this.batches.values(), (g) => {
-      const positions = new Float32Array(g.p);
+      const positions = new Float32Array(g.p),
+        normals = new Float32Array(g.n);
       const arcade =
         (g.section === "east" || g.section === "west") &&
         ["shaft", "stone", "cap", "shadow"].includes(g.paint);
-      const stone = arcade && coat ? coat(positions, this.assembly ? this.c.bays : 1) : undefined;
+      const stone = arcade && coat ? coat(positions, normals) : undefined;
       return {
         part: "hangar." + g.section,
         material: "star-wars:theed-" + g.paint,
         ...this.pigment[g.paint],
         positions,
         ...(stone ? { surfaceMap: stone } : {}),
-        normals: new Float32Array(g.n),
+        normals,
         indices: g.p.length / 3 <= 65536 ? new Uint16Array(g.i) : new Uint32Array(g.i),
         surfaces: g.ranges,
       };

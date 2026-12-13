@@ -56,3 +56,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Orchard cart  | A timber wheel and deeper wooden trough.      |         3504 / 2256 / 1136 |            150624 |          4 |
 | Yard twin     | Two disc wheels, bright shallow metal tray.   |         5520 / 3552 / 1808 |            237168 |          3 |
 | Mason's tub   | Tight-raked tall sides and long blue handles. |         3984 / 2576 / 1296 |            171264 |          3 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Wheelbarrow · Garden barrow**
+
+![Wheelbarrow, Garden barrow, rendered in the asset inspector](../previews/hd/wheelbarrow.jpg)

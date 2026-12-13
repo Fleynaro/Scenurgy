@@ -47,3 +47,11 @@ The first preset resolves 6 surface parts under `object`, including `foot`, `bor
 |   0 |              3224 |        67440 |            6 |
 |   1 |              1104 |        24912 |            6 |
 |   2 |               360 |         9072 |            6 |
+
+## Native Models review
+
+![Teacup · Chinoiserie blue · native Babylon HD](context.jpg)
+
+**Teacup · Chinoiserie blue** · 3,224 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

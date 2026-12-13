@@ -58,3 +58,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 288       | 576      | 15552        | 24             | 2     | 468                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "bookcase"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fbookcase`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Bookcase · Library · native Babylon HD](context.jpg)
+
+**Bookcase · Library** · 5,280 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

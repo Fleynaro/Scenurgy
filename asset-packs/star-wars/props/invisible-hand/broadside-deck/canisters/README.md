@@ -1,5 +1,11 @@
 # Broadside · banded canisters
 
+![Broadside · banded canisters · Apron row · Babylon HD, deck](hd.jpg)
+
+Check the repeated caps across the two ranks. The red material terminates at the lip of each cylinder rather than tinting its neighbours.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 Striped storage cases in stacks, rows or individually resting on the floor. This [set dressing provider](../README.md) is a local component of the [assembled deck](../../../../levels/invisible-hand/broadside-gun-deck/README.md).
 
 ![Three complete editable examples](examples.jpg)

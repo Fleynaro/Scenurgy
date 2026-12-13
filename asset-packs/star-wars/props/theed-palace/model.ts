@@ -17,7 +17,9 @@ export interface Model {
   readonly defaults: Controls;
   readonly examples: readonly (readonly [string, string, Controls])[];
   readonly design: (p: Controls) => Workshop;
-  readonly finishes: (p: Controls) => Record<string, GalleryFinish>;
+  /** Opt in only for standalone, near inspection. Nested rooms and coarser
+   * projections keep their original transfer and vertex budgets. */
+  readonly finishes: (p: Controls, close?: boolean) => Record<string, GalleryFinish>;
   readonly settings: (raw: unknown, fresh?: boolean) => Controls;
 }
 /** Dimension and material labels are shared; geometric controls belong to
@@ -87,7 +89,7 @@ export function model<const T extends Rules>(
       emit(draft, p as Values<T>);
       return draft;
     },
-    finishes(p) {
+    finishes(p, close = false) {
       const result: Record<string, GalleryFinish> = {};
       for (const k of Object.keys(paint)) {
         const fabric = k === "cloth" || k === "seam",
@@ -98,6 +100,15 @@ export function model<const T extends Rules>(
           metallic: k === "trim" ? 0.62 : 0,
           weathering: lamp ? 0 : Number(p.wear) * (fabric ? 0.4 : 1),
           clearFinish: fabric || lamp ? 0 : Number(p.polish),
+          // Material-local millimetre detail perturbs the live PBR response.
+          // It must not touch emitters, bronze trim or the hidden substrate.
+          ...(close && (fabric || k === "stone")
+            ? {
+                detail: fabric
+                  ? { kind: "weave" as const, strength: 0.78 }
+                  : { kind: "grain" as const, strength: 0.57 - 0.21 * Number(p.polish) },
+              }
+            : {}),
           ...(lamp ? { emission: Number(p.intensity) } : {}),
         };
       }

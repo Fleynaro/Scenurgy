@@ -1,5 +1,11 @@
 # Palace sconce
 
+![Palace sconce · Marble column · Babylon HD, deck](hd.jpg)
+
+The opal housing remains luminous above and below the dark wall bracket. It does not contribute a painted pool of light to any wall.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-sconce`
 
 The origin is the centre of the mounting plate on the wall, not the floor. Its +Z axis points into the room. The upper and lower opal diffusers are separately pickable. Emission affects the visible finish, not illumination of the surrounding scene. Set intensity to zero for an unlit fitting.

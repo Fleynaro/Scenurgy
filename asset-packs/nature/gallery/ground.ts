@@ -1,3 +1,4 @@
+import { mineralStock } from "./mineral";
 import { canonicalHash, parseDurableId } from "@scenurgy/contracts";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { TerrainTileBuilder } from "../builders/tile";
@@ -43,12 +44,14 @@ export function bank(tile: TerrainTile): LakeBank {
   };
 }
 /** @param tile - Materialized terrain. @param material - Local inspection finish.
- * @param color - sRGB preview swatch. @returns One pickable unmodified ground mesh.
+ * @param color - sRGB preview swatch. @param stock - Independent substrate, never inferred from material labels.
+ * @returns One pickable unmodified ground mesh.
  */
 export function ground(
   tile: TerrainTile,
   material: string,
   color: GalleryMesh["color"],
+  stock: "bank" | "stone" = "bank",
 ): GalleryMesh {
   const g = tile.geometry;
   return {
@@ -56,6 +59,7 @@ export function ground(
     material,
     color,
     roughness: 0.94,
+    surfaceMap: mineralStock(g.positions, stock),
     positions: g.positions,
     normals: g.normals,
     indices: g.indices,

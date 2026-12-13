@@ -1,5 +1,11 @@
 # Broadside · armoured display
 
+![Broadside · armoured display · Graphite crown · Babylon HD, deck](hd.jpg)
+
+The stepped graphite cover and the lower frame need distinct specular edges. The pale rectangular inserts are surface accents, not a lightmap.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 Rounded industrial silhouette on a stepped, illuminated plinth. This [set dressing provider](../README.md) is a local component of the [assembled deck](../../../../levels/invisible-hand/broadside-gun-deck/README.md).
 
 ![Three complete editable examples](examples.jpg)

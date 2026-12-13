@@ -7,3 +7,4 @@ Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum
 Preserve at least three measured visual representations, stable surviving part IDs, accurate substance/surface binding, and physically meaningful controls. Preserve distinctions such as powered versus simple heating vessels and stationary versus loose items. Examples never install a provider or grant placement authority by themselves.
 
 **Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).

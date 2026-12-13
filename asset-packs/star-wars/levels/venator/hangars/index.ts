@@ -1,3 +1,4 @@
+import { flightStudy } from "../study";
 import { mainHangarBackdrop } from "../../invisible-hand/main-hangar/gallery";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryMesh } from "@scenurgy/asset-sdk";
 import {
@@ -145,18 +146,19 @@ function card(berth: Berth, name: string): GalleryBuilder {
     })),
     async build(values) {
       const c = checkedGalleryValues({ fields }, values) as HangarEdits;
-      const { meshes, facts } = await build(berth, c.lod as HangarLod, c);
+      const { meshes, facts, plan } = await build(berth, c.lod as HangarLod, c);
+      const stage = flightStudy(plan);
       // The survey shows the underside. The studio ground and a directional
       // sky card would both occlude part of this orbit. Neither is ship geometry.
-      if (c.cutaway) return { presentation: "space", meshes, facts };
-      if (berth === "main") return { meshes, facts };
+      if (c.cutaway) return { stage, presentation: "space", meshes, facts };
+      if (berth === "main") return { stage, meshes, facts };
       const sky = mainHangarBackdrop(c.lod as HangarLod, c.seed);
       // The existing preview chart looks toward −Z. Turn it outward to the +Z gate.
       for (let k = 0; k < sky.positions.length; k += 3) {
         sky.positions[k] = -(sky.positions[k] ?? 0);
         sky.positions[k + 2] = -(sky.positions[k + 2] ?? 0);
       }
-      return { presentation: "space", meshes: [...meshes, sky], facts };
+      return { stage, presentation: "space", meshes: [...meshes, sky], facts };
     },
   };
 }

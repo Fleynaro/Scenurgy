@@ -1,5 +1,11 @@
 # Observation beacon
 
+![Observation beacon · Window triplet · Babylon HD, deck](hd.jpg)
+
+The three staggered red inserts stand above the feet. The gaps between the dark braces should survive down to the lower edge of the illuminated run.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Observation deck props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fhand-beacon-stand`
 
 One stand with three separate bearing shoes. Place two instances to flank a seat. The centre lens is highest in the reference arrangement. Set stagger to zero for a straight row; lamp spacing and changing lens count jointly limit the glass radius so neighbouring tubes cannot overlap. Each lamp has its own riser, lens and end caps. The diamond guards are shaped strips, not a decal. The offset guide light and end highlights can be toggled independently. Emission is a visible finish, not a light source.

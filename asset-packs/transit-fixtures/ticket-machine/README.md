@@ -61,3 +61,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fticket-machine`, 
 The default has 64 prepared parts including groups, 4 required supports, 4 optional markers and 6 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of ticket dispenser](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Ticket dispenser · Blue concourse**
+
+![Ticket dispenser, Blue concourse, rendered in the asset inspector](../previews/hd/ticket-machine.jpg)

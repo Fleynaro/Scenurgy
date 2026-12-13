@@ -1,3 +1,4 @@
+import { stagedGallery } from "@scenurgy/asset-sdk";
 import { equipmentDefaults, equipmentOmitFields } from "./equipment/controls";
 import { speciesCard } from "./species/gallery";
 import type { GalleryBuilder, GalleryField, GalleryPreset } from "@scenurgy/asset-sdk";
@@ -87,7 +88,7 @@ const editorFields: readonly GalleryField[] = [
 
 /** Every example exercises the same worker provider. No geometry code is
  * needed for catalog discovery, filtering, settings or model prompts. */
-export default [
+const cards = [
   {
     id: "human",
     equipmentOmitFields,
@@ -594,3 +595,7 @@ export default [
   },
   speciesCard(editorFields),
 ] satisfies readonly GalleryBuilder[];
+
+// The same support and lighting travel with the body projection when the
+// wardrobe composes garments. A performer never needs a separate stage per item.
+export default stagedGallery(cards, { profile: "deck", floor: "matte" });

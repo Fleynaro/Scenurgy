@@ -52,3 +52,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Bean frame      | Two sloping faces on a broad foot.         |          2880 / 1920 / 960 |            123840 |          2 |
 | Copper espalier | Slim metal rods and flared shoulders.      |         8592 / 5728 / 1536 |            369456 |          2 |
 | Vine ladder     | A weathered narrow rack for a single vine. |           1344 / 896 / 448 |             57792 |          1 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Fan trellis · Cottage fan**
+
+![Fan trellis, Cottage fan, rendered in the asset inspector](../previews/hd/trellis.jpg)

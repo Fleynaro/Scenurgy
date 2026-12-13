@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 288.6 × 159.0 × 229.0 mm. Pick families: `base
 | 0   |      6052 |       131352 |     5 |            23 |
 | 1   |      2260 |        52152 |     5 |            23 |
 | 2   |       192 |         6720 |     3 |             8 |
+
+## Native Models review
+
+![Rotary telephone · Home telephone · native Babylon HD](context.jpg)
+
+**Rotary telephone · Home telephone** · 6,052 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

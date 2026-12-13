@@ -44,3 +44,11 @@ Default envelope (X × Y × Z): 344.0 × 227.0 × 237.0 mm. Pick families: `base
 | 0   |      4112 |       233760 |     6 |            92 |
 | 1   |      1156 |        60504 |     6 |            91 |
 | 2   |       116 |         5112 |     5 |             7 |
+
+## Native Models review
+
+![Laptop computer · Silver notebook · native Babylon HD](context.jpg)
+
+**Laptop computer · Silver notebook** · 4,112 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

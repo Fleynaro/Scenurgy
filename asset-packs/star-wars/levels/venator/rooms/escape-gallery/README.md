@@ -1,5 +1,15 @@
 # Venator · Escape Pod Gallery
 
+## HD inspection
+
+![Circular rescue hatches and raised side platforms beneath overhead arches](../../hd/venator-escape-gallery.jpg)
+
+**Venator · Escape Pod Gallery** · LOD 0 · 9,192 triangles · 15 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Compartments and measured costs](../README.md) · [Builder](index.ts) · [Inputs](../../passages/controls.ts)
 
 ![Sealed evacuation hatches under a returning rib system](preview.jpg)

@@ -1,5 +1,11 @@
 # Arclight cruiser
 
+![Arclight cruiser · Fleet standard · Babylon HD, orbit](hd.jpg)
+
+Use the open spine to check the difference between the almost black channel and its separate crimson lips. Switch between Studio and Day: the raised rails, not a painted stripe of shade, should define that edge.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Manifest](../../../worker-assets.ts) · [Provider link](../../../index.ts) · [Shared exterior adapter](../../shared/exterior.ts) · [Gallery examples](gallery.ts) · [SDK lifecycle](../../../../../packages/asset-sdk/README.md) · [Setting contract](../../../../../docs/adr/0002-setting-content-and-first-generator.md)
 
 The Arclight is an original split-prow carrier with a recessed flight deck, a single raked command island and a variable bank of annular drives. The design is a repeatable class, with no unique character, named vessel, or imported geometry. It does not satisfy a request for a different ship class.

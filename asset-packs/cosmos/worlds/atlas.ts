@@ -13,11 +13,14 @@ const encode = Uint8Array.from({ length: 4097 }, (_, i) => {
 
 /** @param sample - The same body-local field used by geometry and semantic picks.
  * @param alpha - Only weather supplies coverage. All solids have opaque texels.
+ * @param close - Re-evaluate the same continuous field twice as densely on each axis.
  * @returns A power-of-two, row-major equirectangular map. North is V=0; no vertical flip.
  * A texel spans one longitude interval. Sampling its centre leaves a half-interval
  * on both sides of the prime meridian for the renderer's repeating U filter. */
-function paint(sample: (d: V) => Sample, alpha: boolean) {
-  const width = alpha ? 512 : 1024,
+function paint(sample: (d: V) => Sample, alpha: boolean, close: boolean) {
+  // Fixed ceilings, not a caller-provided dimension. Keep the same half-step
+  // convention and seam period; never filter or sharpen the smaller bitmap.
+  const width = (alpha ? 512 : 1024) * (close ? 2 : 1),
     height = width / 2,
     rgba = new Uint8Array(width * height * 4);
   const cos = Float64Array.from({ length: width }, (_, j) => Math.cos((turn * (j + 0.5)) / width));
@@ -41,7 +44,7 @@ function paint(sample: (d: V) => Sample, alpha: boolean) {
 
 /** @param body - Static body axes and LOD. @param segments - Even number of longitude sectors.
  * @param style - One material finish. @param sample - Direction-space colour, displacement and labels.
- * @param alpha - Use independent coverage for weather only.
+ * @param options - Independent cloud coverage and standalone near-map sampling.
  * @returns The regular welded shell at mid/far; a UV-charted copy at near. Lighting
  * normals come from the welded shell *before* the chart is split. Positions and normals
  * of chart copies are bit-identical; the seam and pole fan introduce no optical cracks.
@@ -52,7 +55,7 @@ export function mappedShell(
   segments: number,
   style: Parameters<typeof shell>[2],
   sample: (d: V) => Sample,
-  alpha = false,
+  options: { readonly weather?: true; readonly close?: boolean } = {},
 ): GalleryMesh {
   const mesh = shell(body, segments, style, sample);
   if (body.lod !== "near") return mesh;
@@ -128,6 +131,6 @@ export function mappedShell(
     indices,
     color: [1, 1, 1],
     ...(mesh.surfaces ? { surfaces: mesh.surfaces } : {}),
-    surfaceMap: { ...paint(sample, alpha), uv },
+    surfaceMap: { ...paint(sample, options.weather === true, options.close === true), uv },
   };
 }

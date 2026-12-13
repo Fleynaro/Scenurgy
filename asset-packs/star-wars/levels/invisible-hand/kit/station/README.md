@@ -8,6 +8,12 @@ Models: `observation-station`. [All controls and ranges](../layout.ts) · [Deck 
 
 The standalone card supplies the right-hand pedestal with its own pillar and terminal sockets. The room adds its mirrored peer and a separately recessed table. Choose Pillar and terminal pad or Raised island. Camera: (10.3, 4.6, −7.3) toward (6.25, 0, −1.2).
 
+## Babylon HD inspection
+
+![Terminal island and inset lamps](../../../review/observation-station.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Optional walk-in access
 
 ![Station showing both 1.10 m entrance treads and their guide strips](access.jpg)

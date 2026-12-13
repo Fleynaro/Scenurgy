@@ -1,3 +1,4 @@
+import { metricChart } from "../../shared/metric-uv";
 import {
   GallerySurfaceMapBudget,
   type AssetConstruction,
@@ -50,30 +51,40 @@ function palette(c: Cabin) {
   };
 }
 /** One shared grain tile per module. Derive chart coordinates from physical
- * planes, not camera or emitter position. Fold every four metres by reflection:
- * the sampled coordinates stay in [0,1] without texture-repeat dependencies. */
+ * planes, not camera or emitter position. Keep the full metric derivative, even
+ * across a 128 m corridor. Wrapping panel endpoints collapses a long quad
+ * into a constant texel stripe whenever it spans an integer tile count. */
 function tile(lod: Detail, wear: number) {
   const size = lod === 0 ? 128 : 64;
   const rgba = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const grain = Math.imul(i ^ (i >>> 3), 0x671a2be9) >>> 25;
-    const brush = Math.imul(Math.floor(i / size), 0x1e3779b9) >>> 27;
-    rgba[4 * i] =
-      rgba[4 * i + 1] =
-      rgba[4 * i + 2] =
-        255 - Math.round((grain * 0.23 + brush) * wear);
-    rgba[4 * i + 3] = 255;
-  }
-  const unit = (m: number) => 0.5 - 0.49 * Math.cos((m * Math.PI) / 4);
-  return (p: Float32Array, n: Float32Array) => {
-    const uv = new Float32Array((p.length / 3) * 2);
-    for (let i = 0, j = 0; i < p.length; i += 3) {
-      const wall = Math.abs(n[i] ?? 0) > 0.7,
-        flat = Math.abs(n[i + 1] ?? 0) > 0.7;
-      uv[j++] = unit(p[i + (wall ? 2 : 0)] ?? NaN);
-      uv[j++] = unit(p[i + (flat ? 2 : 1)] ?? NaN);
+  // Cold rolling leaves short directional streaks, not a uniform dark line
+  // across an entire wall. Mix both axes before choosing each fleck. A
+  // streak is at most eight texels long and is staggered for each row.
+  const fleck = (x: number, y: number) => {
+    let k = Math.imul(x + 31, 0x87c37b91) ^ Math.imul(y + 59, 0x4cf5ad43);
+    k = Math.imul(k ^ (k >>> 16), 0x7feb352d);
+    return (Math.imul(k ^ (k >>> 15), 0x846ca68b) >>> 24) / 255;
+  };
+  for (let y = 0; y < size; y++) {
+    const phase = Math.floor(7 * fleck(3, y));
+    for (let x = 0; x < size; x++) {
+      const i = 4 * (x + y * size);
+      const brush = fleck((x + phase) % size >> 3, y);
+      const tooth = fleck(x, y + 137);
+      rgba[i] = rgba[i + 1] = rgba[i + 2] = 255 - Math.round((41 * tooth + 17 * brush) * wear);
+      rgba[i + 3] = 255;
     }
-    return { width: size, height: size, rgba, uv };
+  }
+  return (p: Float32Array, n: Float32Array) => {
+    const uv = metricChart(p, n, 0.4);
+    return {
+      width: size,
+      height: size,
+      rgba,
+      uv,
+      repeatV: true as const,
+      grain: 0.82 * Math.sqrt(wear),
+    };
   };
 }
 /** Authored shell thickness; all four seams measure from the *outside* of

@@ -1,3 +1,4 @@
+import { bridgeStudy } from "../study";
 import {
   checkedGalleryValues,
   type GalleryBuilder,
@@ -80,6 +81,7 @@ class VenatorBridgeBuilder implements GalleryBuilder {
     const { cutaway, ...c } = checkedGalleryValues(this, values);
     const r = await buildVenatorBridge(c.lod as Lod, c);
     return {
+      stage: bridgeStudy(r.c, !!cutaway),
       meshes: cutaway ? survey(r.meshes, /^bridge\.roof(?:\.|$)/u) : r.meshes,
       facts: r.facts,
     };

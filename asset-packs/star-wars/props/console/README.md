@@ -1,5 +1,11 @@
 # Banked control console
 
+![Control console · Generator lookout · Babylon HD, deck](hd.jpg)
+
+At this angle the banked side panels and the gap between the centre supports are both visible. The small coloured keys are part of the model.
+
+[Reproduce this view and compare LOD costs](../README.md#native-gallery-review).
+
 [Props](../README.md) · [Power hall](../../levels/naboo/theed-palace/power-core/README.md) · [Asset SDK](../../../../packages/asset-sdk/README.md)
 
 Open **Models → Star Wars → Props → Control console**, or `/models.html?model=star-wars%2Fconsole`.

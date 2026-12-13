@@ -47,3 +47,11 @@ The first preset resolves 25 surface parts under `object`, including `foot.-1.-1
 |   0 |              2576 |        84384 |           25 |
 |   1 |              1176 |        41328 |           25 |
 |   2 |               432 |        18048 |           17 |
+
+## Native Models review
+
+![Tabletop chest · Carved casket · native Babylon HD](context.jpg)
+
+**Tabletop chest · Carved casket** · 2,576 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -6,6 +6,12 @@
 
 The supplied four views guided the tiered deck, recessed oval workstations, illuminated approach and twin flights. The pictures above show generated stock in the client's Babylon viewer, **without** the host walls, windows, pillars or loose furniture. No textures or imported meshes are required.
 
+## Babylon HD inspection
+
+![Observation deck and platform positions](../../review/observation-deck.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Inspect and reuse
 
 Open Models → Star Wars → **Invisible Hand · Observation deck** (`/models.html?model=star-wars%2Fobservation-deck`). General’s quarters, Cool watch and Bronze watch only supply editable values. Four more Models cards expose [the seating dais](dais/README.md), [station pad](station/README.md), [light lane](runway/README.md) and [elevated transfer](transfer/README.md). They use the same functions as the room, not cropped copies of a complete model.

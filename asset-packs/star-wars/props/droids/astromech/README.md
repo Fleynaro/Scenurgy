@@ -1,5 +1,11 @@
 # R2-series astromech
 
+![R2-series astromech · R2-D2 · Babylon HD, deck](hd.jpg)
+
+The blue bands continue from the body onto the head. Check the reflection on the dome, the smaller inset lens and the separate shadows of the supports.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Placement and checks](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fdroid-astromech`
 
 The supplied hangar view places the blue-white droid near the wall. The

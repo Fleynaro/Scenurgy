@@ -56,3 +56,11 @@ Quayside blue, measured on the actual SDK gallery path. The stable logical inven
 | Far    |       688 |        27696 |            3 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Outdoor waiting seats · Quayside blue**
+
+![Outdoor waiting seats, Quayside blue, rendered in the asset inspector](../previews/hd/waiting-seats.jpg)

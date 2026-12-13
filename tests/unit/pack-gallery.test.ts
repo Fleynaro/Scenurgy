@@ -114,10 +114,11 @@ describe("isolated pack gallery", () => {
     "keeps the authored hull fixed across a paint change for $id",
     async (builder) => {
       const first = builder.presets[0],
-        next = builder.presets[1];
-      if (!first || !next) throw Error("Missing livery");
+        next = builder.presets[1],
+        lod = first?.values.lod;
+      if (!first || !next || lod === undefined) throw Error("Missing livery or geometry LOD");
       const a = await builder.build(first.values),
-        b = await builder.build({ ...next.values, lod: first.values.lod });
+        b = await builder.build({ ...next.values, lod });
       expect(a.meshes.map((m) => m.part)).toEqual(b.meshes.map((m) => m.part));
       expect(a.meshes.map((m) => m.positions)).toEqual(b.meshes.map((m) => m.positions));
       expect(a.meshes.map((m) => m.material)).not.toEqual(b.meshes.map((m) => m.material));

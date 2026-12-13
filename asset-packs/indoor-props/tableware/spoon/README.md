@@ -46,3 +46,11 @@ The first preset resolves 6 surface parts under `object`, including `bowl`, `nec
 |   0 |              1648 |        36000 |            6 |
 |   1 |               512 |        14016 |            6 |
 |   2 |               104 |         3408 |            3 |
+
+## Native Models review
+
+![Spoon · Walnut soup spoon · native Babylon HD](context.jpg)
+
+**Spoon · Walnut soup spoon** · 1,648 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

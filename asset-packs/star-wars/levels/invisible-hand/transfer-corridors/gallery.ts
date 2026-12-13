@@ -1,3 +1,5 @@
+import { interiorStage } from "../../shared/interior-stage";
+import { passageStudy } from "./study";
 import { buildTransferJunction } from "./junction";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import {
@@ -127,13 +129,35 @@ function card(
     async build(values) {
       const c = transferControls(checkedGalleryValues({ fields }, values)),
         lod = c.lod as Detail;
-      const { meshes, facts } =
-        kind === "junction"
-          ? await buildTransferJunction(lod, c)
-          : kind === "corridor"
-            ? await buildTransferCorridor(lod, c)
-            : await buildTransferPart(kind, lod, c);
-      return { meshes, facts };
+      const local = {
+        width: c.width,
+        height: c.height,
+        glow: c.glow,
+        tint: c.light,
+        cutaway: c.cutaway,
+      };
+      if (kind === "corridor") {
+        const { meshes, facts, run } = await buildTransferCorridor(lod, c);
+        return { meshes, facts, stage: passageStudy(run, local) };
+      }
+      if (kind === "junction") {
+        const { meshes, facts } = await buildTransferJunction(lod, c);
+        return {
+          meshes,
+          facts,
+          stage: interiorStage({ ...local, depth: c.length * 2 + c.landing, heading: Math.PI }),
+        };
+      }
+      const { meshes, facts } = await buildTransferPart(kind, lod, c);
+      return {
+        meshes,
+        facts,
+        stage: {
+          profile: "deck" as const,
+          elevation: kind === "deck" ? 0.82 : kind === "grille" ? -0.44 : 0.26,
+          floor: kind === "grille" ? ("none" as const) : ("panel" as const),
+        },
+      };
     },
   };
 }

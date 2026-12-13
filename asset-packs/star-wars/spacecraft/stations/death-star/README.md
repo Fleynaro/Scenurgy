@@ -1,5 +1,11 @@
 # Death Star
 
+![Death Star · Death Star · Babylon HD, orbit](hd.jpg)
+
+The circular depression breaks the regular panel rings. Watch the inner edge as you change the lighting; the equatorial trench should remain visible in silhouette.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Editable presets](gallery.ts) · [Worker provider](builder.ts) · [Geometry checks](../../../../../tests/integration/assets/death-star.test.ts)
 
 ![Complete sphere, unfinished decks and raised dish in the Babylon.js model library](variants.jpg)

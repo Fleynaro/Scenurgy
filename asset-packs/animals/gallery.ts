@@ -1,3 +1,4 @@
+import { stagedGallery } from "@scenurgy/asset-sdk";
 import { families, animalsManifest } from "./index";
 
 // Existing real default previews remain passive. A species without a local
@@ -10,8 +11,10 @@ const renders = new Map([
 ]);
 
 /** All examples go through ordinary recipe verification and transfer. */
-export default families.map((f) => {
+const cards = families.map((f) => {
   const card = f.card(animalsManifest);
   const previewImage = renders.get(card.id);
   return previewImage ? { ...card, previewImage } : card;
 });
+
+export default stagedGallery(cards, { profile: "landscape" });

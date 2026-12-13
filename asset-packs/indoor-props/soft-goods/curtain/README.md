@@ -49,3 +49,11 @@ The first preset resolves 22 surface parts under `object`, including `cloth`, `h
 |   0 |             10288 |       215424 |           22 |
 |   1 |              3808 |        87216 |           22 |
 |   2 |              1424 |        35568 |           22 |
+
+## Native Models review
+
+![Draped curtain · Drawing room · native Babylon HD](context.jpg)
+
+**Draped curtain · Drawing room** · 10,288 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

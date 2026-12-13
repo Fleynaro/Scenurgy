@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 210.8 × 451.0 × 428.5 mm. Pick families: `fram
 | 0   |      1460 |        79608 |     5 |            39 |
 | 1   |       400 |        19680 |     5 |            28 |
 | 2   |       124 |         6120 |     3 |             9 |
+
+## Native Models review
+
+![Desktop computer · Graphite tower · native Babylon HD](context.jpg)
+
+**Desktop computer · Graphite tower** · 1,460 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

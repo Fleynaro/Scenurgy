@@ -47,3 +47,11 @@ The first preset resolves 11 surface parts under `object`, including `board`, `h
 |   0 |              1472 |        49728 |           11 |
 |   1 |               672 |        23760 |           11 |
 |   2 |               192 |         6624 |            5 |
+
+## Native Models review
+
+![Cutting board · Maple and walnut · native Babylon HD](context.jpg)
+
+**Cutting board · Maple and walnut** · 1,472 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

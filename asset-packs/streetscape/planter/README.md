@@ -60,3 +60,11 @@ Rose trough, measured on the actual SDK gallery path. The stable logical invento
 | Far    |      1200 |        40176 |            4 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Flower beds & planters · Rose trough**
+
+![Flower beds & planters, Rose trough, rendered in the asset inspector](../previews/hd/planter.jpg)

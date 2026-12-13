@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-tee",
+      "file": "wear-wardrobe-tee.jpg",
+      "quality": "hd",
+      "camera": [0.53, 1.38, 1.55, 0, 1.26, 0, 0.724]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-jacket",
+      "file": "wear-wardrobe-jacket.jpg",
+      "quality": "hd",
+      "camera": [0.53, 1.38, 1.55, 0, 1.26, 0, 0.724]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-trousers",
+      "file": "wear-wardrobe-trousers.jpg",
+      "quality": "hd",
+      "camera": [0.52, 0.78, 1.65, 0, 0.55, 0, 0.78]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-runners",
+      "file": "wear-wardrobe-runners.jpg",
+      "quality": "hd",
+      "camera": [0.39, 0.3, 0.95, 0, 0.1, 0.04, 0.335]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-glasses",
+      "file": "wear-wardrobe-glasses.jpg",
+      "quality": "hd",
+      "camera": [0.28, 1.68, 0.75, 0, 1.635, 0.005, 0.445]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-backpack",
+      "file": "wear-wardrobe-backpack.jpg",
+      "quality": "hd",
+      "camera": [0.43, 1.39, -1.28, 0, 1.25, -0.1, 0.63]
+    },
+    {
+      "pack": "wardrobe",
+      "model": "wear-wardrobe-gaiters",
+      "file": "wear-wardrobe-gaiters.jpg",
+      "quality": "hd",
+      "camera": [0.41, 0.45, 1.05, 0, 0.31, 0.02, 0.642]
+    }
+  ]
+}

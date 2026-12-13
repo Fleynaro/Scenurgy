@@ -1,3 +1,5 @@
+import { interiorStage } from "../../shared/interior-stage";
+import { mainHangarDefaults } from "../main-hangar";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { buildInvisibleHandLayout } from "./builder";
 import { shipLayoutFields, shipLayoutPresets } from "./controls";
@@ -37,6 +39,20 @@ export const shipLayoutGallery: GalleryBuilder = {
     const { lod, ...edits } = checkedGalleryValues({ fields: shipLayoutFields }, values);
     if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Unknown ship detail");
     const { meshes, facts } = await buildInvisibleHandLayout(lod, edits);
-    return { meshes, facts };
+    const { width, height, depth, lamp, gain } = mainHangarDefaults;
+    return {
+      meshes,
+      facts,
+      stage: interiorStage({
+        width,
+        height,
+        depth,
+        heading: Math.PI / 2,
+        cutaway: edits.cutaway === true,
+        sky: "stars",
+        tint: lamp,
+        glow: gain,
+      }),
+    };
   },
 };

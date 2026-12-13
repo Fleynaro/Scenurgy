@@ -6,6 +6,12 @@
 
 Open **Models → Star Wars → Levels → Invisible Hand · Ship Layout** or `/models.html?model=star-wars%2Finvisible-hand-ship-layout`. **Bridge to observation tower** is the reference arrangement. **Long ascent** offsets the two junctions and moves the car upstairs. **Intact inspection** closes the flight shutter and restores every ceiling on a shorter two-deck interior. These are parameter sets, not three layout branches.
 
+## Babylon HD inspection
+
+![Multi-level cutaway from the bridge to the observation tower](../../review/hand-ship-layout.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Orientation and route
 
 The origin is the centre of the [Main Hangar](../main-hangar-scene/README.md) walking surface. +Y is up and +Z points towards the bow. Locations follow the supplied overall diagram, not a claim about canonical dimensions or the exact deck plan of the exterior model. The broad flight gate spans the ship's side; it is not a crew passage.

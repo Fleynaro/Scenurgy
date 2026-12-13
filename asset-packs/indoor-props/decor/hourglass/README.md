@@ -63,3 +63,11 @@ Run
 `npm exec vitest run tests/integration/assets/site-native-material.test.ts`
 to exercise explicit host linking, both detail tiers, cold recovery and
 material absence or substitution refusal.
+
+## Native Models review
+
+![Hourglass · Walnut timer · native Babylon HD](context.jpg)
+
+**Hourglass · Walnut timer** · 4,208 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -41,3 +41,11 @@ The example graphs were captured from **Models**, Chromium/SwiftShader, **Day**,
 The gallery accepts a 32 KiB JSON document. Each assembly is bounded to 96 nodes, 128 links, 16 arms per junction, 4,096 survey bays and 500,000 overlap candidates, plus [geometry and semantic budgets](../../core/skin.ts). Split a larger system at named external sockets; validate those sockets instead of joining arbitrary coincident projections. A folded radius, buried footing, missing connector, excessive slope, overlap or exhausted budget refuses the candidate rather than silently moving it. A refusal does not prove every alternative layout impossible.
 
 Run `npm exec vitest run tests/unit/routes/interchange.test.ts`. Tests check an unseen fork, support and headroom failures, projected collisions away from centre-lines, a deliberately missing piece of a connection, independent triangle probes across an actual ramp and raised sidewalk mouth, complete network captures at each LOD and a two-layer probing ray at the crossing.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Junctions & interchanges · Four-ramp diamond**
+
+![Junctions & interchanges, Four-ramp diamond, rendered in the asset inspector](../../previews/hd/interchange.jpg)

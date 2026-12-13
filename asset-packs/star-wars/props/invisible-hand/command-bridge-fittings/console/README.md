@@ -1,5 +1,11 @@
 # Bridge console rail
 
+![Bridge console rail · Bridge perimeter · Babylon HD, deck](hd.jpg)
+
+Check the two inset panels on the front and the narrow luminous rail above. The dark slots below the rim should remain separate from its shadow.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Command bridge fittings](../README.md) · [Builder](index.ts)
 
 `/models.html?model=star-wars%2Finvisible-hand-bridge-console`

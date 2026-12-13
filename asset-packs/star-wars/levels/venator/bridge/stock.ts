@@ -250,7 +250,7 @@ export class TowerStock extends Facets<Finish, Paint> {
    * The passage port is parented to an identity root, so SDK and Levels
    * consumer frames can be composed without applying the same offset twice. */
   async finishModule(emit: () => void, ports: readonly AttachmentPort[]) {
-    const texture = rolledAlloy(this.finishSpec, this.lod, this.root === "lift");
+    const texture = rolledAlloy(this.finishSpec, this.lod);
     const paints = coatings(this.finishSpec),
       atlas = new GallerySurfaceMapBudget();
     const meshes = this.build(() => {

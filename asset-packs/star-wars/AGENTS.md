@@ -9,6 +9,7 @@ Follow the [shared variation and screenshot requirements](../AGENTS.md#4-maximum
 ## Visual realism gate
 
 Apply the [shared realism and efficient PBR rules](../AGENTS.md#6-visual-realism-and-efficient-pbr) to every Star Wars builder and assembled level. Do not bake scene lighting into textures or vertex colours. Emitters stay separate from the wall and floor materials they light. Reuse parameterized wall, floor, light and window materials across modules; check joins and physically plausible responses in a properly lit production scene. A glazing panel should reveal the real geometry behind it, not a backdrop used to hide a missing room.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).
 
 ## Mandatory builder acceptance rules
 

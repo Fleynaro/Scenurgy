@@ -60,3 +60,11 @@ Default rig-free recipe: 90 hierarchy records, 2 support(s), 1 reference port(s)
 | Near |      6752 |       323808 |     4 |
 | Mid  |      2528 |       112464 |     4 |
 | Far  |       560 |        26160 |     3 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Condenser housing · Twin fan**
+
+![Condenser housing, Twin fan, rendered in the asset inspector](../previews/hd/condenser.jpg)

@@ -1,5 +1,11 @@
 # Domed utility cylinders
 
+![Domed utility cylinders · Apron cluster · Babylon HD, deck](hd.jpg)
+
+The domed paint colours and the small readouts distinguish the three vessels. Look for the narrow brass rims where the domes meet the barrel walls.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
 ## Domed utility cylinders

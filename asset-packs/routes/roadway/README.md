@@ -59,3 +59,11 @@ Use these probes in bounded CPU feasibility work. Each call owns fresh
 geometry. Do not publish, serialize a recipe, infer placement authority or
 skip a verification because an unsealed projection fit. Only the asynchronous
 build path runs SDK recipe sealing and validation.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Roadway & sidewalks · Civic boulevard**
+
+![Roadway & sidewalks, Civic boulevard, rendered in the asset inspector](../previews/hd/roadway.jpg)

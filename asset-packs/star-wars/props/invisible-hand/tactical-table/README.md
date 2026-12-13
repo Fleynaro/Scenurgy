@@ -1,5 +1,11 @@
 # Tactical table
 
+![Tactical table · Observation deck · Babylon HD, deck](hd.jpg)
+
+The operator flank and both ends of the table are visible together. Compare the illuminated panel markings with the darker support rails beneath them.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Observation deck props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fhand-tactical-table`
 
 The long axis is +Z. The split leaves and paired displays sit on a tapered central keel. A quarter-elliptical strut supports each chair directly from its own deck shoe. Turn leftSeat and rightSeat on or off separately: each removes its assigned back, arch, pads, pick surfaces, contacts and collision proxies. The middle table stays where it was. Unlike width, span controls just the depth of the work leaves. The two sloped displays use one screen frame per bay so each dial, line and key follows the new incline.

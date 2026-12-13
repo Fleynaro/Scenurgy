@@ -47,3 +47,11 @@ The first preset resolves 19 surface parts under `object`, including `liner`, `h
 |   0 |              1408 |        41376 |           19 |
 |   1 |               832 |        26112 |           19 |
 |   2 |               664 |        21552 |           19 |
+
+## Native Models review
+
+![Tankard · Alehouse oak · native Babylon HD](context.jpg)
+
+**Tankard · Alehouse oak** · 1,408 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

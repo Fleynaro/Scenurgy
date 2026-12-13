@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 222.1 × 419.0 × 186.0 mm. Pick families: `driv
 | 0   |      1268 |        40152 |     5 |            17 |
 | 1   |       440 |        13008 |     4 |            10 |
 | 2   |       176 |         5568 |     4 |             6 |
+
+## Native Models review
+
+![Blender · Glass jug · native Babylon HD](context.jpg)
+
+**Blender · Glass jug** · 1,268 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

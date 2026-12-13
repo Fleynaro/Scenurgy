@@ -1,3 +1,4 @@
+import { metricChart } from "../../shared/metric-uv";
 import type { AssetPart, GalleryMesh, SurfaceSlot } from "@scenurgy/asset-sdk";
 import { parseSymbol, type Vec3 } from "@scenurgy/contracts";
 import { Facets } from "../../../shared/facets";
@@ -68,24 +69,16 @@ function grain(p: BridgePlan, lod: BridgeLod) {
     rgba[4 * k + 3] = 255;
   }
   return (points: Float32Array, normals: Float32Array) => {
-    const uv = new Float32Array((points.length / 3) * 2);
-    for (let i = 0; i < points.length; i += 3) {
-      // Project on the dominant plane of each face. One material swatch
-      // covers the hull and deck. 0.62 allows z/depth up to +0.7 at full
-      // visor flare with spare atlas margin for exposed hardware. No clamps.
-      const x = (points[i] ?? NaN) / p.c.width,
-        y = (points[i + 1] ?? NaN) / p.c.height,
-        z = (points[i + 2] ?? NaN) / p.c.depth;
-      const j = (i / 3) * 2;
-      uv[j] = 0.5 + 0.62 * (Math.abs(normals[i] ?? 0) > 0.71 ? z : x);
-      // A lower watch floor can sit as much as 1.59 m below the aft
-      // datum including the keel. Preserve the old mapping to −10% of hull height;
-      // compress just the submerged part rather than clipping its texels.
-      uv[j + 1] =
-        0.5 +
-        0.62 * (Math.abs(normals[i + 1] ?? 0) > 0.71 ? z : Math.max(y, 0.75 * y - 0.025) - 0.5);
-    }
-    return { uv, rgba, width: n, height: n };
+    // A 1.6 m stock repeat keeps a consistent 80 px/m at near detail,
+    // including the recessed floor below the rear command platform.
+    return {
+      uv: metricChart(points, normals, 1.6),
+      rgba,
+      width: n,
+      height: n,
+      grain: 0.45,
+      repeatV: true as const,
+    };
   };
 }
 /** Semantic geometry writer. Surface owner, brush and collision participation

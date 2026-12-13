@@ -1295,3 +1295,79 @@ their original optical and solid ranges under a caller-owned byte budget.
 Only the [reviewed regional recipient](../../../../apps/client/composition/site/README.md#reach-an-existing-held-dwelling-from-the-owned-frontage)
 may join the actual apron to an authenticated existing frontage, through
 a separate verified static body and the installed World writer.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**House · Timber gable**
+
+![House, Timber gable, rendered in the asset inspector](../../previews/hd/site-house.jpg)
+
+**Assembly hall · Village hall**
+
+![Assembly hall, Village hall, rendered in the asset inspector](../../previews/hd/site-hall.jpg)
+
+**Lookout tower · Spired lookout**
+
+![Lookout tower, Spired lookout, rendered in the asset inspector](../../previews/hd/site-tower.jpg)
+
+**Canvas tent · Ochre camp tent**
+
+![Canvas tent, Ochre camp tent, rendered in the asset inspector](../../previews/hd/site-tent.jpg)
+
+**Market stall · Harvest stall**
+
+![Market stall, Harvest stall, rendered in the asset inspector](../../previews/hd/site-stall.jpg)
+
+**Landing pad · Apron markers**
+
+![Landing pad, Apron markers, rendered in the asset inspector](../../previews/hd/site-pad.jpg)
+
+**Tree · Broadleaf crown**
+
+![Tree, Broadleaf crown, rendered in the asset inspector](../../previews/hd/site-tree.jpg)
+
+**Street lamp · Caged lantern**
+
+![Street lamp, Caged lantern, rendered in the asset inspector](../../previews/hd/site-lamp.jpg)
+
+**Bench · Park bench**
+
+![Bench, Park bench, rendered in the asset inspector](../../previews/hd/site-bench.jpg)
+
+**Masonry well · Open well**
+
+![Masonry well, Open well, rendered in the asset inspector](../../previews/hd/site-well.jpg)
+
+**Rock outcrop · Broad outcrop**
+
+![Rock outcrop, Broad outcrop, rendered in the asset inspector](../../previews/hd/site-rock.jpg)
+
+**Boat · Sailing skiff**
+
+![Boat, Sailing skiff, rendered in the asset inspector](../../previews/hd/site-boat.jpg)
+
+**Work table · Planked worktop**
+
+![Work table, Planked worktop, rendered in the asset inspector](../../previews/hd/site-table.jpg)
+
+**Side chair · Carpenter’s chair**
+
+![Side chair, Carpenter’s chair, rendered in the asset inspector](../../previews/hd/site-seat.jpg)
+
+**Bed · Timber bedstead**
+
+![Bed, Timber bedstead, rendered in the asset inspector](../../previews/hd/site-bed.jpg)
+
+**Shelving unit · Joiner’s shelf**
+
+![Shelving unit, Joiner’s shelf, rendered in the asset inspector](../../previews/hd/site-shelf.jpg)
+
+**Open room · Timber room**
+
+![Open room, Timber room, rendered in the asset inspector](../../previews/hd/site-room.jpg)
+
+**Cave mouth · Wide grotto**
+
+![Cave mouth, Wide grotto, rendered in the asset inspector](../../previews/hd/site-cave.jpg)

@@ -47,3 +47,11 @@ The first preset resolves 9 surface parts under `object`, including `pot`, `lip`
 |   0 |              2440 |        52176 |            9 |
 |   1 |              1040 |        23760 |            9 |
 |   2 |               264 |         7344 |            7 |
+
+## Native Models review
+
+![Saucepan · Garnet cookshop · native Babylon HD](context.jpg)
+
+**Saucepan · Garnet cookshop** · 2,440 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -14,3 +14,9 @@ Choose **Invisible Hand · Service panel** in Models, or call `buildTransferPart
 - `frame`, `wall`, `alloy`, `brass`, `lens`, `glow`, `wear` and `roughness` are independent finish channels. The material called `brass` can be painted silver; it does not switch the construction recipe.
 
 A cartridge, its collars, the lock and the side dials can be distinguished by surface hits. Coarser levels progressively omit small fasteners, blades and turned collars. Default triangles: 1,034 / 574 / 386. The physical well and skirt remain the same.
+
+## Babylon HD inspection
+
+![Bronze rack and service hatch](../../../review/hand-service-panel.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)

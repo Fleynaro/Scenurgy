@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 635.0 × 926.0 × 677.0 mm. Pick families: `case
 | 0   |      7076 |       149592 |     6 |            27 |
 | 1   |      2396 |        49896 |     6 |            21 |
 | 2   |       508 |        14760 |     5 |            17 |
+
+## Native Models review
+
+![Freestanding cooker · Family range · native Babylon HD](context.jpg)
+
+**Freestanding cooker · Family range** · 7,076 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

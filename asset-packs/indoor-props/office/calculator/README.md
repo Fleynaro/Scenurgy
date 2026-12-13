@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 128.0 × 25.1 × 183.0 mm. Pick families: `case`
 | 0   |      2000 |       113952 |     6 |            84 |
 | 1   |       384 |        20736 |     5 |            32 |
 | 2   |        36 |         1944 |     3 |             3 |
+
+## Native Models review
+
+![Calculator · Desk total · native Babylon HD](context.jpg)
+
+**Calculator · Desk total** · 2,000 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

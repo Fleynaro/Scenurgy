@@ -44,11 +44,14 @@ type Example<T extends Axes> = readonly [
   description: string,
   changes: Partial<Controls<T>>,
 ];
+/** A display constraint, not permission to install an article in a World. */
+type InspectionMount = "ceiling" | "wall";
 /** A design recipe owns all its dimensions, named examples and the actual manufacturing procedure.
  * Example names are never passed to construction; mixing controls does not select a hidden template. */
 interface Recipe<T extends Axes> {
   readonly id: string;
   readonly category: string;
+  readonly mount?: InspectionMount;
   readonly name: string;
   readonly description: string;
   readonly axes: T;
@@ -57,6 +60,7 @@ interface Recipe<T extends Axes> {
 }
 /** Typed inspection result for callers that also need raw semantic and proxy evidence. */
 export interface ArticleBuilder extends GalleryBuilder {
+  readonly mount?: InspectionMount;
   build(values: GalleryValues): ArticleModel;
   /** The same native constructor with sparse controls, not a named preset. */
   buildNative(edits: GalleryValues, level: 0 | 1 | 2): ArticleModel;
@@ -105,13 +109,30 @@ export function article<const T extends Axes>(recipe: Recipe<T>): ArticleBuilder
   }
   return {
     id: recipe.id,
+    ...(recipe.mount ? { mount: recipe.mount } : {}),
     category: recipe.category,
     name: recipe.name,
     description: recipe.description,
     tags: [recipe.category, recipe.name, "Indoor"],
     fields,
     presets,
-    build,
+    /** Add millimetre-scale stock response only to close inspection. World
+     * bindings keep their pinned construction and palette, and even here
+     * the native positions, normals, optical slots and UVs stay shared. */
+    build(values) {
+      const model = build(values);
+      if (values.lod !== 0) return model;
+      return {
+        ...model,
+        meshes: model.meshes.map((draw) => {
+          if (draw.material === "wood")
+            return { ...draw, detail: { kind: "grain", strength: 0.47 } as const };
+          if (draw.material === "fabric")
+            return { ...draw, detail: { kind: "weave", strength: 0.61 } as const };
+          return draw;
+        }),
+      };
+    },
     buildNative(edits, level) {
       return build({ ...baseline, ...edits, lod: level });
     },

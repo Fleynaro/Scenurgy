@@ -50,3 +50,11 @@ Market stands, measured on the actual SDK gallery path. The stable logical inven
 | Far    |       896 |        29568 |            1 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Cycle parking hoops · Market stands**
+
+![Cycle parking hoops, Market stands, rendered in the asset inspector](../previews/hd/cycle-rack.jpg)

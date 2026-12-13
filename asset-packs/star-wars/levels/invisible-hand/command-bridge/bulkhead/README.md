@@ -6,6 +6,12 @@
 
 Open `/models.html?model=star-wars%2Finvisible-hand-bridge-shell-bulkhead` or use `buildBridgeShellPart("bulkhead", lod, edits)` from the [public module](../index.ts). This is a termination plate with integral service yokes and a static optional shutter, not another complete room.
 
+## Babylon HD inspection
+
+![Bridge transfer bulkhead](../../../review/hand-bridge-shell-bulkhead.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Components and controls
 
 The [parameter table](../README.md#parameter-reference) defines units, bounds, grid and defaults. The 29 controls are all **Passage** and **Services** choices, plus `width`, `depth`, `height`, `flaring`, `taper`, `belt`, `sill`, `paint`, `iron`, `lightMetal`, `light`, `signal`, `glow`, `bounce`, `wear`, `roughness`, `seed` and `lod`. The paired V-shaped supports and vent housings face +Z. Their normalised horizontal coordinates occupy the area **outside** the jamb margin. Projected lamp bars follow the sloped yoke faces. The exposed conduits and valve slats are individually addressable, with opaque surfaces even where an indicator emits.

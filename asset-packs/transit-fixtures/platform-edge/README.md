@@ -59,3 +59,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fplatform-edge`, c
 The default has 87 prepared parts including groups, 4 required supports, 3 optional markers and 18 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of platform edge unit](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Platform edge unit · City edge**
+
+![Platform edge unit, City edge, rendered in the asset inspector](../previews/hd/platform-edge.jpg)

@@ -34,7 +34,11 @@ function integrity(d: GalleryMesh) {
     !d.positions.every(Number.isFinite)
   )
     throw Error("Bad deck geometry");
-  if (d.surfaceMap && !d.surfaceMap.uv.every((k) => k >= 0 && k <= 1))
+  if (
+    d.surfaceMap &&
+    (!d.surfaceMap.repeatV ||
+      !d.surfaceMap.uv.every((k) => Number.isFinite(k) && Math.abs(k) <= 4096))
+  )
     throw Error("Unmapped metal");
   let next = 0;
   for (const range of d.surfaces ?? []) {
@@ -159,4 +163,43 @@ it("fits tight and expansive non-presets without amputating a corner or inventin
   );
   await expect(buildVenatorPassage(0, { length: 3.128 })).rejects.toThrow();
   await expect(buildVenatorPassage(0, { width: NaN })).rejects.toThrow();
+});
+
+it("keeps enamel sampling metric on a long run without a pigment row becoming a shadow stripe", async () => {
+  const { meshes } = await buildVenatorPassage(0, { length: 96, pitch: 6 });
+  const maps = meshes.flatMap((m) => (m.surfaceMap ? [m.surfaceMap] : []));
+  expect(maps.length).toBeGreaterThan(1);
+  expect(new Set(maps.map((m) => m.rgba)).size).toBe(1);
+  const stock = maps[0];
+  if (!stock) throw Error("Missing rolled stock");
+  expect(stock.width).toBe(128);
+  expect(stock.height).toBe(128);
+  // A row-shared brush value formerly produced full-length stripes. Check
+  // variation of the *raw pigment*, without JPEG or lighting contamination.
+  const means = Array.from({ length: stock.height }, (_, y) => {
+    let sum = 0;
+    for (let x = 0; x < stock.width; x++) sum += stock.rgba[(x + y * stock.width) * 4] ?? NaN;
+    return sum / stock.width;
+  });
+  expect(Math.max(...means) - Math.min(...means)).toBeLessThan(5);
+  // Each face follows the admitted metre chart. Refer to the dominant plane
+  // independently so normalizing per object or wrapping endpoints would fail.
+  let inspected = 0,
+    maxSpan = 0;
+  for (const { positions, normals, surfaceMap } of meshes) {
+    if (!surfaceMap || !normals) continue;
+    const { uv } = surfaceMap;
+    expect(surfaceMap.repeatV).toBe(true);
+    expect(surfaceMap.grain).toBeGreaterThan(0);
+    for (let i = 0, j = 0; i < positions.length; i += 3, j += 2) {
+      if (Math.abs(normals[i + 1] ?? 0) < 0.99) continue;
+      const physicalZ = positions[i + 2] ?? NaN,
+        v = uv[j + 1] ?? NaN;
+      if (Math.abs(physicalZ - 0.4 * v) > 0.0001) throw Error("Lost metric phase");
+      maxSpan = Math.max(maxSpan, Math.abs(v));
+      inspected++;
+    }
+  }
+  expect(inspected).toBeGreaterThan(100);
+  expect(maxSpan).toBeGreaterThan(100);
 });

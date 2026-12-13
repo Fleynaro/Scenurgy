@@ -48,3 +48,11 @@ The first preset resolves 9 surface parts under `object`, including `pot`, `pour
 |   0 |              3512 |        74256 |            9 |
 |   1 |              1264 |        28992 |            9 |
 |   2 |               312 |         8592 |            7 |
+
+## Native Models review
+
+![Teapot · Jade service · native Babylon HD](context.jpg)
+
+**Teapot · Jade service** · 3,512 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

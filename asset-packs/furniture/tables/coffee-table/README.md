@@ -58,3 +58,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 240       | 480      | 12960        | 20             | 4     | 288                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "coffee-table"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fcoffee-table`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Coffee table · Gallery · native Babylon HD](context.jpg)
+
+**Coffee table · Gallery** · 3,660 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

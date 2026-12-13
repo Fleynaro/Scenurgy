@@ -54,7 +54,7 @@ it("uses real per-module mesh draws only for the selected ship level and never a
     includeInteriors: true,
     bayOpening: 57,
   });
-  expect(all.facts?.["Mounted rooms"]).toBe(3);
+  expect(all.facts["Mounted rooms"]).toBe(3);
   const mounted = all.meshes.filter((m) => /^(forebay|aftbay|bridgeDeck)\./.test(m.part));
   for (const prefix of ["forebay", "aftbay", "bridgeDeck"])
     expect(mounted.some((m) => m.part.startsWith(prefix + ".") && m.indices.length > 0)).toBe(true);
@@ -63,10 +63,10 @@ it("uses real per-module mesh draws only for the selected ship level and never a
     buildVenatorInspection({ lod: "far", includeInteriors: true, bayOpening: 57 }),
     buildVenatorInspection({ lod: "far", includeInteriors: false, bayOpening: 57 }),
   ]);
-  expect(plain.facts?.["Mounted rooms"]).toBe(0);
-  expect(far.facts?.["Mounted rooms"]).toBe(0);
+  expect(plain.facts["Mounted rooms"]).toBe(0);
+  expect(far.facts["Mounted rooms"]).toBe(0);
   expect(far.meshes).toEqual(bareFar.meshes);
-  expect(far.facts?.Triangles).toBeLessThan(Number(all.facts?.Triangles));
+  expect(far.facts.Triangles).toBeLessThan(Number(all.facts.Triangles));
   expect(venatorInspectionCard.presets[2]?.values.includeInteriors).toBe(true);
   expect(venatorInspectionCard.previousSettings?.[0]?.additions.includeInteriors).toBe(false);
 }, 30000);

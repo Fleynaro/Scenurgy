@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "interior",
+      "model": "joinery-chair",
+      "file": "joinery-chair.jpg",
+      "quality": "hd"
+    },
+    {
+      "pack": "interior",
+      "model": "joinery-table",
+      "file": "joinery-table.jpg",
+      "quality": "hd"
+    }
+  ]
+}

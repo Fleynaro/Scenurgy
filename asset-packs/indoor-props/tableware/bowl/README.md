@@ -47,3 +47,11 @@ The first preset resolves 6 surface parts under `object`, including `foot`, `str
 |   0 |              3392 |        67200 |            6 |
 |   1 |              1184 |        24192 |            6 |
 |   2 |               208 |         4992 |            3 |
+
+## Native Models review
+
+![Bowl · Sea glaze · native Babylon HD](context.jpg)
+
+**Bowl · Sea glaze** · 3,392 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

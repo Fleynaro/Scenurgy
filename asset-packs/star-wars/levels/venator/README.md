@@ -1,5 +1,23 @@
 # Venator-class Star Destroyer · decks
 
+## HD inspection
+
+This view follows the connected passage into the relay hall. Open each deck guide for its standalone view, including both hangars and the upper bridge.
+
+![Looking through aligned crew thresholds into the connected relay hall](hd/venator-layout.jpg)
+
+**Venator · Connected Decks** · LOD 1 · 102,956 triangles · 86 draw calls in this view.
+
+The [11-view capture plan](hd-review.json) selects **HD + context** in the Babylon Models viewer. Geometry LOD stays independent: the assembly uses LOD 1 and individual cards use LOD 0. The camera and the two local lights come from the shared inspection rig. These are 1536 × 864 Chromium captures, not light maps or mobile performance measurements.
+
+From the repository root, choose a new output directory. Inspect the resulting images before replacing the reviewed files in `hd/`.
+
+```sh
+node tools/provider-fixtures/asset-review.mjs .review-venator asset-packs/star-wars/levels/venator/hd-review.json
+```
+
+<!-- End of HD inspection -->
+
 [Star Wars Levels](../README.md) · [Ship builder](../../spacecraft/ships/venator/README.md) · [Hull installation](installation/README.md)
 
 The [reference set](https://github.com/Fleynaro/WorldGen/tree/ec24fa26addc8b4c02138ca23afe01235c11b667/model_references/star_wars/Venator-class%20Star%20Destroyer)

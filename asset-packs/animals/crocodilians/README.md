@@ -14,3 +14,11 @@ optical ranges. Mid and far simplify circles and crests, and far drops teeth,
 nostrils and lateral scutes while preserving contact frames.
 [Common limits](../anatomy/README.md) apply. Gaping and swimming are animated
 illustrations, not a buoyancy or tissue model.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Crocodilian · Nile crocodile**
+
+![Crocodilian, Nile crocodile, rendered in the asset inspector](../previews/hd/crocodilian.jpg)

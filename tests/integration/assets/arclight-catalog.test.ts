@@ -43,6 +43,7 @@ import {
   starWarsManifest1_13,
   starWarsManifest1_14,
   starWarsManifest1_15,
+  starWarsManifest1_16,
   starWarsSetting,
   venatorDesign,
 } from "@scenurgy/star-wars-pack";
@@ -978,6 +979,19 @@ it("retains the exact bridge edition and adds the two escape pod operations", as
     expect(typeof current.registry.open(out, s.id, scope).build).toBe("function");
     expect(() => old.registry.open(out, s.id, scope)).toThrow();
   }
+});
+
+it("retains the exact Invisible Hand layout edition alongside the Jedi Temple", async () => {
+  const old = await install(starWarsManifest1_16);
+  expect(old.catalog.packPin("star-wars")?.digest).toBe(
+    "45cc6a3078646401471a2cb85e638a1a999ac8fab9aa50116bcb16e47ec9b073",
+  );
+  const current = await install(starWarsManifest);
+  expect(current.catalog.packPin("star-wars")?.version).toBe("1.17.0");
+  expect(starWarsManifest.symbols.slice(0, starWarsManifest1_16.symbols.length)).toEqual(
+    starWarsManifest1_16.symbols,
+  );
+  expect(starWarsManifest.symbols.length).toBeGreaterThan(starWarsManifest1_16.symbols.length);
 });
 
 it("retains the exact escape pod edition and links the broadside prop operations", async () => {

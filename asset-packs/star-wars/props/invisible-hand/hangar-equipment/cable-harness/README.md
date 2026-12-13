@@ -1,5 +1,11 @@
 # Suspended cable harness
 
+![Suspended cable harness · Roof festoon · Babylon HD, deck](hd.jpg)
+
+The three spans sag independently from the upper rail. Turn the view to separate the light couplers from the loops crossing behind them.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
 ## Suspended cable harness

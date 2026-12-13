@@ -1,6 +1,16 @@
 # Venator · Connected Decks
 
-[Layout builder and parameters](index.ts) · [Route fitting](fit.ts) · [Crew passages](../passages/README.md) · [Rooms](../rooms/README.md) · [Integration tests](../../../../../tests/integration/assets/venator-layout.test.ts)
+## HD inspection
+
+![Looking through aligned crew thresholds into the connected relay hall](../hd/venator-layout.jpg)
+
+**Venator · Connected Decks** · LOD 1 · 102,956 triangles · 86 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
+[Layout builder and parameters](index.ts) · [Route fitting](fit.ts) · [Crew passages](../passages/README.md) · [Rooms](../rooms/README.md) · [Integration tests](https://github.com/Fleynaro/Scenurgy/blob/7347935d9c73e65703007a0df359598fb2f3166b/tests/integration/assets/venator-layout.test.ts)
 
 ![Survey: raised command bridge and lift at left, auxiliary bay, crossways and the long main hangar extending toward the bow at right](overview.jpg)
 

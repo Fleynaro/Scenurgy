@@ -53,3 +53,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fmooring-cleat`, c
 The default has 29 prepared parts including groups, 6 required supports, 1 optional markers and 10 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of mooring cleat](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Mooring cleat · Harbour cleat**
+
+![Mooring cleat, Harbour cleat, rendered in the asset inspector](../previews/hd/mooring-cleat.jpg)

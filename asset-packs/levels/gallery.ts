@@ -22,6 +22,7 @@ import {
 import type { Finish, LevelIntent } from "./plan/spec";
 import { levelModel } from "./shell/assembly";
 import { cutaway } from "./shell/cutaway";
+import { inspectShell } from "./shell/inspection";
 
 /** @param key - Stable setting. @param label - Human-readable name.
  * @param min - Inclusive lower bound. @param max - Inclusive upper bound.
@@ -261,7 +262,9 @@ class Workshop implements GalleryBuilder {
         };
     const plan = planLevel(decodeLevel(JSON.stringify({ seed, finish, ...placed })));
     const model = await levelModel(plan, detail(v), this.room ? "cell.main" : "link.main");
-    return cutaway(model, plan, Number(v.cut));
+    const module = this.room ? plan.rooms.find((r) => r.id === "main") : plan.links[0];
+    if (!module) throw Error("Missing inspected module");
+    return inspectShell(cutaway(model, plan, Number(v.cut)), module, Number(v.cut));
   }
 }
 /** @param v - Checked scalar values. @returns Concrete discrete representation. */
@@ -300,7 +303,13 @@ class Layout implements GalleryBuilder {
   async build(input: GalleryValues) {
     const v = checkedGalleryValues(this, input),
       plan = planLevel(decodeLevel(String(v.layout)));
-    return cutaway(await levelModel(plan, detail(v)), plan, Number(v.cut));
+    const first = plan.rooms[0];
+    if (!first) throw Error("Missing layout entry");
+    return inspectShell(
+      cutaway(await levelModel(plan, detail(v)), plan, Number(v.cut)),
+      first,
+      Number(v.cut),
+    );
   }
 }
 // Starting values only; changing a socket, pitch or rail never invokes

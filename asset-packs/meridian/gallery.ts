@@ -1,5 +1,7 @@
 import tidemark from "./courier/gallery";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
 
 /** Viewer discovery entry point. Runtime manifests do not import these examples. */
-export default [tidemark] satisfies readonly GalleryBuilder[];
+const cards = [tidemark] satisfies readonly GalleryBuilder[];
+
+export default stagedGallery(cards, { profile: "orbit" });

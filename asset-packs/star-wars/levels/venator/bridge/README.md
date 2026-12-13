@@ -1,5 +1,15 @@
 # Venator command bridge
 
+## HD inspection
+
+![Command station, side trenches and forward observation windows](../hd/venator-command-bridge.jpg)
+
+**Venator · Command bridge** · LOD 0 · 24,968 triangles · 11 draw calls in this view.
+
+[Capture settings](../hd-review.json) · [HD rendering notes](../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Venator levels](../README.md) · [Turbolift](../lift/README.md) · [Builder contracts](../../../../AGENTS.md)
 
 ![Command walkway between the crew pits, looking forward through the nine real windows](bridge.jpg)
@@ -47,7 +57,7 @@ The [shared fabricator](stock.ts) assigns stable parent-relative part paths to d
 | LOD1         |    13,700 |           10 |        962,008 | 1,293 |         2,380 |
 | LOD2         |     4,756 |            8 |        269,496 |   569 |         2,380 |
 
-Measured in the desktop Babylon gallery fixture, not a device performance estimate. Each intact tower module has independent ceilings of 55,000 triangles, 12 batches, 5 MiB and 11,500 records. The [focused fixture](../../../../../tests/unit/star-wars-venator-tower.test.ts) checks real SDK output, transverse visor rays, deck openings, Levels compatibility, off-preset combinations and reproducibility. Run from the repository root. For each JPEG, supply a **new** filename; camera arguments are eye XYZ, target XYZ and vertical FOV in radians.
+Measured in the desktop Babylon gallery fixture, not a device performance estimate. Each intact tower module has independent ceilings of 55,000 triangles, 12 batches, 5 MiB and 11,500 records. The [focused fixture](https://github.com/Fleynaro/Scenurgy/blob/7347935d9c73e65703007a0df359598fb2f3166b/tests/unit/star-wars-venator-tower.test.ts) checks real SDK output, transverse visor rays, deck openings, Levels compatibility, off-preset combinations and reproducibility. Run from the repository root. For each JPEG, supply a **new** filename; camera arguments are eye XYZ, target XYZ and vertical FOV in radians.
 
 ```bash
 npx vitest run tests/unit/star-wars-venator-tower.test.ts

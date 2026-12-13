@@ -36,3 +36,11 @@ uses 320/160/80 longitude segments. The largest admitted catalogue has
 | Dark Milky Way mid  |     2 |     40564 |    40691 |      2114408 |   5055 |
 | Dark Milky Way far  |     2 |     12616 |    13947 |       709272 |   2515 |
 | Upper bounds near   |     2 |    296960 |   308865 |     15918120 |  32001 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Star sky · Dark Milky Way**
+
+![Star sky, Dark Milky Way, rendered in the asset inspector](../../previews/hd/star-sky.jpg)

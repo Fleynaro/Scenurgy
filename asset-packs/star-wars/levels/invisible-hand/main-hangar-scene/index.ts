@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import {
   assetRecipeLimits,
   composePoses,
@@ -26,6 +27,7 @@ import {
 } from "../../../props/invisible-hand/hangar-equipment";
 import { fixed, LevelAssembly, type LevelOccurrence } from "../../shared/assembly";
 import {
+  mainHangarDefaults,
   buildMainHangar,
   checkMainSeat,
   mainHangarSurvey,
@@ -403,7 +405,7 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       typeof approach !== "boolean"
     )
       throw RangeError("Invalid hangar gallery controls");
-    return buildMainHangarScene(lod, {
+    const result = await buildMainHangarScene(lod, {
       parking: decodeParking(parking),
       hangar: { cutaway, flightClosed: closed, spaceView },
       openCanopies,
@@ -411,5 +413,27 @@ export const mainHangarSceneGallery: GalleryBuilder = {
       equipment,
       approach,
     });
+    const { width, height, depth, lamp, gain } = mainHangarDefaults;
+    return {
+      ...result,
+      stage: interiorStage({
+        width,
+        height,
+        depth,
+        cutaway,
+        heading: Math.PI,
+        tint: lamp,
+        glow: gain,
+        camera: [
+          0.39 * width,
+          0.43 * height,
+          0.37 * depth,
+          -0.22 * width,
+          0.29 * height,
+          -0.14 * depth,
+          1.04,
+        ],
+      }),
+    };
   },
 };

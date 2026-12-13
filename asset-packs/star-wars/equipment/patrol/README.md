@@ -29,3 +29,47 @@ The support scan is limited to 48,000 indexed fitting vertices and 182 near or 1
 | Far  |      146 |       288 |  9,904 |                               7.98 / 10.18 / 10.64 |
 
 [Independent geometry test](../../../../tests/integration/assets/equipment-crest.test.ts): run `node_modules/.bin/vitest run tests/integration/assets/equipment-crest.test.ts --minWorkers=1 --maxWorkers=1`. Each of the nine actual fit cases checks oriented edge closure, unit winding about a live vertex and an independently sampled separating plane for **every** emitted face against the complete head convex hull. The table rounds conservative bounds down, not exact closest distances. It uses stock Human, `drake: 1`, and the blend above. Negative controls displace one shared vertex into the head, extend a crest to the tail and try the two original helmets on Drake. These checks apply in bind pose: the neck passes through the lower seal by design, and head motion, facial expressions and arbitrary other accessories are not a collision simulation.
+
+## Native Models review
+
+![Patrol • flight knit · Default · native Babylon HD](context-undersuit.jpg)
+
+**Patrol • flight knit · Default** · 37,020 triangles.
+
+![Patrol • panoramic helmet · Polar patrol · native Babylon HD](context-helmet.jpg)
+
+**Patrol • panoramic helmet · Polar patrol** · 18,584 triangles.
+
+![Patrol • chest and ribs · Polar patrol · native Babylon HD](context-cuirass.jpg)
+
+**Patrol • chest and ribs · Polar patrol** · 39,756 triangles.
+
+![Patrol • shoulder cups · Polar patrol · native Babylon HD](context-pauldrons.jpg)
+
+**Patrol • shoulder cups · Polar patrol** · 38,364 triangles.
+
+![Patrol • forearm cuffs · Polar patrol · native Babylon HD](context-gauntlets.jpg)
+
+**Patrol • forearm cuffs · Polar patrol** · 38,460 triangles.
+
+![Patrol • thigh and shin panels · Polar patrol · native Babylon HD](context-greaves.jpg)
+
+**Patrol • thigh and shin panels · Polar patrol** · 40,476 triangles.
+
+![Patrol • utility belt · Polar patrol · native Babylon HD](context-belt.jpg)
+
+**Patrol • utility belt · Polar patrol** · 39,708 triangles.
+
+![Patrol • gloves · Polar patrol · native Babylon HD](context-gloves.jpg)
+
+**Patrol • gloves · Polar patrol** · 37,788 triangles.
+
+![Patrol • boots · Polar patrol · native Babylon HD](context-boots.jpg)
+
+**Patrol • boots · Polar patrol** · 35,652 triangles.
+
+![Patrol • crest-fit helmet · Polar patrol · native Babylon HD](context-crest.jpg)
+
+**Patrol • crest-fit helmet · Polar patrol** · 37,852 triangles.
+
+[HD settings and reproduction](../README.md#native-models-review)

@@ -59,3 +59,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 476       | 544      | 15912        | 29             | 2     | 572                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "spindle-chair"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fspindle-chair`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Spindle dining chair · Windsor · native Babylon HD](context.jpg)
+
+**Spindle dining chair · Windsor** · 4,496 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

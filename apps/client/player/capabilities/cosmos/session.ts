@@ -65,8 +65,11 @@ async function display(
   };
   signal.addEventListener("abort", dispose, { once: true });
   try {
-    viewer.setModel(result.model, true);
+    // The shared transport can also return gallery framing and lighting.
+    // Do not allocate a presentation sky, probe or practicals in the Player:
+    // this scene already owns the complete verified space projection.
     viewer.setOptions({
+      context: false,
       light: "studio",
       grid: false,
       isolate: false,
@@ -74,6 +77,7 @@ async function display(
       wireframe: false,
       intensity: 1,
     });
+    viewer.setModel(result.model, true);
     const painted = await viewer.draw();
     current();
     if (painted !== canvas || canvas.dataset.ready !== "true")

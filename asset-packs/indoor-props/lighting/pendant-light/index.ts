@@ -9,6 +9,7 @@ export default article({
   description:
     "Ceiling rose with a suspended hub, radial arms and independently sized pendant shades.",
   category: "Lighting",
+  mount: "ceiling",
   axes: {
     drop: [147, 1450, 480, 1, "mm", "Cable length to the hub."],
     arms: [1, 8, 4, 1, "", "Number of illuminated drops."],

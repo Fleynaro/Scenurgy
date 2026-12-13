@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 175.6 × 19.3 × 75.8 mm. Pick families: `jaw`, 
 | 0   |      1080 |        42192 |     4 |            26 |
 | 1   |       400 |        13920 |     4 |            12 |
 | 2   |       188 |         7272 |     2 |             9 |
+
+## Native Models review
+
+![Pliers · Combination pliers · native Babylon HD](context.jpg)
+
+**Pliers · Combination pliers** · 1,080 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

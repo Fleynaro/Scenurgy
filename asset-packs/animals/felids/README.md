@@ -12,3 +12,11 @@ individual mane locks drop out at distance. See [common limits](../anatomy/READM
 
 Use `/models.html?model=animals%2Ffelid` to compare walk, trot, run
 and pounce. The coat field is stylized and does not simulate fur dynamics.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Feline · Bengal tiger**
+
+![Feline, Bengal tiger, rendered in the asset inspector](../previews/hd/felid.jpg)

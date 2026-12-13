@@ -1,5 +1,11 @@
 # Bridge operator terminal
 
+![Bridge operator terminal · Bridge operator · Babylon HD, deck](hd.jpg)
+
+The angled side panels face the operator. At close range, the display graphics should stay distinct from the pale vertical lamps and the pedestal.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Command bridge fittings](../README.md) · [Builder](index.ts)
 
 `/models.html?model=star-wars%2Finvisible-hand-bridge-terminal`

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "routes",
+      "model": "bridges",
+      "preset": 0,
+      "file": "bridges.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "routes",
+      "model": "roadway",
+      "preset": 0,
+      "file": "roadway.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "routes",
+      "model": "interchange",
+      "preset": 0,
+      "file": "interchange.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "routes",
+      "model": "rail",
+      "preset": 0,
+      "file": "rail.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "routes",
+      "model": "level-crossing",
+      "preset": 0,
+      "file": "level-crossing.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "routes",
+      "model": "pedestrian",
+      "preset": 0,
+      "file": "pedestrian.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

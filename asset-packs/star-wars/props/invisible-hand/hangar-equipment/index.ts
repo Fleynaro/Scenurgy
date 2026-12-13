@@ -9,6 +9,7 @@ import type { Controls } from "../../shared/contract";
 import type { Detail } from "../../shared/stock";
 import { buildProp, placeProp, type PropPlacement } from "../../shared/mount";
 import { linkProp } from "../../shared/provider";
+import { mountedInspection } from "../../shared/mounted-inspection";
 import { equipmentKinds, equipmentProvider, equipmentType, type EquipmentKind } from "./identity";
 import { compound, equipmentMount, orientBounds } from "./stock";
 import type { EquipmentModel } from "./model";
@@ -128,7 +129,7 @@ export function hangarEquipmentCards(manifest: {
         if (level < 0) throw RangeError("Unknown equipment detail");
         const p = model.settings(raw);
         const { buildGalleryProvider } = await import("@scenurgy/asset-sdk/gallery-provider");
-        return buildGalleryProvider(
+        const subject = await buildGalleryProvider(
           manifest,
           (pin) => linkHangarEquipment(pin, kind),
           p,
@@ -137,6 +138,7 @@ export function hangarEquipmentCards(manifest: {
           model.finishes(p),
           { min: [-48, -48, -48], max: [48, 48, 48] },
         );
+        return mountedInspection(subject, equipmentMount(kind));
       },
     };
   });

@@ -82,7 +82,7 @@ function card(
         kind === "deck"
           ? await buildObservationDeck(lod as DeckLod, c as Partial<DeckControls>)
           : await buildDeckComponent(kind, lod as DeckLod, c as Partial<DeckControls>);
-      return { meshes, facts };
+      return { meshes, facts, stage: { profile: "deck" as const, elevation: 0.73 } };
     },
   };
 }

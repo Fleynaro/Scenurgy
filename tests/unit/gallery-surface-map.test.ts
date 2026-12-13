@@ -29,6 +29,19 @@ describe("gallery texture transport and presentation", () => {
     );
   });
 
+  it("charges one complete shared colour store even without a skeleton", () => {
+    const shared = new Float32Array(36).fill(1);
+    const meshes = [
+      { ...quad, colors: shared.subarray(0, 16) },
+      { ...quad, colors: shared.subarray(16, 32) },
+    ];
+    // Four unused floats still cross the worker boundary. Mip chains do
+    // not; this measures transfer inputs, not native texture residency.
+    expect(measure({ meshes }).bytes - measure({ meshes: [quad, quad] }).bytes).toBe(
+      shared.byteLength,
+    );
+  });
+
   it("rejects unsupported maps before texture allocation", () => {
     const check = new GallerySurfaceMapBudget();
     expect(() => check.bytes({ width: 3, height: 2, rgba: new Uint8Array(24), uv }, 4)).toThrow();

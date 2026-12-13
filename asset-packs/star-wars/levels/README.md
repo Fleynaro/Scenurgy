@@ -1,6 +1,6 @@
 # Star Wars level modules
 
-[Star Wars pack](../README.md) · [Levels pack](../../levels/README.md)
+[Star Wars pack](../README.md) · [Levels pack](../../levels/README.md) · [Theed and Invisible Hand: 52 HD views](review/README.md)
 
 ## [Naboo](naboo/README.md)
 
@@ -28,3 +28,11 @@ The [Venator interior](venator/README.md) connects the dorsal and lateral hangar
 [General’s Quarters](invisible-hand/generals-quarters/README.md) is the flagship’s observation room, not the command bridge. Its panoramic hull, [observation deck kit](invisible-hand/kit/README.md), rear Levels connection and [furnishings](../props/invisible-hand/README.md) are independently configurable. The room is a metre-space interior model, not a modification of the existing ship exterior or a claim that both are automatically colocated in World.
 
 The [Observation Route](invisible-hand/observation-route/README.md) joins the quarters to the turbolift lobby by reusable [transfer corridors](invisible-hand/transfer-corridors/README.md). The [turbolift modules](invisible-hand/turbolifts/README.md) can be built and configured independently.
+
+## Death Star
+
+The [Death Star hangar sector](death-star/README.md) connects the two bays, upper observation galleries, service decks and Hall 1. Each room and compatible corridor also has its own Models card.
+
+## Jedi Temple
+
+The [Coruscant interiors](jedi-temple/README.md) include the connected temple and separately adjustable rooms, galleries, corridors and lift.

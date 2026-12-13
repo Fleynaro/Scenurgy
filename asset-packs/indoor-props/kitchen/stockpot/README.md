@@ -47,3 +47,11 @@ The first preset resolves 13 surface parts under `object`, including `vessel`, `
 |   0 |              4520 |        94800 |           13 |
 |   1 |              1776 |        39840 |           13 |
 |   2 |               472 |        12720 |           11 |
+
+## Native Models review
+
+![Stockpot · Tomato enamel · native Babylon HD](context.jpg)
+
+**Stockpot · Tomato enamel** · 4,520 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

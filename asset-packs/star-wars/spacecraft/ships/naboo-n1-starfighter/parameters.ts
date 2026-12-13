@@ -1,6 +1,7 @@
 import { ContractFault } from "@scenurgy/contracts";
 import type { GalleryField } from "@scenurgy/asset-sdk";
 import type { GalleryFinish } from "@scenurgy/asset-sdk/gallery-provider";
+import { platedAlloy } from "../../shared/plated-alloy";
 import { nabooN1Design } from "./identity";
 import type { Finish } from "./identity";
 
@@ -154,7 +155,7 @@ const admitted = Object.fromEntries(keys.map((key) => [key, controls[key].value]
 export const defaults: NabooN1Controls = { ...admitted, dome: true, pinstripes: true };
 
 /** @param p - Fully admitted finish controls. @returns Per-material PBR properties.
- * Preserve some diffuse response in the studio without an environment map.
+ * The exposed silver shares the royal yacht plating; enamel has its own gloss.
  * Clear finish models reflected light; none of the spacecraft emits light. */
 export function finishes(p: NabooN1Controls): Record<Finish, GalleryFinish> {
   const weathering = p.wear / 100,
@@ -168,13 +169,7 @@ export function finishes(p: NabooN1Controls): Record<Finish, GalleryFinish> {
       clearFinish: 0.64 * gloss,
       weathering,
     },
-    silver: {
-      rgb: p.chromeColor,
-      roughness: 0.44 - 0.35 * polish,
-      metallic: 0.35 + 0.13 * polish,
-      clearFinish: polish,
-      weathering: weathering * 0.45,
-    },
+    silver: platedAlloy(p.chromeColor, polish, weathering * 0.45),
     band: {
       rgb: p.bandColor,
       roughness: 0.36 - 0.15 * polish,

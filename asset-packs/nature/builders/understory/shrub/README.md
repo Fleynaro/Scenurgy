@@ -97,3 +97,11 @@ Unmarked ratios are dimensionless. Colours are packed sRGB8 integers. LOD is dis
 | `roughness` | Surface roughness | 0.12…1 / 0.01 | 0.82 |
 | `variance` | Local colour variation | 0…1 / 0.01 | 0.36 |
 | `detail` | LOD (0 = close) | 0…3 / 1 | 0 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../../previews/hd/README.md).
+
+**Shrub & thicket · Dog rose**
+
+![Shrub & thicket, Dog rose, rendered in the asset inspector](../../../previews/hd/shrub.jpg)

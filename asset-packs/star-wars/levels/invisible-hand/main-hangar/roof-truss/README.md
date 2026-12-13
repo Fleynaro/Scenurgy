@@ -14,3 +14,9 @@ Open `/models.html?model=star-wars%2Finvisible-hand-main-hangar-truss` or use `b
 - `soffit`, `steel`, `paint` and `frame` distinguish plate, rail, band and intake colors. `line`, `lamp` and `signal` distinguish blue guides, white work lights and amber pinpoints. See the [shared finish and inspection controls](../README.md) for seed, wear, gloss and intensity.
 
 Individual sheet rows, slats, beam webs, straps, rail shoes and apertures carry separate surface IDs in material batches. Near adds return faces and intake details. Mid removes secondary lip and fastener detail. Far retains the ribbed silhouette and supporting geometry without the grain maps. Default near / mid / far: **5,046 / 2,358 / 1,854 triangles**, 758,788 / 273,412 / 100,116 mesh bytes, 202 contact faces. Studio views from below: eye (7, −54, 60), FOV 1.145; eye (23, −65, 81), FOV 1.105. Both target (0, 19, 0).
+
+## Babylon HD inspection
+
+![Structural rails seen from below](../../../review/hand-main-hangar-truss.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)

@@ -47,3 +47,11 @@ The first preset resolves 31 surface parts under `object`, including `post.-1`, 
 |   0 |              1936 |        57888 |           31 |
 |   1 |               880 |        29280 |           31 |
 |   2 |               288 |        12288 |           23 |
+
+## Native Models review
+
+![Washboard · Galvanized insert · native Babylon HD](context.jpg)
+
+**Washboard · Galvanized insert** · 1,936 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -6,6 +6,7 @@ import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-
 import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
 import { columns, rows, frames } from "./jobs";
+import { stageFor } from "./rendering/quality";
 import { createThumbnail } from "./rendering/thumbnail";
 
 // A trusted module beside a pack opts it into preview. The player and World registries
@@ -94,7 +95,10 @@ async function run(task: Task): Promise<void> {
           mesh.surfaceMap?.uv,
         ])
           if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
-      send({ kind: "build", model, summary }, Array.from(buffers));
+      // Reconstruct only the bounded hint. No pack closure or arbitrary
+      // service payload can ride the extra stage property to the UI.
+      const stage = stageFor(model, registry.builders.get(task.key));
+      send({ kind: "build", model: { ...model, stage }, summary }, Array.from(buffers));
     } else send({ kind: task.kind, image: await picture(model, task.kind === "spin") });
   } catch (error) {
     send({

@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 218.0 × 432.0 × 271.1 mm. Pick families: `cabi
 | 0   |      4104 |        89856 |     5 |            23 |
 | 1   |      1072 |        22800 |     5 |            11 |
 | 2   |       264 |         7344 |     5 |             8 |
+
+## Native Models review
+
+![Loudspeaker · Bookshelf pair component · native Babylon HD](context.jpg)
+
+**Loudspeaker · Bookshelf pair component** · 4,104 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

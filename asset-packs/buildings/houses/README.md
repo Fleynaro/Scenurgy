@@ -108,3 +108,11 @@ For an SDK request, pass sparse values to the operation. The following hybrid de
 ```
 
 The ten influences are modern, science fiction, medieval, Gothic, Russian vernacular, Alpine, Mediterranean, classical, Japanese and industrial. Each ranges independently from 0 to 1. The scores vary construction, openings, decorative details and palette. A single roof still has one topology. Explicit material and roof choices take precedence over automatic selection. The current family has a rectangular main volume, one optional wing, up to eight storeys and a repeating floor plan. See [section views](section.jpg) and [LOD comparisons](levels.jpg).
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Houses · Alpine lodge**
+
+![Houses, Alpine lodge, rendered in the asset inspector](../previews/hd/houses.jpg)

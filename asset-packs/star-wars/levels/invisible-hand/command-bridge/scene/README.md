@@ -2,6 +2,12 @@
 
 [Ship interiors](../../README.md) · [Bridge shell](../README.md) · [Standalone fittings](../../../../props/invisible-hand/command-bridge-fittings/README.md)
 
+## Babylon HD inspection
+
+![Forward bridge, assembled crew stations and raised deck](../../../review/hand-command-bridge.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 Open **Models → Star Wars → Levels → Invisible Hand · Forward Command Bridge**, or
 `/models.html?model=star-wars%2Finvisible-hand-command-bridge`.
 

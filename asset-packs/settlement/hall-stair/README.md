@@ -19,3 +19,11 @@ The SDK batch uses `timber` for the fifteen tread parts and upper landing and `s
 Work and transient storage are bounded by this edition, independent of world extent. The actual render and collision streams have 192 triangles each, 354 split-normal versus 98 welded vertices, and 11,976 packed bytes combined (without metadata). The caller owns the exact-size transferable buffers. Detached, shared or oversized backing stores cannot be certified. An optional host-owned OpenTelemetry observation covers each build/read-back, with fixed phase, outcome and aggregate counts; exporter failures never alter acceptance.
 
 Run `npm exec vitest run tests/integration/assets/hall-stair.test.ts`. The fixture ray-intersects actual indexed triangles at both ends and both shoulders of every tread, checks individual risers and the landing, and exercises nonzero frame origins, a changed diagonal, missing or overlapping contact, slot misuse, transfer and failing telemetry. Use the composed hall's separate passage/physics and visual fixtures to exercise the shared upper-floor seam and surrounding headroom.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Straight hall stair · Complete flight**
+
+![Straight hall stair, Complete flight, rendered in the asset inspector](../previews/hd/hall-stair.jpg)

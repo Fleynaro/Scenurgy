@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 116.0 × 155.0 × 276.0 mm. Pick families: `sole
 | 0   |      1700 |        46776 |     4 |            21 |
 | 1   |       404 |        10680 |     4 |             7 |
 | 2   |       144 |         4992 |     4 |             6 |
+
+## Native Models review
+
+![Clothes iron · Steam iron · native Babylon HD](context.jpg)
+
+**Clothes iron · Steam iron** · 1,700 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

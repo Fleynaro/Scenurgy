@@ -1,3 +1,4 @@
+import { interiorStage } from "../../../shared/interior-stage";
 import type { GalleryBuilder, GalleryMesh, GalleryValues } from "@scenurgy/asset-sdk";
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import { buildModule } from "@scenurgy/levels-pack";
@@ -111,7 +112,28 @@ export class PowerHallBuilder implements GalleryBuilder {
   async build(values: GalleryValues) {
     const c = checkedGalleryValues(this, values) as HallControls;
     const { meshes, facts } = await buildPowerHall(c.lod as HallDetail, c);
-    return { meshes, facts };
+    return {
+      meshes,
+      facts,
+      stage: interiorStage({
+        width: 2 * c.radius,
+        depth: 2 * c.radius,
+        height: c.height,
+        glow: c.glow,
+        tint: c.beams ? c.beamColor : c.lightColor,
+        accent: c.lightColor,
+        cutaway: c.cutaway,
+        camera: [
+          0.788 * c.radius,
+          0.5 * c.height,
+          0.46 * c.radius,
+          -0.2 * c.radius,
+          -0.025 * c.height,
+          -0.28 * c.radius,
+          0.84,
+        ],
+      }),
+    };
   }
 }
 export const powerHallGallery = new PowerHallBuilder();

@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 236.1 × 21.8 × 71.3 mm. Pick families: `shaft`
 | 0   |       972 |        54216 |     3 |            21 |
 | 1   |       284 |        14376 |     3 |            21 |
 | 2   |       232 |        11952 |     3 |            18 |
+
+## Native Models review
+
+![Paintbrush · Flat brush · native Babylon HD](context.jpg)
+
+**Paintbrush · Flat brush** · 972 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

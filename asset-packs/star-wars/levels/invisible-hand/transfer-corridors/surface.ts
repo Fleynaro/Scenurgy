@@ -185,7 +185,7 @@ export class Skin extends Facets<TransferControls, Paint> {
       const finish =
         ["frame", "lining", "piston", "gold", "crown", "tile", "deck", "edge"].includes(paint) &&
         patina
-          ? patina(b, paint)
+          ? patina(b)
           : {};
       return {
         ...finish,

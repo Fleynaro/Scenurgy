@@ -23,3 +23,11 @@ Construction and read-back are bounded by this fixed profile, independent of wor
 ## Reproduce
 
 Run `npm exec vitest run tests/integration/assets/cottage-shell.test.ts`. The [independent fixture](../../../tests/integration/assets/cottage-shell.test.ts) ray-intersects actual render and collision triangles near the jambs, through both windows and into the floor and pitched roof. It varies signs and frame translation, transfers buffers, changes legal diagonals, creates equal-area overlapping faces and checks that a render-only success cannot mask a closed or damaged collider. It checks fixed buffer size, unsupported coordinates and diagnostics failure. These are static reference checks, not proof of player entry, city generation or mobile performance.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Gable cottage · Finished cottage**
+
+![Gable cottage, Finished cottage, rendered in the asset inspector](../previews/hd/gable-cottage.jpg)

@@ -48,3 +48,11 @@ The first preset resolves 199 surface parts under `object`, including `boot`, `c
 |   0 |              4456 |       178704 |          199 |
 |   1 |              2944 |       134976 |          199 |
 |   2 |               120 |         4656 |            7 |
+
+## Native Models review
+
+![Box grater · native Babylon HD](context.jpg)
+
+**Box grater** · 4,456 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

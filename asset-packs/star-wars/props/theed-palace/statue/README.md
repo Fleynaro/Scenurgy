@@ -1,5 +1,11 @@
 # Hooded votive
 
+![Hooded votive · Northern Hall · Babylon HD, deck](hd.jpg)
+
+The face opening and folded sleeves stay darker than the exposed robe. Inspect the relief at the edge of the hood under different lighting modes.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-statue`
 
 Static carved stone for an architectural niche, not a rigged actor. The raised folds, offset sleeve profiles, projecting brow and recessed shadow provide relief. Removing the processional rod leaves the figure and its clasped hands. The rod is part of the carving, not an interactive accessory.

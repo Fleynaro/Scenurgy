@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
 import { bridgeSky } from "../bridge-sky";
 import { broadsideFields, broadsideDefaults, type BroadsideEdits } from "./plan";
@@ -154,10 +155,19 @@ export function broadsideCards(manifest: {
       async build(values) {
         const { lod, ...v } = checkedGalleryValues({ fields }, values);
         const level = lod === "near" ? 0 : lod === "mid" ? 1 : 2;
-        if (bay) return buildBroadsideWindow(level, v);
+        if (bay) return { ...buildBroadsideWindow(level, v), stage: { profile: "deck" as const } };
         const result = await buildBroadsideGunDeck(level, v);
         const c = result.plan.c;
         return {
+          stage: interiorStage({
+            width: c.width,
+            height: c.height,
+            depth: c.pitch * c.bays,
+            tint: c.warm,
+            glow: c.lights ? c.gain : 0,
+            heading: Math.PI,
+            cutaway: c.cutaway,
+          }),
           ...(c.stars ? { presentation: "space" as const } : {}),
           meshes: c.stars ? [...result.meshes, bridgeSky(level, c.seed)] : result.meshes,
           facts: result.facts,

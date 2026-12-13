@@ -115,6 +115,9 @@ export const surfaceGallery: GalleryBuilder = {
     );
     return {
       ...model,
+      // A site cutaway already supplies its own graded earth and lower rim.
+      // Do not put another infinite terrain plane beneath the finite section.
+      stage: { profile: "landscape", floor: "none", sky: "none", elevation: 0.61 },
       facts: {
         ...model.facts,
         "Survey stations": request.size ** 2,

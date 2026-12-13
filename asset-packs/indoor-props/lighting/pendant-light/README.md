@@ -45,3 +45,11 @@ Default envelope (X × Y × Z): 662.4 × 763.0 × 662.4 mm. Pick families: `ceil
 | 0   |      5188 |       120984 |     4 |            27 |
 | 1   |      2036 |        51000 |     4 |            27 |
 | 2   |       644 |        21528 |     4 |            23 |
+
+## Native Models review
+
+![Pendant light · Cluster pendant · native Babylon HD](context.jpg)
+
+**Pendant light · Cluster pendant** · 5,188 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

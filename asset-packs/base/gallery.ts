@@ -1,5 +1,7 @@
 import bevel from "./geometry/gallery";
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { stagedGallery, type GalleryBuilder } from "@scenurgy/asset-sdk";
 
 /** Viewer discovery entry point. Runtime manifests do not import these examples. */
-export default [bevel] satisfies readonly GalleryBuilder[];
+const cards = [bevel] satisfies readonly GalleryBuilder[];
+
+export default stagedGallery(cards, { profile: "deck", floor: "matte" });

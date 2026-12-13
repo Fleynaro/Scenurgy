@@ -44,3 +44,11 @@ Default envelope (X × Y × Z): 472.2 × 302.8 × 316.0 mm. Pick families: `fram
 | 0   |      5312 |       186816 |     7 |           152 |
 | 1   |      2912 |        98112 |     6 |           104 |
 | 2   |       160 |         6336 |     5 |             8 |
+
+## Native Models review
+
+![Typewriter · Newsroom · native Babylon HD](context.jpg)
+
+**Typewriter · Newsroom** · 5,312 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

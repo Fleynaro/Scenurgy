@@ -21,3 +21,11 @@ See the [parent module](../README.md) for the installation and responsibility bo
 ![Joinery chair: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=interior%2Fjoinery-chair`): 8,232 display triangles. This is reference imagery, not a mobile measurement.
+
+## Native Models review
+
+![Joinery chair · Dining chair · native Babylon HD](context.jpg)
+
+**Joinery chair · Dining chair** · 8,232 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -1,3 +1,5 @@
+import { passageStudy } from "../../transfer-corridors/study";
+import { escapeGalleryDefaults } from "../controls";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryField } from "@scenurgy/asset-sdk";
 import { buildEscapePodScene } from "./index";
 import { decodeHatchStates, hatchStateWireBudget } from "./plan";
@@ -111,11 +113,11 @@ export const escapePodSceneGallery: GalleryBuilder = {
       },
     },
   ],
-  build(raw) {
+  async build(raw) {
     const values = checkedGalleryValues({ fields }, raw) as typeof defaults;
     const lod = values.lod;
     if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Invalid escape gallery detail");
-    return buildEscapePodScene(lod, {
+    const result = await buildEscapePodScene(lod, {
       corridor: {
         bays: values.bays,
         pitch: values.pitch,
@@ -126,5 +128,16 @@ export const escapePodSceneGallery: GalleryBuilder = {
       openings: decodeHatchStates(values.openings),
       cutaway: values.cutaway,
     });
+    const { width, height, lamp, gain } = escapeGalleryDefaults;
+    return {
+      ...result,
+      stage: passageStudy(result.run, {
+        width,
+        height,
+        tint: lamp,
+        glow: gain,
+        cutaway: values.cutaway,
+      }),
+    };
   },
 };

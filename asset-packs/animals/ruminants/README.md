@@ -15,3 +15,11 @@ compact tail and branching silhouette. Visit
 `/models.html?model=animals%2Fruminant` to compare a red stag, a spotted
 doe, cattle, goats and antelopes. Neither horn contact nor crown growth
 through time is simulated.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Cloven-hoofed mammal · Red stag**
+
+![Cloven-hoofed mammal, Red stag, rendered in the asset inspector](../previews/hd/ruminant.jpg)

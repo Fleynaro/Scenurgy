@@ -36,3 +36,11 @@ upper opening on the east facade. Each pier and lintel is real indexed geometry;
 streams independently verify the same threshold. The original west-entry recipe remains
 unchanged and does not gain this port implicitly. A complete route from the stair to an
 arbitrary upper exit and a separately authorized destination still require their own checks.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Two-storey hall · Complete hall**
+
+![Two-storey hall, Complete hall, rendered in the asset inspector](../previews/hd/hall-shell.jpg)

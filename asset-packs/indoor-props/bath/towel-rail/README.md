@@ -47,3 +47,11 @@ The first preset resolves 16 surface parts under `object`, including `rose.-1`, 
 |   0 |              1520 |        50016 |           16 |
 |   1 |               736 |        26304 |           16 |
 |   2 |               224 |         9408 |           10 |
+
+## Native Models review
+
+![Towel rail · Hotel rail · native Babylon HD](context.jpg)
+
+**Towel rail · Hotel rail** · 1,520 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

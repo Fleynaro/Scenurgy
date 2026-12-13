@@ -101,3 +101,11 @@ checks cold publication beside independent civic stock, the physical
 opening and solid neighbouring panels at both tiers, and refusal on
 insufficient soil or a substituted closed gate. The images above remain
 the separate native Gallery source, not a new World screenshot.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Fences, walls & gates · Manor ironwork**
+
+![Fences, walls & gates, Manor ironwork, rendered in the asset inspector](../previews/hd/fence.jpg)

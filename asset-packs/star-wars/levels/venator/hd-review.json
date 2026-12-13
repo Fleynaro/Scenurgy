@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "venator-layout",
+      "preset": 0,
+      "file": "venator-layout.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 1
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-main-hangar",
+      "preset": 0,
+      "file": "venator-main-hangar.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-aft-hangar",
+      "preset": 0,
+      "file": "venator-aft-hangar.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-command-bridge",
+      "preset": 0,
+      "file": "venator-command-bridge.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-turbolift",
+      "preset": 0,
+      "file": "venator-turbolift.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-passage",
+      "preset": 0,
+      "file": "venator-passage.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-junction",
+      "preset": 0,
+      "file": "venator-junction.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-briefing",
+      "preset": 0,
+      "file": "venator-briefing.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-relay-hall",
+      "preset": 0,
+      "file": "venator-relay-hall.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-escape-gallery",
+      "preset": 0,
+      "file": "venator-escape-gallery.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "venator-companionway",
+      "preset": 0,
+      "file": "venator-companionway.jpg",
+      "quality": "hd",
+      "context": true,
+      "values": {
+        "cutaway": false,
+        "lod": 0
+      }
+    }
+  ]
+}

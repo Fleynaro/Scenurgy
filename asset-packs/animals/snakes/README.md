@@ -21,3 +21,11 @@ only a static trunk proxy; the solver does not prevent self-intersection.
 ![Snake: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=animals%2Fsnake`): 24,096 display triangles. This is reference imagery, not a mobile measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Snake · Ball python**
+
+![Snake, Ball python, rendered in the asset inspector](../previews/hd/snake.jpg)

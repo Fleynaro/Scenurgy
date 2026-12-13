@@ -1,5 +1,11 @@
 # Invisible Hand · Escape pod hatch
 
+![Invisible Hand · Escape pod hatch · Docked · Babylon HD, deck](hd.jpg)
+
+The yellow rim follows the circular opening. The threshold projects beyond the door plane; its shadow should move independently of the luminous strip.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 A circular, **openable** boarding hatch. Four physical panels retract into two shallow pockets **behind** the wall. Approach from +Z, up the steps supplied by the gallery, then crouch over the sill. The deck continues into an optional [separate cabin](./interior/README.md). This is a prop socket, not a standing-height Levels corridor port.
 
 ![Babylon gallery: docked, half stroke, boarding and wider bare socket](./examples.jpg)

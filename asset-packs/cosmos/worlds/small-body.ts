@@ -161,8 +161,9 @@ class SmallBodyBuilder implements GalleryBuilder {
   readonly fields = smallControls.fields;
   readonly presets = smallPresets;
 
-  /** @param values - Complete recipe snapshot. @returns Independently seed-addressed display meshes with SI metadata. */
-  build(values: GalleryValues): GalleryModel {
+  /** @param values - Complete recipe snapshot. @param close - Standalone near-map opt-in.
+   * @returns Independently seed-addressed display meshes with SI metadata. */
+  build(values: GalleryValues, close = false): GalleryModel {
     const p = smallControls.read(values),
       sample = rock(p);
     const meshes = [
@@ -171,6 +172,7 @@ class SmallBodyBuilder implements GalleryBuilder {
         rate(p.lod, 176, 56, 26),
         { part: "nucleus", material: "regolith", roughness: p.roughness, metallic: p.metal },
         sample,
+        { close },
       ),
     ];
     if (p.boulderCount) meshes.push(fragments(p, sample, false));

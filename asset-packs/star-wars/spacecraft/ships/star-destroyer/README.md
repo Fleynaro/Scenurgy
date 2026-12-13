@@ -1,5 +1,15 @@
 # Imperial Star Destroyer
 
+![Imperial Star Destroyer · Imperial fleet · Babylon HD, orbit](hd.jpg)
+
+The top of the forward wedge is shallow. Inspect the fine panel breaks there before zooming into the stepped bridge and the darker recessed belt.
+
+![Imperial Star Destroyer · Imperial fleet · Babylon HD, detail](hd-detail.jpg)
+
+The upper bridge has narrow luminous windows in recessed bays. Compare the lit outer rim with the shadow on the plated superstructure below.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 The [builder](builder.ts) fabricates a repeatable Imperial fleet member. The three supplied views establish the shallow diamond at the stern, the stepped island under a T-shaped bridge and an illuminated recess behind the keel. Dimensions other than the nominal 1,600 m length are estimates from those views. No film still, painted window map or imported ship mesh ships with the builder.
 
 ![Imperial fleet hull seen from the forward quarter](star-destroyer.jpg)
@@ -53,7 +63,7 @@ The supplied stern view sets the spacing of the three bright discs, the relative
 
 - [Six workbench views](views.jpg) show front and back, port and starboard, then top and bottom. The [preset comparison](presets.jpg) shows powered and silent drives above matched crops of the open and sealed hangar.
 - [Near, medium and far](levels.jpg) use the same camera, from top to bottom. The central tower silhouette, long belt and foredeck angle survive. Fine panel relief and many scattered windows disappear at distance.
-- The space views use the actual Babylon gallery mesh and finishes in an off-gallery inspection scene with a static star field, no ground and a grazing key light. The comparison camera looks from (−790, 350, 1730) toward (53, 77, −5) with a vertical field of view of 0.397 radians. The background and lighting are presentation choices. The normal gallery retains its own grid and studio lighting.
+- The space views use the actual Babylon gallery mesh and finishes in an off-gallery inspection scene with a static star field, no ground and a grazing key light. The comparison camera looks from (−790, 350, 1730) toward (53, 77, −5) with a vertical field of view of 0.397 radians. The background and lighting are presentation choices. The neutral inspection mode retains its own grid and studio lighting. The contextual Gallery shot above is a separate, live render.
 
 Run `npm run build`, then `npx playwright test tests/browser/star-destroyer.spec.ts`. The [browser fixture](../../../../../tests/browser/star-destroyer.spec.ts) exports seven standard gallery angles and four comparison frames per environment. Both the development server and production build were checked locally in Chromium 133 with SwiftShader. These images serve as inspection evidence. They are not pixel comparison baselines.
 

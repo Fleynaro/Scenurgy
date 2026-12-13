@@ -47,3 +47,11 @@ The first preset resolves 34 surface parts under `object`, including `back`, `po
 |   0 |              2976 |        92928 |           34 |
 |   1 |              1424 |        49248 |           34 |
 |   2 |               432 |        18336 |           20 |
+
+## Native Models review
+
+![Picture frame · Gallery sunrise · native Babylon HD](context.jpg)
+
+**Picture frame · Gallery sunrise** · 2,976 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

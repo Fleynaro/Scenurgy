@@ -47,3 +47,11 @@ The first preset resolves 8 surface parts under `object`, including `shell`, `li
 |   0 |              2168 |        46512 |            8 |
 |   1 |               880 |        20352 |            8 |
 |   2 |               296 |         7056 |            6 |
+
+## Native Models review
+
+![Frying pan · Blue camp skillet · native Babylon HD](context.jpg)
+
+**Frying pan · Blue camp skillet** · 2,168 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

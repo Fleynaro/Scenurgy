@@ -58,3 +58,11 @@ show strongly faceted tips if viewed at inspection distance. These are
 cosmetic stock meshes, not individual needle scans or mobile frame timings.
 
 [Branching growth grammar](growth/README.md) adds a separate, blendable tree shape contract. It does not change either historical prototype above.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../previews/hd/README.md).
+
+**Evergreen prototype · Ridge spruce**
+
+![Evergreen prototype, Ridge spruce, rendered in the asset inspector](../../previews/hd/evergreen.jpg)

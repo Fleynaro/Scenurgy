@@ -1,5 +1,11 @@
 # B1 battle droid
 
+![B1 battle droid · Hangar watch · Babylon HD, deck](hd.jpg)
+
+A full-height view keeps the narrow ankles and shoulder joints in frame. The light separates the chest markings from the tan plates.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Placement and checks](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fdroid-b1-battle-droid`
 
 The supplied hangar view shows tall tan droids with red shoulders. This model

@@ -47,3 +47,11 @@ The first preset resolves 23 surface parts under `object`, including `loop.0`, `
 |   0 |              9674 |       201564 |           23 |
 |   1 |              3614 |        81732 |           23 |
 |   2 |              1186 |        31164 |           23 |
+
+## Native Models review
+
+![Mop · Cotton deck mop · native Babylon HD](context.jpg)
+
+**Mop · Cotton deck mop** · 9,674 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

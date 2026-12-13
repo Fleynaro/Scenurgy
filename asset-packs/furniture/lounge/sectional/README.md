@@ -63,3 +63,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 308       | 504      | 13944        | 23             | 3     | 368                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "sectional"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fsectional`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Corner sectional · Corner suite · native Babylon HD](context.jpg)
+
+**Corner sectional · Corner suite** · 5,376 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

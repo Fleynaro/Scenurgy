@@ -20,3 +20,11 @@ Open **Models → Routes → Bridges & flyovers** (`/models.html?model=routes%2F
 The Harbour example measured **5,656 / 2,920 / 2,320** triangles in Models. LOD1 removes stringer flanges, fine balusters and some stays; LOD2 removes collars, intermediate rails and more stays. Bare structures without ornamental layers can retain the same core cost. The deck, bearing, actual fixed contact faces, port basis and surviving addresses are not decimated away. [RouteSkin](../core/skin.ts) enforces explicit range, triangle, byte and contact limits and calls the SDK verifier. The [common sweep](../core/sweep.ts) uses a fixed chord resolution for actual structural seams. No mobile or physical load measurement is implied.
 
 Run `npm exec vitest run tests/unit/routes/bridges.test.ts`. Cases include all presets at three LODs, measured contact vertices on a held-out sloping curve, invariant digest, profile mismatch, invalid footings and missing pier support. Browser evidence also includes inspection from the front, back, left and right.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Bridges & flyovers · Harbour stays**
+
+![Bridges & flyovers, Harbour stays, rendered in the asset inspector](../previews/hd/bridges.jpg)

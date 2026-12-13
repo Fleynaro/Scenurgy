@@ -60,3 +60,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Bare curb     | A broad low opening without posts.        |         3456 / 2304 / 1152 |            148608 |          2 |
 | Open windlass | Heavy timber, raised pail and no cover.   |         6720 / 4224 / 2176 |            288192 |          6 |
 | Estate head   | Blue folded roof and narrow stone joints. |         9840 / 6400 / 3216 |            422640 |          4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Draw well · Tile canopy**
+
+![Draw well, Tile canopy, rendered in the asset inspector](../previews/hd/draw-well.jpg)

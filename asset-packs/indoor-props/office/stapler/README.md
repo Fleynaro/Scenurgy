@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 46.0 × 81.1 × 174.0 mm. Pick families: `base`,
 | 0   |       628 |        34296 |     4 |            15 |
 | 1   |       212 |        10296 |     4 |            15 |
 | 2   |        60 |         3240 |     4 |             5 |
+
+## Native Models review
+
+![Stapler · Desk press · native Babylon HD](context.jpg)
+
+**Stapler · Desk press** · 628 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -2,6 +2,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
+import { SceneInstrumentation } from "@babylonjs/core/Instrumentation/sceneInstrumentation";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
@@ -14,6 +15,7 @@ import { Scene } from "@babylonjs/core/scene";
 import type {
   GalleryMesh,
   GalleryModel,
+  GalleryStage,
   GallerySurfaceMap,
   MotionRequest,
   MotionFrame,
@@ -23,7 +25,7 @@ import { measureModel, reviewAzimuth, reviewElevation } from "./bounds";
 import type { ModelBounds } from "./bounds";
 import { ScatteringShell } from "./scattering-shell";
 import { ClearFinish } from "./clear-finish";
-import { Microstructure } from "./microstructure";
+import { Microstructure, StockGrain } from "./microstructure";
 import { PanelPatina } from "./patina";
 import { RigPlayer } from "./rig";
 import { influenced } from "./isolation";
@@ -35,11 +37,14 @@ import {
   ensembleAngle,
   trackingPoint,
 } from "./motion-bounds";
+import { stageFor, mipBytes, sampling, type ViewingQuality } from "./quality";
+import { orbitRadius } from "./bounds";
 import { createStage } from "./stage";
 import type { GalleryLight } from "./stage";
 
 /** Named orientation in a right-handed Y-up asset frame. Side views use orthographic projection. */
 export type CameraView =
+  | "scene"
   | "perspective"
   | "front"
   | "back"
@@ -51,6 +56,8 @@ export type CameraView =
 
 /** Independent inspection controls. All are local to the currently open viewer. */
 export interface ViewOptions {
+  /** Opt in to an admitted pack hint. Absent/false keeps the neutral stage. */ readonly context?: boolean;
+  /** Host sampling only; never forwarded to a builder. Defaults to standard. */ readonly quality?: ViewingQuality;
   /** Stage lighting rig. */ readonly light: GalleryLight;
   /** Show metric floor subdivisions when above the floor. */ readonly grid: boolean;
   /** Draw model triangles as edges. */ readonly wireframe: boolean;
@@ -91,11 +98,24 @@ export interface Viewer {
   draw(): Promise<HTMLCanvasElement>;
   /** @returns PNG of the current painted canvas, including lighting, camera and inspection options. */
   capture(): Promise<Blob>;
+  /** @returns Effective settings and costs of the latest paint. Never infer
+   * texture sharpness or GPU frame time from these counters alone. */
+  reviewStats(): ReturnType<ReturnType<typeof createStage>["stats"]> & {
+    readonly quality: ViewingQuality;
+    readonly width: number;
+    readonly height: number;
+    readonly anisotropy: number;
+    readonly drawCalls: number;
+    readonly largestMap: number;
+    readonly mapBytes: number;
+    readonly maps: number;
+  };
   /** Release controls, observers, pending animation, scene and WebGL ownership. */
   dispose(): void;
 }
 
 const orientations: Record<CameraView, readonly [number, number]> = {
+  scene: [reviewAzimuth, Math.PI / 2 - 0.31],
   perspective: [reviewAzimuth, Math.PI / 2 - 0.31],
   front: [Math.PI / 2, Math.PI / 2],
   portrait: [Math.PI / 2, Math.PI / 2],
@@ -118,8 +138,20 @@ export function createViewer(
     stencil: true,
     loseContextOnDispose: true,
   });
-  engine.setHardwareScalingLevel(1 / Math.min(1.7, window.devicePixelRatio || 1));
+  const samples = (requested?: ViewingQuality) =>
+    sampling(
+      requested,
+      engine.getCaps(),
+      canvas.clientWidth,
+      canvas.clientHeight,
+      window.devicePixelRatio,
+    );
+  let quality = samples(),
+    hint: GalleryStage | undefined;
+  let space = false;
+  engine.setHardwareScalingLevel(1 / quality.scale);
   const scene = new Scene(engine);
+  const instrumentation = new SceneInstrumentation(scene);
   scene.useRightHandedSystem = true;
   scene.skipPointerMovePicking = true;
   scene.skipPointerDownPicking = true;
@@ -146,6 +178,7 @@ export function createViewer(
   let envelope: MotionEnvelope | undefined;
   let backgroundRadius = 1;
   const backdrop: Mesh[] = [];
+  const finishLeases: (StockGrain | Microstructure)[] = [];
   const finishes = new Map<string, PBRMaterial>();
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
@@ -186,8 +219,8 @@ export function createViewer(
     texture.gammaSpace = true;
     texture.hasAlpha = !!map.alpha;
     texture.wrapU = Texture.WRAP_ADDRESSMODE;
-    texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-    texture.anisotropicFilteringLevel = 4;
+    texture.wrapV = map.repeatV ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+    texture.anisotropicFilteringLevel = quality.anisotropy;
     const entry = { id: maps.size, texture };
     maps.set(map.rgba, entry);
     return entry;
@@ -198,7 +231,18 @@ export function createViewer(
    */
   function material(source: GalleryMesh, marked: boolean): PBRMaterial {
     const map = source.surfaceMap && surfaceMap(source.surfaceMap);
+    const grain =
+      source.surfaceMap?.repeatV &&
+      !source.surfaceMap.alpha &&
+      !source.skin &&
+      !source.detail &&
+      !source.unlit &&
+      !source.emission &&
+      (source.opacity ?? 1) === 1
+        ? (source.surfaceMap.grain ?? 0)
+        : 0;
     const key = [
+      grain,
       ...source.color,
       source.roughness ?? 0.7,
       source.metallic ?? 0,
@@ -237,11 +281,18 @@ export function createViewer(
       result.unlit = !!source.unlit;
       result.disableDepthWrite = !!source.background;
       result.metallic = source.metallic ?? 0;
-      if (source.detail?.strength) new Microstructure(result, source.detail);
+      if (source.detail?.strength) {
+        const detail = new Microstructure(result, source.detail, quality.tier === "hd");
+        if (source.detail.kind === "weave") finishLeases.push(detail);
+      }
       if (source.clearFinish && source.clearFinish > 0)
         new ClearFinish(result, Math.min(1, source.clearFinish));
       if (source.weathering && source.weathering > 0)
         new PanelPatina(result, Math.min(1, source.weathering), source.weatheringScale);
+      if (grain > 0 && engine.getCaps().standardDerivatives)
+        finishLeases.push(new StockGrain(result, grain, quality.tier === "hd"));
+      result.enableSpecularAntiAliasing =
+        quality.tier === "hd" && engine.getCaps().standardDerivatives;
       result.roughness = source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.
@@ -309,7 +360,12 @@ export function createViewer(
   scene.onBeforeRenderObservable.add(() => {
     ortho();
     if (layer) stage.follow(travel);
-    stage.visibility(camera.position.y, options.grid);
+    stage.visibility(
+      camera.position,
+      camera.maxZ,
+      camera.mode === Camera.PERSPECTIVE_CAMERA,
+      options.grid,
+    );
     if (backdrop.length) {
       // Camera-relative shell, inside the far plane. It follows translation,
       // not rotation, so orbiting changes the visible star direction.
@@ -365,9 +421,27 @@ export function createViewer(
     wake();
   }
 
+  /** One active hint; toggling never rebuilds a provider or contaminates
+   * neutral elevation, pose, part and isolation measurements. */
+  function context() {
+    return options.context === true ? hint : undefined;
+  }
+  /** Swap only the viewer-owned support resources, leaving model buffers alone. */
+  function treatment() {
+    stage.environment(space, context(), quality);
+    stage.light(options.light, options.intensity);
+    canvas.dataset.quality = quality.tier;
+    canvas.dataset.stage = context()?.profile ?? "neutral";
+  }
+
   /** @param next - Named orientation. Recenter and fit the visible selection or entire model. */
   function frameView(next: CameraView): void {
     if (next === "portrait" && !player) next = "front";
+    const sceneHint =
+      next === "scene" && !layer && !(options.isolate && selected !== null) ? context() : undefined;
+    if (next === "scene" && !sceneHint) next = "perspective";
+    const perspective = next === "scene" || next === "perspective";
+    camera.fov = 0.58;
     view = next;
     portraitYaw = 0;
     camera.upVector = Vector3.Up();
@@ -380,8 +454,31 @@ export function createViewer(
         ? measureModel({ meshes: items.filter((i) => i.source.part === part).map((i) => i.source) })
         : (layer?.bounds ?? box);
     const [azimuth, presetBeta] = orientations[next];
-    const alpha = layer && next === "perspective" ? layer.angle : azimuth;
-    const beta = next === "perspective" ? Math.PI / 2 - reviewElevation(focus.size) : presetBeta;
+    const orbital = sceneHint?.profile === "orbit";
+    const deck = sceneHint?.profile === "deck";
+    const landscape = sceneHint?.profile === "landscape";
+    // Flat desk objects need a plan view as much as a whole landscape.
+    // Keep an intentional hangar deck sightline unless the pack asks otherwise.
+    const lowEye =
+      (deck && sceneHint.floor !== "matte") ||
+      ((deck || landscape) && focus.size[1] / focus.span > 0.15);
+    const alpha = orbital
+      ? 0.96
+      : deck
+        ? 0.99
+        : layer && next === "perspective"
+          ? layer.angle
+          : azimuth;
+    const beta =
+      sceneHint?.elevation !== undefined
+        ? Math.PI / 2 - sceneHint.elevation
+        : lowEye
+          ? Math.PI / 2 - 0.27
+          : orbital
+            ? Math.PI / 2 - 0.36
+            : perspective
+              ? Math.PI / 2 - reviewElevation(focus.size)
+              : presetBeta;
     camera.setTarget(Vector3.FromArray(focus.center));
     if (detail) anchor.copyFrom(camera.target);
     else anchor.setAll(0);
@@ -389,7 +486,7 @@ export function createViewer(
     camera.beta = beta;
     camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
     camera.inertialPanningX = camera.inertialPanningY = 0;
-    camera.mode = next === "perspective" ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
+    camera.mode = perspective ? Camera.PERSPECTIVE_CAMERA : Camera.ORTHOGRAPHIC_CAMERA;
     const [x, y, z] = focus.size;
     const vertical = next === "top" || next === "bottom" ? z : y;
     const horizontal = next === "left" || next === "right" ? z : x;
@@ -415,7 +512,17 @@ export function createViewer(
         : Math.min(0.81, Math.max(0.52, 1 - 105 / Math.max(1, canvas.clientHeight)));
     }
     const frameAspect = (aspect() * 0.88) / verticalFraction;
-    if (next === "perspective") {
+    if (sceneHint && !sceneHint.camera) {
+      camera.radius = orbitRadius(
+        items,
+        focus.center,
+        alpha,
+        beta,
+        camera.fov,
+        aspect(),
+        compact ? 0.63 : 0.76,
+      );
+    } else if (perspective) {
       const safeFov = 2 * Math.atan((Math.tan(camera.fov / 2) * verticalFraction) / 0.88);
       camera.radius = framingRadius(focus.size, alpha, beta, safeFov, frameAspect);
     } else {
@@ -431,6 +538,21 @@ export function createViewer(
     camera.upperRadiusLimit = Math.max(camera.radius * 12, box.span * 18);
     camera.minZ = Math.max(0.000001, focus.span * 0.0008);
     camera.maxZ = camera.upperRadiusLimit + box.span * 85;
+    if (sceneHint?.camera) {
+      const [x, y, z, a, b, c, fov] = sceneHint.camera;
+      const distance = Math.hypot(x - a, y - b, z - c);
+      // A 300 m shell can have an eye 2 m from its target. The ordinary
+      // full-asset orbit clamp would move us back through the nearest wall.
+      camera.lowerRadiusLimit = Math.min(distance * 0.1, 0.01);
+      camera.upperRadiusLimit = Math.max(distance * 12, box.span * 18);
+      camera.minZ = Math.max(0.00001, Math.min(distance * 0.002, 0.035), distance * 0.0004);
+      camera.maxZ = Math.max(distance * 20, box.span * 30);
+      camera.fov = fov;
+      camera.setTarget(new Vector3(a, b, c));
+      camera.setPosition(new Vector3(x, y, z));
+      // When the eye is unchanged Babylon may skip rebuilding its angles.
+      camera.rebuildAnglesAndRadius();
+    }
     camera.panningSensibility = 950 / Math.max(camera.radius, 0.0001);
     ortho();
     pristine = true;
@@ -463,12 +585,16 @@ export function createViewer(
     player = undefined;
     for (const finish of finishes.values()) finish.dispose();
     finishes.clear();
+    finishLeases.length = 0;
     for (const { texture } of maps.values()) texture.dispose();
     maps.clear();
   }
   engine.onContextRestoredObservable.add(dirty);
   const resize = new ResizeObserver(() => {
-    engine.resize();
+    quality = samples(options.quality);
+    if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
+      engine.setHardwareScalingLevel(1 / quality.scale);
+    else engine.resize();
     if (pristine && items.length) frameView(view);
     else {
       ortho();
@@ -601,8 +727,8 @@ export function createViewer(
       clearModel();
       selected = null;
       box = measured;
-      const space = model.presentation === "space";
-      stage.environment(space);
+      space = model.presentation === "space";
+      hint = model.stage ? stageFor(model) : undefined;
       const backgrounds = space ? model.meshes.filter((mesh) => mesh.background) : [];
       if (backgrounds.length) {
         const sky = measureModel({ meshes: backgrounds });
@@ -662,8 +788,8 @@ export function createViewer(
             previous,
           );
         stage.frame(box);
-        stage.light(options.light, options.intensity);
-        if (fit) frameView(player ? "front" : "perspective");
+        treatment();
+        if (fit) frameView(context() ? "scene" : player ? "front" : "perspective");
         else if (pristine || wasIsolated || (previousFocus && !player)) frameView(view);
         else {
           // Preserve the user's orbit, normalized zoom and pan when an edited model
@@ -694,7 +820,24 @@ export function createViewer(
     setOptions(next) {
       const before = options;
       options = { ...next };
-      if (next.light !== before.light || next.intensity !== before.intensity)
+      const switchScene = (next.context === true) !== (before.context === true);
+      const switchQuality = (next.quality ?? "standard") !== (before.quality ?? "standard");
+      if (switchQuality) {
+        quality = samples(next.quality);
+        if (engine.getHardwareScalingLevel() !== 1 / quality.scale)
+          engine.setHardwareScalingLevel(1 / quality.scale);
+        for (const finish of finishLeases) finish.setQuality(quality.tier === "hd");
+        for (const { texture } of maps.values())
+          texture.anisotropicFilteringLevel = quality.anisotropy;
+        for (const finish of finishes.values())
+          finish.enableSpecularAntiAliasing =
+            quality.tier === "hd" && engine.getCaps().standardDerivatives;
+      }
+      if (switchScene || switchQuality) {
+        if (items.length) treatment();
+        if (switchScene && items.length && !layer)
+          frameView(context() ? "scene" : player ? "front" : "perspective");
+      } else if (next.light !== before.light || next.intensity !== before.intensity)
         stage.light(next.light, next.intensity);
       if (next.wireframe !== before.wireframe)
         for (const finish of finishes.values()) finish.wireframe = next.wireframe;
@@ -703,6 +846,26 @@ export function createViewer(
         if (selected !== null) frameView(view);
       }
       dirty();
+    },
+    reviewStats() {
+      let mapBytes = 0,
+        largestMap = 0;
+      for (const { texture } of maps.values()) {
+        const { width, height } = texture.getSize();
+        largestMap = Math.max(largestMap, width, height);
+        mapBytes += mipBytes(width, height);
+      }
+      return {
+        ...stage.stats(),
+        quality: quality.tier,
+        width: engine.getRenderWidth(),
+        height: engine.getRenderHeight(),
+        drawCalls: instrumentation.drawCallsCounter.current,
+        anisotropy: quality.anisotropy,
+        maps: maps.size,
+        mapBytes,
+        largestMap,
+      };
     },
     camera: frameView,
     select(index) {
@@ -805,10 +968,13 @@ export function createViewer(
       cancelAnimationFrame(frame);
       camera.detachControl();
       clearModel();
+      instrumentation.dispose();
       stage.shadows.dispose();
       scene.dispose();
       engine.dispose();
       delete canvas.dataset.ready;
+      delete canvas.dataset.quality;
+      delete canvas.dataset.stage;
     },
   };
 }

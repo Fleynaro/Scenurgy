@@ -1,5 +1,11 @@
 # High-back chair
 
+![High-back chair · Throne room · Babylon HD, deck](hd.jpg)
+
+The tall cushion and the dark curved arms use different surface responses. The cloth detail applies to the upholstery, not to the wooden supports.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-high-back-chair`
 
 A shallow peaked timber frame holds the tall fabric insert. Each arm scroll bends in the side plane, returning to the cushion rather than ending at the back. Four tiny turned feet carry the load. Switch off both arms and the rear insert to see the uncovered frame; the cushion courses are not part of the feet.

@@ -47,3 +47,11 @@ The first preset resolves 40 surface parts under `object`, including `foot`, `ce
 |   0 |              8224 |       173760 |           40 |
 |   1 |              3088 |        71904 |           40 |
 |   2 |              1168 |        32064 |           40 |
+
+## Native Models review
+
+![Colander · Market basket · native Babylon HD](context.jpg)
+
+**Colander · Market basket** · 8,224 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

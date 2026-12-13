@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 308.3 × 6.5 × 35.5 mm. Pick families: `rule`, 
 | 0   |      1296 |        70560 |     3 |           100 |
 | 1   |       288 |        15552 |     2 |            24 |
 | 2   |        36 |         1944 |     2 |             3 |
+
+## Native Models review
+
+![Graduated ruler · School ruler · native Babylon HD](context.jpg)
+
+**Graduated ruler · School ruler** · 1,296 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

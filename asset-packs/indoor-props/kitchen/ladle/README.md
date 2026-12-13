@@ -47,3 +47,11 @@ The first preset resolves 5 surface parts under `object`, including `cup`, `neck
 |   0 |              2312 |        47376 |            5 |
 |   1 |               752 |        16896 |            5 |
 |   2 |               232 |         5904 |            5 |
+
+## Native Models review
+
+![Ladle · Soup service · native Babylon HD](context.jpg)
+
+**Ladle · Soup service** · 2,312 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

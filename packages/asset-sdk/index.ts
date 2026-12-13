@@ -63,6 +63,8 @@ export type {
 export { encodeTerrainContact, decodeTerrainContact } from "./terrain-contact";
 export type { TerrainContactLimits } from "./terrain-contact";
 export { galleryJson } from "./gallery-json";
+export { stagedGallery } from "./gallery-stage";
+export { galleryPracticals } from "./gallery-practicals";
 export { GallerySurfaceMapBudget, type GallerySurfaceMap } from "./gallery-surface-map";
 export type {
   GalleryValues,
@@ -71,6 +73,7 @@ export type {
   GalleryBuilder,
   GalleryMesh,
   GalleryDetail,
+  GalleryStage,
   GalleryModel,
 } from "./gallery";
 export type {

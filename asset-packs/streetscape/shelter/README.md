@@ -61,3 +61,11 @@ City line, measured on the actual SDK gallery path. The stable logical inventory
 | Far    |      1168 |        51984 |            4 |
 
 [Construction rules, limits and ownership](../construction/README.md) · [Focused tests](../../../tests/integration/assets/streetscape.test.ts)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Stops & canopies · City line**
+
+![Stops & canopies, City line, rendered in the asset inspector](../previews/hd/shelter.jpg)

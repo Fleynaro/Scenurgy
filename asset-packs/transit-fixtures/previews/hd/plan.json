@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "transit-fixtures",
+      "model": "stair-hood",
+      "preset": 0,
+      "file": "stair-hood.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "platform-edge",
+      "preset": 0,
+      "file": "platform-edge.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "fare-gate",
+      "preset": 0,
+      "file": "fare-gate.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "ticket-machine",
+      "preset": 0,
+      "file": "ticket-machine.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "platform-screen",
+      "preset": 0,
+      "file": "platform-screen.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "wheel-stop",
+      "preset": 0,
+      "file": "wheel-stop.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "dock-fender",
+      "preset": 0,
+      "file": "dock-fender.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "transit-fixtures",
+      "model": "mooring-cleat",
+      "preset": 0,
+      "file": "mooring-cleat.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

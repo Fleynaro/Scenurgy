@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import {
   checkedGalleryValues,
   type GalleryMesh,
@@ -213,13 +214,33 @@ function card(kind: MainKind, suffix: string, name: string, description: string)
         lod = c.lod as HangarLod;
       const r =
         kind === "room" ? await buildMainHangar(lod, c) : await buildMainHangarPart(kind, lod, c);
-      if ((kind === "gate" || kind === "room") && c.spaceView && !c.flightClosed)
+      // The flight-direction backdrop exactly covers the view from *inside*
+      // the main hall. A freestanding gate has no such occluder; its
+      // stock must be reviewable from either side without a finite sky card.
+      const stage =
+        "plan" in r
+          ? interiorStage({
+              width: r.plan.c.width,
+              height: r.plan.c.height,
+              depth: r.plan.c.depth,
+              cutaway: r.plan.c.cutaway,
+              heading: Math.PI,
+              tint: r.plan.c.lamp,
+              glow: r.plan.c.gain,
+            })
+          : kind === "gate" && c.spaceView && !c.flightClosed
+            ? { profile: "interior" as const, sky: "stars" as const }
+            : kind === "truss"
+              ? { profile: "deck" as const, floor: "none" as const, elevation: -0.5 }
+              : { profile: "deck" as const };
+      if (kind === "room" && c.spaceView && !c.flightClosed)
         return {
+          stage,
           presentation: "space",
           meshes: [...r.meshes, mainHangarBackdrop(lod, c.seed)],
           facts: r.facts,
         };
-      return { meshes: r.meshes, facts: r.facts };
+      return { meshes: r.meshes, facts: r.facts, stage };
     },
   };
 }

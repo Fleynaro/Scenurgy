@@ -2,6 +2,12 @@
 
 [General’s Quarters](../README.md) · [Parameter table](../controls.ts) · [Construction](index.ts)
 
+## Babylon HD inspection
+
+![Observation bay, pane and sill](../../../review/hand-observation-bay.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ![Standard canted observation pane with warm mullions](standard.jpg)
 
 Open **Invisible Hand · Observation bay** or call `buildQuartersComponent("observation-bay", 0)`. The standalone card takes the centre chord of an odd-panel bow in the same metre frame as the room. Supply two independent ribs to `appendObservationBay` for a custom chord. In a connected chain, call `appendMullion` once per shared rib rather than twice per bay.

@@ -115,3 +115,11 @@ The optional `built@1.2.0` [Site adapter](../site.ts) checks the native closed s
 
 
 The [optional mixed-neighbourhood proof](../../../tests/integration/player/p20-mixed-neighborhood.test.ts) adds the exact city seam reader, then makes one normal Composer request for three detached homes, two six-storey apartments, two ten-storey shops and a twelve-storey office. All eight exclusive dry foundations cover 132 stations, share one connected paved network, and reappear through eight cold streamed blocks; the largest geometry packet was 1,310,700 bytes. The seamed shop keeps one identity across two native fragments and a full entrance. Its independently clipped foundation covers 448.77 m² with less than 0.001 m² of accumulated indexed surface drift. Withdrawing only that role's seam permission invalidates the retained plan. This is one bounded mixed neighbourhood, not a metropolitan scale or mobile benchmark.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Commercial · Helix Exchange**
+
+![Commercial, Helix Exchange, rendered in the asset inspector](../previews/hd/commercial.jpg)

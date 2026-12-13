@@ -58,3 +58,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 220       | 384      | 10536        | 17             | 3     | 256                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "workbench"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fworkbench`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Joiner's workbench · Carpenter · native Babylon HD](context.jpg)
+
+**Joiner's workbench · Carpenter** · 3,120 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

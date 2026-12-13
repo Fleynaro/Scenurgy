@@ -658,6 +658,16 @@
     height: 32px;
     padding: 3px 8px;
   }
+
+  .stage-lights .treatment-controls {
+    height: 32px;
+    padding: 2px;
+  }
+  .stage-lights .treatment-controls :is(button, select) {
+    padding: 1px 5px;
+    min-height: 26px;
+    font-size: 0.79rem;
+  }
   .stage-lights input {
     width: 72px;
   }

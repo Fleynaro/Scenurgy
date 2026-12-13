@@ -47,3 +47,11 @@ The first preset resolves 14 surface parts under `object`, including `bottle`, `
 |   0 |              1152 |        42240 |           14 |
 |   1 |               656 |        24480 |           14 |
 |   2 |               208 |         7200 |            6 |
+
+## Native Models review
+
+![Soap dispenser · Ocean ceramic · native Babylon HD](context.jpg)
+
+**Soap dispenser · Ocean ceramic** · 1,152 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -70,7 +70,7 @@ function grain(lod: EscapeDetail, wear: number) {
     }
   // Surfaces of an occurrence share UV extents. Position/normal buffers
   // may be arbitrarily transformed, so recover the drawn local plane first.
-  return { width: n, height: n, rgba };
+  return { width: n, height: n, rgba, grain: 0.45, repeatV: true as const };
 }
 
 /** One metrology and material stream per room. The first traversal admits
@@ -178,33 +178,8 @@ export class Stock extends Facets<EscapePlan, Paint> {
           uv[(i * 2) / 3] = dot(pos, axis) / 2.1;
           uv[(i * 2) / 3 + 1] = (Math.abs(normal[1]) > 0.68 ? dot(pos, R) : pos[1]) / 0.86;
         }
-        // The gallery samples a clamped 0..1 atlas, never a repeating
-        // hardware sampler. Normalize each occurrence separately. A facet
-        // contains duplicate indices, so the second pass must visit each
-        // packed vertex ONCE, not each triangle corner.
-        for (const range of b.surfaces) {
-          let loU = Infinity,
-            loV = Infinity,
-            hiU = -Infinity,
-            hiV = -Infinity,
-            a = Infinity,
-            z = 0;
-          for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++) {
-            const j = need(b.indices[i]) * 2;
-            a = Math.min(a, j);
-            z = Math.max(z, j);
-            const u = need(uv[j]),
-              v = need(uv[j + 1]);
-            loU = Math.min(loU, u);
-            hiU = Math.max(hiU, u);
-            loV = Math.min(loV, v);
-            hiV = Math.max(hiV, v);
-          }
-          for (let j = a; j <= z; j += 2) {
-            uv[j] = 0.005 + (0.99 * (need(uv[j]) - loU)) / Math.max(0.00001, hiU - loU);
-            uv[j + 1] = 0.005 + (0.99 * (need(uv[j + 1]) - loV)) / Math.max(0.00001, hiV - loV);
-          }
-        }
+        // The sampler repeats directly in the solved material frame. An
+        // additional normalization would repaint the wall after each edit.
       }
       return {
         part: "escape",

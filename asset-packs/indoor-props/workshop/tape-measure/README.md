@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 267.0 × 88.9 × 44.5 mm. Pick families: `housin
 | 0   |       884 |        42168 |     6 |            43 |
 | 1   |       264 |        11376 |     5 |            14 |
 | 2   |       104 |         4464 |     5 |             6 |
+
+## Native Models review
+
+![Tape measure · Contractor tape · native Babylon HD](context.jpg)
+
+**Tape measure · Contractor tape** · 884 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

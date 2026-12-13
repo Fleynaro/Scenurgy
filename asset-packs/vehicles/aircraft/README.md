@@ -87,3 +87,11 @@ The supplied narrow-body underside, high-wing twin and business jet with stairs 
 | [AW609](https://www.leonardo.com/it/press-release-detail/-/detail/19-10-2022-aw609-tiltrotor-programme-sets-major-milestone-with-first-production-aircraft-s-maiden-flight) | Wing-end power units and rotor axes |
 | [Joby](https://www.sfchronicle.com/sf/article/flying-car-joby-22073138.php) | Distributed propulsion, arm spacing and cabin proportions |
 | [Zeppelin](https://www.tripadvisor.co.uk/Attraction_Review-g198398-d2296101-Reviews-Deutsche_Zeppelin_Reederei-Friedrichshafen_Baden_Wurttemberg.html) | Gondola proportions and the long envelope axis |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Civil aircraft · Meridian · 180**
+
+![Civil aircraft, Meridian · 180, rendered in the asset inspector](../previews/hd/civil-aircraft.jpg)

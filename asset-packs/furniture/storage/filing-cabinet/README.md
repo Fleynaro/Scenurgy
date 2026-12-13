@@ -58,3 +58,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 168       | 336      | 9072         | 14             | 2     | 192                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "filing-cabinet"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Ffiling-cabinet`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Filing cabinet · Records · native Babylon HD](context.jpg)
+
+**Filing cabinet · Records** · 4,128 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

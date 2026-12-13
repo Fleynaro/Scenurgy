@@ -2,6 +2,10 @@ import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { parseSymbol } from "@scenurgy/contracts";
 import type * as Providers from "./index";
+import { templeCorridorSymbols } from "./levels/jedi-temple/corridors/identity";
+import { jediHallSymbols } from "./levels/jedi-temple/halls/identity";
+import { templeHangarSymbols } from "./levels/jedi-temple/hangar/identity";
+import { jediTowerSymbols } from "./levels/jedi-temple/towers/identity";
 import { shipLayoutSymbols } from "./levels/invisible-hand/ship-layout/identity";
 import { broadsideSymbols } from "./levels/invisible-hand/broadside-gun-deck/identity";
 import { expressTurboliftSymbols } from "./levels/invisible-hand/turbolift-shaft/identity";
@@ -9,7 +13,10 @@ import { broadsidePropSymbols } from "./props/invisible-hand/broadside-deck/iden
 import { escapeGallerySymbols } from "./levels/invisible-hand/escape-pod-gallery/identity";
 import { escapePodRouteSymbols } from "./levels/invisible-hand/escape-pod-gallery/scene/identity";
 import { escapePodSymbols } from "./props/invisible-hand/escape-pod-hatch/identity";
-import { bridgeRampSymbols, bridgeShellSymbols } from "./levels/invisible-hand/command-bridge/identity";
+import {
+  bridgeRampSymbols,
+  bridgeShellSymbols,
+} from "./levels/invisible-hand/command-bridge/identity";
 import { commandBridgeSceneSymbols } from "./levels/invisible-hand/command-bridge/scene/identity";
 import { bridgeFittingSymbols } from "./props/invisible-hand/command-bridge-fittings/identity";
 import { mainHangarSymbols } from "./levels/invisible-hand/main-hangar/identity";
@@ -403,7 +410,7 @@ export const starWarsManifest1_15 = {
 } as const;
 
 /** Express shaft and independently installed static broadside scenery. */
-export const starWarsManifest = {
+export const starWarsManifest1_16 = {
   ...starWarsManifest1_15,
   version: "1.16.0",
   symbols: [
@@ -413,6 +420,19 @@ export const starWarsManifest = {
     ...expressTurboliftSymbols,
     ...shipLayoutSymbols,
     ...bridgeRampSymbols,
+  ],
+} as const;
+
+/** Coruscant room and corridor semantics; the layouts stay independently built. */
+export const starWarsManifest = {
+  ...starWarsManifest1_16,
+  version: "1.17.0",
+  symbols: [
+    ...starWarsManifest1_16.symbols,
+    ...templeCorridorSymbols,
+    ...jediHallSymbols,
+    ...jediTowerSymbols,
+    ...templeHangarSymbols,
   ],
 } as const;
 
@@ -482,17 +502,24 @@ function operations1_15(pin: PackPin, pack: typeof Providers) {
   return [...operations1_14(pin, pack), ...pack.linkEscapePodProviders(pin)];
 }
 
+/** The current and retained broadside editions share these executable operations.
+ * Temple architectural modules do not change any persistent provider recipe. */
+function operations1_16(pin: PackPin, pack: typeof Providers) {
+  return [...operations1_15(pin, pack), ...pack.linkBroadsideProps(pin)];
+}
+
 /** The player can read the manifest alongside unrelated settings. Load the
  * mesh code only when a worker actually links this exact artifact. */
 export default {
   current: {
     manifest: starWarsManifest,
-    link: async (pin) => {
-      const pack = await import("./index");
-      return [...operations1_15(pin, pack), ...pack.linkBroadsideProps(pin)];
-    },
+    link: async (pin) => operations1_16(pin, await import("./index")),
   },
   retained: [
+    {
+      manifest: starWarsManifest1_16,
+      link: async (pin) => operations1_16(pin, await import("./index")),
+    },
     {
       manifest: starWarsManifest1_15,
       link: async (pin) => operations1_15(pin, await import("./index")),

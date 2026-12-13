@@ -51,3 +51,11 @@ The first preset resolves 70 surface parts under `object`, including `pot`, `soi
 |   0 |              5376 |       141504 |           70 |
 |   1 |              1856 |        57408 |           54 |
 |   2 |               992 |        37632 |           54 |
+
+## Native Models review
+
+![Potted plant · Window geranium · native Babylon HD](context.jpg)
+
+**Potted plant · Window geranium** · 5,376 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

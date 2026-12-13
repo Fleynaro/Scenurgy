@@ -1,3 +1,4 @@
+import { surveyStage } from "../gallery/mineral";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseWorldSeed } from "@scenurgy/contracts";
 import { frame, cell, detail, ground } from "../gallery/ground";
@@ -118,11 +119,13 @@ export default {
       });
     const tile = new TerrainTileBuilder(sampler).build(cell, detail(v.detail));
     return {
+      stage: surveyStage,
       meshes: [
         ground(
           tile,
           ridge ? "upland stone" : "meadow",
           ridge ? [0.58, 0.54, 0.48] : [0.43, 0.58, 0.32],
+          ridge ? "stone" : "bank",
         ),
       ],
       facts: { "Tile side (m)": 64, Subdivisions: tile.detail, Seed: Number(v.seed) },

@@ -32,3 +32,19 @@ optional receiver does not borrow Site or World authority.
 [Worker registrations](worker-assets.ts) pair the exact supported manifest editions with local executable providers for static verification and committed mesh reconstruction. See the [SDK installation contract](../../packages/asset-sdk/README.md).
 
 [Registration](manifest.ts) exposes lazy contributions to the [installed pack registry](../../packages/generation/planning/README.md). [Specialists](specialists/README.md) translate admitted obligations and independently check evidence. [Builders](builders/README.md) own physical outputs. [Inspection](inspection.ts) exposes declarations for a verified edition.
+
+## Native Models review
+
+Both joinery projections use the same matte studio as free-standing Furniture. The oil finishes add metric grain, not a painted sheen. Construction parameters, attachment faces and physical support limits are unchanged.
+
+![Joinery chair · Dining chair in the shared studio](builders/chair/context.jpg)
+
+[2 capture recipes](context-review.json) · 2 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 8,232 triangles. The maximum observed scene draw count was 15. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+
+From the repository root, pass a **new** output directory:
+
+```sh
+node tools/provider-fixtures/asset-review.mjs review-interior asset-packs/interior/context-review.json
+```
+
+Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.

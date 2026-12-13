@@ -27,3 +27,43 @@ Stock Human, default controls, nine equipped pieces only (not the remaining body
 | Far  |    5,954 |     8,024 |          115 |           41 |      381,568 |
 
 These are bind-pose mesh measurements, not a mobile frame-time guarantee, a universal articulated collision proof or a protective-equipment simulation.
+
+## Native Models review
+
+![Classic stormtrooper • black undersuit · Default · native Babylon HD](context-undersuit.jpg)
+
+**Classic stormtrooper • black undersuit · Default** · 37,020 triangles.
+
+![Classic stormtrooper • helmet · Classic stormtrooper · native Babylon HD](context-helmet.jpg)
+
+**Classic stormtrooper • helmet · Classic stormtrooper** · 30,632 triangles.
+
+![Classic stormtrooper • breastplate and abdominal bands · Classic stormtrooper · native Babylon HD](context-cuirass.jpg)
+
+**Classic stormtrooper • breastplate and abdominal bands · Classic stormtrooper** · 44,316 triangles.
+
+![Classic stormtrooper • shoulder cups · Classic stormtrooper · native Babylon HD](context-pauldrons.jpg)
+
+**Classic stormtrooper • shoulder cups · Classic stormtrooper** · 38,460 triangles.
+
+![Classic stormtrooper • forearm cuffs · Classic stormtrooper · native Babylon HD](context-gauntlets.jpg)
+
+**Classic stormtrooper • forearm cuffs · Classic stormtrooper** · 41,532 triangles.
+
+![Classic stormtrooper • leg plates and asymmetric knees · Classic stormtrooper · native Babylon HD](context-greaves.jpg)
+
+**Classic stormtrooper • leg plates and asymmetric knees · Classic stormtrooper** · 41,628 triangles.
+
+![Classic stormtrooper • segmented belt · Classic stormtrooper · native Babylon HD](context-belt.jpg)
+
+**Classic stormtrooper • segmented belt · Classic stormtrooper** · 39,324 triangles.
+
+![Classic stormtrooper • gloves · Classic stormtrooper · native Babylon HD](context-gloves.jpg)
+
+**Classic stormtrooper • gloves · Classic stormtrooper** · 37,788 triangles.
+
+![Classic stormtrooper • boots · Classic stormtrooper · native Babylon HD](context-boots.jpg)
+
+**Classic stormtrooper • boots · Classic stormtrooper** · 35,652 triangles.
+
+[HD settings and reproduction](../README.md#native-models-review)

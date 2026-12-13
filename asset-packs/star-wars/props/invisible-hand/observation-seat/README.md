@@ -1,5 +1,11 @@
 # Observation seat
 
+![Observation seat · General’s quarters · Babylon HD, deck](hd.jpg)
+
+The padded centre is deliberately darker than its rigid surround. Look for the separate blue and amber controls on the broad armrests.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Observation deck props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fhand-observation-seat`
 
 A short cylindrical foot, stepped seat pan, folded side cheeks and raked back. Back padding, gills and border follow the same rake transform. The head pad, upholstery courses, arm inlays and indicator count can all change without replacing the frame. No actor, restraint, floor ring or dais is included. Align +Z with the desired gaze direction.

@@ -93,3 +93,57 @@ A mix not shipped as a preset: the same left bank carries alternately tapered op
   ]
 }
 ```
+
+## Native Models review
+
+A complete module (retained height 1) opens inside the built geometry, following the entrance, bend and signed grade. A closed leaf is viewed from the approach side. Dark openings on the isolated modules are unconnected sockets. The layout is an ungrounded cutaway so a stage floor cannot hide the shell floor. In both modes the same shell supplies surviving diffusers, not luminous wall paint. The day sky is visible through real openings; it is not a wall texture.
+
+[10 capture recipes](context-review.json) · 6 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 14,598 triangles. The maximum observed scene draw count was 50. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+
+From the repository root, pass a **new** output directory:
+
+```sh
+node tools/provider-fixtures/asset-review.mjs review-levels asset-packs/levels/context-review.json
+```
+
+Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.
+
+![Passage · Engineering spine · native Babylon HD](context-corridor.jpg)
+
+**Passage · Engineering spine** · 8,142 triangles · 2 live practicals.
+
+![Section adapter · Dock converter · native Babylon HD](context-adapter.jpg)
+
+**Section adapter · Dock converter** · 2,550 triangles · 2 live practicals.
+
+![Bulkhead · split door · native Babylon HD](context-gate.jpg)
+
+**Bulkhead · split door** · 1,062 triangles · 2 live practicals.
+
+![Deck connector · Bridge climb · native Babylon HD](context-stairs.jpg)
+
+**Deck connector · Bridge climb** · 4,252 triangles · 2 live practicals.
+
+![Hall & junction · Observation drum · native Babylon HD](context-chamber.jpg)
+
+**Hall & junction · Observation drum** · 8,454 triangles · 2 live practicals.
+
+![Connected level · Meridian observatory · native Babylon HD](context-layout.jpg)
+
+**Connected level · Meridian observatory** · 14,598 triangles.
+
+![Passage · Limestone bend · native Babylon HD](context-karst.jpg)
+
+**Passage · Limestone bend** · 6,112 triangles.
+
+![Passage · Hospital ward · native Babylon HD](context-ward.jpg)
+
+**Passage · Hospital ward** · 5,060 triangles · 2 live practicals.
+
+![Hall & junction · Gothic chapter hall · native Babylon HD](context-chapter-hall.jpg)
+
+**Hall & junction · Gothic chapter hall** · 6,872 triangles.
+
+![Hall & junction · Panoramic orbit · native Babylon HD](context-panorama.jpg)
+
+**Hall & junction · Panoramic orbit** · 7,768 triangles · 2 live practicals.

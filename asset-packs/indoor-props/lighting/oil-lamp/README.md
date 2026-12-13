@@ -45,3 +45,11 @@ Default envelope (X × Y × Z): 170.8 × 340.9 × 144.0 mm. Pick families: `base
 | 0   |      3540 |        76632 |     7 |            19 |
 | 1   |      1016 |        22128 |     6 |            10 |
 | 2   |       264 |         7440 |     6 |             8 |
+
+## Native Models review
+
+![Oil lamp · Reading lamp · native Babylon HD](context.jpg)
+
+**Oil lamp · Reading lamp** · 3,540 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

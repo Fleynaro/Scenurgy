@@ -95,3 +95,11 @@ The detail sheet groups Saurian, Reef lynx and Marsh giant in that order. Within
 | Marsh giant |         47,216 |        21,396 |         8,252 |  3,294,924 | 1,411,348 |   545,076 |
 
 Run `npx vitest run tests/integration/assets/species-gallery.test.ts` for the 108 preset builds. Run `npm run test:browser -- species.spec.ts character.spec.ts` to exercise the picker, dressing, facial animation, LOD changes and legacy human playback. The local review used Chromium software rendering with gamepad input disabled. A 390 × 844 viewport checks layout. [Device and crowd performance](../../../docs/PROJECT_ISSUES.md#p02) still require separate measurements.
+
+## Native Models review
+
+![Alien & fantasy species · Saurian · native Babylon HD](context.jpg)
+
+**Alien & fantasy species · Saurian** · 46,068 triangles.
+
+[HD settings and reproduction](../README.md#native-models-review)

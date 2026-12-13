@@ -62,3 +62,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fstair-hood`, choo
 The default has 60 prepared parts including groups, 10 required supports, 3 optional markers and 31 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of stair entrance hood](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Stair entrance hood · Glazed arcade**
+
+![Stair entrance hood, Glazed arcade, rendered in the asset inspector](../previews/hd/stair-hood.jpg)

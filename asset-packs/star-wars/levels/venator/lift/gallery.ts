@@ -1,3 +1,4 @@
+import { carStudy } from "../study";
 import {
   checkedGalleryValues,
   type GalleryBuilder,
@@ -52,6 +53,7 @@ class VenatorLiftBuilder implements GalleryBuilder {
     const { cutaway, ...c } = checkedGalleryValues(this, values);
     const r = await buildVenatorLift(c.lod as Lod, c);
     return {
+      stage: carStudy(r.c, !!cutaway),
       meshes: cutaway
         ? survey(r.meshes, /^lift\.(?:shaft\.right|shaft\.band\.\d+\.1|car\.right)(?:\.|$)/u)
         : r.meshes,

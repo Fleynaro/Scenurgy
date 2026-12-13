@@ -45,3 +45,11 @@ Default envelope (X × Y × Z): 168.4 × 416.0 × 168.4 mm. Pick families: `fram
 | 0   |      2388 |        71112 |     5 |            26 |
 | 1   |       688 |        20784 |     4 |            19 |
 | 2   |       320 |        11664 |     4 |            15 |
+
+## Native Models review
+
+![Lantern · Carriage lantern · native Babylon HD](context.jpg)
+
+**Lantern · Carriage lantern** · 2,388 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -1,5 +1,15 @@
 # Venator · Shipboard Relay Hall
 
+## HD inspection
+
+![Central relay column with separate illuminated bands](../../hd/venator-relay-hall.jpg)
+
+**Venator · Shipboard Relay Hall** · LOD 0 · 6,114 triangles · 13 draw calls in this view.
+
+[Capture settings](../../hd-review.json) · [HD rendering notes](../../README.md#hd-inspection)
+
+<!-- End of HD inspection -->
+
 [Compartments and measured costs](../README.md) · [Builder](index.ts) · [Inputs](../../passages/controls.ts)
 
 ![Tall service trunk with induction bands and flanking strip lights](preview.jpg)

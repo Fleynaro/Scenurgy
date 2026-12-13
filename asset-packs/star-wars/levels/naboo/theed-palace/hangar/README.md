@@ -6,6 +6,12 @@
 
 The long chrome ship is the [Naboo Royal Starship](https://www.starwars.com/databank/naboo-royal-starship), a J-type 327 Nubian, not the broad Royal Cruiser. The side berths hold [Naboo N-1 Starfighters](https://www.starwars.com/databank/naboo-n-1-starfighter). The three supplied views informed the rib profile, twin metal shafts, luminous brackets, grille banks, sockets, landing stair and dark deck. The 76 m and 11 m ships set the scale. The building dimensions are adjustable estimates, not surveyed plans.
 
+## Babylon HD inspection
+
+![Royal flight hall, flight-deck doors and landing stair](../../../review/theed-palace-hangar.jpg)
+
+1536 × 864 · [Camera and preset](../../../review.json) · [Lighting, materials and measured costs](../../../review/README.md)
+
 ## Assemble or inspect
 
 In **Models → Star Wars → Levels** select **Theed Palace hangar** (`/models.html?model=star-wars%2Ftheed-palace-hangar`). The first preset removes the roof and camera-side arcade from display only. Select **Theed Palace hangar** in the preset list for the intact room shown above. **Vacant hall** removes both ship families. Assembly does not depend on preset names.

@@ -1,5 +1,19 @@
 # Naboo Royal Starship • J-type 327 Nubian
 
+![Naboo Royal Starship · Theed · Royal hangar · Babylon HD, deck](hd.jpg)
+
+With `landingGear` enabled, inspect the skids and their actual shadows beneath the polished hull. The highlights are supplied by the viewer, not painted onto the silver skin.
+
+![Naboo Royal Starship · Departure · Babylon HD, orbit](hd-flight.jpg)
+
+Departure retracts the legs. The plating is deliberately much darker when it reflects the dark field. The faint rim and nacelle highlights respond to the shared reflection probe and the live key, not a painted backdrop.
+
+![Naboo Royal Starship · Theed · Royal hangar · Babylon HD, detail](hd-detail.jpg)
+
+From the opposite flank the light stripe crosses the nose and follows the shoulder. The [shared plated finish](../../shared/plated-alloy.ts) keeps the nickel-grey metal distinct from the window panes.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 The chrome yacht at the centre of the supplied Theed hangar views is the [Naboo Royal Starship](https://www.starwars.com/databank/naboo-royal-starship), not the broad flying-wing Royal Cruiser. The default length is 76 m. The other dimensions, the hatch and landing stance are an artist's reconstruction from the two supplied views, not production drawings.
 
 ![Theed hangar configuration, from the starboard bow](royal.jpg)

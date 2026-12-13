@@ -57,3 +57,11 @@ Default rig-free recipe: 42 hierarchy records, 2 support(s), 1 reference port(s)
 | Near |      1536 |        67296 |     3 |
 | Mid  |       896 |        39648 |     3 |
 | Far  |       224 |        10368 |     2 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Storm drain grate · Quayside**
+
+![Storm drain grate, Quayside, rendered in the asset inspector](../previews/hd/drain-grate.jpg)

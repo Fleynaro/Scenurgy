@@ -59,3 +59,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 240       | 480      | 12960        | 20             | 4     | 420                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "room-divider"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Froom-divider`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Folding room divider · Screen · native Babylon HD](context.jpg)
+
+**Folding room divider · Screen** · 5,712 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -8,3 +8,4 @@ Inherits [the root engineering contract](../../AGENTS.md) and [all mandatory ass
 - Use independent, composable dimensions, fittings, profiles, materials and state. Named presets are editable data, never selectors for whole styles or scenes. Include held-out combinations and negative input tests through the public contract. Keep yard equipment independent of any particular landscape builder or World code.
 
 **Materials and lighting:** Follow the [shared realism and no-baked-lighting gate](../AGENTS.md#6-visual-realism-and-efficient-pbr). Do not bake scene lights, shadows or reflections into material maps or vertex colours; submit renderer-lit visual evidence and measured LOD costs.
+- For realistic previews and README frames, apply the [shared context and HD rules](../AGENTS.md#7-reusable-context-scenes-and-material-quality).

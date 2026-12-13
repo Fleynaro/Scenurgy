@@ -15,3 +15,11 @@ The Studio object chooser exposes Tidemark separately from Atlas Kestrel. The wo
 ![Tidemark courier: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=meridian%2Ftidemark`): 556 display triangles. This is reference imagery, not a mobile measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Tidemark courier · Postal service**
+
+![Tidemark courier, Postal service, rendered in the asset inspector](../previews/hd/tidemark.jpg)

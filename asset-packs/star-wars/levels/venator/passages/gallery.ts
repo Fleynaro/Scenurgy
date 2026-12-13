@@ -1,3 +1,4 @@
+import { crewStudy } from "../study";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryValues } from "@scenurgy/asset-sdk";
 import type { Detail } from "./controls";
 
@@ -34,7 +35,7 @@ export function card<T extends GalleryValues>(
       const { lod, ...edits } = checkedGalleryValues(domain, values);
       if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Unknown deck detail");
       const { meshes, facts } = await build(lod, edits as Partial<T>);
-      return facts ? { meshes, facts } : { meshes };
+      return { stage: crewStudy(edits), meshes, ...(facts && { facts }) };
     },
   };
 }

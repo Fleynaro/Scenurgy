@@ -47,3 +47,11 @@ The first preset resolves 19 surface parts under `object`, including `cap`, `lab
 |   0 |              4256 |       105696 |           19 |
 |   1 |              1456 |        43200 |           19 |
 |   2 |               352 |        10560 |            7 |
+
+## Native Models review
+
+![Toothpaste tube · Striped tube · native Babylon HD](context.jpg)
+
+**Toothpaste tube · Striped tube** · 4,256 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

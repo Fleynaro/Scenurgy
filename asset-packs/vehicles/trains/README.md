@@ -117,3 +117,11 @@ Run `npm run test:builder -- --provider modular-train` to execute the [six regis
 **Market loop** uses three 11 / 10 / 10 m modules and a reversed tail. The four captures use the existing Babylon viewer, near detail, seed 173, the perspective and top cameras and two 940 × 560 detail views centred on the first joint. The bottom pair look at (1.05, 2.25, −11.24) and (1.05, 1.00, −11.24) m at distances 7.6 and 6.7 m. The complete model uses 25 material groups and 38,796 triangles.
 
 A centre-to-centre rectangular bridge leaves a wedge beside the sill when the end planes turn. Each threshold now sets two of the four deck corners independently. A lip runs under each rubber fold to cover the little triangular gaps visible from below. [The corner test](../../../tests/unit/rail-formation.test.ts) measures every corner to 10 μm in both directions, at unequal floor heights, across all three representations. [Visibility checks](../../../tests/unit/rail-controls.test.ts) cover skipped roles and adjacency at the repeat boundary. An automatic gangway requires two consecutive passenger units. An explicit open, folded or articulated connection remains an independent authoring choice.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Modular train · Ural 302**
+
+![Modular train, Ural 302, rendered in the asset inspector](../previews/hd/modular-train.jpg)

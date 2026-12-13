@@ -81,3 +81,11 @@ These studies informed proportions and component choices. All gallery images abo
 | [Buffalo industrial buildings](https://galenweld.com/blog/2024/6/23/gallery-buffalos-abandoned-buildings)                                                                              | Silo banks, headhouses, broken glazing and uneven weathering          |
 
 See the [verification report](verification.md) for measured budgets, reproduction commands and limitations.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Industrial · Copper Junction**
+
+![Industrial, Copper Junction, rendered in the asset inspector](../previews/hd/industrial.jpg)

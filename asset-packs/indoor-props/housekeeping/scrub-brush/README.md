@@ -47,3 +47,11 @@ The first preset resolves 69 surface parts under `object`, including `stock`, `t
 |   0 |              2680 |       103920 |           69 |
 |   1 |              1556 |        62664 |           69 |
 |   2 |               884 |        36552 |           69 |
+
+## Native Models review
+
+![Scrub brush · Scullery brush · native Babylon HD](context.jpg)
+
+**Scrub brush · Scullery brush** · 2,680 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

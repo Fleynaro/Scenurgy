@@ -47,3 +47,11 @@ The first preset resolves 14 surface parts under `object`, including `stand`, `d
 |   0 |              3048 |        74832 |           14 |
 |   1 |              1328 |        35088 |           14 |
 |   2 |               448 |        12000 |            8 |
+
+## Native Models review
+
+![Candlestick · Parlour brass · native Babylon HD](context.jpg)
+
+**Candlestick · Parlour brass** · 3,048 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

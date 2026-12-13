@@ -1,5 +1,11 @@
 # Council desk
 
+![Council desk · Royal council · Babylon HD, deck](hd.jpg)
+
+The bowed desk front has a deliberate contrasting triangular inset. The surrounding stone and narrow metallic line catch the light differently.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-council-desk`
 
 The occupant sits on the −Z side; face the desk and the throne in the same direction. A half-ellipse gives the top its open recess. The pointed apron is a tapered strip below just the front arc, not a cone filling the opening. The body and slab use short collision spans so the recess stays open. Extend the side piers for deeper returns or remove the apron to expose the curved body.

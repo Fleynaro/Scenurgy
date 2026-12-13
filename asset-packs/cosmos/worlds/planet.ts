@@ -1,7 +1,7 @@
 import type { GalleryBuilder, GalleryMesh, GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import { cosmosHash, cosmosRelief, createCosmosRing, type CosmosVec3 as V } from "../geometry";
 import { mappedShell } from "./atlas";
-import { field } from "./field";
+import { field, resolvedBands } from "./field";
 import { facts, rate } from "./controls";
 import { impacts } from "./impacts";
 import {
@@ -44,11 +44,12 @@ function waterline(p: Planet, field: (d: V) => number): number {
   return get(heights, Math.floor(p.seas * n));
 }
 
-/** @param p - Solid surface recipe. @returns Direction sampler for both colour and relief.
+/** @param p - Solid surface recipe. @param close - Enable resolved erosion pigments only at near.
+ * @returns Direction sampler for both colour and relief.
  * Continental mass and erosion live at different wavelengths; re-painting the climate or
  * adjusting ridge strength never re-rolls the coast. Sea level is a quantile, not a claim
  * to reproduce any real map. Sea pixels are flat and have no impact displacement. */
-function crust(p: Planet): (d: V) => Sample {
+function crust(p: Planet, close: boolean): (d: V) => Sample {
   const low = pigment(p.low),
     dry = pigment(p.dry),
     high = pigment(p.high),
@@ -59,6 +60,10 @@ function crust(p: Planet): (d: V) => Sample {
   const elevation = field(p.seed, p.continents),
     erosion = field(p.seed + 917, p.continents * 4),
     fault = field(p.seed + 1777, 4.1);
+  // Leave coastlines, displacement, biome decisions and all signed World
+  // recipes alone. A 2K inspection can resolve sub-biome mineral deposits.
+  const strata =
+    close && p.lod === "near" ? resolvedBands(p.seed + 917, p.continents * 4, 160) : undefined;
   const sea = waterline(p, elevation),
     scar = impacts(p.seed + 187, p.impacts, p.impactSize, p.impactDepth);
   return (d) => {
@@ -81,11 +86,39 @@ function crust(p: Planet): (d: V) => Sample {
       color = mix(shade(ocean, 0.94 + 0.19 * detail), shallow, shelf ** 1.7);
       color = mix(color, ice, 0.44 * fringe);
       region = shelf > 0.55 ? "shelf" : "ocean";
+      // Suspended deposits vary near the coast, not all the way across
+      // the deep sea. Preserve a completely dry or fully pelagic control.
+      if (strata && shelf > 0 && p.shoal) {
+        const sediment = strata(d);
+        color = mix(color, shallow, p.shoal * shelf * ramp(-0.18, 0.32, sediment));
+      }
     } else {
       const lush = ramp(0.26, 0.8, p.moisture + 0.54 * detail - 0.19 * Math.sin(3 * latitude));
       const mount = ramp(0.23, 0.68, height);
       color = mix(mix(dry, low, lush), high, mount);
       region = hit.mark || (mount > 0.52 ? "highlands" : lush > 0.46 ? "lowlands" : "desert");
+      if (strata) {
+        const band = strata(d);
+        // Stratification follows a warped erosion contour. Ground pigments
+        // change from vegetated flats through exposed rock to isolated snow.
+        // No normal dot light, darkened valley, camera or shadow term.
+        const spur = (1 - ramp(0.01, 0.23, Math.abs(band + 0.45 * detail))) * p.ridges;
+        const drainage = ramp(0.09, 0.28, band + 0.24 * detail) * p.moisture;
+        const dryBasin = ramp(0.1, 0.38, -band) * (0.48 - 0.34 * p.moisture);
+        color = mix(color, low, drainage * (1 - mount) * 0.83);
+        color = mix(color, dry, dryBasin);
+        // Exposure follows the folded ridgelines. Keep its hue from the
+        // directed upland pigment, including in non-Earth palettes.
+        const outcrop = ramp(0.04, 0.32, inland + 0.19 * detail) * spur;
+        color = mix(color, shade(high, 1.24), outcrop);
+        if (p.snow < 1 && p.relief > 0) {
+          // The uplift represents only sub-grid relief: snow cannot cover
+          // equatorial lowlands solely because a ridge frequency is high.
+          const frostline = height + 0.1 * latitude + p.relief * (0.88 * spur + 0.42 * band);
+          const alpine = ramp(0.08, 0.35, height);
+          color = mix(color, ice, ramp(p.snow, p.snow + 0.09, frostline) * outcrop * alpine);
+        }
+      }
       // Fine variations simulate mineral composition, not baked-in lighting.
       // A narrow mineral band follows elevation contours; its width is resolved
       // in the close albedo map only. The broad ridge relief remains the same at distance.
@@ -169,10 +202,11 @@ function circulation(p: Planet): (d: V) => Sample {
   };
 }
 
-/** @param p - Optical envelopes and wind controls. @returns Optional overlapping optical layers.
+/** @param p - Optical envelopes and wind controls. @param close - Match the primary chart sampling tier.
+ * @returns Optional overlapping optical layers.
  * The outer optical profile follows the live view and directional source. Clouds
  * have ordinary diffuse lighting, with no reflected far-side layer at grazing incidence. */
-function air(p: Planet): GalleryMesh[] {
+function air(p: Planet, close: boolean): GalleryMesh[] {
   const meshes: GalleryMesh[] = [];
   const top =
     p.kind === "solid"
@@ -183,6 +217,8 @@ function air(p: Planet): GalleryMesh[] {
     const flow = field(p.seed + 322, 2.6),
       humidity = field(p.seed + 134, p.cloudScale),
       condensation = field(p.seed + 117, p.cloudScale * 3.7);
+    const convection =
+      close && p.lod === "near" ? resolvedBands(p.seed + 134, p.cloudScale, 80) : undefined;
     const weather = mappedShell(
       p,
       rate(p.lod, 112, 48, 28),
@@ -201,22 +237,28 @@ function air(p: Planet): GalleryMesh[] {
         // follow the same shear, rather than independent per-pixel white noise.
         // Soften only when the renderer has no optical map to minify for us.
         const front = p.clouds + 0.78 * body + 0.29 * fine;
-        const close = p.lod === "near";
-        const core = close ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
-        const filament = close
+        const mapped = p.lod === "near";
+        const core = mapped ? ramp(0.405, 0.645, front) : ramp(0.39, 0.71, front);
+        const filament = mapped
           ? ramp(0.17, 0.48, p.clouds) *
             ramp(0.105, 0.011, Math.abs(front - 0.385)) *
             ramp(-0.15, 0.24, fine + 0.21 * body)
           : 0;
         const opacity = unit(core + 0.36 * filament * (1 - core));
+        // Resolve smaller condensation cells along the same advected front.
+        // Keep air clear where no vapour exists and retain the coarse
+        // fronts/wisps semantic partition regardless of texture sampling.
+        const cells = convection ? convection(w) : 0;
+        const coverage = opacity * (1 - 0.67 * ramp(0.04, 0.46, -cells) * (1 - 0.7 * core));
+        const condensate = 0.22 * cells * (1 - 0.45 * core);
         return {
           point: oblate(p, d, 1 + top + 0.002),
-          color: shade(white, 0.72 + 0.24 * opacity + 0.32 * fine),
-          alpha: opacity,
+          color: shade(white, 0.72 + 0.24 * opacity + 0.32 * fine + condensate),
+          alpha: coverage,
           region: opacity > 0.48 ? "fronts" : "wisps",
         };
       },
-      true,
+      { weather: true, close },
     );
     // The shell covers one sky. Drawing its far hemisphere with reversed normals
     // would incorrectly light a white stroke through the dark limb.
@@ -356,8 +398,9 @@ class PlanetBuilder implements GalleryBuilder {
   readonly fields = planetControls.fields;
   readonly presets = planetPresets;
 
-  /** @param values - Complete admitted recipe. @returns Display-space geometry and independent SI facts. */
-  build(values: GalleryValues): GalleryModel {
+  /** @param values - Complete admitted recipe. @param close - Standalone near-map opt-in.
+   * @returns Display-space geometry and independent SI facts. */
+  build(values: GalleryValues, close = false): GalleryModel {
     const p = planetControls.read(values);
     const globe = mappedShell(
       p,
@@ -367,7 +410,8 @@ class PlanetBuilder implements GalleryBuilder {
         material: p.kind === "solid" ? "crust" : "cloud-deck",
         roughness: p.roughness,
       },
-      p.kind === "solid" ? crust(p) : circulation(p),
+      p.kind === "solid" ? crust(p, close) : circulation(p),
+      { close },
     );
     return {
       presentation: "space",
@@ -376,7 +420,7 @@ class PlanetBuilder implements GalleryBuilder {
         satellites: p.moonCount,
         ringOuterRadius: p.ringOpacity ? p.ringInner + p.ringWidth : 0,
       },
-      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p)],
+      meshes: [globe, ...satellites(p), ...annuli(p), ...air(p, close)],
     };
   }
 }

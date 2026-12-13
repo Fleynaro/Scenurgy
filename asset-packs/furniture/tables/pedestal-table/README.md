@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 208       | 270      | 7728         | 11             | 2     | 292                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "pedestal-table"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fpedestal-table`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Pedestal table · Salon · native Babylon HD](context.jpg)
+
+**Pedestal table · Salon** · 2,752 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

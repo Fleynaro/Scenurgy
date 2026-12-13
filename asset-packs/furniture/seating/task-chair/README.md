@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 496       | 632      | 18144        | 28             | 5     | 624                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "task-chair"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Ftask-chair`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Task chair · Studio · native Babylon HD](context.jpg)
+
+**Task chair · Studio** · 2,896 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

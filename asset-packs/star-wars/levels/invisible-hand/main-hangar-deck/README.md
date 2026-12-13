@@ -8,6 +8,12 @@ The six supplied hangar views informed the paired landing marks, dark-edged cent
 
 ![Low oblique view of the finished floor; the enamel replaces, rather than overlays, the steel](markings.jpg)
 
+## Babylon HD inspection
+
+![Main deck and landing positions](../../review/main-hangar-deck.jpg)
+
+1536 × 864 · [Camera and preset](../../review.json) · [Lighting, materials and measured costs](../../review/README.md)
+
 ## Fit and assembly
 
 Open Models → Star Wars → **Invisible Hand · Main hangar deck** (`/models.html?model=star-wars%2Fmain-hangar-deck`). Choose **Twin ranks**, **Pale service bays** or **Worn apron**. These only set parameter values. A separate [pad](pad/README.md) and [lane](lane/README.md) card each exercise the same underlying builder on one independently resizable tile.

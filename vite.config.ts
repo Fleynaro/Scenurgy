@@ -103,6 +103,14 @@ export default defineConfig({
       "@babylonjs/core/Materials/PBR/pbrMaterial",
       "@babylonjs/core/Materials/shaderMaterial",
       "@babylonjs/core/Materials/Textures/rawTexture",
+      // Keep the optional inspector treatment inside the initial optimizer
+      // graph so opening Models cannot replace the active shader registry.
+      "@babylonjs/core/Materials/Textures/rawCubeTexture",
+      "@babylonjs/core/Materials/Textures/baseTexture.polynomial",
+      "@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial",
+      "@babylonjs/core/Materials/imageProcessingConfiguration",
+      "@babylonjs/core/Lights/light",
+      "@babylonjs/core/Instrumentation/sceneInstrumentation",
       "@babylonjs/core/Maths/math.color",
       "@babylonjs/core/Maths/math.vector",
       "@babylonjs/core/scene",

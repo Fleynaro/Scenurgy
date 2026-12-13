@@ -55,3 +55,11 @@ Run `npm run dev` at the repository root and open `/models.html?model=rural-stoc
 | Hewn manger     | Empty timber box with steep sides.                 |            960 / 448 / 128 |             41280 |          3 |
 | Courtyard stone | Deep pale stone on two slab feet.                  |            672 / 448 / 224 |             28896 |          4 |
 | Dry range       | Long weathered ribbed vessel with a low waterline. |          2688 / 1152 / 256 |            115584 |          4 |
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Stock trough · Pasture tank**
+
+![Stock trough, Pasture tank, rendered in the asset inspector](../previews/hd/stock-trough.jpg)

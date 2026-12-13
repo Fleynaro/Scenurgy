@@ -49,3 +49,11 @@ The first preset resolves 40 surface parts under `object`, including `handle`, `
 |   0 |              1488 |        62496 |           40 |
 |   1 |               896 |        37632 |           40 |
 |   2 |               544 |        22848 |           40 |
+
+## Native Models review
+
+![Toothbrush · Curved bristles · native Babylon HD](context.jpg)
+
+**Toothbrush · Curved bristles** · 1,488 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

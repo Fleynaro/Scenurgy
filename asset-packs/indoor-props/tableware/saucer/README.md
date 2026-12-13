@@ -46,3 +46,11 @@ The first preset resolves 21 surface parts under `object`, including `seat`, `lo
 |   0 |              2336 |        66240 |           21 |
 |   1 |              1184 |        36960 |           21 |
 |   2 |               240 |         5280 |            3 |
+
+## Native Models review
+
+![Saucer · Patterned tea service · native Babylon HD](context.jpg)
+
+**Saucer · Patterned tea service** · 2,336 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

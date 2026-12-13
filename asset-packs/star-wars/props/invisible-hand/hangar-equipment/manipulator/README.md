@@ -1,5 +1,15 @@
 # Cargo and maintenance manipulators
 
+![Overhead cargo manipulator · Cargo rail · Babylon HD, deck](hd-ceiling-arm.jpg)
+
+The first variant mounts above the viewer. Follow the upper flange through the elbow to the two narrow tips; the arm is in its static service pose.
+
+![Deck maintenance arm · Folded service arm · Babylon HD, deck](hd-ground-arm.jpg)
+
+The second variant stands on a low deck plate. Compare the shadow under its folded link with the open clearance of the overhead variant.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
 Both installations use the same static forward-kinematic chain. They are separate

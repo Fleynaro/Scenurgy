@@ -31,3 +31,11 @@ See the [parent module](../README.md) for the installation and responsibility bo
 ![Joinery table: actual Models capture](gallery-reference.jpg)
 
 Default editable preview rendered in Chromium/SwiftShader (`/models.html?model=interior%2Fjoinery-table`): 5,292 display triangles. This is reference imagery, not a mobile measurement.
+
+## Native Models review
+
+![Joinery table · Kitchen table · native Babylon HD](context.jpg)
+
+**Joinery table · Kitchen table** · 5,292 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

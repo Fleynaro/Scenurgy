@@ -60,3 +60,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 196       | 294      | 8232         | 14             | 4     | 196                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "cheval-mirror"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fcheval-mirror`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Cheval mirror · Dressing room · native Babylon HD](context.jpg)
+
+**Cheval mirror · Dressing room** · 2,640 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -1,3 +1,4 @@
+import { mineralStock, surveyStage } from "../gallery/mineral";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import { frame, bank, detail, ground, survey } from "../gallery/ground";
 import { buildRiverReach } from "./river-reach";
@@ -132,6 +133,7 @@ export default {
     });
     if (water.kind !== "Witness") throw new Error("River reach: " + water.reason);
     return {
+      stage: surveyStage,
       meshes: [
         ground(tile, "river bank", [0.48, 0.53, 0.34]),
         {
@@ -139,6 +141,7 @@ export default {
           material: "river water",
           color: [0.21, 0.59, 0.63],
           roughness: 0.25,
+          surfaceMap: mineralStock(water.mesh.positions, "water", undefined, alongX ? "x" : "z"),
           positions: water.mesh.positions,
           normals: water.mesh.normals,
           indices: water.mesh.indices,

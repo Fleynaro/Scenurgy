@@ -42,16 +42,30 @@ it("addresses marble by material and seed, not construction order or incidental 
   expect(fingerprint(first)).not.toBe(fingerprint(different));
   expect(new Set(first.rgba).size).toBeGreaterThan(60);
 });
-it("contains real periodic images, not a constant UV on a slab exactly one quarry period wide", () => {
+it("uses a whole periodic quarry tile, with smooth seams instead of four identical copies", () => {
   const layer = stone(makeStoneFinish(resolveInterior(), 0)("vein", walls, front));
-  expect(Array.from(layer.uv)).toEqual([0, 0, 0.5, 0, 0.5, 0.5, 0, 0.5]);
-  const { width, height, rgba } = layer;
-  const half = width * height * 2;
-  expect(Buffer.compare(rgba.subarray(0, half), rgba.subarray(half))).toBe(0);
-  for (let y = 0; y < height; y += 7) {
-    const a = y * width * 4,
-      b = a + width * 2;
-    expect(Buffer.compare(rgba.subarray(a, b), rgba.subarray(b, b + width * 2))).toBe(0);
+  const { width, height, rgba, uv } = layer;
+  expect(layer.repeatV).toBe(true);
+  expect(uv[2]).toBeCloseTo(7.6 / 5.12);
+  expect(uv[5]).toBeCloseTo(7.6 / 5.12);
+  expect(width).toBe(512);
+  expect(height).toBe(width);
+  // Wrapping the same pseudo-random control lattice should produce a seam
+  // no stronger than a normal neighbouring texel step. Check both axes
+  // independently: an atlas with a hard edge can look fine from far away.
+  for (const horizontal of [true, false]) {
+    const sample = (i: number, j: number) =>
+      rgba[4 * (horizontal ? i + j * width : j + i * width) + 1] ?? NaN;
+    let edge = 0,
+      inside = 0,
+      half = 0;
+    for (let j = 0; j < height; j++) {
+      edge += Math.abs(sample(0, j) - sample(width - 1, j));
+      for (let i = 1; i < width; i++) inside += Math.abs(sample(i, j) - sample(i - 1, j));
+      for (let i = 0; i < width / 2; i++) half += Math.abs(sample(i, j) - sample(i + width / 2, j));
+    }
+    expect(half).toBeGreaterThan(0);
+    expect(edge).toBeLessThan((1.8 * inside) / (width - 1));
   }
 });
 it("uses the actual face normals for XY, ZY and XZ projections including negative coordinates and long walls", () => {

@@ -1,3 +1,4 @@
+import { interiorStage } from "../../shared/interior-stage";
 import { checkedGalleryValues, type GalleryBuilder, type GalleryPreset } from "@scenurgy/asset-sdk";
 import { bridgeSky } from "../bridge-sky";
 import {
@@ -136,13 +137,19 @@ function card(kind: BridgeShellPart, title: string): GalleryBuilder {
       const c = checkedGalleryValues({ fields }, values) as BridgeEdits,
         lod = c.lod as BridgeLod;
       const r = await buildBridgeShellPart(kind, lod, c);
+      const { width, height, depth, glow, light, cutaway } = r.plan.c;
+      const stage =
+        kind === "shell"
+          ? interiorStage({ width, height, depth, glow, tint: light, cutaway, heading: Math.PI })
+          : { profile: "deck" as const };
       if (c.spaceView && !c.cutaway)
         return {
+          stage,
           presentation: "space",
           meshes: [...r.meshes, bridgeSky(lod, c.seed)],
           facts: r.facts,
         };
-      return { meshes: r.meshes, facts: r.facts };
+      return { meshes: r.meshes, facts: r.facts, stage };
     },
   };
 }

@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-escape-pod-hatch",
+      "preset": 0,
+      "file": "invisible-hand-escape-pod-hatch.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-escape-pod-interior",
+      "preset": 0,
+      "file": "invisible-hand-escape-pod-interior.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-station",
+      "preset": 0,
+      "file": "invisible-hand-broadside-station.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-festoon",
+      "preset": 0,
+      "file": "invisible-hand-broadside-festoon.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-broadside-canisters",
+      "preset": 0,
+      "file": "invisible-hand-broadside-canisters.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-console",
+      "preset": 0,
+      "file": "invisible-hand-bridge-console.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-terminal",
+      "preset": 0,
+      "file": "invisible-hand-bridge-terminal.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-pendant",
+      "preset": 0,
+      "file": "invisible-hand-bridge-pendant.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-bridge-seat",
+      "preset": 0,
+      "file": "invisible-hand-bridge-seat.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-command-chair",
+      "preset": 0,
+      "file": "invisible-hand-command-chair.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-ceiling-arm",
+      "preset": 0,
+      "file": "invisible-hand-ceiling-arm.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-ground-arm",
+      "preset": 0,
+      "file": "invisible-hand-ground-arm.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-utility-cylinder",
+      "preset": 0,
+      "file": "invisible-hand-utility-cylinder.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-wall-tanks",
+      "preset": 0,
+      "file": "invisible-hand-wall-tanks.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-duct-fan",
+      "preset": 0,
+      "file": "invisible-hand-duct-fan.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand-cable-harness",
+      "preset": 0,
+      "file": "invisible-hand-cable-harness.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-astromech",
+      "preset": 0,
+      "file": "droid-astromech.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "droid-b1-battle-droid",
+      "preset": 0,
+      "file": "droid-b1-battle-droid.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "hand-tactical-table",
+      "preset": 0,
+      "file": "hand-tactical-table.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "hand-observation-seat",
+      "preset": 0,
+      "file": "hand-observation-seat.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "hand-beacon-stand",
+      "preset": 0,
+      "file": "hand-beacon-stand.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "hand-wing-console",
+      "preset": 0,
+      "file": "hand-wing-console.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "hand-walk-in-console",
+      "preset": 0,
+      "file": "hand-walk-in-console.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "theed-throne.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-high-back-chair",
+      "preset": 0,
+      "file": "theed-high-back-chair.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-council-desk",
+      "preset": 0,
+      "file": "theed-council-desk.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-urn",
+      "preset": 0,
+      "file": "theed-urn.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-statue",
+      "preset": 0,
+      "file": "theed-statue.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-sconce",
+      "preset": 0,
+      "file": "theed-sconce.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "console",
+      "preset": 0,
+      "file": "console.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "theed-throne",
+      "preset": 0,
+      "file": "theed-throne-detail.jpg",
+      "camera": [1.5, 1.46, 2.1, 0, 0.8, 0, 0.4],
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

@@ -47,3 +47,11 @@ The first preset resolves 15 surface parts under `object`, including `boat`, `fo
 |   0 |              3952 |        86928 |           15 |
 |   1 |              1360 |        34320 |           15 |
 |   2 |               272 |         7920 |            7 |
+
+## Native Models review
+
+![Incense holder · Sandalwood boat · native Babylon HD](context.jpg)
+
+**Incense holder · Sandalwood boat** · 3,952 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

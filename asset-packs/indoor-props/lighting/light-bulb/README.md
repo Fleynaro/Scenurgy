@@ -45,3 +45,11 @@ Default envelope (X × Y × Z): 62.0 × 112.1 × 62.0 mm. Pick families: `fittin
 | 0   |      3840 |        83280 |     7 |            19 |
 | 1   |      1344 |        31248 |     7 |            15 |
 | 2   |       236 |         7416 |     6 |            10 |
+
+## Native Models review
+
+![Light bulb · Clear service bulb · native Babylon HD](context.jpg)
+
+**Light bulb · Clear service bulb** · 3,840 triangles · 1 live practical.
+
+[HD settings and reproduction](../../README.md#native-models-review)

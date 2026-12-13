@@ -199,3 +199,11 @@ The tree writer preserves face orientation after quantisation. It reads
 coordinate triples directly and keeps the original order of the cross
 product and normal sum. See the [paired signed budgets and exact output
 checks](../../../../settlement/builders/site/README.md#signed-canopy-cpu-audit).
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../../../previews/hd/README.md).
+
+**Branching tree · Open-grown oak**
+
+![Branching tree, Open-grown oak, rendered in the asset inspector](../../../previews/hd/branching-tree.jpg)

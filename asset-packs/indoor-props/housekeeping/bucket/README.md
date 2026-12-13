@@ -47,3 +47,11 @@ The first preset resolves 9 surface parts under `object`, including `pail`, `hee
 |   0 |              3024 |        64416 |            9 |
 |   1 |              1184 |        27264 |            9 |
 |   2 |               288 |         8064 |            7 |
+
+## Native Models review
+
+![Bucket · Galvanized pail · native Babylon HD](context.jpg)
+
+**Bucket · Galvanized pail** · 3,024 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

@@ -132,3 +132,11 @@ shared incline. This is not a Babylon render or a mobile performance test.
 Babylon.js/Chromium diagnostics of transferred near-tier stock after
 cold restore. These are geometry inspections, not a Player UI or mobile
 performance measurement.
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Apartments · Amber Avenue**
+
+![Apartments, Amber Avenue, rendered in the asset inspector](../previews/hd/apartments.jpg)

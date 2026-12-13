@@ -11,6 +11,8 @@
 - [Props](props/README.md): standalone interior objects such as the [console](props/console/README.md).
 - [Shared geometry](shared/README.md): pack-local geometry utilities, not model builders.
 
+The [Jedi Temple modules](levels/jedi-temple/README.md) include independently adjustable rooms and corridors and a connected, multi-storey layout under **Model library → Star Wars → Levels**. The standalone modules expose native passage mouths for compatible Levels corridors and custom layouts. Edition 1.17.0 adds their semantic vocabulary without replacing any saved provider recipe.
+
 [Classic stormtrooper](equipment/classic/README.md) and [Polar patrol](equipment/patrol/README.md) add independently fitted cosmetic pieces through the [wearable provider entry point](wearables.ts), separate from the ship catalog.
 
 Choose **Model library → Star Wars → Imperial Star Destroyer** or open `/models.html?model=star-wars%2Fstar-destroyer`. **Imperial fleet** starts with the 1,600 m hull and fully open hangar. Compare **Sealed hangar** from underneath, then turn to the stern and choose **Silent running** to see the unlit drives. The [three presets](spacecraft/ships/star-destroyer/gallery.ts) share the same seed so the panel layout stays fixed. [Length, door travel, panel density and lighting](spacecraft/ships/star-destroyer/parameters.ts)

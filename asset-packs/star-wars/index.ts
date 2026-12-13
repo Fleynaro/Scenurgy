@@ -58,6 +58,7 @@ export {
   starWarsManifest1_13,
   starWarsManifest1_14,
   starWarsManifest1_15,
+  starWarsManifest1_16,
 } from "./worker-assets";
 
 /** @param pin - Host-verified edition of this pack. @returns Its worker-local, codec-checked cruiser operation. */

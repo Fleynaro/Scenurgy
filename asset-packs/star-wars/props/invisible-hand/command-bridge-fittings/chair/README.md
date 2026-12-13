@@ -1,5 +1,11 @@
 # Bridge command chair
 
+![Bridge command chair · Command bridge · Babylon HD, deck](hd.jpg)
+
+The headrest and lower plinth frame the dark upholstery. The two armrest controls remain separate highlights rather than a glowing seat.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Command bridge fittings](../README.md) · [Builder](index.ts)
 
 `/models.html?model=star-wars%2Finvisible-hand-command-chair`

@@ -59,3 +59,11 @@ Use `npm run dev`, open `/models.html?model=transit-fixtures%2Fplatform-screen`,
 The default has 63 prepared parts including groups, 2 required supports, 5 optional markers and 23 solid proxies. Counts above exclude transient staging, metadata and rendering overhead. No phone performance claim is made.
 
 ![Four sides and two lower-detail views of platform screen doors](inspection.jpg)
+
+## HD inspection
+
+Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../previews/hd/README.md).
+
+**Platform screen doors · Glass barrier**
+
+![Platform screen doors, Glass barrier, rendered in the asset inspector](../previews/hd/platform-screen.jpg)

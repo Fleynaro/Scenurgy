@@ -57,3 +57,11 @@ Actual default SDK buffers. Sweep peak includes all named examples, both endpoin
 | Far   | 244       | 432      | 11832        | 19             | 2     | 340                  |
 
 Run `npx vitest run tests/integration/assets/furniture-gallery.test.ts -t "hall-bench"` from the repository root. For the frame, start `npm run dev` and open `/models.html?model=furniture%2Fhall-bench`. Select the example, Studio at 1.10, grid off, Perspective, and wait for a complete paint. The [pack notes](../../catalog/README.md) document the camera, supported guarantees and exclusions.
+
+## Native Models review
+
+![Hall bench · Hall · native Babylon HD](context.jpg)
+
+**Hall bench · Hall** · 3,264 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)

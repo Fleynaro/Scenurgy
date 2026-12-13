@@ -43,3 +43,11 @@ Default envelope (X × Y × Z): 604.0 × 857.0 × 658.0 mm. Pick families: `cabi
 | 0   |      1668 |        53784 |     5 |            16 |
 | 1   |       552 |        16752 |     5 |            15 |
 | 2   |       172 |         6984 |     5 |             9 |
+
+## Native Models review
+
+![Washing machine · Front loader · native Babylon HD](context.jpg)
+
+**Washing machine · Front loader** · 1,668 triangles.
+
+[HD settings and reproduction](../../README.md#native-models-review)
