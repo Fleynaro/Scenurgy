@@ -1,5 +1,11 @@
 # Foyer urn
 
+![Foyer urn · Stair finial · Babylon HD, deck](hd.jpg)
+
+Switch the light from Studio to Day to inspect the shoulder. The surface grain is evaluated in object metres and fades with distance rather than stretching over the plinth.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-urn`
 
 The stair ornament has a capped crown rather than an open container. Adjust the toe, shoulder station and crown radius separately for full or tapered profiles. A short dark seat between vessel and plinth is retained even at the coarsest level. The stone or metal bands are independent of the pedestal outline.

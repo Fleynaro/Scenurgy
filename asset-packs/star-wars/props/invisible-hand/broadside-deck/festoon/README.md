@@ -1,5 +1,11 @@
 # Broadside · illuminated festoon
 
+![Broadside · illuminated festoon · Carmine run · Babylon HD, deck](hd.jpg)
+
+The red strip follows the curvature of the carrier. Individual luminous segments should stay distinct beside the dark ribs.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 Curved two-rail ceiling ornament with individually marked red lenses. This [set dressing provider](../README.md) is a local component of the [assembled deck](../../../../levels/invisible-hand/broadside-gun-deck/README.md).
 
 ![Three complete editable examples](examples.jpg)

@@ -1,5 +1,11 @@
 # Wall-mounted reservoir rack
 
+![Wall-mounted reservoir rack · Wall pair · Babylon HD, deck](hd.jpg)
+
+The two tall reservoirs sit in a single backing frame. The exposed caps, restraint bands and dark cylinders keep separate material responses.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
 ## Wall-mounted reservoir rack

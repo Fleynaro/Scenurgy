@@ -1,5 +1,11 @@
 # Wing console
 
+![Wing console · Side station · Babylon HD, deck](hd.jpg)
+
+The panels form a shallow arc above the cylindrical support. The bright end cap is separate from the three front displays.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Observation deck props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fhand-wing-console`
 
 A separate low fitting for a side platform. This is not a Power Core terminal scaled down: its fluted pedestal supports a segmented arc around the operator at +Z. Neighbouring panel wedges share radial boundaries; their gauges sit on the actual slope. The outer facets each carry a separately pickable warm strip. The active display count cannot exceed the physical number of panels; any additional request saturates at that count. The lamps, small tray, raised belt and ribs are independent.

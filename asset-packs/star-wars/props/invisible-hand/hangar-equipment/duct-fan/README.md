@@ -1,5 +1,11 @@
 # Suspended ventilation unit
 
+![Suspended ventilation unit · Roof intake · Babylon HD, deck](hd.jpg)
+
+The usual overhead camera saw only the blank mounting cap. The ceiling socket now selects a view from below, revealing the guard rings, hub and stationary vanes.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Main Hangar equipment](../README.md) · [Source](index.ts)
 
 ## Suspended ventilation unit

@@ -1,5 +1,11 @@
 # Munificent-class star frigate
 
+![Munificent-class star frigate · Munificent-class star frigate · Babylon HD, orbit](hd.jpg)
+
+Use the two separated forward shells and the transverse spar to inspect deep recesses, edge glints and small emissive apertures in the same view.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars](../../../README.md) · [Gallery](gallery.ts) · [Class builder](builder.ts)
 
 The design invariant is a clear central opening between two independently curved forward leaves, a narrower pair of aft shells, a transverse spar through the waist and separate upper and lower tail fins. Changing span, fin height or livery must not move either set of shell stations. A held-out short, broad frigate with clipped wings, tall fins, no markings and a live engine should preserve those openings at each level. A cruiser pin must fail before drawing.

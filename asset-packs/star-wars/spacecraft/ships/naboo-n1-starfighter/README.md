@@ -1,5 +1,11 @@
 # Naboo N-1 Starfighter
 
+![Naboo N-1 Starfighter · Naboo gold · Babylon HD, orbit](hd.jpg)
+
+Check the long nose highlights against the yellow body and both tapering nacelles. The polished finishes reflect the lighting rig, not a photograph of the backdrop.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Controls](parameters.ts) · [Lofts](layout.ts) · [Provider](builder.ts) · [Checks](../../../../../tests/unit/naboo-n1.test.ts)
 
 Open **Models → Star Wars → Naboo N-1 Starfighter** or

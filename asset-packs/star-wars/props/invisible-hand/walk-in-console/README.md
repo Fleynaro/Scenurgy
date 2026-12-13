@@ -1,5 +1,11 @@
 # Walk-in wing console
 
+![Walk-in wing console · Open station · Babylon HD, deck](hd.jpg)
+
+The open side exposes the standing area. The angled controls should continue around the operator without closing the entrance.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Observation deck props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Fhand-walk-in-console`
 
 A standing station with **six inclined displays around an open well**. The default

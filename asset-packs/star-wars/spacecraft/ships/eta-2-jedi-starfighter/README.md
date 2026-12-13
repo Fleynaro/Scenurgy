@@ -1,5 +1,19 @@
 # Eta-2 Jedi Starfighter
 
+![Eta-2 Jedi Starfighter · Anakin Skywalker · Yellow · Babylon HD, deck](hd.jpg)
+
+With `gear` extended the deck receives a real shadow. The two yellow folding surfaces sit level with the wing roots.
+
+![Eta-2 Jedi Starfighter · Coruscant · Deployed · Babylon HD, orbit](hd-flight.jpg)
+
+The deployed preset retracts the gear and raises the fins. The orbit view lets the canopy catch the environment without a floor under the wings.
+
+![Eta-2 Jedi Starfighter · Anakin Skywalker · Yellow · Babylon HD, detail](hd-detail.jpg)
+
+Check the cockpit rim and worn paint around the canopy. The curved reflection crosses the clear shell; the seat remains visible behind it.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 The [Star Wars Databank](https://www.starwars.com/databank/eta-2-jedi-starfighter) identifies the Eta-2 flown by Anakin Skywalker and Obi-Wan Kenobi at Coruscant and gives its length as **5.47 m**. This is one editable Eta-2 Actis-class light interceptor, not the earlier Delta-7 and not a separate mesh for each pilot. The named subjects share the same design; repainting a ship does not assign it to a pilot.
 
 ![Yellow Eta-2 with folded radiator panels, four deck supports and a three-pane lid](eta-2.jpg)

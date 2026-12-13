@@ -1,5 +1,11 @@
 # Republic Gunship LAAT/i
 
+![Republic Gunship LAAT/i · Republic transport · Babylon HD, orbit](hd.jpg)
+
+The open side reveals the deck behind the curved white shell. Check the canopy highlights against the dark cabin, then rotate under the wing to inspect the joins.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Asset SDK](../../../../../packages/asset-sdk/README.md) · [Model library](../../../../../apps/client/gallery/README.md) · [Generation contract](../../../../../docs/GOAL_DRIVEN_GENERATION_PLAN.md)
 
 ![Crimson Republic transport seen from the forward quarter, with its troop bay open](gunship.jpg)

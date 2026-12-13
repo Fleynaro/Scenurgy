@@ -1,5 +1,11 @@
 # Invisible Hand · Escape pod interior
 
+![Invisible Hand · Escape pod interior · Boarding tube · Babylon HD, deck](hd.jpg)
+
+Look down the boarding tube between the projecting ribs. The footway grooves continue under the ceiling light and stop at the end wall.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 An independent, empty boarding tube with a raised walking chord, closed rear pressure wall, transverse frames and light strips. It is a small **crouch-in** interior, not a corridor or an animated launch vehicle. For the separate door and the combined asset see the [hatch and mounting contract](../README.md).
 
 ![Models presets: Boarding tube, Short liner, Long cabin](./examples.jpg)

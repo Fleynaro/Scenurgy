@@ -1,5 +1,15 @@
 # Millennium Falcon • YT-1300 light freighter
 
+![Millennium Falcon · Millennium Falcon · Babylon HD, orbit](hd.jpg)
+
+Look along the radial panel breaks and the separate dish. The hull recesses should remain legible next to the sunlit tops of both mandibles.
+
+![Millennium Falcon · Millennium Falcon · Babylon HD, detail](hd-detail.jpg)
+
+This lower angle shows the dish against several levels of panelling. The brackets, dish stem and recesses cast shadows on the underlying hull.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars pack](../../../README.md) · [Builder](builder.ts) · [Gallery](gallery.ts) · [Catalog](../../../worker-assets.ts)
 
 ![The default freighter viewed from the cockpit side in Babylon.js](millennium-falcon.jpg)

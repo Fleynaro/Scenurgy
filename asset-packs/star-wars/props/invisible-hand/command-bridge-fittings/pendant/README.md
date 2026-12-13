@@ -1,5 +1,11 @@
 # Suspended bridge display
 
+![Suspended bridge display · Bridge overhead · Babylon HD, deck](hd.jpg)
+
+The cradle suspends two displays below a common rail. This low viewpoint shows their faces without using the lower edges as feet.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Command bridge fittings](../README.md) · [Builder](index.ts)
 
 `/models.html?model=star-wars%2Finvisible-hand-bridge-pendant`

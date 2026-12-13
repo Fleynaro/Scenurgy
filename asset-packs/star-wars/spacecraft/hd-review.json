@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "arclight-cruiser",
+      "preset": 0,
+      "file": "arclight-cruiser.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "invisible-hand",
+      "preset": 0,
+      "file": "invisible-hand.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "millennium-falcon",
+      "preset": 0,
+      "file": "millennium-falcon.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "death-star",
+      "preset": 0,
+      "file": "death-star.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "laat-gunship",
+      "preset": 0,
+      "file": "laat-gunship.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "munificent",
+      "preset": 0,
+      "file": "munificent.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "star-destroyer.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "preset": 0,
+      "file": "eta-2-jedi-starfighter.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "vulture-droid",
+      "preset": 0,
+      "file": "vulture-droid.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "naboo-royal-starship",
+      "preset": 0,
+      "file": "naboo-royal-starship.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "naboo-n1-starfighter",
+      "preset": 0,
+      "file": "naboo-n1-starfighter.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "preset": 3,
+      "file": "eta-2-jedi-starfighter-flight.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "naboo-royal-starship",
+      "preset": 1,
+      "file": "naboo-royal-starship-flight.jpg",
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "star-destroyer",
+      "preset": 0,
+      "file": "star-destroyer-detail.jpg",
+      "camera": [305, 384, -102, 0, 263, -510, 0.445],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "millennium-falcon",
+      "preset": 0,
+      "file": "millennium-falcon-detail.jpg",
+      "camera": [17.8, 11.2, 14.6, 0, 1, 0, 0.435],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "eta-2-jedi-starfighter",
+      "preset": 0,
+      "file": "eta-2-jedi-starfighter-detail.jpg",
+      "camera": [2.5, 2, 2.4, 0, 1.1, -0.38, 0.59],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "naboo-royal-starship",
+      "preset": 0,
+      "file": "naboo-royal-starship-detail.jpg",
+      "camera": [-18, 13.3, 29, 0, 4, -3, 0.56],
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}

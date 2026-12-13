@@ -1,5 +1,11 @@
 # Bridge operator seat
 
+![Bridge operator seat · Watch seat · Babylon HD, deck](hd.jpg)
+
+The cutouts between the horizontal back slats frame the far armrest. Check the difference between the dark cushion and the brighter structural frame.
+
+[Reproduce this view and compare LOD costs](../../../README.md#native-gallery-review).
+
 [Command bridge fittings](../README.md) · [Builder](index.ts)
 
 `/models.html?model=star-wars%2Finvisible-hand-bridge-seat`

@@ -1,5 +1,11 @@
 # MTT · Multi Troop Transport
 
+![MTT · Multi Troop Transport · Trade Federation · Babylon HD, deck](hd.jpg)
+
+The deck stripes show the low clearance along the side skirts. Inspect the large curved brow separately from the smaller maintenance recesses.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars](../../../README.md) · [Controls](parameters.ts) · [Gallery and placement](index.ts) · [Deck contract](../../../shared/deck-vehicle/README.md) · [Checks](../../../../../tests/unit/invisible-hand-vehicles.test.ts)
 
 Open **Models → Star Wars → MTT** at `/models.html?model=star-wars%2Fmtt`.

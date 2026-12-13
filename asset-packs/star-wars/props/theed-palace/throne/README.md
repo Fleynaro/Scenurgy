@@ -1,5 +1,15 @@
 # Palace throne
 
+![Palace throne · Council throne · Babylon HD, deck](hd.jpg)
+
+Compare the red upholstery with the curved outer shell. The seat uses a fine procedural weave; the mineral surround receives a separate grain.
+
+![Palace throne · Council throne · Babylon HD, detail](hd-detail.jpg)
+
+At this distance the cushion weave and the smaller, irregular shell grain separate. The incised dark emblem is visible in the foreground.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Palace props](../README.md) · [Builder](index.ts) · `/models.html?model=star-wars%2Ftheed-throne`
 
 The arch spring line and the seat rise are independent. A stone support encloses a recessed roundel. Each upholstered sector is a real closed annular strip with an angular reveal rather than an image printed on the back. Try increasing the sector count while narrowing the seams. The paired front medallions and the gilt borders are separate controls.

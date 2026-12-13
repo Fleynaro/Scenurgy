@@ -1,5 +1,11 @@
 # Vulture Droid · Droid Starfighter
 
+![Vulture Droid · Droid Starfighter · Invisible Hand · Babylon HD, deck](hd.jpg)
+
+The paired dark outboard shells cast distinct shadows across the deck; the central red visor is a separate luminous finish. This is the static display pose.
+
+[Reproduce this view and compare LOD costs](../../README.md#native-gallery-review).
+
 [Star Wars](../../../README.md) · [Controls](parameters.ts) · [Gallery and placement](index.ts) · [Deck contract](../../../shared/deck-vehicle/README.md) · [Checks](../../../../../tests/unit/invisible-hand-vehicles.test.ts)
 
 Open **Models → Star Wars → Vulture Droid** at

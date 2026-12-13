@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "mtt",
+      "preset": 0,
+      "file": "mtt.jpg",
+      "quality": "hd",
+      "context": true
+    }
+  ]
+}
