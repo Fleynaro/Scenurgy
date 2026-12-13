@@ -5,6 +5,7 @@ import {
   regionalSitePack,
   urbanBlocksSitePack,
   parcelInfillSitePack,
+  streetSectionSitePack,
 } from "./specialists/site/regional";
 import { subalpineSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
@@ -29,6 +30,7 @@ export default [
   blockStreetSitePack,
   urbanBlocksSitePack,
   parcelInfillSitePack,
+  streetSectionSitePack,
   karstSitePack,
   foldedSitePack,
   cleftSitePack,

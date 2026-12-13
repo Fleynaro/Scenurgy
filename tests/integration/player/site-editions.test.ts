@@ -88,6 +88,16 @@ it("retains the compact urban catalog without granting new orientation authority
   expect(prior.metadata.packPin("rooms")).toEqual(active.metadata.packPin("rooms"));
 }, 20000);
 
+it("cannot change earlier orientation-world street surfaces on cold admission", async () => {
+  const priorLock = "f097bac4e64f0a9a6eb0b66e0f9ad3311febd90a068353557ef81bcbae5c4745";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("streetsections")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("streetsections")).toBeUndefined();
+  expect(prior.metadata.packPin("orientation")).toEqual(active.metadata.packPin("orientation"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

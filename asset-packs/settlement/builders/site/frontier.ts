@@ -1,3 +1,4 @@
+import { hasFootways } from "./street-section";
 import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
@@ -162,7 +163,20 @@ function writeFrontierBlock(
       if (!t) throw Error("Missing signed station");
       cover(s, local, x, z, t, [gx, gz], frontier.finish);
       if (!t.road) continue;
-      road(s, local, x, z, t, fronts, [gx, gz]);
+      road(
+        s,
+        local,
+        x,
+        z,
+        t,
+        fronts,
+        [gx, gz],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        hasFootways(frontier, gx, gz),
+      );
       // The old edge hub has no exterior neighbour in the closed plan. The first
       // station owns *only* that missing half-arm. Both meet at the same width and
       // exact grade; neither the hub nor its existing wheel tracks are duplicated.

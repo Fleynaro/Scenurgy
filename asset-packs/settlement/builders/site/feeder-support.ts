@@ -1,5 +1,6 @@
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
 import { issuedBlockStreets, issuedConnection } from "../../site/regions/materialization";
+import { hasFootways, footways } from "./street-section";
 import { avenueLandings, dryConnection } from "./avenue-support";
 import { address, cell, directions } from "../../site/lattice";
 import type { Cell } from "../../site/model";
@@ -12,6 +13,8 @@ import { observeFrontierRoadMouth, type FrontierMouthContact } from "./frontier-
  * a separate native contact stream. A camera hit is not a contact receipt. */
 interface Panel {
   readonly corners: Float32Array;
+  /** The only matching visual part. Absence denotes an ordinary path. */
+  readonly part?: string;
   mask: number;
 }
 
@@ -139,12 +142,46 @@ function demands(field: SiteFrontier, block?: Cell) {
           if (dryConnection(plan, t.port, peer.port) && peer.road && !peer.water)
             arms.set(turn, roadSurface(peer.y, false));
         }
+        const paved = hasFootways(field, gx, gz);
+        let roads = 0;
+        if (paved) for (const turn of arms.keys()) roads |= 1 << turn;
         // Parcel-side paving cannot certify its own street-side landing.
         for (const turn of fronts?.get(z * n + x) ?? []) {
           if (arms.has(turn)) return;
           arms.set(turn, roadSurface(t.y, false));
         }
-        add(x, z, roadSurface(t.y, false), arms);
+        const y = roadSurface(t.y, false);
+        add(x, z, y, arms);
+        if (paved) {
+          // Derive the grant and masks again from physical peers and the
+          // independent landing reader. The renderer cannot assert a width.
+          let mask = roads;
+          for (const turn of arms.keys()) mask |= 1 << turn;
+          const panels = stations.get(z * n + x);
+          if (!panels) return;
+          const a = (x + 0.5 - n / 2) * pitch,
+            b = (z + 0.5 - n / 2) * pitch;
+          footways(pitch, gx, gz, roads, mask, ({ part, x0, x1, z0, z1 }) => {
+            panels.push({
+              part,
+              corners: new Float32Array([
+                a + x0,
+                y,
+                b + z0,
+                a + x0,
+                y,
+                b + z1,
+                a + x1,
+                y,
+                b + z1,
+                a + x1,
+                y,
+                b + z0,
+              ]),
+              mask: 0,
+            });
+          });
+        }
       }
   }
   return stations;
@@ -213,6 +250,7 @@ export function supportsDryApproaches(
     start: number,
     end: number,
     shift: number,
+    part?: string,
   ) {
     for (let j = start; j < end; j += 3) {
       const a = 3 * Number(indices[j]),
@@ -229,6 +267,7 @@ export function supportsDryApproaches(
       const panels = index?.get(z * n + x);
       if (!panels) continue;
       for (const panel of panels) {
+        if (part !== undefined && (panel.part ?? "path") !== part) continue;
         const i = corner(p, a, panel.corners);
         if (i < 0) continue;
         const k = corner(p, b, panel.corners),
@@ -243,13 +282,20 @@ export function supportsDryApproaches(
     return true;
   }
   let faces = 0;
+  // The additional allowance is exactly two triangles per commissioned
+  // footway rectangle, never an increase in the historical path allowance.
+  let walkFaces = 0;
+  for (const panels of index.values()) for (const panel of panels) if (panel.part) walkFaces += 2;
   for (const b of mesh.batches) {
     const behavior = siteSurfaceBehavior(b.material, "path");
     if ((b.material !== "stone" && b.material !== "earth") || !behavior.opaque || !behavior.solid)
       continue;
     for (const r of b.parts) {
-      if (r.owner !== null || r.part !== "path") continue;
-      faces += r.faceCount;
+      if (r.owner !== null) continue;
+      if (r.part === "path") faces += r.faceCount;
+      else if (typeof r.part === "string" && r.part.startsWith("street.")) {
+        if (b.material !== "stone" || r.faceCount !== 2 || (walkFaces -= 2) < 0) return false;
+      } else continue;
       const end = r.firstFace + r.faceCount;
       if (
         !Number.isSafeInteger(r.firstFace) ||
@@ -258,12 +304,13 @@ export function supportsDryApproaches(
         r.faceCount < 1 ||
         faces > 18 * n * n + 16 * n ||
         end * 3 > b.indices.length ||
-        !scan(b.positions, b.indices, r.firstFace * 3, end * 3, 0)
+        !scan(b.positions, b.indices, r.firstFace * 3, end * 3, 0, r.part)
       )
         return false;
     }
   }
-  if (!scan(contact.positions, contact.indices, 0, contact.indices.length, 4)) return false;
+  if (walkFaces !== 0 || !scan(contact.positions, contact.indices, 0, contact.indices.length, 4))
+    return false;
   const pair = (mask: number) => (mask & 5) === 5 || (mask & 10) === 10;
   for (const ps of index.values())
     for (const p of ps) if (!pair(p.mask) || !pair(p.mask >>> 4)) return false;

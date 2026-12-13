@@ -36,6 +36,7 @@ export {
   avenueSitePack,
   urbanBlocksSitePack,
   parcelInfillSitePack,
+  streetSectionSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

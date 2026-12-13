@@ -243,6 +243,29 @@ const historical: readonly {
       "rift",
     ],
   },
+  {
+    // Exact orientation-enabled catalog before pedestrian street sections.
+    lock: "f097bac4e64f0a9a6eb0b66e0f9ad3311febd90a068353557ef81bcbae5c4745",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

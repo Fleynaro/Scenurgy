@@ -36,10 +36,12 @@ import {
   blockStreetSitePack,
   urbanBlocksSitePack,
   parcelInfillSitePack,
+  streetSectionSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
+import { inspectStreetSection } from "./street-section";
 import { expect, it } from "vitest";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
 import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
@@ -461,6 +463,14 @@ it("fits pressured mixed districts and measures actual slab occupation on every 
   const { field, plots, plan } = await read(await generate(pressures, 11902));
   expect(plots.length).toBeGreaterThan(100);
   expect(plan.blockStreets).toHaveLength(4);
+  const building =
+    plots.find((p) => pageOf(p.item.at).join(":") !== pageOf(p.front).join(":")) ?? plots[0];
+  if (!building) throw Error("Missing commissioned plot");
+  await inspectStreetSection(field, building.item, building.front);
+  const uncommissioned = buildFrontierBlock(field, [-20, 1]).geometry;
+  expect(
+    uncommissioned?.batches.some((b) => b.parts.some((p) => p.part.startsWith("street."))),
+  ).toBe(false);
   const zones = pressures.frontages ?? [];
   const sites = zones.reduce((n, z) => n + (z.end[0] - z.min[0]) * (z.end[1] - z.min[1]), 0);
   for (const z of zones) {
@@ -510,6 +520,17 @@ it("fits pressured mixed districts and measures actual slab occupation on every 
 
 it("does not infer infill policy from a matching spelling or an absent base edition", async () => {
   const base = [regionalSitePack, blockStreetSitePack];
+  await expect(
+    installSiteProviders([...base, urbanBlocksSitePack, streetSectionSitePack]),
+  ).rejects.toThrow();
+  await expect(
+    installSiteProviders([
+      ...base,
+      urbanBlocksSitePack,
+      parcelInfillSitePack,
+      { ...streetSectionSitePack },
+    ]),
+  ).rejects.toThrow();
   await expect(installSiteProviders([...base, parcelInfillSitePack])).rejects.toThrow();
   await expect(
     installSiteProviders([...base, urbanBlocksSitePack, { ...parcelInfillSitePack }]),

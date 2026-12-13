@@ -1,6 +1,7 @@
 import { canonicalJson, freezeData } from "@scenurgy/contracts";
 import {
   installedUrbanBlocks,
+  installedStreetSections,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -17,6 +18,8 @@ import { needsTributary } from "./tributary-grant";
 import { openSpring } from "./tributary-binding";
 import {
   blockPremisesLimit,
+  containsStation,
+  type StationBox,
   frontageGroupLimit,
   type RegionKit,
   type StreetPlot,
@@ -88,6 +91,28 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
 // Mark the projection only *after* independent proof. This capability
 // cannot cross a transfer: a receiving realm must measure its own field.
 const signedSources = new WeakMap<SiteFrontier, RegionKit>();
+// Copy no survey or author-provided flags to the mesh DTO. A discarded field
+// releases its at most sixteen verified scopes. Even spreading the original
+// field cannot move this right to an anonymous sampler.
+const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: StationBox }[]>();
+
+/** @param field - Final checked projection, not a proposed road overlay.
+ * @param x - Signed column. @param z - Signed row.
+ * @returns Authority only for the named road in the actual commissioned box.
+ * A kilometre farther along the same port is not an implicit building permit. */
+export function issuedStreetSection(field: SiteFrontier, x: number, z: number): boolean {
+  const domains = sections.get(field);
+  if (!domains) return false;
+  const t = field.sample(x, z);
+  return (
+    t.road &&
+    !t.bridge &&
+    !t.water &&
+    !t.excluded &&
+    domains.some(({ port, zone }) => port === t.port && containsStation(zone, x, z))
+  );
+}
+
 /** @param field - Original object returned to the resident.
  * @returns Whether this exact local field, not a spread, owns a paired route. */
 export function issuedConnection(field: SiteFrontier) {
@@ -228,6 +253,14 @@ export function planSiteFrontier(
     ...result,
     ports: freezeData(structuredClone(field.ports)),
   });
+  if (plan.blockStreets && installedStreetSections(kit, kit.metadata.lock)) {
+    const domains = plan.blockStreets.map(({ zone, port }) => {
+      const box = request.frontages?.find((z) => z.id === zone);
+      if (!box) throw Error("Missing verified block region");
+      return { port, zone: box };
+    });
+    sections.set(owned, domains);
+  }
   signedSources.set(owned, kit);
   return owned;
 }

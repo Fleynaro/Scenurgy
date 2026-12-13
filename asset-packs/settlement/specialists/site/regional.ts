@@ -123,6 +123,15 @@ export const parcelInfillSitePack: SiteProviderPack = freezeData({
   recipes: [],
 });
 
+/** Independently verified hardscape inside issued signed urban domains.
+ * The retained survey, wet crossings and uncommissioned streets stay unchanged. */
+export const streetSectionSitePack: SiteProviderPack = freezeData({
+  namespace: "streetsections",
+  version: "1.0.0",
+  symbols: [],
+  recipes: [],
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({

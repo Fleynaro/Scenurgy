@@ -511,3 +511,36 @@ of the actual indexed non-roof floor plates gives 38,566 m² at grade
 (13.34% gross coverage) and 151,271 m² across storeys (0.523 gross floor
 plate ratio). The denominator includes roads and every unbuilt station.
 These are mid-rise blocks, not a dense downtown performance claim.
+
+### Signed pedestrian street sections
+
+`streetsections` is an optional construction edition above `parcelinfill`.
+It does not reinterpret an older grant. An accepted block street and its
+commissioned bounds, not a material tag, authorize the section. Dirt tracks,
+wet crossings, grade transitions, undersized pitches and the same artery
+beyond the commissioned bounds retain their previous construction.
+
+At the 5.6 m pitch of the pressure witness, a straight street consists of
+a 2.7664 m dark stone path, a 0.12 m flush stone edge and a 1.2968 m
+footway on each side. These are **pedestrian** surfaces, not motor lanes.
+The [section builder](../../builders/site/street-section.ts) fills the exact
+complement of the hub and outgoing arms. An arm toward an actual threshold
+replaces one side strip, never adding a coplanar layer. The building still
+measures the first-storey door on its native mesh, not a façade centre
+guessed from its bounding box. The signed street and building can be
+constructed on different pages.
+
+The [focused integration test](../../../../tests/integration/settlement/site-block-streets.test.ts)
+runs ordinary generation and cold recovery. Its [independent inspection](../../../../tests/integration/settlement/street-section.ts)
+measures the actual indexed strips, doorway and street endpoints. Relabelling
+an edge, lifting a contact corner alone or tearing the owner apron must fail.
+These dimensions do not establish vehicle clearances, arbitrary yaw or
+organic plots. The present feeder is a cardinal lattice.
+
+![Native apartment doorway, dropped crossing and flush footways](street-door.jpg)
+
+![Cardinal signed street network and surrounding mid-rise plots](street-neighbourhood.jpg)
+
+Both captures use the normal Babylon Site renderer with 25 generated pages
+centred at signed page (−6, 1), seed 11902. This is a bounded visual inspection
+of the actual indexed geometry, not an all-pages streaming benchmark.

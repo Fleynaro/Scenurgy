@@ -5,6 +5,7 @@ import {
   avenueSitePack,
   urbanBlocksSitePack,
   parcelInfillSitePack,
+  streetSectionSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -256,6 +257,14 @@ export async function installSiteProviders(
   )
     fault("Parcel infill requires the exact installed planner");
   if (infill && !urban) fault("Parcel infill requires an urban block directory");
+  const footways = paths.includes(streetSectionSitePack);
+  if (
+    paths.some(
+      (p) => p.namespace === streetSectionSitePack.namespace && p !== streetSectionSitePack,
+    )
+  )
+    fault("Street sections require the exact installed constructor");
+  if (footways && !infill) fault("Street sections require a parcel infill deployment");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -570,7 +579,7 @@ export async function installSiteProviders(
     ),
   });
   if (connectors) noteConnector(installation);
-  if (streets) noteBlockStreets(installation, urban, infill);
+  if (streets) noteBlockStreets(installation, urban, infill, footways);
   if (branches) noteFeederBranches(installation);
   if (densePages)
     noteDensePages(

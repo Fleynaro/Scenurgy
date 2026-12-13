@@ -1,4 +1,5 @@
 import { sitePathLiftM, type Cell, type SitePlan, type SiteTile } from "../../site/model";
+import { footways, pavingTint } from "./street-section";
 import { pavedSill } from "./shell";
 import { hasFrontage } from "./frontage";
 import { roadBed } from "./roadbed";
@@ -241,7 +242,8 @@ export function cover(
  * @param gradeFronts - Members which have no raised landing. Their access arms
  * must meet bare ground without a step at the outer edge of the reservation.
  * @param sills - Shared endpoint heights for paved shell approaches only.
- * @param profile - Exact survey stock profile. Exterior extensions add dry hubs or arms only. */
+ * @param profile - Exact survey stock profile. Exterior extensions add dry hubs or arms only.
+ * @param sidewalk - Previously admitted level hardscape on signed stations only. */
 export function road(
   s: Stock,
   p: SitePlan,
@@ -254,6 +256,7 @@ export function road(
   gradeFronts?: ReadonlySet<string>,
   sills?: ReadonlyMap<string, number>,
   profile?: RoadSectionProfile,
+  sidewalk = false,
 ): void {
   const cs = p.cellSize,
     { post, railOffset, pathHalf, deckHalf } = roadSection(cs),
@@ -264,7 +267,15 @@ export function road(
   const y = roadSurface(tile.y, tile.bridge),
     ground = s.child([metres(x, p), 0, metres(z, p)]);
   const mat = tile.bridge ? deck : paved ? "stone" : "earth",
-    tint = tile.bridge ? (deck === "wood" ? 0x98734f : 0x80918c) : paved ? 0x8f9387 : dirt;
+    tint = tile.bridge
+      ? deck === "wood"
+        ? 0x98734f
+        : 0x80918c
+      : sidewalk
+        ? pavingTint.lane
+        : paved
+          ? 0x8f9387
+          : dirt;
   if (!armOnly && tile.bridge)
     slab(
       ground,
@@ -306,6 +317,19 @@ export function road(
       (p.tiles[b * p.size + a]?.road || frontages.has([x, z, dx, dz].join(",")))
     );
   });
+  if (sidewalk) {
+    if (tile.bridge || armOnly || !paved) throw Error("Footway on an ineligible section");
+    let roads = 0,
+      arms = 0;
+    for (const [dx, dz] of dirs) {
+      const bit = 1 << (dx === 0 ? (dz > 0 ? 0 : 2) : dx > 0 ? 1 : 3);
+      arms |= bit;
+      if (p.tiles[(z + dz) * p.size + x + dx]?.road) roads |= bit;
+    }
+    footways(cs, keyCell[0], keyCell[1], roads, arms, ({ part, tint: shade, x0, x1, z0, z1 }) => {
+      ground.face(part, "stone", shade, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]);
+    });
+  }
   for (const [dx, dz] of dirs) {
     if (armOnly && (armOnly[0] !== dx || armOnly[1] !== dz)) continue;
     const nx = x + dx,
@@ -352,7 +376,12 @@ export function road(
         lane(0, right);
       } else lane(left, right);
     };
-    strip(-half, half, tint, tile.bridge ? "bridge-deck" : "path");
+    strip(
+      -half,
+      half,
+      sidewalk && !n.road ? pavingTint.walk : tint,
+      tile.bridge ? "bridge-deck" : "path",
+    );
     if (tile.bridge) {
       const pitch = Math.min(0.37, cs * 0.15),
         boards = Math.max(2, Math.ceil((stop - start) / pitch));
