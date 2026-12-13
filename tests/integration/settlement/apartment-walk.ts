@@ -15,6 +15,7 @@ export function apartmentWalk(
   mesh: SiteGeometry,
   host: SitePlacement,
   count: number,
+  inspectOnly = false,
 ) {
   const pose = sitePose(host, plan.cellSize),
     angle = (pose.turn * Math.PI) / 2;
@@ -85,6 +86,13 @@ export function apartmentWalk(
       const r = 0.56;
       const enter = bank ? piece.left - r : piece.right + r,
         back = bank ? piece.right + r : piece.left - r;
+      if (inspectOnly) {
+        // Follow the measured clear line to look at the actual body.
+        // Usable support does not require an orbit around every item.
+        toward(piece.x, gate.z);
+        toward(enter, gate.z);
+        return true;
+      }
       const farZ = piece.z < gate.z ? piece.rear - r : piece.Z + r;
       expect(Math.max(piece.rear - gate.z, gate.z - piece.Z)).toBeGreaterThan(r);
       toward(enter, gate.z);

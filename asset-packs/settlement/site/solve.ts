@@ -883,6 +883,11 @@ export function solveSite(
       if (!missing || strongerTrialFailure(missing.reason, error.reason) !== missing.reason)
         missing = error;
     };
+    const socketUnavailable = registry.reportFittedGaps
+      ? () => {
+          remember(new AssessmentGap("IncompleteContext"));
+        }
+      : undefined;
     const verifyTrial = observed
       ? (plan: SitePlan) => verifySite(request, plan, registry, budget)
       : prepareSiteTrialVerifier(request, registry, budget);
@@ -911,7 +916,7 @@ export function solveSite(
           options.acceptCandidate,
         ),
       (plan) =>
-        verifySite(request, plan, registry) &&
+        verifySite(request, plan, registry, undefined, undefined, socketUnavailable) &&
         (!observed || preservesSite(request, plan, observed, registry, budget)),
       observed ? 1 : freshTerrainTrials,
       options.trace,

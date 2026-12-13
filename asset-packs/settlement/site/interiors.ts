@@ -36,6 +36,7 @@ type FloorObservation =
  * @param observation - Read the posed floor phase or just the independent
  * native prerequisites of a provably detached owner. Unplaced trials otherwise
  * keep their original optimistic envelope.
+ * @param socketUnavailable - Optional notice of missing native socket evidence.
  * @returns Local free volumes measured from both LODs. Legacy grants use centred
  * quads; scoped grants prove a specific gate and a full retained triangle pair.
  * A sloped roof or the bottom of the foundation
@@ -45,6 +46,7 @@ export function interiorFloors(
   stock: SiteStockRegistry,
   budget?: SpatialBudget,
   observation?: FloorObservation,
+  socketUnavailable?: () => void,
 ) {
   const result = new Map<string, Floor>();
   const detached =
@@ -224,6 +226,7 @@ export function interiorFloors(
       stock,
       budget,
       withoutFrontage(owner.id) ? "without-frontage" : undefined,
+      socketUnavailable,
     );
     if (!floors) return;
     for (const [id, floor] of floors) result.set(id, floor);
@@ -486,12 +489,14 @@ function fixedFloorInput(request: SiteRequest): boolean {
 /** @param request - Exact frozen request for one fresh local placement invocation.
  * @param stock - Its exact installed provider and policy graph, never a current lookup.
  * @param budget - That invocation's fence, including cancellation.
+ * @param socketUnavailable - Keep a missing proof distinct from a geometric refusal.
  * @returns One positive-only memo, private to tentative verification, if it is
  * safe. It has no command identity or cross-attempt lifetime. */
 export function prepareTrialFloorReader(
   request: SiteRequest,
   stock: SiteStockRegistry,
   budget: SpatialBudget,
+  socketUnavailable?: () => void,
 ): TrialFloorReader | undefined {
   const owners = [...new Set(request.items.flatMap(({ bay }) => (bay ? [bay.owner] : [])))];
   if (!owners.length || !fixedFloorInput(request)) return;
@@ -510,9 +515,13 @@ export function prepareTrialFloorReader(
       phase += connected ? "1" : "0";
     }
     if (complete && previous?.phase === phase) return previous.floor;
-    const floor = interiorFloors(request, stock, undefined, {
-      posedFrontage: (owner) => front.has(owner),
-    });
+    const floor = interiorFloors(
+      request,
+      stock,
+      undefined,
+      { posedFrontage: (owner) => front.has(owner) },
+      socketUnavailable,
+    );
     budget.spend(0);
     // An unavailable surface has not been proved, even in a repeated phase.
     if (!floor || !complete) return floor;

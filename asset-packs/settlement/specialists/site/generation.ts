@@ -200,7 +200,7 @@ export async function siteGeneration(
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
         const relational = standaloneRelational || (successor && snapshot.head.revision === 0);
-        const { pairedMeasurement, freshScopeAlternative } = admitSiteSource(
+        const { pairedMeasurement, freshScopeAlternative, fittedContacts } = admitSiteSource(
           ticket.ir,
           kit,
           snapshot.head.revision,
@@ -291,6 +291,7 @@ export async function siteGeneration(
                 inventory.groups,
                 cost.survey,
                 ids,
+                fittedContacts,
               );
               if (plan.kind === "Ready") {
                 if (successor && ids && plan.decisions.some((d) => d.supports.length))
@@ -367,8 +368,20 @@ export async function siteGeneration(
           checkDistricts(request, candidate, kit, budget && { budget, signal }) &&
           (!observation || preservesSite(request, candidate, observation, stock)) &&
           checkSiteDecisions(metadata, stock, request, joined.decisions, joined.edges);
-        if (!verifySite(request, proposed, stock) || !accepts(proposed))
-          return { kind: "Unresolved", reason: "RejectedAssignment" };
+        const floorObservation = stock.reportFittedGaps ? { missing: false } : undefined;
+        const socketUnavailable = floorObservation
+          ? () => {
+              floorObservation.missing = true;
+            }
+          : undefined;
+        if (
+          !verifySite(request, proposed, stock, undefined, undefined, socketUnavailable) ||
+          !accepts(proposed)
+        )
+          return {
+            kind: "Unresolved",
+            reason: floorObservation?.missing ? "IncompleteContext" : "RejectedAssignment",
+          };
         // The realizer cannot choose whether a terminal is free. Inspect the
         // source and the complete constructive closure on this exact attempt.
         // No observed roster, saved pose or assigned deck can be rewritten.
@@ -514,10 +527,19 @@ export async function siteGeneration(
         !checkSiteDecisions(metadata, stock, trial.request, trial.decisions, trial.edges) ||
         !(trial.observation
           ? preservesSite(trial.request, trial.plan, trial.observation, stock)
-          : availableSurvey(snapshot, trial.request)) ||
-        !matches(after, trial, kit)
+          : availableSurvey(snapshot, trial.request))
       )
         return false;
+      const floorObservation = stock.reportFittedGaps ? { missing: false } : undefined;
+      const socketUnavailable = floorObservation
+        ? () => {
+            floorObservation.missing = true;
+          }
+        : undefined;
+      if (!matches(after, trial, kit, undefined, undefined, socketUnavailable))
+        return floorObservation?.missing
+          ? { kind: "Unresolved", reason: "IncompleteContext" }
+          : false;
       return checkWalkApproach(kit, snapshot, ticket.ir, trial, options.walkApproach, signal);
     },
     committed(_outcome, _context, winner) {

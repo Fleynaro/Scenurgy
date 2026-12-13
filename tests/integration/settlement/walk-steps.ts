@@ -16,6 +16,8 @@ import { withGalleryGround } from "./gallery-walk";
  * furniture owners that must be visible within arm's reach along the walk.
  * @param stop - Optional final threshold. Only a real obstacle at this
  * exact delivered leaf may stop the outbound journey instead of crossing.
+ * @param sightM - Exact optical probe distance from a reached station;
+ * defaults to the existing arm-length inspection, not a pickup grant.
  * @returns Actual moved ticks. Releasing a stride or touching the landing
  * cannot replace the full ascent, round trip and real street return. */
 export async function walkSteps(
@@ -26,6 +28,7 @@ export async function walkSteps(
   n: number,
   visit: readonly string[] = [],
   stop?: { readonly part: string; readonly plane: Vec3 },
+  sightM = 1.12,
 ) {
   const measured = siteFlights(mesh, plan);
   if (!measured) throw Error("Missing mechanical receipt");
@@ -117,13 +120,18 @@ export async function walkSteps(
             const dx = (b.min[0] + b.max[0]) / 2 - X,
               dz = (b.min[2] + b.max[2]) / 2 - Z,
               l = Math.hypot(dx, dz);
-            if (!(l > 0.01 && l < 2.25)) continue;
-            const hit = surfaces.inspect(
-              [X, Y + (b.max[1] - Y) * 0.5, Z],
-              [dx / l, 0, dz / l],
-              1.12,
-            );
-            if (hit?.owner === id) remaining.delete(id);
+            if (!(l > 0.01 && l < Math.max(2.25, sightM + 1))) continue;
+            // An optical check is not an occupancy proxy; it must hit
+            // parts of this exact owner and no intervening native wall.
+            const heights = sightM === 1.12 ? [0.5] : [0.5, 0.25, 0.75];
+            if (
+              heights.some(
+                (height) =>
+                  surfaces.inspect([X, Y + (b.max[1] - Y) * height, Z], [dx / l, 0, dz / l], sightM)
+                    ?.owner === id,
+              )
+            )
+              remaining.delete(id);
           }
           const pose = controller.snapshot();
           if (!pose) throw Error("No stance");

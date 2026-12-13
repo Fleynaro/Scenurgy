@@ -251,6 +251,7 @@ export interface SiteStockRecipe {
  * @param landscape - Optional single installed replacement for the connected site field.
  * @param roadProfile - Installed running-surface contract for this exact stock revision.
  * @param catalog - Authenticated subtype index required by opt-in measured predicate links.
+ * @param reportFittedGaps - Linker's exact fitted source edition; never from a request.
  * @returns Read-only lookup by wire key and exact catalog offer. */
 export function siteStockRegistry(
   recipes: readonly SiteStockRecipe[],
@@ -264,6 +265,7 @@ export function siteStockRegistry(
     readonly output: string;
     readonly requiresTechnology?: string;
   }[] = [],
+  reportFittedGaps = false,
 ) {
   const technologies = new Set<string>();
   const externalUses = new Map<string, string>();
@@ -396,6 +398,7 @@ export function siteStockRegistry(
     ),
     rows: Object.freeze([...forms.values()]),
     hasWalkApproach,
+    ...(reportFittedGaps && { reportFittedGaps: true as const }),
     technologies: Object.freeze([...technologies].sort()),
     externalTechnology: (provider: string, output: string) =>
       externalUses.get(provider + "/" + output),

@@ -2,7 +2,12 @@ import { regionalTechnologySitePack, technologyAvailability } from "./technology
 import { projectRegionalContinuation, supportsRegionalContinuation } from "./regional-continuation";
 import { projectRegions } from "./regional";
 import { frontageScopesConflict, frontageZoneLimit } from "../../site/regions/contracts";
-import { socketTargets, checkSocketTargets } from "./socket-source";
+import {
+  socketTargets,
+  checkSocketTargets,
+  fittedServicePairs,
+  type SocketTargets,
+} from "./socket-source";
 import { checkDirectPlanarLinks } from "./planar-links";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
@@ -32,6 +37,7 @@ import type { RelationRecord } from "@scenurgy/world";
 import type { SiteDecision } from "./decisions";
 import {
   supportsCountedRelationalSiteSource,
+  supportsFittedContactSource,
   supportsRelationalSiteSource,
 } from "./relational-source-edition";
 import { sitePopulations } from "./populations";
@@ -193,11 +199,14 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     );
   const graphs = componentGraphs(ir, kit.metadata, kit.stock);
   const scoped = kit.stock.rows.some((r) => r.socketOperation);
+  const fitted = supportsFittedContactSource(kit.metadata);
+  let fittedContacts: SocketTargets | undefined;
   if (scoped) {
     // A worker must not be able to remove all requested sockets and
     // thereby turn the result into a legacy ticket lacking its source.
     ensure(revision === 0);
-    socketTargets(ir, kit.stock);
+    const direct = socketTargets(ir, kit.stock, fitted);
+    if (fitted) fittedContacts = direct;
   }
   const occupied = kit.stock.hasMeasurements && revision !== 0;
   if (occupied) ensure(ir.expectedRevision === revision, "RejectedAssignment");
@@ -259,6 +268,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
   return {
     pairedMeasurement: measurements.some(({ peer }) => peer !== undefined),
     freshScopeAlternative: false,
+    fittedContacts,
   };
 }
 
@@ -475,6 +485,9 @@ export async function checkSiteSource(
     ensure(priorRevision === 0);
   const measured = recoverSiteMeasurements(ir, request, proof.edges, ground, kit, account);
   ensure(canonicalJson(measured.demands) === canonicalJson(request.measurements ?? []));
+  const fittedContacts = supportsFittedContactSource(kit.metadata)
+    ? socketTargets(ir, kit.stock, true)
+    : undefined;
   if (relational || measured.closure) {
     const projection = survey ?? { remaining: 2_000_000, regions: new WeakMap() };
     const counted = allowsCountedSiteSource(kit.metadata);
@@ -513,6 +526,8 @@ export async function checkSiteSource(
       kit.stock,
       inventory?.groups ?? [],
       projection,
+      undefined,
+      fittedContacts,
     );
     if (projected.kind === "Unresolved") throw new ProjectionFault(projected.reason);
     const items = new Map(request.items.map((piece) => [piece.id, piece]));
@@ -564,4 +579,7 @@ export async function checkSiteSource(
     (kit.promenades && requestedPassage(ir))
   )
     checkReachSource(ir, request, kit);
+  // The original ticket, selected roles, decisions, and edges have all been
+  // compared independently. This index is not read from the archive.
+  return fittedServicePairs(request, kit.stock, fittedContacts);
 }

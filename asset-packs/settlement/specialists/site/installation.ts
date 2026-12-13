@@ -7,6 +7,7 @@ import {
 } from "./source-core";
 import {
   countedRelationalSourceSitePack,
+  fittedContactSourceSitePack,
   relationalSourceSitePack,
 } from "./relational-source-edition";
 import { layeredRoadSitePack } from "./roads";
@@ -307,7 +308,10 @@ export async function installSiteProviders(
     relationReaders.length > 1 ||
     (sourceCore !== undefined && relationReaders.length > 0) ||
     relationReaders.some(
-      (p) => p !== relationalSourceSitePack && p !== countedRelationalSourceSitePack,
+      (p) =>
+        p !== relationalSourceSitePack &&
+        p !== countedRelationalSourceSitePack &&
+        p !== fittedContactSourceSitePack,
     ) ||
     semantics.some(
       (p) =>
@@ -1038,6 +1042,7 @@ export async function installSiteProviders(
       sections[0]?.roadProfile,
       metadata,
       paths.flatMap((p) => p.externalStock ?? []),
+      relationReaders[0] === fittedContactSourceSitePack,
     ),
   });
   if (sourceCore) linkRetainedSourceCore(metadata, core.pin, sourceCore);

@@ -14,6 +14,8 @@ import {
   type TypedSiteSource,
 } from "./typed-source";
 import { siteFacingOperation, supportsSiteOrientation } from "./orientation";
+import { socketServiceKey } from "./socket-source";
+import { supportsFittedContactSource } from "./relational-source-edition";
 import { supportsSpatialPalette } from "./palette";
 import { matchesParcel } from "../../site/parcel";
 import {
@@ -267,6 +269,7 @@ export async function prepareBatch(
 }
 /** @param view - Joined writer state or recovered checkpoint. @param trial - Exact expected records.
  * @param cold - Optional independently measured readback of the same frozen restore.
+ * @param socketUnavailable - Observe a missing required native floor at the writer fence.
  * @returns Whether each concrete identity, pose, recipe and relationship can be read back. */
 export function matches(
   view: WorldView,
@@ -274,9 +277,17 @@ export function matches(
   installation: SiteInstallation,
   observe?: ReturnType<typeof collectReadback>["observe"],
   cold?: ColdDistrictMeasurements,
+  socketUnavailable?: () => void,
 ) {
   if (
-    !verifySite(trial.request, trial.plan, installation.stock, undefined, observe) ||
+    !verifySite(
+      trial.request,
+      trial.plan,
+      installation.stock,
+      undefined,
+      observe,
+      socketUnavailable,
+    ) ||
     !checkDistricts(trial.request, trial.plan, installation, undefined, cold)
   )
     return false;
@@ -479,10 +490,16 @@ async function recoverSite(
     const batch = journal.batchAtRevision(entry.revision);
     if (!batch || batch.outcome.hash !== entry.fingerprint) throw Error("Site intent mismatch");
     cold = ColdDistrictMeasurements.open(entry.data.request, entry.data.plan, kit);
-    validateRecord(entry.data, kit, cold);
     const prior = checked;
+    const pending = validateRecord(
+      entry.data,
+      kit,
+      cold,
+      !prior && supportsFittedContactSource(kit.metadata),
+    );
+    let contacts: ReadonlySet<string> | undefined;
     if (entry.data.siteSource !== undefined || needsSiteSource(entry.data.request, kit, !prior))
-      await checkSiteSource(
+      contacts = await checkSiteSource(
         entry.data.siteSource,
         entry.data.request,
         {
@@ -505,6 +522,7 @@ async function recoverSite(
             before: prior,
           },
       );
+    if (pending?.some((key) => !contacts?.has(key))) throw Error("Missing fitted service witness");
     if (
       prior &&
       (!entry.delta ||
@@ -862,19 +880,32 @@ function recordServiceFacts(before: SiteRecord, facts: readonly RelationRecord[]
 }
 /** @param data - One retained complete survey. @param kit - Independently pinned evidence.
  * @param cold - Memo for the exact immutable record in one cold reader invocation.
- * Validate actual geometry, finite role coverage, durable type membership and service interfaces. */
-function validateRecord(data: SiteRecord, kit: SiteInstallation, cold?: ColdDistrictMeasurements) {
+ * @param deferFitted - Cold genesis with independent original contact source reading.
+ * @returns The outstanding pairs to check before returning any scoped read.
+ * Other callers still require proximity. */
+function validateRecord(
+  data: SiteRecord,
+  kit: SiteInstallation,
+  cold?: ColdDistrictMeasurements,
+  deferFitted = false,
+) {
   const { metadata, stock } = kit;
+  const floorObservation = deferFitted ? { missing: false } : undefined;
+  const socketUnavailable = floorObservation
+    ? () => {
+        floorObservation.missing = true;
+      }
+    : undefined;
   if (
     !Array.isArray(data.edges) ||
     data.edges.length > 6400 ||
     Object.hasOwn(data.plan, "siteSource") ||
     Object.hasOwn(data.request, "siteSource") ||
-    !verifySite(data.request, data.plan, stock) ||
+    !verifySite(data.request, data.plan, stock, undefined, undefined, socketUnavailable) ||
     !checkDistricts(data.request, data.plan, kit, undefined, cold) ||
     !checkSiteDecisions(metadata, stock, data.request, data.decisions, data.edges)
   )
-    throw Error("Invalid site survey");
+    throw Error(floorObservation?.missing ? "IncompleteContext" : "Invalid site survey");
   // Historical catalogs cannot acquire the meaning of a new predicate from forged
   // worker data or a checkpoint carrying an otherwise well-shaped feature mask.
   if (data.request.links.some((l) => l.terminals !== undefined)) {
@@ -930,10 +961,15 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation, cold?: ColdDist
       .map((l) => owner(l.from) + "/" + owner(l.to)),
   );
   const services = new Set<string>();
+  let pending: string[] | undefined;
   for (const edge of data.edges as readonly RelationRecord[]) {
     const key = edge.from + "/" + edge.to;
-    if (edge.relation !== supportRelation || !near.has(key) || services.has(key))
+    if (edge.relation !== supportRelation || services.has(key))
       throw Error("Missing service witness");
+    if (!near.has(key)) {
+      if (!deferFitted) throw Error("Missing service witness");
+      (pending ??= []).push(socketServiceKey(edge.from.slice(5), edge.to.slice(5)));
+    }
     services.add(key);
   }
   const fitted = pairStations(
@@ -950,4 +986,5 @@ function validateRecord(data: SiteRecord, kit: SiteInstallation, cold?: ColdDist
   );
   if (typeof fitted === "string" || canonicalJson(fitted) !== canonicalJson(data.request.items))
     throw Error("Invalid service interface");
+  return pending;
 }

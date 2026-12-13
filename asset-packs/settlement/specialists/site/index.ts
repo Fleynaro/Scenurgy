@@ -43,6 +43,7 @@ export {
 } from "./source-core";
 export {
   countedRelationalSourceSitePack,
+  fittedContactSourceSitePack,
   relationalSourceSitePack,
 } from "./relational-source-edition";
 export type { SiteDecision } from "./decisions";

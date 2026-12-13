@@ -195,6 +195,7 @@ function observe(grant: SiteFloorSocket, contact: Contact) {
  * @param request - Survey pitch and seed. @param stock - Installed capabilities.
  * @param budget - Shared search account.
  * @param delivery - Observed detached host phase, not an optimistic connection.
+ * @param unavailable - Optional observer of a missing required native measurement.
  * @returns Directly measured room support per dependent. Observe both tiers exactly once for the whole host,
  * not once per furnishing. Only the small active grant set sees each face. */
 export function socketFloors(
@@ -204,8 +205,10 @@ export function socketFloors(
   stock: SiteStockRegistry,
   budget?: SpatialBudget,
   delivery?: SupportDelivery,
+  unavailable?: () => void,
 ) {
   const refuse = (unknown = false) => {
+    if (unknown) unavailable?.();
     if (budget)
       throw new SiteFloorBearingFailure(unknown ? "IncompleteContext" : "RejectedAssignment");
   };

@@ -1,5 +1,10 @@
 import { projectRegionalContinuation, regionalContinuationClause } from "./regional-continuation";
-import { socketTargets } from "./socket-source";
+import {
+  fittedServicePairs,
+  socketServiceKey,
+  socketTargets,
+  type SocketTargets,
+} from "./socket-source";
 import { planarSiteKind, planarSiteLink, planarSiteNetwork } from "./planar-links";
 import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
 import { demandedLandings } from "../../site/landings";
@@ -97,6 +102,7 @@ function prepare(
   stock: SiteStockRegistry,
   budget?: ProjectionBudget,
   identities?: SiteIdentities,
+  fittedContacts?: SocketTargets,
 ) {
   const { ir } = expanded;
   ensure(!ir.overrides.length && !ir.commit.groups?.length && !ir.commit.allowPartial);
@@ -634,12 +640,23 @@ function prepare(
           ensure(cells >= g.occupied[0] && cells <= g.occupied[1], "RejectedAssignment");
         }
       if (typeof fitted === "string") throw new ProjectionFault(fitted);
+      const scoped =
+        !identities && fittedContacts?.size
+          ? fittedServicePairs({ ...base, items: fitted }, stock, fittedContacts)
+          : undefined;
+      // Only the synthetic prefix can change. An independently authored near
+      // bound may use the exact same three operands, and must still survive.
+      const checked = scoped?.size
+        ? routes.filter(
+            (l, i) => i >= services.length || !scoped.has(socketServiceKey(l.from, l.to)),
+          )
+        : routes;
       return freezeData({
         ...base,
         ...(measured.length && { measurements: measured }),
         seed,
         items: fitted,
-        links: routes,
+        links: checked,
       });
     },
   };
@@ -655,9 +672,10 @@ export function projectSite(
   populations: readonly SitePopulation[] = [],
   budget?: ProjectionBudget,
   identities?: SiteIdentities,
+  fittedContacts?: SocketTargets,
 ): ReturnType<typeof prepare> | GenerationUnresolved {
   try {
-    return prepare(expanded, catalog, populations, stock, budget, identities);
+    return prepare(expanded, catalog, populations, stock, budget, identities, fittedContacts);
   } catch (error) {
     if (error instanceof ProjectionFault) return { kind: "Unresolved", reason: error.reason };
     throw error;

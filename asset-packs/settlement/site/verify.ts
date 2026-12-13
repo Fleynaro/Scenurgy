@@ -70,6 +70,7 @@ function sameStyle(a: SiteStyle, b: SiteStyle): boolean {
  * @param registry - Exact linked stock and survey assessments.
  * @param budget - Worker-only shared account. Readback is independently bounded.
  * @param observe - Optional terminal placement observer. Failed trials are never issued.
+ * @param socketUnavailable - Exact native socket was required but could not be observed.
  * @param plan - Candidate/wire plan. @returns False for any malformed or unproven obligation. */
 export function verifySite(
   r: SiteRequest,
@@ -77,8 +78,18 @@ export function verifySite(
   registry: SiteStockRegistry = defaultSiteStock,
   budget?: SpatialBudget,
   observe?: (placement: SitePlacement) => StockObservation | undefined,
+  socketUnavailable?: () => void,
 ): boolean {
-  return verifyCandidate(r, plan, registry, budget, undefined, observe);
+  return verifyCandidate(
+    r,
+    plan,
+    registry,
+    budget,
+    undefined,
+    observe,
+    undefined,
+    socketUnavailable,
+  );
 }
 
 /** @param request - Complete authorized tuple for one fresh assignment search.
@@ -91,9 +102,23 @@ export function prepareSiteTrialVerifier(
   registry: SiteStockRegistry,
   budget: SpatialBudget,
 ) {
-  const reader = prepareTrialFloorReader(request, registry, budget);
+  const socketUnavailable = registry.reportFittedGaps
+    ? () => {
+        throw new AssessmentGap("IncompleteContext");
+      }
+    : undefined;
+  const reader = prepareTrialFloorReader(request, registry, budget, socketUnavailable);
   return (plan: SitePlan) =>
-    verifyCandidate(request, plan, registry, budget, undefined, undefined, reader);
+    verifyCandidate(
+      request,
+      plan,
+      registry,
+      budget,
+      undefined,
+      undefined,
+      reader,
+      socketUnavailable,
+    );
 }
 
 /** @param r - Exact authored obligations. @param plan - Fresh detached orientation trial.
@@ -116,6 +141,7 @@ export function verifyTerminalCandidate(
  * @param spendFace - Only a new terminal search incurs this extra geometry cost.
  * @param observe - Optional native slot consumer.
  * @param trialFloor - Private positive-only local reading cache for this candidate search.
+ * @param socketUnavailable - Report absent native evidence without treating it as a false measurement.
  * @returns The common independent verdict, preserving original gap classification. */
 function verifyCandidate(
   r: SiteRequest,
@@ -125,11 +151,23 @@ function verifyCandidate(
   spendFace?: () => void,
   observe?: (placement: SitePlacement) => StockObservation | undefined,
   trialFloor?: ReturnType<typeof prepareTrialFloorReader>,
+  socketUnavailable?: () => void,
 ): boolean {
   try {
     if (r.measurements !== undefined && !validSiteMeasurements(r.measurements)) return false;
     const measured = r.measurements && observeSiteMeasurements(r.measurements, observe, budget);
-    if (!measure(r, plan, registry, budget, spendFace, measured?.observe ?? observe, trialFloor))
+    if (
+      !measure(
+        r,
+        plan,
+        registry,
+        budget,
+        spendFace,
+        measured?.observe ?? observe,
+        trialFloor,
+        socketUnavailable,
+      )
+    )
       return false;
     if (measured?.exhausted()) {
       if (budget) throw new AssessmentGap("BudgetExceeded");
@@ -159,6 +197,7 @@ function verifyCandidate(
  * @param r - Admitted roots. @param plan - Candidate cell and stock records.
  * @param observe - Independent native slot observation.
  * @param trialFloor - Optional scoped positive floor receipt reader; never supplied by replay.
+ * @param socketUnavailable - Read observer for incomplete authored socket proofs.
  * @returns True only after metadata, field, support, hydrographic and transport probes pass. */
 function measure(
   r: SiteRequest,
@@ -168,6 +207,7 @@ function measure(
   spendFace?: () => void,
   observe?: (placement: SitePlacement) => StockObservation | undefined,
   trialFloor?: ReturnType<typeof prepareTrialFloorReader>,
+  socketUnavailable?: () => void,
 ): boolean {
   if (
     siteIssue(r, registry) ||
@@ -429,12 +469,18 @@ function measure(
   const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
   const interiors = trialFloor
     ? trialFloor(plan, byOwner)
-    : interiorFloors(r, registry, undefined, {
-        posedFrontage(owner) {
-          const pose = byOwner.get(owner);
-          return !!pose && hasFrontage(pose, plan);
+    : interiorFloors(
+        r,
+        registry,
+        undefined,
+        {
+          posedFrontage(owner) {
+            const pose = byOwner.get(owner);
+            return !!pose && hasFrontage(pose, plan);
+          },
         },
-      });
+        socketUnavailable,
+      );
   if (!interiors) return false;
   const extents = new Map<string, SiteBounds>();
   const hostIds = new Set<string>();
