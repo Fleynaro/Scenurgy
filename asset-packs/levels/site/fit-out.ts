@@ -14,7 +14,7 @@ import { bayId, verifyInfill } from "./read-infill";
  * attachment uses +Z at the exterior plane. Move along its local normal
  * to the *rear* of its clearance, never to the building's bounding box.
  * A rotated or offset root requires another adapter, not a best guess. */
-function mouth(h: SiteOpenSlab): Socket {
+export function slabPort(h: SiteOpenSlab): Socket {
   const { pose, version, required, clearance, tolerance } = h.entry;
   const [x, y, z] = pose.position;
   if (
@@ -47,18 +47,8 @@ function mouth(h: SiteOpenSlab): Socket {
     h.halfWidth > 32 ||
     h.halfDepth > 32 ||
     h.height > 8 ||
-    h.stations.length < 2 ||
-    h.stations.length > 14 ||
-    h.stations.length % 2 ||
     h.approach.length < 1 ||
-    h.approach.length > 8 ||
-    h.stations.some(
-      (station, i) =>
-        !Number.isFinite(station) ||
-        station - (h.stations[i - 1] ?? -h.halfDepth) < 2 ||
-        station > h.halfDepth - 2,
-    ) ||
-    h.stations[h.stations.length / 2] !== -(h.stations[h.stations.length / 2 - 1] ?? 0)
+    h.approach.length > 8
   )
     throw RangeError("Not an open rectangular slab");
   return {
@@ -69,6 +59,26 @@ function mouth(h: SiteOpenSlab): Socket {
     height: clearance.max[1],
     via: "entry",
   };
+}
+
+/** @param h - Single plate. @returns Entry, only with the transverse
+ * backing the original partition edition requires. */
+function mouth(h: SiteOpenSlab): Socket {
+  const port = slabPort(h);
+  if (
+    h.stations.length < 2 ||
+    h.stations.length > 14 ||
+    h.stations.length % 2 ||
+    h.stations.some(
+      (station, i) =>
+        !Number.isFinite(station) ||
+        station - (h.stations[i - 1] ?? -h.halfDepth) < 2 ||
+        station > h.halfDepth - 2,
+    ) ||
+    h.stations[h.stations.length / 2] !== -(h.stations[h.stations.length / 2 - 1] ?? 0)
+  )
+    throw RangeError("Not an open rectangular slab");
+  return port;
 }
 
 /** Native fitted floor, ceiling, lighting, liners and aligned openings.

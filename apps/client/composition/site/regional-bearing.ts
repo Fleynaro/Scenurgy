@@ -24,9 +24,10 @@ import {
   literalScale,
   literalTick,
 } from "@scenurgy/settlement-pack/transport/literal-exact";
+import { measurePavementEnd } from "@scenurgy/settlement-pack/transport/pavement-end";
 import { materializeNativeRoadStrip } from "@scenurgy/settlement-pack/transport/native-road-span";
 import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
-import type { WorldJournal } from "@scenurgy/world";
+import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { fingerprint } from "../../rendering/site/display-hash";
@@ -58,7 +59,7 @@ type NativeStrip = Extract<
   Awaited<ReturnType<typeof materializeNativeRoadStrip>>,
   { kind: "Built" }
 >;
-type Services = {
+export type RegionalBearingServices = {
   readonly pool: SiteCompute;
   readonly telemetry: Telemetry;
   readonly trace: TraceCarrier;
@@ -266,8 +267,9 @@ export async function inspectHeldSettlementBearing(
   kit: SiteInstallation,
   hold: DurableId,
   widthMm: number,
-  services: Services,
+  services: RegionalBearingServices,
   signal: AbortSignal,
+  frontage?: { readonly restored?: AssetBinding },
 ) {
   const { telemetry, trace } = services;
   const span = telemetry.start("site.regional.bearing", {}, telemetry.extract(trace));
@@ -280,6 +282,7 @@ export async function inspectHeldSettlementBearing(
       widthMm,
       { ...services, trace: telemetry.inject(span) },
       signal,
+      frontage,
     );
     span.setAttribute("site.bearing.outcome", result.kind);
     if (result.kind === "Unresolved") span.setAttribute("site.bearing.reason", result.reason);
@@ -302,8 +305,9 @@ async function prepareBearing(
   kit: SiteInstallation,
   hold: DurableId,
   widthMm: number,
-  { pool, telemetry, trace }: Services,
+  { pool, telemetry, trace }: RegionalBearingServices,
   signal: AbortSignal,
+  frontage?: { readonly restored?: AssetBinding },
 ) {
   signal.throwIfAborted();
   if (
@@ -313,7 +317,7 @@ async function prepareBearing(
     widthMm % 250
   )
     return unresolved("Unsupported");
-  const held = await reopenHeldSettlement(journal, kit, hold, signal);
+  const held = await reopenHeldSettlement(journal, kit, hold, signal, frontage?.restored);
   if (held.kind !== "Source") return held;
   const { scope, source, request, carrier, current, choice } = held;
   const plan = profile(held, widthMm);
@@ -398,7 +402,7 @@ async function prepareBearing(
     const bed = measuredGround(ground, piece.local, reviewedDatum, maxSourceFaces - examinedFaces);
     if (typeof bed === "string") return unresolved(bed);
     examinedFaces += bed.testedFaces;
-    observed.push({ ...piece, ground, size, bed, hash: actualHash });
+    observed.push({ ...piece, ground, obstacles, size, bed, hash: actualHash });
   }
   const sourcePages = observed.map(({ cell, nativeMm, hash, size }) => ({
     cell,
@@ -489,6 +493,14 @@ async function prepareBearing(
     layouts.push({ level, stock, digest: await sheetHashes(stock.layer) });
     if (!current()) return unresolved("Stale");
   }
+  const port = frontage
+    ? await proveFrontage(held, plan.originMm, widthMm, bedMm, observed, layouts, signal)
+    : undefined;
+  if (frontage && !port) return unresolved("IncompleteContext");
+  if (port) {
+    charge += port.bytes;
+    if (charge > scope.maxBytes) return unresolved("BudgetExceeded");
+  }
   const digest = await canonicalHash({
     ...common,
     bedMm,
@@ -505,5 +517,125 @@ async function prepareBearing(
     candidate,
     layouts,
     plots: choice.plots,
+    ...(port && { frontage: port, liveClaims: held.claims, tract: carrier.owner }),
   };
+}
+
+const frontageWidthMm = 1500;
+const frontageHeadroomMm = 2000;
+const frontageCollarM = 0.125;
+type ObservedSoil = Piece & {
+  readonly ground: Sheet;
+  readonly obstacles: Exclude<ReturnType<typeof observeRoadObstructions>, string | undefined>;
+};
+type PreparedTier = { readonly level: 0 | 2; readonly stock: NativeStrip };
+
+export interface VerifiedRegionalFrontage {
+  readonly worldMm: Vec3;
+  readonly outward: Cell;
+  readonly page: Cell;
+  readonly plot: string;
+  readonly widthMm: number;
+  readonly headroomMm: number;
+  readonly digest: string;
+  readonly bytes: number;
+}
+
+/** Find a usable side aperture facing one of the actual held stock plots.
+ * It is measured from the independent optical and contact roadway in every
+ * available tier. A planned front on its own doesn't create a native edge.
+ * No terrain is cropped by rewriting its vertices or projected into
+ * a substitute flat supporting bed. */
+async function proveFrontage(
+  held: Held,
+  originMm: Cell,
+  widthMm: number,
+  bedMm: number,
+  observed: readonly ObservedSoil[],
+  layouts: readonly PreparedTier[],
+  signal: AbortSignal,
+): Promise<VerifiedRegionalFrontage | undefined> {
+  const along = held.scope.edge.axis,
+    across = along === 0 ? 1 : 0;
+  const bedM = bedMm / 1000,
+    topMm = bedMm + thicknessMm;
+  for (const { front, item } of held.choice.plots) {
+    signal.throwIfAborted();
+    if (front[along] !== item.at[along] || front[across] === item.at[across]) continue;
+    const facing = item.at[across] > front[across] ? 1 : -1;
+    const middle = siteChartPointMm(held.chart, [2 * front[0] + 1, 2 * front[1] + 1]);
+    if (!middle) continue;
+    const world: Cell =
+      along === 0
+        ? [middle[0], middle[1] + (facing * widthMm) / 2]
+        : [middle[0] + (facing * widthMm) / 2, middle[1]];
+    const outward: Cell = along === 0 ? [0, facing] : [facing, 0];
+    const worldMm: Vec3 = [world[0], topMm, world[1]];
+    const half = frontageWidthMm / 2000;
+    for (const piece of observed) {
+      const [dx, dz] = [
+        (world[0] - piece.nativeMm[0]) / 1000,
+        (world[1] - piece.nativeMm[1]) / 1000,
+      ];
+      const [radiusX, radiusZ] = along === 0 ? [half, frontageCollarM] : [frontageCollarM, half];
+      const box = { x0: dx - radiusX, x1: dx + radiusX, z0: dz - radiusZ, z1: dz + radiusZ };
+      // Actual terrain quad ownership starts at the first station centre.
+      // This edition requires the whole aperture in one owned page; a
+      // boundary-spanning aperture may not pretend the other half exists.
+      const p = held.chart.pitchMm / 1000;
+      const low = (0.5 - frontierSide / 2) * p,
+        high = low + p * frontierSide;
+      if ([box.x0, box.z0].some((v) => v < low) || [box.x1, box.z1].some((v) => v > high)) continue;
+      if (
+        piece.obstacles.some(
+          ({ span }) =>
+            span.min[0] < box.x1 &&
+            span.max[0] > box.x0 &&
+            span.min[2] < box.z1 &&
+            span.max[2] > box.z0 &&
+            span.min[1] < (topMm + frontageHeadroomMm) / 1000 &&
+            span.max[1] > bedM,
+        )
+      )
+        continue;
+      const measured = [];
+      let bytes = 0;
+      for (const tier of layouts) {
+        const result = measurePavementEnd(
+          {
+            rimM: [dx, topMm / 1000, dz],
+            axis: across === 0 ? 0 : 2,
+            outward: facing,
+            widthMm: frontageWidthMm,
+            headroomMm: frontageHeadroomMm,
+            bedM,
+          },
+          inPage(tier.stock.layer, originMm, piece.nativeMm),
+          piece.ground,
+          signal,
+        );
+        if (result.kind !== "Measured") break;
+        bytes += sheetBytes(result.ground) + sheetBytes(result.pavement);
+        measured.push({
+          level: tier.level,
+          ground: await sheetHashes(result.ground),
+          pavement: await sheetHashes(result.pavement),
+        });
+      }
+      if (measured.length !== layouts.length) continue;
+      const aperture = {
+        worldMm,
+        outward,
+        page: piece.cell,
+        plot: item.id,
+        widthMm: frontageWidthMm,
+        headroomMm: frontageHeadroomMm,
+        bytes,
+      };
+      const digest = await canonicalHash({ aperture, measured, held: held.digest });
+      signal.throwIfAborted();
+      return freezeData({ ...aperture, digest });
+    }
+  }
+  return undefined;
 }

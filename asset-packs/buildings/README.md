@@ -66,3 +66,23 @@ four outside walls. No second parcel, duplicate outer walls, or Gallery
 interior is generated. This edition fits a single ground floor with two
 opposed partition seats, not apartment shafts, arbitrary room networks or
 dense-page replication. See the [door-to-room tests](../../tests/integration/settlement/native-infill.test.ts).
+
+### Fitted storeys
+
+For an installation that also offers [stacked dwellings](stack-fit-out.ts),
+use `fitStoreys(partitions, vertical)` from
+`@scenurgy/buildings-pack/stack-fit-out`, with the two independent
+[Levels contributions](../levels/site/README.md#continuous-links-inside-a-host).
+This is the opt-in Site edition `built:1.2.0`. It keeps the original
+single-floor recipe and adds a second candidate under the **same**
+`built:Housing` and `built:use.Habitable` roles. Set `floors` to 2, 3
+or 4; a higher pin does not become a closed façade or a short house.
+
+[Houses](houses/open-slab.ts) grants a 17–19 m wide, 17–17.8 m deep
+empty body on a dry 23 × 22 m minimum parcel. Floor-to-floor rise is
+2.95–3.30 m, with 210 mm reserved between soffit and deck. The guest gets
+a choice of longitudinal wells, separated from the windows by 1.55 m.
+The entrance, ground bearing and roadway are still the native shell's.
+The centre floor on the ground level remains the one reservable furnishing
+surface. This does not retrofit the Apartments asset: its outer LOD still
+includes solid intermediate slabs and cannot grant an uncut void.

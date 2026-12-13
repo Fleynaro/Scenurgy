@@ -43,3 +43,24 @@ export interface SiteFitOut {
    * through the host's port, independently of the constructor's decisions. */
   readonly verify: (shell: SiteOpenSlab, geometry: SiteGeometry) => boolean;
 }
+
+/** A stack of empty, co-axial, uncut voids; the same outer imprint applies
+ * at each height. A solid inter-storey deck is NOT such a void. The exterior
+ * allows a guest to cut any one of the supplied longitudinal bands all the
+ * way through. Neither bounds nor the presence of a door grant that right. */
+export interface SiteOpenStack extends SiteOpenSlab {
+  /** Walk elevation and clear internal height in the owner's metre frame.
+   * The first elevation must coincide with the SDK port's sill. */
+  readonly storeys: readonly (readonly [floor: number, clear: number])[];
+  /** Unobstructed interior X ranges, without projecting façade elements.
+   * Kept away from glazing by the host. A supplier chooses a fitting band. */
+  readonly wells: readonly (readonly [left: number, right: number])[];
+}
+
+/** Independently pinned upper-storey capability. No routing or appearance
+ * algorithm is selected by this type and ordinary slab guests do not gain it. */
+export interface SiteStackFitOut extends Omit<SiteFitOut, "contract" | "build" | "verify"> {
+  readonly contract: "open-stack/v1";
+  readonly build: (frame: Stock, shell: SiteOpenStack, style: SiteStyle, seed: number) => void;
+  readonly verify: (shell: SiteOpenStack, geometry: SiteGeometry) => boolean;
+}

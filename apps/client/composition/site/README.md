@@ -53,3 +53,39 @@ ownership and frontage update under ordinary World generation; notably,
 a nonlevel parcel needs a shared cut-and-fill replacement before its
 old and new native contacts can coexist. The ordinary Player and
 streaming field are unchanged.
+
+## Publish one verified held frontage
+
+The opt-in [regional frontage package](regional-frontage.ts) composes with
+the ordinary Site GenerationCoordinator and the existing native Routes actor
+recipe. After separately approving the centered v2 hold, a host can
+review and submit a specific native strip and side aperture. An installed
+operation name or copied review cannot acquire authority. There must be an
+eligible, complete flat dry bed on the original field. No original terrain
+contact is removed, replaced, or moved.
+
+A new edge has one durable road owner keyed by the held boundary, independent
+of the requested command nonce. The exact Asset.Bind, Reservation.Use and
+versioned evidence on the prior terrain carrier commit in one F11 batch.
+The underlying app independently reopens the same signed soil and both Routes
+tiers at the final barrier. The actual local 1.5 m opening in the pavement's
+side registers an SDK AttachmentPort facing the selected candidate lot.
+The outward collar does not acquire an invented pavement. The required
+attachment retains
+the same identity at both visual tiers and both tiers retain exactly the
+same collision. The 125 mm collars are checked from real indexed optical
+and native streams and their complete unmodified ground, not from a metadata
+claim. Only the 2–4 incident pages and original finite survey are consulted.
+This first profile requires that the side aperture belongs entirely to one
+of those pages.
+
+[The World regression](../../../../tests/integration/settlement/site-held-frontage.test.ts)
+publishes a 52 m by 2 m road about 6,772 km from the root scope, without
+a pre-existing authored route. It verifies both exact saved LODs, the
+original unchanged Terrain, all old reservations, no new nonce against
+the used hold, and refusal of a raw/copy command and a shifted worker face.
+Havok hits the retained road within the reviewed side and correctly misses
+outside it. The operation stays dormant in Standard/Player; loading or
+flying cannot authorize generation. The aperture is a physical recipient,
+not an already built route to a dwelling, proof of circulation, or a
+permission to spend the remaining held plot.

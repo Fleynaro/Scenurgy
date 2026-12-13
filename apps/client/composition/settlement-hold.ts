@@ -33,7 +33,7 @@ import {
   siteGeneration,
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
-import { WorldFault, type WorldJournal } from "@scenurgy/world";
+import { WorldFault, type AssetBinding, type WorldJournal } from "@scenurgy/world";
 import {
   measuredRegionalClaim,
   readRegionalReservation,
@@ -78,6 +78,7 @@ async function currentSource(
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
   signal: AbortSignal,
+  replay?: { readonly asset: AssetBinding; readonly hold: DurableId },
 ) {
   const { head, view } = snapshot;
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
@@ -89,16 +90,31 @@ async function currentSource(
     if (error instanceof WorldFault && error.code === "BudgetExceeded") return incomplete;
     throw error;
   }
-  const [owner, second] = view.byType(siteRoot, undefined, 2),
-    [carrier] = inventory.assets;
+  const [owner, second] = view.byType(siteRoot, undefined, 2);
+  const carrier = owner && view.asset(owner.id);
+  const used = replay && view.reservationUse(replay.asset.owner);
+  // A cold receipt can reread underlying soil for its own exact already
+  // used asset. It cannot turn that occupied terrain back into a vacancy.
+  if (
+    replay &&
+    (view.asset(replay.asset.owner) !== replay.asset ||
+      view.entity(replay.asset.owner)?.status !== "live" ||
+      replay.asset.frame !== siteFrame ||
+      replay.asset.recipe.catalog !== head.catalog ||
+      !used ||
+      used.obligation !== replay.hold ||
+      used.recipe !== replay.asset.recipe.digest)
+  )
+    return incomplete;
   if (
     head.catalog !== kit.metadata.lock ||
     head.parent ||
     !owner ||
     owner.status !== "live" ||
     second ||
-    inventory.assets.length !== 1 ||
+    inventory.assets.length !== (replay ? 2 : 1) ||
     !carrier ||
+    inventory.assets.some((asset) => asset !== carrier && asset !== replay?.asset) ||
     carrier.owner !== owner.id ||
     carrier.recipe.catalog !== head.catalog
   )
@@ -300,6 +316,7 @@ export async function reopenHeldSettlement(
   kit: SiteInstallation,
   hold: DurableId,
   signal: AbortSignal,
+  restored?: AssetBinding,
 ) {
   signal.throwIfAborted();
   if (!centeredHoldEdition(kit)) return unsupported;
@@ -344,7 +361,13 @@ export async function reopenHeldSettlement(
     edge.upper,
   ] as unknown as DiscoveryEdgeInput);
   if (scope.kind !== "Scoped" || canonicalJson(scope) !== canonicalJson(prior)) return incomplete;
-  const binding = await currentSource(journal, kit, snapshot, signal);
+  const binding = await currentSource(
+    journal,
+    kit,
+    snapshot,
+    signal,
+    restored && { asset: restored, hold },
+  );
   if (binding.kind !== "Source") return binding;
   const { source, carrier } = binding;
   const chart = centeredSiteClaimChart(source.plan);
@@ -390,6 +413,7 @@ export async function reopenHeldSettlement(
     scope,
     terrain: trial.terrain,
     hold: saved.edge,
+    claims: saved.claims,
     digest: saved.digest,
     current,
   } as const;

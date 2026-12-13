@@ -1,4 +1,4 @@
-import type { SiteOpenSlab } from "@scenurgy/settlement-pack/fit-out";
+import type { SiteOpenSlab, SiteOpenStack } from "@scenurgy/settlement-pack/fit-out";
 import {
   projectSiteAsset,
   roadSection,
@@ -61,8 +61,6 @@ export function openHouse(style: SiteStyle, seed: number) {
  * 60 mm slab edge and 1 m projected stoop are the structural terrace contract;
  * registration is checked against emitted stock again after batching. */
 export function recess(p: House, depth: number): SiteOpenSlab {
-  const { x, z } = plan(p),
-    entry = houseEntry(p);
   const left = partitionStops(p, "left"),
     right = partitionStops(p, "right");
   const stations = left.map(([a, b], i) => {
@@ -80,6 +78,15 @@ export function recess(p: House, depth: number): SiteOpenSlab {
       throw RangeError("Uncentred recess");
     stations[j] = -a;
   }
+  return shellOpening(p, depth, stations);
+}
+
+/** @param p - Admitted dimensions of an empty, straight shell.
+ * @param depth - The reserved grade in metres. @param stations - Only actual
+ * coincident points on both wall finishes. @returns The shared entry throat. */
+function shellOpening(p: House, depth: number, stations: readonly number[]): SiteOpenSlab {
+  const { x, z } = plan(p),
+    entry = houseEntry(p);
   const mouth = entry.pose.position[2];
   return {
     socket: houses.key("entry"),
@@ -92,6 +99,46 @@ export function recess(p: House, depth: number): SiteOpenSlab {
       ["base.stone", z, mouth + 0.06],
       ["porch.deck.stone", mouth + 0.06, mouth + 1],
       ["frontage.walk", mouth + 1, depth / 2],
+    ],
+  };
+}
+
+/** @param style - The same native façade controls as the one-storey offer.
+ * @param seed - Instance paint. @param floors - Exact storey count, not
+ * a suggestion to substitute closed wings. @returns A deeper empty shell.
+ * The exterior survey still emits no native Gallery stairs or intermediate
+ * decks at either Site tier. The 21 cm finish zone separates the guest's
+ * soffit from the next floor. */
+export function stackedHouse(style: SiteStyle, seed: number, floors: number): House {
+  if (!Number.isSafeInteger(floors) || floors < 2 || floors > 4)
+    throw RangeError("Not a supported stack");
+  return decodeHouse({
+    ...openHouse(style, seed),
+    floors,
+    width: 17 + 2 * style.richness,
+    depth: 17 + 0.8 * style.richness,
+    storeyHeight: 2.95 + 0.35 * style.richness,
+  });
+}
+
+/** @param p - Open co-axial shell. @param depth - External reserved grade.
+ * @returns Two candidate clear strips kept well away from window fittings.
+ * The native corner staircase's 190 mm risers do not qualify as Site walks;
+ * there is no second staircase, and its asymmetrical masonry seats cannot
+ * grant a transverse partition through the new well. */
+export function stackRecess(p: House, depth: number): SiteOpenStack {
+  const h = shellOpening(p, depth, []);
+  const edge = h.halfWidth - 1.55,
+    width = 2.55 + 0.12 * (p.width - 17);
+  return {
+    ...h,
+    storeys: Array.from(
+      { length: p.floors },
+      (_, i) => [p.plinth + i * p.storeyHeight, h.height] as const,
+    ),
+    wells: [
+      [-edge, -edge + width],
+      [edge - width, edge],
     ],
   };
 }

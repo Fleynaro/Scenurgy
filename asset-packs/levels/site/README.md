@@ -182,3 +182,28 @@ The [independent reader](read-infill.ts) checks the actual jamb and transom
 triangles, clear prism, ceiling and three continuous support sections from
 the rear room to the road at both distances. See the
 [replacement-host and replacement-guest tests](../../../tests/integration/settlement/native-infill.test.ts).
+
+## Continuous links inside a host
+
+The [vertical supplier](stack-fit-out.ts) accepts an explicit
+[stack grant](../../settlement/site/fit-out.ts), not a storey count inferred
+from a roof. A host supplies its doorway, walk elevations, clear heights
+and bands where it permits full-height voids. Each candidate must leave a
+central floor, a strip beside the glazing and flat end landings. One band
+is selected deterministically before detail generation.
+
+The longest rise determines the common run. Native Level sweeps connect
+paired landing sockets and stay separate in three dimensions. There are
+no duplicate decks in the well. The inclined floor itself carries the
+player: neither stair-shaped visuals over a ramp nor a hidden lift. A
+26.5% maximum grade leaves room for the capsule's slope correction at
+the break between flat and inclined surfaces. This is a traversal bound,
+not an architectural accessibility standard.
+
+[Readback](read-stack.ts) checks projected areas, winding, actual aperture
+triangles and clear continuous sections across the entrance, turns, inclines
+and landings. [Cold walkthroughs](../../../tests/integration/settlement/stacked-infill.test.ts)
+exercise the [Buildings host](../../buildings/README.md#fitted-storeys) at
+both distances. Only the near packet is a Havok authority. The contract
+does not yet distribute furniture between floors or embed arbitrary room
+graphs in apartment towers.

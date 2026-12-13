@@ -1,5 +1,10 @@
 import { sealAssetRecipe, validateBuiltAsset, validatePreparedAsset } from "@scenurgy/asset-sdk";
-import type { AssetConstruction, GeometryBatch, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  AssetConstruction,
+  AttachmentPort,
+  GeometryBatch,
+  LocalPose,
+} from "@scenurgy/asset-sdk";
 import { canonicalHash, parseLocalId, type DurableId } from "@scenurgy/contracts";
 import { sealNumericMeshBuffer } from "@scenurgy/generation";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
@@ -55,8 +60,24 @@ function draw(id: GeometryBatch["id"], mesh: RouteMesh): GeometryBatch {
   };
 }
 
-/** A single World owner with the two measured approach parts and actual native
- * Routes stock. All three private shapes are independently indexed and rebuilt. */
+/** Optional later edition. The original one-tier route retains its exact
+ * schema and recipe bytes when this separate measured native tier is absent. */
+export interface VerifiedNativeRouteTiers {
+  readonly coarse: MeasuredNativeRoute;
+  readonly ports: readonly AttachmentPort[];
+}
+
+const contactDigest = async (collision: RouteMesh) =>
+  canonicalHash(
+    await Promise.all([
+      sealNumericMeshBuffer(collision.positions),
+      sealNumericMeshBuffer(collision.indices),
+    ]),
+  );
+
+/** One World owner and independently indexed native Routes stock. Every
+ * detached representation must preserve the verified contacts and port
+ * membership before it can be written into the same durable recipe. */
 export async function bindNativeConnection<Demand>(
   head: Pick<WorldHead, "catalog">,
   intent: string,
@@ -65,6 +86,7 @@ export async function bindNativeConnection<Demand>(
   proof: MeasuredNativeRoute,
   receipt: NativeConnectReceipt<Demand>,
   symbols: NativeRouteSymbols,
+  tiers?: VerifiedNativeRouteTiers,
 ) {
   const part = Object.entries(proof.parts).map(([name, piece]) => ({
     id: parseLocalId(name, ""),
@@ -74,9 +96,33 @@ export async function bindNativeConnection<Demand>(
   if (!frame || part.some(({ piece }) => piece.frame !== frame))
     throw new RangeError("Missing native route frame");
   const geometry = part.map(({ id, piece }) => draw(id, piece.geometry));
+  const levels = [geometry];
+  const all = [...part];
+  const actualContacts = new Map(
+    await Promise.all(
+      part.map(async ({ id, piece }) => [id, await contactDigest(piece.collision)] as const),
+    ),
+  );
+  if (tiers) {
+    const far = part.map(({ id }) => ({ id, piece: tiers.coarse.parts[id] }));
+    const other = new Set(Object.keys(tiers.coarse.parts));
+    if (other.size !== part.length) throw new RangeError("Different native LOD members");
+    const projected: GeometryBatch[] = [];
+    for (const { id, piece } of far) {
+      if (
+        !piece ||
+        piece.frame !== frame ||
+        actualContacts.get(id) !== (await contactDigest(piece.collision))
+      )
+        throw new RangeError("A native route LOD cannot replace its verified contact");
+      all.push({ id, piece });
+      projected.push(draw(id, piece.geometry));
+    }
+    levels.push(projected);
+  }
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-  for (const { piece } of part)
+  for (const { piece } of all)
     for (const mesh of [piece.geometry, piece.collision])
       for (const v of mesh.indices)
         for (const k of axes) {
@@ -99,40 +145,32 @@ export async function bindNativeConnection<Demand>(
         appearance: symbols.finish,
         substance: symbols.material,
       })),
-      attachments: [],
+      attachments: tiers?.ports ?? [],
       supports: [],
       body: { kind: "static" },
-      colliders: await Promise.all(
-        part.map(async ({ id, piece: { collision } }) => ({
+      colliders: part.map(({ id }) => {
+        const digest = actualContacts.get(id);
+        if (!digest) throw new RangeError("Missing measured native contact");
+        return {
           id,
           part: id,
           pose,
           response: "solid" as const,
-          shape: {
-            kind: "mesh" as const,
-            digest: await canonicalHash(
-              await Promise.all([
-                sealNumericMeshBuffer(collision.positions),
-                sealNumericMeshBuffer(collision.indices),
-              ]),
-            ),
-          },
-        })),
-      ),
+          shape: { kind: "mesh" as const, digest },
+        };
+      }),
       fracture: { kind: "none", reason: symbols.static },
-      lods: [
-        {
-          level: 0,
-          deviation: 0,
-          maxTriangles: geometry.reduce((n, b) => n + b.indices.length / 3, 0),
-          maxBytes: geometry.reduce(
-            (n, b) => n + b.positions.byteLength + b.normals.byteLength + b.indices.byteLength,
-            0,
-          ),
-          exactParts: part.map(({ id }) => id),
-          ports: [],
-        },
-      ],
+      lods: levels.map((meshes, level) => ({
+        level,
+        deviation: 0,
+        maxTriangles: meshes.reduce((n, b) => n + b.indices.length / 3, 0),
+        maxBytes: meshes.reduce(
+          (n, b) => n + b.positions.byteLength + b.normals.byteLength + b.indices.byteLength,
+          0,
+        ),
+        exactParts: part.map(({ id }) => id),
+        ports: tiers?.ports.map((p) => p.id) ?? [],
+      })),
       routeConnect: receipt,
     };
   const recipe = await sealAssetRecipe({
@@ -144,12 +182,9 @@ export async function bindNativeConnection<Demand>(
     recipeVersion: 1,
     construction,
   });
-  validateBuiltAsset(validatePreparedAsset(recipe), {
-    schemaVersion: 1,
-    recipe: recipe.digest,
-    level: 0,
-    geometry,
-  });
+  const prepared = validatePreparedAsset(recipe);
+  for (const [level, geometry] of levels.entries())
+    validateBuiltAsset(prepared, { schemaVersion: 1, recipe: recipe.digest, level, geometry });
   const asset: AssetBinding = {
     schemaVersion: 1,
     owner,
@@ -157,5 +192,10 @@ export async function bindNativeConnection<Demand>(
     pose,
     recipe,
   };
-  return { asset, geometry, contacts: part.map(({ piece }) => piece.collision) };
+  return {
+    asset,
+    geometry,
+    contacts: part.map(({ piece }) => piece.collision),
+    ...(tiers && { levels }),
+  };
 }

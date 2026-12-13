@@ -1061,6 +1061,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Unpainted sparse settlements, 2026-12-13.** The [reviewed regional preflight](../apps/client/composition/site/README.md#reviewed-unpainted-bearing-preflight) compares actual original signed soil and native route stock across only the incident pages. A held sloped region still has no atomic method to replace the affected terrain contacts and expose an authenticated new frontage. A reservation/route candidate is not a placed settlement or a reason to mark P20 complete.
 
+**Owned edge on untouched far ground, 2026-12-13.** An explicit [held-frontage edition](../apps/client/composition/site/README.md#publish-one-verified-held-frontage) publishes a native dry road and measured lateral attachment on two unpainted field pages in the same World/F11 reservation-use transaction. Old land and unbuilt plots keep their previous ownership. Nonlevel terrain and real connected Buildings lot publication remain open; normal flight gains no write permission.
+
 ### P20-deps
 
 **Locked dependency audit findings**

@@ -99,6 +99,13 @@ Havok probes their real collision on both sides of each exact local seam.
 A modified transferred vertex is rejected, and an independently held
 sloping terrain requires earthworks. No strip or building is bound.
 
+[Owned held frontage](site-held-frontage.test.ts) publishes one real native
+road on an unpainted flat World and two retained signed terrain pages.
+One atomic World event batch binds the road, its measured side port and the
+exact used footprint. Cold reconstruction verifies both display tiers and
+the shared collider. An unreviewed payload, a duplicated use, and an actual
+changed source face cannot create another owner.
+
 [Owned far pavement](site-far-pavement.test.ts) checks a real dry
 opening 6,392 km from the original survey. It seals both indexed path
 halves, checks exact World millimetres after two actual native window
@@ -364,3 +371,11 @@ from the street through all three bays and back. It also checks an
 unrelated five-bay shell, a replacement studio supplier, changed cold pins,
 an obstructed far port, a shifted SDK socket and a duplicate floor. See
 [the slab contract](../../../asset-packs/settlement/site/fit-out.ts).
+
+[Stacked infill](stacked-infill.test.ts) restores two- and four-storey
+dwellings from ordinary role requirements, reads each landing from indexed
+stock, and walks the street-to-top route in both directions under Havok.
+The three-storey controls include a hidden obstruction at far detail,
+a displaced landing, an ungranted well, stale reader rejection and
+independent style, side and pitch variations. See the
+[continuous link contract](../../../asset-packs/levels/site/README.md#continuous-links-inside-a-host).

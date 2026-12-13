@@ -508,3 +508,11 @@ two separate real deck owners on one exact Site through normal
 native collider and selected outward cut without editing either owner. It
 hands a checked pair to a future scoped connector; there is no new connector
 write in this edition and no change to Standard or earlier road saves.
+
+
+The native binding helper can also record a separately verified coarser
+visible tier and typed SDK attachments without changing the old single-tier
+recipes. The optional tiers must retain the same part IDs, exact same
+indexed contact digest, and every required port. See
+[reviewed dry regional frontage](../site/README.md#publish-one-verified-held-frontage)
+for the live World case.
