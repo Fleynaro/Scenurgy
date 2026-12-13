@@ -11,6 +11,7 @@ import {
   ContractFault,
   parseSymbol,
   type DurableId,
+  type LocalId,
   type Vec3,
 } from "@scenurgy/contracts";
 import { sealNumericMeshBuffer, type GenerationSnapshot } from "@scenurgy/generation";
@@ -60,7 +61,12 @@ const contains = (a: Envelope, b: Envelope) =>
 const disjoint = (a: Envelope, b: Envelope) =>
   axes.some((i) => a.max[i] <= b.min[i] || b.max[i] <= a.min[i]);
 
-type Space = Pick<Body, "measured" | "clear" | "otherClear" | "verge">;
+type Space = Omit<
+  Pick<Body, "measured" | "occupied" | "clear" | "otherClear" | "verge">,
+  "measured"
+> & {
+  readonly measured: Pick<SidewalkMeasurement, "vergeEvidence" | "source">;
+};
 const disjointPlanar = (a: Envelope, b: Envelope) =>
   ([0, 2] as const).some((i) => a.max[i] <= b.min[i] || b.max[i] <= a.min[i]);
 
@@ -71,7 +77,7 @@ const apart = (a: Footprint, b: Footprint) =>
 /** Exclude the full support bounds at all heights. The same protected
  * corridor uses its exact indexed tangent chart, avoiding a loose oblique
  * AABB; any foreign chart needs conservative world-plane separation. */
-function separateVerge(a: Space, b: Space) {
+export function separateVerge(a: Space, b: Space) {
   const x = a.measured.vergeEvidence,
     y = b.measured.vergeEvidence;
   const as = a.measured.source,
@@ -92,6 +98,35 @@ function separateVerge(a: Space, b: Space) {
     disjointPlanar(b.verge, a.clear) &&
     disjointPlanar(b.verge, a.otherClear)
   );
+}
+
+/** @param bounds - Complete authorized read or write window.
+ * @param measured - Actual indexed stock and its retained chart, not a predicted parcel.
+ * @returns Only the compact shared geometric predicates, without native vertex buffers. */
+export function fitFixtureSpace(
+  bounds: Envelope,
+  measured: SidewalkMeasurement,
+): Space | undefined {
+  const { source, vergeEvidence } = measured;
+  const at = source.pageOrigin;
+  const occupied = move(measured.occupied, at);
+  const clear = move(measured.clearance, at);
+  const otherClear = measured.oppositeClearance && move(measured.oppositeClearance, at);
+  const verge = measured.vergeBounds && move(measured.vergeBounds, at);
+  if (
+    !contains(bounds, occupied) ||
+    !contains(bounds, clear) ||
+    (otherClear && !contains(bounds, otherClear)) ||
+    (verge && !contains(bounds, verge))
+  )
+    return;
+  return {
+    occupied,
+    clear,
+    measured: { source, ...(vergeEvidence && { vergeEvidence }) },
+    ...(otherClear && { otherClear }),
+    ...(verge && { verge }),
+  };
 }
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -128,7 +163,7 @@ const seal = async (b: GeometryBatch) =>
  * @param signal - Bounded proof lifetime. @param edition - Exact signed contract.
  * @param after - Known complete cold output.
  * @returns An all-or-nothing proposal with both native tiers and support receipts. */
-export async function buildSidewalkFixtures(
+async function assembleSidewalkFixtures(
   journal: WorldJournal,
   snapshot: GenerationSnapshot,
   kit: SiteInstallation,
@@ -137,6 +172,7 @@ export async function buildSidewalkFixtures(
   signal: AbortSignal,
   edition: FixtureEdition,
   after?: readonly DurableId[],
+  nominations?: ReadonlyMap<LocalId, FixtureNomination>,
 ) {
   const prefix = fixtureSitePrefix(journal, snapshot, after);
   const current = () => isCurrent(journal, snapshot, signal);
@@ -171,31 +207,22 @@ export async function buildSidewalkFixtures(
     )
       return;
     zones.set(p.address.zone, inZone);
-    const measured = lease.measure(p);
+    const nominee = nominations?.get(p.role);
+    if (nominations && !nominee) return;
+    const measured = lease.measure(
+      nominee ? { ...p, exactType: nominee.type, exactProvider: nominee.provider } : p,
+    );
     if (!measured || measured.frame !== prefix.surface.frame) return;
     const { native, source } = measured;
     const owner = sidewalkFixtureOwner(hash, p.role);
     const provider = parseSymbol(measured.provider, "");
     const outputType = parseSymbol(measured.output, "");
     const pin = kit.metadata.packPin(provider.split(":")[0] ?? "");
-    const occupied = move(measured.occupied, source.pageOrigin);
-    const clear = move(measured.clearance, source.pageOrigin);
-    const otherClear =
-      measured.oppositeClearance && move(measured.oppositeClearance, source.pageOrigin);
-    const verge = measured.vergeBounds && move(measured.vergeBounds, source.pageOrigin);
-    const candidate = {
-      measured,
-      occupied,
-      clear,
-      ...(otherClear && { otherClear }),
-      ...(verge && { verge }),
-    };
+    const candidate = fitFixtureSpace(demand.bounds, measured);
+    if (!candidate) return;
+    const { occupied, clear, otherClear, verge } = candidate;
     if (
       !pin ||
-      !contains(demand.bounds, occupied) ||
-      !contains(demand.bounds, clear) ||
-      (otherClear && !contains(demand.bounds, otherClear)) ||
-      (verge && !contains(demand.bounds, verge)) ||
       (p.verge !== undefined) !== !!(verge && otherClear && measured.vergeEvidence) ||
       (edition === 3
         ? !verge || bodies.some((b) => !separateVerge(candidate, b))
@@ -295,6 +322,7 @@ export async function buildSidewalkFixtures(
     bodies.push({
       asset,
       ...candidate,
+      measured,
       chargedBytes: bytes,
     });
   }
@@ -303,4 +331,68 @@ export async function buildSidewalkFixtures(
     originalOwners: prefix.originalOwners,
     bodies,
   };
+}
+
+/** A normal V1–V3 writer or archive reader never accepts prospective offer
+ * picks. Both remeasure the exact explicit demand from the original source. */
+export function buildSidewalkFixtures(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  kit: SiteInstallation,
+  hash: string,
+  demand: FixtureCommand,
+  signal: AbortSignal,
+  edition: FixtureEdition,
+  after?: readonly DurableId[],
+) {
+  return assembleSidewalkFixtures(journal, snapshot, kit, hash, demand, signal, edition, after);
+}
+
+export interface FixtureNomination {
+  readonly provider: string;
+  readonly type: string;
+}
+
+/** Independently rebuild a detached V3 selection's exact physical offers.
+ * This entry shares the writer's checks and byte accounting, but exposes no
+ * proposal, command, entity identities, authorization or mutable World handle.
+ * @param nominations - Already projected semantic alternatives; never raw geometry. */
+export async function inspectFixtureSelection(
+  journal: WorldJournal,
+  snapshot: GenerationSnapshot,
+  kit: SiteInstallation,
+  hash: string,
+  demand: FixtureCommand,
+  signal: AbortSignal,
+  nominations: ReadonlyMap<LocalId, FixtureNomination>,
+) {
+  const result = await assembleSidewalkFixtures(
+    journal,
+    snapshot,
+    kit,
+    hash,
+    demand,
+    signal,
+    3,
+    undefined,
+    nominations,
+  );
+  if (!result) return;
+  const roles = new Map(
+    demand.placements.map(({ role }) => [sidewalkFixtureOwner(hash, role), role]),
+  );
+  return result.bodies.map(({ asset, measured, occupied, chargedBytes }) => {
+    const role = roles.get(asset.owner);
+    if (!role) throw new Error("Measured fixture lost its admitted local role");
+    return {
+      role,
+      source: measured.source,
+      provider: measured.provider,
+      type: measured.output,
+      pose: asset.pose,
+      occupied,
+      chargedBytes,
+      seal: asset.recipe.digest,
+    };
+  });
 }

@@ -125,3 +125,40 @@ room, a request wider than the commissioned walk, and a truncated
 author scope refuse atomically. This proves real planted foliage and
 open walkway clearance, not tree placement, solar lighting simulation,
 or automatic street decoration.
+
+## Select a population without naming stations
+
+`selectSidewalkVerge` in the [detached selector](selection.ts) uses the exact
+V3 source catalog, but never installs an operation or issues a World command.
+Pass a normal typed draft with the read revision, metre scope, fresh capability
+roles, and ordinary hard `site:count` / `site:include` predicates. A separate
+host-owned window identifies one existing signed promenade, allowable side(s),
+full walkway width and headroom, and a hard gap/inset/verge width in millimetres.
+There is no address or builder for the translator to guess. The ordinary
+[gateway](../../../../../packages/contracts/admission/gateway.ts) and
+[population enumerator](../../../../../packages/solver/solving/multiplicity.ts)
+admit the finite cardinality alternatives; a compatible named member counts
+only once. Exact output types and registered designs remain pinned. Unsupported
+predicates or deferred/lexical requirements are not silently dropped.
+
+The [receiver](../sidewalk-receiver/index.ts) enumerates compatible signed
+stations only on that bounded retained run; it does not march chunks or
+allocate a full map. A station or cheap scope check proves no spare land on
+its own. Keep the last verified terrain page, measure complete native offers
+against both indexed walkways at both tiers, and cache only compact footprint
+rows across logical trials. A bounded joint search rejects overlapping claims
+before trying another supplier or station. The same V3 group reader then
+remeasures the whole occupancy, byte allowance, exact providers and geometry
+seals. The caps are 48 receiver probes, 96 native trial seats, 1,024 inventory
+work units, 1,024 search nodes and four full group proofs. An exhausted or
+unsupported alternative is **not** an impossibility claim. Telemetry records
+only aggregate work counters and the result class.
+
+[Cold selection evidence](../../../../../tests/integration/spatial/signed-verge-selection.test.ts)
+uses a genuinely north-running mixed district with a clock and a range of
+barriers, one a named Fence. Both original 1.20 m sidewalks remain unchanged;
+the exact readback recovers the chosen offers and world-local poses. An
+explicit 1 mm larger walk demand, too-short envelope for the pinned Fence,
+unrelated unsupported predicate and cancelled read do not authorize any
+mutation. No planner-generated append, selection in the live Composer,
+unknown street creation, lighting simulation or mobile result is claimed.

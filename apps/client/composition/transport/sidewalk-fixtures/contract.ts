@@ -133,22 +133,12 @@ function point(value: unknown): Vec3 | undefined {
   return undefined;
 }
 
-/** @param value - Portable or retained demand. @returns Only finite, strictly
- * bounded data. The normal gateway independently rejects unsupported structure. */
-export function decodeFixtureCommand(
-  value: unknown,
-  edition: FixtureEdition = 1,
-): FixtureCommand | undefined {
-  if (
-    !record(value) ||
-    !record(value.bounds) ||
-    !Array.isArray(value.placements) ||
-    value.placements.length < 1 ||
-    value.placements.length > fixtureRoleLimit(edition)
-  )
-    return;
-  const min = point(value.bounds.min),
-    max = point(value.bounds.max);
+/** @param value - Declared metric window. @returns Bounded complete read
+ * envelope, never implicitly extended to fit a failed placement. */
+export function fixtureBounds(value: unknown): FixtureCommand["bounds"] | undefined {
+  if (!record(value)) return;
+  const min = point(value.min),
+    max = point(value.max);
   if (
     !min ||
     !max ||
@@ -157,34 +147,67 @@ export function decodeFixtureCommand(
     )
   )
     return;
+  return { min, max };
+}
+
+export const signedFixtureZone = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/u.test(value);
+
+type Clearance = Pick<FixturePlacement, "clearWidthMm" | "headroomMm" | "edgeInsetMm" | "verge">;
+/** @param value - Hard unchanged clearances in integer millimetres.
+ * @returns Exact shared receiver input, without an implied address or seed. */
+export function fixtureClearance(value: unknown): Clearance | undefined {
+  if (!record(value)) return;
+  const { clearWidthMm, headroomMm, edgeInsetMm, verge } = value;
+  if (
+    !integer(clearWidthMm, 750, 3500) ||
+    !integer(headroomMm, 1800, 3000) ||
+    !integer(edgeInsetMm, 5, 600)
+  )
+    return;
+  if (verge === undefined) return { clearWidthMm, headroomMm, edgeInsetMm };
+  if (!record(verge) || !integer(verge.widthMm, 100, 2000) || !integer(verge.gapMm, 20, 600))
+    return;
+  return {
+    clearWidthMm,
+    headroomMm,
+    edgeInsetMm,
+    verge: { widthMm: verge.widthMm, gapMm: verge.gapMm },
+  };
+}
+
+/** @param value - Portable or retained demand. @returns Only finite, strictly
+ * bounded data. The normal gateway independently rejects unsupported structure. */
+export function decodeFixtureCommand(
+  value: unknown,
+  edition: FixtureEdition = 1,
+): FixtureCommand | undefined {
+  if (
+    !record(value) ||
+    !Array.isArray(value.placements) ||
+    value.placements.length < 1 ||
+    value.placements.length > fixtureRoleLimit(edition)
+  )
+    return;
+  const bounds = fixtureBounds(value.bounds);
+  if (!bounds) return;
   const placements: FixturePlacement[] = [];
   for (const p of value.placements as readonly unknown[]) {
     if (!record(p) || !record(p.address)) return;
     const {
       address: { zone, at, side },
-      clearWidthMm,
-      headroomMm,
-      edgeInsetMm,
       seed,
     } = p;
+    const clearance = fixtureClearance(p);
     if (
-      typeof zone !== "string" ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/u.test(zone) ||
+      !signedFixtureZone(zone) ||
       !Array.isArray(at) ||
       at.length !== 2 ||
       !(side === "negative" || side === "positive") ||
       !integer(at[0], -(2 ** 20), 2 ** 20) ||
       !integer(at[1], -(2 ** 20), 2 ** 20) ||
-      !integer(clearWidthMm, 750, 3500) ||
-      !integer(headroomMm, 1800, 3000) ||
-      !integer(edgeInsetMm, 5, 600) ||
+      !clearance ||
       !integer(seed, 0, 2 ** 31 - 1)
-    )
-      return;
-    const verge = p.verge;
-    if (
-      verge !== undefined &&
-      (!record(verge) || !integer(verge.widthMm, 100, 2000) || !integer(verge.gapMm, 20, 600))
     )
       return;
     try {
@@ -195,15 +218,8 @@ export function decodeFixtureCommand(
         role,
         capability,
         address: { zone, at: [Number(at[0]), Number(at[1])], side },
-        clearWidthMm,
-        headroomMm,
-        edgeInsetMm,
+        ...clearance,
         seed,
-        ...(verge &&
-          typeof verge.widthMm === "number" &&
-          typeof verge.gapMm === "number" && {
-            verge: { widthMm: verge.widthMm, gapMm: verge.gapMm },
-          }),
       });
     } catch {
       return;
@@ -214,7 +230,7 @@ export function decodeFixtureCommand(
     placements.some((p) => p.verge === undefined)
   )
     return;
-  return { bounds: { min, max }, placements };
+  return { bounds, placements };
 }
 
 /** @param head - Exact root to amend. @param commandId - Stable command ID.

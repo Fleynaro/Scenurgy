@@ -44,6 +44,9 @@ import {
 export interface SidewalkFixtureDemand {
   readonly capability: string;
   readonly exactType?: string;
+  /** Internal selector for one projected native catalog offer. It is never an
+   * author-supplied builder name or a replacement for remeasuring support. */
+  readonly exactProvider?: string;
   readonly style?: SiteStyle;
   readonly seed: number;
   /** Required unobstructed walking strip normal to the lane, mm. */
@@ -78,23 +81,118 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
   const current = () => !signal.aborted && journal.head() === head && journal.read() === view;
   const kit = await siteForLock(head.catalog);
   const [root, other] = view.byType(siteRoot, undefined, 2);
-  const terrain = root && view.asset(root.id);
+  const issued = root && view.asset(root.id);
   if (
-    !terrain ||
+    !issued ||
     other ||
-    terrain.recipe.catalog !== head.catalog ||
+    issued.recipe.catalog !== head.catalog ||
     root.status !== "live" ||
-    journal.birthBatch(terrain.owner)?.revision !== 1 ||
+    journal.birthBatch(issued.owner)?.revision !== 1 ||
     !current()
   )
     return;
+  const terrain = issued;
   const { request, plan } = await restoreSite(journal, undefined, kit);
   if (!current()) return;
-  const field = planSiteFrontier(request, plan, kit.stock, kit);
-  if (field.kind !== "Planned" || !current()) return;
+  const frontier = planSiteFrontier(request, plan, kit.stock, kit);
+  if (frontier.kind !== "Planned" || !current()) return;
+  const field = frontier;
+  /** Keep only the latest independently verified buffers on this original
+   * read. Neighboring station/side probes normally reuse one exact page; no
+   * World or cross-request stock cache can supply evidence for another read. */
+  let recent:
+    | { readonly page: Cell; readonly stock: NonNullable<Awaited<ReturnType<typeof materialize>>> }
+    | undefined;
+  async function materialize(page: Cell) {
+    const near = buildFrontierBlock(field, page).geometry;
+    const far = buildFrontierBlock(field, page, "far").geometry;
+    if (
+      !near ||
+      !far ||
+      !verifyFrontierStock(field, page, near) ||
+      !verifyFrontierStock(field, page, far)
+    )
+      return;
+    const local = {
+      placed: field.growth?.plots(page).map(({ item }) => item) ?? [],
+      cellSize: plan.cellSize,
+      size: frontierSide,
+    };
+    const native = await readSiteSurfaces(near, local, signal);
+    const ground = native?.contacts.find(({ owner }) => owner === null);
+    if (native && ground && supportsDryApproaches(field, near, ground, page) && current())
+      return { near, far, native, ground, local };
+    return undefined;
+  }
+  async function pageStock(page: Cell) {
+    if (recent?.page[0] === page[0] && recent.page[1] === page[1]) return recent.stock;
+    recent = undefined; // Do not keep a second whole page during materialization.
+    const stock = await materialize(page);
+    if (stock) recent = { page, stock };
+    return stock;
+  }
+
+  /** Enumerate only arithmetic stations on one signed constant-heading
+   * promenade. A station is a search address, not evidence of spare space.
+   * The loose window test cannot crop support; the receiver still measures
+   * the whole near/far fixture, soil, setback and both protected pavements. */
+  function vergeAddresses(
+    zone: string,
+    bounds: { readonly min: Vec3; readonly max: Vec3 },
+    sides: readonly SidewalkAddress["side"][],
+    clearWidthMm: number,
+  ) {
+    if (!current()) return;
+    const selected = plan.blockStreets?.filter((r) => r.zone === zone);
+    const route = selected?.[0];
+    const basis = promenadeFrame(route?.promenade);
+    if (
+      !route ||
+      selected.length !== 1 ||
+      !basis ||
+      !kit.urbanWalks ||
+      route.walkWidth === undefined
+    )
+      return;
+    if (clearWidthMm / 1000 > route.walkWidth) return [];
+    const occupied = new Map<string, boolean>();
+    const addresses: SidewalkAddress[] = [];
+    const pad = 2 * plan.cellSize; // Whole incident lateral cells are considered by the indexed receiver.
+    for (let along = basis.first + 3; along <= basis.last - 3; along++) {
+      // Midpoint of the rational cuts. The admitted |rise/run| <= 1/4
+      // guarantees that its two adjacent cells cover the entire signed band.
+      const n = Math.round(basis.start + ((along - basis.first - 2) * basis.rise) / basis.run);
+      for (const across of [n - 1, n, n + 1]) {
+        const at: Cell = basis.axis === 0 ? [along, across] : [across, along];
+        const k = (i: 0 | 1) => (at[i] + 0.5 - plan.size / 2) * plan.cellSize;
+        if (
+          k(0) + pad < bounds.min[0] ||
+          k(0) - pad > bounds.max[0] ||
+          k(1) + pad < bounds.min[2] ||
+          k(1) - pad > bounds.max[2]
+        )
+          continue;
+        const tile = field.sample(...at);
+        if (!tile.road || tile.port !== route.port || tile.excluded || tile.bridge || tile.water)
+          continue;
+        const page: Cell = [Math.floor(at[0] / frontierSide), Math.floor(at[1] / frontierSide)];
+        const key = page.join(":");
+        let busy = occupied.get(key);
+        if (busy === undefined) {
+          busy =
+            !field.growth ||
+            field.growth.plots(page).length > 0 ||
+            page.every((i) => (i + 1) * frontierSide > 0 && i * frontierSide < plan.size);
+          occupied.set(key, busy);
+        }
+        if (!busy) for (const side of sides) addresses.push({ zone, at, side });
+      }
+    }
+    return addresses;
+  }
   /** @param address - Exact signed station selection, no surface coordinates or pose.
    * @returns One bounded active receiver or unavailable physical evidence. */
-  return async function read(address: SidewalkAddress) {
+  async function read(address: SidewalkAddress) {
     if (!current()) return;
     const zone = address.zone,
       side: unknown = address.side;
@@ -121,24 +219,9 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
     if (!known.road || known.port !== route.port || known.excluded || known.bridge || known.water)
       return;
     const page: Cell = [Math.floor(at[0] / frontierSide), Math.floor(at[1] / frontierSide)];
-    const near = buildFrontierBlock(field, page).geometry;
-    const far = buildFrontierBlock(field, page, "far").geometry;
-    if (
-      !near ||
-      !far ||
-      !verifyFrontierStock(field, page, near) ||
-      !verifyFrontierStock(field, page, far)
-    )
-      return;
-    const local = {
-      placed: field.growth?.plots(page).map(({ item }) => item) ?? [],
-      cellSize: plan.cellSize,
-      size: frontierSide,
-    };
-    const native = await readSiteSurfaces(near, local, signal);
-    const ground = native?.contacts.find(({ owner }) => owner === null);
-    if (!native || !ground || !supportsDryApproaches(field, near, ground, page) || !current())
-      return;
+    const stock = await pageStock(page);
+    if (!stock || !current()) return;
+    const { near, far, native, ground, local } = stock;
     const part = ["street", "promenade", ...at, "walk", side === "negative" ? 0 : 5].join(".");
     const y1 = walkBand(near, part),
       y2 = walkBand(far, part);
@@ -252,6 +335,7 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
           (r) =>
             !r.water &&
             (!input.exactType || r.type === input.exactType) &&
+            (!input.exactProvider || r.provider === input.exactProvider) &&
             kit.metadata.isSubtype(r.type, input.capability) &&
             nativeGroundFixture(r),
         );
@@ -489,7 +573,8 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
     });
     leases.set(receiver, current);
     return receiver;
-  };
+  }
+  return Object.assign(read, { vergeAddresses });
 }
 
 type SignedReader = NonNullable<Awaited<ReturnType<typeof openSidewalkRead>>>;
