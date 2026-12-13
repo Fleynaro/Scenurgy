@@ -10,7 +10,12 @@ import { nativeFloorBearing, siteFloorContact, SiteFloorBearingFailure } from ".
 import type { SitePlacement, SiteRequest, SitePopulation } from "./model";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 
-interface Floor {
+import { matchesSocket } from "./socket";
+import { socketFloors, type Scope } from "./socket-floor";
+
+export interface Floor {
+  /** Optional owner-local centre; across means the lane runs along X. */
+  local?: { x: number; z: number; across: boolean };
   y: number;
   x: number;
   z: number;
@@ -22,16 +27,22 @@ interface Floor {
 /** @param r - A closed assignment, including the authorized support owner of each member.
  * @param stock - Implementation and policy at the request lock.
  * @param budget - Shared work allowance. Charge geometry even when a later choice fails.
- * @returns Local free volumes measured from both LODs. Accept only flat, centred,
- * axis-aligned rectangular faces. A sloped roof or the bottom of the foundation
+ * @returns Local free volumes measured from both LODs. Legacy grants use centred
+ * quads; scoped grants prove a specific gate and a full retained triangle pair.
+ * A sloped roof or the bottom of the foundation
  * must never be mistaken for a walkable surface. Each detail limits the common box. */
 export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?: SpatialBudget) {
   const result = new Map<string, Floor>();
   const byId = new Map(r.items.map((p) => [p.id, p]));
   const measured = new Map<string, Floor>();
+  const scoped = new Map<SiteRequest["items"][number], Scope[]>();
+  let targets = 0;
   for (const item of r.items) {
     const bay = item.bay;
-    if (!bay) continue;
+    if (!bay) {
+      if (item.socket !== undefined) return;
+      continue;
+    }
     const owner = byId.get(bay.owner);
     const contract = stock.policy.contacts.find(
       (c) => c.parent === bay.parent && c.dependency === bay.dependency,
@@ -56,6 +67,14 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
       const parent = byId.get(origin.bay.owner);
       if (!parent || i >= r.items.length || parent === item) return;
       origin = parent;
+    }
+    if (!matchesSocket(item, owner, stock, contract)) return;
+    if (contract.scope === "socket/v1") {
+      if (++targets > 16) return;
+      const list = scoped.get(owner) ?? [];
+      list.push({ item, contact: contract });
+      scoped.set(owner, list);
+      continue;
     }
     // One call has exactly one registry, seed and placement request. The
     // unique owner therefore pins its constructor and every input. Several
@@ -172,6 +191,11 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
     measured.set(key, floor);
     result.set(item.id, floor);
   }
+  for (const [owner, list] of scoped) {
+    const floors = socketFloors(owner, list, r, stock, budget);
+    if (!floors) return;
+    for (const [id, floor] of floors) result.set(id, floor);
+  }
   return result;
 }
 
@@ -228,6 +252,15 @@ export function fitsInterior(
   const body = envelope(p, bounds, step);
   const centre = sitePose(owner, step),
     sideways = centre.turn % 2 === 1;
+  // A room can lie far from the host origin. Rotate its local centre
+  // with the same rigid transform as the supporting owner; the clear
+  // strip may follow either horizontal dimension of the local grant.
+  if (floor.local) {
+    const { x, z } = floor.local;
+    const sign = centre.turn < 2 ? 1 : -1;
+    centre.x += sign * (sideways ? z : x);
+    centre.z += sign * (sideways ? -x : z);
+  }
   const hx = sideways ? floor.z : floor.x,
     hz = sideways ? floor.x : floor.z;
   if (
@@ -240,7 +273,7 @@ export function fitsInterior(
   const gap = floor.aisle / 2;
   if (
     gap > 0 &&
-    (sideways
+    (sideways !== !!floor.local?.across
       ? body.back < centre.z + gap && body.front > centre.z - gap
       : body.left < centre.x + gap && body.right > centre.x - gap)
   )
@@ -276,6 +309,16 @@ export function fitsInterior(
     if (other.id === p.id || other.bay?.owner !== owner.id) continue;
     const shape = extents.get(other.id);
     if (!shape) return false;
+    // Identical plan centres on separate measured storeys are legal.
+    // Do not let an elevated tag excuse a collision: compare the actual
+    // transformed vertical extents even between different room grants.
+    if (
+      floor.local &&
+      other.socket &&
+      (p.y + bounds.max[1] <= other.y + shape.min[1] ||
+        other.y + shape.max[1] <= p.y + bounds.min[1])
+    )
+      continue;
     const peer = envelope(other, shape, step);
     if (
       body.left < peer.right &&

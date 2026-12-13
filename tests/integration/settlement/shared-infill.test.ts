@@ -1,15 +1,11 @@
 import { expect, it } from "vitest";
-import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
 import { WorldJournal } from "@scenurgy/world";
 import {
   buildSiteGeometry,
-  sitePose,
-  siteRangeBehavior,
   stockExtents,
   parcelCells,
   type SiteGeometry,
-  type SitePlan,
-  type SitePlacement,
   type SiteItem,
 } from "@scenurgy/settlement-pack";
 import type { SiteSharedFitOut } from "@scenurgy/settlement-pack/fit-out";
@@ -24,6 +20,7 @@ import { fitStoreys } from "@scenurgy/buildings-pack/stack-fit-out";
 import { partitions } from "@scenurgy/levels-pack/fit-out";
 import { vertical } from "@scenurgy/levels-pack/stack-fit-out";
 import { commonAccess } from "@scenurgy/levels-pack/shared-fit-out";
+import { apartmentWalk as stations } from "./apartment-walk";
 import { walkFittedPath } from "./gallery-walk";
 
 const signal = new AbortController().signal;
@@ -71,87 +68,6 @@ async function publish(
   const runner = await siteGeneration(journal, undefined, { installation: kit });
   const result = await runner.handle(canonicalJson(draft), signal);
   return { journal, root, result };
-}
-
-/** No plan metadata contains the well or hand of this assembly.
- * Recover both from the physical edge planes and visit private rooms
- * on opposite sides after ascending from the World-facing street. */
-function stations(plan: SitePlan, mesh: SiteGeometry, host: SitePlacement, count: number) {
-  const pose = sitePose(host, plan.cellSize),
-    angle = (pose.turn * Math.PI) / 2;
-  const c = Math.round(Math.cos(angle)),
-    s = Math.round(Math.sin(angle));
-  const centre = (plan.cellSize * plan.size) / 2,
-    ox = pose.x - centre,
-    oz = pose.z - centre;
-  function measure(part: string) {
-    let x = Infinity,
-      X = -Infinity,
-      z = Infinity,
-      Z = -Infinity,
-      y = Infinity;
-    for (const batch of mesh.batches)
-      for (const run of batch.parts) {
-        if (run.owner !== host.id || run.part !== part) continue;
-        expect(siteRangeBehavior(batch, run)).toMatchObject({ solid: true, opaque: true });
-        for (let i = 3 * run.firstFace; i < 3 * (run.firstFace + run.faceCount); i++) {
-          const index = batch.indices[i];
-          if (index === undefined) throw Error("Missing vertex");
-          const a = batch.positions[index * 3],
-            b = batch.positions[index * 3 + 1],
-            d = batch.positions[index * 3 + 2];
-          if (a === undefined || b === undefined || d === undefined) throw Error("Invalid XYZ");
-          const u = (a - ox) * c - (d - oz) * s,
-            v = (a - ox) * s + (d - oz) * c;
-          x = Math.min(u, x);
-          X = Math.max(u, X);
-          z = Math.min(v, z);
-          Z = Math.max(v, Z);
-          y = Math.min(b, y);
-        }
-      }
-    if (!Number.isFinite(x + X + z + Z + y)) throw Error("Missing " + part);
-    return { x: (x + X) / 2, z: (z + Z) / 2, Z, y };
-  }
-  const a = measure("common.f0.flank0.wall"),
-    b = measure("common.f0.flank1.wall");
-  const axis = (a.x + b.x) / 2,
-    sign = Math.sign(axis),
-    end = a.Z + 1.12;
-  const route: { key: string; point: Vec3 }[] = [];
-  for (let i = 0; i < host.floors; i++) {
-    const root = "common.f" + String(i) + ".",
-      y = measure(root + "flank0.wall").y;
-    const key = "w0.f" + String(i) + ".slab." + (i ? "floor" : "stone");
-    measure(key);
-    const toward = (x: number, z: number) =>
-      route.push({ key, point: [ox + c * x + s * z, y, oz - s * x + c * z] });
-    const rooms = [0, 1].map((bank) =>
-      Array.from({ length: count / 2 }, (_, j) =>
-        measure(root + "socket.b" + String(bank) + "u" + String(j) + ".transom.wall"),
-      ),
-    );
-    if (i) {
-      toward(axis, -end);
-      const far = rooms[sign < 0 ? 0 : 1]?.[0],
-        near = rooms[sign > 0 ? 0 : 1]?.at(-1);
-      if (!far || !near) throw Error("Missing private doorway");
-      const outside = (far.x + (sign > 0 ? b.x : a.x)) / 2;
-      toward(outside, -end);
-      toward(outside, far.z);
-      toward(far.x + sign * 1.3, far.z);
-      toward(outside, far.z);
-      toward(outside, -end);
-      toward(0, -end);
-      toward(0, near.z);
-      toward(near.x - sign * 1.3, near.z);
-      if (i === host.floors - 1) break;
-      toward(0, near.z);
-    }
-    toward(0, end);
-    toward(axis, end);
-  }
-  return route;
 }
 
 it("walks from the public approach up a retained native slab opening to private rooms on both banks after cold restore", async () => {

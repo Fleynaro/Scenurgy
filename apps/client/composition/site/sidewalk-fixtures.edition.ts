@@ -1,0 +1,41 @@
+import type { SiteEditionLink } from "./editions";
+
+/** Narrow retained v1.1 walkway: a measured surplus shoulder can host a fixture.
+ * Do not retarget this rule to a newer hard-clear-width edition or mutable Standard. */
+export const sidewalkFixtureCatalog =
+  "cdd5f81390c8f9f038426b07a82cf670ea4dd45ddf53ab81b04bb47ba72c80ee";
+
+export async function installSidewalkFixtureEdition() {
+  const [{ installPinnedSiteProviders }, { sidewalkFixturePack }] = await Promise.all([
+    import("../site-installation"),
+    import("../transport/sidewalk-fixtures/contract"),
+  ]);
+  return installPinnedSiteProviders(
+    [
+      ["blockstreet", "1.0.0"],
+      ["built", "1.0.0"],
+      ["civic-fixtures", "1.0.0"],
+      ["district", "1.0.0"],
+      ["feeder", "1.0.0"],
+      ["feederbranches", "1.0.0"],
+      ["habitat", "1.8.0"],
+      ["move", "1.0.0"],
+      ["parcelinfill", "1.0.0"],
+      ["regional", "1.0.0"],
+      ["street-fixtures", "1.1.0"],
+      ["streetfronts", "1.0.0"],
+      ["streetjunctions", "1.0.0"],
+      ["streetlanes", "1.0.0"],
+      ["streetribbons", "1.0.0"],
+      ["streetsections", "1.0.0"],
+      ["urbanblocks", "1.0.0"],
+      ["urbanpairs", "1.0.0"],
+      ["urbanrims", "1.1.0"],
+    ],
+    [sidewalkFixturePack],
+  );
+}
+
+export default [
+  { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition },
+] satisfies readonly SiteEditionLink[];

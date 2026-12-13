@@ -1,4 +1,5 @@
 import type {
+  SiteFittedDeck,
   SiteCoreCut,
   SiteDeckStack,
   SiteSharedFitOut,
@@ -170,5 +171,42 @@ export const commonAccess: SiteSharedFitOut = {
   },
   verify(h, cut, mesh) {
     return readShared(h, seat(h, cut).band, mesh);
+  },
+};
+
+/** The local address is independent of the well's handedness, global
+ * heading and detail level. One-based floors ascend from the street,
+ * banks use signed host-local X, and units count from the rear toward
+ * the entrance. The top and gate are the original slots, not new faces. */
+export const privateCells: SiteFittedDeck = {
+  ...commonAccess,
+  version: "1.1.0",
+  locate(h, address) {
+    const key = /^([1-9])\.(left|right)\.([1-9])$/u.exec(address);
+    if (!key) return;
+    const i = Number(key[1]) - 1,
+      bank = key[2] === "left" ? 0 : 1,
+      j = Number(key[3]) - 1;
+    const stops = [-h.halfDepth, ...h.stations, h.halfDepth];
+    const from = stops[j],
+      to = stops[j + 1],
+      surface = h.surfaces[i],
+      storey = h.storeys[i];
+    if (from === undefined || to === undefined || !surface || !storey) return;
+    const x = h.banks[bank],
+      end = (bank ? 1 : -1) * h.halfWidth;
+    return {
+      family: "private.deck",
+      surface,
+      region: [Math.min(x, end), from, Math.max(x, end), to],
+      elevation: storey[0],
+      along: "x",
+      gate: {
+        slot:
+          "common.f" + String(i) + ".socket.b" + String(bank) + "u" + String(j) + ".transom.wall",
+        rise: seat(h).band.head,
+        edge: bank ? "min" : "max",
+      },
+    };
   },
 };

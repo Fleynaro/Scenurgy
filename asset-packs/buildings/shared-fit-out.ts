@@ -1,5 +1,6 @@
 import { parseSymbol } from "@scenurgy/contracts";
 import type {
+  SiteFittedDeck,
   SiteSharedFitOut,
   SiteFitOut,
   SiteStackFitOut,
@@ -130,5 +131,77 @@ export function fitApartments(
       [service]:
         "Two to four floors with a dry common entrance, connected sloped passages and private room banks. No dedicated furnishing surface.",
     },
+  };
+}
+
+/** @param flat - Single-plate contribution. @param vertical - Private
+ * house contribution. @param fitted - Independently pinned donor reader.
+ * @returns A successor edition only. Exterior-only apartments, the old
+ * shared access capability and all historical installs stay unchanged.
+ * This input specifies *where* an independent object is supported; its
+ * native geometry, materials and lifetime remain with its own supplier. */
+export function furnishApartments(
+  flat: SiteFitOut,
+  vertical: SiteStackFitOut,
+  fitted: SiteFittedDeck,
+): SiteProviderPack {
+  const part = Object.freeze({ ...fitted });
+  if (typeof part.locate !== "function") throw RangeError("No private cell grants");
+  const old = fitApartments(flat, vertical, part);
+  const operation = "built:inUnit",
+    service = "built:SharedAccess",
+    version = "1.4.0";
+  return {
+    ...old,
+    version,
+    symbols: [
+      ...old.symbols,
+      {
+        id: operation,
+        kind: "operation",
+        label: "Bind one furnishing to a local room",
+        signature: {
+          args: [{ kind: "entity" }, { kind: "entity" }, { kind: "text" }],
+          result: { kind: "boolean" },
+        },
+      },
+    ],
+    usage: {
+      ...old.usage,
+      [service]:
+        "Connected shared galleries on two to four storeys with optional room-scoped furnishings.",
+      [operation]:
+        "Use together with site:servedBy(host, item). Address format floor.left|right.cell, counting floors from the street and cells from the rear, starting at 1.",
+    },
+    contacts: [
+      ...(old.contacts ?? []),
+      ...["site:Sleep", "site:Storage", "site:Rest", "site:Light"].map((dependency) => ({
+        parent: service,
+        dependency,
+        // Keep every body away from the interior finish; the cross-aisle
+        // fits a resident and a turn inside the 1.68 m cell opening.
+        interior: {
+          scope: "socket/v1" as const,
+          bearing: "native-floor/v1" as const,
+          surface: "private.deck",
+          margin: 0.3,
+          headroom: 2.25,
+          aisle: 1.36,
+        },
+      })),
+    ],
+    recipes: old.recipes.map((row) =>
+      !row.services.includes(service)
+        ? row
+        : {
+            ...row,
+            version: version + "/" + row.version,
+            socketOperation: operation,
+            locateSocket(item, depth, seed, address) {
+              const h = sharedSection(sharedWing(item.style, seed, item.floors), depth);
+              return part.locate(h, address);
+            },
+          },
+    ),
   };
 }

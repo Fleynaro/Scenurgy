@@ -1,3 +1,4 @@
+import { socketTargets, checkSocketTargets } from "./socket-source";
 import { portalOperation, supportsPortalLinks } from "./portals";
 import { componentGraphs, checkComponentGraphs } from "./topology";
 import { walkNetworkOperation } from "./walk-network";
@@ -97,6 +98,13 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
       ),
     );
   const graphs = componentGraphs(ir, kit.metadata, kit.stock);
+  const scoped = kit.stock.rows.some((r) => r.socketOperation);
+  if (scoped) {
+    // A worker must not be able to remove all requested sockets and
+    // thereby turn the result into a legacy ticket lacking its source.
+    ensure(revision === 0);
+    socketTargets(ir, kit.stock);
+  }
   const occupied = kit.stock.hasMeasurements && revision !== 0;
   if (occupied) ensure(ir.expectedRevision === revision, "RejectedAssignment");
   const measurements = projectSiteMeasurements(ir, kit.stock, undefined, occupied);
@@ -109,6 +117,7 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     !kit.walkNetworks &&
     !kit.stock.hasMeasurements &&
     !decks &&
+    !scoped &&
     !graphs.size
   )
     return false;
@@ -144,6 +153,7 @@ export function genesisSiteSource(request: SiteRequest, kit: SiteInstallation) {
     kit.walkNetworks === true ||
     supportsPortalLinks(kit.metadata) ||
     kit.stock.hasMeasuredRules ||
+    kit.stock.rows.some((r) => r.socketOperation) ||
     request.measurements?.some(({ peer }) => peer !== undefined) === true ||
     request.crossings !== undefined ||
     request.items.some((i) => kit.stock.form(i.form)?.graphOperation !== undefined)
@@ -265,6 +275,10 @@ export async function checkSiteSource(
     );
   }
   checkComponentGraphs(ir, request, kit.stock, kit.metadata);
+  if (kit.stock.rows.some((r) => r.socketOperation)) {
+    ensure(priorRevision === 0);
+    checkSocketTargets(ir, kit.stock, request.items);
+  }
   if (request.items.some((i) => i.topology)) ensure(priorRevision === 0);
   // Re-project the original quantities even when the inventory currently
   // fits a broader interval. A resealed construction cannot relax the ticket.

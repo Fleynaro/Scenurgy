@@ -1,3 +1,4 @@
+import { socketTargets } from "./socket-source";
 import { portalOperation, portalLink, supportsPortalLinks } from "./portals";
 import { demandedLandings } from "../../site/landings";
 import { componentGraphs } from "./topology";
@@ -96,6 +97,16 @@ function prepare(
   ensure(ground && roots.length === 1);
   const roles = new Set<string>(ir.entities.filter((e) => e !== ground).map((e) => e.id));
   const graphs = componentGraphs(ir, catalog, stock);
+  const targets = socketTargets(ir, stock);
+  const issued = new Map<string, string>();
+  if (targets.size) {
+    ensure(!identities);
+    const groups = new Set(populations.map((g) => g.role));
+    for (const [id, { owner, operation }] of targets) {
+      ensure(roles.has(owner) && roles.has(id) && !groups.has(id) && !groups.has(owner));
+      issued.set(owner, agree(issued.get(owner), operation));
+    }
+  }
   ensure(
     !identities || (!graphs.size && !identities.site.record.request.items.some((i) => i.topology)),
   );
@@ -269,6 +280,7 @@ function prepare(
       continue;
     const { op, args } = c;
     if (args[0]?.kind === "role" && graphs.get(args[0].ref)?.operation === op) continue;
+    if (args[1]?.kind === "role" && targets.get(args[1].ref)?.operation === op) continue;
     if (op === "site:limit") {
       const key = args[0],
         max = number(args[1]);
@@ -405,6 +417,9 @@ function prepare(
         const recipe = stock.offer(offer.provider, offer.type);
         if (!recipe) return "Unsupported";
         if (opposed.has(e.id) && recipe.approaches !== "opposed/v1") return "RejectedAssignment";
+        if (issued.has(e.id) && recipe.socketOperation !== issued.get(e.id))
+          return "RejectedAssignment";
+        const socket = targets.get(e.id);
         const topology = graphs.get(e.id);
         if (!acceptsGraph(recipe, topology)) return "RejectedAssignment";
         if ((prior && prior.form !== recipe.form) || (e.design && e.design !== recipe.design))
@@ -413,6 +428,7 @@ function prepare(
           {
             form: recipe.form,
             ...(topology && { topology }),
+            ...(socket && { socket }),
             id: e.id,
             ...parcelCells(recipe, step),
             style: preferred,

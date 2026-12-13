@@ -1,5 +1,6 @@
 import { parseSymbol, type BoundedGraph, type Catalog } from "@scenurgy/contracts";
 import type { OpticalSurface } from "@scenurgy/asset-sdk";
+import type { SiteFloorSocket } from "../../site/socket";
 import type { SiteGroundProvider } from "../../site/relief";
 import type { RoadSectionProfile } from "../../site/road-profile";
 import type { SiteParcel } from "../../site/parcel";
@@ -99,6 +100,18 @@ export interface SiteStockRecipe {
    * present the recipe requires that exact input, and is never an implicit
    * fallback for ordinary clients requesting only its output capability. */
   readonly graphOperation?: string;
+  /** Host-owned (host, dependent, address) -> Boolean hard predicate.
+   * The operation, constructor and contact policy all enter the catalog
+   * digest; the implementation remains local to the trusted supplier. */
+  readonly socketOperation?: string;
+  /** Request one exact reserve in the same frame/seed as the body.
+   * A surface grant without actual native support must still fail. */
+  readonly locateSocket?: (
+    item: SiteItem,
+    depth: number,
+    seed: number,
+    address: string,
+  ) => SiteFloorSocket | undefined;
   /** Optional pair of operation-local limits. Both are part of the immutable
    * descriptor and catalog hash; omitted means the original eight of each.
    * Neither overrides the common per-owner or per-request byte allowance. */
@@ -201,6 +214,16 @@ export function siteStockRegistry(
         ))
     )
       throw RangeError("Unowned graph operation");
+    if (
+      (recipe.socketOperation === undefined) !== (recipe.locateSocket === undefined) ||
+      (recipe.socketOperation !== undefined &&
+        (!recipe.verify ||
+          typeof recipe.locateSocket !== "function" ||
+          !parseSymbol(recipe.socketOperation, "").startsWith(
+            recipe.provider.slice(0, recipe.provider.indexOf(":") + 1),
+          )))
+    )
+      throw RangeError("Unbound host socket");
     if (!validGraphLimits(recipe)) throw RangeError("Invalid stock graph limits");
     if (forms.has(recipe.form) || offers.has(key)) throw RangeError("Ambiguous site stock recipe");
     const row = Object.freeze({ ...recipe, services: Object.freeze([...recipe.services]) });

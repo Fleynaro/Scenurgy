@@ -384,6 +384,14 @@ unrelated five-bay shell, a replacement studio supplier, changed cold pins,
 an obstructed far port, a shifted SDK socket and a duplicate floor. See
 [the slab contract](../../../asset-packs/settlement/site/fit-out.ts).
 
+[Private room sockets](private-units.test.ts) restores independently
+named furniture in the same column on two different storeys, checks
+both detail tiers and walks a near Havok resident round each chest
+and back to the street. A bookcase tests the other bank. A false or
+missing far bearing, an occupied aisle, a wrong pin and a resealed swap
+of equally fitting cells cannot substitute for the original request.
+See [the route through the actual wing](apartment-walk.ts).
+
 [Shared access](shared-infill.test.ts) restores two- and three-storey
 apartment wings and walks the near Havok resident in from the street,
 up each incline, into opposite private rooms and out again. Both

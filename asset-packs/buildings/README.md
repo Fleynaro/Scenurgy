@@ -101,3 +101,34 @@ and connect it to a dry destination. The [shared core](apartments/README.md#site
 accepts only a cut that leaves both landings and grants one entrance for
 the whole building. The [World test](../../tests/integration/settlement/shared-infill.test.ts)
 walks the resulting building after restoring it from the journal.
+
+### Furnishing a private cell
+
+For a separate furniture role on an upper storey, install the optional
+`built:1.4.0` edition with
+[furnishApartments](shared-fit-out.ts)`(partitions, vertical, privateCells)`
+instead of `fitApartments`. Supply `privateCells` from
+`@scenurgy/levels-pack/shared-fit-out`; install the independent
+`@scenurgy/furniture-pack/site-stock` supplier for its own objects. This is
+an opt-in generation contract, not a new Gallery preset or a change to
+Standard. The unscoped `1.3.0` reader remains available.
+
+For example, declare a new three-storey `built:MultiFamily` role named
+`wing` and an independent `furnish:LinenChest` role named `chest`.
+Alongside the street connection in the ordinary `World.Generate` command,
+add both hard requirements:
+
+```ts
+author.require("service", "site:servedBy", author.ref("wing"), author.ref("chest"));
+author.require("room", "built:inUnit", author.ref("wing"), author.ref("chest"), "2.left.1");
+```
+
+The first requirement binds the host and the second selects an exact
+[local address](../levels/site/README.md#local-room-addresses). Leave the
+pose unspecified to let the solver find one. The object keeps its own
+identity, recipe and geometry. A missing cell, blocked entry or incorrect
+height fails rather than silently migrating a piece to another floor.
+This edition supports up to 16 directly named new dependents at genesis,
+using Sleep, Storage, Rest or Light services. Paired workstations,
+population indices and later amendments are not room addresses.
+See the [cold walk and refusal controls](../../tests/integration/settlement/private-units.test.ts).

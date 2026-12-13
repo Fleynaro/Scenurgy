@@ -83,6 +83,9 @@ export interface SiteItem {
   /** A routed, interior-serving shell in an edition supporting joined sills.
    * Recomputed from the directed contact and route, never from nearby paint. */
   readonly pavedEntry?: true;
+  /** Exact authored host-local destination; never a terrain elevation or
+   * a transient mesh index. A derived bay must prove the matching owner. */
+  readonly socket?: { readonly operation: string; readonly owner: string; readonly name: string };
   /** The host role and certified contact pair. This is derived from directed assignments. */
   readonly bay?: { readonly owner: string; readonly parent: string; readonly dependency: string };
   /** Paired interior use faces occupy one joint two-cell reservation. Inset is in metres. */

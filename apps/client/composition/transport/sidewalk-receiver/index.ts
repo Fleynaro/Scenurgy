@@ -9,6 +9,9 @@ import {
 } from "@scenurgy/settlement-pack";
 import {
   buildFrontierBlock,
+  densePageBytes,
+  frontageGroupLimit,
+  frontierDisplayKeyBytes,
   frontierSide,
   frontierOrigin,
   planSiteFrontier,
@@ -18,6 +21,7 @@ import {
 import { restoreSite } from "@scenurgy/settlement-pack/specialists";
 import { literalScale } from "@scenurgy/settlement-pack/transport/literal-exact";
 import type { WorldJournal } from "@scenurgy/world";
+import { frontierPacketBytes } from "../../../compute/site/packet";
 import { readSiteSurfaces } from "../../../rendering/site/physical-surfaces";
 import { siteForLock } from "../../site-installation";
 import { fixtureProfile } from "./fixture";
@@ -73,7 +77,6 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
   const terrain = root && view.asset(root.id);
   if (
     !terrain ||
-    !root ||
     other ||
     terrain.recipe.catalog !== head.catalog ||
     root.status !== "live" ||
@@ -104,7 +107,7 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
     // changing offsets. This edition observes only the single constant direction.
     if (
       !route ||
-      selected?.length !== 1 ||
+      selected.length !== 1 ||
       !basis ||
       at[basis.axis] < basis.first + 3 ||
       at[basis.axis] > basis.last - 3
@@ -179,8 +182,35 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
       band: [...y1.keys].sort(),
     });
     if (!current()) return;
+    // Read-only observers can inspect occupied pages. A writer must first hold an
+    // empty signed stock slot outside the original retained survey and also pay
+    // for both materializations against the existing page allowance.
+    // A partial boundary page can omit retained Site stock from its drawn
+    // exterior payload. It never grants a new occupancy slot.
+    const fullyExterior = page.some(
+      (n) => (n + 1) * frontierSide <= 0 || n * frontierSide >= plan.size,
+    );
+    const pageBytes =
+      field.growth !== undefined &&
+      !local.placed.length &&
+      !near.owners.length &&
+      !far.owners.length &&
+      fullyExterior
+        ? Math.max(frontierPacketBytes(near), frontierPacketBytes(far)) +
+          frontierDisplayKeyBytes(near) +
+          native.contacts.reduce(
+            (n, contact) => n + contact.positions.byteLength + contact.indices.byteLength,
+            0,
+          )
+        : densePageBytes;
     const receiver = Object.freeze({
       source: freezeData({ ...identities, receipt }),
+      /** This known page has at most one additional owner; no free slot is
+       * inferred from merely observing a clear patch of paving. */
+      freePageBytes: Math.max(0, densePageBytes - pageBytes),
+      signedOwners: plan.districts?.length ?? 0,
+      zoneOwners: plan.districts?.filter((plot) => plot.zone === zone).length ?? 0,
+      zoneLimit: frontageGroupLimit,
       /**
        * @param input - Bounded independent fixture and walking-space demand.
        * @returns At most one scoped spot with the actual near/far stock. It cannot
@@ -296,6 +326,26 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             [p[0], y, p[1]],
             [q[0], y, q[1]],
           ];
+          const prism = (r: Rectangle, bottom: number, top: number) => {
+            const points = [
+              world(r.x0, r.z0),
+              world(r.x0, r.z1),
+              world(r.x1, r.z0),
+              world(r.x1, r.z1),
+            ];
+            return {
+              min: [
+                Math.min(...points.map(([x]) => x)),
+                bottom,
+                Math.min(...points.map(([, z]) => z)),
+              ] as Vec3,
+              max: [
+                Math.max(...points.map(([x]) => x)),
+                top,
+                Math.max(...points.map(([, z]) => z)),
+              ] as Vec3,
+            };
+          };
           return {
             frame: terrain.frame,
             provider: offer.provider,
@@ -306,6 +356,8 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
             passage,
             headroomM: input.headroomMm / 1000,
             native: { near: nearFixture, far: farFixture },
+            occupied: prism(canopy, y + full.min[1] - 0.002, highest / literalScale),
+            clearance: prism(clear, y, head / literalScale),
             source: receiver.source,
           };
         }
@@ -316,3 +368,8 @@ export async function openSidewalkRead(journal: WorldJournal, signal: AbortSigna
     return receiver;
   };
 }
+
+type SignedReader = NonNullable<Awaited<ReturnType<typeof openSidewalkRead>>>;
+type SignedReceiver = NonNullable<Awaited<ReturnType<SignedReader>>>;
+/** One measured physical candidate; a receiver is not an occupancy or write grant. */
+export type SidewalkMeasurement = NonNullable<ReturnType<SignedReceiver["measure"]>>;

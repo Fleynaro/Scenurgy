@@ -1,3 +1,5 @@
+export type { SiteFloorSocket } from "./socket";
+import type { SiteFloorSocket } from "./socket";
 import type { AttachmentPort } from "@scenurgy/asset-sdk";
 import type { Stock, SiteGeometry } from "../builders/site/stream";
 import type { ServiceContact } from "../semantics/services";
@@ -102,4 +104,12 @@ export interface SiteSharedFitOut {
   ) => void;
   /** Accept the exact physical owner at the requested residency. */
   readonly verify: (host: SiteDeckStack, cut: SiteCoreCut, geometry: SiteGeometry) => boolean;
+}
+
+/** Opt-in successor. A room reader and the partition supplier must agree
+ * on the same host frame and aperture; no user data may select code. */
+export interface SiteFittedDeck extends SiteSharedFitOut {
+  /** Resolve a local address or refuse a missing cell. Placement separately
+   * measures the named native surface and threshold at both detail tiers. */
+  readonly locate: (host: SiteDeckStack, address: string) => SiteFloorSocket | undefined;
 }

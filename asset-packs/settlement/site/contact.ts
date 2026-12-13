@@ -1,6 +1,7 @@
 import type { Cell, SiteItem, SiteLink, SitePlacement, SiteTurn } from "./model";
 export { usePorts } from "../semantics/services";
 
+import { matchesSocket } from "./socket";
 import { defaultSiteStock, type SiteStockRegistry } from "../builders/site/stock";
 
 /** @param item - Exact post-service role including any coupled contact.
@@ -124,6 +125,17 @@ export function pairStations(
     });
     pending.set(a.id, place(a, b));
     pending.set(b.id, place(b, a));
+  }
+  for (const item of pending.values()) {
+    const bay = item.bay;
+    if (!bay && item.socket === undefined) continue;
+    const contact =
+      bay &&
+      registry.policy.contacts.find(
+        (c) => c.parent === bay.parent && c.dependency === bay.dependency,
+      );
+    if (!matchesSocket(item, bay && pending.get(bay.owner), registry, contact?.interior))
+      return "RejectedAssignment" as const;
   }
   return [...pending.values()];
 }

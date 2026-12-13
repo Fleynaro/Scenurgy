@@ -10,6 +10,7 @@ import { verifyFeatures } from "./features";
 import { checkFlow } from "./flow";
 import { needsLanding } from "./relief";
 import { stockSpill } from "./footprint";
+import { sameSocket } from "./socket";
 import { sameTopology } from "./topology";
 import { admitsCentre } from "./centres";
 import {
@@ -44,6 +45,7 @@ function sameRole(a: SiteItem, b: SiteItem): boolean {
     a.floors === b.floors &&
     a.entrance === b.entrance &&
     a.facing === b.facing &&
+    sameSocket(a.socket, b.socket) &&
     sameTopology(a.topology, b.topology) &&
     a.support === b.support &&
     sameStyle(a.style, b.style) &&

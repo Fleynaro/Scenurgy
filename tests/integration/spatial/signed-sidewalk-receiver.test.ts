@@ -1,10 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  applyPose,
-  composePoses,
-  type AssetConstruction,
-  type LocalPose,
-} from "@scenurgy/asset-sdk";
+import { applyPose } from "@scenurgy/asset-sdk";
 import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
 import { promenadeFrame, type Cell, type SiteSketch } from "@scenurgy/settlement-pack";
 import {
@@ -30,6 +25,7 @@ import {
 } from "../../../apps/client/composition/transport/sidewalk-receiver/indexed";
 import { literalScale } from "@scenurgy/settlement-pack/transport/literal-exact";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import { nativeBoxes } from "./signed-fixture-native";
 import { withNativeContacts } from "../physics/native-contact-chamber";
 
 const id = (v: string) => parseDurableId("signed-sidewalk-test:" + v, "");
@@ -100,45 +96,6 @@ async function survey(profile: Profile, signal: AbortSignal) {
   if (result.kind !== "Committed") throw Error(canonicalJson(result));
   const archived = journal.captureRootCheckpoint();
   return { kit, genesis, journal, archived };
-}
-
-/** Cook the actual SDK solid boxes, not the visible fixture buffer. */
-function nativeBoxes(construction: AssetConstruction, placement: LocalPose) {
-  const poses = new Map(construction.parts.map((p) => [p.id, p]));
-  const frame = (id: (typeof construction.parts)[number]["id"]): LocalPose => {
-    const p = poses.get(id);
-    if (!p) throw Error("Missing native fixture part");
-    return composePoses(p.parent ? frame(p.parent) : placement, p.pose);
-  };
-  return construction.colliders.flatMap((c) => {
-    if (c.response !== "solid") return [];
-    if (c.shape.kind !== "box") throw Error("Expected actual registered box");
-    const [x, y, z] = c.shape.size.map((v) => v / 2);
-    if (x === undefined || y === undefined || z === undefined) throw Error("Missing native extent");
-    const pose = composePoses(frame(c.part), c.pose);
-    const coords: Vec3[] = [
-      [-x, -y, -z],
-      [x, -y, -z],
-      [x, -y, z],
-      [-x, -y, z],
-      [-x, y, -z],
-      [x, y, -z],
-      [x, y, z],
-      [-x, y, z],
-    ];
-    return [
-      {
-        owner: id("expected-fixture"),
-        contact: {
-          positions: Float32Array.from(coords.flatMap((p) => applyPose(p, pose))),
-          indices: Uint16Array.from([
-            0, 1, 2, 0, 2, 3, 4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7,
-            4, 1, 5, 6, 1, 6, 2,
-          ]),
-        },
-      },
-    ];
-  });
 }
 
 it.each(inputs)(

@@ -105,12 +105,21 @@ ground slab intact, and cuts only the approved rectangle from each upper
 soffits, aperture rims, folded leaves and jambs at both detail tiers.
 [Levels](../../levels/site/README.md#shared-circulation-on-retained-decks)
 supplies the common route and room walls, not another floor or outer shell.
-These are empty single-room cells, not furnished flats, lift service,
-multi-wing plans or arbitrary towers. The Gallery and exterior-only
-editions do not use this opening policy.
+The initial `built:1.3.0` edition supplies empty single-room cells.
+Its [opt-in successor](../README.md#furnishing-a-private-cell) can bind
+separate furniture to a particular floor and cell. Neither includes lift
+service, multi-wing plans or arbitrary towers. The Gallery and
+exterior-only editions do not use this opening policy.
 
 ![CPU cutaway of the cold-restored apartment wing](shared-core-cut.jpg)
 
 CPU diagnostic cutaway of the cold-restored three-storey test wing: the
 camera cuts away the roof to show the retained deck, room openings and
 shared incline. This is not a Babylon render or a mobile performance test.
+
+![Cold World exterior stock in Babylon](private-units-exterior.jpg)
+![View of the furnished private room from the corridor](private-units-doorway.jpg)
+
+Babylon.js/Chromium diagnostics of transferred near-tier stock after
+cold restore. These are geometry inspections, not a Player UI or mobile
+performance measurement.

@@ -224,3 +224,19 @@ the reverse optical faces, openings and clear room interiors. The
 [apartment host](../../buildings/apartments/README.md#site-shared-core)
 keeps responsibility for the exterior and every deck. No private
 furnishing surface or arbitrary interior graph is implied.
+
+### Local room addresses
+
+[privateCells](shared-fit-out.ts) extends the common access supplier with
+a local address reader. For example, `2.left.1` means the second storey
+(street = 1), the negative-X bank in the host frame, and the first cell
+starting at the rear (negative Z). The right bank is positive X. Rotation
+of the whole wing and reflection of the access well do not rename a cell.
+Indices must refer to existing storeys and station intervals.
+
+The supplier emits no extra floor, furniture or collision proxy. It names
+the original plate and matching opening transom, a legal private region
+and a clear cross-lane. [Site](../../settlement/site/README.md#scoped-socket-floors)
+must measure the grant against both real detail tiers before it can seat
+an independent furnishing. [Buildings](../../buildings/README.md#furnishing-a-private-cell)
+shows the two required author operations.

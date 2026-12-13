@@ -18,6 +18,9 @@ export interface ServiceContact {
   /** Place the dependent within a measured rectangular support on its consumer.
    * All lengths are metres. The aisle follows the local longitudinal axis. */
   readonly interior?: {
+    /** A socket resolves the surface family to one local physical face
+     * and a clear route. Omission retains the original centred quad. */
+    readonly scope?: "socket/v1";
     readonly surface: string;
     readonly margin: number;
     readonly headroom: number;

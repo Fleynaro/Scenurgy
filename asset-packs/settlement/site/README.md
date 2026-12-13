@@ -375,3 +375,25 @@ physical proof from its own installed readers; an unchanged checkpoint digest
 does not imply unchanged contact. Existing editions without this admission
 policy keep their original rules. The [worker regression](../../../tests/integration/settlement/site-native-support.test.ts)
 demonstrates the rule across independently supplied room and storage stock.
+
+## Scoped socket floors
+
+A host may pin a local floor resolver and a typed operation
+`(host, dependent, text) → boolean`. An interior service must then opt into
+both `socket/v1` and `native-floor/v1`. The [original role projection](../specialists/site/socket-source.ts)
+cross-checks the hard service edge and the exact socket on cold readback.
+Only the bounded local key crosses the command boundary; the client cannot
+supply support rectangles, body heights or executable lookup logic.
+Old unscoped recipes keep their centred support contract.
+
+[Local contact proof](socket-floor.ts) batches requests per owner and
+charges active probes against the existing search budget. In both
+detail tiers, two aligned triangular faces of the named physical, opaque
+deck must cover the reserve. The named transom must match the same cell
+edge and entry clearance. A 30 μm tolerance covers local Float32 storage,
+not deliberate movement. Other contributors obstruct the clear lane or
+become conservative placement obstacles. Compare transformed body
+extents in three dimensions before accepting stacked objects at the same
+horizontal position. The [private cell example](../../buildings/README.md#furnishing-a-private-cell)
+uses 300 mm wall setbacks and a 1.36 m through aisle. This mechanism does
+not prove arbitrary sloped floors, irregular polygons or multiple hosts.

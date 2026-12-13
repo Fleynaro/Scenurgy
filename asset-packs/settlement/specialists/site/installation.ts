@@ -447,10 +447,13 @@ export async function installSiteProviders(
     Object.assign(usage, p.usage);
     // Data-only descriptors capture the physical preconditions as well as the exact
     // implementation version. A new envelope or verification edition changes the lock.
-    const descriptors = p.recipes.map(({ build, verify, graphIssue, ...row }) => {
+    const descriptors = p.recipes.map(({ build, verify, graphIssue, locateSocket, ...row }) => {
       if (
         // Diagnostics stay in the trusted local install. They do not change
         // the wire recipe, catalog identity or archived surface contract.
+        (locateSocket === undefined) !== (row.socketOperation === undefined) ||
+        (locateSocket !== undefined &&
+          (typeof locateSocket !== "function" || !row.socketOperation?.startsWith(ns))) ||
         (graphIssue !== undefined && (!row.graphOperation || typeof graphIssue !== "function")) ||
         !row.provider.startsWith(ns) ||
         !row.form.startsWith(ns) ||
@@ -630,6 +633,26 @@ export async function installSiteProviders(
       operations.add(op);
     }
   }
+  // One operation may be implemented by several host recipes. It must
+  // never shadow a goal, a use, or another supplier's measurement.
+  for (const op of new Set(
+    recipes.flatMap((row) => (row.socketOperation ? [row.socketOperation] : [])),
+  )) {
+    const sig = metadata.resolve(op, "operation", context, "/site/socket").signature;
+    if (
+      operations.has(op) ||
+      sig?.args.length !== 3 ||
+      sig.args[0]?.kind !== "entity" ||
+      sig.args[1]?.kind !== "entity" ||
+      sig.args[2]?.kind !== "text" ||
+      sig.result.kind !== "boolean" ||
+      sig.binder ||
+      sig.connective ||
+      sig.relation
+    )
+      fault("Invalid scoped socket operation");
+    operations.add(op);
+  }
   const measuringPacks = new Map<string, { namespace: string; arity: number }>();
   for (const p of extensions)
     for (const assessor of p.assessments)
@@ -704,6 +727,12 @@ export async function installSiteProviders(
     if (
       interior &&
       (port ||
+        (interior.scope !== undefined &&
+          (!Object.is(interior.scope, "socket/v1") ||
+            interior.bearing !== nativeFloorBearing ||
+            interior.coverage !== undefined ||
+            interior.aisle <= 0 ||
+            !recipes.some((r) => r.services.includes(parent) && r.socketOperation))) ||
         (interior.coverage !== undefined && !Object.is(interior.coverage, "floor-union/v1")) ||
         (interior.bearing !== undefined && !Object.is(interior.bearing, nativeFloorBearing)) ||
         !interior.surface.trim() ||
