@@ -194,6 +194,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **Additional local evidence:** [Nested native occupancy and peer bounds](../tests/integration/settlement/site-occupied-fit.test.ts) avoids exploring unrelated furniture arrangements for a provably incompatible transformed pose. Ordinary World authoring with Levels, Furniture and Homeware now finds the free station under the same cutoffs, preserves exact accepted checkpoint bytes, and distinguishes missing measurements, exact occupied conflicts and budget stops. This exercises bounded backtracking, not general floor-packing completeness.
 
+**Additional local evidence:** [An ordinary scoped native resource alternative](../tests/integration/generation/site-scope-resources.test.ts) verifies that an already-authorized fresh slot can complete a free whole-site activity when dormant exact stock cannot be activated. Existing pins and the independently installed seat remain, while explicit activation and the total capacity still refuse. The same ordinary recipe/relationship records restore the selected supplier; exact retained-source choice formats are unchanged. No signed or occupied authority is added.
+
 ### F06
 
 **Deferred commitments and future feasibility**

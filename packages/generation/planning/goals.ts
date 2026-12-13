@@ -61,7 +61,8 @@ function unresolved(reason: ConstructiveFailure): GenerationUnresolved["reason"]
  * @param catalog - Verified installation. @param rules - Trusted program.
  * @param maxRoles - Total role ceiling. @param maxWork - Cumulative delivery visits.
  * @param interfaces - Trusted marker semantics, proof retention and declaration coverage policy.
- * @returns A planner over immutable admitted or host-expanded roots, independent grants and a branch cap. */
+ * @returns A planner over immutable admitted or host-expanded roots, independent grants and a branch cap.
+ * Its per-call fresh scope policy is only for a genuinely ordinary source-free attempt. */
 export function goalAlternativesPlanner(
   catalog: Catalog,
   rules: readonly ConstructiveRule[],
@@ -80,6 +81,7 @@ export function goalAlternativesPlanner(
     maxAlternatives: number,
     signal?: AbortSignal,
     sharedWork = maxWork,
+    freshScopeAlternative = false,
   ) => {
     const available = Math.min(remaining.get(delivery) ?? maxWork, sharedWork);
     const result = expandConstructiveAlternatives(
@@ -91,6 +93,7 @@ export function goalAlternativesPlanner(
         maxRoles,
         maxWork: available,
         genesisTypes,
+        ...(freshScopeAlternative && { freshScopeAlternative }),
         ...(signal && { signal }),
       },
       maxAlternatives,

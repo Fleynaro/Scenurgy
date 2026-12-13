@@ -34,13 +34,21 @@ export function replayConstructiveChoices(
   if (!Array.isArray(choices) || choices.length > maxChoices)
     return { kind: "Unresolved", reason: "UnsupportedExpression", work: 0 };
   let next = 0;
-  const branch = expandConstructiveBranch(ir, catalog, rules, options, (key, count) => {
-    const digit: unknown = choices[next++];
-    if (!Array.isArray(digit) || digit.length !== 3 || digit[0] !== key || digit[1] !== count)
-      return -1;
-    const index: unknown = digit[2];
-    return typeof index === "number" ? index : -1;
-  });
+  // Retained choices predate the ordinary dormant-slot alternative. Even
+  // an erroneous host option cannot change the radices of this proof ABI.
+  const branch = expandConstructiveBranch(
+    ir,
+    catalog,
+    rules,
+    { ...options, freshScopeAlternative: false },
+    (key, count) => {
+      const digit: unknown = choices[next++];
+      if (!Array.isArray(digit) || digit.length !== 3 || digit[0] !== key || digit[1] !== count)
+        return -1;
+      const index: unknown = digit[2];
+      return typeof index === "number" ? index : -1;
+    },
+  );
   if (branch.kind === "Expanded" && next !== choices.length)
     return { kind: "Unresolved", reason: "UnsupportedExpression", work: branch.work };
   return branch;

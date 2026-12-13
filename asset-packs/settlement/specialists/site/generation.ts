@@ -200,7 +200,11 @@ export async function siteGeneration(
           if (cost.grounding < 0) throw new ProjectionFault("BudgetExceeded");
         };
         const relational = standaloneRelational || (successor && snapshot.head.revision === 0);
-        const pairedMeasurement = admitSiteSource(ticket.ir, kit, snapshot.head.revision);
+        const { pairedMeasurement, freshScopeAlternative } = admitSiteSource(
+          ticket.ir,
+          kit,
+          snapshot.head.revision,
+        );
         const exactClosure = stock.hasMeasuredRules || pairedMeasurement;
         // The independent host must refuse an authoring bypass even if an
         // embedding supplies a successful placement for a reader-only lock.
@@ -266,6 +270,7 @@ export async function siteGeneration(
                 Math.min(32 - examined, varying ? 4 : 32),
                 undefined,
                 relational ? cost.grounding : undefined,
+                freshScopeAlternative && inventory.ir === ticket.ir && !inventory.groups.length,
               );
           if (relational && "work" in batch) debit(batch.work);
           examined += Math.max(1, batch.attempts);

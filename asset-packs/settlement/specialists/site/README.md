@@ -307,6 +307,22 @@ The [extension and replay tests](../../../../tests/integration/settlement/site-v
 
 The scope-level requirement for an interface is existential. A declared well and a separate requirement for a water source use the same well. Two pinned lamps remain two owners when the site also requests light. The [planner](../../../../packages/generation/planning/goals.ts) only enables type-based coverage for exact membership predicates. An explicit unary requirement wins over other potential witnesses. Assigning the light to a trading point still requires a directed edge. Roles with merely possible subtypes cannot pre-empt another goal.
 
+For ordinary source-free birth, an unassigned whole-survey activity does
+not force an otherwise passive pinned object to supply it. The ordinary
+constructive search first tries compatible dormant declarations; if the
+already-installed scope rule grants a new slot, that slot is the last
+alternative in the same logical and 32-provider-trial limits. A declared
+exact use, hard capacity or previously bound role remains mandatory.
+The writer records the winning activation and exact directed physical
+relation in the surface recipe, and binds the actual supplier in the same
+batch. Cold Continue checks those records without redoing provider search.
+Exact retained-source, occupied, regional, counted and dynamic proof
+paths keep their old choice rules. [The native resource test](../../../../tests/integration/generation/site-scope-resources.test.ts)
+finds a usable furnished station in six provider tuples where the previous
+five all refused; two orientations preserve the idle exhibit, explicit
+activation and capacity still refuse, and accepted old archives keep their
+exact bytes.
+
 ## Reproduction and scope
 
 Run `npm exec vitest run tests/integration/generation/site-composition.test.ts`. The [director matrix](../../../../tests/integration/generation/site-composition.test.ts) exercises twenty requests and negative controls through publication and recovery. The [translation test](../../../../tests/integration/generation/director-translation/site.test.ts) uses a scripted translation port. Real operator service quality is a separate measurement.

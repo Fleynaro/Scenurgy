@@ -128,7 +128,8 @@ function countedRelationalInventory(
  * Reject an oversized opt-in carrier before any worker or alternative search.
  * This budget applies to normalized typed data, not the length of input JSON.
  * @param revision - Generation's exact captured World head.
- * @returns Whether a paired measurement needs the exact replayable closure. */
+ * @returns Whether a paired measurement needs the exact replayable closure,
+ * and whether a simple local birth may use an unrecorded scope alternative. */
 export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revision: number) {
   const successor = hasRetainedSourceCore(kit.metadata);
   if (kit.metadata.packPin(regionalTechnologySitePack.namespace))
@@ -238,7 +239,15 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
     !scoped &&
     !graphs.size
   )
-    return false;
+    return {
+      pairedMeasurement: false,
+      freshScopeAlternative:
+        revision === 0 &&
+        !ir.rules.length &&
+        !ir.constraints.some(
+          ({ expression }) => expression.kind === "call" && expression.op.startsWith("regional:"),
+        ),
+    };
   try {
     canonicalJson(ir, limits);
   } catch (error) {
@@ -246,7 +255,10 @@ export function admitSiteSource(ir: GenerationIR, kit: SiteInstallation, revisio
       throw new ProjectionFault("BudgetExceeded");
     throw error;
   }
-  return measurements.some(({ peer }) => peer !== undefined);
+  return {
+    pairedMeasurement: measurements.some(({ peer }) => peer !== undefined),
+    freshScopeAlternative: false,
+  };
 }
 
 /** @param seed - Original World seed. @param providerVersion - Pinned terrain edition.

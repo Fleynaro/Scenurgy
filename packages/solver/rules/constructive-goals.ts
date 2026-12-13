@@ -81,6 +81,10 @@ export interface ConstructiveOptions {
   readonly maxWork?: number;
   readonly signal?: AbortSignal;
   readonly instrumentation?: LogicalInstrumentation;
+  /** Let a dormant declaration try the already-authorized fresh scope slot
+   * after its reusable alternatives. Only ordinary non-retained search may
+   * opt in; prior replay choices keep their original radices. */
+  readonly freshScopeAlternative?: boolean;
   /** Only physical hosts with an exact replay carrier retain symbolic choices. */
   readonly retainChoices?: true;
 }
@@ -190,6 +194,7 @@ class GoalAgenda {
     private readonly requiredInterfaces?: ReadonlyMap<string, string>,
     private readonly coverDeclaredInterfaces = false,
     private readonly positiveMemberships?: ReadonlySet<string>,
+    private readonly freshScopeAlternative = false,
     private readonly choose?: (key: string, count: number) => number,
   ) {}
 
@@ -477,7 +482,8 @@ class GoalAgenda {
       // Activating a dormant capability can introduce additional requirements.
       // Existing active uses have priority. Never equip every idle implementation
       // or pick a particular owner arbitrarily when the choice matters.
-      if (found.length > 1 && this.demands.has(via.operation)) {
+      const fresh = this.freshScopeAlternative && slot.reuse === "new" && this.choose !== undefined;
+      if (found.length && (found.length > 1 || fresh) && this.demands.has(via.operation)) {
         const active = found.filter(({ role }) => {
           this.visit();
           return (
@@ -486,7 +492,10 @@ class GoalAgenda {
           );
         });
         if (active.length) return active;
-        return this.select(key, found, false);
+        // Type-only coverage by a dormant declaration cannot prove its
+        // downstream use. The last digit falls through to the ordinary
+        // fresh slot, which still checks its own exact genesis authority.
+        return this.select(key, found, fresh);
       }
     }
     if (found.length || !this.choose || slot.reuse === "new") return found;
@@ -1105,6 +1114,7 @@ export function expandConstructiveBranch(
           options.requiredInterfaces,
           options.coverDeclaredInterfaces,
           options.positiveMemberships,
+          options.freshScopeAlternative === true && !options.retainChoices,
           choose,
         );
         const data = agenda.run(program, options.genesisTypes);
