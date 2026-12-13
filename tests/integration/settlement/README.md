@@ -2,6 +2,13 @@
 
 [Integration suite map](../README.md)
 
+[Joint dry grade](site-joint-grade.test.ts) publishes two ordinary road
+requirements between four pinned native Civic and Utilities objects under
+one World command. It checks immutable older outcomes, physically usable
+near/far alternate surfaces and one Havok round trip from a cold checkpoint.
+Closing the detour or mandating the incompatible junction must leave World
+untouched. Run `npm exec -- vitest run tests/integration/settlement/site-joint-grade.test.ts`.
+
 [Mixed daylight](site-glazing.test.ts) publishes a two-storey Levels wing
 with a separately furnished dressing table. After cold recovery, original
 and rebased Babylon depth submissions must include the mirror but not

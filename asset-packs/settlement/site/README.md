@@ -22,6 +22,21 @@ Each land footprint holds a common elevation across all incident terrain quads, 
 
 Before scanning a station domain the planner intersects its region and pin with the conservative bounds of fixed neighbours. A contact uses raw adjacent reservation cells, while proximity to an offset object uses its physical centre. Unbound relationships wait for the second endpoint. Each branch records scratch ownership, ports and height locks. [Transport](roads.ts) runs a least-cost search on dry land with explicit straight bearing-to-bearing edges over wet runs. Existing links can share asphalt or a deck. A painted wet station retains both eligible bearing axes until the whole arrangement grades successfully. A pair of graph-distance envelopes uses the [road cross-section](road-profile.ts), including the widths of the level hubs and the clearance required by the upright walker. Wet running surfaces sit 0.12 m above water and dry running surfaces sit 0.045 m above their stations. Ramps share the plane between the two hub rims. At a one-metre pitch a 0.15 m bank supports this crossing, while a fixed 0.24 m bank exceeds the available run. A three-metre pitch admits a 0.40 m bank. A rejected route or elevation assignment releases its provisional stock assignments. Six terrain/layout alternatives share a default ceiling of two million charged probes; exhaustion or an incomplete numerical search has no authority to prove world-level infeasibility.
 
+Two independently usable routes can confer an unintended at-grade junction
+when the composition lays them on adjacent stations. A failed lower grade
+envelope can [recover the conflicting dry chain](grade-conflict.ts) between
+two immutable datums. Only if its total allowable rise is provably too small,
+the placement tries omitting optional paved stations of that chain. Positive
+road paint and every physical landing retain their original authority. Each
+alternative reruns the ordinary routes and full shared grade; omitting a
+station never changes its terrain or the Director's masks. The retry checks
+at most eight distinct sets of omissions and pays up to 16,384 extra probes
+within a quarter of the field's remaining share, including new path scratch.
+A local cutoff gives the surrounding search a budget gap, not a proven
+contradiction. Wet, named-span, signed-frontage and occupied routing keep
+their existing behavior. The original first route is unchanged if gradeable,
+and no retry state is part of an archive.
+
 The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](../builders/site/README.md).
 
 ### Independent surface terminals
@@ -82,7 +97,7 @@ The resolver accepts at most 16 sampled zones and 4,096 distinct active cell/cha
 
 ## Validation
 
-[Boundary and access controls](../../../tests/integration/settlement/site-reservations.test.ts) exercise an off-centre lamp against an exact parcel and survey edge, idle and active roles inside blocked approaches, and rotated or mirrored painted crossings with competing slopes. A route may revisit a painted bridge orientation when another height lock conflicts. Route search for an ordinary unpainted connection still uses a bounded least-cost proposal, so a refusal can mean unexplored alternatives.
+[Boundary and access controls](../../../tests/integration/settlement/site-reservations.test.ts) exercise an off-centre lamp against an exact parcel and survey edge, idle and active roles inside blocked approaches, and rotated or mirrored painted crossings with competing slopes. A route may revisit a painted bridge orientation when another height lock conflicts. The [joint dry-route test](../../../tests/integration/settlement/site-joint-grade.test.ts) compares two required ordinary routes between four pinned Civic/Utilities owners, including an alternate rotation and elevation scale. It checks exact historical checkpoint digests, the native near/far detour, a Havok round trip, and atomic refusal when the only remaining or explicitly required paved shortcut is incompatible. These remain bounded least-cost proposals; a refusal can mean unexplored alternatives.
 
 Run `npm exec vitest run tests/integration/settlement/site-spatial.test.ts` for [corruption controls and 120 independent seed/scale/shape variants](../../../tests/integration/settlement/site-spatial.test.ts). Dry paint, overlapping support, concave masks, barriers, stale geometry and search budgets have separate checks. The same search places a boat on water, a signed oblong constrained to a narrow mask, and a dry public-route network with no stock-specific branches. One survey is loaded at a time; an independently scoped multi-level interior, tide model, diagonal road, arbitrary yaw or steerable traffic needs its own supported evidence.
 

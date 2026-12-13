@@ -1,4 +1,4 @@
-import { type SpatialBudget, latticePath } from "@scenurgy/spatial-solver";
+import { type SpatialBudget, type SpatialWork, latticePath } from "@scenurgy/spatial-solver";
 import type { SitePlan, SiteRequest } from "./model";
 import { address, cell, directions } from "./lattice";
 import { readPaint, requiresCover, type Paint, type Tile } from "./terrain";
@@ -7,6 +7,7 @@ import { siteBridgeLiftM, sitePathLiftM } from "./model";
 import { crossingScopes } from "./reaches";
 import { riverBanks } from "./crossings";
 import { roadRise } from "./road-profile";
+import { dryGradeChain, type DryGradeConflict } from "./grade-conflict";
 
 /** Conservative prerequisite for another signed frontage trial. A local
  * road can open the rim through paint, routed links, or bridge bearings. The
@@ -99,13 +100,17 @@ export function mayPaveBeyondPaint(request: SiteRequest, budget: SpatialBudget):
  * Upper/lower distance envelopes preserve exact fixed elevations and share one work quota.
  * @param r - Metric scale and elevation range. @param tiles - Reversible trial tiles.
  * @param locked - Exact height of paint, foundations and access stations (NaN elsewhere).
- * @param budget - Cumulative quota. @returns False when a fixed pair is too close for its rise. */
+ * @param budget - Cumulative quota.
+ * @param retainConflict - Whether this fresh scope can re-open optional roads.
+ * @returns True on success. A failure may expose the detached lower envelope
+ * for a conservative conflict proof, never a partially graded graph. */
 function grade(
   r: SiteRequest,
   tiles: Tile[],
   locked: Float64Array,
-  budget: SpatialBudget,
-): boolean {
+  budget: SpatialWork,
+  retainConflict: boolean,
+): boolean | DryGradeConflict {
   const active: number[] = [],
     floor = new Float64Array(tiles.length),
     height = new Float64Array(tiles.length);
@@ -113,8 +118,12 @@ function grade(
   // wet and dry stations in a single walking-height frame for propagation.
   const wetLock = siteBridgeLiftM - sitePathLiftM;
   const rises = [roadRise(r.cellSize, false, false), roadRise(r.cellSize, false, true), 0];
+  let dry = retainConflict;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
+    // Only the ordinary dry geometry can exclude optional stations on retry.
+    // Check it alongside grading's existing pass, not in a second survey scan.
+    if (dry && t?.water) dry = false;
     if (!t?.road) continue;
     active.push(i);
     const fixed = t.water ? wetLock : locked[i];
@@ -134,7 +143,7 @@ function grade(
       pending[i] = 1;
     }
     while (read < write) {
-      budget.spend();
+      budget.spend(1);
       const i = queue[read++ % capacity] ?? 0;
       pending[i] = 0;
       const [x, z] = cell(i, r.size);
@@ -162,7 +171,8 @@ function grade(
     const t = tiles[i],
       fixed = t?.water ? wetLock : (locked[i] ?? NaN),
       minimum = floor[i] ?? 0;
-    if (!t || (!Number.isNaN(fixed) && fixed + 1e-7 < minimum)) return false;
+    if (!t) return false;
+    if (!Number.isNaN(fixed) && fixed + 1e-7 < minimum) return dry ? { low: i, floor } : false;
     height[i] = Number.isNaN(fixed) ? Math.max(minimum, t.y) : fixed;
   }
   spread(height, true);
@@ -173,6 +183,19 @@ function grade(
   return true;
 }
 
+/** Additional bounded search within one fresh placement/terrain variant. */
+interface GradeRetry {
+  /** Absolute end of this field's existing spatial work share. */
+  readonly until: number;
+  /** Records that a local retry stopped with unexplored alternatives. */
+  readonly exhausted: () => void;
+}
+
+/** At most eight fully rerouted assignments under the same fixed premises.
+ * A later pose or field must still receive part of the original allowance. */
+const gradeRouteAlternatives = 8;
+const gradeRouteProbes = 16_384;
+
 /** Reserve and route hard painted stations and directed link endpoints. Wet steps use one
  * straight edge all the way to the far dry bearing. Graph search never turns in open water.
  * @param r - Resolved links. @param tiles - Detached reversible terrain trial.
@@ -181,6 +204,7 @@ function grade(
  * @param budget - Shared work. @param retained - Immutable survey when extending an existing network.
  * @param rivers - Actual provisional stream witnesses, in named order before anonymous flows.
  * @param rears - Additional leased, oriented terminals. Never infer them from an owner name.
+ * @param retry - Optional fresh field budget for reopening an actually conflicting dry route.
  * @returns False on failure. Success modifies only the detached tiles and returns any
  * required span identities for independent readback, absent for historical requests. */
 export function routeSite(
@@ -194,6 +218,7 @@ export function routeSite(
   retained?: SitePlan,
   rivers: SitePlan["rivers"] = retained?.rivers ?? [],
   rears?: ReadonlyMap<string, number>,
+  retry?: GradeRetry,
 ): false | Pick<SitePlan, "crossings"> {
   const { size } = r;
   const allows = (i: number) => {
@@ -404,14 +429,30 @@ export function routeSite(
         (a.via ?? "").localeCompare(b.via ?? "", "en") ||
         (a.terminals?.join("/") ?? "").localeCompare(b.terminals?.join("/") ?? "", "en"),
     );
-  // A via link must stay on its own bank until reaching the selected bearing.
-  // A cheaper bridge elsewhere is not valid evidence for this relationship.
-  const walk = (from: number, to: number, avoid?: ReadonlySet<number>) => {
-    if (!allows(from) || !allows(to) || tiles[from]?.water || tiles[to]?.water) return false;
+  /** A via link stays on its own bank until reaching its selected bearing.
+   * @param from - Exact departure station. @param to - Exact arrival station.
+   * @param avoid - Channel of that route's already selected span.
+   * @param work - Shared account, optionally narrowed by a dry retry.
+   * @param omit - Optional transient dry-station exclusions for this exact attempt.
+   * @returns Whether the proposed walk was laid on the private graph. */
+  const walk = (
+    from: number,
+    to: number,
+    avoid?: ReadonlySet<number>,
+    work: SpatialWork = budget,
+    omit?: ReadonlySet<number>,
+  ) => {
+    // The optional omissions constrain only speculative road stations.
+    // Survey paint, grade locks and measured stock remain immutable.
+    const allowed = omit ? (i: number) => allows(i) && !omit.has(i) : allows;
+    if (!allowed(from) || !allowed(to) || tiles[from]?.water || tiles[to]?.water) return false;
     if (avoid && from === to) {
       lay(from);
       return true;
     }
+    // A rerun also pays for the new dense path scratch, even when the
+    // proven omission leaves the target unreachable after very few visits.
+    if (omit) work.spend(tiles.length);
     const path = latticePath(
       { width: size, height: size },
       [from],
@@ -420,7 +461,7 @@ export function routeSite(
         const [x, z] = cell(i, size);
         for (const [dx, dz] of directions) {
           const j = address(x + dx, z + dz, size);
-          if (!allows(j)) continue;
+          if (!allowed(j)) continue;
           const t = tiles[j];
           if (!t) continue;
           if (t.water) {
@@ -438,20 +479,24 @@ export function routeSite(
           }
         }
       },
-      budget,
+      work,
     );
     if (!path) return false;
     path.forEach(lay);
     return true;
   };
-  const connect = () => {
+  /** @param work - The same charged phases used for all paths in this branch.
+   * @param omit - Shared optional omissions; cannot suppress a required port.
+   * @returns Whether the private graph carries a path for every requested pair.
+   * Its combined height and physical support still need verification. */
+  const connect = (work: SpatialWork = budget, omit?: ReadonlySet<number>) => {
     const joined = new Set<string>();
     for (const { pair, via, terminals } of connections) {
       const from = (terminals?.[0] === "rear" ? rears : ports)?.get(pair[0] ?? ""),
         to = (terminals?.[1] === "rear" ? rears : ports)?.get(pair[1] ?? "");
       if (from === undefined || to === undefined) return false;
       if (!via) {
-        if (!walk(from, to)) return false;
+        if (!walk(from, to, undefined, work, omit)) return false;
         continue;
       }
       const selectedSpan = selected.get(via);
@@ -465,12 +510,102 @@ export function routeSite(
         // search per distinct door is sufficient even for dense populations.
         const key = via + "/" + String(station);
         if (joined.has(key)) continue;
-        if (!walk(station, relation.banks[station] === relation.banks[a] ? a : b, relation.channel))
+        if (
+          !walk(
+            station,
+            relation.banks[station] === relation.banks[a] ? a : b,
+            relation.channel,
+            work,
+          )
+        )
           return false;
         joined.add(key);
       }
     }
-    return grade(r, tiles, locked, budget);
+    return true;
+  };
+  // A seeded least-cost walk still wins immediately when the whole paved
+  // graph grades. The fallback only handles fresh, all-dry unsigned requests.
+  // Wet support, named spans and occupied replay have separate path authority.
+  const eligible =
+    retry &&
+    !retained &&
+    !r.crossings &&
+    !r.frontages?.length &&
+    !wetPaint.length &&
+    !r.rivers &&
+    !r.lakes &&
+    connections.length > 0;
+  /** Start from the currently selected bearings and exact landings.
+   * @returns Whether the complete private graph passes shared grading. */
+  const connectAndGrade = () => {
+    const mark = added.length;
+    if (!connect()) return false;
+    const result = grade(r, tiles, locked, budget, !!eligible);
+    if (typeof result === "boolean") return result;
+    if (!retry || added.length === mark) return false;
+    let left = Math.min(gradeRouteProbes, Math.floor((retry.until - budget.used) / 4));
+    const cap = Error("Dry-grade retry share");
+    const work: SpatialWork = {
+      spend(units) {
+        if (units > left) {
+          budget.spend(0); // Cancellation still outranks a local allowance.
+          throw cap;
+        }
+        budget.spend(units);
+        left -= units;
+      },
+    };
+    const omit = new Set<number>();
+    const seen = new Set<string>();
+    let accepted = false;
+    /** @param conflict - Measured conflict on the exact currently laid graph.
+     * @param mandatory - Authored roads and all original physical landings.
+     * @returns A new fully joined graded graph or a detached lost branch. */
+    function retryChain(conflict: DryGradeConflict, mandatory: ReadonlySet<number>): boolean {
+      const chain = dryGradeChain(conflict, tiles, locked, size, dryRise, work);
+      if (!chain) return false;
+      // All retained stations of this chain would induce the same impossible
+      // maximum rise. Branch only on omitting optional road *occupation*,
+      // never on altering the fixed heights or a required structural station.
+      const choices = chain.filter((i) => !mandatory.has(i)).sort((a, b) => a - b);
+      for (const i of choices) {
+        work.spend(1 + omit.size);
+        omit.add(i);
+        const key = [...omit].sort((a, b) => a - b).join("/");
+        if (!seen.has(key)) {
+          if (seen.size === gradeRouteAlternatives) throw cap;
+          seen.add(key);
+          undo(mark);
+          if (connect(work, omit)) {
+            work.spend(tiles.length);
+            const checked = grade(r, tiles, locked, work, true);
+            if (checked === true || (checked !== false && retryChain(checked, mandatory)))
+              return true;
+          }
+        }
+        omit.delete(i);
+      }
+      return false;
+    }
+    try {
+      work.spend(mark + ports.size + (rears?.size ?? 0));
+      // Marked paint and all dependent approach/rear stations keep their
+      // original authority, even if they already share a single physical rim.
+      const mandatory = new Set([
+        ...added.slice(0, mark),
+        ...ports.values(),
+        ...(rears?.values() ?? []),
+      ]);
+      accepted = retryChain(result, mandatory);
+      return accepted;
+    } catch (error) {
+      if (error !== cap) throw error;
+      retry.exhausted();
+      return false;
+    } finally {
+      if (!accepted) undo(mark);
+    }
   };
   // A road-paint demand can share a bridge; two distinct deck identities cannot.
   // Reserve both dry supports too, otherwise orthogonal runs could claim a common
@@ -479,7 +614,7 @@ export function routeSite(
   const choose = (index: number): boolean => {
     while (index < wetPaint.length && tiles[wetPaint[index]?.at ?? -1]?.bridge) index++;
     const paint = wetPaint[index];
-    if (!paint) return connect();
+    if (!paint) return connectAndGrade();
     if (
       !paint.users &&
       paint.at < 0 &&

@@ -190,6 +190,8 @@ The inventory covers 13 semantic findings, eight narrative findings and 25 proje
 
 **History:** Owner-approved design incorporated in [942634c](https://github.com/Fleynaro/Scenurgy/commit/942634ca0fdab440670622d44daee24349ecdb2d); imported as DESIGN_ACCEPTED on 2026-12-10. No runtime verification recorded.
 
+**Additional local evidence:** [Joint dry-route conflict reopening](../tests/integration/settlement/site-joint-grade.test.ts) preserves both exact pinned route goals for independent Civic and Utilities stock without cutting required paint or raising the shared work cap. An earlier solve exhausted the request even when closing the incidental shortcut exposed a valid detour. Replayed native samples and a Havok round trip check the reopened paths; no-detour and required-conflict cases remain atomic. This is not a general coupled-portal or release verification.
+
 ### F06
 
 **Deferred commitments and future feasibility**

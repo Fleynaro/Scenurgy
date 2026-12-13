@@ -122,6 +122,14 @@ function assign(
   const measured = interiorFloors(r, registry, budget);
   if (!measured) return;
   const floors = measured;
+  const gradeRetry = observation
+    ? undefined
+    : {
+        until,
+        exhausted() {
+          gap(new AssessmentGap("BudgetExceeded"));
+        },
+      };
   const byId = new Map(r.items.map((i) => [i.id, i]));
   // Local necessary support on this measured pair, not a constraint on
   // another provider for either endpoint. Never infer a contradiction
@@ -546,6 +554,7 @@ function assign(
       observation?.plan,
       terrain.rivers,
       returns,
+      gradeRetry,
     );
     if (!transport) return;
     if (registry.landscape && !observation) featherEarthwork(r, tiles, locks, budget);
