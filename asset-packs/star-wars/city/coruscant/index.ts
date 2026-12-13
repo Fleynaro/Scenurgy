@@ -14,6 +14,7 @@ import { defaults } from "../buildings/controls";
 import { buildCityTerrain } from "../terrain";
 import { buildJediTempleExterior } from "../landmarks/jedi-temple";
 import { surveyDistrict, sanctuary } from "./plan";
+import { civicApproaches } from "./approaches";
 
 const terrain = "Landscape · metres";
 const controls = {
@@ -48,7 +49,7 @@ export function buildCoruscant(request: CityRequest = cityDefault): GalleryModel
     request;
   const time = phase / 100;
   const power = switchedPower(time, request.network);
-  const { mounts, pads } = surveyDistrict(rise);
+  const { mounts, pads, clearances } = surveyDistrict(rise);
   const landscape = buildCityTerrain({
     pads,
     lod,
@@ -62,7 +63,7 @@ export function buildCoruscant(request: CityRequest = cityDefault): GalleryModel
     slope: request.slope / 100,
     equipment: request.equipment / 100,
   });
-  const towers = buildSkyline(mounts, take(request, wiring), time, lod);
+  const towers = buildSkyline(mounts, take(request, wiring), time, lod, civicApproaches(pads, lod));
   const { x, y, z } = sanctuary;
   const temple = buildJediTempleExterior({
     x,
@@ -79,6 +80,12 @@ export function buildCoruscant(request: CityRequest = cityDefault): GalleryModel
       "Building addresses": mounts.length,
       "Overhanging civic roofs": mounts.filter((m) => m.profile.lip > 0).length,
       "Reserved pads": pads.length,
+      ...Object.fromEntries(
+        clearances.map(({ id, nearest }) => [
+          "High-rise distance · " + id + " (m)",
+          Math.floor(nearest),
+        ]),
+      ),
       Terraces: landscape.terraces.length,
       Crossings: landscape.spans.length,
       "Office power · %": Math.round(power * 100),

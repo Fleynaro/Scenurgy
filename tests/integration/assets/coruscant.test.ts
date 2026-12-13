@@ -106,6 +106,122 @@ describe("Coruscant building workshop", () => {
   });
 });
 describe("static city composition", () => {
+  it("reserves the landmark precincts and preserves principal sight lines at maximum ordinary rise", () => {
+    const { mounts, pads, clearances } = surveyDistrict(125);
+    expect(clearances.map((d) => d.radius)).toEqual([1450, 880, 1510]);
+    const maxima = clearances.map((d) => Math.floor(d.nearest));
+    const index = new Map(pads.map((p) => [p.id, p]));
+    const envelope = mounts
+      .filter((m) => !m.profile.lip)
+      .map((m) => {
+        const p = index.get(m.id);
+        if (!p) throw Error(m.id);
+        return {
+          x: p.x,
+          z: p.z,
+          rx: p.width * 0.5,
+          rz: p.depth * 0.5,
+          top: m.y + m.profile.height,
+        };
+      });
+    // Independent nearest point on a rotated building's reserved AABB.
+    // Verify the reported clearance at the maximum height, not just a
+    // distant centre point hiding a projecting eave in the buffer.
+    for (const [j, d] of clearances.entries()) {
+      const site = index.get(d.id);
+      if (!site) throw Error(d.id);
+      const distances = envelope
+        .filter((o) => o.top > 150)
+        .map((o) => {
+          const x = Math.max(o.x - o.rx, Math.min(site.x, o.x + o.rx));
+          const z = Math.max(o.z - o.rz, Math.min(site.z, o.z + o.rz));
+          return Math.hypot(x - site.x, z - site.z);
+        });
+      const nearest = Math.min(...distances);
+      expect(nearest).toBeGreaterThanOrEqual(d.radius);
+      expect(Math.floor(nearest)).toBe(maxima[j]);
+    }
+    const scene = buildCoruscant({ ...cityDefault, rise: 125, lod: 2 });
+    const camera = scene.stage?.camera;
+    if (!camera) throw Error("missing principal view");
+    const [ex, ey, ez] = camera;
+    // Both overhangs, their centres, and the Temple spires and entry.
+    // Test the full segment by intersecting its x/z intervals and taking
+    // the lowest sightline elevation on the resulting interval.
+    for (const [x, y, z] of [
+      [215, 295, 1180],
+      [-285, 317, 1180],
+      [715, 317, 1180],
+      [215, 65, 868],
+      [-226, 90, -390],
+      [-494, 70, -390],
+      [44, 70, -390],
+      [-1510, 390, 1340],
+      [-1510, 68, 920],
+      [-1820, 290, 1340],
+      [-1200, 290, 1340],
+    ] as const) {
+      const blocked = envelope.filter((o) => {
+        const t0 = (o.x - o.rx - ex) / (x - ex),
+          t1 = (o.x + o.rx - ex) / (x - ex);
+        const lo = Math.max(0, Math.min(t0, t1), (o.z - o.rz - ez) / (z - ez));
+        const hi = Math.min(1, Math.max(t0, t1), (o.z + o.rz - ez) / (z - ez));
+        return lo <= hi && o.top >= ey + (y - ey) * hi;
+      });
+      expect(blocked).toEqual([]);
+    }
+    const ids = scene.meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []);
+    expect(ids).toContain("crossing.temple.deck");
+    expect(ids).toContain("crossing.forum.deck");
+  });
+  it("keeps arches, clamps, ribs and undercroft as independent bounded workshop controls", () => {
+    for (const jog of [-90, 0, 90]) {
+      const profile: Section = {
+        ...arcologies.arcade,
+        jog,
+        waist: 33,
+        lip: 62,
+        boss: 80,
+        channels: 5,
+        apronBay: 88,
+        postHeight: 64,
+        posts: 8,
+        knuckle: 89,
+        pilasters: 12,
+        rails: 3,
+        stairs: 18,
+        clips: 34,
+        lanternRise: 11,
+      };
+      const detail = buildCityBuilding(profile);
+      const addresses = detail.flatMap((m) => m.surfaces?.map((s) => s.part) ?? []);
+      for (const segment of [".bezel", ".brace.", ".clamp.", ".channel.", ".portal"])
+        expect(addresses.some((id) => id.includes(segment))).toBe(true);
+      for (const m of detail) {
+        const valid = m.positions.every(
+          (n, i) =>
+            Number.isFinite(n) &&
+            (i % 3 === 1
+              ? n >= -0.001 && n <= profile.height + 0.001
+              : Math.abs(n) * 2 <= (i % 3 === 0 ? profile.width : profile.depth) + 0.001),
+        );
+        expect(valid, m.part).toBe(true);
+      }
+      const simpler = buildCityBuilding({
+        ...profile,
+        channels: 0,
+        boss: 0,
+        clips: 0,
+        knuckle: 0,
+        pilasters: 0,
+        apronBay: 0,
+      });
+      expect(measure({ meshes: detail }).triangles).toBeGreaterThan(
+        measure({ meshes: simpler }).triangles,
+      );
+    }
+  });
+
   it("avoids interpenetration between turned buildings and reserves only two overhanging roofs and one temple", () => {
     const { mounts, pads } = surveyDistrict();
     expect(mounts.filter((m) => m.profile.lip > 0).map((m) => m.id)).toEqual(["senate", "forum"]);

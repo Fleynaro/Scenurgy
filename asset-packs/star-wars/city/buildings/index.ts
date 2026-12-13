@@ -31,6 +31,7 @@ export interface Occurrence extends Mount {
  * @param circuit - Shared material factory controls.
  * @param phase - Daylight fraction to night [0,1].
  * @param lod - Requested global level. Every tower is emitted exactly once.
+ * @param out - Optional open batches for same-material site furnishings.
  * @returns Compact transferable material batches. Reject oversized plans
  * before writing the first face rather than quietly dropping architecture. */
 export function buildSkyline(
@@ -38,6 +39,7 @@ export function buildSkyline(
   circuit: Circuit,
   phase: number,
   lod: Lod,
+  out = new Skyline(),
 ) {
   admitCircuit(circuit);
   const power = switchedPower(phase, circuit.network);
@@ -69,9 +71,24 @@ export function buildSkyline(
       p.fins * (tier === 0 ? 100 : tier === 1 ? 60 : 32) +
       (tier < 2 ? (p.ribs + p.lug) * 40 : 0) +
       p.needles * 48;
+    // Charge the inlaid ribbon and radial fittings to the same envelope
+    // as the shaft: a high-detail workshop recipe must not be multicast
+    // to 384 sites without a bounded admission check.
+    if (tier < 2) {
+      budget +=
+        (tier === 0
+          ? p.fins * ((p.channels > 0 ? 12 + p.channels * 32 : 0) + (p.boss > 0 ? 116 : 0))
+          : 0) +
+        p.rails * (tier === 0 ? 488 : 248) +
+        p.pilasters * 36 +
+        p.posts * (p.knuckle > 0 ? 164 : 80) +
+        (p.apronBay > 0 ? 640 : 0) +
+        p.stairs * 76 +
+        p.clips * (p.courses + 1) * 18 +
+        (p.lanternRise > 0 ? 360 : 0);
+    }
   }
   if (budget > 650000) throw new RangeError("Skyline exceeds profile budget");
-  const out = new Skyline();
   for (const item of items)
     emitTower(out, item.profile, item, item.detail > lod ? item.detail : lod);
   return out.meshes(stock(circuit, power, lod === 0 ? 512 : lod === 1 ? 256 : 128));

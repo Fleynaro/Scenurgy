@@ -233,6 +233,29 @@ describe("Coruscant · exterior Jedi Temple", () => {
       expect(site.socket.at[2]).toBeCloseTo(z + p.sleeve, 7);
     }
   }, 15000);
+  it("keeps the visible portal and spire crowns in the same near-neutral mineral palette", () => {
+    const { meshes, towers } = buildJediTempleExterior({ lod: 0 });
+    // Sample the actual coating on the semantic geometry, not only slider defaults.
+    // Compare intrinsic sRGB before lighting so the test is independent of time of day.
+    const assertNeutral = (region: string) => {
+      const coatings = meshes.filter(
+        (mesh) =>
+          !(mesh.emission && mesh.emission > 0) &&
+          mesh.opacity === undefined &&
+          mesh.surfaces?.some(({ part }) => part.includes(region)),
+      );
+      expect(coatings.length, region).toBeGreaterThan(0);
+      for (const { color, material } of coatings) {
+        expect(Math.max(...color) - Math.min(...color), region + " / " + material).toBeLessThan(
+          0.085,
+        );
+      }
+    };
+    assertNeutral(".gate.beam");
+    assertNeutral(".gate.transom");
+    for (const [index, tower] of towers.entries())
+      assertNeutral(tower + (index === 0 ? ".head" : ".gallery"));
+  });
   it("rebuilds the same intrinsic mineral maps when switching power and changes fixture emission", () => {
     const test = (power: number) => {
       const m = buildJediTempleExterior({ lod: 1, power });

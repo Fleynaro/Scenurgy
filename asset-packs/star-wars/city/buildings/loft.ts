@@ -38,7 +38,7 @@ export class Loft {
   /** @param out - District material table. @param p - Complete profile.
    * @param site - Authored placement. @param lod - Detail for this component. */
   public constructor(
-    private readonly out: Skyline,
+    public readonly out: Skyline,
     public readonly p: Section,
     public readonly site: Mount,
     public readonly lod: Lod,
@@ -96,8 +96,8 @@ export class Loft {
       const hi = ring(next),
         draw = this.out.draw(key + id, finish);
       const glazed = finish === "amber" || finish === "visor" || finish === "reed";
-      const pitch = glazed ? this.p.pitch * 0.32 : 58,
-        modulus = glazed ? this.p.module * 0.32 : 67;
+      const pitch = glazed ? this.p.pitch * (finish === "reed" ? 0.16 : 0.32) : 181,
+        modulus = glazed ? this.p.module * (finish === "reed" ? 0.16 : 0.32) : 83;
       const rise = (next[0] - current[0]) * this.p.height;
       // Vertical walls get a true floor repeat. Conical roofs unfold by
       // radial run as well to avoid squashing the stock on near-flat seams.

@@ -7,7 +7,28 @@ static skyline study, not a canonical street map or a navigable planetary
 simulation. The viewing direction is north (+Z). The raised Senate chamber
 is on the far plaza and the lower terraced forum occupies the near plaza.
 These are the only two projecting civic roofs. The five-spired Temple
-sits on a separate 920 m square reservation with a 40 m border per side.
+sits on a separate 1,290 m square reservation, with a 225 m border per side.
+
+## Keep the civic skyline open
+
+Rather than adjusting the camera, the address book moves tall envelopes to
+the skyline beyond each precinct. The near-field stock is low-rise. The
+[survey](plan.ts) checks the shortest horizontal distance to the **edge of
+a rotated tower reservation** with a roof above Y = 150 m. The other two
+landmarks do not count as ordinary towers. These are the results at 125%
+rise (the most demanding setting), measured from each site's centre:
+
+| Site   | Core width | Pad width | Protected radius | Nearest tall bearing |
+| ------ | ---------: | --------: | ---------------: | -------------------: |
+| Senate |    1,120 m |   1,580 m |          1,450 m |              1,477 m |
+| Forum  |      646 m |     908 m |            880 m |                904 m |
+| Temple |      840 m |   1,290 m |          1,510 m |              1,521 m |
+
+[Approaches](approaches.ts) supply the perimeter galleries, rings of paving,
+paired lamp standards and two sloping architectural links: forum to Senate
+and Temple to Senate. Their contacts come from actual pad edges. The elements
+reuse the skyline batches. A bridge here is a visible structure, not proof
+of pathfinding, collision or a playable route.
 
 ## What changes
 
@@ -45,13 +66,19 @@ sits on a separate 920 m square reservation with a 40 m border per side.
 | -------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
 | [![Daylight over the two civic roofs](day.jpg)](day.jpg) | [![Sun setting behind the five spires](dusk.jpg)](dusk.jpg) | [![Occupied windows and roof lamps](night.jpg)](night.jpg) |
 
-[![Temple precinct from the edge of the Senate plaza](sanctuary.jpg)](sanctuary.jpg)
+### From the approaches
+
+| Senate causeway                                                                       | Forum terrace                                                                 |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [![Paired support pylons, rolled overhang and service gallery](upper.jpg)](upper.jpg) | [![Stepped metal drum and recessed thermal bands](lower.jpg)](lower.jpg)      |
+| [![Open Temple precinct](sanctuary.jpg)](sanctuary.jpg)                               | [![Mineral facade, graphite glazing and arch relief](facade.jpg)](facade.jpg) |
 
 These captures are from the Babylon Models viewer in Chromium, 1536 × 864,
-HD, context on, geometry LOD 0. The 10.8 km square model reported 275,288
-triangles in 34 draws plus the sky. At this tier the renderer uses 8×
+HD, context on, geometry LOD 0. The 10.8 km square model reported 280,192
+triangles in 36 draws plus the sky. The medium and far projections use
+221,936 / 115,758 triangles and 34 / 30 model draws respectively. At HD near the renderer uses 8×
 anisotropy, seven uploaded textures and a 2048² shadow map. These figures are
-not mobile timings. The close shot uses the same geometry and a different
+not mobile timings. Each close shot uses the same geometry and a different
 camera. Render the [shot list](hd-review.json) into an unused directory:
 
 ```sh

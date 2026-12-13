@@ -26,13 +26,40 @@
       "context": true
     },
     {
+      "file": "upper.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [215, 94, -235, 215, 247, 1180, 0.655]
+    },
+    {
+      "file": "lower.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [-370, 246, -1130, -226, 81, -390, 0.716]
+    },
+    {
       "file": "sanctuary.jpg",
       "pack": "star-wars",
       "model": "coruscant",
       "preset": 0,
       "quality": "hd",
       "context": true,
-      "camera": [-385, 540, 77, -1085, 310, 1270, 0.79]
+      "camera": [-875, 590, 72, -1500, 280, 1340, 0.83]
+    },
+    {
+      "file": "facade.jpg",
+      "pack": "star-wars",
+      "model": "coruscant",
+      "preset": 0,
+      "quality": "hd",
+      "context": true,
+      "camera": [1430, 220, -575, 1614, 266, -252, 0.792]
     }
   ]
 }

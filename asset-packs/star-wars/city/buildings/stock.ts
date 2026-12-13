@@ -14,13 +14,15 @@ export type Finish =
   | "pale"
   | "steel"
   | "strut"
+  | "lamp"
   | "brass"
   | "slate"
   | "visor"
   | "amber"
   | "reed"
   | "beacon"
-  | "roof";
+  | "roof"
+  | "seam";
 export type Stock = Pick<
   GalleryMesh,
   "color" | "metallic" | "roughness" | "emission" | "material"
@@ -54,7 +56,7 @@ function panel(c: Circuit, edge: number, glass: boolean, reed = false): Pixels {
         b = v - level;
       // Break the wall into short alternating office/structure bands. An
       // occupied group shares a circuit but not exactly the same brightness.
-      const panelKey = sample(1729, bay >> 1, level >> 1);
+
       const paint = sample(1354, bay, level);
       const opening =
         glass &&
@@ -62,16 +64,29 @@ function panel(c: Circuit, edge: number, glass: boolean, reed = false): Pixels {
         Math.abs(b - 0.5) < c.windowHeight * (reed ? 0.006 : 0.005) &&
         (reed || level % 8 !== 0) &&
         bay % 8 !== 7;
-      const splice = a < 0.0625 || b < 0.0625;
-      const rib = (a < 0.18 && bay % 4 === 0) || (b < 0.25 && level % 8 === 0);
-      const service = panelKey < 0.11 && Math.floor(b * 11) % 2 === 0 && !glass;
-      const metal =
-        (splice ? 0.74 : rib ? 0.84 : service ? 0.74 : 1) *
-        (194 + 25 * panelKey + 18 * paint + 8 * sample(751, x, y));
-      const dye = opening ? 24 + 59 * paint : metal;
+      // Cladding is laid in long warm mineral courses. Streaks are
+      // variations in the stock, not vertical ambient occlusion: elongated
+      // veins have no incident-light vector or dependence on the camera.
+      const vein = sample(109, x >> 1, y >> 7) - 0.5;
+      const tile = sample(223, bay, level >> 2) - 0.5;
+      const joint = (a < 0.066 && bay % 2 === 0) || (b < 0.066 && level % 4 === 0);
+      const moulding = glass && ((level % 6 === 0 && b < 0.18) || (bay % 16 === 7 && a < 0.15));
+      const jointTone = moulding ? 0.52 : joint ? 0.838 : 1;
+      const mineral =
+        (224 + 8 * tile + 15 * vein + 6 * (paint - 0.5) + 7 * (sample(751, x, y) - 0.5)) *
+        jointTone;
+      // Narrow aluminium framing above and below the punched slot
+      // breaks up long rows. Glass uses a very slightly cooler graphite pigment.
+      const sill =
+        glass &&
+        Math.abs(b - 0.5) < c.windowHeight * 0.005 + 0.087 &&
+        !opening &&
+        (reed || level % 8 !== 0) &&
+        bay % 8 !== 7;
+      const dye = opening ? 39 + 68 * paint : mineral * (sill ? 0.78 : 1);
       rgba[i] = Math.min(255, dye);
-      rgba[i + 1] = Math.min(255, dye + (opening ? 11 : 0));
-      rgba[i + 2] = Math.min(255, dye + (opening ? 20 : 0));
+      rgba[i + 1] = Math.min(255, dye + (opening ? 4 : -1));
+      rgba[i + 2] = Math.min(255, dye + (opening ? 7 : -2));
       const live = sample(c.circuits, bay >> 1, level) < c.occupancy / 100;
       rgba[i + 3] = glass ? (opening && live ? Math.round(65 + 190 * paint ** 2) : 0) : 255;
     }
@@ -86,7 +101,7 @@ function panel(c: Circuit, edge: number, glass: boolean, reed = false): Pixels {
 
 /** @param c - Shared factory stocks. @param power - Fraction of rated power.
  * @param edge - Independent material budget per level.
- * @returns At most three shared texture buffers and eleven rigid opaque draws.
+ * @returns At most three shared texture buffers and thirteen rigid opaque draws.
  * Pale cladding and steel are different intrinsic pigments; their finish is
  * unchanged on the night shift. Only the occupied panes and lamps emit. */
 export function stock(c: Circuit, power: number, edge: number): Record<Finish, Stock> {
@@ -110,16 +125,18 @@ export function stock(c: Circuit, power: number, edge: number): Record<Finish, S
     ...(emission === undefined ? {} : { emission }),
   });
   return {
-    armour: paint("anodised", [0.69, 0.666, 0.62], 0.49, 0.46, plate),
-    pale: paint("porcelain", [0.898, 0.872, 0.819], 0.29, 0.44, plate),
-    roof: paint("titanium", [0.725, 0.75, 0.78], 0.62, 0.51, plate),
-    steel: paint("steel", [0.51, 0.53, 0.535], 0.59, 0.43, plate),
-    strut: paint("trim", [0.787, 0.761, 0.689], 0.63, 0.54 - 0.28 * gloss, plate),
-    brass: paint("bronze", [0.74, 0.55, 0.32], 0.67, 0.57 - 0.23 * gloss, plate),
-    slate: paint("thermal", [0.225, 0.241, 0.263], 0.36, 0.51, plate),
-    visor: paint("office.cold", [0.623, 0.706, 0.795], 0.42, 0.369, windows, power * 4.7),
-    amber: paint("office.warm", [0.827, 0.738, 0.627], 0.38, 0.378, windows, power * 4.8),
-    reed: paint("office.sash", [0.719, 0.758, 0.797], 0.41, 0.37, flutes, power * 3.8),
+    armour: paint("anodised", [0.73, 0.72, 0.707], 0.26, 0.56, plate),
+    pale: paint("porcelain", [0.85, 0.838, 0.816], 0.18, 0.55, plate),
+    roof: paint("titanium", [0.81, 0.802, 0.796], 0.53, 0.365, plate),
+    steel: paint("steel", [0.46, 0.454, 0.445], 0.52, 0.42, plate),
+    strut: paint("trim", [0.84, 0.829, 0.809], 0.54, 0.54 - 0.28 * gloss, plate),
+    brass: paint("bronze", [0.63, 0.58, 0.52], 0.67, 0.57 - 0.23 * gloss, plate),
+    seam: paint("gasket", [0.12, 0.127, 0.131], 0.52, 0.52, plate),
+    slate: paint("thermal", [0.227, 0.237, 0.252], 0.36, 0.51, plate),
+    visor: paint("office.cold", [0.69, 0.693, 0.706], 0.31, 0.41, windows, power * 4.7),
+    amber: paint("office.warm", [0.795, 0.766, 0.726], 0.28, 0.44, windows, power * 4.8),
+    reed: paint("office.sash", [0.703, 0.697, 0.679], 0.33, 0.392, flutes, power * 3.8),
+    lamp: paint("aisle", [0.92, 0.847, 0.731], 0.09, 0.34, undefined, power * 2.8),
     beacon: paint("clearance", [0.96, 0.19, 0.081], 0.08, 0.27, undefined, power * 4.7),
   };
 }

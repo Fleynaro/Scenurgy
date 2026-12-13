@@ -1,3 +1,5 @@
+import { adorn } from "./relief";
+import { fasteners, undercroft } from "./assembly";
 import type { Skyline } from "./batches";
 import type { Lod, Section } from "./controls";
 import { corner, Loft, type Mount, type Station } from "./loft";
@@ -17,7 +19,7 @@ function spine(f: Loft) {
     seat = foot + (top - foot) * (1 - fraction(p.crown));
   const shift = (1 - fraction(p.waist)) * fraction(p.jog);
   const layers: Course[] = [
-    ["bearing", wall, [foot * 0.44, 0.98]],
+    ["bearing", wall, [foot * 0.44, p.apron * 0.0098]],
     ["apron", "steel", [foot * 0.8, p.baseTop * 0.01]],
     ["cornice", "strut", [foot, p.baseTop * 0.01]],
     ["springer", "slate", [foot + (seat - foot) * 0.04, p.waist * 0.01]],
@@ -58,13 +60,18 @@ function spine(f: Loft) {
   const dx = shift * (1 - fraction(p.lip));
   const h = top - seat,
     underside = p.lip > 0 ? 0.08 + fraction(p.lock) * 0.53 : 0.04;
+  undercroft(f, foot, seat, seat + h * underside, neck, cap, dx, shift);
   if (lod < 2 && p.lip > 12) {
     layers.push(
       ["soffit", "slate", [seat + h * underside * 0.29, cap * 0.788, dx]],
       ["soffit-band", "brass", [seat + h * underside * 0.37, cap * 0.83, dx]],
     );
   }
-  layers.push(["capital", "steel", [seat + h * underside * 0.64, cap * 0.953, dx]]);
+  layers.push([
+    "capital",
+    p.knuckle > 0 ? "seam" : "steel",
+    [seat + h * underside * 0.64, cap * 0.953, dx],
+  ]);
   if (lod !== 2)
     layers.push([
       "gallery",
@@ -81,29 +88,64 @@ function spine(f: Loft) {
         (t * (1 - fraction(p.curve)) +
           (1 - Math.sqrt(Math.max(0, 1 - t * t))) * fraction(p.curve)));
   const courses = lod === 2 ? Math.min(p.courses, 2) : p.courses;
-  const samples = lod === 2 ? 1 : lod === 1 ? 2 : p.lip > 0 ? 5 : 3;
-  const roofY = (u: number) => seat + h * (underside + (1 - underside) * u);
+  const samples = lod === 2 ? 1 : lod === 1 ? 2 : p.lip > 0 ? 7 : 3;
+  const spring = seat + h * underside;
+  const upper = top - (top - spring) * fraction(p.lanternRise);
+  const roofY = (u: number) => spring + (upper - spring) * u;
   for (let j = 0; j <= courses; j++) {
     const id = "vault." + String(j);
-    const t = (j + 1) / (courses + 1);
+    const t = (j + 1) / (courses + 1),
+      prev = j / (courses + 1);
+    const start = roof(prev),
+      finish = roof(t);
+    const shoulder = finish + (j === courses ? 0 : fraction(p.setbackRoof) * (start - finish));
+    const band = fraction(p.fascia);
+    const seamEnd = t - (j === courses ? 0.04 : 0.05 + band) / (courses + 1);
+    const upperY = roofY(seamEnd);
+    // Distribute the uncovered vault span between this course's radius
+    // and its shoulder. A taller horizontal return leaves a real bay
+    // for radial hardware and a recessed strip between adjacent skins.
     for (let i = 1; i <= samples; i++) {
-      const q = (j + (0.95 * i) / samples) / (courses + 1);
-      layers.push([id + ".panel", p.lip > 0 ? "roof" : wall, [roofY(q), roof(q), dx]]);
+      const q = i / samples;
+      const r =
+        start - ((start - shoulder) * (start - roof(prev + q * (t - prev)))) / (start - finish);
+      layers.push([
+        id + ".panel",
+        p.lip > 0 ? "roof" : wall,
+        [roofY(prev + (seamEnd - prev) * q), r, dx],
+      ]);
     }
-    if (j < courses && lod !== 2)
+    if (j < courses && lod < 2) {
+      fasteners(f, j, roofY(prev), upperY, start, shoulder, dx);
+      const y = roofY(t);
+      if (band > 0) {
+        layers.push(
+          [id + ".collar", "steel", [upperY + 0.13 * (y - upperY), shoulder * 0.986, dx]],
+          [id + ".hardware", "seam", [upperY + 0.38 * (y - upperY), finish * 0.964, dx]],
+        );
+      }
       layers.push([
         id + ".thermal",
-        "slate",
-        [roofY(t - 0.025 / (courses + 1)), roof(t) * 0.98, dx],
+        band > 0 ? f.panes : "slate",
+        [upperY + 0.62 * (y - upperY), finish * 0.98, dx],
       ]);
-    layers.push([id + ".rim", j === courses ? "strut" : "steel", [roofY(t), roof(t), dx]]);
+    }
+    layers.push([id + ".rim", j === courses ? "strut" : "steel", [roofY(t), finish, dx]]);
   }
-  f.stack("core", [0, 1], layers);
+  if (p.lanternRise > 0) {
+    const r = roof(1);
+    layers.push(
+      ["oculus.sill", "seam", [upper + (top - upper) * 0.18, r * 0.949, dx]],
+      ["oculus.apron", "steel", [upper + (top - upper) * 0.32, r * 1.007, dx]],
+      ["oculus.glacis", "roof", [top, r * 0.6, dx]],
+    );
+  }
+  f.stack("core", [0, fraction(p.apron)], layers);
   // Optional paired roof hardware wraps the crown, so an ordinary shaft
   // with an overhanging circular deck and a tapered needle can share it.
   if (lod !== 2)
     for (let i = 0; i < p.posts; i += lod === 1 ? 2 : 1) {
-      const a = ((i + 0.5) * Math.PI * 2) / p.posts;
+      const a = -Math.PI / 2 + ((i + 0.5) * Math.PI * 2) / p.posts;
       const [u, v] = corner(a, p.radius);
       const offset = cap * 0.955;
       const r = cap * 0.024;
@@ -170,6 +212,7 @@ function flanks(f: Loft) {
       ["hood", "strut", [y * 0.965, r * 0.68, x * turn, z * turn]],
       ["arch", wall, [y, r * 0.34, x * turn, z * turn]],
     );
+    if (lod === 0 && (p.channels || p.boss)) adorn(f, i, a, extent, r, y);
     f.stack("wing." + String(i), [0, r, x, z], wings, lod === 0 ? 10 : lod === 1 ? 6 : 4, p.radius);
   }
   if (lod === 2) return;

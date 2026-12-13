@@ -4,7 +4,7 @@
 
 ![The Temple amid the district towers](../../coruscant/sanctuary.jpg)
 
-**Models → Star Wars → City / Landmarks → Jedi Temple · Coruscant.** The same [builder](index.ts) occupies one 920 × 920 m [pad](../../coruscant/plan.ts) in the district, leaving a 40 m setback on each side. It is not a procedural skyscraper variant and never consumes either saucer address. The [Temple name](../../../levels/jedi-temple/README.md) follows the existing interior. The five supplied visual studies guide the massing, tapered courtyard spires and double-guardian procession. Dimensions are this editable model's metres, not a claim about canonical construction drawings.
+**Models → Star Wars → City / Landmarks → Jedi Temple · Coruscant.** The same [builder](index.ts) occupies a single [reserved pad](../../coruscant/plan.ts) in the district, with a clear setback on each side. It is not a procedural skyscraper variant and never consumes either saucer address. The [Temple name](../../../levels/jedi-temple/README.md) follows the existing interior. The five supplied visual studies guide the massing, tapered courtyard spires and double-guardian procession. Dimensions are this editable model's metres, not a claim about canonical construction drawings.
 
 ![The independent five-spire precinct](overview.jpg)
 
@@ -24,9 +24,9 @@
 import { buildJediTempleExterior } from "@scenurgy/star-wars-pack/city/landmarks/jedi-temple";
 
 const temple = buildJediTempleExterior({
-  x: -1100,
+  x: -1510,
   y: 20,
-  z: 1240,
+  z: 1340,
   width: 840,
   depth: 840,
   power: 0.65,
@@ -40,19 +40,23 @@ The two `levels:Passage` ports use the Levels `square` profile (a rectangle, not
 
 ## Parameters
 
-[The domain table](controls.ts) is authoritative: columns are minimum, maximum, step, default, display name and group. [Inherited Temple fields](../../../levels/jedi-temple/halls/controls.ts) reuse the same units. The Models card exposes 37 numeric controls. Three editable presets change only numbers; there is no style branch. The API additionally takes signed placement `x/y/z` in metres, default zero, bounded by ±12,000 m for stable local precision. Width and depth include the entire stair.
+[The domain table](controls.ts) is authoritative: columns are minimum, maximum, step, default, display name and group. [Inherited Temple fields](../../../levels/jedi-temple/halls/controls.ts) reuse the same units. The Models card exposes 38 numeric controls. Three editable presets change only numbers; there is no style branch. The API additionally takes signed placement `x/y/z` in metres, default zero, bounded by ±12,000 m for stable local precision. Width and depth include the entire stair.
 
 | Group              | Controls                                                                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Terraces           | `width`, `depth`, `height` (m); `taper` roof-to-plot ratio; `dado` foundation-to-parapet ratio; `tiers`, `flutes`, `bays` counts                                                      |
 | Towers             | `setback` pair spacing / roof; `tower` (m); `satellite` relative corner height; `radius` (m); `slenderness` relative corner radius; `flare` blade reach / radius; `prongs` per corner |
 | Gateway            | `steps` per flight; `riser`, `tread`, `flightWidth`, `runner`, `guardian`, `sleeve`, `portalWidth`, `portalHeight` (m)                                                                |
-| Pigment and finish | `wall`, `trim`, `stone`, `floor`, `inlay`, `gold`, `fabric`, `softLight` (sRGB8 integers); `grain`, `polish`, `power` (0–1); `seed` for mineral stock                                 |
+| Pigment and finish | `wall`, `trim`, `stone`, `floor`, `inlay`, `metal`, `gold`, `fabric`, `softLight` (sRGB8 integers); `grain`, `polish`, `power` (0–1); `seed` for mineral stock                        |
 | Representation     | `lod` 0, 1 or 2; material quality is selected separately by the viewer                                                                                                                |
 
 ![An editable six-tier variant](terraces.jpg)
 
 ![Roof terraces, cruciform central cap and detached Council towers](roof.jpg)
+
+## Exterior finishes
+
+The [exterior stock](finishes.ts) uses mineral grey masonry, lighter stair risers and slate recesses. The new `metal` control sets the satin alloy on the large crown faces and guardians independently from the narrow silver leaf (legacy key `gold`). Their different roughness values preserve the silhouette in neutral daylight. All three presets use the same restrained range; the individual colour controls remain unrestricted. The original indoor bronze is unchanged.
 
 ## Verification and rendering
 

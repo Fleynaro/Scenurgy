@@ -1,8 +1,7 @@
 import type { GalleryBuilder, GalleryPreset, GalleryStage } from "@scenurgy/asset-sdk";
-import { Stock } from "../../../levels/jedi-temple/halls/kit/stock";
+import { ExteriorStock } from "./finishes";
 import { seal, verifyJediHall } from "../../../levels/jedi-temple/halls/kit/seal";
 import {
-  hallStock,
   platformHeight,
   resolveExterior,
   templeExteriorFields,
@@ -21,7 +20,7 @@ export { templeExteriorFields, templeExteriorDefaults, type TempleExteriorInput 
  * No indoor assembly build or recursive worker request occurs here. */
 function construct(input: TempleExteriorInput) {
   const p = resolveExterior(input),
-    stock = new Stock(hallStock(p), p.lod);
+    stock = new ExteriorStock(p);
   const shell = stock.room.child("temple", "structure", [p.x, p.y, p.z]);
   ziggurat(shell, p);
   const gates = approach(shell, p),
@@ -87,7 +86,7 @@ function stage(p: Design): GalleryStage {
     profile: "landscape",
     floor: "none",
     sky: "day",
-    atmosphere: { phase: 0.17, visibility: 24000 },
+    atmosphere: { phase: 0, visibility: 24000 },
     intensity: 0.96,
     camera: [-span * 0.65, span * 0.87, -span * 1.77, 0, span * 0.315, 0, 0.64],
     lights: ([-1, 1] as const).map((s) => ({
@@ -110,10 +109,14 @@ export const jediTempleExteriorGallery: GalleryBuilder = {
   fields: templeExteriorFields,
   previewImage: new URL("./overview.jpg", import.meta.url).href,
   presets: [
-    preset("Jedi Temple", "Pale stone, bronzed spires and paired statuary on the approach.", {}),
+    preset(
+      "Jedi Temple",
+      "Pale stone, satin alloy spires and paired statuary on the approach.",
+      {},
+    ),
     preset(
       "Upper terraces",
-      "Six stepped terraces, green stone, elongated galleries and amber light.",
+      "Six stepped terraces, dark stone, elongated galleries and pewter spires.",
       {
         width: 1070,
         depth: 780,
@@ -126,10 +129,11 @@ export const jediTempleExteriorGallery: GalleryBuilder = {
         tower: 408,
         satellite: 0.64,
         prongs: 6,
-        wall: 0x818c85,
-        stone: 0xb3c3b9,
-        inlay: 0x28343a,
-        gold: 0xdda55a,
+        wall: 0x86878a,
+        stone: 0xbbbbbd,
+        inlay: 0x424751,
+        metal: 0x8c8e93,
+        gold: 0xd6d8dc,
         power: 1,
       },
     ),
@@ -150,8 +154,8 @@ export const jediTempleExteriorGallery: GalleryBuilder = {
         radius: 18,
         flutes: 1,
         runner: 2.4,
-        fabric: 0x283758,
-        wall: 0xb89f87,
+        fabric: 0x3c424a,
+        wall: 0xb5b6b8,
         seed: 181,
       },
     ),

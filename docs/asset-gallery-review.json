@@ -1224,7 +1224,7 @@
     {
       "key": "star-wars/city-building",
       "image": "asset-packs/star-wars/city/buildings/vault.jpg",
-      "sha256": "26b1e3d86a91f4e254de60836046e946409190f33821cf31ee0ddbf1ba2cab5c"
+      "sha256": "5ee2a5bfd161769cd056dcfe98d156d8a2ba3492bb692196e422b7695b764c6d"
     },
     {
       "key": "star-wars/console",
@@ -1234,7 +1234,7 @@
     {
       "key": "star-wars/coruscant",
       "image": "asset-packs/star-wars/city/coruscant/day.jpg",
-      "sha256": "04217073b60b7547fa15fa2daf35e104a35a9531a5392f83e7e861775c822551"
+      "sha256": "162bc5f6ca426a86d793eeee2bc0fa5d94308c8884db5298efe3c105913f05ac"
     },
     {
       "key": "star-wars/coruscant-terrain",
@@ -1634,7 +1634,7 @@
     {
       "key": "star-wars/jedi-temple-exterior",
       "image": "asset-packs/star-wars/city/landmarks/jedi-temple/overview.jpg",
-      "sha256": "f720eb3a9356905a71b5b81e0223acc10a9e4506ff08294ba9a84a17311fed13"
+      "sha256": "716921e4c53d9b4a06695676cc8ff705693e3e2efe8144e9819cc880c7600134"
     },
     {
       "key": "star-wars/jedi-temple-flight-aperture",

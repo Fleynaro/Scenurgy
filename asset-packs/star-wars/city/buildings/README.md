@@ -20,6 +20,25 @@ the shaft and its lateral drift; belt and band control the recessed ledges.
 Parapet is the opaque fraction below each bank of glazing. Lock shapes the
 underside transition into the roof; posts and postHeight set the count and
 rise of the pylons on its rim.
+
+[Assembly](assembly.ts) provides independent civic and structural controls:
+
+- **apron, pilasters, stairs** set the ground radius, support count and
+  front/rear tread count. No stairs means no stair portal.
+- **rails, knuckle, apronBay** set drum gallery ledges, radial brace return
+  and width of the projecting fairings between the pylons. Set posts to
+  zero to remove the braces without losing the overhang.
+- **setbackRoof, fascia, clips, lanternRise** define shoulder returns,
+  recessed joints, spline count per course and the raised centre.
+  Zero courses leaves one uninterrupted roof shell.
+- **channels, boss** set the nested flute count and circular insert width
+  of [relief inlays](relief.ts) on the axial fins at near detail.
+
+The [raised chamber](../coruscant/upper.jpg) and
+[terraced forum](../coruscant/lower.jpg) use the same controls. The first
+has six pairs of prongs, deep supports and a single curved roof. The other
+uses shallow splined steps with no outer posts, and a wider footing.
+
 Fins, reach, breadth, alternate, ribs, ribRadius, arch and lug set the number,
 width, elevation and return of flanking structures. Crown, lip, curve,
 truncation and courses define the roof section; mast, needles and nub control
@@ -31,7 +50,10 @@ are independent factory controls. Phase is the outside sky, not a style label.
 [Lofts](loft.ts) use nested profile rings. [Structure](structure.ts) resolves
 every rise within the remaining length; [batches](batches.ts) keep stable
 part and material slots even across changes in LOD. [Stocks](stock.ts) generate
-repeatable RGB pigment, with the opaque A8 channel reserved for lamp power.
+vertically grained mineral-gray cladding and graphite reveals. On window
+stocks RGB carries pigment and A8 is an independent emitter power mask;
+neither includes incident illumination. The emitter identity stays fixed
+across daylight, golden hour and night.
 This is an exterior Models projection only: no rooms, collision, gameplay or
 retained World identity.
 
