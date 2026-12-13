@@ -29,6 +29,7 @@ import {
   occupiedAssetBounds,
   WorldFault,
   type AssetBinding,
+  type ConstraintWitness,
   type PlanarReservationUse,
   type Proposal,
   type WorldHead,
@@ -183,11 +184,11 @@ async function measure(
   return { stock, near, far, source, owner, claims, bounds, frontage, port, proof, seam };
 }
 
-function draft(
+export function regionalFrontageDraft(
   head: WorldHead,
   commandId: DurableId,
   hold: DurableId,
-  checked: Checked,
+  checked: Pick<Checked, "source" | "bounds" | "proof">,
 ): GenerationDraft {
   const { source, bounds, proof } = checked;
   return {
@@ -331,9 +332,26 @@ const reviews = new WeakMap<
   }
 >();
 
+/** Common literal payload for the same held-road F11 authority. Concrete
+ * optional profiles contribute bounded observations and a replay factory. */
+export interface PreparedRegionalRoad
+  extends Pick<Checked, "owner" | "source" | "bounds" | "claims" | "proof"> {
+  readonly protect?: readonly AssetBinding[];
+  readonly assemble: (
+    head: WorldHead,
+    intent: string,
+  ) => Promise<
+    | (Pick<
+        NonNullable<Awaited<ReturnType<typeof bind>>>,
+        "asset" | "used" | "proposal" | "pin" | "contacts" | "levels"
+      > & { readonly witness: ConstraintWitness })
+    | undefined
+  >;
+}
+
 /** Verify routes and occupancy before requesting explicit approval, then
  * fence the exact same snapshot and remeasure during independent F11. */
-export async function reviewRegionalFrontage(
+export function reviewRegionalFrontage(
   journal: WorldJournal,
   kit: SiteInstallation,
   hold: DurableId,
@@ -342,21 +360,56 @@ export async function reviewRegionalFrontage(
   services: RegionalBearingServices,
   signal: AbortSignal,
 ) {
+  return reviewVerifiedRegionalRoad(
+    journal,
+    kit,
+    hold,
+    commandId,
+    async (before, checkSignal) => {
+      const checked = await measure(journal, kit, before, hold, widthMm, services, checkSignal);
+      return (
+        checked && {
+          ...checked,
+          assemble: (head, intent) => bind(kit, head, intent, hold, widthMm, checked),
+        }
+      );
+    },
+    signal,
+  );
+}
+
+/** Same previously used journal writer, independently causal replay and
+ * exact allow-list. A geometry specialist does not become a second writer.
+ * @param journal - Live World. @param kit - Exact installed edition.
+ * @param hold - Named source obligation. @param commandId - Explicit dispatch identity.
+ * @param measurePrepared - Installed trusted geometry callback, not Director JSON.
+ * @param signal - Review lifetime. @returns Exact review or a refusal. */
+export async function reviewVerifiedRegionalRoad(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  hold: DurableId,
+  commandId: DurableId,
+  measurePrepared: (
+    before: GenerationSnapshot,
+    signal: AbortSignal,
+  ) => Promise<PreparedRegionalRoad | undefined>,
+  signal: AbortSignal,
+) {
   signal.throwIfAborted();
   const before = journal.snapshot();
   const { head, view } = before;
   if (!available(kit) || head.catalog !== kit.metadata.lock || head.parent) return unsupported;
-  const checked = await measure(journal, kit, before, hold, widthMm, services, signal);
+  const checked = await measurePrepared(before, signal);
   signal.throwIfAborted();
   if (!current(journal, before, signal)) return stale;
   if (!checked) return incomplete;
-  const draftInput = draft(head, commandId, hold, checked);
+  const draftInput = regionalFrontageDraft(head, commandId, hold, checked);
   const admission = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     draftInput,
   );
   if (!current(journal, before, signal)) return stale;
   if (admission.kind !== "Admitted") return unsupported;
-  const assembled = await bind(kit, head, admission.hash, hold, widthMm, checked);
+  const assembled = await checked.assemble(head, admission.hash);
   if (!current(journal, before, signal)) return stale;
   if (!assembled) return incomplete;
   // Capture only the immutable draft, final events and exact grant. The
@@ -409,24 +462,21 @@ export async function reviewRegionalFrontage(
         if (!wants(context.ticket.ir)) return base.verify(result, context);
         if (result.before !== view || !current(journal, before, context.signal)) return stale;
         if (result.resultingCatalog !== head.catalog) return rejected;
-        const again = await measure(
-          journal,
-          kit,
-          context.snapshot,
-          hold,
-          widthMm,
-          services,
-          context.signal,
-        );
+        const again = await measurePrepared(context.snapshot, context.signal);
         if (!current(journal, before, context.signal)) return stale;
         if (!again) return incomplete;
-        const replay = await bind(kit, head, admission.hash, hold, widthMm, again);
+        const replay = await again.assemble(head, admission.hash);
         if (!current(journal, before, context.signal)) return stale;
         return replay &&
           canonicalJson(result.proposal) === canonicalJson(replay.proposal) &&
           canonicalJson(result.after.asset(owner)) === canonicalJson(asset) &&
           canonicalJson(result.after.reservationUse(owner)) === canonicalJson(used) &&
           result.before.asset(source.owner) === result.after.asset(source.owner) &&
+          (again.protect ?? []).every(
+            (prior) =>
+              result.before.asset(prior.owner) === prior &&
+              result.after.asset(prior.owner) === prior,
+          ) &&
           again.claims.every((id) => result.before.reservation(id) === result.after.reservation(id))
           ? true
           : rejected;
@@ -518,7 +568,7 @@ export async function restoreRegionalFrontage(
   );
   if (!checked) return;
   const prior = { ...head, revision: born.priorRevision };
-  const input = draft(prior, born.outcome.commandId, used.obligation, checked);
+  const input = regionalFrontageDraft(prior, born.outcome.commandId, used.obligation, checked);
   const admitted = await new GenerationGateway(kit.metadata, siteAuthority(prior, kit)).admit(
     input,
   );

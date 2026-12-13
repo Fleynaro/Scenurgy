@@ -219,3 +219,40 @@ Joining **separate** neighboring owned roads would need exact terminal
 ends, claims scoped to separate nonintersecting bearing regions and an
 authorized common joint under F11. The current untouched-carrier census
 does not establish that broader frontier occupancy proof.
+
+
+## Separate approved owners on the same terminal
+
+The optional [split-frontage adapter](regional-split-frontage.ts) takes one
+original centered regional declaration and explicitly reviews one half at
+a time. Each has its own Road entity, actual independently constructed
+near and far stock, typed terminal SDK port and exact positive-area
+`Reservation.Use` under the common hold. The two subareas can touch
+only at their canonical edge. Either half can be approved first. Before
+the second may bind, an existing sibling must independently cold-reopen
+against its own original World adoption, native geometry and port. The
+same held-road F11 writer changes no original Terrain, reservation or
+existing road object. A stale peer review must be reacquired, and a
+different exact width or an already occupied through aperture refuses.
+
+[Preparation](regional-bearing.ts) reopens the original survey once, limits
+both owners together to its shared finite page/byte budget and constructs
+each half in the same small metric frame. The [paired seam reader](regional-seam.ts)
+also independently proves actual terminal geometry and an empty outward
+collar for each half before comparing their reciprocal through contract.
+The outward empty space belongs to its own separate owner after a join;
+it is not inferred from a material, road bound or vertex label. An
+existing one-owner through seam intentionally cannot authorize this form:
+its original owned geometry continues on both sides.
+
+The [two-ownership regression](../../../../tests/integration/settlement/site-regional-seam.test.ts)
+cold-reconstructs both adoption orders on one and two Worker realms
+respectively. In the observed far X-axis case the two separately reviewed
+roads are 28 m and 24 m long with the same 2 m width. Their own collision
+meshes support the approaches to the common exact 125 mm pavement seam.
+Only the two incident original page addresses are needed; maximum
+geometry packet was 16,128 bytes. Immutable geometry and seam digest
+match, but command history correctly retains whichever half was
+authorized first. This is one shared explicitly held boundary, not a
+general joint between arbitrary independent reservation records or an
+authorization to commission roads when flying.

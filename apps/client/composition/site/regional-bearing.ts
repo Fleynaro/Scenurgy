@@ -30,7 +30,7 @@ import type { Telemetry, TraceCarrier } from "@scenurgy/telemetry";
 import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { openFrontierReader, type SiteCompute } from "../../compute/site";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
-import { measureRegionalThroughSeam } from "./regional-seam";
+import { measureRegionalThroughSeam, type RegionalRoadHalf } from "./regional-seam";
 import { frontierPacketBytes } from "../../compute/site/packet";
 import { fingerprint } from "../../rendering/site/display-hash";
 import { readSiteSurfaces } from "../../rendering/site/physical-surfaces";
@@ -153,7 +153,7 @@ function pagePieces(chart: CenteredSiteClaimChart, min: Cell, end: Cell, maxPage
   return pieces.sort((a, b) => compareCells(a.cell, b.cell));
 }
 
-function profile(held: RegionalBearingSource, widthMm: number) {
+function profile(held: RegionalBearingSource, widthMm: number, half?: RegionalRoadHalf) {
   const { choice, chart, scope } = held;
   const { edge } = scope;
   const along = edge.axis,
@@ -174,9 +174,9 @@ function profile(held: RegionalBearingSource, widthMm: number) {
   )
     return;
   const center = ([x, z]: Cell) => siteChartPointMm(chart, [2 * x + 1, 2 * z + 1]);
-  const from = center(a),
-    to = center(b),
-    originMm = center(choice.entrance);
+  const originMm = center(choice.entrance),
+    from = half === "upper" ? originMm : center(a),
+    to = half === "lower" ? originMm : center(b);
   // Each cross-section is strictly inside the *same reconstructed held
   // spine cell*. Between successive centres there is no claim gap; none
   // of the house or neighboring hold is spent by this read.
@@ -190,7 +190,7 @@ function profile(held: RegionalBearingSource, widthMm: number) {
   if (pieces === "BudgetExceeded") return pieces;
   if (
     !pieces ||
-    pieces.length < 2 ||
+    pieces.length < (half ? 1 : 2) ||
     pieces.some(({ cell }) => !choice.pages.some((heldCell) => compareCells(cell, heldCell) === 0))
   )
     return;
@@ -400,7 +400,8 @@ export function inspectRegionalCandidateBearing(
  * @param keepLot - Keep the actual nearest soil page for one measured adjoining lot.
  * @param allowance - Cumulative memory charge available to this candidate.
  * @param reader - Optional same-capture signed delivery; old hold callers need not share it.
- * @param through - Require independent actual terrain seam proof when pinned. */
+ * @param through - Require independent actual terrain seam proof when pinned.
+ * @param half - Build only one physical owner, terminating at the shared cut. */
 async function prepareBearing<T extends object>(
   kit: SiteInstallation,
   held: RegionalBearingSource,
@@ -414,11 +415,12 @@ async function prepareBearing<T extends object>(
   allowance: number,
   reader?: RegionalTerrainReader,
   through?: true,
+  half?: RegionalRoadHalf,
 ) {
   signal.throwIfAborted();
   if (!supportedWidth(widthMm)) return unresolved("Unsupported");
   const { scope, source, request, carrier, current, choice } = held;
-  const plan = profile(held, widthMm);
+  const plan = profile(held, widthMm, half);
   if (!plan || plan === "BudgetExceeded") return unresolved(plan ?? "Unsupported");
 
   const read =
@@ -513,6 +515,7 @@ async function prepareBearing<T extends object>(
   const common = freezeData({
     edition,
     ...provenance,
+    ...(half && { half }),
     edge: scope.edge,
     sourceRecipe: carrier.recipe.digest,
     originMm: plan.originMm,
@@ -655,6 +658,7 @@ async function prepareBearing<T extends object>(
     plots: choice.plots,
     ...(port && { frontage: port, tract: carrier.owner }),
     ...(seam && { seam: seam.evidence }),
+    ...(half && { seamSoil: observed }),
     ...(lotSource &&
       nominated && {
         lotSource: {
@@ -671,6 +675,99 @@ async function prepareBearing<T extends object>(
         },
       }),
   };
+}
+
+/** Reopen one original held scope once, construct two separately supported
+ * real native half assets and certify each literal terminal by the same
+ * shared seam. Nothing here binds or reserves either side.
+ * @param journal - Current observation of the one authoritative World.
+ * @param kit - Exact opted-in catalog. @param hold - Frozen v2 scope.
+ * @param widthMm - Common exact width. @param services - Existing Worker.
+ * @param signal - Read lifetime. @param previous - At most the two exact live
+ * same-hold consumers present during explicit restoration/second authoring. */
+export async function inspectHeldSplitBearing(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  hold: DurableId,
+  widthMm: number,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+  previous: readonly [AssetBinding | undefined, AssetBinding | undefined] = [undefined, undefined],
+) {
+  if (!supportedWidth(widthMm)) return undefined;
+  const [first, second] = previous;
+  const held = await reopenHeldSettlement(journal, kit, hold, signal, first, second);
+  if (held.kind !== "Source") return undefined;
+  // Check the complete joint window before booking either real transfer.
+  // The mode cannot buy two page allowances, nor paid duplicate reads at a
+  // cut that lands in the middle of an existing physical page.
+  const lowerWindow = profile(held, widthMm, "lower"),
+    upperWindow = profile(held, widthMm, "upper");
+  if (
+    !lowerWindow ||
+    lowerWindow === "BudgetExceeded" ||
+    !upperWindow ||
+    upperWindow === "BudgetExceeded"
+  )
+    return undefined;
+  const pages = [...lowerWindow.pieces, ...upperWindow.pieces];
+  if (
+    pages.length > held.scope.maxPages ||
+    new Set(pages.map(({ cell }) => cell.join(":"))).size !== pages.length
+  )
+    return undefined;
+  const maxBytes = held.scope.maxBytes;
+  const geometryBudget = Math.floor(maxBytes / 2);
+  const prep = (half: RegionalRoadHalf) =>
+    prepareBearing(
+      kit,
+      held,
+      { hold, claimDigest: held.digest },
+      held.digest,
+      widthMm,
+      services,
+      signal,
+      false,
+      false,
+      geometryBudget,
+      undefined,
+      undefined,
+      half,
+    );
+  // A paired scope has at most one full stateful source admission at a time.
+  // Do not pay for a second survey across intervening chunks or another pool.
+  const lower = await prep("lower");
+  if (lower.kind !== "BearingCandidate" || !lower.seamSoil) return undefined;
+  const upper = await prep("upper");
+  if (upper.kind !== "BearingCandidate" || !upper.seamSoil) return undefined;
+  if (lower.seamSoil.length + upper.seamSoil.length > held.scope.maxPages) return undefined;
+  const seam = await measureRegionalThroughSeam(
+    {
+      edge: held.scope.edge,
+      roadSource: lower.candidate,
+      terrainOwner: held.carrier.owner,
+      frame: held.carrier.frame,
+      catalog: kit.metadata.lock,
+      commitment: held.digest,
+      originMm: lower.evidence.originMm,
+      widthMm,
+      bedMm: lower.bedMm,
+      pages: [...lower.seamSoil, ...upper.seamSoil],
+      tiers: lower.layouts.map(({ level, stock }) => ({ level, layer: stock.layer })),
+      upperTiers: upper.layouts.map(({ level, stock }) => ({ level, layer: stock.layer })),
+    },
+    services.prepareThroughSeats,
+    signal,
+    held.current,
+  );
+  if (
+    !seam ||
+    lower.bedMm !== upper.bedMm ||
+    lower.charge + upper.charge + seam.bytes > maxBytes ||
+    !held.current()
+  )
+    return undefined;
+  return { lower, upper, seam: seam.evidence, claims: held.claims, source: held.carrier };
 }
 
 const frontageWidthMm = 1500;

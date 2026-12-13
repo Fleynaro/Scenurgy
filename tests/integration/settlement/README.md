@@ -11,7 +11,10 @@ returns after a non-cardinal, daylight-to-daylight passage.
 signed terrain pages, one owned dry road, independently rebased opposing
 receipts, actual road and soil Havok probes, and portable advisory support
 on one and two Worker realms with an injected refusal. It retains the
-original journal and authorizing claim through both cold reads.
+original journal and authorizing claim through both cold reads. A second
+case verifies two real separately approved terminal owners. Their holds
+remain unchanged; reversed authoring orders and one/two workers preserve
+native geometry while actual physics distinguishes both road bodies.
 
 [Far regional selection](site-regional-selection.test.ts) checks an abstract
 housing scope on two unpainted distant region pairs, cold opposite arrivals,

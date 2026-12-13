@@ -20,11 +20,12 @@ import {
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
-import { WorldJournal } from "@scenurgy/world";
+import { WorldJournal, type AssetBinding } from "@scenurgy/world";
 import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
 import {
   measuredChoiceHoldSitePack,
   reserveReviewedSettlement,
+  reviewSettlementHold,
   reviewSelectedSettlementHold,
   settlementHoldSitePack,
 } from "../../../apps/client/composition/settlement-hold";
@@ -37,6 +38,12 @@ import {
   reviewRegionalFrontage,
   submitRegionalFrontage,
 } from "../../../apps/client/composition/site/regional-frontage";
+import type { RegionalRoadHalf } from "../../../apps/client/composition/site/regional-seam";
+import {
+  readRegionalSplitPair,
+  regionalSplitFrontageSitePack,
+  reviewRegionalSplitFrontage,
+} from "../../../apps/client/composition/site/regional-split-frontage";
 import { regionalThroughSeamSitePack } from "../../../apps/client/composition/site/regional-seam";
 import {
   selectRegionalSettlement,
@@ -458,3 +465,274 @@ it("publishes one measured common road seam, meets in both neighboring frames an
     telemetry.finish(span, "ok");
   }
 }, 30_000);
+
+it("joins two separately reviewed native owners at a far cut without reusing a through port", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalThroughSeamSitePack,
+    regionalSplitFrontageSitePack,
+  ]);
+  const root = {
+    world: id("two-independent-edges"),
+    timeline: id("director"),
+    seed: parseWorldSeed(771281),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    catalog: kit.metadata.lock,
+  };
+  const world = new WorldJournal(root);
+  const handler = await siteGeneration(world, undefined, { installation: kit });
+  const start = await handler.handle(
+    siteDraft(root, {
+      size: 24,
+      cellSize: 4,
+      relief: 0,
+      vegetation: 0,
+      lakes: 0,
+      rivers: 0,
+      style: { hue: 78, period: 0.52, richness: 0.38 },
+      features: [],
+      samples: [],
+      items: [],
+      links: [],
+      courses: [],
+    }),
+    signal,
+  );
+  assert(start.kind === "Committed");
+  const policy: RegionalSelectionPolicy["discovery"] = {
+    world: root.world,
+    frame: siteFrame,
+    seed: root.seed,
+    catalog: root.catalog,
+    capability: regionalSettlementCapability,
+    partition: siteDiscoveryPartition,
+    mode: "discover",
+    regions: { min: [-120_000, -120_000], end: [120_000, 120_000] },
+    blocked: [],
+    maxPages: 4,
+    maxSamples: 512,
+    maxBytes: 2_400_000,
+  };
+  const reviewed = await reviewSettlementHold(
+    world,
+    kit,
+    policy,
+    [
+      [-91_001, 54_000],
+      [-91_000, 54_000],
+    ],
+    { type: "built:Housing", count: [2, 2], floors: [1, 2] },
+    id("reserve-pair"),
+    signal,
+  );
+  assert(reviewed.kind === "Review", JSON.stringify(reviewed));
+  const held = await reserveReviewedSettlement(world, reviewed, signal);
+  assert(held.kind === "Committed");
+  const saved = world.captureRootCheckpoint();
+  const telemetry = new Telemetry("test.regional-two-owners", false);
+  const span = telemetry.start("regional.cut");
+  const one = scenePool(telemetry, kit, 1);
+  const two = scenePool(telemetry, kit, 2);
+  const negative = scenePool(telemetry, kit, 1);
+  const services = (lane: typeof one) => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+    prepareThroughSeats: workerRoadSeats(lane.pool, telemetry, telemetry.inject(span), true),
+  });
+  try {
+    // The source compatible with old through readback spans both sides. It
+    // must not receive a second strip or even incur more terrain jobs.
+    const through = WorldJournal.recover(root, structuredClone(saved));
+    const entire = await reviewRegionalFrontage(
+      through,
+      kit,
+      reviewed.edge,
+      2000,
+      id("old-continuous"),
+      services(negative),
+      signal,
+    );
+    assert(entire.kind === "Review", JSON.stringify(entire));
+    const body = await submitRegionalFrontage(through, entire, signal);
+    assert(body.kind === "Committed");
+    const old = through.captureRootCheckpoint();
+    const counted = negative.pagePackets.length;
+    await expect(
+      reviewRegionalSplitFrontage(
+        through,
+        kit,
+        reviewed.edge,
+        "upper",
+        2000,
+        id("overlapping-request"),
+        services(negative),
+        signal,
+      ),
+    ).resolves.toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+    expect(negative.pagePackets).toHaveLength(counted);
+    expect(through.captureRootCheckpoint()).toEqual(old);
+
+    const execute = async (lane: typeof one, first: RegionalRoadHalf) => {
+      const live = WorldJournal.recover(root, structuredClone(saved));
+      const immutable = live.read().occupancy(siteFrame, 20);
+      const other = first === "lower" ? "upper" : "lower";
+      let prior: AssetBinding | undefined;
+      const superseded = await reviewRegionalSplitFrontage(
+        live,
+        kit,
+        reviewed.edge,
+        other,
+        2000,
+        id("concurrent-" + other),
+        services(lane),
+        signal,
+      );
+      assert(superseded.kind === "Review", JSON.stringify(superseded));
+      for (const side of [first, other] as const) {
+        const before = live.captureRootCheckpoint();
+        const command = await reviewRegionalSplitFrontage(
+          live,
+          kit,
+          reviewed.edge,
+          side,
+          2000,
+          id("publish-" + side),
+          services(lane),
+          signal,
+        );
+        assert(command.kind === "Review", JSON.stringify(command));
+        expect(live.captureRootCheckpoint()).toEqual(before);
+        if (side === other) {
+          await expect(submitRegionalFrontage(live, { ...command }, signal)).resolves.toEqual({
+            kind: "Unresolved",
+            reason: "Stale",
+          });
+        }
+        const accepted = await submitRegionalFrontage(live, command, signal);
+        assert(accepted.kind === "Committed", JSON.stringify(accepted));
+        if (side === first) {
+          prior = live.read().asset(command.owner);
+          const reserved = live.captureRootCheckpoint();
+          expect(
+            await readRegionalSplitPair(live, kit, reviewed.edge, 2000, services(lane), signal),
+          ).toBeUndefined();
+          const checkedPages = lane.pagePackets.length;
+          await expect(submitRegionalFrontage(live, superseded, signal)).resolves.toEqual({
+            kind: "Unresolved",
+            reason: "Stale",
+          });
+          await expect(
+            reviewRegionalSplitFrontage(
+              live,
+              kit,
+              reviewed.edge,
+              other,
+              2500,
+              id("bad-width-" + other),
+              services(lane),
+              signal,
+            ),
+          ).resolves.toEqual({ kind: "Unresolved", reason: "RejectedAssignment" });
+          expect(lane.pagePackets).toHaveLength(checkedPages);
+          expect(live.captureRootCheckpoint()).toEqual(reserved);
+        } else {
+          assert(prior);
+          expect(live.read().asset(prior.owner)).toBe(prior);
+        }
+      }
+      expect(live.head().revision).toBe(4);
+      for (const value of immutable.assets) expect(live.read().asset(value.owner)).toBe(value);
+      for (const value of immutable.reservations)
+        expect(live.read().reservation(value.id)).toBe(value);
+      const checkpoint = live.captureRootCheckpoint();
+      const recovered = WorldJournal.recover(root, structuredClone(checkpoint));
+      const pair = await readRegionalSplitPair(
+        recovered,
+        kit,
+        reviewed.edge,
+        2000,
+        services(lane),
+        signal,
+      );
+      assert(pair, "two exact independent birth batches are required");
+      expect(recovered.captureRootCheckpoint()).toEqual(checkpoint);
+      expect(pair.lower.asset.owner).not.toBe(pair.upper.asset.owner);
+      expect(pair.lower.used.obligation).toBe(reviewed.edge);
+      expect(pair.upper.used.obligation).toBe(reviewed.edge);
+      expect(pair.lower.used.bounds.max[pair.seam.edge.axis]).toBe(
+        pair.upper.used.bounds.min[pair.seam.edge.axis],
+      );
+      expect(pair.seam.separatelyTerminated).toBe(true);
+      expect(pair.seam.originMm[1]).toBe(125);
+      expect(Math.hypot(pair.seam.originMm[0], pair.seam.originMm[2]) / 1000).toBeGreaterThan(
+        6_000_000,
+      );
+      for (const [i, resident] of [pair.lower, pair.upper].entries()) {
+        const port = validatePreparedAsset(resident.asset.recipe).construction.attachments[0];
+        expect(port).toEqual(pair.seam.sides[i]?.port);
+      }
+      return pair;
+    };
+    const forward = await execute(one, "lower");
+    const back = await execute(two, "upper");
+    expect(forward.seam).toEqual(back.seam);
+    expect(forward.lower.asset.owner).toBe(back.lower.asset.owner);
+    expect(forward.upper.asset.owner).toBe(back.upper.asset.owner);
+    expect(forward.lower.levels).toEqual(back.lower.levels);
+    expect(forward.upper.levels).toEqual(back.upper.levels);
+    expect(forward.lower.used.bounds).toEqual(back.lower.used.bounds);
+    expect(forward.upper.used.bounds).toEqual(back.upper.used.bounds);
+    expect(forward.lower.used.verifiedRevision).toBe(back.upper.used.verifiedRevision);
+    expect(forward.upper.used.verifiedRevision).toBe(back.lower.used.verifiedRevision);
+    expect(one.seats).toEqual(new Set([0]));
+    expect(two.seats).toEqual(new Set([0, 1]));
+
+    // A capsule-sized local seam sample hits one real native owner on
+    // either side, never a fake one-owner replacement body.
+    const axis = back.seam.edge.axis === 0 ? 0 : 2;
+    await native((scene, physics) => {
+      const actors = [back.lower, back.upper].map((asset) => {
+        const [contact] = asset.contacts;
+        assert(contact);
+        const node = new TransformNode(asset.asset.owner, scene);
+        const shape = bakeSiteShape(scene, { ...contact, owner: asset.asset.owner });
+        const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+        body.shape = shape;
+        return { node, shape, body };
+      });
+      try {
+        for (const offset of [-0.18, -0.12, 0.12, 0.18]) {
+          const p: [number, number, number] = [0, 1, 0];
+          p[axis] = offset;
+          const hit = physics.raycast(new Vector3(...p), new Vector3(p[0], -0.5, p[2]));
+          expect(hit.body).toBe(actors[offset < 0 ? 0 : 1]?.body);
+          expect(hit.hitPointWorld.y).toBeCloseTo(0.125, 5);
+        }
+      } finally {
+        for (const { body, node, shape } of actors) {
+          body.dispose();
+          shape.dispose();
+          node.dispose();
+        }
+      }
+      return Promise.resolve();
+    });
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("two durable native owners", {
+        seam: back.seam.originMm,
+        lower: back.lower.used.bounds,
+        upper: back.upper.used.bounds,
+        transfer: [Math.max(...one.pagePackets), Math.max(...two.pagePackets)],
+        seats: [...new Set(two.seatPackets)],
+      });
+  } finally {
+    for (const { pool } of [one, two, negative]) pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 35_000);

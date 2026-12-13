@@ -1077,6 +1077,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Shared through boundary, 2026-12-13.** The optional [regional seam](../apps/client/composition/site/README.md#one-owned-road-across-the-regional-line) admits two reciprocal native ports on one existing explicitly owned far dry road. The two untouched source pages independently certify closed support, visible pavement and collision up to the same physical millimetre line. Both neighbor reads recover the same event, origin and exact clearance under opposite order and one/two Worker capacities. An interior aperture is not evidence of dual ownership, autonomous settlement continuation, separate terminal attachments or atomic multi-region grade changes. The outstanding locally scoped occupancy and new-owner joint still block unbounded network growth.
 
+**Two separately reviewed terminal owners, 2026-12-13.** The [split-frontage profile](../apps/client/composition/site/README.md#separate-approved-owners-on-the-same-terminal) extends one selected shared declaration into two exclusive physical half-uses, each with its own normal F11 adoption and actual terminal geometry. A retained sibling must exactly reopen before its complement can publish. Two cold orderings retain the same native seam, preserving original terrain and claims; an old continuous through owner cannot grant overlap. This does not join independently held arbitrary regions, release the occupied-source census, fix grades or add automatic write authorization. Stage 1 remains open.
+
 ### P20-deps
 
 **Locked dependency audit findings**

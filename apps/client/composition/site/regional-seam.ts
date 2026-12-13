@@ -19,6 +19,7 @@ import {
   literalScale,
   literalTick,
 } from "@scenurgy/settlement-pack/transport/literal-exact";
+import { measurePavementEnd } from "@scenurgy/settlement-pack/transport/pavement-end";
 import type { PrepareRoadSeats } from "../../compute/road-seats";
 import { sheetBytes, sheetHashes, type Sheet } from "../../rendering/site/transport/streams";
 import { supportedNativeDeck } from "../transport/native-connect-geometry";
@@ -37,6 +38,8 @@ const maxLocalReadFaces = 8192;
 const halves = [-1, 1] as const;
 type Sign = (typeof halves)[number];
 type Axis = 0 | 2;
+/** A separately authorized physical owner at the one exact shared cut. */
+export type RegionalRoadHalf = "lower" | "upper";
 
 /** Optional metadata pins the new physical interpretation. There is no new
  * write operation, source provider, or implicit enablement in Standard. */
@@ -81,6 +84,8 @@ interface SeamInput {
   readonly bedMm: number;
   readonly pages: readonly RegionalSeamSoil[];
   readonly tiers: readonly SeamTier[];
+  /** Separate upper indexed owner; when absent the old through road spans both sides. */
+  readonly upperTiers?: readonly SeamTier[];
 }
 
 interface EdgeSide {
@@ -100,6 +105,8 @@ export interface RegionalThroughSeam {
   /** Two compatible ports of the *same* owner; not two independently published roads. */
   readonly evidence: {
     readonly edition: typeof edition;
+    /** Opt-in variant: both native roads truly end here; no interior through alias. */
+    readonly separatelyTerminated?: true;
     readonly edge: DiscoveryScope["edge"];
     readonly frame: DurableId;
     readonly originMm: Vec3;
@@ -216,6 +223,22 @@ function makePort(
   };
 }
 
+/** Join evidence from two *unchanged* ground excerpts in their common
+ * small seam frame. Their shared limiting edge may meet, but no new faces
+ * are emitted to cover a gap. @param a - Lower stream. @param b - Upper
+ * stream. @returns A bounded indexed read of both original inputs. */
+function groundedPair(a: RouteMesh, b: RouteMesh): RouteMesh {
+  const n = a.positions.length / 3;
+  const positions = new Float32Array(a.positions.length + b.positions.length);
+  const indices = new Uint16Array(a.indices.length + b.indices.length);
+  positions.set(a.positions);
+  positions.set(b.positions, a.positions.length);
+  indices.set(a.indices);
+  for (let i = 0; i < b.indices.length; i++)
+    indices[a.indices.length + i] = Number(b.indices[i]) + n;
+  return { positions, indices };
+}
+
 /** @param input - Two authenticated original neighbors and the one native road.
  * @param seats - Optional portable preparation on the existing ComputePool; advisory only.
  * @param signal - Lifetime. @param current - Exact captured original revision.
@@ -231,13 +254,14 @@ export async function measureRegionalThroughSeam(
   const axis = input.edge.axis === 0 ? 0 : 2;
   const lower = incidentPage(input, axis, -1),
     upper = incidentPage(input, axis, 1);
+  const validTiers = (value: readonly SeamTier[]) =>
+    value.length === 2 && value[0]?.level === 0 && value[1]?.level === 2;
   if (
     !lower ||
     !upper ||
     !current() ||
-    input.tiers.length !== 2 ||
-    input.tiers[0]?.level !== 0 ||
-    input.tiers[1]?.level !== 2
+    !validTiers(input.tiers) ||
+    (input.upperTiers && !validTiers(input.upperTiers))
   )
     return;
   const along = input.edge.axis,
@@ -318,10 +342,21 @@ export async function measureRegionalThroughSeam(
     // At most one private wire copy per half plus a bounded row/options header.
     bytes += work.reduce((n, item) => n + sheetBytes(item.ground) + 2048, 0);
   }
+  const aGround = work[0]?.ground,
+    bGround = work[1]?.ground;
+  const pairedGround = input.upperTiers &&
+    aGround &&
+    bGround && {
+      geometry: groundedPair(aGround.geometry, bGround.geometry),
+      collision: groundedPair(aGround.collision, bGround.collision),
+    };
+  if (input.upperTiers && !pairedGround) return;
+  if (pairedGround) bytes += sheetBytes(pairedGround);
   const result: EdgeSide[] = [];
   for (const { page, sign, id, rect, ground } of work) {
     const pavementProof = [];
-    for (const tier of input.tiers) {
+    const out = sign === -1 ? 1 : -1;
+    for (const tier of sign === 1 ? (input.upperTiers ?? input.tiers) : input.tiers) {
       signal.throwIfAborted();
       const road = excerptPair(tier.layer, rect);
       if (
@@ -336,12 +371,31 @@ export async function measureRegionalThroughSeam(
       )
         return;
       bytes += sheetBytes(road);
+      if (pairedGround) {
+        // A one-owner through alias must never authorize a second deck on
+        // already occupied land. Both genuine half assets must physically
+        // terminate: the actual outward 125mm collar is empty at every tier.
+        const end = measurePavementEnd(
+          {
+            rimM: [0, (input.bedMm + thicknessMm) / metreMm, 0],
+            axis,
+            outward: out,
+            widthMm: input.widthMm,
+            headroomMm,
+            bedM: input.bedMm / metreMm,
+          },
+          tier.layer,
+          pairedGround,
+          signal,
+        );
+        if (end.kind !== "Measured") return;
+        bytes += sheetBytes(end.pavement) + sheetBytes(end.ground);
+      }
       pavementProof.push({ level: tier.level, draw: await sheetHashes(road) });
     }
     // supportedNativeDeck certifies *closed* rectangular coverage, including
     // limiting sections at the cut in both streams (see coverage.ts). The
     // two independently indexed halves therefore meet the same physical rim.
-    const out = sign === -1 ? 1 : -1;
     result.push({
       region: sign === -1 ? input.edge.lower : input.edge.upper,
       page: page.cell,
@@ -357,6 +411,7 @@ export async function measureRegionalThroughSeam(
   if (!a || !b || !current()) return;
   const authority = {
     edition,
+    ...(input.upperTiers && { separatelyTerminated: true as const }),
     frame: input.frame,
     edge: input.edge,
     originMm: [input.originMm[0], input.bedMm + thicknessMm, input.originMm[1]] as Vec3,
