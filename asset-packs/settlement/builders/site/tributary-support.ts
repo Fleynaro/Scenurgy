@@ -85,6 +85,72 @@ function complete(section: Side) {
 export function supportsTributary(field: SiteFrontier, cell: Cell, mesh: SiteGeometry) {
   const required = springSections(field);
   if (!required) return !field.plan.tributary;
+  return supportsSections(field, cell, mesh, required);
+}
+
+interface WetLink {
+  readonly a: Cell;
+  readonly b: Cell;
+  readonly first: number;
+  readonly last: number;
+}
+
+/** @param field - Host-verified free course, not the sender's wet flags.
+ * @param cell - One signed 8x8 block. @param mesh - Actual bounded transfer.
+ * @returns Whether every admitted axial or elbow edge has all owned faces.
+ * Include the high-side row and column: their incident quads on this page
+ * must be proved here even when a different page owns their stations. */
+export function supportsValleyCourse(field: SiteFrontier, cell: Cell, mesh: SiteGeometry) {
+  if (field.valleyCourse !== "guides/v1") return false;
+  // A dry page outside every reserved band needs no second pass. Include
+  // the positive halo even if all 64 station centres on this page are dry.
+  if (
+    !field.ports.some((p) => {
+      const axis = p.out[0] === 0 ? 1 : 0,
+        cross = axis === 1 ? 0 : 1;
+      const tip = cell[axis] * side + (p.out[axis] > 0 ? side : 0),
+        lo = cell[cross] * side;
+      return (
+        (tip - p.at[axis]) * p.out[axis] > 0 &&
+        lo <= p.at[cross] + p.swing &&
+        lo + side >= p.at[cross] - p.swing
+      );
+    })
+  )
+    return true;
+  const required: WetLink[] = [];
+  const width = side + 1;
+  const x = cell[0] * side,
+    z = cell[1] * side;
+  const tiles = Array.from({ length: width * width }, (_, i) =>
+    field.sample(x + (i % width), z + Math.floor(i / width)),
+  );
+  for (let j = 0; j <= side; j++)
+    for (let i = 0; i <= side; i++) {
+      const k = j * width + i,
+        a = tiles[k];
+      if (!a?.port || !a.water) continue;
+      for (const [dx, dz] of [
+        [1, 0],
+        [0, 1],
+      ] as const) {
+        if (i + dx > side || j + dz > side) continue;
+        const b = tiles[k + dx + dz * width];
+        if (!b) return false;
+        if (a.port !== b.port) continue;
+        if (!b.water || a.y !== b.y) return false;
+        required.push({ a: [x + i, z + j], b: [x + i + dx, z + j + dz], first: a.y, last: b.y });
+      }
+    }
+  return supportsSections(field, cell, mesh, required);
+}
+
+function supportsSections(
+  field: SiteFrontier,
+  cell: Cell,
+  mesh: SiteGeometry,
+  required: readonly WetLink[],
+) {
   const sides = new Map<number, Side>();
   const pitch = field.plan.cellSize;
   // V1 is centred at the block's geometric centre. Round only the

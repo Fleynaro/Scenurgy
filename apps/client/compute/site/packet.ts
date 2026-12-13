@@ -52,6 +52,7 @@ import {
   needsTributary,
   installedTributary,
   supportsTributary,
+  supportsValleyCourse,
   type SiteFrontier,
   type FrontierBlock,
 } from "@scenurgy/settlement-pack/frontier";
@@ -1036,6 +1037,8 @@ export function frontierReply(
     }
   if (frontier.plan.tributary && !supportsTributary(frontier, cell, geometry))
     throw Error("Broken signed tributary section");
+  if (frontier.valleyCourse === "guides/v1" && !supportsValleyCourse(frontier, cell, geometry))
+    throw Error("Broken signed valley section");
   // Rebuild only the admitted metadata columns. Keeping even one raw part
   // object could pin extensions or the rest of the payload behind an
   // evicted sibling. The tightly validated numeric streams stay zero-copy.

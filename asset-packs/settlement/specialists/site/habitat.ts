@@ -351,3 +351,17 @@ export const thicketSitePack: SiteProviderPack = {
     crownFan: "sectors/v2",
   },
 };
+
+/** The retained river, bank protection, roads and hydraulic datum are
+ * untouched. Only free signed river bends may select a lower saddle. */
+export const valleySitePack: SiteProviderPack = {
+  ...thicketSitePack,
+  version: "1.19.0",
+  landscape: {
+    ...shoreProfile,
+    version: "1.19.0",
+    bendCollar: "screened/v2",
+    crownFan: "sectors/v2",
+    valleyCourse: "guides/v1",
+  },
+};

@@ -7,6 +7,7 @@ import { roadRise } from "./road-profile";
 import { freeboard } from "./flow";
 import { curvature, raisedGround, lateralLift } from "./upland";
 import { fieldProposal } from "./terrain";
+import { valleyGuides } from "./valley";
 import type { SiteGroundProvider } from "./relief";
 import { verifySite } from "./verify";
 
@@ -52,6 +53,8 @@ export interface SiteFrontier {
   readonly finish?: SiteGroundProvider["finish"];
   /** Use the same channel and shore interpolation on both sides of the retained rim. */
   readonly drainage?: SiteGroundProvider["drainage"];
+  /** Set only where all ports admit the independently issued course. */
+  readonly valleyCourse?: SiteGroundProvider["valleyCourse"];
   /** Shared dry-grade policy; every block uses the same installation. */
   readonly contour?: SiteGroundProvider["contour"];
   /** Same limited dry-slope incision on either side of a signed seam. */
@@ -93,11 +96,19 @@ export function frontierLane(
   depth: number,
   seed: number,
 ): readonly [number, number] {
+  return lane(p, depth, seed);
+}
+
+type Course = NonNullable<ReturnType<typeof valleyGuides>>;
+
+function lane(p: FrontierPort, depth: number, seed: number, guideAt?: Course): Cell {
   const middle = p.out[0] === 0 ? p.at[0] : p.at[1];
   if (!p.swing || depth <= 2) return [middle, middle];
   const laneSeed = seed ^ Math.imul(p.out[0], 0x27d4eb2d) ^ Math.imul(p.out[1], 0x165667b1);
-  const guide = (i: number) =>
-    i === 0 ? 0 : (noise(laneSeed ^ Math.imul(i, 0x85ebca6b)) * 2 - 1) * p.swing;
+  const guide = (i: number) => {
+    const prior = i === 0 ? 0 : (noise(laneSeed ^ Math.imul(i, 0x85ebca6b)) * 2 - 1) * p.swing;
+    return guideAt ? guideAt(p, i, prior) : prior;
+  };
   const offset = (d: number) => {
     const q = (d - 2) / 6,
       i = Math.floor(q);
@@ -105,12 +116,15 @@ export function frontierLane(
   };
   const a = p.lead ? constrainLead(offset, depth - 1, p.lead) : offset(depth - 1),
     b = p.lead ? constrainLead(offset, depth, p.lead) : offset(depth);
+  if (guideAt && !(Math.abs(a) <= p.swing && Math.abs(b) <= p.swing && Math.abs(a - b) <= 1))
+    throw Error("Discontinuous valley course");
   return [middle + Math.min(a, b), middle + Math.max(a, b)];
 }
 
 /** @param port - One measured through-stream.
  * @param depth - Outward station row. @param cross - Transverse station.
  * @param seed - Original survey seed. @param distance - Gap to this row.
+ * @param guides - The same optional course as the actual wet stations.
  * @returns Whether an adjacent row supplies a diagonal wet corner.
  *
  * The guide moves by at most one per row. A dry point not in the ordinary
@@ -123,10 +137,11 @@ function diagonalBank(
   cross: number,
   seed: number,
   distance: number,
+  guides?: Course,
 ) {
   if (distance !== 2 || !port.swing || depth < 3) return false;
   for (let d = depth - 1; d <= depth + 1; d += 2) {
-    const [lo, hi] = frontierLane(port, d, seed);
+    const [lo, hi] = lane(port, d, seed, guides);
     if (lo <= cross + 1 && hi >= cross - 1) return true;
   }
   return false;
@@ -315,6 +330,13 @@ export function planSiteFrontier(
     plan.avenue === undefined &&
     plan.blockStreets === undefined &&
     plan.tributary === undefined;
+  const guides =
+    unreserved &&
+    !plan.crossings &&
+    !request.crossings &&
+    stock?.landscape?.valleyCourse === "guides/v1"
+      ? valleyGuides(ports, stock.landscape, request, seed)
+      : undefined;
   const dryRise = roadRise(cellSize, false, false);
   const upland = stock?.landscape?.shoulder ? curvature(request) : 0;
   const outletsForBanks = upland ? ports.filter((p) => p.kind === "river" && p.y > 0) : [];
@@ -337,6 +359,7 @@ export function planSiteFrontier(
     kind: "Planned",
     plan,
     ports,
+    ...(guides && { valleyCourse: "guides/v1" as const }),
     ...(stock?.landscape?.finish && { finish: stock.landscape.finish }),
     ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
@@ -372,7 +395,7 @@ export function planSiteFrontier(
         roadLow = -Infinity,
         roadHigh = Infinity;
       for (const p of sides[side] ?? []) {
-        const [lo, hi] = frontierLane(p, depth, seed);
+        const [lo, hi] = lane(p, depth, seed, guides);
         const distance = Math.max(lo - cross, cross - hi, 0);
         if (distance === 0) port = p;
         if (p.kind === "river") {
@@ -384,7 +407,7 @@ export function planSiteFrontier(
             (distance <= 1 ||
               (distance === 2 &&
                 shoulders?.has(p) &&
-                diagonalBank(p, depth, cross, seed, distance)))
+                diagonalBank(p, depth, cross, seed, distance, guides)))
           )
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           if (upland && p.y > 0)
@@ -410,7 +433,7 @@ export function planSiteFrontier(
           const d = (x - p.at[0]) * p.out[0] + (z - p.at[1]) * p.out[1];
           if (d <= 0) continue;
           const c = p.out[0] === 0 ? x : z;
-          const [lo, hi] = frontierLane(p, d, seed);
+          const [lo, hi] = lane(p, d, seed, guides);
           const distance = Math.max(lo - c, c - hi, 0);
           shore = Math.min(shore, distance);
           // A lane at the transverse edge may own one dry neighbour in
@@ -418,7 +441,7 @@ export function planSiteFrontier(
           if (
             shoulders?.has(p) &&
             d >= 3 &&
-            (distance <= 1 || diagonalBank(p, d, c, seed, distance))
+            (distance <= 1 || diagonalBank(p, d, c, seed, distance, guides))
           )
             highBank = Math.max(highBank, Math.min(request.relief, p.y + freeboard(cellSize)));
           uplift = Math.max(

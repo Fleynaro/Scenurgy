@@ -143,6 +143,19 @@ agree in both queries at the same XZ. This is real headless Havok, not
 a Player preset, a Routes bridge or a live far-detail collision lease.
 Run `npm exec -- vitest run tests/integration/settlement/watershed-rift.test.ts --maxWorkers=1 --minWorkers=1`.
 
+[Lower-saddle courses](valley.test.ts) exercise only optional Habitat
+1.19. With no paint, two restored 31×31 surveys choose lower uncut terrain
+at west row 90,266 (seed 428379: transverse 18 → 22, 4.384 m lower) and
+north row 90,206 (193571: 16 → 18, 3.751 m lower). Those are terrain
+differences, **not a water drop**. The first distant pages took 169 and
+164 field samples including their 144-station halo grids. Each independent
+25-page read in both orders checks the indexed near/far joins, optical
+classification and real headless near Havok support. The previous survey,
+ports and protected road strip must survive unchanged; removing a wet
+link face while preserving the station stamps must fail. This is not a
+Player example or a whole-watershed navigation test.
+Run `npm exec -- vitest run tests/integration/settlement/valley.test.ts --maxWorkers=1 --minWorkers=1`.
+
 [Dry understory](thicket.test.ts) compares the exact 1.17 and optional
 1.18 editions on two [signed watersheds](watershed.ts) and a retained
 lake with independently requested rock and forest patches. Run

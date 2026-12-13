@@ -455,6 +455,40 @@ disqualifies the entire survey. Nothing here admits a crossing, moves a
 road or changes the retained terrain. Version 1.16 still uses its stricter
 whole-survey rule. See the [mixed checks](../../../tests/integration/settlement/river-escrow.test.ts).
 
+### Following local saddles outside the survey
+
+[Habitat 1.19](../specialists/site/habitat.ts) is an optional reader/writer
+pair, **not a Standard change**. A non-flat survey with `rivers: 1` needs no
+named course or painted channel. The original hydrograph still issues both
+mouths, elevations and signed swing envelopes. Only free river-only outlets
+with an entire dry ring to spare can [steer laterally](valley.ts). Dimension
+checks apply to every outlet before any one bends differently. A road,
+frontage, crossing, occupied district or tributary keeps the old course for
+the whole survey, as do touching bands or a lost corner margin.
+
+Guides lie at outward depths `2 + 6k`. Keep the first three unchanged, so
+the first eight rows and their read halo retain the old channel and bank.
+For each later guide score at most five transverse stations on the uncut
+terrain, before river lowering: height plus a tenth of the lateral distance
+in metres from the old guide. Interpolate between successive winners and
+keep the elbow when the rounded station changes. A four-station swing
+between guides cannot skip a row or leave only diagonal contact. This is
+**horizontal** terrain preference, not a drainage solver: the entire exterior
+still has its measured outlet elevation. There is no new grade, receiving
+basin, channel width, bridge or downstream ownership.
+
+The sampler keeps six tagged slots per outlet, not every visited address.
+An 8×8 page and its two-station halo can touch at most five guide indices
+per relevant outlet, including the previous elbow and diagonal dry bank.
+A cold miss costs at most 25 natural samples per such outlet regardless
+of distance. The [packet reader](../builders/site/tributary-support.ts)
+checks both owned sides of expected exterior wet links against uploaded
+indices, including incident faces on the high page edge. On a page
+intersecting a guide band this costs at most one extra 9×9 host read;
+wholly separate dry pages need no second pass. A missing triangle between
+otherwise correct wet stations is not a verified reach. See
+[the cold, reversed-window checks](../../../tests/integration/settlement/valley.test.ts).
+
 ## Distinct pedestrian crossings on a shared river
 
 A [resolved survey](model.ts) may supply 1–16 additional `crossings`, each

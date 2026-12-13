@@ -34,6 +34,9 @@ export interface SiteGroundProvider {
   /** Include the diagonal wet neighbours at bends of a free exterior
    * stream. No change to the original survey's hydrograph or reservations. */
   readonly bendCollar?: "diagonal/v1" | "screened/v2";
+  /** Optional signed continuation in a free, disjoint river envelope.
+   * Only the horizontal centreline can change, never the measured head. */
+  readonly valleyCourse?: "guides/v1";
   /** Optional measured dry mineral support beside clipped water. */
   readonly bankSeat?: "clipped/v1";
   /** Resolve jittered stations on the actual half-quad diagonals of signed

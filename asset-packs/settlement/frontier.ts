@@ -9,7 +9,11 @@ export {
 } from "./site/regions/materialization";
 export { needsTributary, installedTributary } from "./site/regions/tributary-grant";
 export { tributaryShape } from "./site/regions/tributary-reading";
-export { supportsTributary, tributaryBanks } from "./builders/site/tributary-support";
+export {
+  supportsTributary,
+  supportsValleyCourse,
+  tributaryBanks,
+} from "./builders/site/tributary-support";
 export { dryConnection } from "./builders/site/avenue-support";
 export { supportsDryApproaches } from "./builders/site/feeder-support";
 export { verifyFrontierStock } from "./builders/site/frontier-stock";
