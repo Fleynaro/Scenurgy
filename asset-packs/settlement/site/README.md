@@ -24,6 +24,40 @@ Before scanning a station domain the planner intersects its region and pin with 
 
 The [independent checker](verify.ts) reconstructs the stock envelope and its transformed footprint cells, straight dry bearings, lake and stream membership, grade, paint and route components. It catches detached roads, broken spans, signed directional inversions and altered stock or field values. Only the host can publish the complete verified result. This check certifies station geometry, while final surface construction, capsule sweeps and optical queries use the actual [geometry](../builders/site/README.md).
 
+## Roadside setbacks on the local survey
+
+[Straight roadside bands](roadside.ts) are an authoring convenience, not a parallel
+placement engine. Use a road course already drawn in the editable sketch. One
+`roadside` entry specifies its `course` ID, zero-based `segment` start vertex,
+perpendicular compass `side`, the inclusive cross-section `gap: [minM, maxM]`
+from the dry path edge, and ordinary `roles` to fit there. For example, attach a
+`light` population, a `street-fixtures:Barrier` or any compatible installed
+capability. You may combine a band with a role's own palette, count, pin or region.
+The selected supplier, pose and position are not determined by this convenience.
+
+Projection intersects existing footprint regions with the cells whose entire
+area fits the metric band. It also requires hard dry path coverage; the strip may
+not sprout trees, rocks or a parallel road. The inner setback has an explicit
+exclusion so unrelated stock cannot consume it. The minimum distance conservatively
+allows arms out to the half-pitch station boundary; the maximum uses the narrower
+guaranteed path cross-section. No change to author-owned paint can erase a
+conflict. The normal geometry checker tests actual stock bounds and terrain fit;
+only the ordinary World action publishes role owners. An absent or empty band
+changes nothing. At most eight scoped bands share 512 station visits.
+
+Only straight cardinal segments between real local survey stations are supported.
+The end hubs are not counted as roadside space; corners, wet decks, arterial
+connections outside the local survey, and access from the road to an individual
+fixture are separate obligations. There is no inferred automatic furnishing of
+an unrequested district and no signed remote ownership. The current structured
+form accepts a serialized band and preserves it while editing; it does not
+supply a graphical band-drawing control. Typed Director requests can author
+the equivalent course, paint and footprint clauses directly. The ordinary
+[Composer and cold-geometry proof](../../../tests/integration/player/p20-roadside.test.ts)
+uses two different sides, pitches, roles and palettes, compares actual indexed
+path edge to native mesh bounds in both resident LODs, and proves a conflicting
+pin cannot produce a commit.
+
 ## Sampled regional fields
 
 [Resolve region defaults](zone-fields.ts) is a pure projection, not a registered operation or a placement proof. Begin with the authenticated polygon masks under the same spacing as the survey. A zone is **more specific** on a channel only when its set of covered cell centres is a proper subset of another zone's set and both assign that channel. Continuous area, polygon name, declaration order, number of vertices and bounding box do not rank zones. Different outlines can select identical cells.

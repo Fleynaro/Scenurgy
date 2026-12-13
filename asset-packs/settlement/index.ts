@@ -116,6 +116,13 @@ export type {
   SketchPassage,
 } from "./site/sketch";
 export { sketchPassage } from "./site/sketch";
+export {
+  projectRoadside,
+  roadsideLimit,
+  roadsideRoleLimit,
+  roadsideGapLimit,
+  type SketchRoadside,
+} from "./site/roadside";
 export { frontageScopesConflict } from "./site/regions/contracts";
 export {
   siteStock,

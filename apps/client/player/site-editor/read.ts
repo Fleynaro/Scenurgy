@@ -5,12 +5,21 @@ import {
   validatePolygon,
   GeometryBudget,
 } from "@scenurgy/contracts";
-import { frontageScopesConflict, siteFeatureKinds, sketchPassage } from "@scenurgy/settlement-pack";
+import {
+  frontageScopesConflict,
+  projectRoadside,
+  roadsideGapLimit,
+  roadsideLimit,
+  roadsideRoleLimit,
+  siteFeatureKinds,
+  sketchPassage,
+} from "@scenurgy/settlement-pack";
 import type {
   Cell,
   SiteSketch,
   SketchZone,
   SketchCourse,
+  SketchRoadside,
   SketchItem,
   SketchUse,
   SiteStyle,
@@ -101,6 +110,7 @@ export function readSiteSketch(
       "features",
       "zones",
       "courses",
+      "roadside",
       "limits",
       ...(vocabulary.decks ? ["decks"] : []),
       ...(vocabulary.strata ? ["zoneFields"] : []),
@@ -355,7 +365,31 @@ export function readSiteSketch(
       });
     }
   }
+  const roadside =
+    root.roadside === undefined
+      ? []
+      : list(root.roadside, roadsideLimit, "/roadside").map((input, i): SketchRoadside => {
+          const path = "/roadside/" + String(i),
+            row = object(input, ["course", "segment", "side", "gap", "roles"], path),
+            pair = list(row.gap, 2, path + "/gap");
+          const side = row.side;
+          if (side !== "north" && side !== "east" && side !== "south" && side !== "west")
+            return invalid(path + "/side", "Choose a compass side of the course");
+          return {
+            course: parseLocalId(row.course, path + "/course"),
+            segment: number(row.segment, 0, 62, path + "/segment", true),
+            side,
+            gap: [
+              number(pair[0], 0, roadsideGapLimit, path + "/gap/0"),
+              number(pair[1], 0, roadsideGapLimit, path + "/gap/1"),
+            ],
+            roles: list(row.roles, roadsideRoleLimit, path + "/roles").map((id) =>
+              parseLocalId(id, path + "/roles"),
+            ),
+          };
+        });
   const sketch: SiteSketch = {
+    ...(roadside.length && { roadside }),
     ...(decks.length && { decks }),
     ...(frontages.length && { frontages }),
     ...(limits.length && { limits }),
@@ -547,6 +581,14 @@ export function readSiteSketch(
       };
     }),
   };
+  if (roadside.length) {
+    try {
+      projectRoadside(sketch);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return invalid("/roadside", error.message);
+    }
+  }
   if (vocabulary.journeys) {
     try {
       sketchPassage(sketch);

@@ -1,4 +1,4 @@
-import { sketchPassage } from "@scenurgy/settlement-pack";
+import { projectRoadside, sketchPassage } from "@scenurgy/settlement-pack";
 import { createStreetPanel } from "./streets";
 import { linkedScopes, type LinkedScopes } from "./linked-scopes";
 import { createComposition } from "./composition";
@@ -103,6 +103,7 @@ function mount(
       limits: [],
       zones: [],
       courses: [],
+      ...(s.roadside && { roadside: [] }),
       ...(vocabulary.streetTypes && { frontages: [] }),
       ...(vocabulary.decks && { decks: [] }),
       ...(vocabulary.strata && { zoneFields: [] }),
@@ -180,6 +181,14 @@ function mount(
           next.size !== state.size)
       )
         sketchPassage(next);
+      if (
+        next.roadside?.length &&
+        (next.courses !== state.courses ||
+          next.items !== state.items ||
+          next.cellSize !== state.cellSize ||
+          next.size !== state.size)
+      )
+        projectRoadside(next);
       linked.protect(next);
       history.push(state);
       if (history.length > 32) history.shift();
@@ -313,6 +322,7 @@ function mount(
       !state.frontages?.length &&
       !state.zones?.length &&
       !state.courses?.length &&
+      !state.roadside?.length &&
       !state.limits?.length &&
       !state.features?.length &&
       !state.items.length &&

@@ -1,3 +1,4 @@
+import type { SketchRoadside } from "./roadside";
 import type { ZoneField } from "./zone-fields";
 import type { FrontageZone } from "./regions/contracts";
 import type {
@@ -120,6 +121,8 @@ export interface SiteSketch {
   /** Optional live channel defaults, never a replacement for point paint. */
   readonly zoneFields?: readonly ZoneField[];
   readonly courses?: readonly SketchCourse[];
+  /** Optional authoring shorthand for hard roadside bands in the local survey. */
+  readonly roadside?: readonly SketchRoadside[];
   readonly samples: readonly SiteSample[];
   readonly items: readonly SketchItem[];
   readonly links: readonly SketchLink[];

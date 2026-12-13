@@ -1,3 +1,4 @@
+import { projectRoadside } from "../../site/roadside";
 import { sketchPassage } from "../../site/sketch";
 import { regionalLimitM } from "../../site/regions/contracts";
 import { regionalDraft } from "./regional";
@@ -51,9 +52,10 @@ export function siteAuthority(head: WorldGenesis, kit?: SiteInstallation): Gener
   };
 }
 /** @param head - Independent root.
- * @param sketch - Editor data. Pixel centres specify pins, cell edges delimit inclusive regions.
+ * @param authored - Editor data. Pixel centres specify pins, cell edges delimit inclusive regions.
  * @returns An editable public command, still requiring normal admission and constructive search. */
-export function siteDraft(head: WorldGenesis, sketch: SiteSketch): GenerationDraft {
+export function siteDraft(head: WorldGenesis, authored: SiteSketch): GenerationDraft {
+  const sketch = projectRoadside(authored);
   const { size, cellSize: step, style, items } = sketch;
   const shapes: Record<string, ShapeDraft> = {};
   const constraints: ConstraintDraft[] = [
