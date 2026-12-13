@@ -54,9 +54,11 @@ form accepts a serialized band and preserves it while editing; it does not
 supply a graphical band-drawing control. Typed Director requests can author
 the equivalent course, paint and footprint clauses directly. The ordinary
 [Composer and cold-geometry proof](../../../tests/integration/player/p20-roadside.test.ts)
-uses two different sides, pitches, roles and palettes, compares actual indexed
-path edge to native mesh bounds in both resident LODs, and proves a conflicting
-pin cannot produce a commit.
+varies sides, pitches and palettes and compares the actual indexed path edge to
+native mesh bounds in both resident LODs. It also checks two independent
+populations with count ranges and a named member: the narrower band admits
+compact fixtures only, and the supported named member's otherwise valid pin
+cannot escape the inherited offset band or cause a partial commit.
 
 ## Sampled regional fields
 

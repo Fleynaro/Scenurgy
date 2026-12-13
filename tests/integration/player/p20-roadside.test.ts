@@ -231,3 +231,158 @@ it("preserves author-owned fields, rejects unsupported geometry, and does not pu
   expect(receipt.kind).not.toBe("Committed");
   expect(journal.head().revision).toBe(0);
 }, 20_000);
+
+const rangedBand = {
+  course: "viaductWalk",
+  segment: 0,
+  side: "north",
+  gap: [0.6, 9.5],
+  roles: ["clockFaces", "waterPoints"],
+} as const;
+const clockGroup = {
+  id: "clockFaces",
+  form: "civic-fixtures:PublicClock",
+  amount: [2, 4],
+} as const;
+const waterGroup = {
+  id: "waterPoints",
+  form: "utility-fixtures:WaterFixture",
+  amount: [2, 4],
+} as const;
+const namedFixture = { id: "retainedDesign", form: "utility-fixtures:WaterStand" } as const;
+const rangedSketch: SiteSketch = {
+  size: 24,
+  cellSize: 1.5,
+  relief: 0.8,
+  vegetation: 0.58,
+  rivers: 0,
+  lakes: 0,
+  style: { period: 0.82, richness: 0.37, hue: 302 },
+  samples: [],
+  links: [],
+  courses: [
+    {
+      id: rangedBand.course,
+      layer: "road",
+      vertices: [
+        [21, 11],
+        [2, 11],
+      ],
+    },
+  ],
+  items: [clockGroup, { ...waterGroup, include: [namedFixture.id] }, namedFixture],
+  roadside: [rangedBand],
+};
+
+it("binds two independent ranged fixture populations and their named exception without listing positions", async () => {
+  const current = await bundledSite(),
+    host = await installedWorldGeneration(),
+    context = allocatePlayerDraft(parseWorldSeed(19343), session),
+    { capability, genesis } = await resolvePlayerCatalog(current.metadata.lock, context),
+    draft = await capability.author(
+      context.seed,
+      session,
+      new Map([["sketch", canonicalJson(rangedSketch)]]),
+    ),
+    journal = new WorldJournal(genesis),
+    receipt = await host.handle(journal, draft.command, signal);
+  expect(receipt, canonicalJson(receipt)).toMatchObject({
+    kind: "Committed",
+    outcome: { revision: 1 },
+  });
+  const cold = WorldJournal.recover(genesis, structuredClone(journal.captureRootCheckpoint())),
+    { request, plan } = await restoreSite(cold, undefined, current);
+  const groups = request.populations ?? [],
+    clocks = groups.find((g) => g.role === "clockFaces"),
+    services = groups.find((g) => g.role === "waterPoints");
+  expect(clocks).toMatchObject({ min: 2, max: 4 });
+  expect(services).toMatchObject({ min: 2, max: 4, members: ["retainedDesign"] });
+  expect(services?.ids).toContain("retainedDesign");
+  for (const group of [clocks, services]) {
+    expect(group?.ids.length).toBeGreaterThanOrEqual(2);
+    expect(group?.ids.length).toBeLessThanOrEqual(4);
+  }
+  const members = new Map([
+    ...(clocks?.ids.map((id) => [id, "civic-fixtures:PublicClock"] as const) ?? []),
+    ...(services?.ids.map((id) => [id, "utility-fixtures:WaterFixture"] as const) ?? []),
+  ]);
+  expect(members.size).toBe(plan.placed.length);
+  expect(plan.placed.find((p) => p.id === "retainedDesign")?.form).toBe(
+    "utility-fixtures:WaterStand",
+  );
+  for (const p of plan.placed) {
+    expect(p.pin).toBeUndefined();
+    expect(p.support).toBe("land");
+    expect(current.metadata.isSubtype(p.form, members.get(p.id) ?? "")).toBe(true);
+    expect(cold.read().asset(parseDurableId("site:" + p.id, ""))?.recipe.outputType).toBe(p.form);
+  }
+
+  const metres = (cell: number) => (cell - plan.size / 2) * plan.cellSize,
+    centre = metres(11.5),
+    [min, max] = rangedBand.gap;
+  for (const detail of ["near", "far"] as const) {
+    const geometry = buildSiteGeometry(plan, detail, 0, plan.size, undefined, current.stock);
+    const pavement = pathEdge(geometry, 2, -1, centre, [metres(3), metres(21)]);
+    expect(pavement).toBeGreaterThan(0.2);
+    expect(new Set(geometry.owners.map(({ id }) => id))).toEqual(new Set(members.keys()));
+    for (const { bounds } of geometry.owners) {
+      expect(centre - pavement - bounds.max[2]).toBeGreaterThanOrEqual(min);
+      expect(centre - pavement - bounds.min[2]).toBeLessThanOrEqual(max);
+    }
+  }
+}, 20_000);
+
+it("fits compact providers in a one-row band and cannot exempt a named member from a population offset", async () => {
+  const current = await bundledSite(),
+    host = await installedWorldGeneration(),
+    context = allocatePlayerDraft(parseWorldSeed(19343), session),
+    { capability, genesis } = await resolvePlayerCatalog(current.metadata.lock, context);
+  const run = async (sketch: SiteSketch) => {
+    const authored = await capability.author(
+        context.seed,
+        session,
+        new Map([["sketch", canonicalJson(sketch)]]),
+      ),
+      journal = new WorldJournal(genesis);
+    return { journal, result: await host.handle(journal, authored.command, signal) };
+  };
+  const narrow = { ...rangedBand, gap: [0.6, 3.42] } as const;
+  const correct = await run({
+    ...rangedSketch,
+    items: [waterGroup],
+    roadside: [{ ...narrow, roles: ["waterPoints"] }],
+  });
+  expect(correct.result, canonicalJson(correct.result)).toMatchObject({ kind: "Committed" });
+  const { plan } = await restoreSite(correct.journal, undefined, current);
+  expect(plan.placed.length).toBeGreaterThanOrEqual(2);
+  expect(plan.placed.every((p) => p.at[1] === 9 && p.width === 1 && p.depth === 1)).toBe(true);
+
+  // The identical nonempty strip did fit a range of compact native stock. It
+  // cannot fit the clock population, and the gateway may not commit just water.
+  const tooNarrow = await run({
+    ...rangedSketch,
+    items: [clockGroup, waterGroup],
+    roadside: [narrow],
+  });
+  expect(tooNarrow.result.kind).not.toBe("Committed");
+  expect(tooNarrow.journal.head().revision).toBe(0);
+
+  // This exact pin is outside the far edge, beyond all generated paint.
+  // It is valid for an independent fixture, but not for the same fixture
+  // explicitly counted within the bounded compatible population.
+  const outside = { ...namedFixture, pin: [10, 3] } as const;
+  const distinct = await run({ ...rangedSketch, items: [clockGroup, waterGroup, outside] });
+  expect(distinct.result, canonicalJson(distinct.result)).toMatchObject({ kind: "Committed" });
+  expect(
+    (await restoreSite(distinct.journal, undefined, current)).plan.placed.find(
+      (p) => p.id === namedFixture.id,
+    )?.at,
+  ).toEqual(outside.pin);
+
+  const escaped = await run({
+    ...rangedSketch,
+    items: [clockGroup, { ...waterGroup, include: [namedFixture.id] }, outside],
+  });
+  expect(escaped.result.kind).not.toBe("Committed");
+  expect(escaped.journal.head().revision).toBe(0);
+}, 20_000);
