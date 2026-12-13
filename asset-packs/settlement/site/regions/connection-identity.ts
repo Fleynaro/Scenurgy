@@ -7,6 +7,7 @@ import type { RegionKit } from "./contracts";
 // as well: equality against a subsequently edited property is not a pin.
 type DenseEdition = "dense-pages" | "dense-author" | "dense-mix";
 type BlockEdition =
+  | "street-fronts"
   | "street-ribbons"
   | "block-streets"
   | "urban-blocks"
@@ -108,7 +109,13 @@ export function installedStreetSections(kit: RegionKit | undefined, catalog: unk
 /** @param kit - Sealed local installer. @param catalog - Correlated immutable lock.
  * @returns Whether a full-width signed section may replace a simple bend. */
 export function installedStreetRibbons(kit: RegionKit | undefined, catalog: unknown): boolean {
-  return installed(kit, catalog, "street-ribbons");
+  return installed(kit, catalog, "street-ribbons") || installedStreetFronts(kit, catalog);
+}
+
+/** @param kit - Installed signed writer. @param catalog - Its accepted lock.
+ * @returns Permission to emit and check a distinct metric building pose. */
+export function installedStreetFronts(kit: RegionKit | undefined, catalog: unknown): boolean {
+  return installed(kit, catalog, "street-fronts");
 }
 
 /** @param kit - Local installation selected for the exact command catalog.

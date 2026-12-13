@@ -1,3 +1,4 @@
+import { streetChord } from "./street-chord";
 import { spillsApron, infillDemand } from "./infill";
 import { freezeData } from "@scenurgy/contracts";
 import { stockSeed } from "../../builders/site/stream";
@@ -195,7 +196,7 @@ export function planDistricts(
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
     const measure = districtProof(context);
-    const checks = new Map<Offer, number | false>(),
+    const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number }>(),
       occupied = new Set<string>();
     const selected: StreetPlot[] = [];
@@ -204,17 +205,26 @@ export function planDistricts(
       const page = blocks.get(offer.block) ?? { owners: 0, bytes: 0 };
       if (page.owners >= capacity || offer.apron.some((k) => occupied.has(k))) return false;
       if (!withinLimits(context, [...selected, offer.plot])) return false;
-      let bytes = checks.get(offer);
-      if (bytes === undefined) {
-        let measured = 0;
-        bytes = measure(offer.plot.item, spend, (size) => {
-          measured = size;
-        })
-          ? measured
+      let match = checks.get(offer);
+      if (match === undefined) {
+        const candidate = streetChord(context, zones, offer.plot);
+        let measured = 0,
+          plot = offer.plot;
+        match = measure(
+          offer.plot.item,
+          spend,
+          (size, frontNormal) => {
+            measured = size;
+            if (frontNormal) plot = { ...plot, frontNormal };
+          },
+          candidate,
+        )
+          ? { bytes: measured, plot }
           : false;
-        checks.set(offer, bytes);
+        checks.set(offer, match);
       }
-      if (bytes === false) return false;
+      if (!match) return false;
+      const { bytes, plot } = match;
       if (page.bytes + bytes > stockPageBytes) {
         fitState.resourceRefused = true;
         return false;
@@ -223,15 +233,15 @@ export function planDistricts(
       page.bytes += bytes;
       blocks.set(offer.block, page);
       for (const k of offer.apron) occupied.add(k);
-      selected.push(offer.plot);
+      selected.push(plot);
       return true;
     };
     const undo = (offer: Offer) => {
       const page = blocks.get(offer.block),
-        bytes = checks.get(offer);
-      if (!page || typeof bytes !== "number") throw Error("Missing signed page reservation");
+        match = checks.get(offer);
+      if (!page || !match) throw Error("Missing signed page reservation");
       if (--page.owners === 0) blocks.delete(offer.block);
-      else page.bytes -= bytes;
+      else page.bytes -= match.bytes;
       selected.pop();
       for (const k of offer.apron) occupied.delete(k);
     };

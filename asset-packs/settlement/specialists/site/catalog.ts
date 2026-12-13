@@ -349,6 +349,7 @@ export {
   parcelInfillSitePack,
   streetSectionSitePack,
   streetRibbonSitePack,
+  streetFrontSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

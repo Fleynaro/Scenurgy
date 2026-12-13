@@ -64,7 +64,32 @@ export interface StreetPlot {
   /** Zoning requirement realized by this plot. */ readonly zone: string;
   /** Verified public outlet; matching just a road material never suffices. */ readonly port: string;
   /** Exact dry landing shared with that road, in signed station units. */ readonly front: Cell;
-  /** Fully labeled, oriented construction and grading recipe. */ readonly item: SitePlacement;
+  /** Fully labeled construction and grading recipe. The quarter turn owns
+   * the rectangular pad and lip; by default the building follows it. */ readonly item: SitePlacement;
+  /** Optional physical building +Z vector, in signed world XZ. Two exact
+   * half-station differences, not floating degrees or a replacement for the
+   * cardinal pad and landing direction. Only the signed metric edition can
+   * derive this from a dry street chord and actual installed construction. */
+  readonly frontNormal?: Cell;
+}
+
+/** @param value - Untrusted boundary representation.
+ * @returns Only a possible, non-cardinal half-station chord. Structural checks
+ * do not authorize the angle: the local verifier resamples its entire span. */
+export function isStreetNormal(value: unknown): value is Cell {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  const x: unknown = value[0],
+    z: unknown = value[1];
+  if (
+    typeof x !== "number" ||
+    typeof z !== "number" ||
+    !Number.isSafeInteger(x) ||
+    !Number.isSafeInteger(z)
+  )
+    return false;
+  const run = Math.max(Math.abs(x), Math.abs(z));
+  const rise = Math.min(Math.abs(x), Math.abs(z));
+  return (run === 8 || run === 12 || run === 16) && rise > 0 && 2 * rise <= run;
 }
 
 /** A physical connection from already requested circulation to a signed street.

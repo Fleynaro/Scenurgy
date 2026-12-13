@@ -11,6 +11,8 @@ import {
   insideFrontier,
   issuedDensePages,
   verifyFrontierStock,
+  installedStreetFronts,
+  isStreetNormal,
   installedUrbanBlocks,
   installedBlockStreets,
   blockPremisesLimit,
@@ -212,6 +214,8 @@ function plan(v: unknown, linked = false): v is SitePlan {
             text(d.zone) &&
             text(d.port) &&
             signedCell(d.front) &&
+            (d.frontNormal === undefined ||
+              (v.blockStreets !== undefined && isStreetNormal(d.frontNormal))) &&
             record(d.item) &&
             signedCell(d.item.at) &&
             integer(d.item.turn, 0, 3) &&
@@ -260,6 +264,11 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
   )
     return false;
   if (candidate.blockStreets !== undefined && !installedBlockStreets(kit, catalog)) return false;
+  if (
+    candidate.districts?.some((p) => p.frontNormal !== undefined) &&
+    !installedStreetFronts(kit, catalog)
+  )
+    return false;
   const run = candidate.tributary;
   return run
     ? run.catalog === catalog && installedTributary(kit, catalog)

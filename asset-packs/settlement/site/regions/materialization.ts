@@ -3,6 +3,7 @@ import {
   installedUrbanBlocks,
   installedStreetSections,
   installedStreetRibbons,
+  installedStreetFronts,
   installedBlockStreets,
   installedConnector,
   installedDensePages,
@@ -19,6 +20,7 @@ import { needsTributary } from "./tributary-grant";
 import { openSpring } from "./tributary-binding";
 import {
   blockPremisesLimit,
+  isStreetNormal,
   containsStation,
   type StationBox,
   frontageGroupLimit,
@@ -45,7 +47,12 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
     throw RangeError("Signed plot allowance exceeded");
   const grouped = new Map<string, StreetPlot[]>(),
     seen = new Set<string>();
-  for (const { zone, port, front, item } of input) {
+  for (const { zone, port, front, item, frontNormal } of input) {
+    if (
+      frontNormal !== undefined &&
+      (!installedStreetFronts(kit, kit?.metadata.lock) || !isStreetNormal(frontNormal))
+    )
+      throw Error("Invalid signed frontage direction");
     const { id, form, width, depth, floors, style, support, entrance, at, turn, y, pavedEntry } =
       item;
     if (seen.has(id)) throw Error("Duplicate signed plot owner");
@@ -54,6 +61,7 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
       zone,
       port,
       front: [front[0], front[1]],
+      ...(frontNormal !== undefined && { frontNormal: [frontNormal[0], frontNormal[1]] as const }),
       item: {
         id,
         form,
@@ -96,6 +104,13 @@ const signedSources = new WeakMap<SiteFrontier, RegionKit>();
 // releases its at most sixteen verified scopes. Even spreading the original
 // field cannot move this right to an anonymous sampler.
 const sections = new WeakMap<SiteFrontier, readonly { port: string; zone: StationBox }[]>();
+
+/** @param field - The locally validated projection.
+ * @returns Whether its constructor can issue a metric building and joint. */
+export function issuedStreetFronts(field: SiteFrontier): boolean {
+  const kit = signedSources.get(field);
+  return !!kit && sections.has(field) && installedStreetFronts(kit, kit.metadata.lock);
+}
 
 /** @param field - The locally validated projection, not a worker's flag.
  * @returns Only a compiled physical writer may replace corner arms. */

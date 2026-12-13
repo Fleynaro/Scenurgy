@@ -680,3 +680,41 @@ segments, not a long-radius spline.
 ![Right-angle pedestrian street before corner ribbons](street-bend-before.jpg)
 
 ![The same pedestrian street with continuous footway bends](street-bend-after.jpg)
+
+### Signed metric building fronts
+
+`streetfronts` requires the exact signed ribbon installation. The
+[planner](street-chord.ts) samples up to nine consecutive cross-sections
+of the commissioned dry arterial across the plot. Double stations count
+at their midpoint. The normal to that measured chord is a candidate, not
+a random rotation. Mixed zoning can share a road, but the wrong port,
+an exclusion, water, a grade change or insufficient road clearance cannot
+supply a new bearing.
+
+- `item.turn` still orients the rectangular graded pad and its road lip.
+  Without a metric receipt it also orients the native building.
+- `frontNormal: [x, z]`, when present, is the actual building's outward
+  **world XZ vector**, expressed as two integral half-station differences.
+  Yaw is `atan2(x, z)` from +Z. The inspector shows the two directions
+  separately. No local pinned role or authored facing is turned.
+
+The [exterior projection](../../builders/site/oblique-front.ts) measures
+the whole rigid native stock, not just its ground floor. A conservative
+rotated envelope must fit the reserved pad. One level strip leaves the
+native door along its measured normal. Only beyond the building envelope
+can a second convex strip turn towards the cardinal road lip. The joint
+must preserve pedestrian clearance and costs one extra quadrilateral
+(256 reserved bytes) under the existing page and face budgets. On a failed
+fit, the original legal cardinal pose remains. A reader independently
+derives the candidate and fit; changing or removing an authorized normal
+or adding an unearned one is a refusal, not a renderer preference.
+Previously installed catalogs carry no metric rights.
+
+The [indexed checks](../../../../tests/integration/settlement/street-fronts.ts)
+use a cold Standard world at 7.25 m pitch. A 3 × 3 dwelling faces
+`[-2, 12]` and a 5 × 5 shop faces `[-1, 16]`. The shop and public lip
+are on different pages. Both joins are measured on the emitted mesh and
+separate contact input. At 5.6 m pitch, turning another shop onto the real
+`[5, 16]` chord would exceed its pad by 23 cm; that pose is rejected.
+This is bounded metric orientation of rigid exteriors on surveyed approaches,
+not arbitrary parcel polygons, new lanes or continuous vehicle routing.

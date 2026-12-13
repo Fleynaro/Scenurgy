@@ -130,6 +130,16 @@ it("keeps pre-branch room and palette reader versions exact", async () => {
   expect(prior.metadata.packPin("palette")).toEqual(active.metadata.packPin("palette"));
 }, 20000);
 
+it("does not reinterpret prior street frontage as an authored metric turn", async () => {
+  const priorLock = "7bb1d19f3ceb48522375bb440afb13245d555afb6fc68e5e0cdb1a760f31b113";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("streetfronts")).toBeDefined();
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("streetfronts")).toBeUndefined();
+  expect(prior.metadata.packPin("rooms")).toEqual(active.metadata.packPin("rooms"));
+}, 20000);
+
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
   const fresh = await bundledSite();
   for (const namespace of ["built", "move"]) {

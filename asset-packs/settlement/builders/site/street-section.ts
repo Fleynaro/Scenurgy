@@ -1,11 +1,10 @@
-import type { SiteFrontier } from "../../site/frontier";
 import { directions } from "../../site/lattice";
+import type { SiteFrontier } from "../../site/frontier";
+import { permitsFootway, kerbWidth } from "../../site/regions/street-profile";
 import { issuedStreetSection } from "../../site/regions/materialization";
-import { roadClearance, roadSection } from "../../site/road-profile";
+import { roadSection } from "../../site/road-profile";
 
-// All dimensions are metres. The flush edge stone is a distinct load-bearing
-// surface, not a painted line or an invisible 12 cm step at an entrance.
-export const kerbWidth = 0.12;
+export { kerbWidth };
 export const pavingTint = { lane: 0x3c4249, kerb: 0xd0cbbc, walk: 0x9e9e98 } as const;
 
 /** One horizontal, axis-aligned panel in the local coordinate frame of a dry
@@ -30,14 +29,7 @@ export interface FootwayPanel {
  * The existing road bed is clipped across the entire tile, including its
  * half-pitch rim, so the new level wings cannot disappear into the ground. */
 export function hasFootways(field: SiteFrontier, x: number, z: number): boolean {
-  if (field.plan.style.period <= 0.39 || !issuedStreetSection(field, x, z)) return false;
-  const pitch = field.plan.cellSize;
-  if (pitch / 2 - roadSection(pitch).pathHalf - kerbWidth < 2 * roadClearance) return false;
-  const hub = field.sample(x, z);
-  return directions.every(([dx, dz]) => {
-    const t = field.sample(x + dx, z + dz);
-    return !t.road || (t.y === hub.y && !t.bridge && !t.water && t.port === hub.port);
-  });
+  return issuedStreetSection(field, x, z) && permitsFootway(field, x, z);
 }
 
 /** @param pitch - Current survey step in metres.

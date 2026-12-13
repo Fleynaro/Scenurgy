@@ -7,6 +7,7 @@ import {
   parcelInfillSitePack,
   streetSectionSitePack,
   streetRibbonSitePack,
+  streetFrontSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -272,6 +273,10 @@ export async function installSiteProviders(
   )
     fault("Street ribbons require the exact installed constructor");
   if (ribbons && !footways) fault("Street ribbons require the matching signed sections");
+  const fronts = paths.includes(streetFrontSitePack);
+  if (paths.some((p) => p.namespace === streetFrontSitePack.namespace && p !== streetFrontSitePack))
+    fault("Signed metric fronts require the exact local reader");
+  if (fronts && !ribbons) fault("Signed metric fronts require a registered ribbon deployment");
   if (mixed && (!denseAuthor || originalRegional))
     fault("Mixed frontages require the exact measured page writer and an exclusive zoning grammar");
   if (paths.some((p) => p.namespace === densePageSitePack.namespace && p !== densePageSitePack))
@@ -589,15 +594,17 @@ export async function installSiteProviders(
   if (streets)
     noteBlockStreets(
       installation,
-      ribbons
-        ? "street-ribbons"
-        : footways
-          ? "street-sections"
-          : infill
-            ? "parcel-infill"
-            : urban
-              ? "urban-blocks"
-              : "block-streets",
+      fronts
+        ? "street-fronts"
+        : ribbons
+          ? "street-ribbons"
+          : footways
+            ? "street-sections"
+            : infill
+              ? "parcel-infill"
+              : urban
+                ? "urban-blocks"
+                : "block-streets",
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

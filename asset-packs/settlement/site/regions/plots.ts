@@ -1,5 +1,11 @@
+import { streetChord } from "./street-chord";
+import { FrontEnvelope, angledFaceBytes } from "../../builders/site/oblique-front";
 import { rigidVariant } from "../../builders/site/rigid-variant";
-import { installedUrbanBlocks, installedDensePages } from "./connection-identity";
+import {
+  installedStreetFronts,
+  installedUrbanBlocks,
+  installedDensePages,
+} from "./connection-identity";
 import { stockExtents, type SiteStockRecipe } from "../../builders/site/stock";
 import { directions } from "../lattice";
 import { densePageOwnerLimit, frontierSide } from "../frontier";
@@ -7,6 +13,7 @@ import { matchesParcel } from "../parcel";
 import { sitePathLiftM, sitePedestrian, type Cell, type SitePlacement } from "../model";
 import {
   blockPremisesLimit,
+  isStreetNormal,
   frontageGroupLimit,
   containsStation,
   plotId,
@@ -136,8 +143,14 @@ export const stockPageBytes = 1536 * 1024;
 export function districtProof(context: RegionContext) {
   const { field, kit } = context;
   const active = field.plan.blockStreets && installedUrbanBlocks(kit, context.grant.catalog);
-  const sizes = new Map<string, number>();
-  return (p: SitePlacement, spend: () => void, size: (bytes: number) => void): boolean => {
+  const angles = active && installedStreetFronts(context.kit, context.grant.catalog);
+  const sizes = new Map<string, { bytes: number; envelope: FrontEnvelope | undefined }>();
+  return (
+    p: SitePlacement,
+    spend: () => void,
+    size: (bytes: number, angle?: Cell) => void,
+    normal?: Cell,
+  ): boolean => {
     const variant = active ? rigidVariant(kit.stock, p, field.plan.seed) : undefined;
     if (variant === undefined) return measuredDistrict(context, p, spend, size);
     // Y participates in absolute envelope limits. Translation in XZ and a
@@ -154,8 +167,9 @@ export function districtProof(context: RegionContext) {
       p.y,
       variant,
     ]);
-    let bytes = sizes.get(key);
-    if (bytes === undefined) {
+    let measuredStock = sizes.get(key);
+    if (measuredStock === undefined) {
+      const envelope = angles ? new FrontEnvelope() : undefined;
       let measured = 0;
       if (
         !measuredDistrict(
@@ -166,13 +180,23 @@ export function districtProof(context: RegionContext) {
             measured = n;
           },
           variant,
+          envelope,
         )
       )
         return false;
-      bytes = measured;
-      sizes.set(key, bytes);
+      measuredStock = { bytes: measured, envelope };
+      sizes.set(key, measuredStock);
     }
-    size(bytes);
+    const { bytes, envelope } = measuredStock;
+    if (
+      normal &&
+      envelope &&
+      bytes + angledFaceBytes <= stockPageBytes &&
+      envelope.joint(p, field.plan.cellSize, normal)
+    ) {
+      spend();
+      size(bytes + angledFaceBytes, normal);
+    } else size(bytes);
     return true;
   };
 }
@@ -183,6 +207,7 @@ export function districtProof(context: RegionContext) {
  * @param p - Checked plot entry. @param spend - Independent bounded face charge.
  * @param size - Observe the conservative near charge, never a transport promise.
  * @param variant - A local-space template variant, never a placement ID.
+ * @param envelope - Optional attempt-local doorway and full body evidence.
  * @returns True when all emitted vertices and the detail input fit the reservation. */
 function measuredDistrict(
   context: RegionContext,
@@ -190,6 +215,7 @@ function measuredDistrict(
   spend: () => void,
   size: (nearBytes: number) => void,
   variant?: number,
+  envelope?: FrontEnvelope,
 ): boolean {
   const { field, kit } = context,
     { cellSize, seed } = field.plan;
@@ -208,7 +234,8 @@ function measuredDistrict(
     seed,
     spend,
     kit.stock,
-    (_part, points, detail) => {
+    (_part, points, detail, _material, approach) => {
+      envelope?.add(points, approach);
       // A near vertex carries position/normal/colour (40 B) plus a 12 B contact
       // copy. Charge two 32-bit indices per triangle corner even on 16-bit draws.
       const outside = (u: number, v: number) => Math.abs(u) > x + 2e-6 || Math.abs(v) > z + 2e-6;
@@ -299,6 +326,7 @@ export function verifyDistricts(
         p.joint ||
         p.bay ||
         p.pin ||
+        p.facing !== undefined ||
         p.region ||
         p.allowedCells ||
         (zone.floors
@@ -326,16 +354,24 @@ export function verifyDistricts(
         })
       )
         return false;
+      let normal: Cell | undefined;
       if (
         !measure(
           p,
           () => {
             if (++faces > 300_000) throw Error("Exceeded readback");
           },
-          (size) => {
+          (size, angle) => {
             page.bytes += size;
+            normal = angle;
           },
+          streetChord(context, zones, lot),
         ) ||
+        (normal
+          ? !isStreetNormal(lot.frontNormal) ||
+            lot.frontNormal[0] !== normal[0] ||
+            lot.frontNormal[1] !== normal[1]
+          : lot.frontNormal !== undefined) ||
         page.bytes > stockPageBytes
       )
         return false;

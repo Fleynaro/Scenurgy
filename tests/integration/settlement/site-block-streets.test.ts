@@ -23,6 +23,7 @@ import {
   installedBlockStreets,
   type SiteFrontier,
   frontierSide,
+  frontierLane,
   planSiteFrontier,
   verifyFrontierStock,
 } from "@scenurgy/settlement-pack/frontier";
@@ -38,11 +39,13 @@ import {
   parcelInfillSitePack,
   streetSectionSitePack,
   streetRibbonSitePack,
+  streetFrontSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
 import { payload, siteReply } from "../../../apps/client/compute/site/packet";
 import { inspectBend } from "./street-bends";
+import { inspectMetricFront, forcedOverrun } from "./street-fronts";
 import { inspectStreetSection } from "./street-section";
 import { expect, it } from "vitest";
 import { installedWorldGeneration } from "../../../apps/client/composition/installed";
@@ -689,4 +692,118 @@ it("joins unequal opposing neighbourhoods to two distinct, bent street mouths", 
     if (head === undefined || arm === undefined) throw Error("Missing collector");
     await inspectPage(field, [arm, head]);
   }
+}, 45000);
+
+// A loose and a tight cross-section share the same mixed land commission.
+// A street chord is not a promise that turning the native stock will fit.
+function mixedFront(tight: boolean): SiteSketch {
+  return {
+    ...sample,
+    cellSize: tight ? 5.6 : 7.25,
+    relief: 1.7,
+    courses: [
+      {
+        id: "frontage",
+        layer: "road",
+        vertices: [
+          [0, 8],
+          [22, 8],
+        ],
+      },
+    ],
+    frontages: [
+      {
+        id: "stall",
+        type: "built:Retail",
+        min: [-49, -15],
+        end: [-2, 34],
+        count: [7, 9],
+        floors: [1, 2],
+      },
+      {
+        id: "homes",
+        type: tight ? "built:MultiFamily" : "built:Dwelling",
+        min: [-49, -15],
+        end: [-2, 34],
+        count: [12, 16],
+        floors: tight ? [2, 3] : [1, 2],
+      },
+    ],
+  };
+}
+it("reopens two different metric fronts and joins each measured door to the actual public lip", async () => {
+  const { plots, field, plan, request, kit } = await read(await generate(mixedFront(false), 9582));
+  const home = plots.find((p) => p.item.form === "built:Dwelling" && p.frontNormal);
+  const shop = plots.find((p) => p.item.form === "built:Shop" && p.frontNormal);
+  if (!home || !shop) throw Error("Lost oblique native stock");
+  expect(home).toMatchObject({ frontNormal: [-2, 12], item: { width: 3, depth: 3 } });
+  expect(shop).toMatchObject({ frontNormal: [-1, 16], item: { width: 5, depth: 5 } });
+  expect(pageOf(shop.front)).not.toEqual(pageOf(shop.item.at));
+  await inspectMetricFront(field, shop);
+  await inspectMetricFront(field, home);
+  const changed = (edit: typeof shop) => ({
+    ...plan,
+    districts: plots.map((p) => (p === shop ? edit : p)),
+  });
+  const lost = { zone: shop.zone, port: shop.port, front: shop.front, item: shop.item };
+  const answer = { kind: "Witness", work: 1, plan };
+  expect(siteReply(answer, request, kit, kit.metadata.lock).kind).toBe("Witness");
+  for (const edit of [
+    lost,
+    { ...shop, frontNormal: [1, 16] as const },
+    { ...shop, item: { ...shop.item, facing: 2 as const } },
+  ]) {
+    expect(checkDistricts(request, changed(edit), kit)).toBe(false);
+    expect(planSiteFrontier(request, changed(edit), kit.stock, kit).kind).toBe("Unresolved");
+  }
+  const impossible = changed({ ...shop, frontNormal: [0, 0] });
+  expect(() =>
+    siteReply({ ...answer, plan: impossible }, request, kit, kit.metadata.lock),
+  ).toThrow();
+  expect(() => indexSignedPlots(impossible.districts, kit)).toThrow();
+  const section = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+  ];
+  const base = [...section, streetRibbonSitePack, siteBuildings];
+  await expect(installSiteProviders([...section, streetFrontSitePack])).rejects.toThrow();
+  await expect(installSiteProviders([...base, { ...streetFrontSitePack }])).rejects.toThrow();
+  const old = await installSiteProviders(base);
+  expect(() => siteReply(answer, request, old, old.metadata.lock)).toThrow();
+  expect(() => indexSignedPlots(plots, old)).toThrow();
+  expect(checkDistricts(request, plan, old)).toBe(false);
+}, 45000);
+
+it("refuses a real metric chord when turning native shop vertices would cross the graded pad", async () => {
+  const { plots, field, plan, request, kit } = await read(await generate(mixedFront(true), 671));
+  const lot = plots.find((p) => p.front[0] === -44 && p.front[1] === 6);
+  const port = field.ports.find((p) => p.id === lot?.port);
+  if (!lot || !port || port.out[0] !== -1) throw Error("Missing constrained aperture");
+  expect(lot.item.form).toBe("built:Shop");
+  expect(lot.frontNormal).toBeUndefined();
+  // Measure the two signed station edges at both ends of the surveyed chord.
+  const mid = (x: number) => {
+    const [a, b] = frontierLane(port, port.at[0] - x, plan.seed);
+    for (let z = a; z <= b; z++)
+      expect(field.sample(x, z)).toMatchObject({
+        port: port.id,
+        road: true,
+        bridge: false,
+        water: false,
+        y: lot.item.y,
+      });
+    return (a + b) / 2;
+  };
+  const candidate: Cell = [2 * (mid(-48) - mid(-40)), 16];
+  expect(candidate).toEqual([5, 16]);
+  expect(await forcedOverrun(field, lot, candidate)).toBeGreaterThan(0.23);
+  const forged = {
+    ...plan,
+    districts: plots.map((p) => (p === lot ? { ...p, frontNormal: candidate } : p)),
+  };
+  expect(checkDistricts(request, forged, kit)).toBe(false);
+  expect(planSiteFrontier(request, forged, kit.stock, kit).kind).toBe("Unresolved");
 }, 45000);

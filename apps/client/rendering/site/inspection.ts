@@ -43,12 +43,19 @@ export function siteInspector(
       const plot = districts.get(item.id);
       if (plot)
         fields.push({ label: "District", value: plot.zone }, { label: "Street", value: plot.port });
+      // The road attachment stays cardinal even when the verified native
+      // facade follows the street chord. Do not display the former as yaw.
+      const normal = plot?.frontNormal;
+      if (normal) fields.push({ label: "Landing", value: String(item.turn * 90) + "°" });
+      const rotation = normal
+        ? ((Math.atan2(normal[0], normal[1]) * 180) / Math.PI + 360) % 360
+        : pose.turn * 90;
       const type = stock.form(item.form)?.type;
       if (type) fields.push({ label: "Type", value: type });
       fields.push(
         { label: "Placement", value: metricPosition([pose.x - half, item.y, pose.z - half]) },
         { label: "Cell", value: item.at.join(", ") },
-        { label: "Rotation", value: String(pose.turn * 90) + "°" },
+        { label: "Rotation", value: String(Math.round(rotation * 100) / 100) + "°" },
       );
     }
     const [x, z] = origin();
