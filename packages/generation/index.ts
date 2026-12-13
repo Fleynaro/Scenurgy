@@ -20,10 +20,15 @@ export { closeCommitment } from "./commitments/commitment";
 export { verifyExclusiveLayout } from "./spatial/exclusive-layout";
 export { measureStaticPlacement } from "./spatial/static-placement";
 export { floorSupportFingerprint, readStaticFloorSupport } from "./spatial/floor-support-read";
-export { placedFloorSource, sealPlacedFloor } from "./spatial/placed-floor-support";
+export {
+  placedFloorSource,
+  sealPlacedFloor,
+  verifyPlacedFloorBinding,
+} from "./spatial/placed-floor-support";
 export type {
   PlacedFloorDemand,
   PlacedFloorLease,
+  PlacedFloorPublication,
   PlacedFloorReader,
 } from "./spatial/placed-floor-support";
 export { projectFramedPlanarEvidence } from "./spatial/framed-planar-evidence";

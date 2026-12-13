@@ -136,6 +136,29 @@ furnishing grant, arbitrary sockets, changed supported geometry, or a
 publication crossing between the separate World hosts. No default or
 previous archive changes.
 
+The [fresh publication check](../../../../packages/generation/spatial/placed-floor-support.ts)
+can consume that lease for an already separately permitted Asset SDK role
+in the normal F11 transaction. The [integration](../../../../tests/integration/generation/site-placed-floor-read.test.ts)
+uses one explicit host grant in an isolated composition, proves the new
+native foot contacts, and recovers the physical dependency from the same
+old floor without reconstructing the receiver's placement. A 190 mm shifted
+body, a donor edge and a writer retired during the build produce no batch.
+
+This is not authorization to make an SDK-only offer a Site row. In the
+ordinary append-capable edition, a native Bookcase can bind to a retained
+room and reopen its exact `site:servedBy` after save. The Gateway admits
+the same request with an independent SDK Chair type, but Site returns
+`Unsupported` even with the physical prerequisite available. The typed
+birth core is narrower still: later ordinary appends bind existing owners
+only. A general joined deployment would need one exact coordinator grant
+containing the source owner and this recipe/pose/frame/slot, the explicit
+receiver role/type/provider/pin and supported subvolume, plus the relevant
+joint occupancy and relationship permissions. Persist and replay the
+original admitted source and receipt hash against the authoritative before
+view; do not reconstruct intent from a recipe salt or ignore an outgoing
+`site:servedBy` edge on cold Site recovery. No such merged authoring or
+cold relationship format is installed by this read check.
+
 [Orientation](orientation.ts) is a separately pinned contract for individual Site poses. For example, `orientation:facing(inn, "north")` or `facing: "north"` on an object in the Composer’s Site sketch fixes the asset-local +Z front to survey −Z. East is +X, south +Z and west −X. The centre, use and route are independent ordinary predicates; when a `site:connect` is also specified, the planner must find a real approach on that side. Omission leaves orientation free. Unavailable editions do not acquire the predicate; contradictory directions and incompatible space or access are not relaxed. An existing owner can satisfy a new facing requirement only by its retained pose. This is for local Site roles, not aggregate signed frontage groups or arbitrary yaw.
 
 ## Exact constructive relation source

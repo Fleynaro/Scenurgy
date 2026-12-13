@@ -1,7 +1,9 @@
-import { placedFloorSupportQuery } from "@scenurgy/asset-sdk";
+import { placedFloorSupportQuery, validatePreparedAsset } from "@scenurgy/asset-sdk";
 import type {
+  AssetOperation,
   PlacedFloorEvidence,
   PlacedFloorSource,
+  ProviderControl,
   ProviderInput,
   ProviderRead,
 } from "@scenurgy/asset-sdk";
@@ -12,11 +14,13 @@ import {
   type Catalog,
   type CatalogScope,
   type DurableId,
+  type LocalId,
   type QualifiedSymbol,
 } from "@scenurgy/contracts";
-import type { AssetBinding, WorldJournal } from "@scenurgy/world";
-import type { GenerationSnapshot } from "../execution/coordinator";
+import type { AssetBinding, CheckedProposal, WorldEvent, WorldJournal } from "@scenurgy/world";
+import type { GenerationSnapshot, GenerationUnresolved } from "../execution/coordinator";
 import type { FramedEvidenceScope } from "./framed-planar-evidence";
+import { measureStaticPlacement } from "./static-placement";
 
 /** A trusted host may narrow an existing geometric plane, never change its datum. */
 export interface PlacedFloorDemand {
@@ -66,6 +70,12 @@ export interface PlacedFloorLease {
     | { readonly kind: "Unknown"; readonly reason: "IncompleteContext" | "Unsupported" | "Stale" }
   >;
 }
+
+/** Only an in-process issuer can associate the observation with the writer's exact view. */
+const issued = new WeakMap<
+  PlacedFloorLease,
+  { readonly view: GenerationSnapshot["view"]; readonly scope: FramedEvidenceScope }
+>();
 
 /** @param binding - Independently resolved original owner.
  * @param surface - Exact named, physically verified native slot.
@@ -174,7 +184,7 @@ export function sealPlacedFloor(
     coverage: "complete",
     value: evidence,
   });
-  return Object.freeze({
+  const lease: PlacedFloorLease = Object.freeze({
     evidence,
     current,
     async bind(job: Job, reader: PlacedFloorReader, requests: unknown) {
@@ -221,4 +231,128 @@ export function sealPlacedFloor(
       return { kind: "Witness", read, fingerprint } as const;
     },
   });
+  issued.set(lease, { view, scope });
+  return lease;
+}
+
+/** Existing mutation authority has already selected a receiver and issued its grant.
+ * This contract only names its exact proof inputs; it can never issue a new grant. */
+export interface PlacedFloorPublication {
+  /** Local Director role that the checked proposal must bind to the chosen operation identity. */
+  readonly role: LocalId;
+  /** The scoped receiver job issued from the exact pre-publication attempt. */
+  readonly job: ProviderInput<unknown>;
+  /** Same pinned worker/build port used to independently reopen the checked recipe. */
+  readonly reader: PlacedFloorReader & Pick<AssetOperation, "build">;
+}
+
+/** @param reason - Known scope of this failed consumption. @returns No evidence for publication. */
+function refuse(reason: GenerationUnresolved["reason"]): GenerationUnresolved {
+  return { kind: "Unresolved", reason };
+}
+
+/** @param event - Detached checked writer event. @param owner - Read-only donor.
+ * @returns Whether this delta tries to add or remove donor-specific authority or facts.
+ * Entity and asset identity are additionally compared on the complete writer projection. */
+function editsDonor(event: WorldEvent, owner: DurableId): boolean {
+  if (event.kind === "Relation.Add" || event.kind === "Relation.Remove")
+    return event.edge.from === owner || event.edge.to === owner;
+  if (event.kind === "Constraint.Append") return event.constraint.owner === owner;
+  if (event.kind === "Scope.Close") return event.evidence.scope.owner === owner;
+  if (event.kind === "Reservation.Claim") return event.reservation.owner === owner;
+  if (event.kind === "Reservation.Use") return event.use.id === owner;
+  return false;
+}
+
+/**
+ * Verify one already-authorized fresh Asset.Bind in the ordinary F11 checked proposal.
+ * Rejoin the read-only donor and independently rebuild the recipient's actual reference
+ * geometry, rather than using the consumer's optimistic placement, a matching height,
+ * or a successful plan callback as proof. This is deliberately not a relationship
+ * verifier, occupancy policy, writer or cold authorization format.
+ * @param candidate - Before/after and detached events produced by WorldJournal.prepare.
+ * @param lease - Original, issuer-owned physical read on that exact before view.
+ * @param grant - Independently linked recipient role, operation and trusted job bounds.
+ * @param control - Current attempt lifetime and optional diagnostics.
+ * @returns True or a classified refusal. No events, grants, cache or body changes.
+ */
+export async function verifyPlacedFloorBinding(
+  candidate: CheckedProposal,
+  lease: PlacedFloorLease,
+  grant: PlacedFloorPublication,
+  control: ProviderControl,
+): Promise<true | GenerationUnresolved> {
+  control.signal.throwIfAborted();
+  const owned = issued.get(lease);
+  if (!owned || owned.view !== candidate.before) return refuse("IncompleteContext");
+  if (!lease.current()) return refuse("Stale");
+
+  const { before, after, proposal, resultingCatalog } = candidate;
+  const { job, role, reader } = grant;
+  const { source, floor } = lease.evidence;
+  const id = proposal.bindings[role];
+  if (
+    !id ||
+    id !== job.token.session ||
+    before.entity(id) ||
+    before.asset(id) ||
+    before.entity(source.owner) !== after.entity(source.owner) ||
+    before.asset(source.owner) !== after.asset(source.owner) ||
+    proposal.events.some((event) => editsDonor(event, source.owner))
+  )
+    return refuse("RejectedAssignment");
+  const received = after.asset(id);
+  const entity = after.entity(id);
+  if (
+    !received ||
+    entity?.status !== "live" ||
+    entity.types.length !== 1 ||
+    entity.types[0] !== reader.outputType ||
+    received.frame !== floor.frame ||
+    received.recipe.provider !== reader.provider ||
+    (received.recipe.outputType !== undefined &&
+      received.recipe.outputType !== reader.outputType) ||
+    resultingCatalog !== job.catalog ||
+    received.recipe.catalog !== resultingCatalog
+  )
+    return refuse("RejectedAssignment");
+  const proof = await lease.bind(job, reader, [placedFloorSupportQuery]);
+  if (proof.kind !== "Witness") return refuse(proof.reason);
+  if (received.recipe.dependencyFingerprint !== proof.fingerprint)
+    return refuse("RejectedAssignment");
+  control.signal.throwIfAborted();
+  if (!lease.current()) return refuse("Stale");
+
+  // The writer has independently validated the detached recipe digest and
+  // its permitted pin. The selected registry operation must still decode it,
+  // build real CPU geometry and expose an actual required support interface.
+  const prepared = validatePreparedAsset(received.recipe);
+  if (!prepared.construction.supports.some((p) => p.required && p.mode === "requiresSupport"))
+    return refuse("RejectedAssignment");
+  const built = await reader.build(
+    { prepared, level: 0, token: job.token, budget: job.budget },
+    control,
+  );
+  control.signal.throwIfAborted();
+  if (!lease.current()) return refuse("Stale");
+  if (built.kind !== "Witness")
+    return refuse(
+      built.kind === "RejectedAssignment"
+        ? "RejectedAssignment"
+        : built.kind === "Unknown" &&
+            (built.reason === "BudgetExceeded" || built.reason === "Unsupported")
+          ? built.reason
+          : "IncompleteContext",
+    );
+
+  const checked = measureStaticPlacement(
+    prepared,
+    built.value,
+    { frame: floor.frame, scope: owned.scope, pose: received.pose, floor },
+    control,
+  );
+  if (!lease.current()) return refuse("Stale");
+  return checked.kind === "Witness"
+    ? true
+    : refuse(checked.kind === "Unknown" ? checked.reason : "RejectedAssignment");
 }

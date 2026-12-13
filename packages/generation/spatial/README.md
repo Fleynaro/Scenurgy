@@ -21,6 +21,16 @@ fingerprint remains stable for the same cold verified geometry; the live lease
 does not. There is no new data store or write grant. See the
 [two native issuers and independent receiver](../../../tests/integration/generation/site-placed-floor-read.test.ts).
 
+An already authorized writer may additionally call `verifyPlacedFloorBinding`
+inside its ordinary F11 callback. It requires the issuer's actual before view,
+one fresh admitted role and exact pinned dependency, preserving the published
+donor and rejecting any event changing its relationships or scoped facts.
+It independently rebuilds the proposed recipient at reference detail and
+checks the posed body and native required contacts. A retired lease, shifted
+pose or unrelated support no longer authorizes this binding. The caller must
+still prove occupancy and every other obligation and supply the ordinary
+mutation grant; this check never emits an event or derives a cold permission.
+
 [Mesh witness sealing](mesh-witness.ts) is common to headless World publication and client adapters. It snapshots bounded, independently verified render and contact streams as typed little-endian SHA-256 digests including material and surface metadata. It does not choose a provider or prove topology; moving it here preserves existing persisted bytes.
 
 [Detail-unit demand and leases](detail/README.md) extend explicit surface demand with independently addressed interior, support or underground resources. Consumers share exact pinned jobs while retaining separate release, priority and readiness.

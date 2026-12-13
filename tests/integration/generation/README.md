@@ -99,6 +99,12 @@ contacts, exact source pose and recipe, scoped cold rebuild and unchanged
 World batches and receipts are checked. An optimistic visible floor with
 missing detached far solid membership remains unresolved.
 
+The same file compares a native `site:servedBy` appendix with a denied
+SDK-only role, then verifies an already granted independent Asset.Bind
+in one real F11 transaction. Shifted pose, a mutation of the donor's
+relationship graph and a retired build publish nothing; cold retains the
+native source graph, published receiver recipe and four rebuilt contacts.
+
 [Native installed circulation](circulation-native.test.ts) enters through the [installed registry](../../../apps/client/composition/installed.ts), with an unfurnished shelter goal or a previously committed enclosure. It identifies the chosen suppliers by the recovered directed relations, adds **all** cold parts and the underlying terrain to one native chamber, sweeps the approach in both directions and reuses the [independent stair oracle](../hall/hall-native-route.ts) past the doorway, over each rise, onto the upper storey and back. Seeds 73, 8101 and 96523 require agreement between separate contact and render chambers. Seed 127 removes only the pavement's load-bearing contact faces: the still-intact picture must pass, and the contact run must fail at a named gap. Run `npm exec vitest run tests/integration/generation/circulation-native.test.ts`. This proves passage for the sampled static route and 0.7 m by 1.8 m profile, not automated gameplay stair climbing, an underground connection, or performance on physical phones.
 
 [Continuous elevated underground access](circulation-rock-native.test.ts) starts from
