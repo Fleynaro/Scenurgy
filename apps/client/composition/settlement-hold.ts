@@ -44,6 +44,11 @@ import {
   type MeasuredRegionalClaim,
   type RegionalClaimMaterial,
 } from "./regional-reservations";
+import { hasEmbeddedBearing } from "./site/regional-grade";
+import {
+  readRetainedRegionalPairProfile,
+  type RetainedRegionalPairProfile,
+} from "./site/regional-pair-profile";
 
 const incomplete = { kind: "Unresolved", reason: "IncompleteContext" } as const;
 const stale = { kind: "Unresolved", reason: "Stale" } as const;
@@ -72,42 +77,62 @@ export const measuredChoiceHoldSitePack = freezeData({
 });
 
 const selectedHoldVersion = "site:measured-hold-choice/v1";
-/** Already observed detached choice passed only by a trusted application
- * review adapter. Membership in the recovered plan is independently checked. */
-interface MeasuredHoldChoice {
-  readonly edition: typeof selectedHoldVersion;
+const selectedRaisedHoldVersion = "site:measured-raised-hold-choice/v1";
+/** Only an actual qualified in-memory receipt can prepare this reference.
+ * Historical membership is then independently checked at held readback. */
+interface MeasuredChoiceReference {
   readonly trial: string;
   readonly choice: string;
   readonly qualification: string;
 }
+type MeasuredHoldChoice = MeasuredChoiceReference &
+  (
+    | { readonly edition: typeof selectedHoldVersion }
+    | {
+        readonly edition: typeof selectedRaisedHoldVersion;
+        readonly retaining: RetainedRegionalPairProfile;
+      }
+  );
 
-/** @param trial - Exact verified planning result digest. @param choice - Engine alternative.
- * @param qualification - Exact native qualification digest, not an admission token.
- * @returns Versioned reference; only held review + ordinary admission can act on it. */
+/** Preserve the historic flat choice bytes exactly; the new matching
+ * numeric profile scopes but never writes the two proposed owners. */
 function referenceMeasuredHoldChoice(
   trial: string,
   choice: string,
   qualification: string,
+  retaining?: RetainedRegionalPairProfile,
 ): MeasuredHoldChoice {
-  return freezeData({ edition: selectedHoldVersion, trial, choice, qualification });
+  return freezeData(
+    retaining
+      ? { edition: selectedRaisedHoldVersion, trial, choice, qualification, retaining }
+      : { edition: selectedHoldVersion, trial, choice, qualification },
+  );
 }
 
 /** Unknown archive data is checked before its selected index may be interpreted.
  * @param value - Candidate reference. @param kit - Pin enabling this data version. */
 function validMeasuredChoice(value: unknown, kit: SiteInstallation): value is MeasuredHoldChoice {
   if (value === null || typeof value !== "object") return false;
-  const ref = value as Partial<MeasuredHoldChoice>;
+  const ref = value as Partial<MeasuredChoiceReference> & {
+    edition?: unknown;
+    retaining?: unknown;
+  };
   const version = kit.metadata.packPin(measuredChoiceHoldSitePack.namespace)?.version;
-  return (
-    version?.startsWith(measuredChoiceHoldSitePack.version + "-") === true &&
-    ref.edition === selectedHoldVersion &&
-    typeof ref.choice === "string" &&
-    /^r_[a-f0-9]{16}_[0-9]{1,2}$/u.test(ref.choice) &&
-    typeof ref.trial === "string" &&
-    /^[a-f0-9]{64}$/u.test(ref.trial) &&
-    typeof ref.qualification === "string" &&
-    /^[a-f0-9]{64}$/u.test(ref.qualification)
-  );
+  if (
+    version?.startsWith(measuredChoiceHoldSitePack.version + "-") !== true ||
+    typeof ref.choice !== "string" ||
+    !/^r_[a-f0-9]{16}_[0-9]{1,2}$/u.test(ref.choice) ||
+    typeof ref.trial !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(ref.trial) ||
+    typeof ref.qualification !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(ref.qualification)
+  )
+    return false;
+  return ref.edition === selectedHoldVersion
+    ? ref.retaining === undefined
+    : ref.edition === selectedRaisedHoldVersion &&
+        hasEmbeddedBearing(kit) &&
+        readRetainedRegionalPairProfile(ref.retaining) !== undefined;
 }
 
 /** Review-only view of one reserved-not-built possibility. Facts and the
@@ -283,10 +308,20 @@ export async function reviewSelectedSettlementHold(
   const entry = readCurrentRegionalSelection(journal, selected);
   if (!entry) return stale;
   const { kit, scope, demand } = entry;
+  const retaining =
+    selected.retaining &&
+    readRetainedRegionalPairProfile({
+      widthMm: selected.pavementWidthMm,
+      output: selected.retaining.output,
+      road: selected.retaining.road.limits,
+      lot: selected.retaining.lot.limits,
+    });
+  if (selected.retaining && !retaining) return unsupported;
   const reference = referenceMeasuredHoldChoice(
     selected.candidate,
     selected.choice,
     selected.digest,
+    retaining,
   );
   if (!validMeasuredChoice(reference, kit)) return unsupported;
   const review = await prepareHoldReview(
@@ -591,11 +626,8 @@ export async function reopenHeldSettlement(
   );
   if (!current()) return stale;
   if (trial.kind !== "Proposed" || trial.digest !== proof.candidate) return incomplete;
-  const selected = proof.selected;
-  if (
-    selected !== undefined &&
-    (!validMeasuredChoice(selected, kit) || trial.digest !== selected.trial)
-  )
+  const selected = validMeasuredChoice(proof.selected, kit) ? proof.selected : undefined;
+  if (proof.selected !== undefined && (!selected || trial.digest !== selected.trial))
     return incomplete;
   // A later arrival or a different occupancy spectrum must not move a
   // previously retained hold. Re-prove the frozen alternative and footprints,
@@ -629,6 +661,14 @@ export async function reopenHeldSettlement(
     hold: saved.edge,
     claims: saved.claims,
     digest: saved.digest,
+    ...(selected &&
+      "retaining" in selected && {
+        pairedSelection: {
+          qualification: selected.qualification,
+          profile: selected.retaining,
+          revision: saved.claims[0]?.verifiedRevision,
+        },
+      }),
     current,
   } as const;
 }

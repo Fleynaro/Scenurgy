@@ -177,6 +177,26 @@ npx vitest run --coverage --maxWorkers=2 --minWorkers=1 --no-isolate --testTimeo
 
 The [publication race test](../tests/integration/generation/generation-coordinator.test.ts) saturates diagnostic capacity with 180 offers, advances the World during verification and checks the last three records. An exact revision must show the rejection. A retryable request must show the winning verification and publication. The [schedule tests](../tests/integration/generation/furnishing-schedule.test.ts) vary worker completion order and compare the actual saved World.
 
+## Continuing a bounded world from flight
+
+The footprint and source are separate from approval. [Ranked selection](../apps/client/composition/site/regional-selection.ts)
+can choose a road and reachable lot from an eligible coarse region without
+scanning the intervening world. [Joint publication](../apps/client/composition/site/README.md#atomically-release-one-already-held-raised-pair)
+takes an already approved hold, checks both native outputs independently and
+publishes both or neither through the ordinary world writer. A missing or
+changed survey is not evidence that the region is empty. The proof covers one
+road and one dwelling, not a complete new city.
+
+The next acceptance slice is an explicit **Review next region** from flight.
+Reconstruct eligible goals from the original authenticated Director request;
+use the viewed location only to choose the bounded region. Preserve exact
+requirements and versioned provider pins, and show incomplete evidence or
+missing intent without changing the saved world. Use the existing approval
+path for publication. Moving the camera, pressing G to extend visible terrain,
+and cancelling the review must never publish a new owner. Verify both the
+approved and unchanged paths, then reopen the same region without duplicate
+owners or a scan from the start. See the [current checkpoint](STAGE_1_IMPLEMENTATION_STATUS.md#p20-continuation-checkpoint--2026-12-13).
+
 ## Mixed-scale checkpoint
 
 On 2026-12-12 the branch advanced from [the prompt integration](https://github.com/Fleynaro/Scenurgy/commit/555b82a54ada20ae89d7fe04a1a709b401559405) through [exclusive grants](https://github.com/Fleynaro/Scenurgy/commit/f2cad669bf096010fe31d16aa1a4475d511a476a), [bounded role and owner alternatives](https://github.com/Fleynaro/Scenurgy/commit/da1d7bdc0740a4c5353958145abd622d76c27017), [physical floor evidence](https://github.com/Fleynaro/Scenurgy/commit/c9690d3936b79d8af53992baf1637091577449ab) and [site 1.4](https://github.com/Fleynaro/Scenurgy/commit/b0555cdad67bc6852dd96c6451fc412441e1f46a). The [new menu inputs](../apps/client/player/examples/mixed-intent.md) share the same code path as prompt proposals and manually authored requests.

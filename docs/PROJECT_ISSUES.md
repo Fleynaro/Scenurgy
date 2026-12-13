@@ -1089,6 +1089,15 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **Separate sub-cell grants, 2026-12-13.** The [incident scope](../apps/client/composition/site/README.md#independently-issued-incident-road-grants) derives neighboring grants from the same scoped seed and original two-page native survey, while giving each side its own exclusive World reservation and event history. A conflicting old whole-cell assignment and changed sibling width are rejected; the common typed terminal remains identical in opposite cold order. Separate rights do not by themselves construct either road. The optional existing F11 adapter can spend them only after both independently active grants are verified and any retained mate exactly cold-reopens. The finite source census and absence of broader unbounded routing or Earthworks still keep P20 open.
 
+**Joint raised road and lot, 2026-12-13.** The opt-in [paired operation](../apps/client/composition/site/README.md#atomically-release-one-already-held-raised-pair)
+builds one supported road and dwelling together after an explicit prior hold,
+preserving the signed soil. Real readback verifies both owners and refuses
+a missing member. This advances the preflight-only checkpoint above; it
+does not authorize unrestricted ground edits, arbitrary multi-region networks
+or camera-triggered writes. The [next manual flight slice](GOAL_DRIVEN_MIGRATION.md#continuing-a-bounded-world-from-flight)
+must recover the Director's existing intent instead of inventing it. P20
+stays `IN_PROGRESS`.
+
 ### P20-deps
 
 **Locked dependency audit findings**

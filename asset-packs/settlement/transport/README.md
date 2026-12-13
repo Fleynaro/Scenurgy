@@ -123,6 +123,28 @@ including junction clearance, already selected bearing geometry and any separate
 survey restrictions. The physical proof belongs only to the accepted candidate;
 the survey still owns permissions and structural strength is outside this check.
 
+After the director separately reviews and deliberately places the
+reservation, an [explicit combined release](../../../apps/client/composition/site/regional-pair.ts)
+can adopt both qualified raised assets in one ordinary F11 batch. The World
+must already have an exclusive prior claim; a candidate, a camera demand,
+or a same-batch claim cannot supply this permission. Requiring the exact
+held revision fences the release against even an unrelated change. The
+existing held frontage and lot suppliers independently reconstruct the
+signed sources, both native draw/contact tiers, the supported join, and the
+two disjoint uses before F11 will accept either asset. One witness attaches
+both identities, measured shapes, and use records to the already-live
+Terrain. Nothing is attached to a not-yet-born witness subject.
+
+The [headless paired regression](../../../tests/integration/settlement/site-regional-selection.test.ts)
+selects the real second acceptable far pair, preserves an independent old
+hold, and cold-walks the measured uphill/downhill Buildings connection
+in both directions. Either constituent's exact recorded birth retrieves
+the pair; a standalone road or copied review is not partial proof, and
+an altered signed input or advanced revision cannot publish a subset.
+The old single-owner recipe readers remain exact; ordinary Continue,
+cross-page foundations, traffic and unreviewed world expansion are not
+activated by this release.
+
 ### Choosing a local district network
 
 [District topology proposals](district-proposal.ts) take explicit required or forbidden

@@ -38,6 +38,25 @@ rock supply has no certified shape refuses the whole request; it does not
 publish the easy subset or invent a cave. The regular Chromium menu also
 [launches the larger preserved example](../tests/browser/p20-four-district-menu.spec.ts).
 
+## P20 continuation checkpoint · 2026-12-13
+
+**Stage 1 and P20 remain open.** Use the exact retained edition when replaying
+these cases. The new placement capabilities below do not change the default
+Standard catalogue. These are focused local checks, not a release or mobile
+benchmark.
+
+| Concern | Current proof | Boundary for the next implementation |
+| --- | --- | --- |
+| Denser connected streets | [Two-page foundation tests](../tests/integration/settlement/site-block-streets.test.ts) place one indexed building across a signed chunk boundary, retaining its owner and entrance. [Actual Babylon capture and coverage measurements](../asset-packs/settlement/site/regions/README.md#one-building-across-a-signed-page-seam-urbanpairs-120) show the advantage and the opposing-street trade-off. [Mixed verge fixtures](../tests/integration/spatial/signed-sidewalk-verge-group.test.ts) retain a planted bed, fence and independently provided clock with both walks clear after restore. | A tested district still has sparse frontages. Variety, density and grade-separated interchanges across a metropolis have not been accepted. Mixed fixture locations are explicitly reviewed, not autonomously populated. |
+| Rooms and vegetation | [Signed Levels turns](../tests/integration/settlement/room-turns.test.ts) restore an 11-room furnished graph with two loops and one traversed curved passage. [Slope contacts](../tests/integration/settlement/shoulder.test.ts) preserve lower branches on the downhill side without adding triangles or bytes in the measured cases. | The curve is one terminal connection; no arbitrary curved graph. Asymmetric tree shaping still needs a reviewed capture, CPU comparison and device evidence. |
+| Far world and retained intent | [Continue](../tests/integration/settlement/site-paired-road-continue.test.ts) opens two existing owners in 25 chunks; shared source reuse lowers input bytes from 218,839 to 166,174 in that case, with resident size unchanged. [Ranked raised pair](../tests/integration/settlement/site-regional-selection.test.ts) separately accepts an existing hold and atomically births a verified road and house, then cold-reconstructs the transition. | G streams terrain, not durable construction. A contextual flight review must derive a bounded region from the viewport and recover the original applicable Director requirements. A missing requirement must not become a default permission or an invented placement. No generic automatic distant metropolis or all-world Continue yet. |
+
+The focused release preflight still reports seven blockers: the release manifest,
+assertion mapping and local suite profiles, plus independent architecture,
+physical mobile, reviewed visual and configured text-adapter evidence.
+See the [migration priority](GOAL_DRIVEN_MIGRATION.md#continuing-a-bounded-world-from-flight)
+and [P20 issue](PROJECT_ISSUES.md#p20).
+
 ## Current production checkpoint · 2026-12-12
 
 **Stage 1 and P20 remain open.** These are focused local results; the older full regression below applies only to its named snapshot.

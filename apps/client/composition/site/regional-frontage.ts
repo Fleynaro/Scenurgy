@@ -13,6 +13,7 @@ import {
   type DurableId,
   type GenerationDraft,
   type GenerationIR,
+  type LocalId,
   type PlanarBounds,
   type Vec3,
 } from "@scenurgy/contracts";
@@ -44,6 +45,7 @@ import { routeConnect } from "../transport/native-connect-contract";
 import { bindNativeConnection } from "../transport/native-connect-stock";
 import { inspectHeldSettlementBearing, type RegionalBearingServices } from "./regional-bearing";
 import { hasEmbeddedBearing, raisedPavementSide, regionalEmbeddedEdition } from "./regional-grade";
+import type { retainedRegionalPairEdition } from "./regional-pair-profile";
 import { regionalThroughSeamSitePack } from "./regional-seam";
 
 const namespace = "regionfrontage";
@@ -241,12 +243,14 @@ async function bind(
   hold: DurableId,
   widthMm: number,
   checked: Checked,
+  joint?: typeof retainedRegionalPairEdition,
 ) {
   const pin = kit.metadata.packPin(routeConnect.namespace);
   if (!pin) return;
   const { owner, near, far, source, stock, frontage, port, claims, bounds, proof, seam } = checked;
   const profile = stock.embedded;
-  const retainedEdition = profile ? regionalEmbeddedEdition : edition;
+  if (joint && !profile) return;
+  const retainedEdition = joint ?? (profile ? regionalEmbeddedEdition : edition);
   const course = await bindNativeConnection(
     head,
     intent,
@@ -349,6 +353,8 @@ async function bind(
 /** Exact host-held approval; typing or copying its command is not permission. */
 export interface RegionalFrontageReview {
   readonly kind: "Review";
+  /** Optional, explicitly reviewed co-born constituents of one release. */
+  readonly companions?: readonly DurableId[];
   readonly hash: string;
   readonly command: string;
   readonly owner: DurableId;
@@ -364,11 +370,25 @@ const reviews = new WeakMap<
   }
 >();
 
+/** One mutually authenticated body proposed alongside the primary road. */
+export interface MeasuredRegionalCompanion {
+  /** Explicit new role in the admitted draft, not an existing entity slot. */
+  readonly role: LocalId;
+  /** Exact active output type advertised by its installed native provider. */
+  readonly type: NonNullable<AssetBinding["recipe"]["outputType"]>;
+  /** Durable binding sealed after independent physical readback. */
+  readonly asset: AssetBinding;
+  /** Its disjoint prescribed use of the same already-live obligation. */
+  readonly used: PlanarReservationUse;
+}
+
 /** Common literal payload for the same held-road F11 authority. Concrete
  * optional profiles contribute bounded observations and a replay factory. */
 export interface PreparedRegionalRoad
   extends Pick<Checked, "owner" | "source" | "bounds" | "claims" | "proof"> {
   readonly protect?: readonly AssetBinding[];
+  /** Trusted composed draft; the original frontage operation must still be present. */
+  readonly draft?: (head: WorldHead, commandId: DurableId, hold: DurableId) => GenerationDraft;
   readonly assemble: (
     head: WorldHead,
     intent: string,
@@ -376,7 +396,10 @@ export interface PreparedRegionalRoad
     | (Pick<
         NonNullable<Awaited<ReturnType<typeof bind>>>,
         "asset" | "used" | "proposal" | "pin" | "contacts" | "levels"
-      > & { readonly witness: ConstraintWitness })
+      > & {
+        readonly witness: ConstraintWitness;
+        readonly companions?: readonly MeasuredRegionalCompanion[];
+      })
     | undefined
   >;
 }
@@ -450,12 +473,14 @@ export async function reviewVerifiedRegionalRoad(
   signal.throwIfAborted();
   if (!current(journal, before, signal)) return stale;
   if (!checked) return incomplete;
-  const draftInput = regionalFrontageDraft(head, commandId, hold, checked);
+  const draftInput = checked.draft
+    ? checked.draft(head, commandId, hold)
+    : regionalFrontageDraft(head, commandId, hold, checked);
   const admission = await new GenerationGateway(kit.metadata, siteAuthority(head, kit)).admit(
     draftInput,
   );
   if (!current(journal, before, signal)) return stale;
-  if (admission.kind !== "Admitted") return unsupported;
+  if (admission.kind !== "Admitted" || !wants(admission.ir)) return unsupported;
   const assembled = await checked.assemble(head, admission.hash);
   if (!current(journal, before, signal)) return stale;
   if (!assembled) return incomplete;
@@ -463,12 +488,52 @@ export async function reviewVerifiedRegionalRoad(
   // dropped verification buffers do not stay resident behind a review UI.
   const { owner, source } = checked;
   const { asset, used, proposal, witness, pin } = assembled;
+  const companions = assembled.companions ?? [];
+  const provenClaims = new Set(checked.claims);
+  // A composed release may add only checked co-born bodies covered by
+  // the very same live prior obligation. No second occupancy grant, prior
+  // consumer ID, or unrelated dormant provider can leak into the allowlist.
+  if (
+    companions.length > 1 ||
+    companions.some(
+      (part) =>
+        part.asset.owner === owner ||
+        part.asset.owner !== part.used.id ||
+        part.asset.recipe.outputType !== part.type ||
+        part.asset.recipe.digest !== part.used.recipe ||
+        part.asset.frame !== asset.frame ||
+        part.used.frame !== used.frame ||
+        part.used.obligation !== used.obligation ||
+        part.used.witness !== used.witness ||
+        part.used.catalog !== head.catalog ||
+        part.asset.recipe.catalog !== head.catalog ||
+        part.used.verifiedRevision !== used.verifiedRevision ||
+        part.role === carrierRole ||
+        part.role === routeConnect.role ||
+        !admission.ir.entities.some(
+          ({ id, reuse, type }) => id === part.role && reuse === "new" && type === part.type,
+        ) ||
+        !kit.metadata.hasActiveProviderOutput(
+          part.asset.recipe.provider,
+          part.type,
+          admission.ir.context,
+        ) ||
+        kit.metadata.packPin(part.asset.recipe.provider.split(":")[0] ?? "")?.digest !==
+          part.asset.recipe.packageDigest ||
+        !part.used.claims.every((id) => provenClaims.has(id)) ||
+        proposal.bindings[part.role] !== part.asset.owner ||
+        !!view.entity(part.asset.owner),
+    )
+  )
+    return rejected;
+  const parts = [{ role: routeConnect.role, type: routeConnect.type, asset, used }, ...companions];
   const receipt = freezeData({
     kind: "Review" as const,
     owner,
     hold,
     hash: admission.hash,
     command: canonicalJson(draftInput),
+    ...(companions.length && { companions: companions.map(({ asset }) => asset.owner) }),
   });
   reviews.set(receipt, {
     journal,
@@ -484,20 +549,32 @@ export async function reviewVerifiedRegionalRoad(
           snapshot.view !== view
         )
           return;
-        const { id, obligation, frame, bounds, claims, witness: agreed, recipe } = used;
         return {
           world: head.world,
           timeline: head.timeline,
           continuity: ticket.ir.context.continuity,
-          genesisTypes: [routeConnect.type],
+          genesisTypes: parts.map(({ type }) => type),
           subjectGenesis: [],
           destroyIds: [],
-          roles: [carrierRole, routeConnect.role],
+          roles: [carrierRole, ...parts.map(({ role }) => role)],
           relationWrites: [],
-          assetBindings: [
-            { owner, frame, provider: routeConnect.provider, packageDigest: pin.digest },
-          ],
-          planarUses: [{ id, obligation, frame, bounds, claims, witness: agreed, recipe }],
+          assetBindings: parts.map(({ asset }, i) => ({
+            owner: asset.owner,
+            frame: asset.frame,
+            provider: i === 0 ? routeConnect.provider : asset.recipe.provider,
+            packageDigest: i === 0 ? pin.digest : asset.recipe.packageDigest,
+          })),
+          planarUses: parts.map(
+            ({ used: { id, obligation, frame, bounds, claims, witness, recipe } }) => ({
+              id,
+              obligation,
+              frame,
+              bounds,
+              claims,
+              witness,
+              recipe,
+            }),
+          ),
           constraintWrites: [{ owner: source.owner, type: witness.type }],
         };
       },
@@ -516,15 +593,28 @@ export async function reviewVerifiedRegionalRoad(
         if (!current(journal, before, context.signal)) return stale;
         return replay &&
           canonicalJson(result.proposal) === canonicalJson(replay.proposal) &&
-          canonicalJson(result.after.asset(owner)) === canonicalJson(asset) &&
-          canonicalJson(result.after.reservationUse(owner)) === canonicalJson(used) &&
+          parts.every(({ asset, used }) => {
+            const bound = result.after.asset(asset.owner);
+            const fulfilled = result.after.reservationUse(asset.owner);
+            return (
+              bound !== undefined &&
+              fulfilled !== undefined &&
+              canonicalJson(bound) === canonicalJson(asset) &&
+              canonicalJson(fulfilled) === canonicalJson(used)
+            );
+          }) &&
           result.before.asset(source.owner) === result.after.asset(source.owner) &&
           (again.protect ?? []).every(
             (prior) =>
               result.before.asset(prior.owner) === prior &&
               result.after.asset(prior.owner) === prior,
           ) &&
-          again.claims.every((id) => result.before.reservation(id) === result.after.reservation(id))
+          again.claims.every(
+            (id) => result.before.reservation(id) === result.after.reservation(id),
+          ) &&
+          [...provenClaims].every(
+            (id) => result.before.reservation(id) === result.after.reservation(id),
+          )
           ? true
           : rejected;
       },
@@ -774,3 +864,6 @@ export async function readRegionalThroughSeam(
     port: { ...side.port, pose: { ...side.port.pose, position: posM } },
   });
 }
+
+/** Same physical preparation and binding used by the opted-in joint writer. */
+export { measure as measureHeldRegionalFrontage, bind as bindHeldRegionalFrontage };

@@ -59,6 +59,7 @@ import {
   restoreRegionalLot,
   submitRegionalLot,
 } from "../../../apps/client/composition/site/regional-lot";
+import { reviewRegionalRaisedPair } from "../../../apps/client/composition/site/regional-pair";
 import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
 import { openFrontierReader } from "../../../apps/client/compute/site";
 import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
@@ -805,6 +806,25 @@ it.each([
         await expect(review("refuse-unread-adjacent-footing", limits)).resolves.toMatchObject({
           kind: "Unresolved",
         });
+        // An ordinary unqualified hold cannot be upgraded to a pair just
+        // by a plausible hash. The physical cross-page refusal leaves the
+        // accepted prior road in place, and no second source is read.
+        const sent = lane.sent.length;
+        await expect(
+          reviewRegionalRaisedPair(
+            world,
+            kit,
+            permitted.edge,
+            "0".repeat(64),
+            id("cannot-promote-outside-page"),
+            services(lane),
+            signal,
+          ),
+        ).resolves.toMatchObject({
+          kind: "Unresolved",
+          reason: "IncompleteContext",
+        });
+        expect(lane.sent).toHaveLength(sent);
         expect(world.captureRootCheckpoint().batches).toEqual(prior.batches);
         expect(world.read().occupancy(siteFrame, 20).assets).toHaveLength(2);
         return;

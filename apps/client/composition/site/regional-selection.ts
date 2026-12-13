@@ -23,10 +23,6 @@ import {
   type RegionalSettlementDemand,
 } from "@scenurgy/settlement-pack/regional-discovery";
 import { siteFrame, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
-import {
-  readEmbeddedBearingLimits,
-  type EmbeddedBearingLimits,
-} from "@scenurgy/settlement-pack/transport/embedded-bearing";
 import { coveredByExclusiveClaims, type WorldJournal } from "@scenurgy/world";
 import { openFrontierReader } from "../../compute/site";
 import { readRegionalSettlementSource } from "../settlement-hold";
@@ -39,7 +35,12 @@ import {
   type RegionalTerrainReader,
 } from "./regional-bearing";
 import { hasEmbeddedBearing } from "./regional-grade";
-import { readRaisedLotLimits, type RaisedLotLimits } from "./regional-lot-bearing";
+import {
+  readRetainingSelection,
+  regionalPairOutput,
+  type RegionalRetainingSelection,
+} from "./regional-pair-profile";
+export type { RegionalRetainingSelection } from "./regional-pair-profile";
 import { certifyRegionalLotShape } from "./regional-lot-binding";
 import { measureRegionalCandidateLot } from "./regional-lot-stock";
 
@@ -64,27 +65,6 @@ export interface RegionalSelectionPolicy {
   /** Explicit separate depth and grade ceilings; never inferred from rough terrain. */
   readonly retaining?: RegionalRetainingSelection;
 }
-export interface RegionalRetainingSelection {
-  readonly road: EmbeddedBearingLimits;
-  readonly lot: RaisedLotLimits;
-}
-/** @param value - Exact opt-in review data before the first async handoff.
- * @returns Detached and bounded limits, not a grant; absence keeps the legacy flat profile. */
-function readRetainingSelection(value: unknown): RegionalRetainingSelection | undefined {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).length !== 2 ||
-    !("road" in value) ||
-    !("lot" in value)
-  )
-    return;
-  const road = readEmbeddedBearingLimits(value.road),
-    lot = readRaisedLotLimits(value.lot);
-  return road && lot ? freezeData({ road, lot }) : undefined;
-}
-
 /** Regional demand can share the normal Worker without dropping a contender
  * on a busy realm. Pass the application pool's deferred credit admission,
  * not an eager submission that allocates packets before space is reserved. */
@@ -548,13 +528,39 @@ async function select(
     attempted.push({ choice: choice.id, outcome: "Qualified", allowance });
     if (retaining && (!bearing.embedded || !lot.retaining || !bearing.lotSource))
       return incomplete("IncompleteContext");
+    const venue = {
+      provider: lot.row.provider,
+      originMm: lot.originMm,
+      use: lot.use,
+      from: lot.from,
+      to: lot.near.target,
+      tiers: [lot.near.hash, lot.far.hash],
+      digest: lot.seal,
+      sdk: sdk.digest,
+    };
+    const measuredRoad = bearing.layouts.map(({ level, digest }) => ({ level, digest }));
+    const nativeOutput =
+      retaining &&
+      (await regionalPairOutput({
+        road: { originMm: bearing.evidence.originMm, tiers: measuredRoad, port: bearing.frontage },
+        lot: {
+          originMm: venue.originMm,
+          use: venue.use,
+          from: venue.from,
+          to: venue.to,
+          tiers: venue.tiers,
+        },
+      }));
+    if (!current()) return stale;
     const receipt = {
       edition: profile,
       ...(retaining &&
+        nativeOutput &&
         bearing.embedded &&
         lot.retaining &&
         bearing.lotSource && {
           retaining: {
+            output: nativeOutput,
             road: bearing.embedded,
             lot: {
               limits: lot.retaining.limits,
@@ -573,18 +579,9 @@ async function select(
       plannedPlots: choice.plots.length,
       measuredVenues: 1 as const,
       frontage: bearing.frontage,
-      road: bearing.layouts.map(({ level, digest }) => ({ level, digest })),
+      road: measuredRoad,
       pages: bearing.evidence.pages,
-      venue: {
-        provider: lot.row.provider,
-        originMm: lot.originMm,
-        use: lot.use,
-        from: lot.from,
-        to: lot.near.target,
-        tiers: [lot.near.hash, lot.far.hash],
-        digest: lot.seal,
-        sdk: sdk.digest,
-      },
+      venue,
       terrain: seeded.terrain,
       attempted,
       budget: {

@@ -16,6 +16,7 @@ import { measuredChoiceHoldSitePack } from "../settlement-hold";
 import { nativeIndexedDraw } from "../transport/native-connect-stock";
 import { raisedPavementSide } from "./regional-grade";
 import { raisedLotEdition } from "./regional-lot-bearing";
+import type { retainedRegionalPairEdition } from "./regional-pair-profile";
 import type { measureRegionalLot } from "./regional-lot-stock";
 
 export const regionalLotEdition = "site:exact-held-lot/v1";
@@ -291,6 +292,7 @@ export async function bindMeasuredRegionalLot(
   kit: SiteInstallation,
   check: MeasuredLot,
   intent: string,
+  joint?: typeof retainedRegionalPairEdition,
 ) {
   const { row, lot, originMm, turn, road, old, port, seal } = check;
   try {
@@ -299,7 +301,7 @@ export async function bindMeasuredRegionalLot(
     const construction = {
       ...shape.coreShape,
       regionalLot: {
-        edition: check.retaining ? raisedLotEdition : regionalLotEdition,
+        edition: joint ?? (check.retaining ? raisedLotEdition : regionalLotEdition),
         ...(check.retaining && { retaining: check.retaining.limits }),
         road: road.owner,
         routeRecipe: road.recipe.digest,
@@ -317,7 +319,12 @@ export async function bindMeasuredRegionalLot(
       pose: { position: [originMm[0] / 1000, 0, originMm[1] / 1000], rotation: orientations[turn] },
       recipe,
     };
-    return { asset, geometry: shape.prepared.map(({ draws }) => draws), contacts: shape.physical };
+    return {
+      asset,
+      geometry: shape.prepared.map(({ draws }) => draws),
+      contacts: shape.physical,
+      scratchBytes: shape.scratchBytes,
+    };
   } catch (error) {
     if (error instanceof ContractFault || error instanceof RangeError) return undefined;
     throw error;

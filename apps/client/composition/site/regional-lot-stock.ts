@@ -332,6 +332,51 @@ export async function measureRegionalCandidateLot(
   );
 }
 
+/**
+ * Prepare the same real raised Buildings stock against checked but not yet
+ * published pavement. The geometric-seal input uses the verified shape
+ * digest (not a recipe digest derived from an as-yet unadmitted command).
+ * No proposed road is ever inserted into a temporary World.
+ */
+export async function measureRaisedPairLot(
+  kit: SiteInstallation,
+  hold: DurableId,
+  road: DurableId,
+  bearing: Pick<
+    ProposedBearing,
+    "tract" | "frontage" | "lotSource" | "layouts" | "digest" | "embedded"
+  > & { readonly evidence: Pick<ProposedBearing["evidence"], "originMm"> },
+  limits: RaisedLotLimits,
+  current: () => boolean,
+  signal: AbortSignal,
+  allowance: number,
+) {
+  const { tract, frontage, lotSource: ground, evidence } = bearing;
+  const [near, far] = bearing.layouts;
+  if (!bearing.embedded || !tract || !frontage || !ground || !near || !far)
+    return reason("IncompleteContext");
+  const keys = await canonicalHash({ road, plot: ground.lot.item.id, hold });
+  return measureLotConstruction(
+    kit,
+    {
+      ground,
+      frontage,
+      roadTiers: [near.stock.layer, far.stock.layer],
+      roadOriginMm: evidence.originMm,
+      terrainOwner: tract,
+      frame: ground.frame,
+      road,
+      roadDigest: bearing.digest,
+      lot: parseDurableId("regionparcel:" + keys, ""),
+      approach: parseDurableId("regionparcel-ramp:" + keys, ""),
+      allowance,
+      retaining: limits,
+    },
+    current,
+    signal,
+  );
+}
+
 interface DryLotConstructionInput {
   readonly ground: NonNullable<ProposedBearing["lotSource"]>;
   readonly frontage: VerifiedRegionalFrontage;

@@ -11,6 +11,7 @@ import {
   type DurableId,
   type GenerationDraft,
   type GenerationIR,
+  type LocalId,
 } from "@scenurgy/contracts";
 import type { GenerationExecution, GenerationSnapshot } from "@scenurgy/generation";
 import {
@@ -40,6 +41,7 @@ import {
 } from "./regional-lot-binding";
 import { measureRegionalLot } from "./regional-lot-stock";
 import { hasEmbeddedBearing } from "./regional-grade";
+import type { retainedRegionalPairEdition } from "./regional-pair-profile";
 import {
   raisedLotEdition,
   readRaisedLotLimits,
@@ -85,6 +87,12 @@ const wants = (ir: GenerationIR) =>
 const current = (journal: WorldJournal, before: GenerationSnapshot, signal: AbortSignal) =>
   !signal.aborted && journal.head() === before.head && journal.read() === before.view;
 
+/** The same registered lot requirement can depend on a retained or a
+ * jointly prepared native road. This declaration grants neither operation. */
+export function regionalLotRequirement(roadRole: LocalId, seal: string) {
+  return author.require(obligation, op, author.ref(houseRole), author.ref(roadRole), seal);
+}
+
 function draft(head: WorldHead, commandId: DurableId, ready: MeasuredLot): GenerationDraft {
   return {
     schemaVersion: 1,
@@ -107,22 +115,23 @@ function draft(head: WorldHead, commandId: DurableId, ready: MeasuredLot): Gener
       { id: houseRole, type: ready.row.type, reuse: "new" },
     ],
     commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
-    constraints: [
-      author.require(obligation, op, author.ref(houseRole), author.ref(role), ready.seal),
-    ],
+    constraints: [regionalLotRequirement(role, ready.seal)],
   };
 }
 
-async function assembly(
+/** Common physical bind and prior-footprint use; standalone and jointly
+ * born roads differ only in how the enclosing F11 witness is attached. */
+export async function assembleRegionalLotUse(
   kit: SiteInstallation,
   head: WorldHead,
   intent: string,
   ready: MeasuredLot,
+  joint?: typeof retainedRegionalPairEdition,
 ) {
-  const shape = await bindMeasuredRegionalLot(head, kit, ready, intent);
+  const shape = await bindMeasuredRegionalLot(head, kit, ready, intent, joint);
   if (!shape) return;
   const { asset } = shape;
-  const { lot, road, use, old, claims, seal, port } = ready;
+  const { lot, use, old, claims } = ready;
   const footprint = planarTicks(use, "/regional/lot/bounds");
   if (planarOverlaps(footprint, planarTicks(old.bounds, "/regional/lot/road"))) return;
   const actual = occupiedAssetBounds(asset);
@@ -149,6 +158,19 @@ async function assembly(
     catalog: head.catalog,
     verifiedRevision: head.revision + 1,
   };
+  return { ...shape, used };
+}
+
+async function assembly(
+  kit: SiteInstallation,
+  head: WorldHead,
+  intent: string,
+  ready: MeasuredLot,
+) {
+  const shape = await assembleRegionalLotUse(kit, head, intent, ready);
+  if (!shape) return;
+  const { asset, used } = shape;
+  const { road, lot, port, seal } = ready;
   const data = freezeData({
     edition: ready.retaining ? raisedLotEdition : regionalLotEdition,
     ...(ready.retaining && {

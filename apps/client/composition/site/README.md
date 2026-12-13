@@ -182,6 +182,29 @@ carrier preflight, absence of a spatially scoped read index and no default
 Player authoring remain hard constraints.
 
 
+## Atomically release one already held raised pair
+
+An embedding director can explicitly review the chosen retaining profile
+and submit its hold first, then use the [paired release reader/writer](regional-pair.ts).
+A live exclusive prior grant is indispensable: putting a new claim in the
+same batch, or looking at a chunk, cannot qualify as physical permission.
+The hold's edition pins the detached optical/collision digest before F11.
+The normal reviewed road writer grants only the named compatible co-birth
+from the same installed catalogue and prior claims. The two constructors
+independently remeasure the checked source meshes and encode a joint
+witness on the existing Terrain. Their two subarea uses, two entities
+and two asset bindings commit in one CAS batch or not at all.
+
+Cold reconstruction named by either real asset compares both immutable
+uses, both actual SDK bindings and the entire ordinary birth batch. A
+native independent ground/road/wedge/threshold walk in the linked
+selection regression verifies both directions. A standalone route remains
+valid under its historical edition, but cannot masquerade as half of a
+co-birth. An altered signed page, wrong World, or later revision cannot
+spend the review. This is an opt-in scoped root operation on released
+native stock; it does not authorize automatic publication, extend support
+across unmeasured foundations, or change Player Continue.
+
 ## One owned road across the regional line
 
 The optional [through-seam marker and physical checker](regional-seam.ts)

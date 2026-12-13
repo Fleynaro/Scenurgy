@@ -430,7 +430,7 @@ export async function inspectHeldSettlementBearing(
     telemetry.log("debug", "site.regional.bearing.measured", span);
     status = "ok";
     return result.kind === "BearingCandidate" && result.frontage && held.kind === "Source"
-      ? { ...result, liveClaims: held.claims }
+      ? { ...result, liveClaims: held.claims, pairedSelection: held.pairedSelection }
       : { ...result, liveClaims: undefined };
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);

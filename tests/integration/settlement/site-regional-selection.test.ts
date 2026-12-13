@@ -1,3 +1,8 @@
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 import { assert, expect, it } from "vitest";
 import {
   GenerationGateway,
@@ -42,11 +47,17 @@ import {
   measuredRegionalClaim,
   withMeasuredRegionalClaim,
 } from "../../../apps/client/composition/regional-reservations";
+import {
+  reviewRegionalRaisedPair,
+  restoreRegionalRaisedPair,
+  submitRegionalRaisedPair,
+} from "../../../apps/client/composition/site/regional-pair";
 import { regionalEmbeddedBearingSitePack } from "../../../apps/client/composition/site/regional-grade";
 import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
 import {
   regionalFrontageSitePack,
   reviewRegionalFrontage,
+  restoreRegionalFrontage,
   submitRegionalFrontage,
 } from "../../../apps/client/composition/site/regional-frontage";
 import {
@@ -55,6 +66,10 @@ import {
   reviewRegionalLot,
   submitRegionalLot,
 } from "../../../apps/client/composition/site/regional-lot";
+import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import type { SolidRayDomain } from "../../../apps/client/physics/physical-ray";
+import { bakeSiteShape, siteWalker } from "../../../apps/client/rendering/site/native-ground";
+import { native } from "../physics/static-contact-scene";
 import { transport } from "../assets/site-transport";
 
 const id = (s: string) => parseDurableId("regional-selection:" + s, "");
@@ -235,10 +250,11 @@ async function occupyOne(
   station: Cell,
   chart: NonNullable<ReturnType<typeof centeredSiteClaimChart>>,
   signal: AbortSignal,
+  label = "protected-survey",
 ) {
   const before = world.snapshot(),
     authority = siteAuthority(before.head, kit);
-  const [from] = world.read().occupancy(siteFrame, 3).assets;
+  const [from] = world.read().occupancy(siteFrame, 10).assets;
   assert(from);
   const pitch = chart.pitchMm / 1000;
   const at = latticeBounds(station, [station[0] + 1, station[1] + 1], pitch, chart.originMm);
@@ -247,7 +263,7 @@ async function occupyOne(
     min: [x + 0.4, z + 0.4],
     max: [x + 0.525, z + 0.525],
   };
-  const claim = await measuredRegionalClaim(before, authority, id("protected-survey"), {
+  const claim = await measuredRegionalClaim(before, authority, id(label), {
     owner: from.owner,
     ownerType: siteRoot,
     carrierRecipe: from.recipe.digest,
@@ -274,7 +290,7 @@ async function occupyOne(
   });
   const placed = await host.handle(claim.draft, signal, { ...claim.expected, hash: admitted.hash });
   assert(placed.kind === "Committed", JSON.stringify(placed));
-  return world.read().occupancy(siteFrame, 4).reservations[0];
+  return world.read().reservation(claim.plan.id);
 }
 
 it("skips a conflicting real hold and builds the other approved engine-selected far premises", async () => {
@@ -301,7 +317,7 @@ it("skips a conflicting real hold and builds the other approved engine-selected 
     assert(best.kind === "Qualified", JSON.stringify(best));
     expect(best.rank).toBe(0);
 
-    const [carrier] = world.read().occupancy(siteFrame, 3).assets;
+    const [carrier] = world.read().occupancy(siteFrame, 10).assets;
     const restored = await restoreSite(world, undefined, kit);
     const source = planSiteFrontier(restored.request, restored.plan, kit.stock, kit);
     const chart = centeredSiteClaimChart(restored.plan);
@@ -687,3 +703,291 @@ it.each([
   },
   20_000,
 );
+
+it("atomically commits and cold reopens the explicitly reviewed raised regional pair", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(
+    nativeStandardPins.filter(([namespace]) => namespace !== "station-fixtures"),
+    [
+      settlementHoldSitePack,
+      nativeConnectSitePack,
+      regionalFrontageSitePack,
+      regionalLotSitePack,
+      measuredChoiceHoldSitePack,
+      regionalEmbeddedBearingSitePack,
+    ],
+  );
+  const { world, policy, root } = await original(kit, 0.53, signal, 472913, 4.5);
+  const telemetry = new Telemetry("test.ranked-raised-authored", false);
+  const span = telemetry.start("rank.held.atomic");
+  let damage = false,
+    changed = false;
+  const lane = transport(telemetry, kit, (reply) => {
+    if (!damage || changed || typeof reply !== "object" || reply === null || !("value" in reply))
+      return;
+    const geometry = (reply.value as { readonly geometry?: SiteGeometry } | undefined)?.geometry;
+    for (const batch of geometry?.batches ?? []) {
+      const part = batch.parts.find(({ part }) => part === "ground");
+      if (!part) continue;
+      const y = 3 * Number(batch.indices[3 * part.firstFace]) + 1;
+      batch.positions[y] = Number(batch.positions[y]) + 0.25;
+      changed = true;
+      break;
+    }
+  });
+  const recoveredLane = transport(telemetry, kit);
+  const read = (channel: typeof lane) => ({
+    pool: { prepareAfterAdmission: channel.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  try {
+    const { plan } = await restoreSite(world, undefined, kit);
+    const chart = centeredSiteClaimChart(plan);
+    assert(chart);
+    const earlier = await occupyOne(world, kit, [4, 3], chart, signal);
+    assert(earlier);
+    const decided = await selectRegionalSettlement(
+      world,
+      kit,
+      {
+        ...policy,
+        pavementWidthMm: 2500,
+        retaining: {
+          road: { maxExposedMm: 750, maxBuriedMm: 750 },
+          lot: { maxExposedMm: 750, maxBuriedMm: 750, gradePermille: 150 },
+        },
+      },
+      [64_100, -86_000],
+      read(lane),
+      signal,
+    );
+    assert(decided.kind === "Qualified" && decided.retaining, JSON.stringify(decided));
+    expect(decided.rank).toBe(1);
+    const held = await reviewSelectedSettlementHold(
+      world,
+      decided,
+      id("authorize-raised-hold"),
+      signal,
+    );
+    assert(held.kind === "Review", JSON.stringify(held));
+    const approve = (command: string, proof = decided.digest) =>
+      reviewRegionalRaisedPair(world, kit, held.edge, proof, id(command), read(lane), signal);
+    const notHeld = world.captureRootCheckpoint();
+    await expect(approve("before-live-hold")).resolves.toMatchObject({ kind: "Unresolved" });
+    expect(world.captureRootCheckpoint()).toEqual(notHeld);
+    const placed = await reserveReviewedSettlement(world, held, signal);
+    assert(placed.kind === "Committed", JSON.stringify(placed));
+    const before = world.captureRootCheckpoint();
+    const [source] = world.read().occupancy(siteFrame, 10).assets;
+    const claims = world.read().occupancy(siteFrame, 20).reservations;
+    assert(source && claims.length);
+    await expect(approve("other-qualification", "0".repeat(64))).resolves.toMatchObject({
+      kind: "Unresolved",
+    });
+    const failLate = await approve("recheck-invalid-native-source");
+    assert(
+      failLate.kind === "Review" && failLate.companions?.length === 1,
+      JSON.stringify(failLate),
+    );
+    const [rejectedHome] = failLate.companions;
+    assert(rejectedHome);
+    const other = WorldJournal.recover(root, structuredClone(before));
+    const distinct = new WorldJournal({ ...root, world: id("unrelated-world") });
+    await expect(submitRegionalRaisedPair(distinct, failLate, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    const staged = await reviewRegionalRaisedPair(
+      other,
+      kit,
+      held.edge,
+      decided.digest,
+      id("review-before-unrelated-change"),
+      read(recoveredLane),
+      signal,
+    );
+    assert(staged.kind === "Review", JSON.stringify(staged));
+    const added = await occupyOne(other, kit, [6, 5], chart, signal, "unrelated-advance");
+    assert(added);
+    const advanced = other.captureRootCheckpoint();
+    await expect(submitRegionalRaisedPair(other, staged, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    expect(other.captureRootCheckpoint().batches).toEqual(advanced.batches);
+    expect(other.read().asset(staged.owner)).toBeUndefined();
+    await expect(submitRegionalRaisedPair(other, failLate, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    await expect(submitRegionalRaisedPair(world, { ...failLate }, signal)).resolves.toMatchObject({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    damage = true;
+    await expect(submitRegionalRaisedPair(world, failLate, signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "IncompleteContext",
+    });
+    expect(changed).toBe(true);
+    expect(world.captureRootCheckpoint().batches).toEqual(before.batches);
+    expect(world.read().asset(failLate.owner)).toBeUndefined();
+    expect(world.read().asset(rejectedHome)).toBeUndefined();
+    damage = false;
+    const approval = await approve("build-both-owners");
+    assert(approval.kind === "Review", JSON.stringify(approval));
+    const [home] = approval.companions ?? [];
+    assert(home);
+    const final = await submitRegionalRaisedPair(world, approval, signal);
+    assert(final.kind === "Committed", JSON.stringify(final));
+    const saved = world.captureRootCheckpoint();
+    const batch = saved.batches.at(-1);
+    expect(batch?.events.map(({ kind }) => kind)).toEqual([
+      "Reservation.Use",
+      "Reservation.Use",
+      "Entity.Genesis",
+      "Entity.Genesis",
+      "Asset.Bind",
+      "Asset.Bind",
+      "Constraint.Append",
+    ]);
+    expect(world.read().asset(source.owner)).toBe(source);
+    for (const claim of claims) expect(world.read().reservation(claim.id)).toBe(claim);
+    expect(world.read().reservation(earlier.id)).toBe(earlier);
+    const cold = WorldJournal.recover(root, structuredClone(saved));
+    const restored = await restoreRegionalRaisedPair(cold, kit, home, read(recoveredLane), signal);
+    assert(restored, JSON.stringify({ home, batch }));
+    expect(restored.asset).toEqual(world.read().asset(approval.owner));
+    expect(restored.dwelling.asset).toEqual(world.read().asset(home));
+    expect(restored.native.from).toEqual(decided.venue.from);
+    expect(restored.native.near.target).toEqual(decided.venue.to);
+    expect(restored.witness.data).toMatchObject({
+      hold: held.edge,
+      qualification: decided.digest,
+      output: decided.retaining.output,
+      road: { asset: approval.owner, recipe: restored.asset.recipe.digest, use: restored.used },
+      house: {
+        asset: home,
+        recipe: restored.dwelling.asset.recipe.digest,
+        use: restored.dwelling.used,
+      },
+    });
+    const bothFromRoad = await restoreRegionalRaisedPair(
+      cold,
+      kit,
+      approval.owner,
+      read(recoveredLane),
+      signal,
+    );
+    expect(bothFromRoad?.witness.digest).toBe(restored.witness.digest);
+    await expect(
+      restoreRegionalFrontage(cold, kit, approval.owner, read(recoveredLane), signal),
+    ).resolves.toBeUndefined();
+    await expect(
+      restoreRegionalLot(cold, kit, home, read(recoveredLane), signal),
+    ).resolves.toBeUndefined();
+
+    // A legitimate standalone road born under the same prior hold is not
+    // a partially recovered atomic pair, even when its stable owner matches.
+    const single = WorldJournal.recover(root, structuredClone(before));
+    const roadOnly = await reviewRegionalFrontage(
+      single,
+      kit,
+      held.edge,
+      2500,
+      id("one-only"),
+      read(recoveredLane),
+      signal,
+      decided.retaining.road.limits,
+    );
+    assert(roadOnly.kind === "Review", JSON.stringify(roadOnly));
+    expect(roadOnly.owner).toBe(approval.owner);
+    const committedRoad = await submitRegionalFrontage(single, roadOnly, signal);
+    assert(committedRoad.kind === "Committed", JSON.stringify(committedRoad));
+    await expect(
+      restoreRegionalRaisedPair(single, kit, approval.owner, read(recoveredLane), signal),
+    ).resolves.toBeUndefined();
+
+    const shape = restored.native,
+      support = shape.retaining;
+    assert(support);
+    await native((scene, physics) => {
+      const ramp = id("joint-native-ramp"),
+        foundation = id("joint-native-foundation");
+      const owners = new Map<PhysicsBody, ReturnType<typeof id>>();
+      const release: (() => void)[] = [];
+      let tick = 0;
+      const from = shape.from[2] + 0.63,
+        to = shape.near.target[2] - 0.53;
+      const domain = (): SolidRayDomain => ({
+        frame: siteFrame,
+        epoch: 1,
+        tick,
+        owners,
+        covered: { min: [-3, -2, to - 1], max: [3, 5, from + 1] },
+      });
+      const walker = createGroundedTraversal(scene, domain, siteWalker);
+      try {
+        for (const [owner, mesh] of [
+          [source.owner, shape.soil.collision],
+          [approval.owner, shape.roadContact],
+          [ramp, shape.near.join.collision],
+          [foundation, support.plate.collision],
+          [home, shape.near.contact],
+        ] as const) {
+          const node = new TransformNode(owner, scene);
+          const cook = bakeSiteShape(scene, { ...mesh, owner });
+          const body = new PhysicsBody(node, PhysicsMotionType.STATIC, false, scene);
+          body.shape = cook;
+          owners.set(body, owner);
+          release.push(() => {
+            body.dispose();
+            cook.dispose();
+            node.dispose();
+          });
+        }
+        const middle = (shape.from[2] + shape.near.target[2]) / 2;
+        const contact = physics.raycast(new Vector3(0, 1.5, middle), new Vector3(0, -1, middle));
+        expect(contact.body && owners.get(contact.body)).toBe(ramp);
+        expect(contact.hitPointWorld.y).toBeCloseTo((shape.from[1] + shape.near.target[1]) / 2, 5);
+        const settled = walker.reset(domain(), [
+          0,
+          shape.from[1] + siteWalker.height / 2 + siteWalker.skinMetres + 0.2,
+          from,
+        ]);
+        assert(settled.kind === "Placed", JSON.stringify(settled));
+        expect(settled.pose.support).toBe(approval.owner);
+        const hosts = new Set<string>();
+        const cross = (a: number, b: number) => {
+          const n = Math.ceil(Math.abs(b - a) / siteWalker.stepMetres);
+          for (let i = 0; i < n; i++) {
+            tick++;
+            const stepped = walker.step(domain(), [0, (b - a) / (n * siteWalker.stepMetres)]);
+            assert(stepped.kind === "Moved", JSON.stringify(stepped));
+            hosts.add(stepped.pose.support);
+          }
+        };
+        cross(from, to);
+        expect(walker.snapshot()?.support).toBe(home);
+        cross(to, from);
+        expect(walker.snapshot()?.support).toBe(approval.owner);
+        expect(hosts).toContain(ramp);
+        expect(tick).toBe(42);
+      } finally {
+        walker.dispose();
+        for (const drop of release) drop();
+      }
+      return Promise.resolve();
+    });
+    expect(cold.captureRootCheckpoint()).toEqual(saved);
+    await expect(submitRegionalRaisedPair(world, approval, signal)).resolves.toMatchObject({
+      kind: "GenerationFinalized",
+    });
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+  } finally {
+    lane.pool.dispose();
+    recoveredLane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);
