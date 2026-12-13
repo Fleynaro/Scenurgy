@@ -3,6 +3,7 @@ import { footways, pavingTint } from "./street-section";
 import { pavedSill } from "./shell";
 import { hasFrontage } from "./frontage";
 import { roadBed } from "./roadbed";
+import { runnelAt } from "./runnel";
 import { contourField, type ContourField } from "./contour";
 import { spillReaches } from "./cascade";
 import {
@@ -150,6 +151,7 @@ export function land(
         bed,
         falls && x >= 0 && z >= 0 ? falls.get(x + p.size * z) : undefined,
         contours?.(x, z),
+        runnelAt(registry.landscape?.runnel, p.seed, x, z),
       );
       const edge = (u: GroundSample, v: GroundSample) => {
         const points = shoreEdge(

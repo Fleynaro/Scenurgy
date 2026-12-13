@@ -234,3 +234,31 @@ the same abstract draft to one produces two exact admitted documents with
 distinct hashes. The existing separate explicit approval is required to
 publish; only its hash is in the receipt, and the native parts reopen on both
 tiers. This does not demonstrate the abstract request as a durable command.
+
+### Composing a real market district in the existing edition
+
+The [market streetscape integration](../../../../../tests/integration/player/p20-verge-market.test.ts)
+opens the unchanged V3 lock with two native homes, three four-storey apartment
+buildings, and a two-storey Shop from the independently installed Buildings
+providers. The original Site writer selects their actual pads and entrances on
+one City promenade. The originating nonflat survey and contrasting residential
+and commercial parameters are retained. The fixture request uses a measured
+band on the other side of the known public market frontage, without specifying
+any station. The unchanged separate approval appends a Civic clock, Streetscape
+fence and planted bed. Direct placement on the market's access cut is refused.
+
+Ordinary Continue reopens the independent draw and contact buffers for both
+fixture tiers, keeps the first survey batch exact, and remeasures all six
+door/apron/road seams from the signed stock. The retail apron and all three
+fixtures are independently hit in one headless Babylon/Havok chamber; both
+walking directions along each protected band remain clear. The raw indexed
+threshold joins and quantized native rays use their separate measurement
+bounds. This is a real mixed frontage, not a visual or mobile benchmark.
+
+The combined proof still uses originally empty exterior fixture pages.
+It is not the newer tall-retail / split-foundation installation and does not
+confer access to an already occupied page. Sharing a parcel's signed page
+would need independently disjoint protected access and support regions,
+joint accounting against that page's existing native stock and decoder
+budget, and a cold compositor that proves both original and added owners.
+The current page guards, retained lock and default installation are unchanged.

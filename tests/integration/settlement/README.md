@@ -2,6 +2,13 @@
 
 [Integration suite map](../README.md)
 
+[Dry runnels](runnel.test.ts) compare two real 1.11/1.12 cold surfaces
+with [independent triangle measurements](runnel-read.ts), Havok resets,
+a two-way bridge walk and a [25-page window](runnel-window.ts). The
+[cave control](contour.test.ts) checks the same route under both surface
+refinements. Run `npm exec -- vitest run tests/integration/settlement/runnel.test.ts tests/integration/settlement/contour.test.ts --maxWorkers=1 --minWorkers=1`.
+See [limits and the matched frame](../../../asset-packs/settlement/builders/site/README.md#dry-cliff-runnels).
+
 [Directional growth](shoulder.test.ts) compares the previous exact
 canopy with the [new dry fan](../../../asset-packs/settlement/builders/site/README.md#directional-growth-on-dry-slopes).
 [Transferred faces](shoulder-read.ts) and [Babylon picks](shoulder-pick.ts)

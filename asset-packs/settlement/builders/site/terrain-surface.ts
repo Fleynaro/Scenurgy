@@ -1,3 +1,4 @@
+import type { RunnelCut } from "./runnel";
 import { contourFan, exposedTint } from "./contour";
 import { spillSheet, type SpillReach } from "./cascade";
 import type { SitePlan } from "../../site/model";
@@ -294,7 +295,8 @@ function triangle(s: Stock, nodes: readonly GroundSample[], spill?: SpillReach):
  * @param s - Global frame. @param a - Upper-left corner. @param b - Lower-left.
  * @param c - Lower-right. @param d - Upper-right. @param bed - Optional cut beneath walking surfaces.
  * @param spill - Optional paired interior reach, never a road or rim.
- * @param lift - Signed centre correction for one complete dry quad. */
+ * @param lift - Signed centre correction for one complete dry quad.
+ * @param incision - Optional dry-sector profile, never applied to clipped quads. */
 export function terrainQuad(
   s: Stock,
   a: GroundSample,
@@ -304,6 +306,7 @@ export function terrainQuad(
   bed?: (point: SitePoint) => SitePoint,
   spill?: SpillReach,
   lift?: number,
+  incision?: RunnelCut,
 ): void {
   // A change in width within open water must not subdivide an entire lake.
   const uniform = [b, c, d].every((p) => p.field * a.field > 0);
@@ -312,7 +315,7 @@ export function terrainQuad(
     sz = flow && (fall(a, b) || fall(d, c));
   if (lift) {
     if (!uniform || a.field < 0 || bed || flow || spill) throw Error("Unsupported dry contour");
-    contourFan(s, a, b, c, d, lift);
+    contourFan(s, a, b, c, d, lift, incision);
     return;
   }
   if (uniform && !bed && !sx && !sz) {

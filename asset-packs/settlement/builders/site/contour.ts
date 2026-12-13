@@ -1,3 +1,4 @@
+import { runnelFan, type RunnelCut } from "./runnel";
 import type { SitePlan } from "../../site/model";
 import { mix, type SitePoint, type Stock } from "./stream";
 import type { GroundSample } from "./terrain-surface";
@@ -97,7 +98,9 @@ export function contourField(
  * @returns Exact difference from the old piecewise planar surface. Every
  * child triangle lies inside one old parent, has one centre and two unchanged
  * corners. The centre's barycentric weight is twice the nearest edge distance.
- * This is not bilinear interpolation of a jittered root. */
+ * This is not bilinear interpolation of a jittered root. The optional
+ * runnel never cuts a collar. Over a wider canopy this returns the safe
+ * uncut upper envelope, NOT an alternate ground or raycast service. */
 export function contourLift(field: ContourField, x: number, z: number) {
   const i = Math.floor(x),
     j = Math.floor(z),
@@ -110,7 +113,8 @@ const facets = [0, 1, 2, 1, 3, 2, 3, 4, 2, 4, 0, 2];
 
 /** @param s - Existing terrain batch. @param a - Front left. @param b - Back left.
  * @param c - Back right. @param d - Front right. @param lift - Interior correction.
- * Keep first-use index order: five shaded vertices and four triangles cost
+ * @param incision - Optional signed fluting below steep parent sectors.
+ * Keep first-use index order: the untreated five vertices and four triangles cost
  * 248 charged bytes, below the 264 bytes of the old disjoint pair. */
 export function contourFan(
   s: Stock,
@@ -119,6 +123,7 @@ export function contourFan(
   c: GroundSample,
   d: GroundSample,
   lift: number,
+  incision?: RunnelCut,
 ) {
   const centre: SitePoint = [
     (a.pos[0] + c.pos[0]) / 2,
@@ -133,6 +138,7 @@ export function contourFan(
   const length = Math.hypot(x, y, z);
   const normal: SitePoint = [x / length, y / length, z / length];
   const tint = mix(mix(a.tint, c.tint, 0.5), mix(b.tint, d.tint, 0.5), 0.5);
+  if (incision && runnelFan(s, [a, b, c, d], { pos: centre, normal, tint }, incision)) return;
   const points = [a.pos, b.pos, centre, c.pos, d.pos],
     shading = [a.normal, b.normal, normal, c.normal, d.normal],
     tints = [a.tint, b.tint, tint, c.tint, d.tint];

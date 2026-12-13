@@ -23,6 +23,8 @@ export interface SiteGroundProvider {
   /** Strength of the bounded dry saddle correction, in [0,1]. Absent
    * or zero keeps the historical diagonal at every station. */
   readonly contour?: number;
+  /** Optional dry incision pressure, in [0,1]. Never a cosmetic LOD choice. */
+  readonly runnel?: number;
   /** Resolve jittered stations on the actual half-quad diagonals of signed
    * pages. Absent means the original full-quad root height, even at a cut. */
   readonly rootSeat?: "halves/v1";

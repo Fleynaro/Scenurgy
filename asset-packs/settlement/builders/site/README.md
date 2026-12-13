@@ -676,6 +676,69 @@ check the 1.5 MiB signed block allowance including native contacts,
 reverse delivery and exact reconstruction through 4 KiB pages. Run
 `npm exec -- vitest run tests/integration/settlement/plumes.test.ts tests/integration/settlement/highland.test.ts`.
 
+### Dry cliff runnels
+
+Install [runnelSitePack](../../specialists/site/habitat.ts) **instead of**
+the 1.11 terrain supplier in a fresh survey. The opt-in 1.12 reader cuts
+actual recesses in otherwise broad smooth slopes. It does not paint a
+normal map, add detached boulders, change the station survey or claim
+that an eroded rock wall is walkable.
+
+[The incision](runnel.ts) uses the same [dry saddle](#dry-saddle-contours)
+on both retained and signed terrain. Only complete four-triangle fans
+with a clear 4×4 stencil qualify. No water, road, cleared footprint or
+split rim gains an extra seam. At most two opposite facets follow the
+dominant downhill axis. Within each eligible facet, two fixed lip points
+and one lowered interior point give seven triangles. The original perimeter
+and centre never move. The changed subtriangle stays at least 0.372 pitch
+along the edge from either end, outside every station jitter and even
+the rock reservation of 0.08 + 0.29 pitch. The original crown envelope
+remains a safe upper bound, not a replacement for the final support mesh.
+
+**Why not cut every face?** On a parent of grade `g` between 1 and 4.5,
+lowering a point by `h` changes the gradient of each wall by `h / d`,
+where `d` is that point's horizontal distance from the wall's opposite
+edge. Limit the lowering by the smallest distance times
+`min(g − 0.70, 4.50 − g)`, by 0.15 pitch and by the lowest parent
+height. The measured walker permits 0.58. A weaker installed
+`runnel` value in [0,1] scales the cut; depths below 0.01 pitch are
+omitted. A zero grant reproduces the old geometry but has its own lock.
+One seed and absolute station address choose lip offsets and groove
+depth. A patch uses at most 11 vertices and 16 indexed faces (632
+geometry bytes at 32-bit indices, plus existing part metadata). No
+new slots, draws, collision proxies or extra page neighbours are needed.
+
+[Cold comparisons](../../../../tests/integration/settlement/runnel.test.ts)
+read the original 1.11 packet under its own lock and re-open the new
+World independently. The [partition check](../../../../tests/integration/settlement/runnel-read.ts)
+measures each child against its actual old parent, including winding,
+area, elevation, unchanged edges and grade. Every land face in each
+tier matches the near native contact input. Far geometry never acquires
+its own physical authority. Havok and direct optical queries agree at
+48 cut faces; the grounded controller refused all 48 for grade.
+
+| World seed | Cuts / max lowering | Near / far triangles | Extra transfer per tier | Extra near native input |
+| --- | ---: | ---: | ---: | ---: |
+| Paired lakes 356093 | 419 / 0.5574 m | 86,262 / 32,978 | 65,364 B | 30,168 B |
+| Pinned gorge and bridge 7341097 | 244 / 0.4255 m | 116,746 / 42,308 | 38,064 B | 17,568 B |
+
+The bridge and return took 136 actual ticks at the same endpoint heights
+under both locks. A [separate descent](../../../../tests/integration/settlement/contour.test.ts)
+still walks both ways. The [signed river window](../../../../tests/integration/settlement/runnel-window.ts)
+137,729 stations (486.2 km) from the outlet verified 25 pages in alternating
+order, 1,028 cuts and 155 wet seam intervals. Measured peak transfer
+with native input: 836,944 B under the existing 1.5 MiB ceiling. Largest
+increase on one wire page: 14,040 B. No mobile timing was collected.
+
+**Same camera as [1.11](shoulder-growth.jpg)**: restored 1.12 near
+geometry in Chromium Babylon SiteView, WebGL2 SwiftShader, 1,000 × 680,
+eye (−9, 51, −80), target (0, 10, 3), FOV 0.77, ten draws. The left wall
+shows the shallow cuts best. At this distance the improvement is modest:
+unaffected slopes still read as planes and detached rounded stone shapes
+still need work. The test frame is not visual sign-off or a Standard change.
+
+![Paired lakes with dry wall notches in the same view](runnel.jpg)
+
 ### Directional growth on dry slopes
 
 [Optional habitat 1.11](../../specialists/site/habitat.ts) keeps the same

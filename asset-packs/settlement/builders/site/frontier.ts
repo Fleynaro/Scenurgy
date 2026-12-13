@@ -8,6 +8,7 @@ import { buildFrontierStock } from "./frontier-stock";
 import { address, directions } from "../../site/lattice";
 import type { Cell, SitePlan } from "../../site/model";
 import { frontierSide as side, type SiteFrontier } from "../../site/frontier";
+import { runnelAt } from "./runnel";
 import { contourField } from "./contour";
 import { cover, elevation, road } from "./landscape";
 import { roadBed } from "./roadbed";
@@ -203,7 +204,17 @@ function writeFrontierBlock(
             c = zs[j - 1] ?? z,
             d = zs[j] ?? z + 1;
           if (inside(baseX + (a + b) / 2) && inside(baseZ + (c + d) / 2)) continue;
-          terrainQuad(s, at(a, c), at(a, d), at(b, d), at(b, c), bed, undefined, contours?.(x, z));
+          terrainQuad(
+            s,
+            at(a, c),
+            at(a, d),
+            at(b, d),
+            at(b, c),
+            bed,
+            undefined,
+            contours?.(x, z),
+            runnelAt(frontier.runnel, local.seed, gx, gz),
+          );
         }
       if (address(gx, gz, n) >= 0) continue;
       const t = local.tiles[z * size + x];

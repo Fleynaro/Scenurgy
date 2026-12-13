@@ -228,3 +228,24 @@ export const shoulderSitePack: SiteProviderPack = {
     crownFan: "sectors/v1",
   },
 };
+
+/** Opt-in 1.12 foot-safe fluting of bounded dry cliffs. All 1.11
+ * sectors remain a conservative upper envelope for the same crown proof. */
+export const runnelSitePack: SiteProviderPack = {
+  ...shoulderSitePack,
+  version: "1.12.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.12.0",
+    sample: highlandStation,
+    finish: "woodland/v5",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+    contour: 1,
+    rootSeat: "halves/v1",
+    crownFit: 1,
+    crownFan: "sectors/v1",
+    runnel: 1,
+  },
+};

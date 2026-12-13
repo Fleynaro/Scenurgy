@@ -73,7 +73,7 @@ function edges(page: Page, axis: 0 | 1, high: boolean, pitch: number) {
  * @param pitch - Physical station scale.
  * @returns Width and lateral drift from rendered water cuts; the source
  * guide is deliberately unavailable to this independent observer. */
-function joins(pages: Page[], axis: 0 | 1, pitch: number) {
+export function joins(pages: Page[], axis: 0 | 1, pitch: number) {
   let wet = 0;
   for (const [k, page] of pages.entries())
     for (const n of [0, 1] as const) {

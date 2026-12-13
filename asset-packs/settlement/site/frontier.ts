@@ -50,6 +50,8 @@ export interface SiteFrontier {
   readonly drainage?: SiteGroundProvider["drainage"];
   /** Shared dry-grade policy; every block uses the same installation. */
   readonly contour?: SiteGroundProvider["contour"];
+  /** Same limited dry-slope incision on either side of a signed seam. */
+  readonly runnel?: SiteGroundProvider["runnel"];
   /** Optional station receiver on the clipped signed ground; immutable across LODs. */
   readonly rootSeat?: SiteGroundProvider["rootSeat"];
   /** Same continuous uphill response as the original field. */
@@ -212,6 +214,7 @@ export function planSiteFrontier(
     ...(stock?.landscape?.finish && { finish: stock.landscape.finish }),
     ...(stock?.landscape?.drainage && { drainage: stock.landscape.drainage }),
     ...(stock?.landscape?.contour && { contour: stock.landscape.contour }),
+    ...(stock?.landscape?.runnel && { runnel: stock.landscape.runnel }),
     ...(stock?.landscape?.rootSeat && { rootSeat: stock.landscape.rootSeat }),
     ...(stock?.landscape?.crownFit && { crownFit: stock.landscape.crownFit }),
     ...(stock?.landscape?.crownFan && { crownFan: stock.landscape.crownFan }),

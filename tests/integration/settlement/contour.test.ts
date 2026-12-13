@@ -19,6 +19,8 @@ import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-s
 import {
   contourSitePack,
   plumeSitePack,
+  runnelSitePack,
+  shoulderSitePack,
   restoreSite,
   installSiteProviders,
   cavernSitePack,
@@ -159,43 +161,58 @@ it.each([
   45000,
 );
 
-it("keeps the dry cave throat open, including the actual return walk", async () => {
-  const next = await survey(
-    88031,
-    {
-      size: 24,
-      cellSize: 4,
-      relief: 21,
-      vegetation: 0.32,
-      rivers: 1,
-      lakes: 0,
-      style: { period: 0.37, hue: 77, richness: 0.65 },
-      items: [{ id: "deep", form: "rift:NarrowDescent" }],
-      samples: [],
-      links: [],
-    },
-    contourSitePack,
-    [cavernSitePack, karstSitePack, cleftSitePack],
-  );
-  const prior = await installSiteProviders([
-    plumeSitePack,
-    cavernSitePack,
-    karstSitePack,
-    cleftSitePack,
-  ]);
-  const old = buildSiteGeometry(next.plan, "near", 0, next.plan.size, undefined, prior.stock);
-  const direct = buildSiteGeometry(next.plan, "near", 0, next.plan.size, undefined, next.kit.stock);
-  expect(substrate(direct).fixed).toBe(substrate(old).fixed);
-  expect(
-    await walkDescent(next.plan, next.near.mesh, {
-      fallMm: 4500,
-      gradePermille: 205,
-      bank: "either",
-      throatMm: 4850,
-      talus: 38,
-    }),
-  ).toBeGreaterThan(1000);
-}, 30000);
+it.each([
+  { current: contourSitePack, previous: plumeSitePack },
+  { current: runnelSitePack, previous: shoulderSitePack },
+] as const)(
+  "keeps the dry cave throat open, including the actual return walk in $current.version",
+  async ({ current: alternate, previous: baseline }) => {
+    const next = await survey(
+      88031,
+      {
+        size: 24,
+        cellSize: 4,
+        relief: 21,
+        vegetation: 0.32,
+        rivers: 1,
+        lakes: 0,
+        style: { period: 0.37, hue: 77, richness: 0.65 },
+        items: [{ id: "deep", form: "rift:NarrowDescent" }],
+        samples: [],
+        links: [],
+      },
+      alternate,
+      [cavernSitePack, karstSitePack, cleftSitePack],
+    );
+    const prior = await installSiteProviders([
+      baseline,
+      cavernSitePack,
+      karstSitePack,
+      cleftSitePack,
+    ]);
+    const old = buildSiteGeometry(next.plan, "near", 0, next.plan.size, undefined, prior.stock);
+    const direct = buildSiteGeometry(
+      next.plan,
+      "near",
+      0,
+      next.plan.size,
+      undefined,
+      next.kit.stock,
+    );
+    expect(substrate(direct).fixed).toBe(substrate(old).fixed);
+    expect(substrate(direct).ground).not.toBe(substrate(old).ground);
+    expect(
+      await walkDescent(next.plan, next.near.mesh, {
+        fallMm: 4500,
+        gradePermille: 205,
+        bank: "either",
+        throatMm: 4850,
+        talus: 38,
+      }),
+    ).toBeGreaterThan(1000);
+  },
+  30000,
+);
 
 it("seals the contour pressure rather than trusting an uncatalogued render switch", async () => {
   const proposal = contourSitePack.landscape;

@@ -223,6 +223,12 @@ aprons, roads and prior observations are never overwritten. The signed
 road ports, retaining the original edge and first exterior station. A sampled
 ridge cannot silently promote a dry endpoint to a new deck.
 
+The opt-in [dry cliff profile](../builders/site/README.md#dry-cliff-runnels)
+is carried by the same signed source. A surface reader may carve strictly
+inside unwalkable dry facets; this never changes a grid station, approved
+grade, road, water or shoulder support. An actual off-station query must
+use the emitted surface, not interpolate an independent slope from the map.
+
 For the [regression matrix](../../../tests/integration/settlement/site-habitat.test.ts)
 run `npm exec -- vitest run tests/integration/settlement/site-habitat.test.ts`.
 The provisional High country request at seed 50103 (31 stations at 4 m,
