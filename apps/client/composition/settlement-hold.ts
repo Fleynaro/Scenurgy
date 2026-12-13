@@ -3,6 +3,7 @@ import {
   GenerationGateway,
   canonicalJson,
   freezeData,
+  parseSymbol,
   type DurableId,
   type PlanarBounds,
 } from "@scenurgy/contracts";
@@ -34,6 +35,7 @@ import {
   type SiteInstallation,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldFault, type AssetBinding, type WorldJournal } from "@scenurgy/world";
+import type { QualifiedRegionalSettlement } from "./site/regional-selection";
 import {
   measuredRegionalClaim,
   readRegionalReservation,
@@ -54,6 +56,60 @@ export const settlementHoldSitePack = freezeData({
   version: "2.0.0",
 });
 
+/** Dormant catalog marker for a held choice taken by the measured regional
+ * selector. No new World operation or physical write grant is registered. */
+export const measuredChoiceHoldSitePack = freezeData({
+  namespace: "regionselect",
+  version: "1.0.0",
+  recipes: [],
+  symbols: [
+    {
+      id: parseSymbol("regionselect:CheckedAlternative", ""),
+      kind: "value" as const,
+      label: "Candidate chosen by a detached measured regional policy",
+    },
+  ],
+});
+
+const selectedHoldVersion = "site:measured-hold-choice/v1";
+/** Already observed detached choice passed only by a trusted application
+ * review adapter. Membership in the recovered plan is independently checked. */
+interface MeasuredHoldChoice {
+  readonly edition: typeof selectedHoldVersion;
+  readonly trial: string;
+  readonly choice: string;
+  readonly qualification: string;
+}
+
+/** @param trial - Exact verified planning result digest. @param choice - Engine alternative.
+ * @param qualification - Exact native qualification digest, not an admission token.
+ * @returns Versioned reference; only held review + ordinary admission can act on it. */
+function referenceMeasuredHoldChoice(
+  trial: string,
+  choice: string,
+  qualification: string,
+): MeasuredHoldChoice {
+  return freezeData({ edition: selectedHoldVersion, trial, choice, qualification });
+}
+
+/** Unknown archive data is checked before its selected index may be interpreted.
+ * @param value - Candidate reference. @param kit - Pin enabling this data version. */
+function validMeasuredChoice(value: unknown, kit: SiteInstallation): value is MeasuredHoldChoice {
+  if (value === null || typeof value !== "object") return false;
+  const ref = value as Partial<MeasuredHoldChoice>;
+  const version = kit.metadata.packPin(measuredChoiceHoldSitePack.namespace)?.version;
+  return (
+    version?.startsWith(measuredChoiceHoldSitePack.version + "-") === true &&
+    ref.edition === selectedHoldVersion &&
+    typeof ref.choice === "string" &&
+    /^r_[a-f0-9]{16}_[0-9]{1,2}$/u.test(ref.choice) &&
+    typeof ref.trial === "string" &&
+    /^[a-f0-9]{64}$/u.test(ref.trial) &&
+    typeof ref.qualification === "string" &&
+    /^[a-f0-9]{64}$/u.test(ref.qualification)
+  );
+}
+
 /** Review-only view of one reserved-not-built possibility. Facts and the
  * captured exact source verification remain inside the host. */
 export interface SettlementHoldReview {
@@ -73,7 +129,12 @@ const reviews = new WeakMap<
   }
 >();
 
-async function currentSource(
+/** Recover the exact original terrain carrier with a capped occupancy census.
+ * @param journal - Live World whose observation is being checked.
+ * @param kit - Exact installed provider edition. @param snapshot - Read fence.
+ * @param signal - Read lifetime. @param replay - Existing, same-hold bindings only.
+ * @returns Authenticated source and complete bounded reservations or an unresolved result. */
+export async function readRegionalSettlementSource(
   journal: WorldJournal,
   kit: SiteInstallation,
   snapshot: GenerationSnapshot,
@@ -146,7 +207,13 @@ async function currentSource(
   if (source.kind !== "Planned") return incomplete;
   // Reservations were not used to guess the shape of the source. Their
   // exact overlap is checked in the same atomic admission as this proposal.
-  return { kind: "Source", carrier, source, request: restored.request } as const;
+  return {
+    kind: "Source",
+    carrier,
+    source,
+    request: restored.request,
+    reservations: inventory.reservations,
+  } as const;
 }
 
 function centeredHoldEdition(kit: SiteInstallation): boolean {
@@ -161,7 +228,7 @@ function centeredHoldEdition(kit: SiteInstallation): boolean {
  * or from appearance. The caller provides broad authored policy and a
  * coarse adjacent pair, not actual lot coordinates. The first verified
  * alternative is reviewable; issuing this receipt does not reserve anything. */
-export async function reviewSettlementHold(
+export function reviewSettlementHold(
   journal: WorldJournal,
   kit: SiteInstallation,
   policy: RegionalDiscoveryPolicy,
@@ -169,6 +236,69 @@ export async function reviewSettlementHold(
   demand: RegionalSettlementDemand,
   commandId: DurableId,
   signal: AbortSignal,
+) {
+  return prepareHoldReview(journal, kit, policy, neighbours, demand, commandId, signal);
+}
+
+/** Offer the exact engine-selected candidate to the ordinary reservation
+ * review. Caller still needs separate authorization to act on that review.
+ * @param journal - Same live World. @param selected - Original read receipt (not copied JSON).
+ * @param commandId - Requested normal generation identity. @param signal - Review lifetime.
+ * @returns Ordinary review or stale; never a write, road or dwelling asset. */
+export async function reviewSelectedSettlementHold(
+  journal: WorldJournal,
+  selected: QualifiedRegionalSettlement,
+  commandId: DurableId,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  // Existing historical readers need not load native qualification and its Worker
+  // dependencies. The live adapter cannot fabricate a receipt on their behalf.
+  const { readCurrentRegionalSelection } = await import("./site/regional-selection");
+  signal.throwIfAborted();
+  const entry = readCurrentRegionalSelection(journal, selected);
+  if (!entry) return stale;
+  const { kit, scope, demand } = entry;
+  const reference = referenceMeasuredHoldChoice(
+    selected.candidate,
+    selected.choice,
+    selected.digest,
+  );
+  if (!validMeasuredChoice(reference, kit)) return unsupported;
+  const review = await prepareHoldReview(
+    journal,
+    kit,
+    {
+      ...scope.origin,
+      partition: siteDiscoveryPartition,
+      capability: scope.capability,
+      mode: "discover",
+      regions: scope.regions,
+      blocked: scope.blocked,
+      maxSamples: scope.maxSamples,
+      maxPages: scope.maxPages,
+      maxBytes: scope.maxBytes,
+    },
+    [scope.edge.lower, scope.edge.upper],
+    demand,
+    commandId,
+    signal,
+    reference,
+  );
+  return entry.current() ? review : stale;
+}
+
+/** Prepare the identical reservation protocol for historical first-choice and
+ * explicitly opted-in measured choice readers under their own pinned interpretations. */
+async function prepareHoldReview(
+  journal: WorldJournal,
+  kit: SiteInstallation,
+  policy: RegionalDiscoveryPolicy,
+  neighbours: DiscoveryEdgeInput,
+  demand: RegionalSettlementDemand,
+  commandId: DurableId,
+  signal: AbortSignal,
+  selected?: MeasuredHoldChoice,
 ): Promise<SettlementHoldReview | GenerationUnresolved> {
   signal.throwIfAborted();
   // The historical vocabulary deliberately remains available for replay,
@@ -187,7 +317,7 @@ export async function reviewSettlementHold(
     neighbours,
   );
   if (scope.kind !== "Scoped") return unsupported;
-  const binding = await currentSource(journal, kit, snapshot, signal);
+  const binding = await readRegionalSettlementSource(journal, kit, snapshot, signal);
   if (binding.kind !== "Source") return binding;
   const { carrier, source } = binding;
   const chart = centeredSiteClaimChart(source.plan);
@@ -221,7 +351,10 @@ export async function reviewSettlementHold(
     ))
   )
     return incomplete;
-  const [choice] = result.alternatives;
+  if (selected && result.digest !== selected.trial) return incomplete;
+  const choice = selected
+    ? result.alternatives.find((candidate) => candidate.id === selected.choice)
+    : result.alternatives[0];
   if (!choice) return incomplete;
   const cells = regionalSettlementFootprint(scope.edge.axis, choice);
   if (!cells || cells.length !== choice.footprintStations) return incomplete;
@@ -239,7 +372,14 @@ export async function reviewSettlementHold(
       edge: [scope.edge.axis, ...scope.edge.lower],
       envelope: latticeBounds(scope.bounds.min, scope.bounds.end, pitch, chart.originMm),
       rectangles: latticeFootprint(cells, pitch, chart.originMm),
-      evidence: { scope, demand: input, candidate: result.digest, choice, chart },
+      evidence: {
+        scope,
+        demand: input,
+        candidate: result.digest,
+        choice,
+        chart,
+        ...(selected && { selected }),
+      },
     };
     reviewed = await measuredRegionalClaim(snapshot, authority, commandId, material);
   } catch (error) {
@@ -262,7 +402,7 @@ export async function reviewSettlementHold(
     kit,
     reviewed,
     async check(before, stop) {
-      const current = await currentSource(journal, kit, before, stop);
+      const current = await readRegionalSettlementSource(journal, kit, before, stop);
       return (
         current.kind === "Source" &&
         current.carrier.recipe.digest === material.carrierRecipe &&
@@ -374,7 +514,7 @@ export async function reopenHeldSettlement(
     edge.upper,
   ] as unknown as DiscoveryEdgeInput);
   if (scope.kind !== "Scoped" || canonicalJson(scope) !== canonicalJson(prior)) return incomplete;
-  const binding = await currentSource(
+  const binding = await readRegionalSettlementSource(
     journal,
     kit,
     snapshot,
@@ -401,7 +541,18 @@ export async function reopenHeldSettlement(
   );
   if (!current()) return stale;
   if (trial.kind !== "Proposed" || trial.digest !== proof.candidate) return incomplete;
-  const [choice] = trial.alternatives;
+  const selected = proof.selected;
+  if (
+    selected !== undefined &&
+    (!validMeasuredChoice(selected, kit) || trial.digest !== selected.trial)
+  )
+    return incomplete;
+  // A later arrival or a different occupancy spectrum must not move a
+  // previously retained hold. Re-prove the frozen alternative and footprints,
+  // rather than re-ranking against potentially newer remote holdings.
+  const choice = selected
+    ? trial.alternatives.find((candidate) => candidate.id === selected.choice)
+    : trial.alternatives[0];
   if (!choice || canonicalJson(choice) !== canonicalJson(proof.choice ?? null)) return incomplete;
   const cells = regionalSettlementFootprint(scope.edge.axis, choice);
   if (!cells || cells.length !== choice.footprintStations) return incomplete;

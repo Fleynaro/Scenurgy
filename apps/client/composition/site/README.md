@@ -123,3 +123,60 @@ untouched. This is exterior access to a real housing shell, not access
 through a door, furnished interiors, arbitrary terrain grading or default
 expansion on flight. Only an exact bounded one-page dry existing bedding
 datum and an already adopted frontage qualify on this edition.
+
+## Choose a regional settlement before nominating geometry
+
+The opt-in [regional selector](regional-selection.ts) accepts the exact World
+seed and catalog, one coarse region, a bounded host policy and an abstract
+building demand. It does not take a road, lot, entrance, explicit adjacent
+direction or camera permit. Tile coordinates use signed floor division. The
+seed fixes the paired direction for each 2×2 tile so that either member
+nominates the same shared edge. Director boundaries still veto the pair;
+nothing visits temporary terrain between the root survey and the two regions.
+
+One existing district scout ranks up to two alternatives. Its independent
+readback must agree. A candidate overlapping a real, complete live reservation
+is rejected before spending any native geometry budget. The independent
+[bearing](regional-bearing.ts) and [lot](regional-lot-stock.ts) kernels then
+check the exact original Worker pages, indexed soil, native Routes tiers,
+one installed building's two actual aprons and the ramp. The shared SDK
+reader additionally validates the prepared geometry and both materialized
+tiers. The selected edition can hash a native contact vector in at most four
+ordered 40,000-item bands, with at most 160,000 bytes of explicit hash scratch
+(one band at a time). It does not split or simplify the physical collider,
+raise the common buffer limit, or change the short-vector historical digest.
+Unknown, changed
+or missing evidence is not a cheap alternative. Verified conflicting
+heights report the need for earthworks, not a historical terrain change.
+The total sample cap charges both visits (1,024 stations in an unblocked
+pair); candidate pages share one capped address set; byte allocations for
+failed candidates are not forgotten. The receipt retains only a small digest
+and factual readout, not typed arrays or World capabilities. The reported
+planned parcel count and one measured reachable premises are different.
+
+An embedding author can explicitly link the [measured-choice hold marker
+and adapter](../settlement-hold.ts). Only the original in-memory selection
+on the same unchanged World can request a review. The same ordinary claim
+writer independently restores and verifies the chosen member's plan before
+reserving it. Cold recovery compares that exact member and its complete
+retained footprint rather than choosing again against newer occupancies.
+Unmarked centered-v2 archives still select their historical first member.
+The previously checked road and premises writers independently remeasure
+their respective geometry and require separate explicit reviews. No camera
+visit is an authorization and no default catalog/UI changes.
+
+[Focused selection and recovery](../../../../tests/integration/settlement/site-regional-selection.test.ts)
+checks two previously unpainted distant regions in reversed order and from
+their opposite sides on cold sessions. The two concurrent requests share
+the existing two-demand signed delivery on one Worker realm, with the
+original aggregate ComputePool budget. A separate real 125×125 mm hold
+excludes one choice; the alternate holds and then adopts the actual
+road and dwelling, which cold-recover at the same exact thresholds. A
+tampered Worker packet, copied receipt and denied or underbudget policy
+cannot select or mint a hold. Run `npx vitest run --maxWorkers=1 --minWorkers=1
+tests/integration/settlement/site-regional-selection.test.ts`.
+This remains a dry flat support and exterior-access proof, not arbitrary
+earthworks, a cross-tile network, or multiple populated distant regions
+in the same World. The current complete occupancy bound, single untouched
+carrier preflight, absence of a spatially scoped read index and no default
+Player authoring remain hard constraints.

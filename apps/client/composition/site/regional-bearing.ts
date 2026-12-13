@@ -48,13 +48,22 @@ const edition = "site:regional-dry-strip/v1";
 const thicknessMm = 125;
 const widestCheckedWidthMm = 4000;
 const maxSpanMm = 64000;
-const maxTransport = 1_500_000;
+/** Per signed terrain page, within the common pool's unmodified output cap. */
+export const regionalBearingPageBytes = 1_500_000;
 const maxSourceFaces = 8192;
 const deckPatchMetres = 4;
 const tiers = [0, 2] as const;
 const streams = ["geometry", "collision"] as const;
 type Axis = 0 | 1;
+/** Original exact page reader; the regional borrower may share a signed delivery lane. */
+export type RegionalTerrainReader = Awaited<ReturnType<typeof openFrontierReader>>;
 type Held = Extract<Awaited<ReturnType<typeof reopenHeldSettlement>>, { kind: "Source" }>;
+/** Shared signed terrain read for the physical kernel. Unlike Held this cannot
+ * provide a claim grant; only the ordinary archive reader exposes one. */
+export type RegionalBearingSource = Pick<
+  Held,
+  "scope" | "source" | "request" | "carrier" | "current" | "choice" | "terrain" | "chart"
+>;
 type NativeStrip = Extract<
   Awaited<ReturnType<typeof materializeNativeRoadStrip>>,
   { kind: "Built" }
@@ -75,6 +84,16 @@ export interface RegionalBearingRead {
 type Refusal = "IncompleteContext" | "BudgetExceeded" | "Stale" | "Unsupported" | "Obstructed";
 const unresolved = (reason: Refusal) => ({ kind: "Unresolved", reason }) as const;
 const compareCells = (a: Cell, b: Cell) => a[0] - b[0] || a[1] - b[1];
+
+/** @param widthMm - Length in millimetres. @returns Exact supported strip profile. */
+function supportedWidth(widthMm: number) {
+  return (
+    Number.isSafeInteger(widthMm) &&
+    widthMm >= 2000 &&
+    widthMm <= widestCheckedWidthMm &&
+    widthMm % 250 === 0
+  );
+}
 
 /** Nominal native page centres and terrain-quad boundaries are distinct:
  * the latter are at station centres, half a pitch from the claim-cell grid. */
@@ -128,7 +147,7 @@ function pagePieces(chart: CenteredSiteClaimChart, min: Cell, end: Cell, maxPage
   return pieces.sort((a, b) => compareCells(a.cell, b.cell));
 }
 
-function profile(held: Held, widthMm: number) {
+function profile(held: RegionalBearingSource, widthMm: number) {
   const { choice, chart, scope } = held;
   const { edge } = scope;
   const along = edge.axis,
@@ -283,15 +302,36 @@ export async function inspectHeldSettlementBearing(
   const span = telemetry.start("site.regional.bearing", {}, telemetry.extract(trace));
   let status: "ok" | "error" = "error";
   try {
-    const result = await prepareBearing(
+    signal.throwIfAborted();
+    if (!supportedWidth(widthMm)) {
+      span.setAttribute("site.bearing.outcome", "Unresolved");
+      span.setAttribute("site.bearing.reason", "Unsupported");
+      status = "ok";
+      return unresolved("Unsupported");
+    }
+    const held = await reopenHeldSettlement(
       journal,
       kit,
       hold,
-      widthMm,
-      { ...services, trace: telemetry.inject(span) },
       signal,
-      frontage,
+      frontage?.restored,
+      frontage?.companion,
     );
+    const result =
+      held.kind === "Source"
+        ? await prepareBearing(
+            kit,
+            held,
+            { hold, claimDigest: held.digest },
+            held.digest,
+            widthMm,
+            { ...services, trace: telemetry.inject(span) },
+            signal,
+            !!frontage,
+            !!frontage?.lotSource,
+            held.scope.maxBytes,
+          )
+        : held;
     span.setAttribute("site.bearing.outcome", result.kind);
     if (result.kind === "Unresolved") span.setAttribute("site.bearing.reason", result.reason);
     else
@@ -302,53 +342,88 @@ export async function inspectHeldSettlementBearing(
       });
     telemetry.log("debug", "site.regional.bearing.measured", span);
     status = "ok";
-    return result;
+    return result.kind === "BearingCandidate" && result.frontage && held.kind === "Source"
+      ? { ...result, liveClaims: held.claims }
+      : { ...result, liveClaims: undefined };
   } finally {
     telemetry.finish(span, signal.aborted ? "cancelled" : status);
   }
 }
 
-async function prepareBearing(
-  journal: WorldJournal,
+/** Use the same original Worker pages and native tiers before any hold exists.
+ * @param kit - Exact installation. @param candidate - Authenticated terrain plus bounded choice.
+ * @param candidateDigest - Identity of the independently checked plan, not a World claim.
+ * @param widthMm - Exact requested physical strip width in millimetres.
+ * @param services - Shared Site Worker/pool. @param signal - Trial lifetime.
+ * @param allowance - Total charged bytes left for this alternative.
+ * @param read - Shared signed page reader for the same capture, not a direct tile cache.
+ * @returns Detached native proof and temporary buffers, never a grant. */
+export function inspectRegionalCandidateBearing(
   kit: SiteInstallation,
-  hold: DurableId,
+  candidate: RegionalBearingSource,
+  candidateDigest: string,
+  widthMm: number,
+  services: RegionalBearingServices,
+  signal: AbortSignal,
+  allowance: number,
+  read: RegionalTerrainReader,
+) {
+  return prepareBearing(
+    kit,
+    candidate,
+    { candidateDigest },
+    candidateDigest,
+    widthMm,
+    services,
+    signal,
+    true,
+    true,
+    Math.min(allowance, candidate.scope.maxBytes),
+    read,
+  );
+}
+
+/** Common real terrain/road verifier, shared by previews and actual held owners.
+ * @param kit - The measured source catalog. @param held - Bounded read, not write authority.
+ * @param provenance - Exact historical hold or explicitly detached plan fields.
+ * @param commitment - Stable provenance digest used by the aperture receiver.
+ * @param widthMm - Road width in exact millimetres. @param services - Existing Worker services.
+ * @param signal - Lifetime. @param aperture - Require a measured side port.
+ * @param keepLot - Keep the actual nearest soil page for one measured adjoining lot.
+ * @param allowance - Cumulative memory charge available to this candidate.
+ * @param reader - Optional same-capture signed delivery; old hold callers need not share it. */
+async function prepareBearing<T extends object>(
+  kit: SiteInstallation,
+  held: RegionalBearingSource,
+  provenance: T,
+  commitment: string,
   widthMm: number,
   { pool, telemetry, trace }: RegionalBearingServices,
   signal: AbortSignal,
-  frontage?: RegionalBearingRead,
+  aperture: boolean,
+  keepLot: boolean,
+  allowance: number,
+  reader?: RegionalTerrainReader,
 ) {
   signal.throwIfAborted();
-  if (
-    !Number.isSafeInteger(widthMm) ||
-    widthMm < 2000 ||
-    widthMm > widestCheckedWidthMm ||
-    widthMm % 250
-  )
-    return unresolved("Unsupported");
-  const held = await reopenHeldSettlement(
-    journal,
-    kit,
-    hold,
-    signal,
-    frontage?.restored,
-    frontage?.companion,
-  );
-  if (held.kind !== "Source") return held;
+  if (!supportedWidth(widthMm)) return unresolved("Unsupported");
   const { scope, source, request, carrier, current, choice } = held;
   const plan = profile(held, widthMm);
   if (!plan || plan === "BudgetExceeded") return unresolved(plan ?? "Unsupported");
 
-  const read = await openFrontierReader(
-    pool,
-    request,
-    source,
-    telemetry,
-    trace,
-    kit.metadata.lock,
-    undefined,
-    undefined,
-    current,
-  );
+  const read =
+    reader ??
+    (await openFrontierReader(
+      pool,
+      request,
+      source,
+      telemetry,
+      trace,
+      kit.metadata.lock,
+      undefined,
+      undefined,
+      current,
+    ));
   if (!current()) return unresolved("Stale");
   // Only the two to four incident pieces are requested. Count real transfer
   // plus the retained private ground copies and authored visible/contact
@@ -361,7 +436,7 @@ async function prepareBearing(
   for (const piece of plan.pieces) {
     signal.throwIfAborted();
     if (!current()) return unresolved("Stale");
-    const ceiling = Math.min(maxTransport, scope.maxBytes - charge);
+    const ceiling = Math.min(regionalBearingPageBytes, allowance - charge);
     if (ceiling < 8192) return unresolved("BudgetExceeded");
     const expected = fitFrontierBlocks(source, [piece.cell], ceiling - 4096, signal)?.[0]?.geometry;
     if (!expected) return unresolved("BudgetExceeded");
@@ -387,7 +462,7 @@ async function prepareBearing(
       { size: frontierSide, cellSize: source.plan.cellSize, placed: [] },
       signal,
       undefined,
-      scope.maxBytes - charge - size,
+      allowance - charge - size,
     );
     if (!current()) return unresolved("Stale");
     if (!contacts || contacts.contacts.length !== 1) return unresolved("IncompleteContext");
@@ -413,7 +488,7 @@ async function prepareBearing(
       return unresolved("Obstructed");
     pageBytes += size;
     charge += size + sheetBytes(ground);
-    if (charge > scope.maxBytes) return unresolved("BudgetExceeded");
+    if (charge > allowance) return unresolved("BudgetExceeded");
     const bed = measuredGround(ground, piece.local, reviewedDatum, maxSourceFaces - examinedFaces);
     if (typeof bed === "string") return unresolved(bed);
     examinedFaces += bed.testedFaces;
@@ -427,8 +502,7 @@ async function prepareBearing(
   }));
   const common = freezeData({
     edition,
-    hold,
-    claimDigest: held.digest,
+    ...provenance,
     edge: scope.edge,
     sourceRecipe: carrier.recipe.digest,
     originMm: plan.originMm,
@@ -487,7 +561,7 @@ async function prepareBearing(
         (n, b) => n + b.positions.byteLength + (b.normals?.byteLength ?? 0) + b.indices.byteLength,
         0,
       );
-    if (charge > scope.maxBytes) return unresolved("BudgetExceeded");
+    if (charge > allowance) return unresolved("BudgetExceeded");
     for (const piece of observed) {
       const layer = inPage(stock.layer, plan.originMm, piece.nativeMm);
       for (const part of deckPatches(piece.local, scope.edge.axis)) {
@@ -508,13 +582,22 @@ async function prepareBearing(
     layouts.push({ level, stock, digest: await sheetHashes(stock.layer) });
     if (!current()) return unresolved("Stale");
   }
-  const port = frontage
-    ? await proveFrontage(held, plan.originMm, widthMm, bedMm, observed, layouts, signal)
+  const port = aperture
+    ? await proveFrontage(
+        held,
+        commitment,
+        plan.originMm,
+        widthMm,
+        bedMm,
+        observed,
+        layouts,
+        signal,
+      )
     : undefined;
-  if (frontage && !port) return unresolved("IncompleteContext");
+  if (aperture && !port) return unresolved("IncompleteContext");
   if (port) {
     charge += port.bytes;
-    if (charge > scope.maxBytes) return unresolved("BudgetExceeded");
+    if (charge > allowance) return unresolved("BudgetExceeded");
   }
   const digest = await canonicalHash({
     ...common,
@@ -524,7 +607,7 @@ async function prepareBearing(
   signal.throwIfAborted();
   if (!current()) return unresolved("Stale");
   const lotSource =
-    port && frontage?.lotSource && observed.find(({ cell }) => compareCells(cell, port.page) === 0);
+    port && keepLot && observed.find(({ cell }) => compareCells(cell, port.page) === 0);
   const nominated = port && choice.plots.find(({ item }) => item.id === port.plot);
   return {
     kind: "BearingCandidate" as const,
@@ -535,7 +618,7 @@ async function prepareBearing(
     candidate,
     layouts,
     plots: choice.plots,
-    ...(port && { frontage: port, liveClaims: held.claims, tract: carrier.owner }),
+    ...(port && { frontage: port, tract: carrier.owner }),
     ...(lotSource &&
       nominated && {
         lotSource: {
@@ -545,6 +628,7 @@ async function prepareBearing(
           ground: lotSource.ground,
           obstacles: lotSource.obstacles,
           chart: held.chart,
+          frame: carrier.frame,
           seed: source.plan.seed,
           holdBudget: scope.maxBytes,
           flatLevelM: reviewedDatum,
@@ -579,7 +663,8 @@ export interface VerifiedRegionalFrontage {
  * No terrain is cropped by rewriting its vertices or projected into
  * a substitute flat supporting bed. */
 async function proveFrontage(
-  held: Held,
+  held: RegionalBearingSource,
+  commitment: string,
   originMm: Cell,
   widthMm: number,
   bedMm: number,
@@ -664,7 +749,7 @@ async function proveFrontage(
         headroomMm: frontageHeadroomMm,
         bytes,
       };
-      const digest = await canonicalHash({ aperture, measured, held: held.digest });
+      const digest = await canonicalHash({ aperture, measured, held: commitment });
       signal.throwIfAborted();
       return freezeData({ ...aperture, digest });
     }

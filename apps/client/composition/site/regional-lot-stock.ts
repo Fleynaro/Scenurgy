@@ -28,7 +28,11 @@ import type { AssetBinding, WorldJournal } from "@scenurgy/world";
 import { fingerprint } from "../../rendering/site/display-hash";
 import { readPlacedStockSurfaces } from "../../rendering/site/physical-surfaces";
 import { sheetBytes, sheetHashes, type Sheet } from "../../rendering/site/transport/streams";
-import type { RegionalBearingServices } from "./regional-bearing";
+import type {
+  inspectRegionalCandidateBearing,
+  RegionalBearingServices,
+  VerifiedRegionalFrontage,
+} from "./regional-bearing";
 import { restoreRegionalFrontage } from "./regional-frontage";
 
 const streams = ["geometry", "collision"] as const;
@@ -239,6 +243,115 @@ export async function measureRegionalLot(
   if (!retained?.lotSource || !retained.roadTiers || !retained.roadOriginMm || !retained.liveClaims)
     return reason("IncompleteContext");
   const { lotSource: ground, liveClaims, frontage, roadTiers, roadOriginMm } = retained;
+  const keys = await canonicalHash({
+    road,
+    plot: ground.lot.item.id,
+    hold: retained.used.obligation,
+  });
+  const result = await measureLotConstruction(
+    kit,
+    {
+      ground,
+      frontage,
+      roadTiers,
+      roadOriginMm,
+      road,
+      terrainOwner: retained.witness.owner,
+      frame: retained.asset.frame,
+      roadDigest: retained.asset.recipe.digest,
+      lot: parseDurableId("regionparcel:" + keys, ""),
+      approach: parseDurableId("regionparcel-ramp:" + keys, ""),
+      allowance: ground.holdBudget,
+    },
+    current,
+    signal,
+  );
+  return result.kind === "Measured"
+    ? { ...result, road: retained.asset, old: retained.used, claims: liveClaims }
+    : result;
+}
+
+type ProposedBearing = Extract<
+  Awaited<ReturnType<typeof inspectRegionalCandidateBearing>>,
+  { kind: "BearingCandidate" }
+>;
+
+/** Prepare the genuine same registered lot, ramp and aperture before any
+ * durable owner exists. Trial identifiers only keep the separation of
+ * indexed structures in the independent geometry verifier.
+ * @param kit - Exact signed edition. @param bearing - Checked detached road/soil.
+ * @param current - Original read still live. @param signal - Trial lifetime.
+ * @param allowance - Bytes remaining after metering the road.
+ * @returns Physical proof, never a valid SDK binding or World request. */
+export async function measureRegionalCandidateLot(
+  kit: SiteInstallation,
+  bearing: ProposedBearing,
+  current: () => boolean,
+  signal: AbortSignal,
+  allowance: number,
+) {
+  const { candidate, tract, frontage, lotSource: ground, evidence } = bearing;
+  const [near, far] = bearing.layouts;
+  if (!tract || !frontage || !ground || !near || !far) return reason("IncompleteContext");
+  const keys = await canonicalHash({ bearing: bearing.digest, plot: ground.lot.item.id });
+  return measureLotConstruction(
+    kit,
+    {
+      ground,
+      frontage,
+      roadTiers: [near.stock.layer, far.stock.layer],
+      roadOriginMm: evidence.originMm,
+      road: candidate,
+      terrainOwner: tract,
+      frame: ground.frame,
+      roadDigest: bearing.digest,
+      lot: parseDurableId("regiontrial-parcel:" + keys, ""),
+      approach: parseDurableId("regiontrial-ramp:" + keys, ""),
+      allowance,
+    },
+    current,
+    signal,
+  );
+}
+
+interface DryLotConstructionInput {
+  readonly ground: NonNullable<ProposedBearing["lotSource"]>;
+  readonly frontage: VerifiedRegionalFrontage;
+  readonly roadTiers: readonly [Sheet, Sheet];
+  readonly roadOriginMm: Cell;
+  readonly road: DurableId;
+  readonly terrainOwner: DurableId;
+  readonly frame: DurableId;
+  readonly roadDigest: string;
+  readonly lot: DurableId;
+  readonly approach: DurableId;
+  readonly allowance: number;
+}
+
+/** Use identical stock, tolerances and immutable source checks in authoring
+ * and in bounded qualification. No occupancy or grant is issued here.
+ * @param kit - Exact installed native recipes. @param input - Already measured inputs.
+ * @param current - Source fence. @param signal - Preparation lifetime. */
+async function measureLotConstruction(
+  kit: SiteInstallation,
+  {
+    ground,
+    frontage,
+    roadTiers,
+    roadOriginMm,
+    road,
+    terrainOwner,
+    frame,
+    roadDigest,
+    lot,
+    approach,
+    allowance,
+  }: DryLotConstructionInput,
+  current: () => boolean,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (!current()) return reason("Stale");
   // Reusing an existing level construction profile does not imply a method
   // to grade or replace a rolling slope. This first host accepts a cold
   // original flat zero datum in both actual support streams.
@@ -268,10 +381,7 @@ export async function measureRegionalLot(
   const soilFrame = localShift(ground.nativeMm, originMm, turn);
   const soil = rebase(ground.ground, soilFrame);
   const pitch = chart.pitchMm / 1000;
-  const materialBudget = Math.min(ground.holdBudget, award);
-  const keys = await canonicalHash({ road, plot: item.id, hold: retained.used.obligation });
-  const lot = parseDurableId("regionparcel:" + keys, "");
-  const approach = parseDurableId("regionparcel-ramp:" + keys, "");
+  const materialBudget = Math.min(ground.holdBudget, award, allowance);
   const built = [];
   let charge = sheetBytes(soil) + sheetBytes(ground.ground);
   for (const [i, detail] of levels.entries()) {
@@ -300,7 +410,7 @@ export async function measureRegionalLot(
     const body = aabb([...geometry.batches, hit]);
     if (!door || !body || body.max[2] !== target[2]) return reason("Aperture");
     const request = {
-      frame: retained.asset.frame,
+      frame,
       owner: approach,
       bedM: 0,
       fromM: from,
@@ -312,7 +422,7 @@ export async function measureRegionalLot(
     const survey = {
       from: { id: road, frame: request.frame, ...rebase(approachStock, roadFrame) },
       to: { id: lot, frame: request.frame, ...door },
-      foundation: { id: retained.witness.owner, frame: request.frame, ...soil },
+      foundation: { id: terrainOwner, frame: request.frame, ...soil },
       obstacles: [],
     };
     const join = buildMeasuredPavementJoin(request, survey, signal);
@@ -345,6 +455,9 @@ export async function measureRegionalLot(
   }
   const [near, far] = built;
   if (!near || !far || !current()) return reason("IncompleteContext");
+  // Different visible tiers may simplify shape, but must expose the exact
+  // same local apron at the far end of this single authoritative contact.
+  if (near.target.some((n, i) => n !== far.target[i])) return reason("Aperture");
   const bounds = aabb(
     built.flatMap(({ geometry, contact, join }) => [
       ...geometry.batches,
@@ -393,7 +506,7 @@ export async function measureRegionalLot(
     max: [outward(0, "max"), outward(1, "max")],
   };
   const seal = await canonicalHash({
-    old: retained.asset.recipe.digest,
+    old: roadDigest,
     port: frontage.digest,
     originMm,
     use,
@@ -417,11 +530,8 @@ export async function measureRegionalLot(
     near,
     far,
     soil,
-    road: retained.asset,
     roadContact: reframe(roadTiers[0].collision, roadFrame),
-    old: retained.used,
     port: frontage,
-    claims: liveClaims,
     from,
     seal,
     charge,

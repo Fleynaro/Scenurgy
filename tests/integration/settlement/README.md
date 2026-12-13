@@ -7,6 +7,13 @@ cold signed sites. The [rim check](through-rim.ts) measures both drawing
 schedules against the adjacent terrain and the [native walk](through-walk.ts)
 returns after a non-cardinal, daylight-to-daylight passage.
 
+[Far regional selection](site-regional-selection.test.ts) checks an abstract
+housing scope on two unpainted distant region pairs, cold opposite arrivals,
+an altered original Worker packet and a real competing held rectangle. The
+alternate uses the same ordinary claim, native road and reachable dwelling
+publications and verifies that an independent old hold and the old terrain
+remain unchanged.
+
 [Independent channel grades](incised-karst.test.ts) check the same dry
 footprints and all displayed exterior triangles before and after a
 1.2 installation. [Cold rays](incision-path.ts) measure half-stride

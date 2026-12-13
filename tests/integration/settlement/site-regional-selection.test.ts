@@ -1,0 +1,474 @@
+import { assert, expect, it } from "vitest";
+import {
+  GenerationGateway,
+  parseDurableId,
+  parseWorldSeed,
+  type PlanarBounds,
+} from "@scenurgy/contracts";
+import { latticeBounds, maxNumericMeshEvidenceItems } from "@scenurgy/generation";
+import { siteRoot, type Cell, type SiteGeometry } from "@scenurgy/settlement-pack";
+import { centeredSiteClaimChart, planSiteFrontier } from "@scenurgy/settlement-pack/frontier";
+import {
+  planRegionalDiscoveryScope,
+  regionalSettlementCapability,
+  regionalSettlementFootprint,
+  siteDiscoveryPartition,
+  trialRegionalSettlement,
+} from "@scenurgy/settlement-pack/regional-discovery";
+import {
+  restoreSite,
+  siteAuthority,
+  siteDraft,
+  siteFrame,
+  siteGeneration,
+  type SiteInstallation,
+} from "@scenurgy/settlement-pack/specialists";
+import { Telemetry } from "@scenurgy/telemetry";
+import { WorldJournal } from "@scenurgy/world";
+import { installPinnedSiteProviders } from "../../../apps/client/composition/site-installation";
+import { nativeStandardPins } from "../../../apps/client/composition/site/native-connect.edition";
+import {
+  selectRegionalSettlement,
+  type RegionalSelectionPolicy,
+} from "../../../apps/client/composition/site/regional-selection";
+import {
+  measuredChoiceHoldSitePack,
+  reopenHeldSettlement,
+  reserveReviewedSettlement,
+  reviewSelectedSettlementHold,
+  settlementHoldSitePack,
+} from "../../../apps/client/composition/settlement-hold";
+import {
+  measuredRegionalClaim,
+  withMeasuredRegionalClaim,
+} from "../../../apps/client/composition/regional-reservations";
+import { nativeConnectSitePack } from "../../../apps/client/composition/transport/native-connect-contract";
+import {
+  regionalFrontageSitePack,
+  reviewRegionalFrontage,
+  submitRegionalFrontage,
+} from "../../../apps/client/composition/site/regional-frontage";
+import {
+  regionalLotSitePack,
+  restoreRegionalLot,
+  reviewRegionalLot,
+  submitRegionalLot,
+} from "../../../apps/client/composition/site/regional-lot";
+import { transport } from "../assets/site-transport";
+
+const id = (s: string) => parseDurableId("regional-selection:" + s, "");
+
+/** Start the ordinary Seed/Director path with no road, plot, water, or painted goal. */
+async function original(kit: SiteInstallation, relief: number, signal: AbortSignal, seed = 771281) {
+  const root = {
+    world: id("region"),
+    timeline: id("director"),
+    revision: 0,
+    nextSequence: 1,
+    writerEpoch: 1,
+    seed: parseWorldSeed(seed),
+    catalog: kit.metadata.lock,
+  };
+  const world = new WorldJournal(root);
+  const entry = await siteGeneration(world, undefined, { installation: kit });
+  const accepted = await entry.handle(
+    siteDraft(root, {
+      size: 24,
+      cellSize: 4,
+      relief,
+      vegetation: 0,
+      style: { hue: 48, period: 0.27, richness: 0.45 },
+      lakes: 0,
+      rivers: 0,
+      features: [],
+      samples: [],
+      items: [],
+      links: [],
+      courses: [],
+    }),
+    signal,
+  );
+  assert(accepted.kind === "Committed", JSON.stringify(accepted));
+  const policy: RegionalSelectionPolicy = {
+    discovery: {
+      world: root.world,
+      seed: root.seed,
+      catalog: root.catalog,
+      frame: siteFrame,
+      partition: siteDiscoveryPartition,
+      capability: regionalSettlementCapability,
+      mode: "discover",
+      regions: { min: [-180_000, -180_000], end: [180_000, 180_000] },
+      blocked: [],
+      maxSamples: 1024,
+      maxPages: 4,
+      maxBytes: 3 * 1024 * 1024,
+    },
+    demand: { type: "built:Housing", floors: [1, 2], count: [2, 2] },
+    pavementWidthMm: 2000,
+  };
+  return { root, world, policy, saved: world.captureRootCheckpoint() };
+}
+
+it("selects actual route, threshold and stock independently of request order and cold source", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalLotSitePack,
+  ]);
+  const { root, world, policy, saved } = await original(kit, 0, signal);
+  const cold = WorldJournal.recover(root, structuredClone(saved));
+  const telemetry = new Telemetry("test.regional-selection", false);
+  const span = telemetry.start("unpainted.choices");
+  const a = transport(telemetry, kit);
+  const b = transport(telemetry, kit);
+  const reads = (lane: ReturnType<typeof transport>) => ({
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  });
+  try {
+    const regions: readonly Cell[] = [
+      [-91_001, 54_000],
+      [64_100, -86_000],
+    ];
+    const seen = [];
+    for (const region of regions) {
+      const chosen = await selectRegionalSettlement(world, kit, policy, region, reads(a), signal);
+      assert(chosen.kind === "Qualified", JSON.stringify(chosen));
+      seen.push(chosen);
+      expect(chosen.frontage.widthMm).toBe(1500);
+      expect(chosen.venue.provider).toBe("built:build.Dwelling");
+      expect(chosen.venue.from[1]).toBe(0.125);
+      expect(chosen.venue.to[1]).toBe(Math.fround(0.045));
+      expect(chosen.venue.tiers).toHaveLength(2);
+      expect(chosen.road.map((r) => r.level)).toEqual([0, 2]);
+      expect(chosen.pages).toHaveLength(2);
+      expect(chosen.budget.qualifiedCharge).toBeLessThan(chosen.budget.allocatedBytes);
+      expect(chosen.budget.stationReads).toBe(1024);
+      expect(Math.hypot(...chosen.venue.originMm) / 1000).toBeGreaterThan(5_000_000);
+    }
+    await Promise.all(
+      [...seen].reverse().map(async (chosen) => {
+        const other = regions.some((r) => r.join(":") === chosen.edge.lower.join(":"))
+          ? chosen.edge.upper
+          : chosen.edge.lower;
+        await expect(
+          selectRegionalSettlement(cold, kit, policy, other, reads(b), signal),
+        ).resolves.toEqual(chosen);
+      }),
+    );
+    expect(new Set(seen.map((s) => s.edgeKey)).size).toBe(2);
+    expect(new Set(seen.map((s) => s.choice)).size).toBe(2);
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+    expect(cold.captureRootCheckpoint()).toEqual(saved);
+    expect(a.packets.filter((n) => n > 0)).toHaveLength(4);
+    expect(b.packets.filter((n) => n > 0).length).toBeLessThanOrEqual(4);
+    expect(b.packets.reduce((a, n) => a + n, 0)).toBe(a.packets.reduce((a, n) => a + n, 0));
+    expect(a.detached() && b.detached()).toBe(true);
+
+    // Unknown data zeroes trust in the actual signed response. Neither a
+    // corrupted nor deliberately unapproved scope can authorize anything.
+    const corrupt = transport(telemetry, kit, (reply) => {
+      if (typeof reply !== "object" || !reply || !("value" in reply)) return;
+      const data = reply.value as { readonly geometry?: SiteGeometry } | undefined;
+      const ground = data?.geometry?.batches.find((part) =>
+        part.parts.some((r) => r.part === "ground"),
+      );
+      if (ground) ground.positions[1] = 0.25;
+    });
+    try {
+      const first = regions[0];
+      assert(first);
+      await expect(
+        selectRegionalSettlement(
+          world,
+          kit,
+          { ...policy, discovery: { ...policy.discovery, mode: "forbid" } },
+          first,
+          reads(corrupt),
+          signal,
+        ),
+      ).resolves.toEqual({ kind: "Refused", reason: "Forbidden" });
+      await expect(
+        selectRegionalSettlement(
+          world,
+          kit,
+          { ...policy, discovery: { ...policy.discovery, maxSamples: 1023 } },
+          first,
+          reads(corrupt),
+          signal,
+        ),
+      ).resolves.toEqual({ kind: "Unresolved", reason: "BudgetExceeded" });
+      expect(corrupt.sent).toHaveLength(0);
+      await expect(
+        selectRegionalSettlement(world, kit, policy, first, reads(corrupt), signal),
+      ).resolves.toMatchObject({ kind: "Unresolved", reason: "IncompleteContext" });
+      expect(corrupt.packets.filter((n) => n > 0)).toHaveLength(1);
+      expect(world.captureRootCheckpoint()).toEqual(saved);
+    } finally {
+      corrupt.pool.dispose();
+    }
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("regional choice evidence", seen);
+  } finally {
+    a.pool.dispose();
+    b.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);
+
+/** Independent ordinary held-space command, not a synthetic World mutation.
+ * It protects a small real piece of land from the first-ranked alternative. */
+async function occupyOne(
+  world: WorldJournal,
+  kit: SiteInstallation,
+  station: Cell,
+  chart: NonNullable<ReturnType<typeof centeredSiteClaimChart>>,
+  signal: AbortSignal,
+) {
+  const before = world.snapshot(),
+    authority = siteAuthority(before.head, kit);
+  const [from] = world.read().occupancy(siteFrame, 3).assets;
+  assert(from);
+  const pitch = chart.pitchMm / 1000;
+  const at = latticeBounds(station, [station[0] + 1, station[1] + 1], pitch, chart.originMm);
+  const [x, z] = at.min;
+  const rectangle: PlanarBounds = {
+    min: [x + 0.4, z + 0.4],
+    max: [x + 0.525, z + 0.525],
+  };
+  const claim = await measuredRegionalClaim(before, authority, id("protected-survey"), {
+    owner: from.owner,
+    ownerType: siteRoot,
+    carrierRecipe: from.recipe.digest,
+    frame: siteFrame,
+    partition: "tests:independent-local-survey/v1",
+    edge: [0, ...station],
+    envelope: at,
+    rectangles: [rectangle],
+    evidence: { station, reason: "Protected external maintenance footprint" },
+  });
+  const admitted = await new GenerationGateway(kit.metadata, authority).admit(claim.draft);
+  assert(admitted.kind === "Admitted");
+  const host = await siteGeneration(world, undefined, {
+    installation: kit,
+    compose: (base) =>
+      withMeasuredRegionalClaim(base, claim, admitted.hash, async (snapshot) => {
+        if (snapshot.view.asset(from.owner) !== from) return false;
+        const { request, plan } = await restoreSite(world, undefined, kit);
+        const reopened = planSiteFrontier(request, plan, kit.stock, kit);
+        if (reopened.kind !== "Planned") return false;
+        const land = reopened.sample(...station);
+        return Number.isFinite(land.y) && !land.excluded && !land.road && !land.water;
+      }),
+  });
+  const placed = await host.handle(claim.draft, signal, { ...claim.expected, hash: admitted.hash });
+  assert(placed.kind === "Committed", JSON.stringify(placed));
+  return world.read().occupancy(siteFrame, 4).reservations[0];
+}
+
+it("skips a conflicting real hold and builds the other approved engine-selected far premises", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalLotSitePack,
+    measuredChoiceHoldSitePack,
+  ]);
+  const { root, world, policy } = await original(kit, 0, signal);
+  const telemetry = new Telemetry("test.regional-selection-recovery", false);
+  const span = telemetry.start("same.writer");
+  const lane = transport(telemetry, kit);
+  const services = {
+    pool: { prepareAfterAdmission: lane.pool },
+    telemetry,
+    trace: telemetry.inject(span),
+  };
+  const region: Cell = [-91_001, 54_000];
+  try {
+    const best = await selectRegionalSettlement(world, kit, policy, region, services, signal);
+    assert(best.kind === "Qualified", JSON.stringify(best));
+    expect(best.rank).toBe(0);
+
+    const [carrier] = world.read().occupancy(siteFrame, 3).assets;
+    const restored = await restoreSite(world, undefined, kit);
+    const source = planSiteFrontier(restored.request, restored.plan, kit.stock, kit);
+    const chart = centeredSiteClaimChart(restored.plan);
+    const scope = planRegionalDiscoveryScope(
+      policy.discovery,
+      policy.discovery,
+      regionalSettlementCapability,
+      [best.edge.lower, best.edge.upper],
+    );
+    assert(carrier && source.kind === "Planned" && chart && scope.kind === "Scoped");
+    const trial = await trialRegionalSettlement(
+      scope,
+      source,
+      kit,
+      carrier.recipe.digest,
+      policy.demand,
+      signal,
+    );
+    assert(trial.kind === "Proposed" && trial.digest === best.candidate);
+    const [first, alternate] = trial.alternatives;
+    assert(first && alternate);
+    const firstFootprint = regionalSettlementFootprint(scope.edge.axis, first);
+    const alternateFootprint = regionalSettlementFootprint(scope.edge.axis, alternate);
+    assert(firstFootprint && alternateFootprint);
+    const alternateCells = new Set(alternateFootprint.map((p) => p.join(":")));
+    const blocked = firstFootprint.find((p) => !alternateCells.has(p.join(":")));
+    assert(blocked);
+    const protectedClaim = await occupyOne(world, kit, blocked, chart, signal);
+    assert(protectedClaim);
+    const afterProtected = world.captureRootCheckpoint();
+    await expect(reviewSelectedSettlementHold(world, best, id("stale"), signal)).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+    const backup = await selectRegionalSettlement(world, kit, policy, region, services, signal);
+    assert(backup.kind === "Qualified", JSON.stringify(backup));
+    expect(backup.rank).toBe(1);
+    expect(backup.choice).toBe(alternate.id);
+    expect(backup.attempted).toMatchObject([
+      { choice: first.id, outcome: "Occupied", allowance: 0 },
+      { choice: alternate.id, outcome: "Qualified" },
+    ]);
+    const opposite =
+      region.join(":") === backup.edge.lower.join(":") ? backup.edge.upper : backup.edge.lower;
+    const coldSelection = WorldJournal.recover(root, structuredClone(afterProtected));
+    await expect(
+      selectRegionalSettlement(coldSelection, kit, policy, opposite, services, signal),
+    ).resolves.toEqual(backup);
+    expect(world.captureRootCheckpoint()).toEqual(afterProtected);
+    await expect(
+      reviewSelectedSettlementHold(world, { ...backup }, id("copy"), signal),
+    ).resolves.toEqual({
+      kind: "Unresolved",
+      reason: "Stale",
+    });
+
+    const review = await reviewSelectedSettlementHold(
+      world,
+      backup,
+      id("reviewed-spatial-choice"),
+      signal,
+    );
+    assert(review.kind === "Review", JSON.stringify(review));
+    expect(review.settlementAlternative).toBe(backup.choice);
+    expect(world.captureRootCheckpoint()).toEqual(afterProtected);
+    const hold = await reserveReviewedSettlement(world, review, signal);
+    assert(hold.kind === "Committed", JSON.stringify(hold));
+    // Existing publisher/ordinary atomic World events re-measure and adopt the
+    // selected route and then dwelling. Nothing consumes the independent hold.
+    const shared = await reviewRegionalFrontage(
+      world,
+      kit,
+      review.edge,
+      backup.pavementWidthMm,
+      id("selected-access"),
+      services,
+      signal,
+    );
+    assert(shared.kind === "Review", JSON.stringify(shared));
+    const road = await submitRegionalFrontage(world, shared, signal);
+    assert(road.kind === "Committed", JSON.stringify(road));
+    const premises = await reviewRegionalLot(
+      world,
+      kit,
+      shared.owner,
+      id("selected-premises"),
+      services,
+      signal,
+    );
+    assert(premises.kind === "Review", JSON.stringify(premises));
+    const house = await submitRegionalLot(world, premises, signal);
+    assert(house.kind === "Committed", JSON.stringify(house));
+    expect(world.read().reservation(protectedClaim.id)).toBe(protectedClaim);
+    expect(world.read().asset(carrier.owner)).toBe(carrier);
+    expect(world.head().revision).toBe(5);
+    const saved = world.captureRootCheckpoint();
+    const recovered = WorldJournal.recover(root, structuredClone(saved));
+    const native = await restoreRegionalLot(recovered, kit, premises.owner, services, signal);
+    assert(native);
+    expect(native.checked.originMm).toEqual(backup.venue.originMm);
+    expect(native.checked.port.worldMm).toEqual(backup.frontage.worldMm);
+    expect(native.checked.from).toEqual(backup.venue.from);
+    expect(native.checked.near.target).toEqual(backup.venue.to);
+    expect(native.checked.far.target).toEqual(backup.venue.to);
+    // The occupied fallback really exceeded the legacy single-vector hash cap.
+    // Its native topology, exact bound indices and provider are still identical.
+    expect(
+      Math.max(
+        native.checked.near.contact.positions.length,
+        native.checked.near.contact.indices.length,
+      ),
+    ).toBeGreaterThan(maxNumericMeshEvidenceItems);
+    const exactRoad = recovered.read().asset(shared.owner);
+    const exactLot = recovered.read().asset(premises.owner);
+    assert(exactRoad && exactLot);
+    const retained = await reopenHeldSettlement(
+      recovered,
+      kit,
+      review.edge,
+      signal,
+      exactRoad,
+      exactLot,
+    );
+    assert(retained.kind === "Source", JSON.stringify(retained.kind));
+    expect(retained.choice.id).toBe(backup.choice);
+    expect(recovered.captureRootCheckpoint()).toEqual(saved);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("selected after occupancy", {
+        first: best.venue.originMm,
+        selected: backup.venue.originMm,
+        edge: backup.edge,
+        budget: backup.budget,
+        refusal: backup.attempted[0],
+      });
+  } finally {
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);
+
+it("does not turn a verified regional soil slope into a publishable dry edge", async () => {
+  const signal = new AbortController().signal;
+  const kit = await installPinnedSiteProviders(nativeStandardPins, [
+    settlementHoldSitePack,
+    nativeConnectSitePack,
+    regionalFrontageSitePack,
+    regionalLotSitePack,
+  ]);
+  const { world, policy, saved } = await original(kit, 0.75, signal, 1121231);
+  const telemetry = new Telemetry("test.regional-selection-earthworks", false);
+  const span = telemetry.start("unpainted.relief");
+  const lane = transport(telemetry, kit);
+  try {
+    const result = await selectRegionalSettlement(
+      world,
+      kit,
+      policy,
+      [-91_001, 54_000],
+      { pool: { prepareAfterAdmission: lane.pool }, telemetry, trace: telemetry.inject(span) },
+      signal,
+    );
+    assert(
+      result.kind === "Unresolved" && result.reason === "NeedsEarthworks",
+      JSON.stringify(result),
+    );
+    const changed = result.attempted.find((a) => a.earthworks)?.earthworks;
+    assert(changed);
+    expect(changed.upperM - changed.lowerM).toBeGreaterThan(0.01);
+    expect(changed.pages).toBeGreaterThan(1);
+    expect(world.captureRootCheckpoint()).toEqual(saved);
+    if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+      console.log("regional slope refusal", result);
+  } finally {
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+  }
+}, 30_000);

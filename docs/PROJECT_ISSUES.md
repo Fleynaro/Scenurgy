@@ -1073,6 +1073,8 @@ An independent mixed-use survey exposed numeric rejection of exact cell distance
 
 **One reachable held dwelling, 2026-12-13.** The [parcel recipient](../apps/client/composition/site/README.md#reach-an-existing-held-dwelling-from-the-owned-frontage) uses the installed building emitter and actual apron, checks the original bedding and the supported two-height seam and atomically binds one new SDK housing shell under the existing F11 writer. This positive test does not authorize general settlement placement, interior activity, ground changes or default player-triggered publication.
 
+**Engine-selected far premises, 2026-12-13.** The opt-in [regional qualifier](../apps/client/composition/site/README.md#choose-a-regional-settlement-before-nominating-geometry) chooses a native supported road and one reachable lot at an unpainted region's canonical edge, given only a coarse address and abstract demand. Cold reversed regional visits agree. An actual competing hold rejects the preferred footprint; a separate review of the checked alternative goes through the original claim, road and dwelling transactions, preserving the independent hold and recovering the exact heights. This does not authorize generation on flight, create an inter-region road network, grade nonlevel land, or remove the current bounded complete census. P20 remains `IN_PROGRESS`.
+
 ### P20-deps
 
 **Locked dependency audit findings**

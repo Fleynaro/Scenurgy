@@ -7,11 +7,12 @@ import {
   type GeometryBatch,
   type SurfaceSlot,
 } from "@scenurgy/asset-sdk";
-import { canonicalHash, parseLocalId, parseSymbol } from "@scenurgy/contracts";
-import { sealNumericMeshBuffer } from "@scenurgy/generation";
+import { ContractFault, canonicalHash, parseLocalId, parseSymbol } from "@scenurgy/contracts";
+import { maxNumericMeshEvidenceItems, sealNumericMeshBuffer } from "@scenurgy/generation";
 import { siteRangeBehavior } from "@scenurgy/settlement-pack";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import type { AssetBinding, WorldHead } from "@scenurgy/world";
+import { measuredChoiceHoldSitePack } from "../settlement-hold";
 import { nativeIndexedDraw } from "../transport/native-connect-stock";
 import type { measureRegionalLot } from "./regional-lot-stock";
 
@@ -37,23 +38,37 @@ const orientations = [
   [0, -q, 0, q],
 ] as const;
 
-/**
- * Author an SDK construction from complete previously inspected stock,
- * independent actual native contact and the exact apron bridge. Historical
- * Site placement recipe metadata has no SDK contact or bounds; it cannot
- * be promoted by a cast. Preserve native material/part ranges and display
- * payloads at their original detail, and one exact contact mesh separately.
- */
-export async function bindMeasuredRegionalLot(
-  head: WorldHead,
-  kit: SiteInstallation,
-  check: MeasuredLot,
-  intent: string,
-) {
-  const { row, near, far, lot, bounds, originMm, turn, road, old, port, seal, item } = check;
+type NativeLotShape = Pick<MeasuredLot, "bounds" | "from" | "item" | "near" | "far" | "row">;
+type NativeVector = Parameters<typeof sealNumericMeshBuffer>[0];
+const maxColliderBands = 4;
+
+/** Hash ordered indexed buffers in small native bands only for the opted-in
+ * edition. Never split the physics topology itself. The original short
+ * vector evidence and archived collider digests remain byte-for-byte equal.
+ * @param vector - Original validated native positions or indices.
+ * @param banding - Whether this exact catalog declared the newer reader.
+ * @returns A finite canonical witness or no value for unsupported input. */
+async function sealColliderVector(vector: NativeVector, banding: boolean) {
+  const n = maxNumericMeshEvidenceItems;
+  if (!(vector.buffer instanceof ArrayBuffer) || !vector.length) return undefined;
+  if (vector.length <= n) return sealNumericMeshBuffer(vector);
+  if (!banding || vector.length > maxColliderBands * n) return undefined;
+  const ordered = [];
+  for (let offset = 0; offset < vector.length; offset += n)
+    ordered.push(await sealNumericMeshBuffer(vector.subarray(offset, offset + n)));
+  return { edition: "site:collider-bands/v1", items: vector.length, ordered };
+}
+
+/** Prepare one attributed shell and independent native collider pair without
+ * pretending a detached stock preview has a committed road or parcel owner.
+ * Both the preliminary and World paths validate this same common SDK shape.
+ * @param kit - Measured installation. @param check - Indexed dry lot geometry.
+ * @returns Verified SDK inputs bounded by existing renderer and collider caps. */
+async function prepareShape(kit: SiteInstallation, check: NativeLotShape) {
+  const { row, near, far, bounds, item } = check;
   const packageName = row.provider.split(":")[0];
   const pin = packageName && kit.metadata.packPin(packageName);
-  if (!pin) return;
+  if (!pin) return undefined;
   const outputType = parseSymbol(row.type, "");
   const memberships = new Map<string, { part: AssetPart; slot: SurfaceSlot }>();
   const label = (material: string, part: string) => material + "/" + part;
@@ -114,34 +129,30 @@ export async function bindMeasuredRegionalLot(
     { id: core, mesh: near.contact },
     { id: link, mesh: near.join.collision },
   ];
-  const colliders = await Promise.all(
-    physical.map(async ({ id, mesh }) => ({
+  const allowBands =
+    kit.metadata
+      .packPin(measuredChoiceHoldSitePack.namespace)
+      ?.version.startsWith(measuredChoiceHoldSitePack.version + "-") === true;
+  let scratchBytes = 0;
+  const colliders = [];
+  for (const { id, mesh } of physical) {
+    // A single canonical band is copied and hashed at a time. Reserve this
+    // bounded scratch separately from the already accounted native buffers.
+    const budget = (v: NativeVector) =>
+      Math.min(v.length, maxNumericMeshEvidenceItems) * v.BYTES_PER_ELEMENT;
+    scratchBytes = Math.max(scratchBytes, budget(mesh.positions), budget(mesh.indices));
+    const positions = await sealColliderVector(mesh.positions, allowBands);
+    const indices = await sealColliderVector(mesh.indices, allowBands);
+    if (!positions || !indices) return undefined;
+    colliders.push({
       id,
       part: id,
       pose: identity,
       response: "solid" as const,
-      shape: {
-        kind: "mesh" as const,
-        digest: await canonicalHash(
-          await Promise.all([
-            sealNumericMeshBuffer(mesh.positions),
-            sealNumericMeshBuffer(mesh.indices),
-          ]),
-        ),
-      },
-    })),
-  );
-  const construction: AssetConstruction & {
-    readonly regionalLot: {
-      readonly edition: string;
-      readonly road: typeof road.owner;
-      readonly routeRecipe: string;
-      readonly hold: typeof old.obligation;
-      readonly port: string;
-      readonly seal: string;
-      readonly features: Readonly<Record<string, string>>;
-    };
-  } = {
+      shape: { kind: "mesh" as const, digest: await canonicalHash([positions, indices]) },
+    });
+  }
+  const coreShape: AssetConstruction = {
     schemaVersion: 1,
     bounds,
     accuracy: "exact",
@@ -185,20 +196,28 @@ export async function bindMeasuredRegionalLot(
         0,
       ),
     })),
-    regionalLot: {
-      edition: regionalLotEdition,
-      road: road.owner,
-      routeRecipe: road.recipe.digest,
-      hold: old.obligation,
-      port: port.digest,
-      seal,
-      features: Object.fromEntries([...keys].map(([key, id]) => [id, key])),
-    },
   };
+  const features = Object.fromEntries([...keys].map(([key, id]) => [id, key]));
+  return { pin, outputType, coreShape, features, physical, prepared, scratchBytes };
+}
+
+type LotShape = NonNullable<Awaited<ReturnType<typeof prepareShape>>>;
+
+/** @param catalog - Current exact metadata digest. @param intent - detached or admitted identity.
+ * @param provider - Allocated installed stock address. @param shape - Checked indexed shape.
+ * @param construction - Shape alone, or same shape plus real retained dependencies.
+ * @returns SDK recipe only after both indexed optical tiers independently validate. */
+async function validateShape(
+  catalog: WorldHead["catalog"],
+  intent: string,
+  provider: string,
+  { outputType, pin, prepared }: LotShape,
+  construction: AssetConstruction,
+) {
   const recipe = await sealAssetRecipe({
-    provider: parseSymbol(row.provider, ""),
+    provider: parseSymbol(provider, ""),
     outputType,
-    catalog: head.catalog,
+    catalog,
     packageDigest: pin.digest,
     dependencyFingerprint: intent,
     recipeVersion: 1,
@@ -212,12 +231,71 @@ export async function bindMeasuredRegionalLot(
       level,
       geometry: draws,
     });
-  const asset: AssetBinding = {
-    schemaVersion: 1,
-    frame: road.frame,
-    owner: lot,
-    pose: { position: [originMm[0] / 1000, 0, originMm[1] / 1000], rotation: orientations[turn] },
-    recipe,
-  };
-  return { asset, geometry: prepared.map(({ draws }) => draws), contacts: physical };
+  return recipe;
+}
+
+/** @param kit - Exact build and receipt pin. @param check - Physically measured stock.
+ * @param candidate - Seed-scoped trial digest used solely for dry SDK readback.
+ * @returns Checked digest and scratch, but no World asset binding or authorization. */
+export async function certifyRegionalLotShape(
+  kit: SiteInstallation,
+  check: NativeLotShape,
+  candidate: string,
+) {
+  try {
+    const shape = await prepareShape(kit, check);
+    if (!shape) return undefined;
+    const recipe = await validateShape(
+      kit.metadata.lock,
+      candidate,
+      check.row.provider,
+      shape,
+      shape.coreShape,
+    );
+    return { digest: recipe.digest, scratchBytes: shape.scratchBytes };
+  } catch (error) {
+    if (error instanceof ContractFault || error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
+/** Author the already measured exact SDK shape with real retained World
+ * road, port and hold identities. A provisional SDK shape cannot bind itself.
+ * @param head - Exact prior World. @param kit - Producing installation.
+ * @param check - Measured and captured held premises. @param intent - Admitted command digest. */
+export async function bindMeasuredRegionalLot(
+  head: WorldHead,
+  kit: SiteInstallation,
+  check: MeasuredLot,
+  intent: string,
+) {
+  const { row, lot, originMm, turn, road, old, port, seal } = check;
+  try {
+    const shape = await prepareShape(kit, check);
+    if (!shape) return undefined;
+    const construction = {
+      ...shape.coreShape,
+      regionalLot: {
+        edition: regionalLotEdition,
+        road: road.owner,
+        routeRecipe: road.recipe.digest,
+        hold: old.obligation,
+        port: port.digest,
+        seal,
+        features: shape.features,
+      },
+    };
+    const recipe = await validateShape(head.catalog, intent, row.provider, shape, construction);
+    const asset: AssetBinding = {
+      schemaVersion: 1,
+      frame: road.frame,
+      owner: lot,
+      pose: { position: [originMm[0] / 1000, 0, originMm[1] / 1000], rotation: orientations[turn] },
+      recipe,
+    };
+    return { asset, geometry: shape.prepared.map(({ draws }) => draws), contacts: shape.physical };
+  } catch (error) {
+    if (error instanceof ContractFault || error instanceof RangeError) return undefined;
+    throw error;
+  }
 }

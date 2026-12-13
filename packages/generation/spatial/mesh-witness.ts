@@ -1,12 +1,19 @@
 import type { GeometryBatch } from "@scenurgy/asset-sdk";
 
+/** Maximum individual vector hashed without explicit banding by a caller. */
+export const maxNumericMeshEvidenceItems = 40_000;
+
 type NumericMeshBuffer = Float32Array | Uint16Array | Uint32Array;
 
 /** @param input - Validated, CPU-owned vector from an indexed materialization.
  * @returns A size/type-qualified SHA-256 digest of canonical little-endian bytes.
  * Web Crypto hashes an owned copy, so a mutable output cannot change evidence across await. */
 export async function sealNumericMeshBuffer(input: NumericMeshBuffer) {
-  if (!(input.buffer instanceof ArrayBuffer) || input.length === 0 || input.length > 40_000)
+  if (
+    !(input.buffer instanceof ArrayBuffer) ||
+    input.length === 0 ||
+    input.length > maxNumericMeshEvidenceItems
+  )
     throw Error("Mesh evidence buffer outside admitted bounds");
   const bytes = new Uint8Array(input.byteLength),
     data = new DataView(bytes.buffer);

@@ -83,7 +83,11 @@ export type {
 } from "./execution/installed-layouts";
 export { buildFiniteLayoutProposal } from "./execution/finite-layout-proposal";
 export type { FiniteLayoutAssignment } from "./execution/finite-layout-proposal";
-export { sealNumericMeshBuffer, sealMeshLayer } from "./spatial/mesh-witness";
+export {
+  maxNumericMeshEvidenceItems,
+  sealNumericMeshBuffer,
+  sealMeshLayer,
+} from "./spatial/mesh-witness";
 export type { ContactRenderLayers } from "./spatial/mesh-witness";
 export { DetailResidency } from "./spatial/detail/residency";
 export type {
