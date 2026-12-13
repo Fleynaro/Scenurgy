@@ -9,7 +9,7 @@ import {
   type Role,
 } from "@scenurgy/contracts";
 import { nativeGroundFixture } from "@scenurgy/settlement-pack";
-import { blockPremisesLimit } from "@scenurgy/settlement-pack/frontier";
+import { blockPremisesLimit, frontierSide } from "@scenurgy/settlement-pack/frontier";
 import { siteAuthority, type SiteInstallation } from "@scenurgy/settlement-pack/specialists";
 import {
   projectProviderAlternatives,
@@ -128,6 +128,7 @@ export async function qualifySidewalkVerge(
 ): Promise<QualifiedSelection> {
   const span = observation?.child("site.sidewalk.verge.selection");
   const spent: Meter = { inventory: 0, reads: 0, measures: 0, nodes: 0, proofs: 0 };
+  let reusedSeats = 0;
   const debit = (meter: keyof Meter, units = 1) => {
     if (spent[meter] + units > limits[meter]) throw new Limit();
     spent[meter] += units;
@@ -153,6 +154,7 @@ export async function qualifySidewalkVerge(
     span?.finish(signal.aborted ? "cancelled" : status === "Failure" ? "error" : "ok", status, {
       "scenurgy.fixture.inventory": spent.inventory,
       "scenurgy.fixture.seats": spent.reads,
+      "scenurgy.fixture.seat_reuses": reusedSeats,
       "scenurgy.fixture.measured": spent.measures,
       "scenurgy.fixture.assignments": spent.nodes,
       "scenurgy.fixture.proofs": spent.proofs,
@@ -199,6 +201,29 @@ export async function qualifySidewalkVerge(
     if (!addresses.length) return unresolved("SearchExhausted");
     const boundRead = read,
       stations = addresses;
+    // The street and both indexed pavement tiers do not depend on the role,
+    // its seed or the chosen count. Reuse only the exact station/side in the
+    // currently open page under this read lifetime. Its receivers share one
+    // pair of page buffers; forget them before opening another page.
+    const seats = new Map<string, Awaited<ReturnType<typeof boundRead>>>();
+    let seatPage: string | undefined;
+    async function seat(address: SidewalkAddress) {
+      const page = address.at.map((n) => Math.floor(n / frontierSide)).join(":");
+      if (page !== seatPage) {
+        seats.clear();
+        seatPage = page;
+      }
+      const key = [...address.at, address.side].join(":");
+      if (seats.has(key)) {
+        reusedSeats++;
+        return seats.get(key);
+      }
+      debit("reads");
+      const lease = await boundRead(address);
+      if (current()) seats.set(key, lease);
+      return lease;
+    }
+
     // The cache contains only chosen footprint summaries, never geometry, and
     // is fenced to this source. Inventories can reuse already measured choices.
     const measured = new Map<string, readonly Choice[]>();
@@ -338,8 +363,7 @@ export async function qualifySidewalkVerge(
       if (cached) return cached;
       const found: Choice[] = [];
       measured.set(k, found);
-      debit("reads");
-      const lease = await boundRead(address);
+      const lease = await seat(address);
       if (
         !current() ||
         !lease?.freePageBytes ||

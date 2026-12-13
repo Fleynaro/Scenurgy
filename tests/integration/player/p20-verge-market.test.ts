@@ -2,6 +2,7 @@ import { assert, expect, it } from "vitest";
 import { applyPose } from "@scenurgy/asset-sdk";
 import {
   author,
+  canonicalHash,
   canonicalJson,
   parseDurableId,
   parseWorldSeed,
@@ -25,14 +26,18 @@ import {
   siteDraft,
   siteFrame,
 } from "@scenurgy/settlement-pack/specialists";
-import { WorldJournal } from "@scenurgy/world";
+import { fencePassage, inspectFenceOpening } from "@scenurgy/streetscape-pack/site-gate";
+import type { OperationObservation } from "@scenurgy/telemetry";
+import { WorldJournal, type WorldHead } from "@scenurgy/world";
 import {
+  sidewalkFenceCatalog,
   sidewalkUtilityVergeCatalog,
   sidewalkVergeGroupCatalog,
 } from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import {
   applyReviewedSidewalkVerge,
+  exportSidewalkVergeProposal,
   reviewSelectedSidewalkVerge,
   reviewSidewalkFixtures,
   restoreSidewalkFixtures,
@@ -103,13 +108,10 @@ const sketch: SiteSketch = {
   })),
 };
 const signal = new AbortController().signal;
-async function originate(catalog: string) {
+async function originate(catalog: string, input = sketch, seed = 11902) {
   const kit = await siteForLock(catalog);
   const host = await sidewalkFixtureGeneration();
-  const context = allocatePlayerDraft(
-    parseWorldSeed(11902),
-    "8ab1d21e-a584-4e08-aa72-e7df21d8374c",
-  );
+  const context = allocatePlayerDraft(parseWorldSeed(seed), "8ab1d21e-a584-4e08-aa72-e7df21d8374c");
   const genesis = {
     ...context.identity,
     seed: context.seed,
@@ -119,7 +121,7 @@ async function originate(catalog: string) {
     catalog: kit.metadata.lock,
   };
   const world = new WorldJournal(genesis);
-  const result = await host.handle(world, siteDraft(genesis, sketch), signal);
+  const result = await host.handle(world, siteDraft(genesis, input), signal);
   assert(result.kind === "Committed", canonicalJson(result));
   const { plan, request } = await restoreSite(world, undefined, kit);
   expect(plan.districts).toHaveLength(6);
@@ -327,6 +329,21 @@ async function probeMixed(
                 expect(hit.normal[1]).toBeGreaterThan(0.99);
                 expect(Math.abs(hit.position[1] - point[1])).toBeLessThan(0.002);
               }
+          }
+          if (asset.recipe.outputType === "fence-access:GatedFence") {
+            const aperture = inspectFenceOpening(measured.native[tier]);
+            assert(aperture);
+            const center = (aperture.min[0] + aperture.max[0]) / 2;
+            const end = (z: number): Vec3 => rebase(applyPose([center, 0, z], measured.pose), at);
+            const a = end(aperture.min[2]),
+              b = end(aperture.max[2]);
+            expect(sweep(above(a, 1.24), above(b, 1.24))).toMatchObject({ kind: "Clear" });
+            expect(sweep(above(b, 1.24), above(a, 1.24))).toMatchObject({ kind: "Clear" });
+            for (const p of [a, b])
+              expect(ray(above(p, 0.08), above(p, -0.06))).toMatchObject({
+                kind: "Hit",
+                owner: terrainOwner,
+              });
           }
           for (const route of [measured.passage, measured.oppositePassage]) {
             assert(route);
@@ -603,3 +620,227 @@ it(
   () => commissionMarket(sidewalkUtilityVergeCatalog, "amenities"),
   100_000,
 );
+
+const roadsideProfile = {
+  sides: ["positive"] as const,
+  headroomMm: 2200,
+  edgeInsetMm: 20,
+  verge: { widthMm: 1740, gapMm: 20 },
+};
+
+function publicBandDraft(
+  head: WorldHead,
+  name: string,
+  interval: { readonly min: Vec3; readonly max: Vec3 },
+  banks: number,
+  opening: boolean,
+): GenerationDraft {
+  return {
+    schemaVersion: 1,
+    op: "World.Generate",
+    commandId: "verge:public-" + name,
+    world: head.world,
+    timeline: head.timeline,
+    seed: head.seed,
+    catalog: head.catalog,
+    expectedRevision: 1,
+    context: siteContext,
+    scope: { frame: siteFrame, unit: "m", ...interval },
+    commit: { extent: "declaredRoles", evidence: "staticGeometry", allowPartial: false },
+    entities: [
+      { id: "rest-banks", type: "street-fixtures:WaitingPlace", reuse: "new" },
+      { id: "planted-edge", type: "street-fixtures:PlantingBed", reuse: "new" },
+      { id: "orientation", type: "street-fixtures:Signpost", reuse: "new" },
+      ...(opening ? [{ id: "entry-gap", type: fencePassage, reuse: "new" as const }] : []),
+    ],
+    constraints: [
+      author.require("waiting-banks", "site:count", author.ref("rest-banks"), banks, banks),
+    ],
+  };
+}
+
+function probeSelectionWork() {
+  let counters: Parameters<OperationObservation["finish"]>[2];
+  const observe: OperationObservation = {
+    child: () => observe,
+    finish(_outcome, _reason, attributes) {
+      counters = attributes;
+    },
+  };
+  return { observe, usage: () => counters };
+}
+
+it("reuses an identical station without sharing unrelated native measurements or changing an old witness", async () => {
+  const { world, street } = await originate(
+    sidewalkFenceCatalog,
+    {
+      ...sketch,
+      relief: 0,
+      vegetation: 0.14,
+      style: { ...sketch.style, period: 0.55, hue: 56 },
+    },
+    15843,
+  );
+  const window = { ...roadsideProfile, zone: street.zone, clearWidthMm: 1180 };
+  const small = publicBandDraft(
+    world.head(),
+    "tight",
+    { min: [-433.125, -5, -213.75], max: [-392.625, 13, -182.25] },
+    1,
+    false,
+  );
+  const smallWork = probeSelectionWork();
+  const prior = await selectSidewalkVerge(
+    world,
+    canonicalJson(small),
+    window,
+    signal,
+    smallWork.observe,
+  );
+  assert(prior.kind === "Witness", canonicalJson(prior));
+  // Baseline built by the unmodified V3 selector against the same source.
+  // This covers provider, scope, footprint, pose, plan and physical seal.
+  expect(await canonicalHash(prior.value)).toBe(
+    "37025cdf336211c5f9b80d39532b9b73332b9eb933c6bc7a4fde6e9f3a355e09",
+  );
+  expect(smallWork.usage()).toMatchObject({
+    "scenurgy.fixture.seats": 9,
+    "scenurgy.fixture.seat_reuses": 12,
+    "scenurgy.fixture.measured": 17,
+    "scenurgy.fixture.assignments": 21,
+    "scenurgy.fixture.proofs": 1,
+  });
+
+  // No authored addresses: on this distinct interval the count must be
+  // expanded into two independently chosen banks. It cannot borrow a fourth
+  // owner slot from either side of the page.
+  const mixed = publicBandDraft(
+    world.head(),
+    "five-pos",
+    { min: [-433.125, -5, -217.5], max: [-280.125, 13, -165] },
+    2,
+    true,
+  );
+  const before = world.captureRootCheckpoint();
+  const work = probeSelectionWork();
+  const selection = await selectSidewalkVerge(
+    world,
+    canonicalJson(mixed),
+    window,
+    signal,
+    work.observe,
+  );
+  assert(selection.kind === "Witness", canonicalJson(selection));
+  expect(selection.value.groups.find(({ role }) => role === "rest-banks")?.ids).toHaveLength(2);
+  expect(selection.value.bodies).toHaveLength(5);
+  const byPage = new Map<string, number>();
+  for (const { source } of selection.value.bodies) {
+    const key = source.page.join(":");
+    byPage.set(key, 1 + (byPage.get(key) ?? 0));
+  }
+  expect([...byPage.values()].sort()).toEqual([2, 3]);
+  expect(work.usage()).toMatchObject({
+    "scenurgy.fixture.seats": 46,
+    "scenurgy.fixture.seat_reuses": 21,
+    "scenurgy.fixture.measured": 47,
+    "scenurgy.fixture.assignments": 67,
+    "scenurgy.fixture.proofs": 1,
+  });
+  expect(world.captureRootCheckpoint()).toStrictEqual(before);
+}, 50_000);
+
+it("reviews and reopens four real functional fixtures on a measured nonflat market promenade", async () => {
+  const { world, street, plan, request, kit } = await originate(sidewalkFenceCatalog);
+  const scope = { min: [-436.5, -5, -213.75], max: [-354.75, 13, -167.25] } as const;
+  const draft = publicBandDraft(world.head(), "four-native", scope, 1, true);
+  const before = world.captureRootCheckpoint();
+
+  // This 8m scoped interval cannot support all four footprints. The
+  // general search must refuse, not expand the author's exact area bounds.
+  const short = publicBandDraft(
+    world.head(),
+    "short",
+    { ...scope, max: [-428.5, 13, -167.25] },
+    1,
+    true,
+  );
+  const narrow = await exportSidewalkVergeProposal(
+    world,
+    JSON.stringify(short),
+    roadsideProfile,
+    signal,
+  );
+  expect(narrow).toMatchObject({ kind: "Unresolved" });
+  expect(world.captureRootCheckpoint()).toStrictEqual(before);
+
+  const original = JSON.stringify(draft, null, 2);
+  const selected = await exportSidewalkVergeProposal(world, original, roadsideProfile, signal);
+  assert(selected.kind === "Proposal", canonicalJson(selected));
+  expect(selected.director.command).toBe(original);
+  expect(selected.director.hash).not.toBe(selected.explicit.hash);
+  expect(selected.selected.window.zone).toBe(street.zone);
+  expect(selected.selected.bodies.map(({ type }) => type).sort()).toEqual([
+    "fence-access:GatedFence",
+    "street-fixtures:DirectionPost",
+    "street-fixtures:Planter",
+    "street-fixtures:WaitingSeats",
+  ]);
+  expect(new Set(selected.selected.bodies.map(({ source }) => source.station.join(":"))).size).toBe(
+    4,
+  );
+  expect(world.captureRootCheckpoint()).toStrictEqual(before);
+  const approved = await reviewSelectedSidewalkVerge(
+    world,
+    original,
+    selected.selected.window,
+    selected.selected,
+    signal,
+  );
+  assert(approved.kind === "Reviewed", canonicalJson(approved));
+  expect(approved.command).toBe(selected.explicit.command);
+  expect(world.captureRootCheckpoint()).toStrictEqual(before);
+  const committed = await applyReviewedSidewalkVerge(world, approved, signal);
+  assert(committed.kind === "Committed", canonicalJson(committed));
+  expect(committed.outcome.hash).toBe(selected.explicit.hash);
+
+  const after = world.captureRootCheckpoint();
+  expect(after.batches).toHaveLength(2);
+  expect(after.batches[0]).toStrictEqual(before.batches[0]);
+  expect(after.batches[1]?.events.map(({ kind }) => kind)).toEqual(
+    Array.from({ length: 4 }).flatMap(() => ["Entity.Genesis", "Asset.Bind"]),
+  );
+  const opened = await continueSaved(after);
+  const cold = opened.journal.snapshot();
+  const view = await readPlayerSiteCompanions(opened.capability, opened.journal, signal);
+  const fixtures = await restoreSidewalkFixtures(opened.journal, signal);
+  assert(view && fixtures);
+  expect(view.site.request).toStrictEqual(request);
+  expect(view.site.plan).toStrictEqual(plan);
+  expect(new Set(view.members.map(({ asset }) => asset.owner))).toEqual(
+    new Set(Object.values(committed.outcome.bindings)),
+  );
+  for (const item of selected.selected.bodies) {
+    const actual = fixtures.find(
+      ({ asset }) => asset.owner === committed.outcome.bindings[item.role],
+    );
+    assert(actual);
+    expect(actual.asset.recipe.provider).toBe(item.provider);
+    expect(actual.asset.recipe.outputType).toBe(item.type);
+    expect(actual.asset.pose).toStrictEqual(item.pose);
+    expect(actual.measured.widthM).toBe(1.18);
+    for (const tier of ["near", "far"] as const)
+      if (item.type === "street-fixtures:Planter") {
+        const leaves = actual.measured.native[tier].geometry.flatMap(({ surfaces }) =>
+          surfaces.filter(({ slot }) => slot.startsWith("plant.") && slot.includes(".blade.")),
+        );
+        expect(leaves.length).toBeGreaterThan(2);
+      }
+  }
+  inspectMarketStreetFurniture(fixtures);
+  const field = planCompanionField(view, kit);
+  assert(field.kind === "Planned");
+  const market = field.plan.districts?.find(({ zone }) => zone === "market");
+  assert(market);
+  await probeMixed(field, market, view.source, fixtures);
+  expect(opened.journal.snapshot()).toStrictEqual(cold);
+}, 90_000);

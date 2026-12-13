@@ -171,9 +171,12 @@ before trying another supplier or station. The same V3 group reader then
 remeasures the whole occupancy, byte allowance, exact providers and geometry
 seals. The caps are 48 receiver probes, 96 native trial seats, 1,024 inventory
 work units, 1,024 search nodes and four full group proofs. An exhausted or
-unsupported alternative is **not** an impossibility claim. Telemetry records
-only aggregate work counters and the result class.
-
+unsupported alternative is **not** an impossibility claim. The repeated exact
+station/side reads within one page and immutable survey reuse that page's
+verified receiver, not another role's candidate. The cache releases all
+receivers before switching pages. Native offer and branch attempts still
+pay their separate caps, and each complete group is physically checked
+again. Telemetry records only aggregate work counters and the result class.
 [Cold selection evidence](../../../../../tests/integration/spatial/signed-verge-selection.test.ts)
 uses a genuinely north-running mixed district with a clock and a range of
 barriers, one a named Fence. Both original 1.20 m sidewalks remain unchanged;
@@ -328,6 +331,33 @@ stock retain their SDK identities in both tiers on Continue; cooked rays
 verify the actual bearing seat surfaces while both 1.18 m walking strips
 remain open. These are static fixtures, not character sitting actions,
 directions computed from the street graph, or an electrical service.
+
+### Bounded population of a commissioned public interval
+
+[The scoped market tests](../../../../../tests/integration/player/p20-verge-market.test.ts)
+start from exact installed Buildings and a signed public promenade. The
+Director draft supplies a metric interval, abstract facilities and a hard
+seating-bank count, not fixture coordinates. An 82 m scope with a separate
+1.74 m verge beside a nonflat six-building market now selects four ordinary
+bindings: a seating bank, a planted container, direction signage, and an
+independently supplied native open fence. A shorter scope cannot silently
+enlarge its footprint. Nothing is written at discovery/export; only the
+ordinary separately reviewed concrete V3 operation may append. Continue
+cold-reopens the exact providers and native parts at both tiers. The test
+probes the real seat pans, soil contacts at the open gate and capsule
+passage in both directions through the gate and along both preserved
+1.18 m public walks. These are static contacts and walkways, not character
+sitting, lighting, or a property access right.
+
+A second independently seeded request preserves an old three-owner
+advisory witness byte-for-byte: identical provider measurements (17) and
+search nodes (21), while station reads drop from 21 to 9. The one-sided
+two-bank alternative fills five supported slots on two pages (3+2) with 46
+reads, 47 native measurements and one full proof; repeated reads previously
+exhausted the unchanged 48-read budget before the first proof. This doesn't
+license already occupied pages, let a fixture reserve the entire interval
+or guarantee all supported-looking scopes fit. A wider two-sided search
+can still exhaust the same finite budget.
 
 ### Visible fixtures are not authoritative lights
 
