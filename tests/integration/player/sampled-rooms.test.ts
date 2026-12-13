@@ -19,6 +19,10 @@ import {
   loadResidentRooms,
   residentRoomsCatalog,
 } from "../../../apps/client/composition/site/resident-rooms.edition";
+import {
+  rockLedgeCatalog,
+  loadRockLedge,
+} from "../../../apps/client/composition/site/rock-ledge.edition";
 import { walkableRoomsCatalog } from "../../../apps/client/composition/site/walkable-rooms.edition";
 import {
   authoringTools,
@@ -38,20 +42,24 @@ import { continueSaved } from "../spatial/signed-companion-continue";
 import forest from "../../../apps/client/player/examples/forest-wing.json?raw";
 import decks from "../../../apps/client/player/examples/three-decks.json?raw";
 import ridge from "../../../apps/client/player/examples/ridge-courts.json?raw";
+import ledge from "../../../apps/client/player/examples/rock-ledge.json?raw";
 import original from "../../../apps/client/player/examples/turning-courts.json?raw";
 
 // Same immutable namespace and loader as the production preset importer.
 // The attached packet supplies neither a module nor a preferred writer.
 const signal = new AbortController().signal;
 it.each([
-  { source: forest, graph: false, pair: false },
-  { source: decks, graph: true, pair: false },
-  { source: ridge, graph: true, pair: true },
+  { source: forest, graph: false, pair: false, rock: false },
+  { source: decks, graph: true, pair: false, rock: false },
+  { source: ridge, graph: true, pair: true, rock: false },
+  { source: ledge, graph: true, pair: true, rock: true },
 ])(
-  "imports, edits and cold-continues rooms (graph: $graph, paired: $pair)",
-  async ({ source, graph, pair }) => {
+  "imports, edits and cold-continues rooms (graph: $graph, paired: $pair, rock: $rock)",
+  async ({ source, graph, pair, rock }) => {
     const preset = readGenerationPreset(source);
-    expect(preset.lock).toBe(pair ? residentRoomsCatalog : sampledRoomsCatalog);
+    expect(preset.lock).toBe(
+      rock ? rockLedgeCatalog : pair ? residentRoomsCatalog : sampledRoomsCatalog,
+    );
     const { request: context, capability } = await rebindPlayerPreset(source);
     const suffix = context.identity.world.slice("player:world-".length);
     const recipient = await resolvePlayerCatalog(preset.lock, context);
@@ -65,10 +73,17 @@ it.each([
     );
     expect(authoringTools(capability)).toBeUndefined();
     const { metadata, authority } = await capability.admission(context);
-    expect(metadata.packPin("rooms")?.version).toMatch(pair ? /^1\.12\.0-/u : /^1\.11\.0-/u);
+    expect(metadata.packPin("rooms")?.version).toMatch(
+      rock ? /^1\.16\.0-/u : pair ? /^1\.12\.0-/u : /^1\.11\.0-/u,
+    );
     expect((await prior.capability.admission(context)).metadata.packPin("rooms")?.version).toMatch(
       /^1\.9\.0-/u,
     );
+    if (rock) {
+      expect(metadata.packPin("hollow")?.version).toMatch(/^1\.2\.0-8-[a-f0-9]{64}$/u);
+      const former = await resolvePlayerCatalog(residentRoomsCatalog, context);
+      await expect(former.capability.review(context, context.command)).rejects.toThrow();
+    }
     if (pair) {
       expect(metadata.packPin("habitat")?.version).toMatch(/^1\.14\.0-/u);
       const sampled = await resolvePlayerCatalog(sampledRoomsCatalog, context);
@@ -124,9 +139,8 @@ it.each([
 
     const world = new WorldJournal(genesis),
       host = await installedWorldGeneration();
-    // Both the plain survey and the paired venue file exercise Generate
-    // from JSON directly. Three decks exercises Generate world after
-    // an edit in the restored sketch; all three edits round-trip above.
+    // Import directly except for Three decks, whose modified palette is
+    // committed. Every file was independently edited and re-exported above.
     const committed = graph && !pair ? changed : reviewed;
     const result = await host.handle(world, committed.command, signal);
     expect(result, canonicalJson(result).slice(0, 320)).toMatchObject({
@@ -137,7 +151,11 @@ it.each([
     expect(saved.capability).toBe(capability);
     const cold = saved.journal;
     expect(cold.head().parent?.revision).toBe(1);
-    const kit = pair ? await loadResidentRooms() : await loadSampledRooms();
+    const kit = rock
+      ? await loadRockLedge()
+      : pair
+        ? await loadResidentRooms()
+        : await loadSampledRooms();
     expect(kit).not.toBe(await siteForLock(preset.lock));
     expect(kit.metadata.lock).toBe(cold.head().catalog);
     const telemetry = new Telemetry("test.rooms.imported", false),
@@ -179,6 +197,27 @@ it.each([
         readback,
       );
       expect(worker.detached()).toBe(true);
+      if (rock) {
+        const tower = plan.placed.find((p) => p.id === "tower"),
+          shelf = plan.placed.find((p) => p.id === "annex");
+        assert(tower && shelf);
+        expect(tower).toMatchObject({
+          at: [15, 16],
+          form: "rooms:Relay",
+          topology: { selection: { operation: "rooms:upperExit", edges: ["cd"] } },
+        });
+        expect(shelf).toMatchObject({ at: [17, 4], form: "hollow:RockLedge" });
+        const moves = await walkRooms(plan, mesh, tower, [50 / 512, 46 / 512], {
+          owner: shelf.id,
+          part: "rock.walk.end",
+          passage: "rock.walk.lip",
+          tileCentre: true,
+        });
+        expect(moves).toBeGreaterThan(1200);
+        if (process.env.SCENURGY_REPORT_SETTLEMENT === "1")
+          console.info("Rock ledge walked", moves);
+        return;
+      }
       const chair = plan.placed.find((p) => p.id === "seat");
       assert(chair);
       if (pair) {

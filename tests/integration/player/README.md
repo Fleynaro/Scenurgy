@@ -124,6 +124,14 @@ the intervening street. A vertical optical ray must also hit the actual
 rock at the raised exterior mark; checking the density alone would miss
 a buried or missing outcrop.
 
+[Rock ledge](../../../apps/client/player/examples/rock-ledge.json) also uses
+the linked editor and a fresh installation for Continue. The prior
+resident import refuses this command. The transferred near-tier walk
+climbs the two real 31-tread flights, crosses the adjoining rock shelf
+and returns from inside the cavity. This is a headless check of an
+editable file, not a viewport capture. For the separate far-tier and
+obstruction checks see [the paired receiver](raised-receiver.test.ts).
+
 [Pressure cases](sampled-pressure.test.ts) re-author both portable inputs.
 Each accepted row checks near/far solids and optical corners, the aisle and
 the exported survey, then compares live and cold renderer bytes. The

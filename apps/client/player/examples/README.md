@@ -41,9 +41,20 @@ home screen. With an existing checkpoint the button instead reads
   the room positions are generated, not supplied as a route.
   **Edit spatial sketch** preserves both room graphs and the selected
   turns. To change their connections use **Edit structured requirements**.
+- [Rock ledge](rock-ledge.json) has a street-facing entrance to a
+  three-storey interior and a separate rock gallery. Follow the hall,
+  climb the first flight, turn right across the landing and take the
+  second flight to the upper landing. The narrow shelf leads into the
+  rock, not to another street. The passage ends at a closed stone wall.
+  **Edit spatial sketch** preserves both the full circulation graph and
+  the selected arrival. Under **Edit structured requirements** keep
+  `rooms:upperExit` a single directed edge of `rooms:circulation` with
+  identical ID and endpoints. Moving only the rock or changing its
+  grade can separate the two halves and prevent generation.
 
 The first two files retain the [sampled edition](../../composition/site/sampled-rooms.edition.ts).
 The third uses the [resident edition](../../composition/site/resident-rooms.edition.ts).
+The fourth has a [separate recipient](../../composition/site/rock-ledge.edition.ts).
 These are import files, not new menu tools. The **Walkable interiors** tool and **The turning
 courts** keep their original catalogue. Use **Download custom preset**
 after editing; do not replace the digest in a file.

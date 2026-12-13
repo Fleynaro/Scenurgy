@@ -37,6 +37,14 @@ with the 1.14 terrain supplier. Only the [separate explicit grant](imported-sket
 gives this reader a lazy writer and an editable import. The [Ridge courts file](../../player/examples/ridge-courts.json)
 contains no stair poses, attachment registry or foreground route.
 
+[Rock ledge](rock-ledge.edition.ts) keeps 29 sampled companion pins and
+pairs seated land with [Levels 1.16](../../../../asset-packs/levels/site/README.md#independent-upper-receiver)
+and [Hollow 1.2](../../../../asset-packs/settlement/specialists/site/README.md#raised-rock-ledge).
+The [import file](../../player/examples/rock-ledge.json) uses a 6 m upper
+datum and one selected graph arrival. Only this exact digest is added
+to the shared imported-sketch grants. No new menu, runtime switch,
+online module lookup or automatic migration is involved.
+
 ## Detached single-page excavation review
 
 [The read-only host](excavation-review.ts) answers a physical question:
