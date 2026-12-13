@@ -32,6 +32,7 @@ export interface Readout {
   readonly hits: number;
   readonly dents: number;
   readonly pieces: number;
+  readonly sections: number;
   readonly removed: number;
   readonly paused: boolean;
 }
@@ -41,6 +42,7 @@ export const initial: Readout = {
   hits: 0,
   dents: 0,
   pieces: 0,
+  sections: 0,
   removed: 0,
   paused: false,
 };
@@ -81,7 +83,7 @@ export function mountDamage(
   // Allocate neither the contact meshes nor their materials for ordinary shots.
   let contact: ReturnType<typeof contactGuide> | undefined;
   function update(next: Partial<Readout>) {
-    state = { ...state, pieces: chips.count, ...next };
+    state = { ...state, pieces: chips.count, sections: chips.sectionCount, ...next };
     report(state);
   }
   function pause() {
@@ -237,16 +239,21 @@ export function mountDamage(
         else projectile.show(t);
       }
       chips.tick(dt, choices().gravity);
-      if (chips.count !== state.pieces) update({});
+      if (chips.count !== state.pieces || chips.sectionCount !== state.sections) update({});
       const marked = contact?.tick(dt);
       const glowing = fx.update(dt);
       return (
-        !state.paused && (freezeAfter > 0 || glowing || !!marked || !!round || chips.count > 0)
+        !state.paused &&
+        (freezeAfter > 0 ||
+          glowing ||
+          !!marked ||
+          !!round ||
+          chips.count > 0 ||
+          chips.sectionCount > 0)
       );
     },
     dispose() {
       cancel?.();
-
       projectile.dispose();
       contact?.dispose();
       fx.dispose();

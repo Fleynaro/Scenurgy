@@ -8,6 +8,7 @@ import type { RefitSkin } from "../../../spacecraft/ships/venator/refit-skin";
 import type { VenatorRefitParameters } from "../../../spacecraft/ships/venator/refit";
 import type { Role as HangarRole } from "../../invisible-hand/main-hangar/identity";
 import type { BridgeRole } from "../bridge/identity";
+import type { CompartmentMember } from "./compartments";
 import type { FrameMember } from "./framing";
 import { scopedLevelId } from "../../shared/assembly";
 
@@ -42,6 +43,20 @@ const deck: Stock = [0.65, 0.59, 0.37, 0.23];
 
 type ShellPart = Parameters<RefitSkin["use"]>[0];
 type Mount = readonly [stock: Stock, support?: ShellPart];
+
+// Only the main load paths participate in island separation. A bridge
+// window, long cable, catwalk or deck must not weld a severed wing back on.
+const loadPaths = {
+  hull: "root",
+  keel: "carrier",
+  portWing: "carrier",
+  starboardWing: "carrier",
+  hangar: "carrier",
+  bridge: "carrier",
+  portPylon: "carrier",
+  starboardPylon: "carrier",
+} as const satisfies Partial<Record<ShellPart, FractureComponent["structure"]>>;
+const structure: Readonly<Partial<Record<string, FractureComponent["structure"]>>> = loadPaths;
 
 /** The physical carrier differs from optical grouping: each command pod sits
  * on its own pylon, not directly on the common bridge. The two chains must
@@ -153,6 +168,7 @@ interface RoomStock {
  * @param meshes - The exact assembled draw list for this LOD.
  * @param rooms - Borrowed construction tables of the installed rooms only.
  * @param frame - Only enabled, physically present members.
+ * @param lining - Optional interior members in the same local frame.
  * @returns Plain transferable records, one per visible owner. No mesh,
  * material, collider, pose or pre-tessellated fragment is copied here. */
 export function venatorFracture(
@@ -160,6 +176,7 @@ export function venatorFracture(
   meshes: readonly GalleryMesh[],
   rooms: readonly RoomStock[],
   frame?: readonly FrameMember[],
+  lining?: readonly CompartmentMember[],
 ): FractureRecipe {
   const visible = new Set<string>();
   for (const mesh of meshes) {
@@ -181,6 +198,7 @@ export function venatorFracture(
     components.push({
       part,
       toughness,
+      ...(structure[part] && { structure: structure[part] }),
       // Scale in integer drawing millimetres before division. Keeps decimals
       // stable across editor lengths and avoids long float tails in exports.
       thickness: (Math.round(depth * 1000) * p.length) / 1_000_000,
@@ -215,6 +233,18 @@ export function venatorFracture(
       conduit: [0.38, 0.27, 0.86, 0.9, [0.44, 0.23, 0.16]],
     };
     for (const member of frame) add(member.part, frameStock[member.role], member.anchor);
+  }
+  if (lining) {
+    // A service deck can remain inside a breached outer sheet, but is not
+    // an extra bridge tying together two otherwise separate hull islands.
+    const inside: Record<CompartmentMember["role"], Stock> = {
+      deck: [0.98, 0.65, 0.39, 0.34],
+      wall: [0.91, 0.56, 0.54, 0.5],
+      machinery: [0.75, 0.37, 0.45, 0.26],
+      cargo: [0.59, 0.31, 0.58, 0.49, undefined, true],
+      lamp: optical,
+    };
+    for (const member of lining) add(member.part, inside[member.role], member.support);
   }
   if (components.length !== visible.size)
     throw Error("Venator fracture recipe is missing a visible construction owner");

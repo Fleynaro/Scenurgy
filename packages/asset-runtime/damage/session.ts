@@ -1,3 +1,4 @@
+import { separate } from "./detached";
 import { galleryContactRadius } from "@scenurgy/asset-sdk";
 import { prepareBend } from "./deform";
 import { finiteTriple } from "./geometry";
@@ -34,6 +35,7 @@ interface PressPose {
 export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSession {
   if (!model.fracture) throw new RangeError("No fracture recipe for this model");
   const { scale } = model.fracture;
+  const assembly = model.fracture.components.some((c) => c.structure === "root");
   const { profiles, dependents } = profilesFor(model.fracture);
   let meshes = [...model.meshes];
   const stockCount = meshes.length;
@@ -178,7 +180,27 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
       next[index] = project(mesh, list, edits ?? new Map<number, Cut>(), release.dropped);
     }
     if (stock.positions.length) next[stockCount] = stock.finish(next[stockCount]);
-    return publish(next, { radius, debris: ejecta.emit(), removed });
+    const result = { radius, debris: ejecta.emit(), removed };
+    if (!assembly) return publish(next, result);
+    const current = next.map((m, i) => (meshes[i] === m ? at(pages, i) : survey(m, profiles)));
+    const detached = separate(
+      {
+        original: meshes,
+        pages,
+        stockCount,
+        profiles,
+        dependents,
+        dropped: release.dropped,
+        drafts,
+        next,
+        current,
+        scale,
+      },
+      hit,
+      intensity,
+      revision + 1,
+    );
+    return publish(next, detached.length ? { ...result, detached } : result);
   }
   function publish(next: GalleryMesh[], result: Omit<FractureDelta, "changed">): FractureDelta {
     const updated = [...pages];

@@ -38,7 +38,8 @@ function fixture() {
       scene,
       original: (index) => (index === 0 ? parent : undefined),
       wake: () => {},
-      upload: (mesh, stock) => {
+      upload: (mesh, stock, index) => {
+        mesh.metadata = index;
         const data = new VertexData();
         data.positions = stock.positions;
         data.indices = stock.indices;
@@ -155,5 +156,95 @@ it("reuses the non-pickable contact aid, even for a pole-on pass, and leaves no 
   } finally {
     scene.dispose();
     engine.dispose();
+  }
+});
+
+it("keeps a material-split assembly together after chips expire, through pause and gravity changes", () => {
+  const { lease, scene, parent, dispose } = fixture();
+  const base = [50000, 10, 0] as const;
+  try {
+    const second = {
+      ...source,
+      part: "attachment",
+      positions: Float32Array.from(source.positions, (v, i) => v + (i % 3 === 0 ? 2 : 0)),
+    };
+    lease.apply({
+      ...delta,
+      detached: [
+        {
+          position: base,
+          velocity: [1, 0, 0],
+          spin: [0, 0.1, 0],
+          meshes: [source, second],
+          sources: [4, 9],
+        },
+      ],
+    });
+    expect(lease.sectionCount).toBe(1);
+    const pivot = scene.getTransformNodeByName("Flight · detached section");
+    if (!pivot) throw Error("No pivot");
+    const draws = pivot.getChildMeshes();
+    expect(draws.map((draw) => draw.name)).toEqual([
+      "Flight · detached coupon",
+      "Flight · detached attachment",
+    ]);
+    expect(draws[0]?.metadata).toBe(4);
+    expect(draws[1]?.metadata).toBe(9);
+    expect(draws.map((draw) => draw.getTotalIndices())).toEqual([3, 3]);
+    expect(draws[1]?.getVerticesData("position")?.[0]).toBe(2);
+    lease.tick(6, false);
+    expect(lease.count).toBe(0);
+    expect(lease.sectionCount).toBe(1);
+    expect(pivot.position.asArray()).toEqual([50006, 10, 0]);
+    expect(pivot.rotation.y).toBeCloseTo(0.6);
+    expect(
+      draws.every((draw) => draw.parent === pivot && draw.isEnabled() && draw.scaling.x === 1),
+    ).toBe(true);
+    lease.tick(0.5, true);
+    const falling = pivot.position.clone();
+    lease.tick(0, false);
+    expect(pivot.position.equals(falling)).toBe(true);
+    lease.tick(0.5, false);
+    expect(falling.y - pivot.position.y).toBeCloseTo(2 * (10 - falling.y));
+    // Residency is relative to the point of release, never a global origin.
+    lease.tick(1500, false);
+    expect(lease.sectionCount).toBe(0);
+    expect(draws.every((draw) => draw.isDisposed())).toBe(true);
+    expect(parent.isEnabled()).toBe(false);
+    expect(scene.transformNodes).toHaveLength(0);
+  } finally {
+    dispose();
+  }
+});
+
+it("bounds long-lived groups independently of small debris, releases whole assemblies on reset", () => {
+  const { lease, scene, parent, dispose } = fixture();
+  try {
+    for (let i = 0; i < 100; i++)
+      lease.apply({
+        ...delta,
+        detached: [
+          {
+            position: [i, 0, 0],
+            velocity: [1, 0, 0],
+            spin: [0, 0, 0],
+            meshes: [source, source],
+            sources: [1, 2],
+          },
+        ],
+      });
+    expect(lease.count).toBe(40);
+    expect(lease.sectionCount).toBe(16);
+    expect(scene.transformNodes).toHaveLength(16);
+    expect(Math.min(...scene.transformNodes.map((node) => node.position.x))).toBe(84);
+    expect(scene.meshes.length).toBe(2 + 40 + 2 * 16);
+    expect(scene.geometries.length).toBe(1 + 40 + 2 * 16);
+    lease.dispose();
+    expect(scene.transformNodes).toHaveLength(0);
+    expect(scene.meshes).toEqual([parent]);
+    expect(scene.geometries).toHaveLength(0);
+    expect(parent.isEnabled()).toBe(true);
+  } finally {
+    dispose();
   }
 });

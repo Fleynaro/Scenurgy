@@ -1,5 +1,6 @@
 import { finiteTriple } from "./geometry";
 import type { FractureComponent, FractureRecipe, GalleryMesh } from "@scenurgy/asset-sdk";
+const structure = new Set<string>(["root", "carrier", "trim"]);
 const normalized = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
 /** @param recipe - Optional transient capability. @returns Indexed descriptors.
  * A malformed or cyclic graph must not fabricate support. */
@@ -18,6 +19,7 @@ export function profilesFor(recipe: FractureRecipe) {
       c.part.length > 512 ||
       profiles.has(c.part) ||
       !normalized(c.toughness) ||
+      (c.structure !== undefined && !structure.has(c.structure)) ||
       (c.dent !== undefined && !normalized(c.dent)) ||
       !normalized(c.roughness) ||
       !Number.isFinite(c.thickness) ||

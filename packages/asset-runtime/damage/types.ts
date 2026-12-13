@@ -26,6 +26,8 @@ export interface FractureDelta {
   readonly debris: readonly FractureShard[];
   readonly radius: number;
   readonly removed: number;
+  /** Separately moving stock, excluded from future local picks. */
+  readonly detached?: readonly DetachedSection[];
   /** Non-throwing refusal if a contacted part cannot bend any further. */
   readonly reason?: "rigid" | "saturated";
 }
@@ -40,4 +42,15 @@ export interface GalleryDamageSession {
    * material-preserving edit with no debris and no deleted faces. */
   deform(hit: FractureHit, intensity: number, areaScale?: number): FractureDelta;
   impact(hit: FractureHit, intensity: number, radiusScale?: number): FractureDelta;
+}
+
+/** One rigid presentation group with real material draws around a shared
+ * centre. Mesh i is a subset of session draw sources[i]. Hold atlas data
+ * by reference; do not transfer a pixel buffer owned by another draw. */
+export interface DetachedSection {
+  readonly meshes: readonly GalleryMesh[];
+  readonly sources: readonly number[];
+  readonly position: Vec3;
+  readonly velocity: Vec3;
+  readonly spin: Vec3;
 }

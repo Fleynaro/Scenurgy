@@ -95,6 +95,7 @@ export default function RangePanel({
       data-hits={state.hits}
       data-dents={state.dents}
       data-pieces={state.pieces}
+      data-sections={state.sections}
       data-removed={state.removed}
     >
       <div className="flight-status">
@@ -129,6 +130,11 @@ export default function RangePanel({
               {state.dents > 0 && (
                 <>
                   {state.dents} {state.dents === 1 ? "dent" : "dents"} ·{" "}
+                </>
+              )}
+              {state.sections > 0 && (
+                <>
+                  {state.sections} {state.sections === 1 ? "section" : "sections"} ·{" "}
                 </>
               )}
               {state.pieces} fragments

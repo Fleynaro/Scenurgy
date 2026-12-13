@@ -72,10 +72,11 @@ SCENURGY_REVIEW_SCOPED=1 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1536 node 
 
 **Destructible** (`destructible`, boolean, default `false`) adds a
 [fracture recipe](../../../levels/venator/installation/fracture.ts) to the
-inspection build. This is independent of **Generate interiors**. No extra
-vertices, draws, pre-cut fragments or hidden shell are generated. With the
-switch off the packet has no fracture property. Older settings files load
-with the switch off; neither signed World geometry nor saved levels change.
+inspection build. This is independent of **Generate interiors**. It can
+append the optional service decks below, but never pre-cuts fragments or
+changes the existing draws. With the switch off there is no fracture
+property and no service-deck geometry. Older settings retain their prior
+damage preference. Neither signed World geometry nor saved levels change.
 
 The recipe references the actual triangle-range owners, not whole paint
 batches. Plating exposes a deep alloy section; ribbed doors, service banks,
@@ -85,17 +86,17 @@ than floating in place when it separates. **Dorsal door ribs** also changes
 both the resistance and the flexibility of each shutter. Simulated damage
 belongs to the current inspection session, not to the intact builder preset.
 
-The default exterior has 28 response records (3,946 bytes as UTF-8 JSON).
-Opting into both mounted interiors and damage adds exact room owners:
-6,555 records total at Near, 3,528 at Medium. Far never mounts rooms.
-These figures describe metadata, separate from geometry upload and runtime
-working memory.
+With **Basic compartments** off and no framing, the exterior has 28 response
+records (4,119 bytes as UTF-8 JSON). With the default service decks and no
+framing or installed rooms, Near has 490 records (83,308 bytes). This is
+metadata, separate from geometry upload and runtime working memory.
 
-**Try it:** open the Venator card and select **Destruction range**. The
-range requests the opt-in recipe for the active settings without changing
+**Try it:** open the Venator card and select **Flight mode**, then check
+**Enable damage**. The range requests the opt-in recipe for the active settings without changing
 the ordinary gallery build. Click a surface or press Space to send an arcade
 projectile; use WASD to fly. **Power**, **Radius**, **Gravity** and **Freeze on
 hit** are range controls. **Reset damage** restores the same intact build.
+Disabling damage alone leaves existing changes in view.
 See the [range guide](../../../../../apps/client/gallery/range/README.md)
 for controls and the reproducible Chromium test.
 
@@ -136,6 +137,34 @@ All three are native HD captures from the Models viewer. The [first dent
 at 1.00× area](ram-dent.jpg) is narrower than the next 4.00× contact.
 The images show one sequence, not an independent measurement of footprint
 versus strength; the latter is verified by the geometry tests.
+
+### Basic compartments in Models
+
+**Interiors → Basic compartments** (`compartments`, default `true`) takes
+effect only on a damage-enabled build. Ordinary inspection loads none of
+these draws. Switch it off to study the outer shell or ribs alone.
+[Compartment geometry](../../../levels/venator/installation/compartments.ts)
+is built **before** damage, never drawn as a flat cap over a hole.
+
+At Near, the spine beneath the command island contains five deck levels,
+a longitudinal passage, cross-passages, framed side doors, lockers and
+pump assemblies. With **Running lights** on, small door strips emit light
+without painting it onto the walls. Wing workshops follow the sloped hull
+and leave the dorsal flight well and both side apertures open. The rooms
+are section detail, not an extra playable level or a navigation mesh.
+**Generate interiors** still controls the separate fitted hangars and bridge.
+
+| Added service geometry      |  Near | Medium | Far |
+| --------------------------- | ----: | -----: | --: |
+| Triangles without framing   | 9,720 |  1,440 | 276 |
+| Triangles alongside framing | 7,824 |  1,536 | 300 |
+| Additional draws, lights on |     5 |      2 |   1 |
+
+Medium retains floors and open crosswalls. Far keeps only the primary
+deck silhouettes. With framing enabled the lowest central tier gives way
+to the keel rails, and narrower workshops fit between stations. Decks
+and fittings can be cut or displaced independently but never hold two
+severed hull sections together.
 
 ### Structural frame density in Models
 

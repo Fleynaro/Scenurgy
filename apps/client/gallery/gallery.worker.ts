@@ -6,7 +6,7 @@ import {
 import { installation } from "../composition/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
 import { rigBuffers } from "@scenurgy/asset-sdk";
-import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
 import { discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
@@ -48,6 +48,15 @@ async function picture(model: GalleryModel, spin: boolean): Promise<Blob> {
   return sheet.convertToBlob({ type: "image/webp", quality: 0.9 });
 }
 
+/** @param mesh - Surviving or separated batch in the worker.
+ * @returns Geometry using the already uploaded source material. Never send
+ * shared atlas bytes per section or transfer the worker's live stock. */
+function resident(mesh: GalleryMesh): GalleryMesh {
+  return mesh.surfaceMap
+    ? { ...mesh, surfaceMap: { ...mesh.surfaceMap, rgba: new Uint8Array(0) } }
+    : mesh;
+}
+
 /** @param task - A single bounded build. The owner serializes requests and drops stale replies. */
 async function run(task: Task): Promise<void> {
   const send = (result: Output, transfer: Transferable[] = []) => {
@@ -83,11 +92,13 @@ async function run(task: Task): Promise<void> {
         // resident on the GPU; only the UV coordinates can have changed.
         const changed = delta.changed.map(({ index, mesh }) => ({
           index,
-          mesh: mesh.surfaceMap
-            ? { ...mesh, surfaceMap: { ...mesh.surfaceMap, rgba: new Uint8Array(0) } }
-            : mesh,
+          mesh: resident(mesh),
         }));
-        send({ kind: task.kind, delta: { ...delta, changed } });
+        const detached = delta.detached?.map((group) => ({
+          ...group,
+          meshes: group.meshes.map(resident),
+        }));
+        send({ kind: task.kind, delta: { ...delta, changed, ...(detached ? { detached } : {}) } });
       }
       return;
     }

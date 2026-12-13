@@ -24,6 +24,7 @@ export type { ShipInstallFrame } from "./placement";
 
 const additions = {
   frameDensity: 0,
+  compartments: true,
   destructible: false,
   includeInteriors: refitDefaults.includeInteriors,
   keelMarkings: refitDefaults.keelMarkings,
@@ -74,7 +75,7 @@ const damageFields: readonly GalleryField[] = [
   },
 ];
 
-const fields: readonly GalleryField[] = [
+const framedFields: readonly GalleryField[] = [
   ...damageFields,
   {
     kind: "range",
@@ -86,6 +87,17 @@ const fields: readonly GalleryField[] = [
     max: 100,
     step: 1,
     unit: "%",
+  },
+];
+
+const fields: readonly GalleryField[] = [
+  ...framedFields,
+  {
+    kind: "toggle",
+    key: "compartments",
+    label: "Basic compartments",
+    help: "Build service decks, corridors and storage inside the hull only when damage is enabled. Independent of fitted hangars and bridge.",
+    group: "Interiors",
   },
 ];
 
@@ -139,7 +151,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   const values = checkedGalleryValues({ fields }, { ...first.values, ...additions, ...input });
   // This switch belongs to the composite Models builder, not the pinned
   // exterior recipe or the historical World provider's accepted inputs.
-  const { seed, lod: name, destructible, frameDensity, ...parameters } = values;
+  const { seed, lod: name, destructible, frameDensity, compartments, ...parameters } = values;
   const lod = name === "near" ? 0 : name === "mid" ? 1 : 2;
   const requested = decodeVenatorRefitParameters({ ...parameters, design: venatorRefitDesign });
   const enabled = requested.includeInteriors && lod !== 2;
@@ -159,9 +171,22 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
       )
     : undefined;
   if (frame) meshes.push(...frame.meshes);
+  // The worker can install these few extra draws on first activation
+  // without retransmitting the intact hull. Never reorder its prefix.
+  const lining =
+    destructible && compartments
+      ? (await import("./compartments")).buildCompartments(adjusted, lod, Boolean(frame))
+      : undefined;
+  if (lining) meshes.push(...lining.meshes);
   const { triangles, bytes } = residentSize(meshes, lod);
   const fracture = destructible
-    ? (await import("./fracture")).venatorFracture(adjusted, meshes, rooms, frame?.members)
+    ? (await import("./fracture")).venatorFracture(
+        adjusted,
+        meshes,
+        rooms,
+        frame?.members,
+        lining?.members,
+      )
     : undefined;
   return {
     ...exterior,
@@ -172,6 +197,9 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
       ...exterior.facts,
       ...(frame && {
         "Frame triangles": frame.meshes.reduce((n, m) => n + m.indices.length / 3, 0),
+      }),
+      ...(lining && {
+        "Compartment triangles": lining.meshes.reduce((n, m) => n + m.indices.length / 3, 0),
       }),
       ...(fracture && { "Fracture components": fracture.components.length }),
       Triangles: triangles,
@@ -211,8 +239,12 @@ export const venatorInspectionCard: GalleryBuilder = {
   previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
   previousSettings: [
     { fields: previous.fields, additions },
-    { fields: refitFields, additions: { destructible: false, frameDensity: 0 } },
-    { fields: damageFields, additions: { frameDensity: 0 } },
+    {
+      fields: refitFields,
+      additions: { destructible: false, frameDensity: 0, compartments: true },
+    },
+    { fields: damageFields, additions: { frameDensity: 0, compartments: true } },
+    { fields: framedFields, additions: { compartments: true } },
   ],
   presets: [
     ...previous.presets.map((preset, index) => ({

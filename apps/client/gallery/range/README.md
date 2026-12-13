@@ -43,12 +43,19 @@ may be appended. The [Gallery worker](../gallery.worker.ts) replays the applied
 recipe at first enable, checks the layout of the common prefix, returns only
 the new draws, retains the session and uses its current triangles for picks.
 Each open has its own epoch. Cancellation discards stale replies, including
-a close from the preceding flight. Only changed geometry and transient
+a close from the preceding flight. Only changed geometry, detached material streams and transient
 fragments are returned; no frame-by-frame model transfers.
 
 The [renderer](../rendering/index.ts) keeps its own render loop, stage, camera
 and PBR textures. Each changed batch hides its clean counterpart for the session.
 A [bounded pool](draws.ts) reuses up to 40 fragment draws and one tracer.
+[Separated sections](sections.ts) keep the worker's actual material draws
+and move around a shared pivot, using the same gravity and pause controls
+as chips but **no short lifetime, fade or shrink**. A section is retired
+after drifting 12 reference spans or when superseded by new groups beyond
+the 16-group, 512-draw or 240,000-triangle residency budget. Retiring it
+never heals the model. Sections are visual; later picks refer to the
+surviving object, not the departing pieces.
 The [contact guide](contact.ts) adds two reusable, non-pickable draws only
 on the first ram: a small lit tug and a footprint ring. The tug is an
 approach cue, not a second simulated vessel. Its path cannot affect the

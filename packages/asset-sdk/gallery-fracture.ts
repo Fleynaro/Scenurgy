@@ -3,6 +3,9 @@
 export interface FractureComponent {
   /** Exact indexed surface owner or ungrouped batch. */
   readonly part: string;
+  /** Structural skin opts into geometric separation. One or more root parts
+   * supply principal-body witnesses. Cosmetic trim never bridges a cut. */
+  readonly structure?: "root" | "carrier" | "trim";
   /** Resistance [0,1]. Even tough surfaces can break. */
   readonly toughness: number;
   /** Direct-contact compliance [0,1]. Omit or use zero for rigid stock. */

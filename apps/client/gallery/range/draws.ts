@@ -6,6 +6,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import type { FractureDelta, FractureShard } from "@scenurgy/asset-runtime";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { FlightHost } from "./host";
+import { detachedSections, drift } from "./sections";
 
 /** @param host - The actual lit scene, including its foreground depth group.
  * @returns One reusable arcade tracer. Its screen offset makes travel legible,
@@ -74,6 +75,7 @@ export function fragments(
 ) {
   const altered = new Map<number, Mesh>();
   const pool: Piece[] = [];
+  const sections = detachedSections(host, scale);
   let cursor = 0,
     visible = 0;
 
@@ -108,6 +110,9 @@ export function fragments(
     get count() {
       return visible;
     },
+    get sectionCount() {
+      return sections.count;
+    },
     apply(delta: FractureDelta) {
       for (const { index, mesh: source } of delta.changed) {
         let replacement = altered.get(index);
@@ -121,12 +126,15 @@ export function fragments(
           replacement.setEnabled(true);
         } else replacement.setEnabled(false);
       }
+      for (const group of delta.detached ?? []) sections.add(group);
       for (const shard of delta.debris) spawn(shard);
       host.wake();
     },
     tick(dt: number, gravity: boolean) {
-      if (!visible || !dt) return;
+      if (!dt) return;
       const pull = gravity ? scale * 0.085 : 0;
+      sections.tick(dt, pull);
+      if (!visible) return;
       for (const piece of pool) {
         if (piece.remaining <= 0) continue;
         const { mesh, velocity, spin } = piece;
@@ -136,10 +144,7 @@ export function fragments(
           mesh.setEnabled(false);
           continue;
         }
-        velocity.scaleAndAddToRef(dt, mesh.position);
-        mesh.position.y -= (pull * dt * dt) / 2;
-        velocity.y -= pull * dt;
-        spin.scaleAndAddToRef(dt, mesh.rotation);
+        drift(mesh, velocity, spin, pull, dt);
         // Stable opaque shading until the final short dissolve. No per-piece material clones.
         mesh.scaling.setAll(Math.min(1, piece.remaining / (piece.lifetime * 0.15)));
       }
@@ -149,6 +154,7 @@ export function fragments(
         replacement.dispose();
         host.original(index)?.setEnabled(true);
       }
+      sections.dispose();
       for (const piece of pool) piece.mesh.dispose();
       pool.length = 0;
       altered.clear();

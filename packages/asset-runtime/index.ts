@@ -33,3 +33,4 @@ export type {
   FractureDelta,
 } from "./damage/types";
 export { createGalleryDamageSession } from "./damage/session";
+export type { DetachedSection } from "./damage/types";
