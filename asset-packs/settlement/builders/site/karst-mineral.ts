@@ -1,7 +1,7 @@
 import type { ChannelBed } from "./incision/bed";
 import type { Triangle } from "./cavern-check";
 import { lintel } from "./descent/sheet";
-import type { KarstPlan, Branch } from "./karst-plan";
+import type { KarstPlan } from "./karst-plan";
 import { Stock, mix, noise, type SitePoint, type SiteMesh } from "./stream";
 
 /** @param v - Linear progress normalised to a unit interval.
@@ -28,27 +28,11 @@ export function bedrock(plan: KarstPlan, seed: number, channels?: ChannelBed) {
   const phase = 2 * Math.PI * noise(seed, 117, 254);
   const fault = 5 * noise(seed, 2, 319);
   const bend = (t: number) => 0.075 * Math.sin(0.77 * t + fault);
-  // Each boundary becomes exposed only where its parent actually
-  // divided. Do not paint a continuation through the common vestibule.
-  const starts = new Map<number, number>([
-    [0, 0],
-    [lanes, 0],
-  ]);
-  /** @param b - Binary partition, propagated before its daughters.
-   * Record the first exposed axial section of each new rock divider. */
-  function trace(b: Branch) {
-    if (!b.children) return;
-    starts.set(b.children[0].high, b.stop);
-    for (const child of b.children) trace(child);
-  }
-  trace(plan.root);
-
   /** @param x - Transverse metres. @param z - Axial metres.
-   * @param exterior - The exposed mantle never inherits a gallery closure.
    * @returns Nearest potential parting and signed distance in pitches. */
-  function joint(x: number, z: number, exterior = false) {
+  function joint(x: number, z: number) {
     const t = (-z - neck) / advance,
-      u = lanes / 2 + bend(t) * (exterior ? 1 : (channels?.wander(t) ?? 1)) - x / pitch;
+      u = lanes / 2 + bend(t) * (channels?.wander(t) ?? 1) - x / pitch;
     const i = Math.round(u);
     return { i, t, d: i - u };
   }
@@ -79,13 +63,11 @@ export function bedrock(plan: KarstPlan, seed: number, channels?: ChannelBed) {
       ];
     },
     /** @param v - Local rock corner. @param ground - Earth rather than stone.
-     * @returns Mineral veins and damp deposits derived from the same joint
-     * coordinates as the wall. This is albedo, never a transparency mask. */
+     * @returns The same mineral veins and damp deposits even if the plan
+     * puts a divider overhead. Only the actual geometry occludes light. */
     colour(v: SitePoint, ground: boolean) {
       const [x, y, z] = v,
-        { i, t, d } = joint(x, z, ground && y >= 0);
-      const shadow =
-        smooth(t + 1 - (starts.get(i) ?? Infinity)) * (1 - smooth((Math.abs(d) - 0.16) / 0.29));
+        t = (-z - neck) / advance;
       const vein = 0.43 * x + 0.37 * z + 2.1 * y + phase;
       const bedding =
         0.5 +
@@ -94,7 +76,7 @@ export function bedrock(plan: KarstPlan, seed: number, channels?: ChannelBed) {
         0.1 * Math.cos(0.67 * x - 0.39 * z - phase);
       const wash = smooth(-t / 4);
       if (ground) {
-        const earth = mix(0x282421, 0xac8869, bedding + 0.13 * wash - 0.38 * shadow);
+        const earth = mix(0x282421, 0xac8869, bedding + 0.13 * wash);
         return mix(earth, 0x677849, smooth((y + 0.45) / 1.35) * 0.67);
       }
       const saturation = smooth((y + 4.7) / 2.9);

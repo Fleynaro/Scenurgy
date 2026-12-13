@@ -11,14 +11,15 @@ import type { BroadsideControls, Detail } from "./plan";
 /** The pack keeps opaque metal and actual transmission distinct. Two thin pane faces
  * meet a net opacity g: each has alpha 1−sqrt(1−g), not g applied twice. */
 function finishes(c: BroadsideControls) {
-  const plate = (
-    rgb: number,
-    metallic = 0.32,
-    emission = c.fill,
-    roughness = 0.86 - 0.55 * c.gloss,
-  ) => {
+  const plate = (rgb: number, metallic = 0.32, emission = 0, roughness = 0.86 - 0.55 * c.gloss) => {
     const color: Vec3 = [(rgb >>> 16) / 255, ((rgb >>> 8) & 255) / 255, (rgb & 255) / 255];
-    return { color, metallic, roughness, emission, weathering: metallic ? c.wear : 0 };
+    return {
+      color,
+      metallic: metallic * (1 + c.fill),
+      roughness,
+      emission,
+      weathering: metallic ? c.wear : 0,
+    };
   };
   return {
     skin: plate(c.armour),
@@ -32,7 +33,7 @@ function finishes(c: BroadsideControls) {
     warm: plate(c.warm, 0, 1.38 * c.gain, 0.29),
     cold: plate(c.edge, 0, 1.52 * c.gain, 0.26),
     scarlet: plate(c.red, 0, c.gain, 0.3),
-    pane: { ...plate(c.pane, 0, 0.53, 0.13), opacity: 1 - Math.sqrt(1 - c.tint) },
+    pane: { ...plate(c.pane, 0, 0, 0.13), opacity: 1 - Math.sqrt(1 - c.tint) },
   };
 }
 type Grain = ReturnType<typeof patina>;
@@ -129,9 +130,7 @@ export class Panel extends CutList<Module, Role, Paint> {
 }
 
 /** One read-only copy of the room's brushed-metal atlas is shared with its
- * installed art. Sculpt diffuse gradients into the pod on placement: in the
- * space preview there is no ground bounce or shadow map, so vary reflected
- * fill across rounded surfaces instead of attaching hundreds of point lights. */
+ * installed art. Normals are consumed by the renderer, never by the pigment. */
 export function underSoffit(mesh: GalleryMesh, chart: Grain): GalleryMesh {
   const { surfaces, normals, positions, indices } = mesh;
   if (
@@ -150,19 +149,5 @@ export function underSoffit(mesh: GalleryMesh, chart: Grain): GalleryMesh {
     surfaces,
     mapping: { kind: "triplanar", metresPerUnit: 1 },
   });
-  const k = mesh.material.endsWith(".steel") ? 1.13 : 1;
-  for (let i = 0, j = 0; i < positions.length; i += 3, j += 4) {
-    const x = positions[i] ?? 0,
-      y = positions[i + 1] ?? 0,
-      z = positions[i + 2] ?? 0;
-    const u = normals[i] ?? 0,
-      v = normals[i + 1] ?? 0,
-      w = normals[i + 2] ?? 0;
-    const rim = 0.21 + 0.79 * Math.max(0, -0.48 * u + 0.78 * v + 0.34 * w);
-    const top = Math.min(1, 0.34 + 0.27 * y);
-    const edge = 0.65 + 0.35 * Math.abs(Math.cos(0.66 * x + 0.65 * z));
-    const shade = k * (0.31 + 0.58 * rim + 0.18 * top) * edge;
-    for (let a = 0; a < 3; a++) map.colors[j + a] = Math.min(1, shade * (1 + 0.038 * a));
-  }
   return { ...mesh, ...map };
 }

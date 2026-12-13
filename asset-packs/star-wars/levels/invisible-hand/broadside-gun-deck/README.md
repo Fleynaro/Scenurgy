@@ -118,7 +118,7 @@ Numbers are metres where marked. The value in parentheses is the accepted step; 
 | `scatter`      |       `24` | 0…40 (1)           | Loose case yaw (°)          |
 | `seed`         |      `486` | 1…65535 (1)        | Surface seed                |
 | `gain`         |     `1.27` | 0…2 (0.01)         | Light brightness            |
-| `fill`         |     `0.24` | 0…0.65 (0.01)      | Reflected light             |
+| `fill`         |     `0.24` | 0…0.65 (0.01)      | Metal reflectance           |
 | `wear`         |     `0.63` | 0…1 (0.01)         | Paint wear                  |
 | `gloss`        |     `0.57` | 0…1 (0.01)         | Steel polish                |
 | `stations`     |     `true` | on / off           | Armoured displays           |
@@ -181,7 +181,7 @@ Numbers are metres where marked. The value in parentheses is the accepted step; 
 | `lamps`  |        `4` | 1…8 (1)          | Overhead lamps per bay      |
 | `seed`   |      `486` | 1…65535 (1)      | Surface seed                |
 | `gain`   |     `1.27` | 0…2 (0.01)       | Light brightness            |
-| `fill`   |     `0.24` | 0…0.65 (0.01)    | Reflected light             |
+| `fill`   |     `0.24` | 0…0.65 (0.01)    | Metal reflectance           |
 | `wear`   |     `0.63` | 0…1 (0.01)       | Paint wear                  |
 | `gloss`  |     `0.57` | 0…1 (0.01)       | Steel polish                |
 | `armour` | `0x48515e` | packed sRGB8     | armour colour               |

@@ -110,10 +110,9 @@ export function buildCavern(
       z = -Number(shape.normals[i * 3 + 2]) * (local[2] > 0 ? 16 / run : 24 / length);
     const norm = Math.hypot(x, y, z);
     shading.push([(x * s.cos + z * s.sin) / norm, y / norm, (-x * s.sin + z * s.cos) / norm]);
-    // Depth reduces indirect skylight gradually; tint is keyed to a welded
-    // corner, not a triangle ordinal (which produced visible floor stripes).
-    const sky = 1 + Math.max(-0.54, Math.min(0, local[2] / length));
-    const channel = (k: number) => srgb(Number(shape.colors[i * 4 + k]) * sky);
+    // This adapter changes colour space only. Stretching a chamber must
+    // not darken its mineral field or assume a fixed light at the portal.
+    const channel = (k: number) => srgb(Number(shape.colors[i * 4 + k]));
     stains.push((channel(0) << 16) | (channel(1) << 8) | channel(2));
   }
   for (const part of shape.surfaces) {

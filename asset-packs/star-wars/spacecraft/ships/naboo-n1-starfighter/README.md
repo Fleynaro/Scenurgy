@@ -88,7 +88,7 @@ agree on interface rings without hidden cap faces. The split between lacquer
 and chrome on each wing follows two complementary elliptical arcs.
 The [writer](geometry.ts) computes analytic angular tangents and longitudinal
 chords, corrects the reflected wing's winding, then allocates one indexed
-batch per active finish. Satin fluting uses local normal coordinates; moving
+batch per active finish. Satin fluting uses local sheet coordinates; moving
 a parked craft does not slide its finish. Clear-coat studio highlights are
 viewer-dependent, not a reflection of the whole hangar.
 

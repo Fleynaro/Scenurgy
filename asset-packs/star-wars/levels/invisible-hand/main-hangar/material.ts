@@ -9,18 +9,15 @@ export function speck(seed: number, i: number) {
   return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
 }
 /** @param c - Global finish palette. @returns Low-cost coatings used by
- * every independent module. The gallery has no interior bounce lighting.
- * Use a pigment-relative fill for the reflected light of the apron. This
- * art-directed ambient term never turns a metal slot into a light source
- * or changes its optical class; only actual lamps track the gain control. */
+ * every independent module. The legacy bounce control adjusts metal reflectance, never emission. */
 export function finishes(c: MainHangarControls) {
   const swatch = (rgb: number, v: number, metallic: number, emission = 0) => {
     const ch = (i: number) => Math.min(1, (v * ((rgb >> i) & 255)) / 255);
     return {
       color: [ch(16), ch(8), ch(0)] as const,
-      metallic,
+      metallic: metallic * (1 + 0.6 * c.bounce),
       roughness: emission ? 0.28 : 0.89 - 0.54 * c.gloss,
-      emission: emission ? c.gain * emission : c.bounce,
+      emission: c.gain * emission,
       weathering: emission ? 0 : c.wear * 0.56,
     };
   };
@@ -43,10 +40,10 @@ export function finishes(c: MainHangarControls) {
   } satisfies Record<Coating, unknown>;
 }
 /** @param c - Enamel pigment, age and seed. @param lod - Requested level.
- * @returns A shared surface map and a per-point wash. U advances along a
+ * @returns A shared surface map and a constant pigment per panel. U advances along a
  * panel, V up the wall or down the long axis of a ceiling. Use the same
  * map for every opaque draw; one 256-square image per build at most.
- * Lighting falloff is approximate vertex tint, not a runtime spotlight. */
+ * Moving the flight shutter never repaints neighbouring panels. */
 export function patina(c: MainHangarControls, lod: HangarLod) {
   const n = lod === 0 ? 256 : 128,
     rgba = new Uint8Array(4 * n * n);
@@ -89,16 +86,10 @@ export function patina(c: MainHangarControls, lod: HangarLod) {
       for (let i = start; i < end; i++) {
         const k = b.indices[i] ?? NaN,
           u = t(k, U),
-          v = t(k, V),
-          y = points[3 * k + 1] ?? NaN,
-          z = points[3 * k + 2] ?? NaN;
+          v = t(k, V);
         uv[2 * k] = 0.004 + 0.992 * u;
         uv[2 * k + 1] = 0.004 + 0.992 * v;
-        const low = 0.69 + 0.31 * Math.min(1, Math.max(0, y / 3)),
-          edge = span(1) > 2 ? 0.74 + 0.26 * v : 1;
-        const wash = c.flightClosed ? 0 : 0.14 * Math.pow(Math.max(0, 0.5 - z / c.depth), 5);
-        for (let j = 0; j < 3; j++)
-          colors[4 * k + j] = Math.min(1, low * edge * tint + wash * (0.45 + 0.26 * j));
+        for (let j = 0; j < 3; j++) colors[4 * k + j] = tint;
         colors[4 * k + 3] = 1;
       }
     }

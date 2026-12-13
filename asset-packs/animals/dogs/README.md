@@ -16,8 +16,8 @@ tail of a spitz and a tracking harness. The independently optional collar,
 weather coat and harness are integral skin surfaces; no external humanoid
 equipment or scene entity is required. Packed sRGB knobs override pigments.
 The pattern seed changes a bind-space field, never mesh ordering.
-Near anatomy includes claws, glints and teeth; mid removes claws and eye
-glints; far retains the silhouette, expression controls, all limb joints and
+Near anatomy includes claws and teeth; mid removes the claws. Eyes use
+the same ocular material, not fixed catchlight geometry. Far retains the silhouette, expression controls, all limb joints and
 sole frames while simplifying rings, toes and teeth. Limits are recorded in
 [anatomy](../anatomy/README.md).
 

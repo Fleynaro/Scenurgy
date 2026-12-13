@@ -23,10 +23,10 @@ const rgb = (value: number): Vec3 => [
 function palette(c: ShellControls) {
   const plate = (value: number, metal = 0.38, rough = c.roughness) => ({
     color: rgb(value),
-    metallic: metal,
+    metallic: metal * (1 + c.bounce),
     roughness: rough,
     weathering: c.wear,
-    emission: c.bounce,
+    emission: 0,
   });
   const stripe = (value: number, power: number) => ({
     ...plate(value, 0, 0.31),

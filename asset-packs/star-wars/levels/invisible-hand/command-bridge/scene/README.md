@@ -42,7 +42,7 @@ On the raised deck, the planner packs paired rows away from the riser using the 
 
 ## Rendering and inspection
 
-The floor and cabinets pick up a local colour wash from actual console strips at LOD 0/1. This is a surface texture, not a dynamic light or a global illumination simulation. At LOD 2 the wash drops out; emissive panels remain. The default scene without a corridor measured 31,456 / 18,492 / 8,794 visual triangles at LOD 0/1/2 with 3,844 contact triangles at every level.
+The same deck grain and cabinet finishes are used regardless of console pose, colour or power. Emission belongs to the diffuser panels. At LOD 2 the grain map drops out. [Material checks](../../../../../../tests/integration/assets/star-wars-unlit-surfaces.test.ts) compare actual texture and vertex bytes as well as contact and mounts. The default scene without a corridor measured 31,456 / 18,492 / 8,794 visual triangles at LOD 0/1/2 with 3,844 contact triangles at every level.
 
 The images use the Babylon.js Models viewer with studio lighting at intensity 1, no grid or auto-rotation, 1440 × 810. These camera positions are ship-local metres; vertical field of view is in radians.
 

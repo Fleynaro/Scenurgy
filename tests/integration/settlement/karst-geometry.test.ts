@@ -1,3 +1,4 @@
+import { rockShell } from "./stone-packets";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import {
@@ -32,13 +33,14 @@ function digest(mesh: SiteGeometry) {
   return h.digest("hex");
 }
 
-it("retains all sixty previous hollow owner, slot and geometry streams", async () => {
-  // Captured on 79abf424 before extracting the weld. Hash the raw arrays
-  // and complete per-batch slot runs, including order, not implementation details.
+it("preserves all sixty hollow shells while removing portal lighting from their RGB", async () => {
+  // Mechanical witness captured before correcting the cave pigment (45a8616).
+  // Retain a second complete stream pin including corrected optical bytes.
   const prior = await installSiteProviders([cavernSitePack]);
   expect(prior.stock.form("karst:Karst")).toBeUndefined();
   expect(prior.metadata.packPin("hollow")).toEqual((await kit()).metadata.packPin("hollow"));
-  const h = createHash("sha256");
+  const h = createHash("sha256"),
+    shell = createHash("sha256");
   for (const [step, width, depth] of [
     [1, 9, 15],
     [3, 3, 5],
@@ -63,6 +65,24 @@ it("retains all sixty previous hollow owner, slot and geometry streams", async (
           seed,
           detail,
         );
+        rockShell(g, shell);
+        // Canonical ochre is 0.28 red × [0.6, 1.0] fleck. Allow one
+        // 8-bit sRGB round-trip. No occlusion at any depth, even in the
+        // terminal cap. The earth mantle has its own vegetation pigment.
+        for (const b of g.batches) {
+          let low = Infinity,
+            high = 0;
+          for (const part of b.parts) {
+            if (part.part === "mantle") continue;
+            for (let i = 3 * part.firstFace; i < 3 * (part.firstFace + part.faceCount); i++) {
+              const red = Number(b.colors[4 * Number(b.indices[i])]);
+              low = Math.min(low, red);
+              high = Math.max(high, red);
+            }
+          }
+          expect(low).toBeGreaterThanOrEqual(0.165);
+          expect(high).toBeLessThanOrEqual(0.283);
+        }
         for (const b of g.batches)
           h.update(JSON.stringify(b.parts))
             .update(b.positions)
@@ -70,7 +90,10 @@ it("retains all sixty previous hollow owner, slot and geometry streams", async (
             .update(b.colors)
             .update(b.indices);
       }
-  expect(h.digest("hex")).toBe("60564ef626813f8ac332b4e0cea3a6fd9ea06921e27ca8b1b30e4f5033254944");
+  expect(shell.digest("hex")).toBe(
+    "fc89405873a467521a9f90ebec1046e4c98fe0646b2fa6ee3add4d7f5b1c07b1",
+  );
+  expect(h.digest("hex")).toBe("df3b7fe2c7c804fa27070fba7d164e0b70f1945309bebc69b83a2f2fb7f03441");
 });
 
 it("fits independent real branch trees into the same dry service contract at three inspection levels", async () => {

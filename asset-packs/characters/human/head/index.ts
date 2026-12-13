@@ -17,7 +17,7 @@ import { skull } from "./shell";
  * frame, so no detail-dependent sample decides placement or identity.
  */
 export function head(d: Draft, p: Human): void {
-  const f = new Face(p);
+  const f = new Face(p, d.legacyRig);
   skull(d, f);
   if (f.traits) markings(d, f, f.traits);
   facePaint(d, f);

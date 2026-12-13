@@ -48,17 +48,7 @@ export function eyes(d: Anatomy, c: V, r: number, iris: V, lid: V, stock: Stock,
       "head",
       { morph: blink, last: 1 },
     );
-    d.oval(
-      id + ".glint",
-      "pupil",
-      id,
-      "eye",
-      rgb(0xf5ede1),
-      add(add(p, mul(look, 1.15 * r)), [-0.13 * r, 0.19 * r, 0]),
-      [0.11 * r, 0.11 * r, 0.11 * r],
-      "head",
-      { morph: blink, last: 0 },
-    );
+    // The ocular surface reflects the scene rig. No painted catchlight.
   }
 }
 /** @param d - Head carrier. @param hinge - Back of the mouth. @param span -

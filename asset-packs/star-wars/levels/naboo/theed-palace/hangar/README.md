@@ -71,7 +71,7 @@ The [single source of ranges, steps and defaults](controls.ts) also generates ea
 - `recess`, `curvature`, `tiers`, `panels` and `receiver` control the arc and service fittings. `pairs` selects 0–4 opposed N-1 pairs. `eastRack` and `westRack` independently select a normalized low-to-high socket. `bronze` swaps an editable child finish for the standard yellow. `royal` installs the central ship, `boarding` adds its stair.
 - `tracks`, `railWidth`, `panelRows`, `lanes`, `inset` and `pinSpacing` control deck divisions. `stairHeight`, `stairWidth`, `stairRun`, `steps`, `landing` and `handrails` control the separate stair. Height and width must match the sill when docked.
 - `portalX`, `portalWidth`, `portalHeight` set the pedestrian cut. `approach`, `corridorLength`, `bend`, `endWidth`, `endHeight` and `endProfile` set the external Levels sweep. `flightGate` and `gateLeaves` (2–12 in pairs) are separate.
-- `stone`, `alloy`, `floor`, `brass`, `light`, `glow` and `wear` control PBR finishes and the diffuse lamp wash. `lod` selects one representation. `cutaway` is a presentation mask; the physical contract stays intact.
+- `stone`, `alloy`, `floor`, `brass`, `light`, `glow` and `wear` control PBR finishes, emissive lenses and stone dust. Neither lighting nor parked ships are painted on the floor or arcade. `lod` selects one representation. `cutaway` is a presentation mask; the physical contract stays intact.
 
 | Midnight gallery: pointed, deeper, cool, four racks | Copper drydock: wide, shallow, empty, one tier |
 | --------------------------------------------------- | ---------------------------------------------- |

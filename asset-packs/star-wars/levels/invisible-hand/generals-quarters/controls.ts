@@ -58,8 +58,8 @@ const ranges = {
   emberColor: [0, 0xffffff, 1, 0xfe5727, "Amber lights", "Palette"],
   roughness: [0.15, 0.88, 0.01, 0.44, "Plate roughness", "Palette"],
   wear: [0, 0.85, 0.01, 0.17, "Panel weathering", "Palette"],
-  shading: [0, 1, 0.01, 0.84, "Deck contact tint", "Palette"],
-  bounce: [0, 0.5, 0.01, 0.13, "Metal bounce", "Palette"],
+  shading: [0, 1, 0.01, 0.84, "Deck grain depth", "Palette"],
+  bounce: [0, 0.5, 0.01, 0.13, "Metal reflectance", "Palette"],
   glow: [0, 2.8, 0.05, 1.35, "Emission strength", "Palette"],
 } as const;
 const toggles = {

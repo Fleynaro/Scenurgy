@@ -1,3 +1,4 @@
+import { rockShell } from "./stone-packets";
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import {
@@ -21,11 +22,17 @@ import { walkKarst } from "./karst-walk";
 import { survey } from "./forest-work";
 import { fingerprint } from "./wet-rim";
 
-// Actual 1.0 slot and buffer bytes for the old stock, including the inspection tier.
+// Mechanical pins captured on 45a8616 before removing baked lighting.
+const originalShell = {
+  8: "0fd18425af29c2c53a129904120a5b75ad4ca3f467174dbe8d8d5c18094e9f72",
+  16: "25a5c98ff3b0fdd6def08297b4eb68d1774e583657a0e73c11fa77dc3ac20ca9",
+  32: "768f3b518f49cf69ebb83181c81d7d385c378540ea953d805332d4529e54bccf",
+};
+// The complete indexed stream, including corrected pigment.
 const prior = {
-  8: "dce80a4c98bbb1eb522412d31279e92d75c8eabb43363e392eb1bc007cb2be1e",
-  16: "f6050015ee2edf5368fa573bbb5aec979f335b746e49487dd3521f28d1678aa6",
-  32: "c4cb0a1363fb33a9098e7d2579ed619cee0bb6f30a95c1c057878db917f1a5e5",
+  8: "be54be1edc687907ff9f37975ffd76a07c64ff4d4985dd1c8f4ebe8b4b9bacf6",
+  16: "e69f469405d9201259134bdcddd63aa35e695fdb708c089d7e8dbf9d2f2f48f3",
+  32: "635a097fef710c6403d1727fcdbabb4bdd35e1ec20696cf592f48341e46f778d",
 };
 const style = { period: 0.15, richness: 0.48, hue: 92 };
 
@@ -101,6 +108,7 @@ it("preserves the 1.0 streams and inspects 84 real eroded networks across tiers 
         }
         if (pitch === 3 && seed === 2933) {
           const legacy = materializeSiteKarst(item, pitch, seed, tier);
+          expect(rockShell(legacy).digest("hex")).toBe(originalShell[tier]);
           expect(fingerprint(legacy)).toBe(prior[tier]);
           expect(fingerprint(mesh)).not.toBe(prior[tier]);
           const old = inspectKarst(item, legacy);

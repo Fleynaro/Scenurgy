@@ -38,9 +38,11 @@ export function cheekFur(d: Draft, f: Face, side: Side, amount: number): void {
         const x = root[0] + side * (reach * (1 - 0.044 * i) + 5 * bend - 4 * (1 - v));
         const y = root[1] - reach * (0.44 + 0.087 * i) + radial * Math.cos(angle);
         const z = root[2] - reach * 1.4 - 3 * (1 - v) - 1.8 * radial * Math.sin(angle);
-        // The root is darker, the outermost fibres catch more light.
-        const light = (1.18 + 0.57 * v) * (1 + 0.33 * Math.cos(2.2 * i + 4 * angle) * w);
-        return m.weld(f.pos([x, y, z]), "head", offsets, [light, light, light]);
+        // Adjacent fibres carry pigment variations, not fixed highlights.
+        const pigment =
+          (f.retainedOptics ? 1.18 + 0.57 * v : 1.33) *
+          (1 + 0.33 * Math.cos(2.2 * i + 4 * angle) * w);
+        return m.weld(f.pos([x, y, z]), "head", offsets, [pigment, pigment, pigment]);
       }
       m.grid(
         ([7, 5, 4] as const)[lod],
@@ -100,8 +102,12 @@ export function whiskers(d: Draft, f: Face, side: Side, amount: number): void {
             span * (0.15 - 0.082 * i - 0.23 * v) * v +
             (s - 0.5) * (1.06 - v) * Math.sqrt(amount);
           const z = root[2] - 1 + span * (0.67 - 0.82 * v) * v;
-          const shine = 0.39 + 3.8 * Math.sin(Math.PI * v);
-          return m.vertex(f.pos([x, y, z]), "head", offsets, [shine, 1.15 * shine, 1.3 * shine]);
+          const pigment = f.retainedOptics ? 0.39 + 3.8 * Math.sin(Math.PI * v) : 0.42 + 0.81 * v;
+          return m.vertex(f.pos([x, y, z]), "head", offsets, [
+            pigment,
+            1.15 * pigment,
+            1.3 * pigment,
+          ]);
         },
         false,
         side > 0,
@@ -116,7 +122,7 @@ export function whiskers(d: Draft, f: Face, side: Side, amount: number): void {
  * @param side - Anatomical sign.
  * @param amount - Unit relief response. The eyebrow arch, temple and
  * jaw each receive a staggered row of imbricated scutes. The visible
- * shield rises from a buried rim and darkens towards the lower edge.
+ * shield rises from a buried rim, with concentric scale pigment.
  */
 export function plates(d: Draft, f: Face, side: Side, amount: number): void {
   const prefix = side > 0 ? "plate.left." : "plate.right.";
@@ -158,7 +164,8 @@ export function plates(d: Draft, f: Face, side: Side, amount: number): void {
               const [x, , z] = f.skin(u, y);
               const at: V = [x, y, z + 2 * amount * (1 - v ** 3) - (1.5 + lod) * v ** 4];
               const shade =
-                (0.94 - 0.61 * v * v + 0.28 * tilt) * (0.86 + 0.19 * Math.sin(3.6 * i + row));
+                (f.retainedOptics ? 0.94 - 0.61 * v * v + 0.28 * tilt : 0.94 - 0.3 * v * v) *
+                (0.86 + 0.19 * Math.sin(3.6 * i + row));
               return point(m, f, at, u, {}, [shade, shade, shade]);
             },
             true,

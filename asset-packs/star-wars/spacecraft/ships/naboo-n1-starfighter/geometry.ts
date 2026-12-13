@@ -128,7 +128,7 @@ class Batch {
 
   /** @param strength - Depth of satin fluting from 0 to 1.
    * @param level - Omit the narrow second harmonic below its angular Nyquist rate.
-   * @returns Per-vertex linear RGB attenuation. A direction on the local rim
+   * @returns Per-vertex linear RGB attenuation. A coordinate on the local sheet
    * addresses the same brushed stripe at successive Z stations. This stays
    * attached to the metal; view-dependent reflections still come from the
    * host's clear coat. The undercoat is slightly cooler in the faint grooves.
@@ -137,10 +137,10 @@ class Batch {
     const rgba = new Float32Array(this.vertices * 4);
     for (let i = 0; i < this.vertices; i++) {
       // A small shear follows the tapered panels; never key to world position.
-      const phase = 7.2 * (this.normals[3 * i] ?? 0) + 0.41 * (this.normals[3 * i + 2] ?? 0);
+      const phase = 7.2 * (this.positions[3 * i] ?? 0) + 0.41 * (this.positions[3 * i + 2] ?? 0);
       const broad = 0.5 + 0.5 * Math.cos(phase + 0.4);
       const fine = level === 0 ? 0.5 + 0.5 * Math.cos(2.25 * phase - 0.72) : 0.5;
-      const groove = strength * (0.415 * broad * broad + 0.24 * fine * fine);
+      const groove = strength * (0.12 * broad * broad + 0.06 * fine * fine);
       rgba[4 * i] = 1 - groove;
       rgba[4 * i + 1] = 1 - 0.96 * groove;
       rgba[4 * i + 2] = 1 - 0.91 * groove;

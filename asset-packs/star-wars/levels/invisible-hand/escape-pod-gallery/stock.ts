@@ -33,7 +33,7 @@ function palette(c: EscapeControls) {
     const v = (i: number) => Math.min(1, (((rgb >> i) & 255) * light) / 255);
     return {
       color: [v(16), v(8), v(0)] as const,
-      metallic,
+      metallic: emission ? metallic : metallic * (1 + 0.4 * c.wash),
       roughness: emission ? 0.25 : c.roughness,
       emission: emission * c.gain,
       weathering: emission ? 0 : 0.45 * c.wear,
@@ -55,27 +55,18 @@ function palette(c: EscapeControls) {
 }
 
 /** A tiny shared scuff map. A continuous hash of texel indices avoids
- * global randomness. The grain fades with wear=0; a thin longitudinal
- * polish band softens the otherwise flat centre of each deck plank. */
-function grain(lod: EscapeDetail, wear: number, wash = 0) {
+ * global randomness. Its coordinates describe machining, not illumination. */
+function grain(lod: EscapeDetail, wear: number) {
   const n = lod === 0 ? 128 : 64,
     rgba = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const i = x + y * n,
         hash = Math.imul(i ^ (i << 8), 0x27d4eb2d) >>> 0;
-      const value = Math.round(
-        255 -
-          wear *
-            (15 + 56 * (hash / 4294967296) + 27 * (0.5 + 0.5 * Math.cos((2 * Math.PI * y) / n))),
-      );
-      // A plank uses the same tiny image at each repeat. Dark edges
-      // describe broad lateral occlusion, not actual shadow queries.
-      const u = (x + 0.5) / n,
-        v = (y + 0.5) / n;
-      const edge = 1 - wash * (0.44 * Math.pow(2 * u - 1, 2) + 0.19 * Math.pow(2 * v - 1, 4));
-      const pigment = Math.round(edge * value);
-      rgba.set([pigment, pigment, pigment, 255], i * 4);
+      // Flecks and rolling marks come from the stock, not plank edge distance.
+      const scoring = Math.imul(y ^ (y << 9), 0x85ebca6b) >>> 0;
+      const value = Math.round(255 - wear * (15 + (56 * hash + 27 * scoring) / 4294967296));
+      rgba.set([value, value, value, 255], i * 4);
     }
   // Surfaces of an occurrence share UV extents. Position/normal buffers
   // may be arbitrarily transformed, so recover the drawn local plane first.
@@ -161,26 +152,17 @@ export class Stock extends Facets<EscapePlan, Paint> {
   pour(draw: () => void): GalleryMesh[] {
     const colors = palette(this.p.c),
       c = this.p.c,
-      stockMap = this.lod === 2 || !c.wear ? undefined : grain(this.lod, c.wear),
-      plankMap = this.lod === 2 || !c.wash ? stockMap : grain(this.lod, c.wear, c.wash);
+      map = this.lod === 2 || !c.wear ? undefined : grain(this.lod, c.wear);
     return this.build(() => {
       draw();
       this.counting = false;
     }).map((b) => {
       const paint = b.id.slice("escape.".length) as Paint;
-      const map = paint === "floor" ? plankMap : stockMap;
       const uv =
         map && stocks[paint] === "alloy"
           ? new Float32Array((b.positions.length * 2) / 3)
           : undefined;
-      // A local-space falloff term encodes the intermittent ceiling
-      // fixtures in room-relative albedo. It is a static preview grade,
-      // never a substitute for a scene's dynamic or shadow-casting lights.
-      const wash =
-        c.wash && stocks[paint] === "alloy" && paint !== "stripe"
-          ? new Float32Array((b.positions.length * 4) / 3)
-          : undefined;
-      if (uv || wash) {
+      if (uv) {
         const pivot = this.p.run.a.at,
           X = this.p.vector(across),
           R = this.p.vector(along);
@@ -189,33 +171,6 @@ export class Stock extends Facets<EscapePlan, Paint> {
             [need(b.positions[i]), need(b.positions[i + 1]), need(b.positions[i + 2])],
             pivot,
           );
-          if (wash) {
-            const x = Math.abs(dot(pos, X)),
-              r = dot(pos, R),
-              y = pos[1];
-            const first = c.margin + c.pitch / 2;
-            const period = c.lampPeriod * c.pitch;
-            const nearest = Math.max(
-              0,
-              Math.min(Math.floor((c.bays - 1) / c.lampPeriod), Math.round((r - first) / period)),
-            );
-            const distance = (r - first - nearest * period) / c.pitch;
-            const light = Math.min(1, c.gain * 0.78) * Math.exp(-1.72 * distance * distance);
-            // Keep warm stripes and actual emitters independent of the
-            // blue bounce tint. The centre aisle receives the strongest
-            // wash and wall recesses remain dark between light banks.
-            const deck = paint === "floor";
-            const transverse = deck ? 1 : Math.max(0, 1 - (x / this.p.half) ** 2);
-            const height = deck ? 1 : Math.min(1, 0.35 + (0.65 * y) / c.height);
-            const k = (deck ? 0.34 : 0.19) + light * (0.22 + 0.56 * transverse * height);
-            const t = (i * 4) / 3;
-            for (let j = 0; j < 3; j++) {
-              const tint = ((c.lamp >> (16 - j * 8)) & 255) / 255;
-              wash[t + j] = 1 - c.wash + c.wash * Math.min(1, k * (0.83 + 0.17 * tint));
-            }
-            wash[t + 3] = 1;
-          }
-          if (!uv) continue;
           const normal: Vec3 = [need(b.normals[i]), need(b.normals[i + 1]), need(b.normals[i + 2])];
           const axis = Math.abs(dot(normal, X)) > 0.68 ? R : X;
           // Periods are in metres. The long grain follows the face instead
@@ -227,36 +182,34 @@ export class Stock extends Facets<EscapePlan, Paint> {
         // hardware sampler. Normalize each occurrence separately. A facet
         // contains duplicate indices, so the second pass must visit each
         // packed vertex ONCE, not each triangle corner.
-        if (uv)
-          for (const range of b.surfaces) {
-            let loU = Infinity,
-              loV = Infinity,
-              hiU = -Infinity,
-              hiV = -Infinity,
-              a = Infinity,
-              z = 0;
-            for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++) {
-              const j = need(b.indices[i]) * 2;
-              a = Math.min(a, j);
-              z = Math.max(z, j);
-              const u = need(uv[j]),
-                v = need(uv[j + 1]);
-              loU = Math.min(loU, u);
-              hiU = Math.max(hiU, u);
-              loV = Math.min(loV, v);
-              hiV = Math.max(hiV, v);
-            }
-            for (let j = a; j <= z; j += 2) {
-              uv[j] = 0.005 + (0.99 * (need(uv[j]) - loU)) / Math.max(0.00001, hiU - loU);
-              uv[j + 1] = 0.005 + (0.99 * (need(uv[j + 1]) - loV)) / Math.max(0.00001, hiV - loV);
-            }
+        for (const range of b.surfaces) {
+          let loU = Infinity,
+            loV = Infinity,
+            hiU = -Infinity,
+            hiV = -Infinity,
+            a = Infinity,
+            z = 0;
+          for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++) {
+            const j = need(b.indices[i]) * 2;
+            a = Math.min(a, j);
+            z = Math.max(z, j);
+            const u = need(uv[j]),
+              v = need(uv[j + 1]);
+            loU = Math.min(loU, u);
+            hiU = Math.max(hiU, u);
+            loV = Math.min(loV, v);
+            hiV = Math.max(hiV, v);
           }
+          for (let j = a; j <= z; j += 2) {
+            uv[j] = 0.005 + (0.99 * (need(uv[j]) - loU)) / Math.max(0.00001, hiU - loU);
+            uv[j + 1] = 0.005 + (0.99 * (need(uv[j + 1]) - loV)) / Math.max(0.00001, hiV - loV);
+          }
+        }
       }
       return {
         part: "escape",
         material: key("finish." + paint),
         ...colors[paint],
-        ...(wash ? { colors: wash } : {}),
         ...(map && uv ? { surfaceMap: { ...map, uv } } : {}),
         positions: b.positions,
         normals: b.normals,

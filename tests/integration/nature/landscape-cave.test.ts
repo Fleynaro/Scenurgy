@@ -6,6 +6,7 @@ import { TerrainTileBuilder } from "@scenurgy/nature-pack";
 import { terrainDomain, terrainRecipe } from "@scenurgy/nature-pack/elevation/terrain-design";
 import {
   LandscapeSampler,
+  gradedGallery,
   landscapeLayers,
   TerrainCaveBuilder,
   caveFootprint,
@@ -175,4 +176,29 @@ it("rejects candidates without flooding a required dry gallery across a held-out
     }
   }
   expect(Math.min(yes, no)).toBeGreaterThan(0);
+});
+
+it("keeps a shared limestone corner the same colour across exposed walls and sheltered slots", () => {
+  for (const level of [8, 16, 32] as const) {
+    const g = gradedGallery(27919, level, (u) => 3 * (1 - (u * u) / 64));
+    const seams = new Map<string, { slot: string; colour: Float32Array }>();
+    const seen = new Set<string>();
+    const swatches = new Set<number>();
+    for (const s of g.surfaces) {
+      for (let at = s.firstIndex; at < s.firstIndex + s.indexCount; at++) {
+        const v = Number(g.indices[at]);
+        const key = g.positions.subarray(v * 3, v * 3 + 3).join("/");
+        const colour = g.colors.subarray(4 * v, 4 * v + 4);
+        const peer = seams.get(key);
+        if (peer && peer.slot !== s.slot) {
+          expect(colour).toEqual(peer.colour);
+          seen.add(peer.slot);
+          seen.add(s.slot);
+        } else if (!peer) seams.set(key, { slot: s.slot, colour });
+        swatches.add(Number(colour[0]));
+      }
+    }
+    expect([...seen].sort()).toEqual(["approach", "arch", "endwall", "floor", "vault"]);
+    expect(swatches.size).toBeGreaterThan(16);
+  }
 });

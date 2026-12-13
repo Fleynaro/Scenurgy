@@ -9,7 +9,7 @@ export const finish = (paint: string) => key("finish." + paint);
 
 /** @param p - Admitted recipe. @param level - Only near portraits resolve relief.
  * @returns Opaque studio PBR finishes. Skin
- * stays dielectric. Local blush, occlusion and fibre variation are additional
+ * stays dielectric. Local blush, markings and fibre variation are additional
  * linear vertex factors, independent of the selected base colour. */
 export function palette(p: Human, level = 0): Record<string, GalleryFinish> {
   const paints = {

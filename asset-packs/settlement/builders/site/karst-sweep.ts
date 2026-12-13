@@ -43,7 +43,7 @@ export function sweep(
 /** @param s - Installed stock frame. @param path - Stable binary ancestry.
  * @param row - Consecutive welded contours. @param cap - Whether this passage
  * terminates here; a fork must not leave an invisible wall between children.
- * @param run - Full surveyed depth. @param seed - Shared mineral field.
+ * @param seed - Shared mineral field.
  * @param mineral - Optional field shared by every side of every junction.
  * Slot order stays contiguous per branch even when split over mesh pages. */
 function shell(
@@ -51,16 +51,15 @@ function shell(
   path: string,
   row: readonly Ring[],
   cap: boolean,
-  run: number,
   seed: number,
   mineral?: MineralField,
 ): void {
   const range = "passage:" + path + ":";
   const tone = (p: SitePoint, earth: boolean) => {
     const fleck = noise(seed, Math.round((p[0] + p[1]) * 3), Math.round(p[2] * 3));
-    // The vestibule remains brighter than either blind end; values are
-    // sRGB swatches. The stock mesh linearises once at final batch write.
-    const t = Math.max(0, Math.min(1, 0.38 + (0.51 * p[2]) / run + 0.29 * fleck));
+    // Mineral flecks belong to the rock, not to its distance from the
+    // daylight portal. The stock mesh linearises once at final batch write.
+    const t = 0.38 + 0.29 * fleck;
     return earth ? mix(0x483d32, 0x796b58, t) : mix(0x353132, 0x736256, t);
   };
   function band(part: string, reverse: boolean) {
@@ -206,7 +205,7 @@ export function extendKarst(
       }
       rows.push({ floor, roof });
     }
-    shell(s, b.path, rows, !b.children, neck + 13 * advance, seed, mineral);
+    shell(s, b.path, rows, !b.children, seed, mineral);
     const last = rows.at(-1);
     if (!last) throw Error("Unresolved portal");
     for (const child of b.children ?? []) {

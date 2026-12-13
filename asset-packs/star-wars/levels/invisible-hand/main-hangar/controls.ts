@@ -44,7 +44,7 @@ const ranges = {
   signal: [0, 0xffffff, 1, 0xff8539, "Locator lamps", "Finish"],
   wear: [0, 1, 0.01, 0.63, "Streaks and scoring", "Finish"],
   gloss: [0, 1, 0.01, 0.52, "Metal polish", "Finish"],
-  bounce: [0, 1, 0.01, 0.32, "Indirect deck wash", "Finish"],
+  bounce: [0, 1, 0.01, 0.32, "Metal reflectance", "Finish"],
   gain: [0, 3, 0.01, 1.17, "Light intensity", "Finish"],
   seed: [0, 65535, 1, 37, "Grain seed", "Finish"],
   lod: [0, 2, 1, 0, "Detail", "View"],

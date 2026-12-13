@@ -43,7 +43,7 @@ const numeric = {
   scatter: [24, 0, 40, 1, "Loose case yaw (°)", "Storage"],
   seed: [486, 1, 65535, 1, "Surface seed", "Finish"],
   gain: [1.27, 0, 2, 0.01, "Light brightness", "Finish"],
-  fill: [0.24, 0, 0.65, 0.01, "Reflected light", "Finish"],
+  fill: [0.24, 0, 0.65, 0.01, "Metal reflectance", "Finish"],
   wear: [0.63, 0, 1, 0.01, "Paint wear", "Finish"],
   gloss: [0.57, 0, 1, 0.01, "Steel polish", "Finish"],
 } as const;

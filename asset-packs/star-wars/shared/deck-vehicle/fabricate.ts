@@ -29,7 +29,7 @@ function coat(t: Paint, p: Stock) {
     dark: [p.jointTint, 0.88],
     window: [p.jointTint, 1.48],
     light: [p.lightTint, 1],
-    emblem: [p.lightTint, 0.45],
+    emblem: [p.trimTint, 0.45],
   };
   const [base, k] = pigments[t],
     channel = (s: number) => Math.min(1, (((base >>> s) & 255) * k) / 255);
@@ -43,7 +43,7 @@ function coat(t: Paint, p: Stock) {
     weathering: glass ? 0 : p.wear,
     weatheringScale: 1.6 / p.scale,
     clearFinish: glass ? 0.7 : satin ? 0.04 : 0.41 * p.gloss,
-    emission: t === "light" ? p.glow : t === "emblem" ? 0.11 * p.glow : 0,
+    emission: t === "light" ? p.glow : 0,
   };
 }
 

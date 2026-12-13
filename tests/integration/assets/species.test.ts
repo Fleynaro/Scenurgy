@@ -278,3 +278,26 @@ it("alters the actual trunk, arms and neck independently at fixed stature", asyn
   expect(wide.span / neutral.span).toBeGreaterThan(1.15);
   expect(wide.reach).toBeCloseTo(neutral.reach, 6);
 }, 20000);
+
+it("uses only material pigment on the active human sclera while keeping indexed eyelids and iris", async () => {
+  const { prepare, build } = await characterFixture();
+  const recipe = await prepare({ lidFold: 0.9, irisSize: 0.6 });
+  for (const lod of [0, 1, 2])
+    for (const side of ["left", "right"]) {
+      const eye = "eye." + side;
+      const d = draws(recipe, await build(recipe, lod));
+      for (const suffix of [".upper", ".lower", ".pupil", ".iris"])
+        expect(d.some((x) => x.part === eye + suffix && x.range.indexCount > 0)).toBe(true);
+      const sclera = d.filter((x) => x.part === eye && x.appearance.endsWith(".sclera"));
+      expect(sclera.length).toBeGreaterThan(0);
+      for (const { mesh, range } of sclera) {
+        if (!mesh.colors) throw Error("Missing sclera pigment");
+        for (let i = range.firstIndex; i < range.firstIndex + range.indexCount; i++) {
+          const first = Number(mesh.indices[i]) * 4;
+          // The real cornea stayed intact; the former overlaid catchlight
+          // added high-gain white vertices to this ordinary ocular draw.
+          for (const c of mesh.colors.subarray(first, first + 3)) expect(c).toBeLessThan(1);
+        }
+      }
+    }
+});

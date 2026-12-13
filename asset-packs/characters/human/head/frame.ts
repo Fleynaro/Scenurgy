@@ -128,8 +128,12 @@ export class Face {
   /**
    * @param p - Validated adult dimensions. Limits keep the eyes inside their
    * respective orbital patches and the mouth below the nose even at extremes.
+   * @param retainedOptics - Decode the original pre-motion visual stream for exact saves.
    */
-  constructor(readonly p: Human) {
+  constructor(
+    readonly p: Human,
+    readonly retainedOptics = false,
+  ) {
     const t = (this.traits = traitsOf(p));
     this.orbit = t?.largeEyes ?? 0;
     // A forward jaw can retain a mostly human nose. Either a cat's

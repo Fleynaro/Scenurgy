@@ -1,3 +1,4 @@
+import { rockShell } from "./stone-packets";
 import { traceIncision } from "./incision-path";
 import { expect, it } from "vitest";
 import {
@@ -21,13 +22,17 @@ import { survey } from "./forest-work";
 import { walkKarst } from "./karst-walk";
 import { fingerprint } from "./wet-rim";
 
-// All of the old column declarations could still look plausible if a
-// builder collapsed the space *between* probes. Verify the previous
-// complete recipe streams before testing live topology after the switch.
+// Mechanical pins captured on 45a8616 before removing baked lighting.
+const originalShell = {
+  8: "0d7210267a994519bf76912d849ddb04324cc14a275d3a9466cf7f9d9b375768",
+  16: "c38b5a945ea8d24dcec83b7f822baba399e389d46dec5bb838902a9290281aaa",
+  32: "a7aa119d5b88349ab5bbdda1f7fa873d3115bbe76a6652c4bd2d00bab3edd6d4",
+};
+// The complete indexed stream, including corrected pigment.
 const retained = {
-  8: "fc4ad8b9097397604e7127d26c6fb378b41443c52def61dcdd349dc3e10ccb01",
-  16: "264148891818797d3c8f23b71824fc5ad5d417c6397b39c665655d9da0006406",
-  32: "764986e0c0397104b0d91163b5d0d5cc4ae8477f355af0a424dc4138a9a7d75c",
+  8: "1c9a3f8bf5f5a1a7448f2237d97dbfd49e3320c496f9e873d8dadc8c50a5b5e3",
+  16: "1264cfbef5b4e65092d1b18f2e020cbc64e2ba8a98b022633ae44081818e13f1",
+  32: "191b67ac23d39e7780d9f7a9b78c5a085831d0430502d55c5db8def21d42c4e0",
 };
 const style = { period: 0.15, richness: 0.48, hue: 92 };
 it("retains the old gate and landing across all three section schedules", async () => {
@@ -65,6 +70,7 @@ it("retains the old gate and landing across all three section schedules", async 
         }
         if (seed === 2933 && pitch === 3) {
           const prior = materializeSiteKarst(item, pitch, seed, level, "eroded/v1");
+          expect(rockShell(prior).digest("hex")).toBe(originalShell[level]);
           expect(fingerprint(prior)).toBe(retained[level]);
           expect(fingerprint(materializeSiteKarst(item, pitch, seed, level, "incised/v1"))).toBe(
             fingerprint(mesh),

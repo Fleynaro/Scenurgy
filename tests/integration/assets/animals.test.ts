@@ -15,6 +15,12 @@ test("materializes a skinned Shepherd with ordinary Gallery verification", async
     const motion = animalMotions.find((m) => m.supportsRig(rig));
     if (!motion) throw Error("No compatible solver");
     expect(model.meshes.every((m) => m.skin)).toBe(true);
+    expect(
+      model.meshes.flatMap((m) => m.surfaces ?? []).some((s) => s.slot.includes("glint")),
+    ).toBe(false);
+    expect(
+      model.meshes.flatMap((m) => m.skin?.morphs ?? []).some((m) => m.channel === "eyeBlinkLeft"),
+    ).toBe(true);
     counts.push(model.meshes.reduce((n, m) => n + m.indices.length / 3, 0));
     for (const p of motion.presets) {
       const a = motion.compile(rig, p.request);

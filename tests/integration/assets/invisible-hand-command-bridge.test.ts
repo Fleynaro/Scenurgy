@@ -104,26 +104,32 @@ describe("Two-level command watch", () => {
     expect(rows[0]).toEqual(rows[1]);
     expect(rows[0]).toEqual(rows[2]);
   });
-  it("projects the actual lamp colour, drops the bake at distance and preserves contacts", async () => {
+  it("keeps the deck grain, console pigment and contacts independent of the lamps", async () => {
     const blue = await buildCommandBridgeScene(0, { console: { signal: 0x3366ff } });
     const dark = await buildCommandBridgeScene(0, { console: { emission: 0 } });
     const far = await buildCommandBridgeScene(2);
-    const carpet = blue.complete.find((m) => m.material.endsWith(".deck"))?.surfaceMap;
-    if (!carpet) throw Error("Missing station spill");
-    expect(carpet.rgba.some((v, i) => i % 4 === 2 && v > (carpet.rgba[i - 2] ?? 0) + 45)).toBe(
-      true,
-    );
+    const carpet = (scene: typeof blue) =>
+      scene.complete.find((m) => m.material.endsWith(".deck"))?.surfaceMap;
+    const grain = carpet(blue);
+    if (!grain) throw Error("Missing intrinsic deck grain");
+    expect(Buffer.from(grain.rgba).equals(carpet(dark)?.rgba ?? new Uint8Array())).toBe(true);
+    expect(grain.rgba.every((v, i) => i % 4 === 3 || v === grain.rgba[i - (i % 4)])).toBe(true);
     expect(blue.complete.find((m) => m.material.endsWith(".inlay"))?.surfaceMap?.rgba).toBe(
-      carpet.rgba,
+      grain.rgba,
     );
+    expect(carpet(far)).toBeUndefined();
     expect(blue.contact).toEqual(dark.contact);
-    const skin = (m: typeof blue) =>
-      m.complete.find(
-        (f) => f.part === "bank.port.1.bridge-console" && f.material.endsWith(".skin"),
+    const finish = (scene: typeof blue, suffix: string) =>
+      scene.complete.find(
+        (f) => f.part === "bank.port.1.bridge-console" && f.material.endsWith(suffix),
       );
-    expect(skin(blue)?.surfaceMap).toBeDefined();
-    expect(skin(dark)?.surfaceMap).toBeUndefined();
-    expect(skin(far)?.surfaceMap).toBeUndefined();
+    expect(finish(blue, ".signal")?.emission).toBeGreaterThan(0);
+    expect(finish(dark, ".signal")?.emission).toBe(0);
+    for (const scene of [blue, dark, far]) {
+      const skin = finish(scene, ".skin");
+      expect(skin).toBeDefined();
+      expect(skin?.surfaceMap).toBeUndefined();
+    }
   });
   it("admits a changed grade and mixed controls, and rejects real returns/headroom conflicts", async () => {
     const alternate = await buildCommandBridgeScene(1, {

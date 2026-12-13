@@ -45,21 +45,21 @@ function iris(d: Draft, f: Face, side: Side, parent: string): void {
           const u = side * f.eye + rx * Math.cos(angle);
           const y = 110.26 + ry * Math.sin(angle);
           const z = cornea(f, Math.abs(u), y) + (pupil ? 0.53 : 0.42);
-          // Darken the superior hemisphere continuously under the upper
-          // lid, then add a warm inner collarette and a narrow limbal ring.
+          // A warm collarette and limbal ring are intrinsic pigments. The
+          // lid and the actual light rig determine any superior shadow.
           // Incommensurate radial frequencies break up spoke-like repetition.
           const warm = pupil ? 0 : bell(v - 0.24, 0.22);
-          const light = pupil
+          const pigment = pupil
             ? 1
             : (0.49 + 0.16 * Math.sin(13 * angle + v) + 0.12 * Math.cos(23 * angle - 2 * v)) *
               (1.02 - 0.82 * v ** 6) *
-              (1 - 0.57 * Math.sin(angle)) *
+              (f.retainedOptics ? 1 - 0.57 * Math.sin(angle) : 1) *
               (1 + 0.77 * slit);
           const pos: V = [f.skin(u, 110)[0], y, z];
           return m.weld(f.pos(pos), "head", expressions(f, pos, u, { globe: true, gaze: true }), [
-            light * (1 + 0.35 * warm),
-            light * (1 + 0.09 * warm),
-            light * (1 - 0.22 * warm),
+            pigment * (1 + 0.35 * warm),
+            pigment * (1 + 0.09 * warm),
+            pigment * (1 - 0.22 * warm),
           ]);
         },
         true,
@@ -141,25 +141,26 @@ export function eye(d: Draft, f: Face, side: Side): void {
           u = side * (f.eye + f.eyeRadius * t);
         const y = mix(lashLine(f, t, -1) - 1, lashLine(f, t, 1) + 0.9, v);
         const z = cornea(f, Math.abs(u), y);
-        // Ambient occlusion from the orbital roof leaves the lower
-        // centre brightest. Rose pigment is confined to the medial canthus.
+        // Rose pigment is confined to the medial canthus. The curved
+        // sclera and the eyelid resolve real lighting in the renderer.
         // Reduce exposed white and red-duct colour together around
         // dark, enlarged eyes and pupils elongated into a vertical slit.
         const white = 1 - 0.91 * Math.max(f.orbit, f.traits?.slit ?? 0);
         const duct = bell(t + 0.93, 0.18) * bell(v - 0.5, 0.43) * white;
-        const dark = (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29) * white;
+        const pigment = f.retainedOptics
+          ? (0.53 - 0.426 * Math.abs(t) ** 3) * (1 - 0.78 * v ** 1.29) * white
+          : 0.21 * white;
         return point(m, f, [f.skin(u, 110)[0], y, z], u, { globe: true, orbit: t, white: v }, [
-          dark + 0.051 * white + 0.13 * duct,
-          dark * (1 - 0.56 * duct),
-          dark * (1.04 - 0.52 * duct),
+          pigment + 0.051 * white + 0.13 * duct,
+          pigment * (1 - 0.56 * duct),
+          pigment * (1.04 - 0.52 * duct),
         ]);
       },
       false,
       side < 0,
     );
-    // Corneal glint belongs to the eye surface. It stays on the cap as
-    // the iris travels beneath and is occluded by the upper lid in a blink.
-    if (lod < 2)
+    // Decode only the old pre-motion eye surface for its exact save pin.
+    if (f.retainedOptics && lod < 2)
       m.grid(
         8,
         1,

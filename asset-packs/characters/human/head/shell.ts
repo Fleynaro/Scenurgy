@@ -73,8 +73,8 @@ export function heights(lod: Level): number[] {
  * @param f - Reference geometry and palette.
  * @param u - Signed chart position.
  * @param y - Vertical sculpt position.
- * @returns Regional red shift on cheeks and nose, slight darkening in
- * orbital and nasolabial folds. Multipliers retain the caller's base pigment.
+ * @returns Regional tissue and coat pigments that retain the caller's base colour.
+ * Recesses and folds are lit from the actual geometry in the renderer.
  */
 export function complexion(f: Face, u: number, y: number): V {
   const x = Math.abs(u);
@@ -87,20 +87,21 @@ export function complexion(f: Face, u: number, y: number): V {
   // Avoid tinting the whites or the lip insert. A mild warm ridge
   // around the mouth softens the transition from lip dye to skin.
   const warmth = bell(x, 25) * bell(y - f.mouth, 11);
-  const hollow =
-    (0.52 + 0.18 * f.p.maturity) * bell(x - f.eye, 22) * bell(y - 114, 16) +
-    0.16 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
-    0.08 * bell(x, 17) * bell(y - f.mouth + 11, 4) +
-    // The upper cheek turns under the lower orbital rim. This narrow
-    // band gives the medial tear trough a softer boundary in frontal light.
-    (0.09 + 0.16 * f.p.maturity) * bell(x - 24, 15) * bell(y - 100 + 0.3 * (x - 24), 3.2) +
-    0.13 * bell(x - 17.3, 3.5) * bell(y - f.tip + 4, 6) +
-    // Deepen the labial corners and the alar crease as the face matures.
-    0.17 * bell(x - f.lips, 5) * bell(y - f.mouth, 4.2) +
-    0.16 *
-      f.p.maturity *
-      bell(x - 19 * f.nose + (y - f.tip) * 0.44, 4.2) *
-      bell(y - f.tip + 14, 17);
+  const hollow = f.retainedOptics
+    ? (0.52 + 0.18 * f.p.maturity) * bell(x - f.eye, 22) * bell(y - 114, 16) +
+      0.16 * bell(x - 10, 9) * bell(y - f.tip + 6, 5) +
+      0.08 * bell(x, 17) * bell(y - f.mouth + 11, 4) +
+      // The upper cheek turns under the lower orbital rim. This narrow
+      // band gives the medial tear trough a softer boundary in frontal light.
+      (0.09 + 0.16 * f.p.maturity) * bell(x - 24, 15) * bell(y - 100 + 0.3 * (x - 24), 3.2) +
+      0.13 * bell(x - 17.3, 3.5) * bell(y - f.tip + 4, 6) +
+      // Deepen the labial corners and the alar crease as the face matures.
+      0.17 * bell(x - f.lips, 5) * bell(y - f.mouth, 4.2) +
+      0.16 *
+        f.p.maturity *
+        bell(x - 19 * f.nose + (y - f.tip) * 0.44, 4.2) *
+        bell(y - f.tip + 14, 17)
+    : 0;
   const edge = ramp((70 - x) / 12);
   // A soft light ruff surrounds the whisker pads and chin. Attenuate
   // the red channel's lift relative to blue on warm pelts. The eye

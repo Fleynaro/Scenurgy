@@ -87,21 +87,21 @@ function eyelid(f: Face, side: Side, line: Side, t: number, v: number): Border {
   // taper almost flush to the cheek instead of drawing a second eye rim.
   const fold = line === 1 ? f.p.lidFold * bell(v - 0.83, 0.22) * arc : 0;
   const bulge = (line === 1 ? 0.41 : 0.13) * arc * Math.sin(Math.PI * v) - 0.47 * fold;
-  // Leave enough clearance at the outer lid for the collarette and
-  // glint, including the longer chords of the far representation.
+  // Leave clearance at the outer lid for the cornea and collarette,
+  // including the longer chords of the far representation.
   const z = z0 + bulge + v * v * Math.max(-1.8 + 1.6 * fit, (skin[2] - z0) * 0.93);
-  // Shift most lower-lid contact shade toward the lashes. Leaving the
-  // outer lower ring light avoids tracing a sharp crescent under each eye.
-  // A diffuse crease rides above the eyelashes. Let it recede
-  // into the socket at the outer edge. The optical fold slider also
-  // drives the crease, so a shallow fold reads even at mid detail.
+  // Intrinsic pink tissue at the wet line. The crease geometry above,
+  // rather than a pigment simulating contact shadows, defines the fold.
+  const wet = (1 - v) ** 2 * arc;
   const cover = line === 1 ? 0.47 * v + 0.22 * bell(v - 0.72, 0.19) * f.p.lidFold : 0.11 * v;
-  const occlusion = 1 - arc * cover - 0.35 * (1 - v) ** 2 - 0.29 * fold;
+  const retained = f.retainedOptics ? 1 - arc * cover - 0.35 * (1 - v) ** 2 - 0.29 * fold : 1;
   return {
     u,
     at: [x, y, z],
     muscle: { lid: line, orbit: t, lidWeight: 1 - v * 0.88 },
-    tint: [occlusion + 0.045, occlusion * 0.9, occlusion * 0.94],
+    tint: f.retainedOptics
+      ? [retained + 0.045, retained * 0.9, retained * 0.94]
+      : [1 + 0.045 * wet, 1 - 0.1 * wet, 1 - 0.06 * wet],
   };
 }
 

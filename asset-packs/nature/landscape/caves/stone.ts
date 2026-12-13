@@ -47,11 +47,9 @@ export class StoneMesh {
     this.weld.set(key, i);
     this.positions.push(x, y, z);
     this.normals.push(0, 0, 0);
-    const stratum = 0.8 + 0.2 * signedNoise(this.seed, 15, x + z, y * 4, 4);
-    // Ochre scree in daylight; the adjoining limestone grades to a cooler,
-    // darker value as the canyon roof shelters the rock from indirect sky.
-    const cover = [1, 0.76, 0.31, 0.39, 0.18][this.ranges.length] ?? 1;
-    const k = cover * stratum;
+    // The same piece of stone can meet multiple independently welded slots.
+    // Its pigment follows the stratum, never the semantic slot or sky access.
+    const k = 0.8 + 0.2 * signedNoise(this.seed, 15, x + z, y * 4, 4);
     const lip = this.rim.get(pos);
     if (lip) this.colors.push(...lip, 1);
     else this.colors.push(0.28 * k, 0.237 * k, 0.196 * k, 1);

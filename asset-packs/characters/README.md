@@ -75,3 +75,9 @@ A separate development sweep exercised 104 clothed combinations at three levels,
 The gallery reads the optional SDK rig. A compatible provider can supply different clips and channels through the same interfaces. Installation and validation stay at the pack boundary. For instance, an athletic figure with a ponytail and bare feet and a broad figure with a jacket and boots can use the same walking cycle. An appearance draft containing a live coefficient such as `jawOpen` fails validation. No pose control is sent to the builder. A second provider can opt into the same gallery finish controls and additive settings import without changing scene logic. Cut-specific rules stay in this pack. A tie needs a shirt collar, a hat tucks the hair at its band and a missing glove has no optical hit. A [separate supplier test](../../tests/unit/gallery-settings.test.ts) verifies that historical file import cannot silently supply missing values for a provider that did not opt in.
 
 Run `npm run test:builder -- --provider human` and `npx vitest run human gallery-rig gallery-settings gallery-microstructure asset-validation` for worker, geometry and playback checks. Run `npm run test:browser -- character.spec.ts` for the gallery workflow. The [browser check](../../tests/browser/character.spec.ts) observes real worker requests, tests combined motion and facial controls and saves screenshots. The [provider checks](../../tests/integration/assets/human.test.ts) also exercise an unrelated setting with a pinned installation, support probes and semantic hits.
+
+### Active and retained portraits
+
+Active character builds use ocular PBR and anatomical contours for reflections and occlusion,
+not modelled catchlights or painted eyelid shadows. Exact pre-motion save pins retain their
+historical visual stream; its baked cues are not used for new portraits.
