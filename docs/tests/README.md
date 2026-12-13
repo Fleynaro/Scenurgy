@@ -8,3 +8,5 @@ These Markdown cases are architectural thought experiments, not executable tests
 
 Implement executable cases in the shared Vitest/Playwright harness when the corresponding milestones land. Keep the original counterexample, map assertions to existing gates, record deterministic inputs and independent oracles, and report actual execution separately in the [issue register](../PROJECT_ISSUES.md). The [ten Stage 1 presets](../STAGE_1_WORLD_GENERATOR_PLAN.md#generation-entry-and-ten-release-presets) complement these cases; do not replace negative or later-runtime tests.
 The [generalization protocol](GENERATION_GENERALIZATION.md) also has a [runtime matrix](../../tests/integration/generation/site-composition.test.ts). Its measurements cover the current bounded survey only.
+
+The [Standard provider inventory](STANDARD_PACK_COVERAGE.md) separates actual ordinary World coverage from installed choices and records a blocked physical outdoor approach.

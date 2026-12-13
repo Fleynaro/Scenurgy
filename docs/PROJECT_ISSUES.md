@@ -1045,6 +1045,16 @@ closed geometry or inadequate dry bearing. Independent station seams and
 cross-owner fence joins still need a verified shared interface; this is
 not general yard enclosure or a P20 release approval.
 
+**Dry access to native civic stock, 2026-12-13.** [Two ordinary
+Standard Worlds](../tests/integration/player/p20-civic-shade.test.ts) cold-open
+a pergola whose requested walkway reaches the parcel's road station, but
+Havok refuses the last 45 mm drop into the yard. The dual-tier stock,
+native roof and open interior are real; independent building aprons in
+the same scenes cross a level seam. See the [provider inventory and
+access boundary](tests/STANDARD_PACK_COVERAGE.md#public-shade-connected-graph-blocked-physical-rim)
+for the missing measured dry entry contract. Stock and old recipes are
+unchanged. P20 remains IN_PROGRESS.
+
 **2026-12-12 ? Registered exact Site readers ? IN_PROGRESS.** [Optional Site editions](../apps/client/composition/site/README.md) now supply lazy exact-lock declarations through the same player and worker resolver. A distinct terrain edition can register an independent reader. Unknown locks, duplicate declarations and mismatched reconstructed catalogs are refused. [Measured walks](../tests/integration/player/course-deployment.test.ts), [signed road pages](../tests/integration/spatial/road-worker.test.ts) and [district plus cave](../tests/integration/spatial/district-cave-worker.test.ts) retain their original pins and permissions. Reader discovery alone does not establish joint physical planning.
 
 **2026-12-12 ? Declared physical prerequisites ? IN_PROGRESS.** [The joint specialist search](../packages/generation/specialists/negotiation.ts) resolves each selected method's declared reads before invoking it and can add conditional reads from measured evidence. Site grading and circulation joins now use that contract. [Independent survey packs](../tests/integration/generation/site-assessments.test.ts) link through the ordinary Site writer and cold verifier. A missing measurement provider blocks its dependent branch without running the consumer. Cross-installation composition remains open.

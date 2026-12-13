@@ -1,0 +1,308 @@
+import { assert, expect, it } from "vitest";
+import { canonicalJson, parseDurableId, parseWorldSeed, type Vec3 } from "@scenurgy/contracts";
+import { allocatePlayerDraft } from "@scenurgy/player-sdk";
+import {
+  buildSiteGeometry,
+  sitePathLiftM,
+  sitePedestrian,
+  siteRangeBehavior,
+  type Cell,
+  type SiteGeometry,
+  type SitePlacement,
+  type SitePlan,
+  type SiteSketch,
+} from "@scenurgy/settlement-pack";
+import { restoreSite } from "@scenurgy/settlement-pack/specialists";
+import { WorldJournal } from "@scenurgy/world";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { bundledSite, siteForLock } from "../../../apps/client/composition/site-installation";
+import { resolvePlayerCatalog } from "../../../apps/client/player/capabilities/registry";
+import {
+  readSiteSurfaces,
+  type SiteSurfaces,
+} from "../../../apps/client/rendering/site/physical-surfaces";
+import { withNativeContacts } from "../physics/native-contact-chamber";
+import { dirs, excursion, front, route } from "../settlement/site-footpath";
+import { continueSaved } from "../spatial/signed-companion-continue";
+
+const stop = new AbortController().signal;
+const session = "0c738b31-3998-4d4f-bc9d-c7eaa54b4c54";
+const trials = [
+  { seed: 28413, pitch: 4.75, period: 0.22, rotate: false },
+  { seed: 81057, pitch: 6.25, period: 0.78, rotate: true },
+] as const;
+type Trial = (typeof trials)[number];
+
+/** A level-support public area, not a pin to one known object or entrance.
+ * The held-out plan changes pitch, placement orientation, IDs and period. */
+function courtyard({ pitch, period, rotate }: Trial, narrow = false) {
+  const size = 20;
+  const [home, shade, rest] = rotate ? ["offices", "arbor", "rest"] : ["row", "shade", "seat"];
+  const at = ([x, z]: Cell): Cell => (rotate ? [size - 1 - z, x] : [x, z]);
+  const region = rotate ? ([8, 12, 13, 16] as const) : ([12, 6, 16, 11] as const);
+  const [x0, z0] = region;
+  const sketch: SiteSketch = {
+    size,
+    cellSize: pitch,
+    relief: 1.1,
+    vegetation: 0.1,
+    rivers: 0,
+    lakes: 0,
+    style: { period, richness: 0.64, hue: 68 + period * 135 },
+    samples: [],
+    items: [
+      { id: home, form: rotate ? "built:Shop" : "built:Housing", pin: at([5, 8]), floors: 2 },
+      {
+        id: shade,
+        form: "civic-fixtures:ShadeStructure",
+        // At 4.75 m pitch one station cannot prove the 5 x 6 m native parcel.
+        region: narrow ? [x0, z0, x0, z0] : region,
+      },
+      { id: rest, form: "street-fixtures:WaitingPlace", pin: at([11, 15]) },
+    ],
+    links: [
+      { from: home, to: shade, kind: "connect", distance: 1 },
+      { from: shade, to: rest, kind: "connect", distance: 1 },
+    ],
+  };
+  return { sketch, home, shade, rest };
+}
+
+async function launch(trial: Trial, narrow = false) {
+  const { sketch, ...ids } = courtyard(trial, narrow),
+    kit = await bundledSite(),
+    draft = allocatePlayerDraft(parseWorldSeed(trial.seed), session),
+    { genesis, capability } = await resolvePlayerCatalog(kit.metadata.lock, draft),
+    source = await capability.author(
+      draft.seed,
+      session,
+      new Map([["sketch", canonicalJson(sketch)]]),
+    ),
+    command = await capability.review(draft, source.command),
+    journal = new WorldJournal(genesis),
+    initial = journal.snapshot(),
+    result = await (await installedWorldGeneration()).handle(journal, command.command, stop);
+  return { journal, initial, result, ...ids };
+}
+
+/** Decode actually referenced vertices of a native post or lath. Keeping face
+ * attribution independent of the roof bounds catches vanished/relabelled parts. */
+function piece(mesh: SiteGeometry, id: string, name: string) {
+  const vertices: Vec3[] = [];
+  let material = "";
+  for (const b of mesh.batches) {
+    for (const part of b.parts) {
+      if (part.owner !== id || part.part !== name) continue;
+      expect(siteRangeBehavior(b, part)).toEqual({ solid: true, opaque: true });
+      expect(!material || material === b.material).toBe(true);
+      material = b.material;
+      for (let i = 3 * part.firstFace; i < 3 * (part.firstFace + part.faceCount); i++) {
+        const v = Number(b.indices[i]) * 3,
+          p: Vec3 = [
+            Number(b.positions[v]),
+            Number(b.positions[v + 1]),
+            Number(b.positions[v + 2]),
+          ];
+        expect(p.every(Number.isFinite)).toBe(true);
+        vertices.push(p);
+      }
+    }
+  }
+  expect(vertices.length).toBeGreaterThanOrEqual(3);
+  return { vertices, material };
+}
+
+/** Compare the same cross-section on a certified building landing and an
+ * adjacent ground fixture. The small offsets are on opposite sides of the
+ * emitted road/owner seam, not a bounding-box corner or a nominal overlay. */
+async function checkSeams(
+  plan: SitePlan,
+  physical: SiteSurfaces,
+  shelter: SitePlacement,
+  building: SitePlacement,
+) {
+  const owner = (id: string | null) =>
+    parseDurableId(id === null ? "survey:land" : "site:" + id, "");
+  const extent = plan.size * plan.cellSize * 0.5;
+  await withNativeContacts(
+    {
+      frame: parseDurableId("site:shade-gauge", ""),
+      covered: { min: [-extent, -16, -extent], max: [extent, 40, extent] },
+      bodies: physical.contacts.map((contact) => ({ owner: owner(contact.owner), contact })),
+      profile: { radius: 0.28, height: 1.72, maxDistance: 4, endpointError: 1e-5 },
+    },
+    ({ ray }) => {
+      for (const [p, hasLanding] of [
+        [building, true],
+        [shelter, false],
+      ] as const) {
+        const [dx, dz] = dirs[p.turn];
+        const coordinate = (i: number) => (i + 0.5 - plan.size / 2) * plan.cellSize;
+        const rimR = p.depth * plan.cellSize * 0.5;
+        const halfWidth =
+          sitePedestrian.radius + sitePedestrian.skinMetres + sitePedestrian.lateralMarginM;
+        for (const lateral of [-halfWidth, 0, halfWidth]) {
+          const at = (along: number) => {
+            const x = coordinate(p.at[0]) + dx * (rimR + along) + dz * lateral;
+            const z = coordinate(p.at[1]) + dz * (rimR + along) - dx * lateral;
+            const found = ray([x, p.y + 0.1, z], [x, p.y - 0.1, z]);
+            assert(found.kind === "Hit");
+            return found;
+          };
+          const road = at(0.03),
+            yard = at(-0.03);
+          expect(road.owner).toBe(owner(null));
+          expect(yard.owner).toBe(owner(hasLanding ? p.id : null));
+          expect(road.position[1] - p.y).toBeCloseTo(sitePathLiftM, 3);
+          expect(yard.position[1] - p.y).toBeCloseTo(hasLanding ? sitePathLiftM : 0, 3);
+          expect(road.position[1] - yard.position[1]).toBeCloseTo(hasLanding ? 0 : 0.045, 3);
+        }
+      }
+    },
+  );
+}
+
+it.each(trials)(
+  "keeps a native public pergola on cold Standard but detects its unwalkable road rim ($seed)",
+  async (trial) => {
+    const { journal, result, home, shade, rest } = await launch(trial);
+    assert(result.kind === "Committed", canonicalJson(result));
+    const saved = journal.captureRootCheckpoint();
+    expect(saved.batches).toHaveLength(1);
+    const { journal: cold } = await continueSaved(saved);
+    expect(cold.head().parent?.revision).toBe(1);
+    const lock = cold.head().catalog,
+      kit = await siteForLock(lock);
+    expect(lock).toBe(saved.head.catalog);
+    const distinct = new Set<string>();
+    for (const id of [home, shade, rest]) {
+      const owner = result.outcome.bindings[id];
+      assert(owner);
+      distinct.add(owner);
+      expect(cold.read().entity(owner)?.status).toBe("live");
+    }
+    expect(distinct.size).toBe(3);
+    const before = cold.snapshot();
+    let lastHeight: number | undefined;
+    for (const tier of ["far", "near"] as const) {
+      const { plan, request, readback } = await restoreSite(cold, undefined, kit, undefined, {
+        detail: tier,
+        maxBytes: 8 * 1024 * 1024,
+        signal: stop,
+      });
+      const one = (id: string) => {
+        const found = plan.placed.find((p) => p.id === id);
+        assert(found);
+        return found;
+      };
+      const canopy = one(shade);
+      expect(canopy).toMatchObject({ form: "civic-fixtures:Pergola", support: "land" });
+      expect(canopy.pin).toBeUndefined();
+      expect(one(rest).form).toBe("street-fixtures:WaitingSeats");
+      expect(one(home).form).toMatch(/^built:/u);
+      const enrolled = kit.stock.form(canopy.form);
+      const shadeOwner = result.outcome.bindings[shade];
+      assert(shadeOwner && enrolled);
+      expect(cold.read().asset(shadeOwner)?.recipe).toMatchObject({
+        outputType: canopy.form,
+        provider: enrolled.provider,
+      });
+      expect(request.links).toContainEqual({ from: home, to: shade, kind: "connect", distance: 1 });
+      const mesh = buildSiteGeometry(plan, tier, 0, plan.size, undefined, kit.stock);
+      const proof = readback?.open(request, plan, lock, tier, stop);
+      assert(proof);
+      proof.accept(0, mesh);
+      expect(proof.finish(mesh)).toBeGreaterThan(0);
+      // Structural post stock actually changes in the held-out older/newer
+      // cases; the same verified shade request is used in both, never an era enum.
+      const post = piece(mesh, shade, "pier1.0.post");
+      expect(post.material).toBe(trial.period < 0.45 ? "wood" : "metal");
+      expect(Math.min(...post.vertices.map((p) => p[1]))).toBeCloseTo(canopy.y, 5);
+      const lath = piece(mesh, shade, "shade.lath.0");
+      const top = Math.max(...lath.vertices.map((p) => p[1]));
+      expect(top - canopy.y).toBeGreaterThan(2.6);
+      if (lastHeight !== undefined) expect(top).toBeCloseTo(lastHeight, 5);
+      lastHeight = top;
+      if (tier === "far") continue;
+
+      const physical = await readSiteSurfaces(mesh, plan, stop);
+      assert(physical);
+      expect(physical.contacts.some(({ owner }) => owner === shade)).toBe(true);
+      const midpoint = (axis: 0 | 2) =>
+        (Math.max(...lath.vertices.map((p) => p[axis])) +
+          Math.min(...lath.vertices.map((p) => p[axis]))) /
+        2;
+      expect(physical.inspect([midpoint(0), top + 0.5, midpoint(2)], [0, -1, 0], 1)).toMatchObject({
+        owner: shade,
+        part: "shade.lath.0",
+      });
+
+      const start = front(one(home)),
+        arrival = front(canopy),
+        outbound = route(plan, start, arrival),
+        back = route(plan, arrival, start);
+      expect(outbound.length).toBeGreaterThan(3);
+      await checkSeams(plan, physical, canopy, one(home));
+
+      const [dx, dz] = dirs[canopy.turn];
+      const steps = await excursion(
+        plan,
+        physical,
+        stop,
+        start,
+        0,
+        ({ move, point, pose, tick }) => {
+          for (const p of outbound) move(point(p));
+          // The planner's connected terminal really is reachable. Its last
+          // yard-side edge is not: the full 45 mm drop exceeds a legal half
+          // stride even though both triangles have the same terrain owner.
+          const [x, z] = point(canopy.at);
+          const edge = canopy.depth * plan.cellSize * 0.5;
+          const cap = Math.ceil(plan.cellSize / sitePedestrian.stepMetres);
+          let reachedLip = false;
+          for (let k = 0; k < cap; k++) {
+            const before = pose(),
+              result = tick([-dx, -dz]);
+            if (result.kind === "Moved") continue;
+            expect(result).toMatchObject({
+              kind: "Blocked",
+              reason: "transition",
+              owner: "survey:land",
+            });
+            expect(pose()).toEqual(before);
+            const span = dx * (before.centre[0] - x) + dz * (before.centre[2] - z);
+            expect(span).toBeGreaterThanOrEqual(edge - 0.001);
+            expect(span).toBeLessThan(edge + sitePedestrian.stepMetres + 0.001);
+            reachedLip = true;
+            break;
+          }
+          expect(reachedLip).toBe(true);
+          move(point(arrival));
+          for (const p of back) move(point(p));
+        },
+      );
+      expect(steps).toBeGreaterThan(100);
+
+      // Separate probe intentionally starts in the yard: roof and posts
+      // are actual geometry, but they do not block the open interior.
+      await excursion(plan, physical, stop, canopy.at, 0, ({ move, point, pose }) => {
+        const [x, z] = point(canopy.at);
+        for (const d of [1, -1, 0]) {
+          move([x + d * dx, z + d * dz]);
+          expect(pose().support).toBe("survey:land");
+        }
+      });
+    }
+    expect(cold.snapshot()).toEqual(before);
+  },
+  45000,
+);
+
+it("refuses a public shade region narrower than its native parcel without publishing the easy owners", async () => {
+  const { journal, initial, result } = await launch(trials[0], true);
+  expect(result).toMatchObject({ kind: "Unresolved" });
+  // An unresolved command claim is process-local, not a durable publication.
+  expect(journal.snapshot().head).toBe(initial.head);
+  expect(journal.snapshot().view).toBe(initial.view);
+  expect(journal.batches(undefined, 1)).toEqual([]);
+}, 30000);
