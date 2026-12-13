@@ -1,4 +1,4 @@
-import { canonicalHash, type DurableId, type Vec3 } from "@scenurgy/contracts";
+import { canonicalHash, type Vec3 } from "@scenurgy/contracts";
 import { meshLimits, readFaces, type RouteMesh } from "@scenurgy/generation/routes/mesh";
 import type { AssetBinding, Proposal, WorldHead } from "@scenurgy/world";
 import type { IndexedRoadTraffic } from "../grade-replay";
@@ -56,6 +56,7 @@ export function disjointDecks(a: { clearance: Rectangle }, b: { clearance: Recta
  * @param pin - Installed stock content digest. @param intent - Canonical birth hash.
  * @param terrain - Unchanged authenticated ordinary Site. @param source - Both original indexed streams.
  * @param demand - Admitted physical parameters. @param signal - Shared read fence.
+ * @param owner - Optional independently granted graph-role identity; standalone keeps its own.
  * @returns Actual supported deck, binding/event data and exact original free cuts, or no proposal.
  */
 export async function buildStagedDeck(
@@ -66,8 +67,8 @@ export async function buildStagedDeck(
   source: IndexedRoadTraffic,
   demand: NativeOverpassDemand,
   signal: AbortSignal,
+  owner = nativePortalOwner(intent),
 ) {
-  const owner = nativePortalOwner(intent);
   const built = await measureNativeOverpass(source, terrain, owner, demand, signal);
   if (!built) return;
   const { along, half, axis, bedMm } = built.portal;

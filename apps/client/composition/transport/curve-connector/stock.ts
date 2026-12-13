@@ -16,7 +16,10 @@ import type { nativePortalRoster } from "../retained-portals/custody";
 import type { StagedDeckCut } from "../retained-portals/deck";
 import { nativeCurve, nativeCurveOwner, type NativeCurveDemand } from "./contract";
 
-type Roster = NonNullable<Awaited<ReturnType<typeof nativePortalRoster>>>;
+type Roster = Pick<
+  NonNullable<Awaited<ReturnType<typeof nativePortalRoster>>>,
+  "terrain" | "source" | "decks"
+>;
 
 /** @param from - Exact surveyed outward start. @param into - Exact surveyed receiving direction.
  * @returns The unique circular quarter turn, or no compatible arc. For
@@ -72,6 +75,7 @@ const within = (bounds: NativeCurveDemand["bounds"], min: Vec3, max: Vec3) =>
  * @param pin - Installed connector asset stock supplier. @param intent - Canonical request identity.
  * @param demand - Exact applicable profile. @param level - Native Routes render tier.
  * @param signal - Shared revision lease.
+ * @param owner - Graph-role scoped owner if already granted; standalone preserves its own.
  * @returns Full actual supported body and a scoped mated candidate; no changes to old deck or terrain. */
 export async function buildMatedCurve(
   roster: Roster,
@@ -81,6 +85,7 @@ export async function buildMatedCurve(
   demand: NativeCurveDemand,
   level: CurveBedLod,
   signal: AbortSignal,
+  owner = nativeCurveOwner(intent),
 ) {
   signal.throwIfAborted();
   const { terrain, source } = roster;
@@ -97,8 +102,7 @@ export async function buildMatedCurve(
   const path = deriveQuarterArc(cutA, cutB);
   if (!path || path.rise === undefined || Math.abs(path.rise) * 1000 > path.length * gradePermille)
     return;
-  const owner = nativeCurveOwner(intent),
-    frame = terrain.frame;
+  const frame = terrain.frame;
   const bedOwner = parseDurableId(owner + ":bearing", "");
   const fullWidthMm = cutA.widthMm;
   const settings = {
@@ -221,6 +225,7 @@ export async function buildMatedCurve(
     path,
     result,
     witness,
+    window,
     terrain,
     original: source,
     old: [old(a), old(b)] as const,

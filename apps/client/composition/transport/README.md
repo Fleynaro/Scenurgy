@@ -500,6 +500,14 @@ have one append and one owner; the held far access strip is not permission
 to mix catalogs, heights or World axes. The supported bearing and this
 read grant neither an additional mount nor a way around F11.
 
+## Compose a checked road graph in one request
+
+The [native road role graph](road-graph/README.md) combines scoped elevated
+throughways and curved grade links via declared capability dependencies.
+The existing specialist DAG and joint capacity solver choose compatible
+provisional stock, then ordinary F11 publishes all separately named roles
+together. An obstructed or unsupported link cannot leave decks behind.
+
 ## Publish a scoped supported curve between retained owners
 
 A [separate exact edition](curve-connector/README.md) adds a reviewed
