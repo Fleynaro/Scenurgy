@@ -712,6 +712,39 @@ const historical: readonly {
       "urbanrims",
     ],
   },
+  {
+    // Exact oblique frontage before continuous measured sidewalks.
+    lock: "a454a19a2efa7ed43a2589bc9ef71b269b3f6c743b4169c0e526ab19de6f1374",
+    versions: {
+      ...firstOutdoorVersions,
+      karst: "1.2.0",
+      habitat: "1.8.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.6.0",
+      palette: "1.1.0",
+      urbanrims: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+      "streetlanes",
+      "streetjunctions",
+      "urbanpairs",
+      "urbanrims",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

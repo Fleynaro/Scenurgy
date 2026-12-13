@@ -13,6 +13,7 @@ import {
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
+  urbanWalkSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,
@@ -125,6 +126,7 @@ export interface SiteInstallation {
   readonly streetJunctions?: true;
   /** May commission independently graded co-resident parcels. */ readonly urbanPairs?: true;
   /** Permits polygon-bounded street and parcel grants. */ readonly urbanRims?: true;
+  /** Inset sidewalk and native flare reader. */ readonly urbanWalks?: true;
   /** Issued pedestrian alignments with checked oblique doors. */ readonly urbanAxes?: true;
   /** Independently installed access derivation, only in a new survey. */
   readonly feeders?: true;
@@ -321,16 +323,18 @@ export async function installSiteProviders(
     fault("Urban subdivision requires the exact issued page constructor");
   if (subdivision && !junctions)
     fault("Urban subdivision requires the matching signed street graph");
-  const urbanAxes = paths.includes(urbanAxisSitePack);
+  const urbanWalks = paths.includes(urbanWalkSitePack);
+  const urbanAxes = urbanWalks || paths.includes(urbanAxisSitePack);
   const rims = urbanAxes || paths.includes(urbanRimSitePack);
   if (
     paths.some(
       (p) =>
         p.namespace === urbanRimSitePack.namespace &&
         p !== urbanRimSitePack &&
-        p !== urbanAxisSitePack,
+        p !== urbanAxisSitePack &&
+        p !== urbanWalkSitePack,
     ) ||
-    (urbanAxes && paths.includes(urbanRimSitePack))
+    paths.filter((p) => p.namespace === urbanRimSitePack.namespace).length > 1
   )
     fault("Urban survey requires exactly one authenticated reader edition");
   if (rims && !subdivision) fault("Urban boundaries require the linked signed parcel writer");
@@ -721,6 +725,7 @@ export async function installSiteProviders(
     ...(lanes && { streetLanes: true as const }),
     ...(junctions && { streetJunctions: true as const }),
     ...(subdivision && { urbanPairs: true as const }),
+    ...(urbanWalks && { urbanWalks: true as const }),
     ...(urbanAxes && { urbanAxes: true as const }),
     ...(rims && { urbanRims: true as const }),
     ...(feeders && { feeders: true as const }),
@@ -747,27 +752,29 @@ export async function installSiteProviders(
   if (streets)
     noteBlockStreets(
       installation,
-      urbanAxes
-        ? "urban-axes"
-        : rims
-          ? "urban-rims"
-          : subdivision
-            ? "urban-pairs"
-            : junctions
-              ? "street-junctions"
-              : lanes
-                ? "street-lanes"
-                : fronts
-                  ? "street-fronts"
-                  : ribbons
-                    ? "street-ribbons"
-                    : footways
-                      ? "street-sections"
-                      : infill
-                        ? "parcel-infill"
-                        : urban
-                          ? "urban-blocks"
-                          : "block-streets",
+      urbanWalks
+        ? "urban-walks"
+        : urbanAxes
+          ? "urban-axes"
+          : rims
+            ? "urban-rims"
+            : subdivision
+              ? "urban-pairs"
+              : junctions
+                ? "street-junctions"
+                : lanes
+                  ? "street-lanes"
+                  : fronts
+                    ? "street-fronts"
+                    : ribbons
+                      ? "street-ribbons"
+                      : footways
+                        ? "street-sections"
+                        : infill
+                          ? "parcel-infill"
+                          : urban
+                            ? "urban-blocks"
+                            : "block-streets",
     );
   if (branches) noteFeederBranches(installation);
   if (densePages)

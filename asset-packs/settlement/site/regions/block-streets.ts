@@ -1,4 +1,4 @@
-import { promenadeFrame, samePromenade } from "./promenade";
+import { fitsPromenadeWalk, promenadeFrame, samePromenade } from "./promenade";
 import { tracePromenade } from "./promenade-network";
 import { fitsRim } from "./urban-rim";
 import { collectorSection } from "./collector";
@@ -36,6 +36,7 @@ export function blockDomains(zones: readonly FrontageZone[]): FrontageZone[] {
       old
         ? {
             ...old,
+            ...(z.walkWidth !== undefined && { walkWidth: z.walkWidth }),
             ...(z.promenade && { promenade: z.promenade }),
             ...(z.outline && { outline: z.outline }),
             ...(z.subdivide && { subdivide: true as const }),
@@ -68,11 +69,13 @@ export function collectorAgreement(
         z.transverseLane !== undefined ||
         z.subdivide ||
         z.outline ||
+        z.walkWidth !== undefined ||
         z.promenade,
     )
   )
     return !active.length;
   const groups = blockDomains(zones);
+  if (groups.some((g) => g.walkWidth !== undefined && !g.promenade)) return false;
   if (groups.some((g) => g.transverseLane !== undefined && g.collectorLane === undefined))
     return false;
   const required = groups.filter(
@@ -86,6 +89,7 @@ export function collectorAgreement(
           r.zone === g.id &&
           !!r.spans === (!!g.outline && !g.promenade) &&
           samePromenade(r.promenade, g.promenade) &&
+          r.walkWidth === g.walkWidth &&
           r.subdivide === g.subdivide &&
           r.collectorLane === g.collectorLane &&
           r.transverseLane === g.transverseLane,
@@ -123,6 +127,7 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
             Number(r.transverseLane !== undefined) +
             Number(r.subdivide !== undefined) +
             Number(r.promenade !== undefined) +
+            Number(r.walkWidth !== undefined) +
             Number(r.spans !== undefined) &&
         (r.subdivide === undefined || Object.is(r.subdivide, true)) &&
         (r.transverseLane === undefined ||
@@ -134,11 +139,12 @@ export function blockStreetShape(value: unknown): value is readonly BlockStreets
         r.port.length <= 128 &&
         positions(r.rows) &&
         positions(r.columns) &&
+        (r.walkWidth === undefined || fitsPromenadeWalk(r.promenade, 10, r.walkWidth)) &&
         (r.promenade === undefined ||
           (!!diagonal &&
             r.spans === undefined &&
             r.collectorLane === undefined &&
-            r.subdivide === undefined &&
+            (r.subdivide === undefined || r.walkWidth !== undefined) &&
             r.rows.length === 2 &&
             r.columns.length === 2 &&
             r.rows[0] === diagonal.first &&
@@ -337,6 +343,7 @@ export function readBlockStreets(
       !zone ||
       (!!zone.outline && !zone.promenade) !== !!route.spans ||
       !samePromenade(route.promenade, zone.promenade) ||
+      zone.walkWidth !== route.walkWidth ||
       zone.subdivide !== route.subdivide ||
       zone.collectorLane !== route.collectorLane ||
       zone.transverseLane !== route.transverseLane ||

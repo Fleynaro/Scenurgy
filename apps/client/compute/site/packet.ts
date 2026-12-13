@@ -2,7 +2,12 @@ import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/inp
 import { pairedReaches, reachPacket } from "./reaches";
 import { canonicalHash } from "@scenurgy/contracts";
 import { decodeAssetRecipeRecord, type AssetRecipeRecord } from "@scenurgy/asset-sdk";
-import { siteBuilder, siteType, validSiteMeasurements } from "@scenurgy/settlement-pack";
+import {
+  validPromenadeWalks,
+  siteBuilder,
+  siteType,
+  validSiteMeasurements,
+} from "@scenurgy/settlement-pack";
 import {
   densePageBytes,
   frontierHeaderBytes,
@@ -19,6 +24,7 @@ import {
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
+  installedPromenadeWalk,
   fitsCollectorLane,
   isStreetNormal,
   installedUrbanBlocks,
@@ -169,6 +175,8 @@ function request(v: unknown): v is SiteRequest {
             signedCell(f.min) &&
             signedCell(f.end) &&
             vec(f.count, 2) &&
+            (f.walkWidth === undefined ||
+              (typeof f.walkWidth === "number" && f.walkWidth >= 0.9 && f.walkWidth < 2.5)) &&
             (f.promenade === undefined ||
               (array(f.promenade, 2) &&
                 f.promenade.length === 2 &&
@@ -252,6 +260,8 @@ function plan(v: unknown, linked = false): v is SitePlan {
             text(d.zone) &&
             text(d.port) &&
             signedCell(d.front) &&
+            (d.advanceMm === undefined ||
+              (d.frontNormal !== undefined && integer(d.advanceMm, 50, 6000))) &&
             (d.frontNormal === undefined ||
               (v.blockStreets !== undefined && isStreetNormal(d.frontNormal))) &&
             record(d.item) &&
@@ -303,6 +313,12 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
     return false;
   if (candidate.blockStreets !== undefined && !installedBlockStreets(kit, catalog)) return false;
   if (
+    candidate.districts?.some((p) => p.advanceMm !== undefined) &&
+    (!installedPromenadeWalk(kit, catalog) ||
+      !candidate.blockStreets?.some((g) => g.walkWidth !== undefined))
+  )
+    return false;
+  if (
     candidate.districts?.some((p) => p.frontNormal !== undefined) &&
     !installedStreetFronts(kit, catalog)
   )
@@ -318,6 +334,11 @@ function permittedSpring(candidate: SitePlan, kit?: SiteInstallation, catalog?: 
   )
     return false;
   if (candidate.blockStreets?.some((g) => g.subdivide) && !installedUrbanPairs(kit, catalog))
+    return false;
+  if (
+    candidate.blockStreets?.some((g) => g.walkWidth !== undefined) &&
+    !installedPromenadeWalk(kit, catalog)
+  )
     return false;
   if (candidate.blockStreets?.some((g) => g.promenade) && !installedPromenade(kit, catalog))
     return false;
@@ -419,6 +440,13 @@ export function payload(
     return { op: v.op, version: v.version, cell: v.cell, source: v.source };
   }
   if (!request(v.request)) throw Error("Invalid site request packet");
+  if (v.request.frontages && !validPromenadeWalks(v.request.frontages, v.request.cellSize))
+    throw Error("Invalid sidewalk profile");
+  if (
+    v.request.frontages?.some((z) => z.walkWidth !== undefined) &&
+    !installedPromenadeWalk(installation, v.catalog)
+  )
+    throw Error("Unlinked promenade sidewalk");
   if (v.request.frontages?.some((z) => z.promenade) && !installedPromenade(installation, v.catalog))
     throw Error("Unlinked signed promenade");
   if (v.request.frontages?.some((z) => z.outline) && !installedUrbanRims(installation, v.catalog))

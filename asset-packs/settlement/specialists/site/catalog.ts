@@ -359,6 +359,7 @@ export {
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
+  urbanWalkSitePack,
   blockStreetSitePack,
   connectorSitePack,
   densePageAuthorSitePack,

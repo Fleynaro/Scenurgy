@@ -112,7 +112,7 @@ export function fitsDistrict(context: RegionContext, zone: FrontageZone, lot: St
     p.width > frontierSide - 2 ||
     p.depth > frontierSide - 2 ||
     !fitsDistrictFootprint(zone, field.plan.size, p) ||
-    (zone.promenade && !promenadeNormal(zone.promenade, front, p, step))
+    (zone.promenade && !promenadeNormal(zone.promenade, front, p, step, zone.walkWidth))
   )
     return false;
   const far = (p.depth + 1) / 2;
@@ -157,8 +157,9 @@ export function districtProof(context: RegionContext) {
   const proof = (
     p: SitePlacement,
     spend: () => void,
-    size: (bytes: number, angle?: Cell) => void,
+    size: (bytes: number, angle?: Cell, advanceMm?: number) => void,
     normal?: Cell,
+    inset = false,
   ): boolean => {
     const variant = active ? rigidVariant(kit.stock, p, field.plan.seed) : undefined;
     if (variant === undefined) return measuredDistrict(context, p, spend, size);
@@ -204,7 +205,11 @@ export function districtProof(context: RegionContext) {
       envelope.joint(p, field.plan.cellSize, normal)
     ) {
       spend();
-      size(bytes + angledFaceBytes, normal);
+      size(
+        bytes + angledFaceBytes,
+        normal,
+        inset ? envelope.advance(p, field.plan.cellSize, normal) : undefined,
+      );
     } else size(bytes);
     return true;
   };
@@ -373,19 +378,22 @@ export function verifyDistricts(
         })
       )
         return false;
-      let normal: Cell | undefined;
+      let normal: Cell | undefined, advanceMm: number | undefined;
       if (
         !measure(
           p,
           () => {
             if (++faces > 300_000) throw Error("Exceeded readback");
           },
-          (size, angle) => {
+          (size, angle, advance) => {
+            advanceMm = advance;
             page.bytes += size;
             normal = angle;
           },
           streetChord(context, effective, lot),
+          zone.walkWidth !== undefined,
         ) ||
+        advanceMm !== lot.advanceMm ||
         (zone.promenade && !normal) ||
         (normal
           ? !isStreetNormal(lot.frontNormal) ||

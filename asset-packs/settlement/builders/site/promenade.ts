@@ -39,7 +39,8 @@ function clip(shape: readonly Cell[], edge: number, sign: number): Cell[] {
  * Clip the six real bands rather than rotating a stripe on top of an
  * orthogonal path. The centre and both kerb lines can move across a
  * side boundary or through a corner. Exact return headings match existing
- * public paving; whole outer tiles are walkable setbacks, not extra lanes.
+ * public paving. Edition 1.1 paves remaining whole station setbacks;
+ * measured walks in 1.2 leave the real ground visible outside the offset.
  * Measured landings have an explicit width, so both halves agree with the
  * provider even when its owner is not resident in this page. */
 export function promenadePanels(
@@ -61,14 +62,14 @@ export function promenadePanels(
     half = roadSection(pitch).pathHalf;
   const low = landing === negative ? -half : -r,
     high = landing === positive ? half : r;
-  const projected = ({ centre, edge, half }: typeof a) => [
-    -3 * pitch,
+  const projected = ({ centre, edge, half, outer }: typeof a) => [
+    outer === undefined ? -3 * pitch : centre - outer,
     centre - edge,
     centre - half,
     centre,
     centre + half,
     centre + edge,
-    3 * pitch,
+    outer === undefined ? 3 * pitch : centre + outer,
   ];
   const left = projected(a),
     right = projected(b);
@@ -93,12 +94,44 @@ export function promenadePanels(
   };
   const bands: readonly Kind[] = ["walk", "kerb", "lane", "lane", "kerb", "walk"];
   for (const [j, kind] of bands.entries()) {
+    if (
+      band.walkWidth !== undefined &&
+      ((landing === positive && j === 5) || (landing === negative && j === 0))
+    ) {
+      // Crossing this station's landing side in longitudinal order:
+      // outer edge on the left cut, full dropped lip on the two centre
+      // quarters and outer edge on the right cut. The flare never enters
+      // the kerb or narrows the requested walk: each endpoint is at least
+      // the required width away, and all intermediate boundaries are affine.
+      // Only the original two exact rectangular landing panels are reserved.
+      const sign = j === 0 ? -1 : 1;
+      const inner = (u: number) => {
+        const t = (u + r) / pitch;
+        return (1 - t) * (a.centre + sign * a.edge) + t * (b.centre + sign * b.edge);
+      };
+      const strip = (name: string, u: number, v: number, l: number, m: number) => {
+        const poly: Cell[] = [
+          [u, inner(u)],
+          [u, l],
+          [v, m],
+          [v, inner(v)],
+        ];
+        if (sign < 0) poly.reverse();
+        add(name, pavingTint.walk, poly);
+      };
+      strip("flare.start", -r, -half, Number(left[j === 0 ? 0 : 6]), sign * r);
+      strip("walk." + String(j), -half, half, sign * half, sign * half);
+      strip("flare.end", half, r, sign * r, Number(right[j === 0 ? 0 : 6]));
+      continue;
+    }
     const shape: Cell[] = [
       [-r, Number(left[j])],
       [-r, Number(left[j + 1])],
       [r, Number(right[j + 1])],
       [r, Number(right[j])],
     ];
+    // A clipped outer station may carry no stone at all. Its dry ground
+    // remains reserved and physically present, but it is not a road fill.
     add(kind + "." + String(j), pavingTint[kind], clip(clip(shape, low, 1), high, -1));
   }
   if (!landing) return;
@@ -106,6 +139,7 @@ export function promenadePanels(
     far = landing === positive ? r : -half;
   const cuts = [-r, -half, 0, half, r];
   for (let j = 0; j < 4; j++) {
+    if (band.walkWidth !== undefined && (j === 0 || j === 3)) continue;
     const u = Number(cuts[j]),
       v = Number(cuts[j + 1]),
       door = j === 1 || j === 2;

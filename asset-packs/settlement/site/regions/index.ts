@@ -1,3 +1,4 @@
+import { promenadeSetback } from "./promenade";
 import { commonRims } from "./urban-rim";
 import { pairedDistricts, pairPotential } from "./urban-pairs";
 import { streetChord } from "./street-chord";
@@ -175,7 +176,11 @@ export function planDistricts(
                 plot,
                 block,
                 apron,
-                score: styleCost + noise(draw ^ 0x17f6) * 0.75 + (spills ? 2 : 0),
+                score:
+                  styleCost +
+                  promenadeSetback(zone, front) +
+                  noise(draw ^ 0x17f6) * 0.75 +
+                  (spills ? 2 : 0),
               });
               if (offers.length > 4096) throw budget;
             }
@@ -234,6 +239,7 @@ export function planDistricts(
     }
     proposals.sort((a, b) => a.offers.length - b.offers.length || (a.zone.id < b.zone.id ? -1 : 1));
     const alignments = new Set(effective.filter((z) => z.promenade).map((z) => z.id));
+    const inset = new Set(effective.filter((z) => z.walkWidth !== undefined).map((z) => z.id));
     const measure = districtProof(context);
     const checks = new Map<Offer, { bytes: number; plot: StreetPlot } | false>(),
       blocks = new Map<string, { owners: number; bytes: number; domain: string | undefined }>(),
@@ -260,11 +266,13 @@ export function planDistricts(
           measure(
             offer.plot.item,
             spend,
-            (size, frontNormal) => {
+            (size, frontNormal, advanceMm) => {
               measured = size;
-              if (frontNormal) plot = { ...plot, frontNormal };
+              if (frontNormal)
+                plot = { ...plot, frontNormal, ...(advanceMm !== undefined && { advanceMm }) };
             },
             candidate,
+            inset.has(offer.plot.zone),
           ) &&
           (!alignments.has(offer.plot.zone) || !!plot.frontNormal)
             ? { bytes: measured, plot }

@@ -9,6 +9,7 @@ import {
   frontageScopesConflict,
   sameDistrictOutline,
   promenadeFrame,
+  validPromenadeWalks,
   samePromenade,
   type Promenade,
   fitsCollectorLane,
@@ -336,6 +337,7 @@ export function readSiteSketch(
           ...(vocabulary.streetJunctions ? ["transverseLane"] : []),
           ...(vocabulary.urbanPairs ? ["subdivide"] : []),
           ...(vocabulary.urbanAxes ? ["promenade"] : []),
+          ...(vocabulary.urbanWalks ? ["walkWidth"] : []),
           ...(vocabulary.urbanRims ? ["outline"] : []),
         ],
         path,
@@ -481,18 +483,18 @@ export function readSiteSketch(
         );
       if (
         (promenade || other) &&
-        (row.subdivide ||
-          lane !== undefined ||
+        (lane !== undefined ||
           transverse !== undefined ||
-          same.some(
-            (z) => z.subdivide || z.collectorLane !== undefined || z.transverseLane !== undefined,
-          ))
+          same.some((z) => z.collectorLane !== undefined || z.transverseLane !== undefined))
       )
         return invalid(
           path + "/promenade",
-          "An oblique walking street cannot also carry motor lanes or subdivided lots.",
+          "An oblique walking street cannot also carry motor lanes.",
         );
       frontages.push({
+        ...(row.walkWidth !== undefined && {
+          walkWidth: number(row.walkWidth, 0.9, 2.5, path + "/walkWidth"),
+        }),
         ...(promenade && { promenade }),
         ...(outline && { outline }),
         ...(row.subdivide && { subdivide: true as const }),
@@ -508,6 +510,11 @@ export function readSiteSketch(
       });
     }
   }
+  if (!validPromenadeWalks(frontages, cellSize))
+    return invalid(
+      "/frontages",
+      "Provide one feasible sidewalk width per aligned district. Paired oblique lots require a measured sidewalk.",
+    );
   for (const z of frontages)
     if (
       z.transverseLane !== undefined &&

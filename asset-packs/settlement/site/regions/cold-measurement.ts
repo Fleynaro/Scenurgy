@@ -4,12 +4,13 @@ import type { Cell, SitePlacement, SitePlan, SiteRequest } from "../model";
 import { blockPremisesLimit, type RegionContext, type RegionKit } from "./contracts";
 
 type Debit = () => void;
-type Report = (bytes: number, angle?: Cell) => void;
+type Report = (bytes: number, angle?: Cell, advanceMm?: number) => void;
 type DistrictMeasure = (
   plot: SitePlacement,
   spend: Debit,
   report: Report,
   direction?: Cell,
+  inset?: boolean,
 ) => boolean;
 
 interface ExactReading {
@@ -17,6 +18,8 @@ interface ExactReading {
   readonly direction: Cell | undefined;
   readonly bytes: number;
   readonly angle: Cell | undefined;
+  readonly inset: boolean;
+  readonly advanceMm: number | undefined;
   readonly faces: number;
 }
 
@@ -129,31 +132,42 @@ export class ColdDistrictMeasurements {
     // Shape validation and this index both run inside the district reader’s
     // refusal boundary; a malformed archive is never a memo authority.
     const owners = new Set(this.plan.districts?.map(({ item }) => item));
-    return (plot, spend, report, normal) => {
+    return (plot, spend, report, normal, inset = false) => {
       const recipe = kit.stock.form(plot.form);
       if (!owners.has(plot) || plot.pavedEntry !== undefined || !recipe || !rigidExterior(recipe))
-        return direct(plot, spend, report, normal);
+        return direct(plot, spend, report, normal, inset);
       const seen = this.readings.get(plot);
-      if (seen?.recipe === recipe && sameDirection(seen.direction, normal)) {
+      if (
+        seen?.recipe === recipe &&
+        seen.inset === inset &&
+        sameDirection(seen.direction, normal)
+      ) {
         // Preserve the fresh pass's meter even though the independently
         // measured instances no longer need scratch geometry on replay.
         for (let i = 0; i < seen.faces; i++) spend();
-        report(seen.bytes, seen.angle);
+        report(seen.bytes, seen.angle, seen.advanceMm);
         return true;
       }
       let faceCount = 0;
-      let result: { readonly bytes: number; readonly angle?: Cell } | undefined;
+      let result:
+        | { readonly bytes: number; readonly angle?: Cell; readonly advanceMm: number | undefined }
+        | undefined;
       const accepted = direct(
         plot,
         () => {
           spend();
           faceCount++;
         },
-        (bytes, angle) => {
-          result = { bytes, ...(angle && { angle: Object.freeze([angle[0], angle[1]] as const) }) };
-          report(bytes, angle);
+        (bytes, angle, advanceMm) => {
+          result = {
+            bytes,
+            advanceMm,
+            ...(angle && { angle: Object.freeze([angle[0], angle[1]] as const) }),
+          };
+          report(bytes, angle, advanceMm);
         },
         normal,
+        inset,
       );
       if (accepted && result && !seen)
         this.readings.set(plot, {
@@ -161,6 +175,8 @@ export class ColdDistrictMeasurements {
           direction: normal && Object.freeze([normal[0], normal[1]] as const),
           bytes: result.bytes,
           angle: result.angle,
+          inset,
+          advanceMm: result.advanceMm,
           faces: faceCount,
         });
       return accepted;

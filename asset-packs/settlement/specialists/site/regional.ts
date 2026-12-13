@@ -251,6 +251,29 @@ export const urbanAxisSitePack: SiteProviderPack = freezeData({
   },
 });
 
+/** Preserve the station-wide 1.1 writer on omission. Only this exact
+ * edition can authorize inward-set pavement and the corresponding flares. */
+export const urbanWalkSitePack: SiteProviderPack = freezeData({
+  ...urbanAxisSitePack,
+  version: "1.2.0",
+  symbols: [
+    ...urbanAxisSitePack.symbols,
+    {
+      id: "urbanrims:sidewalk",
+      kind: "operation",
+      label: "Clear sidewalk width along a promenade (metres per side)",
+      signature: { args: [text, scalar], result: { kind: "boolean" } },
+    },
+  ],
+  usage: {
+    ...urbanAxisSitePack.usage,
+    "urbanrims:promenade":
+      "Signed frontage group and path through two station centres. Both ends must connect to the same parallel public road. All premises in these bounds face the oblique walking street. Use 6–10 m pitch and period above 0.39. Maximum run 128 cells, offset at least six. Offset divided by run minus four must be at most 1:4 and exact in eighths, twelfths or sixteenths. No motor lanes. Paired lots require measured sidewalks.",
+    "urbanrims:sidewalk":
+      "Signed frontage group and clear metres per side, normal to the promenade. A line must be commissioned in the exact same bounds. At least 0.9 m each. Allow 0.247 pitch plus 0.12 m per side for walking core and kerb, then this width. Multiply by the diagonal stretch and stay at least 2 cm inside half pitch. Entry flares and end transitions can be wider. Omit for the original station-wide setback.",
+  },
+});
+
 /** Separately pinned readback of at most two independent premises on one
  * signed page. It introduces no new request vocabulary or generation writer. */
 export const densePageSitePack: SiteProviderPack = freezeData({
@@ -332,6 +355,10 @@ export function regionalDraft(
         ...zone.count,
       ),
     );
+    if (zone.walkWidth !== undefined)
+      constraints.push(
+        author.require(key + "Sidewalk", "urbanrims:sidewalk", zone.id, zone.walkWidth),
+      );
     if (zone.promenade !== undefined) {
       const path = key + "Promenade";
       shapes[path] = {
@@ -421,6 +448,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     return n;
   };
   const subdivisions = new Set<string>();
+  const sidewalks = new Map<string, number>();
   const collectors = new Map<string, number>(),
     transverses = new Map<string, number>();
   const styles = new Map<string, SiteStyle>(),
@@ -464,9 +492,18 @@ export function projectRegions(ir: GenerationIR, step: number) {
       subdivisions.add(key);
       continue;
     }
-    if (t.op === "streetlanes:collector" || t.op === "streetjunctions:transverse") {
+    if (
+      t.op === "urbanrims:sidewalk" ||
+      t.op === "streetlanes:collector" ||
+      t.op === "streetjunctions:transverse"
+    ) {
       const key = label(t.args[0]);
-      const target = t.op === "streetlanes:collector" ? collectors : transverses;
+      const target =
+        t.op === "urbanrims:sidewalk"
+          ? sidewalks
+          : t.op === "streetlanes:collector"
+            ? collectors
+            : transverses;
       ensure(!target.has(key));
       target.set(key, number(t.args[1]));
       continue;
@@ -510,6 +547,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     ensure(min[0] === 0 && min[1] === -64 && min[2] === 0 && max[0] === max[2] && max[1] === 256);
   }
   const frontages = zones.map((z) => {
+    const walkWidth = sidewalks.get(z.id);
+    sidewalks.delete(z.id);
     const promenade = axes.get(z.id);
     axes.delete(z.id);
     const outline = outlines.get(z.id);
@@ -524,6 +563,7 @@ export function projectRegions(ir: GenerationIR, step: number) {
     floors.delete(z.id);
     return {
       ...z,
+      ...(walkWidth !== undefined && { walkWidth }),
       ...(promenade && { promenade }),
       ...(outline && { outline }),
       ...(subdivisions.delete(z.id) && { subdivide: true as const }),
@@ -534,7 +574,8 @@ export function projectRegions(ir: GenerationIR, step: number) {
     };
   });
   ensure(
-    axes.size === 0 &&
+    sidewalks.size === 0 &&
+      axes.size === 0 &&
       outlines.size === 0 &&
       subdivisions.size === 0 &&
       styles.size === 0 &&

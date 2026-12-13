@@ -1044,7 +1044,7 @@ same bounds inherit that alignment. Reversed pairs agree. Requests with
 different anchors, motor profiles, or subdivision in the same bounds
 conflict. The new edition is not the independent `promenade` course pack.
 
-[The survey](promenade-network.ts) connects both ends to the *same*
+[The survey](promenade-network.ts) connects both ends to the _same_
 pre-existing dry arterial. Each tie, the swept area, and its grading collar
 must fit the original permissions, real terrain, water and any polygon.
 This implementation supports a straight, oblique interior with short
@@ -1079,3 +1079,109 @@ trace the measured door leaf through the bent apron to the pavement.
 These are bounded mixed frontages, not evidence of a full organic metropolis.
 Reproduce with `vitest run tests/integration/settlement/site-block-streets.test.ts -t promenade`
 after selecting version 1.1.0 in the Standard installation.
+
+### Oblique walks with an explicit clear width
+
+Install **only** `urbanWalkSitePack` for `urbanrims` 1.2.0. An old catalog
+must retain the original reader. In **Street districts beyond the map**,
+set **Clear promenade sidewalk per side (m)**, or author
+`urbanrims:sidewalk(groupId, metres)` / `walkWidth: 1.18` on a frontage.
+This is the clear distance on **each** side, measured perpendicular from
+the outer 12 cm kerb to the edge of the paving. At pitch 7.5 m the usual
+walking surface is 3.705 m wide, so both walks and both kerbs occupy
+**6.305 m** across a 1.18 m request. The section must be at least 0.90 m
+per sidewalk and must satisfy
+`(0.247 × pitch + 0.12 + walkWidth) × hypot(1, slope) ≤ pitch / 2 − 0.02`.
+The 2 cm reserve is measured on the survey axis. An impossible or
+conflicting request is not narrowed. No traffic, street furniture or
+additional surface provider is implied.
+
+A second role in the same exact volume may independently request
+`subdivide: true`. Neither an overlapping volume nor another district
+can lend that right. Pairing on an oblique alignment requires the measured
+walk. With no width, the earlier full-tile shoulder and fit policy still apply.
+For example, the held-out 1:6 run uses two ordinary frontage roles:
+
+```ts
+const bounds = { min: [-70, -31], end: [-4, 45] };
+const frontages = [
+  {
+    ...bounds,
+    id: "homes",
+    type: "built:Dwelling",
+    count: [4, 4],
+    floors: [1, 2],
+    promenade: [
+      [-50, -19],
+      [-10, -13],
+    ],
+  },
+  {
+    ...bounds,
+    id: "residents",
+    type: "built:MultiFamily",
+    count: [4, 4],
+    floors: [3, 7],
+    walkWidth: 1.18,
+    subdivide: true,
+  },
+];
+```
+
+Each signed page reconstructs the actual outer cut on both sides.
+The last station tapers into the original full hub; intermediate cuts
+do not follow the raster boundary. At a doorway, the two
+`street.promenade.<x>.<z>.flare.start/end` wings widen only the outer
+walk. The existing level landing stays fixed, so another page can
+reopen the kerb without borrowing the building's draw buffers. A landing
+must own the nearer actual kerb, including at both longitudinal cuts.
+The measured rotated native envelope may move toward that landing by
+`advanceMm` (positive millimetres along the **cardinal** pad direction,
+not along the tilted facade). The body and doorway translate together.
+There is at least 20 cm of remaining pad depth before the original dry
+shoulder, and both joints must fit. A bounded search tries full, half and
+quarter advances up to 6 m; below 50 mm or without a valid new joint, it
+retains the centred pose. Cold validation independently recomputes the
+millimetres, including before reuse of a measured stock template. A
+one-millimetre alteration, substituted section or displaced contact fails.
+
+| Seed  | Interior                     |               Buildings | Pages with a pair | Mean door to axis, centred → fitted |
+| ----- | ---------------------------- | ----------------------: | ----------------: | ----------------------------------: |
+| 11902 | 362.8 m at 1:8               | 6 houses + 4 apartments |                 1 |                     13.14 → 11.47 m |
+| 238   | 365.0 m at −1:6 (transposed) | 5 houses + 4 apartments |                 3 |                     13.39 → 11.95 m |
+| 1627  | 273.7 m at 1:6               | 4 houses + 4 apartments |                 2 |                     13.15 → 11.76 m |
+
+The baseline in the table centres **the same owners on the same pads**;
+it is not a comparison of two seed-dependent layouts. Seed 1627 has
+1,368 m² of measured ground slabs, 96 foundation stations and 240 stations
+including the exclusive collars. Its largest checked signed packet is
+1,753,278 bytes. No triangle, address or packet ceiling was raised. At
+7.5 m pitch even the smallest 3×3 pad and its two side clearances still
+use 37.5 m of frontage: these are mixed low-density blocks, not a city core.
+
+**Visual check.** The two rows below use the same seed 11902, camera
+and axis. The earlier edition uses full shoulders. The second requests
+the measured walks, exact counts and paired lots; some addresses therefore
+move. These are Babylon/WebGL2 views of real independently checked near
+geometry after a cold restore, translated by page origins into one 5×5
+window (eight resident buildings). The second window drew 139,404
+triangles in 106 draws. They are local software-rendered Chromium
+captures, not an interactive performance or hardware claim.
+
+| Edition | Aerial                                                                               | Street                                                                           |
+| ------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| 1.1     | ![Full-width station shoulders](images/promenade-before-aerial.jpg)                  | ![Original walking setbacks](images/promenade-before-street.jpg)                 |
+| 1.2     | ![Two measured walks, with local entrance flares](images/promenade-after-aerial.jpg) | ![Continuous lip and narrower front setbacks](images/promenade-after-street.jpg) |
+
+The shorter run (seed 1627) drew eight buildings, 213,725 triangles and
+100 draws in another 5×5 near window. The ground is visible outside the
+swept walks. The signed reader currently has near and far projections, not
+a third medium LOD. The tests check both projections, independently cooked
+contact and page seams; the screenshots show near only. These are stable
+construction part labels and contacts, not a new optical recognition test.
+
+![Paired frontage on a second oblique street](images/promenade-compact-aerial.jpg)
+![Street view between two lines of mixed buildings](images/promenade-compact-street.jpg)
+
+Run `vitest run tests/integration/settlement/site-block-streets.test.ts -t 'measured sidewalk|promenade'`
+with the 1.2.0 reader selected.

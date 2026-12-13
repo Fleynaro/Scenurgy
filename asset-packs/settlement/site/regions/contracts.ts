@@ -3,7 +3,13 @@ import type { Catalog } from "@scenurgy/contracts";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlacement, SiteStyle } from "../model";
 import type { SiteFrontier } from "../frontier";
-import { promenadeFrame, promenadeClear, samePromenade, type Promenade } from "./promenade";
+import {
+  validPromenadeWalks,
+  promenadeFrame,
+  promenadeClear,
+  samePromenade,
+  type Promenade,
+} from "./promenade";
 import { admissibleRim, sameRim } from "./urban-rim";
 import {
   installedStreetLanes,
@@ -11,6 +17,7 @@ import {
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
+  installedPromenadeWalk,
   installedUrbanBlocks,
   installedMixedFrontages,
 } from "./connection-identity";
@@ -76,6 +83,8 @@ export interface FrontageZone extends StationBox {
   /** Require real oblique frontage at the supplied street. Other services
    * with identical bounds share this obligation, never a second road. */
   readonly promenade?: Promenade;
+  /** Exact minimum clear width in metres on either side, normal to the axis. */
+  readonly walkWidth?: number;
   /** Optional storey interval. Without one use each supplier's ordinary default. */
   readonly floors?: Cell;
   /** Optional regional exception; absence inherits the original survey palette. */
@@ -95,6 +104,9 @@ export interface StreetPlot {
    * cardinal pad and landing direction. Only the signed metric edition can
    * derive this from a dry street chord and actual installed construction. */
   readonly frontNormal?: Cell;
+  /** Millimetres toward the signed cardinal landing. The measured native
+   * body and its door move together, never its pad, owner, or the public lip. */
+  readonly advanceMm?: number;
 }
 
 /** @param value - Untrusted boundary representation.
@@ -131,6 +143,8 @@ export interface BlockStreets {
   /** With two surveyed pedestrian anchors, rows are the endpoint return
    * streets and columns their extrema, not orthogonal collector positions. */
   readonly promenade?: Promenade;
+  /** Optional clear sidewalk width; omission retains the original full setbacks. */
+  readonly walkWidth?: number;
   /** For a polygon only: one inclusive [first,last] row interval per column.
    * Each end is a real cross street tied back to the visible public artery. */
   readonly spans?: readonly Cell[];
@@ -236,7 +250,6 @@ function validPromenade(zone: FrontageZone, field: SiteFrontier) {
   return !!(
     line &&
     zone.promenade &&
-    !zone.subdivide &&
     zone.collectorLane === undefined &&
     zone.transverseLane === undefined &&
     zone.promenade.every((c) => containsStation(zone, ...c)) &&
@@ -279,18 +292,18 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
       !/^[A-Za-z][\w.-]*:[a-zA-Z][\w.-]*$/.test(zone.type) ||
       zone.type.length > 128 ||
       !pair(zone.count) ||
+      (zone.walkWidth !== undefined && !installedPromenadeWalk(kit, grant.catalog)) ||
       (zone.promenade !== undefined &&
         (!installedPromenade(kit, grant.catalog) ||
           !validPromenade(zone, field) ||
           seen.some(
             (old) =>
               containsStation(old, ...zone.min) &&
-              (old.subdivide ||
-                old.collectorLane !== undefined ||
+              (old.collectorLane !== undefined ||
                 old.transverseLane !== undefined ||
                 (old.promenade && !samePromenade(old.promenade, zone.promenade))),
           ))) ||
-      ((zone.subdivide || zone.collectorLane !== undefined || zone.transverseLane !== undefined) &&
+      ((zone.collectorLane !== undefined || zone.transverseLane !== undefined) &&
         seen.some((old) => old.promenade && containsStation(old, ...zone.min))) ||
       (zone.outline !== undefined &&
         (!installedUrbanRims(kit, grant.catalog) ||
@@ -356,6 +369,7 @@ export function regionIssue({ grant, kit, field }: RegionContext, zones: readonl
     )
       return "BudgetExceeded";
   }
+  if (!validPromenadeWalks(seen, field.plan.cellSize)) return "InvalidZones";
   // Mixed-use groups may provide the two axes independently. After the
   // disjoint-or-identical scope proof, this minimum identifies one volume.
   if (

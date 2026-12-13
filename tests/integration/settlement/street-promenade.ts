@@ -48,7 +48,9 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
   const profiles = new Map<string, number[]>();
   const transverse = new Map<string, Set<number>>();
   const covered = new Map<string, number>();
-  let torn = false;
+  let torn = false,
+    tornFlare = false;
+  const flares = new Map<string, number>();
   for (const page of [...pages.values()].reverse()) {
     const mesh = buildFrontierBlock(field, page).geometry,
       far = buildFrontierBlock(field, page, "far").geometry;
@@ -82,9 +84,9 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
         const i = station[axis],
           j = station[cross];
         const points = corners(batch, run);
-        // Every clipped band is contained, upward and contributes exactly once
-        // to a whole public walking station. A duplicate overlaid path would
-        // overrun the area even if it used the correct material labels.
+        // Each clipped band is contained, upward and contributes once.
+        // Historical stations were fully paved. Explicit walks clip the
+        // exterior to a prescribed width except for the two entry wings.
         const key = station.join();
         for (let k = 0; k < points.length; k += 3) {
           const p = points[k],
@@ -95,6 +97,7 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
           expect(twice).toBeGreaterThan(0);
           covered.set(key, (covered.get(key) ?? 0) + twice / 2);
         }
+        if (material === "flare") flares.set(key, (flares.get(key) ?? 0) + 1);
         for (const p of points) {
           const u = coord(p, axis),
             v = coord(p, cross);
@@ -104,10 +107,16 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
             Math.abs(p[1] - field.sample(...station).y - 0.045) > 1e-5
           )
             throw Error("Street surface left its footing");
-          if (material !== "lane" && material !== "kerb") continue;
+          if (
+            material !== "lane" &&
+            material !== "kerb" &&
+            material !== "walk" &&
+            material !== "flare"
+          )
+            continue;
           const cut = Math.round(u);
           if (Math.abs(u - cut) < 1e-6 && cut >= first + 3 && cut <= last - 2) {
-            const id = [i, cut, material].join(),
+            const id = [i, cut, material === "flare" ? "walk" : material].join(),
               values = profiles.get(id) ?? [];
             values.push(((v - centre(cut)) * pitch) / Math.hypot(1, slope));
             profiles.set(id, values);
@@ -122,10 +131,11 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
             transverse.set(rim, sides);
           }
           if (
-            !torn &&
-            material === "lane" &&
-            cut % frontierSide === 0 &&
-            Math.abs(u - cut) < 1e-6
+            (!torn &&
+              material === "lane" &&
+              cut % frontierSide === 0 &&
+              Math.abs(u - cut) < 1e-6) ||
+            (!tornFlare && material === "flare")
           ) {
             const positions = ground.positions.slice();
             for (let k = 0; k < positions.length; k += 3)
@@ -140,7 +150,8 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
               b === batch ? { ...batch, positions: edited } : b,
             );
             expect(supportsDryApproaches(field, { ...mesh, batches }, ground, page)).toBe(false);
-            torn = true;
+            if (material === "flare") tornFlare = true;
+            else torn = true;
           }
         }
       }
@@ -148,7 +159,17 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
   expect(torn).toBe(true);
   expect(transverse.size).toBeGreaterThan(0);
   for (const sides of transverse.values()) expect(sides.size).toBe(2);
-  for (const area of covered.values()) expect(area).toBeCloseTo(pitch * pitch, 3);
+  if (route.walkWidth === undefined) {
+    for (const area of covered.values()) expect(area).toBeCloseTo(pitch * pitch, 3);
+  } else {
+    expect(tornFlare).toBe(true);
+    expect(new Set(flares.keys())).toEqual(
+      new Set(field.plan.districts?.map((p) => p.front.join())),
+    );
+    for (const n of flares.values()) expect(n).toBe(2);
+    for (const area of covered.values()) expect(area).toBeLessThanOrEqual(pitch * pitch + 1e-4);
+    expect([...covered.values()].some((a) => a < (pitch * pitch) / 2)).toBe(true);
+  }
   const half = pitch * 0.247;
   for (let cut = first + 3; cut <= last - 2; cut++)
     for (const i of [cut - 1, cut]) {
@@ -160,6 +181,13 @@ export async function inspectPromenade(field: SiteFrontier, route: BlockStreets,
       expect(lane.some((v) => Math.abs(v) < 1e-5)).toBe(true);
       expect(Math.min(...kerb)).toBeCloseTo(-half - 0.12, 4);
       expect(Math.max(...kerb)).toBeCloseTo(half + 0.12, 4);
+      if (route.walkWidth !== undefined) {
+        const walk = profiles.get([i, cut, "walk"].join()) ?? [];
+        // Every clear section reaches the same metric offset, even at
+        // the start/end of an entry flare on a signed page boundary.
+        expect(Math.min(...walk)).toBeCloseTo(-half - 0.12 - route.walkWidth, 4);
+        expect(Math.max(...walk)).toBeCloseTo(half + 0.12 + route.walkWidth, 4);
+      }
     }
-  return { slope, pages: pages.size };
+  return { slope, pages: pages.size, paved: [...covered.values()].reduce((s, n) => s + n, 0) };
 }

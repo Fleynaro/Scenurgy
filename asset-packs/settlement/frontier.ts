@@ -23,6 +23,7 @@ export {
 } from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
+export { promenadeFrame, type PromenadeFrame } from "./site/regions/promenade";
 export { checkDistricts, populateDistricts } from "./site/regions/binding";
 export { executeSiteOperation } from "./specialists/site/operation";
 export {
@@ -45,6 +46,7 @@ export {
   installedUrbanPairs,
   installedUrbanRims,
   installedPromenade,
+  installedPromenadeWalk,
   installedUrbanBlocks,
   installedBlockStreets,
   installedConnector,

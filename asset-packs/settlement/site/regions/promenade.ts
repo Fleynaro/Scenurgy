@@ -1,4 +1,5 @@
 import { directions } from "../lattice";
+import type { FrontageZone } from "./contracts";
 import type { Cell, SitePlacement } from "../model";
 import { roadClearance, roadSection } from "../road-profile";
 import { kerbWidth } from "./street-profile";
@@ -66,6 +67,56 @@ export function promenadeClear(pitch: number, f: PromenadeFrame) {
   );
 }
 
+/** @param anchors - Hard surveyed line including both returns.
+ * @param pitch - Metres per station. @param width - Clear width of either walk.
+ * @returns Whether even the widest transposed signed section can fit without
+ * exceeding the dry grant. The 2 cm allowance keeps the verges visibly
+ * separate from a coincident neighbour; exterior stations remain reserved. */
+export function fitsPromenadeWalk(
+  anchors: unknown,
+  pitch: number,
+  width: unknown,
+): width is number {
+  const f = promenadeFrame(anchors);
+  return !!(
+    f &&
+    promenadeClear(pitch, f) &&
+    typeof width === "number" &&
+    width >= Math.max(0.9, 2 * roadClearance) &&
+    (roadSection(pitch).pathHalf + kerbWidth + width) * Math.hypot(1, f.rise / f.run) <=
+      pitch / 2 - 0.02
+  );
+}
+
+/** @param zones - Already bounded and either identical or disjoint grants.
+ * @param pitch - Real spacing, not UI scale. @returns A width is required
+ * to authorize paired oblique lots. Separate exact-bounds services can
+ * specify the line, its walks and subdivision in any declaration order. */
+export function validPromenadeWalks(zones: readonly FrontageZone[], pitch: number) {
+  for (const z of zones) {
+    if (z.walkWidth === undefined && !z.subdivide) continue;
+    const group = zones.filter(
+      (q) =>
+        q.min[0] === z.min[0] &&
+        q.min[1] === z.min[1] &&
+        q.end[0] === z.end[0] &&
+        q.end[1] === z.end[1],
+    );
+    const axis = group.find((q) => q.promenade)?.promenade;
+    if (!axis) {
+      if (z.walkWidth !== undefined) return false;
+      continue;
+    }
+    const width = group.find((q) => q.walkWidth !== undefined)?.walkWidth;
+    if (
+      !fitsPromenadeWalk(axis, pitch, width) ||
+      (z.walkWidth !== undefined && z.walkWidth !== width)
+    )
+      return false;
+  }
+  return true;
+}
+
 /** One cut has an exact rational coordinate relative to the first anchor,
  * never an absolute floating-point metre address. For a turn, use the
  * larger of both adjacent transverse widths: neither strip loses clearance.
@@ -75,14 +126,15 @@ function cut(f: PromenadeFrame, k: number) {
   const ticks = k <= 1 ? 0 : k >= n - 1 ? 2 * (n - 3) : 2 * k - 3;
   const distance = Math.min(k, n - k);
   const slope = distance === 0 ? 0 : distance === 1 ? f.rise / (2 * f.run) : f.rise / f.run;
-  return { numerator: ticks * f.rise, scale: Math.hypot(1, slope) };
+  return { numerator: ticks * f.rise, scale: Math.hypot(1, slope), terminal: distance === 0 };
 }
 
 /** @param f - Measured axis. @param i - Signed station along that axis.
+ * @param walkWidth - Optional real minimum width of either sidewalk.
  * @returns Complete corridor ownership at this station. At a page cut
  * the two readers call exactly the same cut function with the same k.
  * Rounding is outward for the land reservation, never for the built lane. */
-export function promenadeBand(f: PromenadeFrame, i: number) {
+export function promenadeBand(f: PromenadeFrame, i: number, walkWidth?: number) {
   const k = i - f.first - 1;
   if (k < 0 || i >= f.last) return;
   const a = cut(f, k),
@@ -92,6 +144,7 @@ export function promenadeBand(f: PromenadeFrame, i: number) {
     cross: f.cross,
     start: f.start,
     divisor: 2 * f.run,
+    walkWidth,
     a,
     b,
     low: f.start + Math.floor(Math.min(a.numerator, b.numerator) / (2 * f.run)),
@@ -106,12 +159,20 @@ export type PromenadeBand = NonNullable<ReturnType<typeof promenadeBand>>;
  * subtraction precedes conversion even for a district a million cells away. */
 export function promenadeCuts(band: PromenadeBand, c: number, pitch: number) {
   const half = roadSection(pitch).pathHalf;
-  const local = ({ numerator, scale }: typeof band.a) => {
+  const local = ({ numerator, scale, terminal }: typeof band.a) => {
     const offset = (band.start - c) * band.divisor + numerator;
     return {
       centre: (offset * pitch) / band.divisor,
       half: half * scale,
       edge: (half + kerbWidth) * scale,
+      // At the two public ties the walk meets the complete width of the
+      // original hub. One short taper leads into the measured interior.
+      outer:
+        band.walkWidth === undefined
+          ? undefined
+          : terminal
+            ? pitch / 2
+            : (half + kerbWidth + band.walkWidth) * scale,
     };
   };
   return [local(band.a), local(band.b)] as const;
@@ -120,6 +181,7 @@ export function promenadeCuts(band: PromenadeBand, c: number, pitch: number) {
 /** @param anchors - The specified, ordinary station path.
  * @param front - Street-side landing. @param item - Cardinal earthwork pad.
  * @param pitch - Survey spacing in metres.
+ * @param walkWidth - Optional restricted sidewalk profile.
  * @returns The unique allowed native face direction, not a suggested yaw.
  * The complete lot frontage belongs to the constant-heading interior. The
  * outermost station alone can expose its rim to a building. Preserve both
@@ -129,6 +191,7 @@ export function promenadeNormal(
   front: Cell,
   item: SitePlacement,
   pitch: number,
+  walkWidth?: number,
 ): Cell | undefined {
   const f = promenadeFrame(anchors);
   if (!f || item.pin || item.facing !== undefined) return;
@@ -137,11 +200,33 @@ export function promenadeNormal(
   const reach = (item.width - 1) / 2;
   if (i - reach < f.first + 3 || i + reach > f.last - 3) return;
   const direction = directions[item.turn]?.[f.cross];
-  const band = promenadeBand(f, i);
+  const band = promenadeBand(f, i, walkWidth);
   if (!direction || !band || c !== (direction > 0 ? band.low : band.high)) return;
   const h = roadSection(pitch).pathHalf;
-  if (promenadeCuts(band, c, pitch).some((v) => direction * v.centre - v.edge <= -h + 0.01)) return;
+  if (
+    promenadeCuts(band, c, pitch).some((v) => {
+      const nearest = direction * v.centre - v.edge;
+      // A smooth inset needs the actual kerb on this landing station.
+      // Never let a flare end in thin air on the other side of a page cut.
+      return nearest <= -h + 0.01 || (walkWidth !== undefined && nearest >= pitch / 2 - 0.02);
+    })
+  )
+    return;
   return f.axis === 0
     ? [-direction * f.rise, direction * f.run]
     : [direction * f.run, -direction * f.rise];
+}
+
+/** @param z - Surveyed usage. @param front - Dry station at the entry.
+ * @returns Mean lateral extension of its drop, normalized by pitch.
+ * Prefer shorter flares while retaining stable style and seed tie breaks.
+ * No later draw or terrain query can change this score. */
+export function promenadeSetback(z: FrontageZone, front: Cell) {
+  if (z.walkWidth === undefined) return 0;
+  const f = promenadeFrame(z.promenade),
+    band = f && promenadeBand(f, front[f.axis]);
+  if (!band) return 0;
+  return Math.abs(
+    band.start - front[band.cross] + (band.a.numerator + band.b.numerator) / (2 * band.divisor),
+  );
 }

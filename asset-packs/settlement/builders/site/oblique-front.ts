@@ -60,13 +60,43 @@ export class FrontEnvelope {
     }
   }
 
+  /** @param item - Original dry cardinal reservation. @param pitch - Its metre scale.
+   * @param normal - Native heading, independent of the pad's frontage direction.
+   * @returns A bounded, repeatable inward-collar-preserving displacement.
+   * Measure the actual rotated exterior before selecting a shift. The two
+   * fallback scales accommodate short entrance throats; no shape is squashed
+   * to manufacture a nearer house. The original centred pose stays available.
+   * Only the explicit inset sidewalk provider can request this measurement. */
+  advance(item: SitePlacement, pitch: number, normal: Cell): number | undefined {
+    const [dx, dz] = directions[item.turn];
+    const distance = Math.hypot(...normal);
+    const reach =
+      (this.z * (normal[0] * dx + normal[1] * dz) +
+        this.x * Math.abs(normal[0] * dz - normal[1] * dx)) /
+      distance;
+    // Leave a 20 cm measured keep-out inside the authorised pad. The
+    // external dry shoulder is unchanged and is never used as footprint.
+    const available = Math.floor(1000 * Math.min(6, (item.depth * pitch) / 2 - reach - 0.2));
+    for (const scale of [1, 2, 4]) {
+      const mm = Math.floor(available / scale);
+      if (mm >= 50 && this.joint(item, pitch, normal, mm)) return mm;
+    }
+    return;
+  }
+
   /** @param item - Cardinal pad and measured street direction.
    * @param pitch - Real station span. @param normal - Reconstructed metric bearing.
+   * @param advanceMm - Actual translation toward the cardinal landing, not the diagonal normal.
    * @returns Two level quads in **pad** space. First retain a narrower strip
    * inside the provider's certified walk, directly out of the measured doorway.
    * Turn only beyond the most forward native vertex. That half-space proof
    * excludes every facade triangle and projection, even above head height. */
-  joint(item: SitePlacement, pitch: number, normal: Cell): readonly [Quad, Quad] | undefined {
+  joint(
+    item: SitePlacement,
+    pitch: number,
+    normal: Cell,
+    advanceMm = 0,
+  ): readonly [Quad, Quad] | undefined {
     if (!this.valid || !this.walk || this.walk.length !== 4 || !Number.isFinite(this.nose)) return;
     const [a, b, c, d] = this.walk;
     if (!a || !b || !c || !d) return;
@@ -74,13 +104,15 @@ export class FrontEnvelope {
       length = Math.hypot(...normal);
     const sin = (normal[0] * dz - normal[1] * dx) / length,
       cos = (normal[0] * dx + normal[1] * dz) / length;
+    if (!Number.isSafeInteger(advanceMm) || advanceMm < 0 || advanceMm > 6000) return;
+    const shift = advanceMm / 1000;
     const width = (item.width * pitch) / 2,
       depth = (item.depth * pitch) / 2;
     if (
       !(cos > 0) ||
       !sin ||
       this.x * cos + this.z * Math.abs(sin) > width ||
-      this.z * cos + this.x * Math.abs(sin) > depth
+      this.z * cos + this.x * Math.abs(sin) > depth - shift
     )
       return;
     const half = roadSection(pitch).pathHalf,
@@ -99,8 +131,12 @@ export class FrontEnvelope {
     )
       return;
     const stop = Math.max(a[2], this.nose) + 0.025;
-    if (stop + 0.025 > cos * depth - Math.abs(sin) * half) return;
-    const turn = (x: number, z: number): SitePoint => [x * cos + z * sin, y, z * cos - x * sin];
+    if (stop + 0.025 > cos * (depth - shift) - Math.abs(sin) * half) return;
+    const turn = (x: number, z: number): SitePoint => [
+      x * cos + z * sin,
+      y,
+      z * cos - x * sin + shift,
+    ];
     const left = turn(-inner, stop),
       right = turn(inner, stop);
     const throat: Quad = [turn(a[0], a[2]), left, right, turn(d[0], d[2])],
@@ -119,6 +155,7 @@ export class FrontEnvelope {
  * @param item - Measured native exterior reservation. @param pitch - Metres per station.
  * @param normal - Authorized outward metric vector, including its global quadrant.
  * @param variant - Immutable prototype draw. @param stock - Locally installed stock.
+ * @param advanceMm - Checked native setback adjustment. The landing itself does not move.
  * Do not rotate or substitute a prebuilt renderer mesh. Project the very same
  * native construction at its actual new bearing and preserve normal directions.
  * Only the two-part, provider-authorized landing is deferred until its complete
@@ -130,8 +167,10 @@ export function buildAngledStock(
   normal: Cell,
   variant: number,
   stock: SiteStockRegistry,
+  advanceMm?: number,
 ): void {
-  const actual = new Stock(pad.mesh, pad.owner, pad.origin, Math.atan2(normal[0], normal[1]));
+  const origin = advanceMm === undefined ? pad.origin : pad.point([0, 0, advanceMm / 1000]);
+  const actual = new Stock(pad.mesh, pad.owner, origin, Math.atan2(normal[0], normal[1]));
   const envelope = new FrontEnvelope();
   let swatch: number | undefined;
   const rotate = ([x, y, z]: SitePoint): SitePoint => [
@@ -168,7 +207,9 @@ export function buildAngledStock(
     [0, 0, 0],
   );
   buildSiteStock(local, item, item.width * pitch, item.depth * pitch, variant, stock, true);
-  const link = envelope.joint(item, pitch, normal);
+  if (advanceMm !== undefined && envelope.advance(item, pitch, normal) !== advanceMm)
+    throw Error("Unverified native front displacement");
+  const link = envelope.joint(item, pitch, normal, advanceMm);
   if (swatch === undefined || !link) throw Error("Unverified metric entrance");
   for (const quad of link)
     pad.mesh.face(

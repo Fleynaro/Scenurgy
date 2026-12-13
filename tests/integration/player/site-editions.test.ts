@@ -257,9 +257,19 @@ it("retains the incised cave edition before the oblique promenade extension", as
   const priorLock = "34acfa8591a03aa18621842bcdb2c89087e1179a68f26f6685030d34ea75dda9";
   const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
   expect(active.metadata.lock).not.toBe(priorLock);
-  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
+  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.0\.0(?:-|$)/u);
+  expect(prior.metadata.packPin("karst")).toEqual(active.metadata.packPin("karst"));
+}, 20000);
+
+it("retains the exact oblique edition before measured sidewalk widths", async () => {
+  const priorLock = "a454a19a2efa7ed43a2589bc9ef71b269b3f6c743b4169c0e526ab19de6f1374";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("urbanrims")?.version).toMatch(/^1\.2\.0(?:-|$)/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("urbanrims")?.version).toMatch(/^1\.1\.0(?:-|$)/u);
   expect(prior.metadata.packPin("karst")).toEqual(active.metadata.packPin("karst"));
 }, 20000);
 

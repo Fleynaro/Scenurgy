@@ -17,6 +17,8 @@ export function promenadeGraph(zone: FrontageZone, port: FrontierPort): BlockStr
     zone: zone.id,
     port: port.id,
     promenade,
+    ...(zone.walkWidth !== undefined && { walkWidth: zone.walkWidth }),
+    ...(zone.subdivide && { subdivide: true as const }),
     rows: [f.first, f.last],
     columns: [Math.min(f.start, f.end), Math.max(f.start, f.end)],
   };

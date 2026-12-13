@@ -46,6 +46,10 @@ export function siteInspector(
       // The road attachment stays cardinal even when the verified native
       // facade follows the street chord. Do not display the former as yaw.
       const normal = plot?.frontNormal;
+      // The measured oblique body can sit nearer its entrance. Its survey
+      // anchor is unchanged; report the actual body origin in metres.
+      const shift = (plot?.advanceMm ?? 0) / 1000,
+        advanceHeading = (item.turn * Math.PI) / 2;
       if (normal) fields.push({ label: "Landing", value: String(item.turn * 90) + "°" });
       const rotation = normal
         ? ((Math.atan2(normal[0], normal[1]) * 180) / Math.PI + 360) % 360
@@ -53,7 +57,14 @@ export function siteInspector(
       const type = stock.form(item.form)?.type;
       if (type) fields.push({ label: "Type", value: type });
       fields.push(
-        { label: "Placement", value: metricPosition([pose.x - half, item.y, pose.z - half]) },
+        {
+          label: "Placement",
+          value: metricPosition([
+            pose.x - half + shift * Math.sin(advanceHeading),
+            item.y,
+            pose.z - half + shift * Math.cos(advanceHeading),
+          ]),
+        },
         { label: "Cell", value: item.at.join(", ") },
         { label: "Rotation", value: String(Math.round(rotation * 100) / 100) + "°" },
       );

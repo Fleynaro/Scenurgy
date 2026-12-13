@@ -67,7 +67,13 @@ export function commonRims(zones: readonly FrontageZone[]): readonly FrontageZon
     );
     const outline = z.outline ?? uses.find((q) => q.outline)?.outline;
     const promenade = z.promenade ?? uses.find((q) => q.promenade)?.promenade;
-    return { ...z, ...(outline && { outline }), ...(promenade && { promenade }) };
+    const walkWidth = z.walkWidth ?? uses.find((q) => q.walkWidth !== undefined)?.walkWidth;
+    return {
+      ...z,
+      ...(outline && { outline }),
+      ...(promenade && { promenade }),
+      ...(walkWidth !== undefined && { walkWidth }),
+    };
   });
 }
 

@@ -322,6 +322,22 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
         "site-intro",
       ),
     );
+  const sidewalk = element("input");
+  if (vocabulary.urbanWalks) {
+    sidewalk.type = "number";
+    sidewalk.step = "any";
+    sidewalk.min = "0.9";
+    sidewalk.max = "2.5";
+    sidewalk.placeholder = "Full station";
+    optional.append(
+      labeled("Clear promenade sidewalk per side (m)", sidewalk),
+      element(
+        "p",
+        "Optional inset walk. For a 7.5 m pitch try 1.3 m. Both kerbs and sidewalks must fit inside the dry footprint. A measured width also permits requesting paired lots.",
+        "site-intro",
+      ),
+    );
+  }
   const subdivide = element("input");
   subdivide.type = "checkbox";
   if (vocabulary.urbanPairs)
@@ -440,7 +456,12 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
       feedback.textContent = "Enter two signed x,z coordinate pairs separated by a semicolon.";
       return;
     }
+    if (sidewalk.validity.badInput) {
+      feedback.textContent = "Enter a width in metres or clear the field.";
+      return;
+    }
     const draft: Zone = {
+      ...(vocabulary.urbanWalks && sidewalk.value.trim() && { walkWidth: sidewalk.valueAsNumber }),
       ...(a && b && { promenade: [a, b] as const }),
       ...(outline.length > 0 && { outline }),
       id: name.value.trim(),
@@ -505,6 +526,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     ownStyle.checked = !!zone?.style;
     twoWay.checked = zone?.collectorLane !== undefined;
     lane.value = String(zone?.collectorLane ?? 3.1);
+    sidewalk.value = zone?.walkWidth === undefined ? "" : String(zone.walkWidth);
     axis.value = zone?.promenade?.map((v) => v.join(",")).join("; ") ?? "";
     perimeter.value = zone?.outline?.map((v) => v.join(",")).join("; ") ?? "";
     subdivide.checked = !!zone?.subdivide;
@@ -517,6 +539,7 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
     richness.value = String(style.richness);
     hue.value = String(style.hue);
     optional.open =
+      zone?.walkWidth !== undefined ||
       !!zone?.promenade ||
       !!zone?.outline ||
       !!zone?.style ||
@@ -605,6 +628,9 @@ export function createStreetPanel(ports: EditPorts, vocabulary: SketchVocabulary
               zone.min.join(", ") +
               " → " +
               zone.end.join(", ") +
+              (zone.walkWidth !== undefined
+                ? " · " + String(zone.walkWidth) + " m sidewalks"
+                : "") +
               (zone.promenade ? " · oblique promenade" : "") +
               (zone.outline ? " · " + String(zone.outline.length) + "-corner boundary" : "") +
               (zone.subdivide ? " · subdivision allowed" : "") +

@@ -82,7 +82,8 @@ function pad(lot: StreetPlot, pitch: number) {
 }
 
 /** @param field - Independently recovered ordinary signed world.
- * @param lot - One required address with a separately measured building pose. */
+ * @param lot - One required address with a separately measured building pose.
+ * @returns The actual indexed front door plane along the native normal. */
 export async function inspectMetricFront(field: SiteFrontier, lot: StreetPlot) {
   const { frontNormal: n, item } = lot;
   if (!n) throw Error("Missing metric facade");
@@ -123,6 +124,7 @@ export async function inspectMetricFront(field: SiteFrontier, lot: StreetPlot) {
     }),
   };
   expect(verifyFrontierStock(field, page, moved)).toBe(false);
+  return { door };
 }
 
 /** @param field - Reopened field. @param lot - A real, still cardinal owner.

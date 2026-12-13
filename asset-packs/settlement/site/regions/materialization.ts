@@ -14,6 +14,7 @@ import {
   installedConnector,
   installedDensePages,
   installedUrbanPairs,
+  installedPromenadeWalk,
 } from "./connection-identity";
 import type { SiteStockRegistry } from "../../builders/site/stock";
 import type { Cell, SitePlan, SiteRequest } from "../model";
@@ -54,7 +55,16 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
     throw RangeError("Signed plot allowance exceeded");
   const grouped = new Map<string, StreetPlot[]>(),
     seen = new Set<string>();
-  for (const { zone, port, front, item, frontNormal } of input) {
+  for (const { zone, port, front, item, frontNormal, advanceMm } of input) {
+    if (
+      advanceMm !== undefined &&
+      (!installedPromenadeWalk(kit, kit?.metadata.lock) ||
+        !frontNormal ||
+        !Number.isSafeInteger(advanceMm) ||
+        advanceMm < 50 ||
+        advanceMm > 6000)
+    )
+      throw Error("Invalid signed front displacement");
     if (
       frontNormal !== undefined &&
       (!installedStreetFronts(kit, kit?.metadata.lock) || !isStreetNormal(frontNormal))
@@ -68,6 +78,7 @@ export function indexSignedPlots(input: readonly StreetPlot[], kit?: RegionKit) 
       zone,
       port,
       front: [front[0], front[1]],
+      ...(advanceMm !== undefined && { advanceMm }),
       ...(frontNormal !== undefined && { frontNormal: [frontNormal[0], frontNormal[1]] as const }),
       item: {
         id,
@@ -329,7 +340,7 @@ export function planSiteFrontier(
         const f = promenadeFrame(route.promenade);
         if (!f) throw Error("Unverified promenade");
         for (let i = f.first + 1; i < f.last; i++) {
-          const band = promenadeBand(f, i);
+          const band = promenadeBand(f, i, route.walkWidth);
           if (!band) throw Error("Missing promenade interval");
           freezeData(band);
           for (let c = band.low; c <= band.high; c++)

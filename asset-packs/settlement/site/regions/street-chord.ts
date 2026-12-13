@@ -49,7 +49,8 @@ export function streetChord(
     )
   )
     return;
-  if (zone.promenade) return promenadeNormal(zone.promenade, front, item, field.plan.cellSize);
+  if (zone.promenade)
+    return promenadeNormal(zone.promenade, front, item, field.plan.cellSize, zone.walkWidth);
   const port = field.ports.find((p) => p.id === plot.port && p.kind === "road");
   if (!port?.swing) return;
   const [dx, dz] = directions[item.turn];

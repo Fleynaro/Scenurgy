@@ -49,6 +49,7 @@ import {
   urbanPairSitePack,
   urbanRimSitePack,
   urbanAxisSitePack,
+  urbanWalkSitePack,
   regionalSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
@@ -1588,6 +1589,146 @@ it("a promenade cannot exceed its scope, borrow old grants, or drop a contradict
     }),
   ]) {
     const { result, journal, before } = await generate(request);
+    expect(result.kind).not.toBe("Committed");
+    expect(journal.snapshot()).toEqual(before);
+  }
+}, 45000);
+
+function measuredLine(rotate: boolean, width = 1.18, compact = false): SiteSketch {
+  const input = promenadeSketch(
+    rotate,
+    compact
+      ? [
+          [-50, -19],
+          [-10, -13],
+        ]
+      : undefined,
+  );
+  const [house, resident] = input.frontages ?? [];
+  if (!house || !resident) throw Error("Lost signed services");
+  const a = compact ? 4 : rotate ? 5 : 6,
+    b = 4;
+  const xy = rimChart(rotate);
+  const bounds = { min: xy([-70, -31]), end: xy([-4, 45]) };
+  return {
+    ...input,
+    cellSize: 7.5,
+    frontages: [
+      { ...house, ...bounds, count: [a, a] },
+      { ...resident, ...bounds, count: [b, b], walkWidth: width, subdivide: true },
+    ],
+  };
+}
+
+it.each([
+  [false, 11902, 1.18, false],
+  [true, 238, 1.12, false],
+  [false, 1627, 1.18, true],
+] as const)(
+  "measured sidewalk has real inset wings and independently cooked doors rotated %s, seed %i",
+  async (rotate, seed, width, compact) => {
+    const vocabulary = sketchVocabulary(await bundledSite());
+    const spec = measuredLine(rotate, width, compact);
+    const input = readSiteSketch(canonicalJson(spec), vocabulary);
+    const data = await generate(input, seed);
+    const { field, plan, request, grid, plots, kit } = await read(data);
+    expect(
+      sketchCandidate(canonicalJson(siteDraft(data.root, input)), vocabulary)?.frontages,
+    ).toEqual(input.frontages);
+    expect(grid.walkWidth).toBe(width);
+    expect(grid.subdivide).toBe(true);
+    expect(plan.placed.find((p) => p.id === "beacon")?.at).toEqual([2, 6]);
+    const axis = rotate ? 1 : 0,
+      cross = rotate ? 0 : 1;
+    const { slope, pages, paved } = await inspectPromenade(field, grid, axis);
+    expect(pages).toBeGreaterThan(4);
+    const [first, last] = grid.promenade ?? [];
+    if (!first || !last) throw Error("Missing measured alignment");
+    const pitch = field.plan.cellSize,
+      span = (last[axis] - first[axis] - 4) * pitch * Math.hypot(1, slope);
+    const actual = await inspectPairs(field, slabAreas);
+    expect(actual.owners).toBe(plots.length);
+    expect(new Set(plots.map((p) => p.item.form)).size).toBe(2);
+    const offsets: number[] = [];
+    for (const lot of plots) {
+      const { door } = await inspectMetricFront(field, lot);
+      const { at } = lot.item;
+      const station = first[cross] + (at[axis] - first[axis] - 2) * slope;
+      const distance = (Math.abs(station - at[cross]) * pitch) / Math.hypot(1, slope) - door;
+      offsets.push(distance);
+      expect(distance).toBeGreaterThan(0.247 * pitch + 0.12 + width);
+    }
+    expect(actual.shared).toBeGreaterThanOrEqual(compact ? 2 : 1);
+    expect(actual.plates).toBeGreaterThan(1300);
+    expect(paved).toBeGreaterThan(span * (pitch * 0.494 + 0.24 + 2 * width));
+    // The signed shift is along the landing, not the road normal. Compare
+    // like for like against the old centres projected into the measured line.
+    const advances = plots.map((p) => (p.advanceMm ?? 0) / 1000 / Math.hypot(1, slope));
+    const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+    expect(mean(advances)).toBeGreaterThan(1.2);
+    expect(mean(offsets)).toBeLessThan(12.5);
+    expect(Math.max(...advances)).toBeLessThanOrEqual(6);
+    const moved = {
+      ...plan,
+      districts: plots.map((p, i) => (i === 0 ? { ...p, advanceMm: (p.advanceMm ?? 0) + 1 } : p)),
+    };
+    expect(checkDistricts(request, moved, kit)).toBe(false);
+    expect(planSiteFrontier(request, moved, kit.stock, kit).kind).toBe("Unresolved");
+    const narrower = { ...plan, blockStreets: [{ ...grid, walkWidth: width - 0.1 }] };
+    expect(checkDistricts(request, narrower, kit)).toBe(false);
+    expect(planSiteFrontier(request, narrower, kit.stock, kit).kind).toBe("Unresolved");
+    const bind = {
+      op: "frontier",
+      version: "site:frontier/v1",
+      request,
+      plan,
+      cell: pageOf(plots[0]?.front ?? [0, 0]),
+      catalog: kit.metadata.lock,
+    };
+    expect(payload(bind, kit).op).toBe("frontier");
+    expect(() => payload({ ...bind, plan: narrower }, kit)).toThrow();
+  },
+  45000,
+);
+
+it("measured sidewalk must fit, have a grant and stay pinned to the exact current reader", async () => {
+  const base = [
+    regionalSitePack,
+    blockStreetSitePack,
+    urbanBlocksSitePack,
+    parcelInfillSitePack,
+    streetSectionSitePack,
+    streetRibbonSitePack,
+    streetFrontSitePack,
+    streetLaneSitePack,
+    streetJunctionSitePack,
+    urbanPairSitePack,
+    siteBuildings,
+  ];
+  const prior = await installSiteProviders([...base, urbanAxisSitePack]);
+  await expect(
+    installSiteProviders([...base, urbanAxisSitePack, urbanWalkSitePack]),
+  ).rejects.toThrow();
+  await expect(installSiteProviders([...base, { ...urbanWalkSitePack }])).rejects.toThrow();
+  const spec = measuredLine(false),
+    vocabulary = sketchVocabulary(await bundledSite());
+  expect(() => readSiteSketch(canonicalJson(spec), sketchVocabulary(prior))).toThrow();
+  const amend = (edit: Partial<NonNullable<SiteSketch["frontages"]>[number]>): SiteSketch => ({
+    ...spec,
+    frontages: (spec.frontages ?? []).map((z) => (z.id === "homes" ? { ...z, ...edit } : z)),
+  });
+  const outside = {
+    ...sample,
+    frontages: (sample.frontages ?? []).map((z) => ({ ...z, walkWidth: 1.16 })),
+  };
+  for (const bad of [
+    outside,
+    amend({ walkWidth: 1.19 }),
+    measuredLine(false, 0.88),
+    measuredLine(false, 1.95),
+  ]) {
+    expect(() => readSiteSketch(canonicalJson(bad), vocabulary)).toThrow();
+    const { result, journal, before } = await generate(bad);
     expect(result.kind).not.toBe("Committed");
     expect(journal.snapshot()).toEqual(before);
   }
