@@ -38,6 +38,14 @@ export interface NativeRouteEdition<Demand> {
   readonly wet?: true;
   /** This edition will not claim an unsupported, unreviewed write. */
   readonly onlyReviewed?: true;
+  /** Optional *mandatory* first-survey custody for an enrolled district edition.
+   * Even on replay its physical measurements are bound to the full live head.
+   * Ordinary routes retain the original no-district gate. */
+  readonly districtPrefix?: (
+    journal: WorldJournal,
+    before: GenerationSnapshot,
+    after: readonly DurableId[],
+  ) => { readonly source: WorldJournal; readonly surface: AssetBinding } | undefined;
   readonly measure: (
     source: NonNullable<Awaited<ReturnType<typeof readIndexedRoadSite>>>,
     terrain: AssetBinding,
@@ -93,8 +101,20 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
       journal.birthBatch(soil.id)?.revision !== 1
     )
       return;
-    const source = await readIndexedRoadSite(journal, kit, current, signal, true, edition.wet);
-    if (!source || !current() || source.plan.districts?.length) return;
+    const prefix = edition.districtPrefix?.(journal, before, replay ? [replay] : []);
+    if (edition.districtPrefix && prefix?.surface !== terrain) return;
+    const source = await readIndexedRoadSite(
+      prefix?.source ?? journal,
+      kit,
+      current,
+      signal,
+      true,
+      edition.wet,
+    );
+    // These two domains never fall back to one another. Prefix recovery
+    // must preserve verified signed plots, not merely ignore an extra owner.
+    if (!source || !current() || (prefix ? !source.district : source.plan.districts?.length))
+      return;
     const owners = new Set([terrain.owner, ...source.plan.placed.map(({ id }) => "site:" + id)]);
     if (replay) owners.add(replay);
     const observed = view.occupancy(terrain.frame, 100);
@@ -130,7 +150,14 @@ export function makeNativeRoutePublisher<Demand>(edition: NativeRouteEdition<Dem
         { kind: "Asset.Bind", binding: result.asset },
       ],
     };
-    return { ...result, proposal, terrain, original: source.near, plan: source.plan };
+    return {
+      ...result,
+      proposal,
+      terrain,
+      original: source.near,
+      plan: source.plan,
+      ...(prefix && source.district && { request: source.district.request }),
+    };
   }
 
   /** Exact original wire semantics must be reconstructible for deterministic cold

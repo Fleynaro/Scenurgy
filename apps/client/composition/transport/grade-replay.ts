@@ -119,7 +119,12 @@ export async function readIndexedRoadSite(
   const obstructions = observeRoadObstructions(near, surfaces.contacts, signal, !!wet);
   const sheets = splitRoadSheets(near, body);
   if (!sheets || !obstructions || typeof obstructions === "string") return;
-  return { plan, near, obstructions, sheets, wet };
+  // Only an independently verified populated survey can expose its
+  // typed geography and the exact same contact that produced the sheets.
+  // No copied renderer bounds or field sampled at a different head.
+  const district =
+    plan.districts?.length && includeSiteOwners ? { request, contact: body } : undefined;
+  return { plan, near, obstructions, sheets, wet, ...(district && { district }) };
 }
 
 export type IndexedRoadTraffic = Pick<

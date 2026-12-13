@@ -333,6 +333,40 @@ committed two rotated variants, recovered both owners, and separately measured
 lower pavement, upper surface and soffit in Havok from each final mesh stream.
 They also check a too-low physical soffit and missing native bank contact.
 
+### Keep a populated block district when crossing its original road
+
+The [surveyed streets edition](../site/urban-overpass.edition.ts) links
+an explicit set of outdoor providers and a different crossing policy,
+without changing Standard, the original overpass reader, or the provider
+count limit. Use the [reviewed host](urban-overpass.ts) for both commands:
+generate a Site with occupied signed blocks, then request one crossing of a
+straight dry arm of their existing public outlet. The original **Terrain**
+owner supplies the lower pavement. A separate Routes asset supplies the
+upper slab and the two feet. There is no second independent lower asset.
+
+The upper envelope must remain at least one station inside the original
+survey. A bend, slope, missing native arm, extra occupancy, unrelated road,
+unmeasurable coordinate or exhausted budget cannot authorize a crossing.
+The reader checks the full requested width and headroom from the crossing
+to the outlet centre on both indexed streams, in contiguous station intervals
+with a single 8,192-triangle decode allowance for that arm. The checked mouth
+and signed field carry the remaining district approaches, not an inferred
+continuation of the lower strip width. The [first-survey custody
+check](sidewalk-fixtures/custody.ts) keeps the original bindings and rejects
+unknown owners or reservations before cold reconstruction. This is one
+reviewed local append, not automatic street selection or a general interchange.
+
+[World integration checks](../../../../tests/integration/spatial/urban-overpass-world.test.ts)
+cover two different axes, pitches, palettes and seeds. They retain a pinned
+lamp, 7 apartments + 3 shops or 4 apartments + 2 shops, and verify the indexed
+signed premises, landings and first external mouth before and after cold
+Continue. The 54 m and 52.5 m lower arms serve the actual block outlets.
+With a 16 m upper span, 4.5 m top and 0.5 m slab, 3.955 m remains above the
+original raised pavement: 3.875 m passes; 4 m fails. Havok probes the true
+pavement, soffit and deck and sweeps both passages separately. The upper deck
+has no commissioned ramps. This does **not** put a bridge on a remote
+collector or establish through travel between the two roads.
+
 ## Add one measured grade to a new upper crossing
 
 An [explicit separate edition](../site/native-approach.edition.ts) can
@@ -532,7 +566,6 @@ two separate real deck owners on one exact Site through normal
 native collider and selected outward cut without editing either owner. It
 hands a checked pair to a future scoped connector; there is no new connector
 write in this edition and no change to Standard or earlier road saves.
-
 
 The native binding helper can also record a separately verified coarser
 visible tier and typed SDK attachments without changing the old single-tier
