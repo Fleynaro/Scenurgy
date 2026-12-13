@@ -1,5 +1,6 @@
 import { demandedLandings } from "./landings";
 import { interiorFloors, fitsInterior, coversFloor } from "./interiors";
+import { hasFrontage } from "../builders/site/frontage";
 import type { SiteBounds } from "../builders/site/stream";
 import type { SpatialBudget } from "@scenurgy/spatial-solver";
 import { assessSurvey, AssessmentGap } from "./assessment";
@@ -396,9 +397,12 @@ function measure(
     if (!crossings) return false;
     for (const span of crossings.values()) demands.add(idx(span.channel));
   }
-  const interiors = interiorFloors(r, registry);
-  if (!interiors) return false;
   const byOwner = new Map(plan.placed.map((p) => [p.id, p]));
+  const interiors = interiorFloors(r, registry, undefined, (owner) => {
+    const pose = byOwner.get(owner);
+    return !!pose && hasFrontage(pose, plan);
+  });
+  if (!interiors) return false;
   const extents = new Map<string, SiteBounds>();
   const hostIds = new Set<string>();
   for (const p of r.items)

@@ -3,6 +3,7 @@ import {
   stockExtents,
   type SiteStockRegistry,
   type StockObservation,
+  type SupportDelivery,
 } from "../builders/site/stock";
 import { stockSeed, type SiteBounds, type SitePoint } from "../builders/site/stream";
 import type { ServiceContact } from "../semantics/services";
@@ -192,8 +193,9 @@ function observe(grant: SiteFloorSocket, contact: Contact) {
 /** @param owner - The measured host; no descendant or self contacts.
  * @param grants - Exact bindings to this host after semantic and cycle checks.
  * @param request - Survey pitch and seed. @param stock - Installed capabilities.
- * @param budget - Shared search account. @returns Directly measured room
- * support per dependent. Observe both tiers exactly once for the whole host,
+ * @param budget - Shared search account.
+ * @param delivery - Observed detached host phase, not an optimistic connection.
+ * @returns Directly measured room support per dependent. Observe both tiers exactly once for the whole host,
  * not once per furnishing. Only the small active grant set sees each face. */
 export function socketFloors(
   owner: SiteItem,
@@ -201,6 +203,7 @@ export function socketFloors(
   request: SiteRequest,
   stock: SiteStockRegistry,
   budget?: SpatialBudget,
+  delivery?: SupportDelivery,
 ) {
   const refuse = (unknown = false) => {
     if (budget)
@@ -279,6 +282,9 @@ export function socketFloors(
     () => budget?.spend(probes.size),
     stock,
     Object.assign(inspect, { slotDetail: "both" as const }),
+    false,
+    undefined,
+    delivery,
   );
   if (!body) {
     refuse(true);

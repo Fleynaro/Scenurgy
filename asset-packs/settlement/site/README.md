@@ -357,7 +357,6 @@ choices. The seeded trial still selects the actual course. Contact with one lega
 component does not establish a non-repeating route or a supported crossing.
 Historical single-guide rivers keep their original sampling and work charges.
 
-
 ### Native bearing for an interior service
 
 A separately versioned service contact can declare `bearing: "native-floor/v1"`
@@ -368,6 +367,15 @@ face and common geometry; visible opacity is not permission to support a
 dependent. A clear structural deck can bear, and an identically shaped
 non-solid deck cannot. If the native contact stream is unavailable the trial is
 unresolved rather than a proved fit.
+
+Unplaced trials may measure a maximum connected envelope, but that envelope
+does not grant a connected entrance. Before binding a dependent, native
+bearing and scoped sockets are checked with the emitter's actual proved
+frontage. The connected stock and door envelope still has its own independent
+verification. A detached room cannot grant a floor it emits only after
+connection, even when a street and its district are already present elsewhere
+in the World. The [combined Worker test](../../../tests/integration/player/p20-delivery-bearing.test.ts)
+exercises both sides and cold replay from matching manifest pins.
 
 An incompatible tuple can return to ordinary provider selection without writing
 any owner, service relation or terrain. Cold readback reconstructs the same

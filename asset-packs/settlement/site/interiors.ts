@@ -27,11 +27,18 @@ export interface Floor {
 /** @param r - A closed assignment, including the authorized support owner of each member.
  * @param stock - Implementation and policy at the request lock.
  * @param budget - Shared work allowance. Charge geometry even when a later choice fails.
+ * @param deliveredFrontage - Host observation of a final posed owner, exactly
+ * as the geometry emitter uses it. Unplaced trials keep their envelope.
  * @returns Local free volumes measured from both LODs. Legacy grants use centred
  * quads; scoped grants prove a specific gate and a full retained triangle pair.
  * A sloped roof or the bottom of the foundation
  * must never be mistaken for a walkable surface. Each detail limits the common box. */
-export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?: SpatialBudget) {
+export function interiorFloors(
+  r: SiteRequest,
+  stock: SiteStockRegistry,
+  budget?: SpatialBudget,
+  deliveredFrontage?: (owner: string) => boolean,
+) {
   const result = new Map<string, Floor>();
   const byId = new Map(r.items.map((p) => [p.id, p]));
   const measured = new Map<string, Floor>();
@@ -157,6 +164,9 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
       },
       stock,
       native ? Object.assign(inspect, { slotDetail: "both" as const }) : inspect,
+      false,
+      undefined,
+      native && deliveredFrontage?.(owner.id) === false ? "without-frontage" : undefined,
     );
     const a = floors.get("near"),
       b = floors.get("far");
@@ -192,7 +202,14 @@ export function interiorFloors(r: SiteRequest, stock: SiteStockRegistry, budget?
     result.set(item.id, floor);
   }
   for (const [owner, list] of scoped) {
-    const floors = socketFloors(owner, list, r, stock, budget);
+    const floors = socketFloors(
+      owner,
+      list,
+      r,
+      stock,
+      budget,
+      deliveredFrontage?.(owner.id) === false ? "without-frontage" : undefined,
+    );
     if (!floors) return;
     for (const [id, floor] of floors) result.set(id, floor);
   }

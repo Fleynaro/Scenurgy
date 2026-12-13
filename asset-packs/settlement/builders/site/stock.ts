@@ -36,6 +36,11 @@ export type StockObservation = ((
   solid?: boolean,
 ) => void) & { readonly slotDetail?: "near" | "far" | "both" };
 
+/** An independent physical observation of a posed owner's actual room
+ * geometry without a pavement connection. The unplaced stock envelope
+ * and its separately verified door apron are never authored by this read. */
+export type SupportDelivery = "without-frontage";
+
 type Shape = (
   s: Stock,
   item: SiteItem,
@@ -311,6 +316,9 @@ export function buildSiteStock(
  * the provider's final LOD. The provider verifier still consumes every face.
  * @param variant - Optional rigid template seed from the local urban issuer;
  * absence keeps the historic owner-specific draw.
+ * @param delivery - Measure the exact non-frontage supporting geometry. For
+ * this physical read only, the connected stock and doorway envelope are still
+ * checked separately by the normal Site stock verifier.
  * @returns Union of actual local bounds across construction LODs. A provider with a readback
  * receives the attributed local triangle streams. No claimed envelope can bypass measurement. */
 export function stockExtents(
@@ -322,10 +330,12 @@ export function stockExtents(
   inspect?: StockObservation,
   compactOnly = false,
   variant?: number,
+  delivery?: SupportDelivery,
 ): SiteBounds | undefined {
   const recipe = registry.form(item.form);
   if (
     !recipe ||
+    (delivery !== undefined && !inspect) ||
     !acceptsGraph(recipe, item.topology) ||
     (item.topology && !topologySize(item.topology)) ||
     (item.pavedEntry && (!recipe.pavedSill || !item.entrance || !pavedSill(item, step)))
@@ -336,7 +346,7 @@ export function stockExtents(
     if (compactOnly && detail === "near") continue;
     // Keep the historical stock path allocation-free. An external verifier may need the
     // actual openings, semantic labels and surface normals, which an AABB cannot prove.
-    const mesh = recipe.verify && new SiteMesh(detail);
+    const mesh = delivery === undefined && recipe.verify ? new SiteMesh(detail) : undefined;
     const measured = { valid: true, faces: 0 };
     // Distinguish a broken external implementation from a caller-owned abort.
     // Neither the verifier nor the provider can reset the delivery's work limit.
@@ -384,15 +394,16 @@ export function stockExtents(
       [0, 0, 0],
     );
     try {
-      // Reserve and verify the maximum connected envelope. Display may omit
-      // the access surface only when the actual frontage has no road.
+      // Planning reserves and verifies the maximum connected envelope.
+      // An opted-in support reader instead sees the same constructor branch
+      // as the final renderer when no pavement-bearing terminal exists.
       recipe.build(
         frame,
         item,
         item.width * step,
         item.depth * step,
         variant ?? stockSeed(item.id, seed),
-        true,
+        delivery === undefined,
         // Descriptors without graph limits predate speculative charges.
         // Replaying them must not consume a different placement allowance.
         spend && recipe.graphNodeLimit !== undefined ? debit : undefined,
@@ -401,7 +412,7 @@ export function stockExtents(
       if (!measured.valid || !measured.faces) return;
       if (
         mesh &&
-        !recipe.verify(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
+        !recipe.verify?.(item, mesh.finish({ size: 1, cellSize: step, firstRow: 0, endRow: 1 }))
       )
         return;
     } catch (error) {
