@@ -414,6 +414,14 @@ export class Catalog {
     );
   }
 
+  /** @param id - Exact canonical type name, not a discovery alias.
+   * @param scope - Host-selected setting. @returns Whether this type itself is eligible. */
+  public hasActiveType(id: string, scope: CatalogScope): boolean {
+    this.validateScope(scope);
+    const type = this.symbols.get(id);
+    return type?.kind === "type" && this.eligible(type, scope);
+  }
+
   /**
    * Resolve exact qualified names or explicit aliases within one active setting.
    * Never choose arbitrarily from multiple candidates, and never search inactive packs.
@@ -468,6 +476,39 @@ export class Catalog {
       pending.push(...(this.symbols.get(id)?.parents ?? []));
     }
     return false;
+  }
+
+  /**
+   * Traverse only the union of declared lineages reached by exact active roots.
+   * Inactive intermediate types are traversed, not returned: nominal inheritance
+   * is independent of setting while the requested type itself must be eligible.
+   * @param roots - Exact output types already linked by the caller, never aliases.
+   * @param scope - Host-selected setting.
+   * @returns Active roots and ancestors in deterministic catalog-key order.
+   */
+  public activeTypeLineage(
+    roots: readonly string[],
+    scope: CatalogScope,
+  ): readonly SymbolDefinition[] {
+    this.validateScope(scope);
+    const pending: string[] = [];
+    for (const id of roots) {
+      const root = this.symbols.get(id);
+      if (root?.kind === "type" && this.eligible(root, scope)) pending.push(id);
+    }
+    const seen = new Set<string>();
+    const active: SymbolDefinition[] = [];
+    while (pending.length > 0) {
+      const id = pending.pop();
+      if (id === undefined || seen.has(id)) continue;
+      seen.add(id);
+      const type = this.symbols.get(id);
+      if (type?.kind !== "type") continue;
+      if (this.eligible(type, scope)) active.push(type);
+      // The catalog already validated these edges and rejected cycles.
+      for (const parent of type.parents ?? []) pending.push(parent);
+    }
+    return Object.freeze(active.sort((a, b) => compare(a.id, b.id)));
   }
 
   /**

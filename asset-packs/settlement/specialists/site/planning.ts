@@ -146,6 +146,13 @@ function prepare(
   const old = identities?.site.record.request;
   const step = spacing ?? old?.cellSize ?? 4,
     { size, frontages } = projectRegions(ir, step);
+  // Regional frontage uses a text operand in older wire signatures. Raw
+  // Director JSON must prove exact scoped type eligibility just like the
+  // editor; nominal inheritance alone can see an inactive ancestor.
+  ensure(
+    frontages.every(({ type }) => catalog.hasActiveType(type, ir.context)),
+    "Unsupported",
+  );
   // A retained-roles amendment cannot rezone a previously closed area or
   // alter the frontages of a committed boundary graph.
   ensure(!identities || (!old?.frontages && !frontages.length));

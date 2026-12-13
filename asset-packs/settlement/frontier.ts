@@ -23,6 +23,7 @@ export {
 } from "./builders/site/frontier-support";
 export { roadSection, roadSurface } from "./site/road-profile";
 export * from "./site/regions";
+export { suppliesDryFrontage } from "./site/regions/plots";
 export { exactSeamPitch } from "./site/regions/page-seam";
 export { measuredStreetCuts } from "./builders/site/promenade";
 export { promenadeFrame, type PromenadeFrame } from "./site/regions/promenade";

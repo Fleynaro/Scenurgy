@@ -1,5 +1,6 @@
 import { fieldUse, projectJourneyEnds, type JourneyEnds } from "./endpoints";
 import { freezeData } from "@scenurgy/contracts";
+import { suppliesDryFrontage } from "@scenurgy/settlement-pack/frontier";
 import { siteRoot, siteStock, siteType, siteUses } from "@scenurgy/settlement-pack";
 import { supportsSiteOrientation } from "@scenurgy/settlement-pack/specialists/site/orientation";
 import type { SiteInstallation } from "@scenurgy/settlement-pack/specialists/input";
@@ -233,21 +234,17 @@ export function sketchVocabulary(kit: SiteInstallation): SketchVocabulary {
           }),
         });
   if (!kit.regional) return base;
-  // Only installed dry suppliers with their own approach can take these
-  // obligations. Keep qualified type names, independent of GUI captions.
-  const types = new Set<string>();
-  for (const row of kit.stock.rows) {
-    if (row.water || row.groundJoint || !(row.entrance || row.useApproach)) continue;
-    for (const type of [row.type, ...row.services])
-      if (type !== siteRoot && kit.metadata.isSubtype(row.type, type)) types.add(type);
-  }
+  // A documented use need not repeat all its ancestors. Traverse the
+  // union of linked dry outputs once, and expose only eligible endpoints.
+  // Do not list an unrelated catalog declaration or an inactive parent.
+  const roots = kit.stock.rows
+    .filter((row) => suppliesDryFrontage(kit.metadata, row.type, row))
+    .map(({ type }) => type);
   const streetTypes = Object.fromEntries(
-    [...types]
-      .sort()
-      .map((type) => [
-        type,
-        kit.metadata.resolve(type, "type", { setting: "site:setting" }, "/sketch/streets").label,
-      ]),
+    kit.metadata
+      .activeTypeLineage(roots, { setting: "site:setting" })
+      .filter(({ id }) => id !== siteRoot)
+      .map(({ id, label }) => [id, label]),
   );
   return freezeData({
     ...base,

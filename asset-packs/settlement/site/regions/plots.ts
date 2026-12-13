@@ -58,6 +58,7 @@ export function suppliesDryFrontage(
     !row.water &&
     !row.groundJoint &&
     (row.entrance || row.useApproach) &&
+    catalog.hasActiveType(role, { setting: "site:setting" }) &&
     catalog.isSubtype(row.type, role)
   );
 }
