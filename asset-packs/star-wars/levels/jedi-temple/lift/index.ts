@@ -89,6 +89,7 @@ export const templeLiftCard: GalleryBuilder = {
       cutaway: false,
     }),
   ],
+  presetSheet: { url: new URL("./presets.jpg", import.meta.url).href, columns: 3, aspect: 16 / 9 },
   async build(values) {
     const s = checkedGalleryValues({ fields: liftFields }, values) as LiftSettings;
     const { meshes, facts } = await buildTempleLift(s.lod as HallDetail, s);

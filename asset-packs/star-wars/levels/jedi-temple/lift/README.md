@@ -8,6 +8,10 @@ Open **Models → Star Wars → Levels → Jedi Temple · Council lift**. The **
 
 **This is a static asset.** The car and doors do not animate. The call plates and status lights are visible components, not triggers. The occupied stop may open for walking into the cabin. Both landing leaves at the other stop remain solid, as do the opposite car doors. No walker can change floors here. See the [two assembled landings](../assembly/README.md#walking-the-levels).
 
+![Cutaway of the shorter shaft in the Reading gallery preset](shaft.jpg)
+
+[See the three rendered preset previews](presets.jpg).
+
 ## Build and attach
 
 ```ts
