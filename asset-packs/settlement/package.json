@@ -7,6 +7,7 @@
     ".": "./index.ts",
     "./gallery": "./gallery.ts",
     "./frontier": "./frontier.ts",
+    "./regional-discovery": "./regional-discovery.ts",
     "./specialists": "./specialists/site/index.ts",
     "./specialists/input": "./specialists/site/catalog.ts",
     "./specialists/site/orientation": "./specialists/site/orientation.ts",

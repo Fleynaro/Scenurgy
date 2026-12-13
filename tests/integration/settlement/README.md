@@ -48,6 +48,14 @@ streets or buildings, and the detached road reader refuses a retargeted mouth.
 The [regional policy proposal](../../../asset-packs/settlement/site/regions/README.md#unpainted-exterior-present-boundary-and-proposed-policy)
 defines the next positive gate without changing the current writer.
 
+[Detached regional discovery](site-regional-discovery.test.ts) restores two
+ordinary rivers with no requested road. It tests an exact entrance and an
+autonomously chosen opposite-bank continuation a million stations away, checks
+both cold page orders, and walks the candidate stock with Havok both ways.
+Forbidden, preserved, closed, over-grade and budget-limited trials refuse.
+The same Standard river pages and journal remain road-free and unchanged:
+the test does not enable discovery in the public writer or player.
+
 [Connected feeder and street](site-connector.test.ts) verifies an initially
 missing dry outlet and a necessarily wider signed district under independent
 grants. Neither an extension nor a few measured plots can replace a permit.

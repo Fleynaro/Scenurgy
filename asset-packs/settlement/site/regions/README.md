@@ -48,8 +48,39 @@ accepts the real retained mouth but rejects both that same mouth retargeted to
 a distant page and a newly invented outlet name. The archive does not change.
 This is a negative authority control; it does not generate a novel road.
 
-A future capability can use the following contract. It is a **proposal**, not
-an installed rule, a wire format or an expansion of signed read authority.
+The [detached discovery recipient](../../../../apps/client/composition/site-discovery.ts)
+now exercises the first bounded, nonpublishing step. The host supplies an
+explicit immutable [policy](discovery-scope.ts) with a capability, exact
+world, seed, catalog and coarse partition, closed boxes and independent
+sample/page/byte limits. Either neighbour order names the same edge. Preserve,
+forbid, stale or mismatched authority have no geometry result. This is a host
+policy for a trial, **not** a director policy admitted to World history.
+
+[The first crossing provider](discovery-crossing.ts) fixes one dry entrance
+and tries its straight transverse span to a dry exit across the same
+existing river, keeping all sampled ground and water stages. It refuses
+closed stations, existing roads, a longitudinal or separate wet crossing,
+unmeasured neighbouring occupancy in the Site frame, an over-grade approach
+or insufficient water clearance instead of changing a committed bank.
+It builds real Site path, ramp and deck geometry in private page scratch,
+separate from signed worker and resident receipts. It offers no solver for
+bends, new river siting, novel settlement counts, loading or publication.
+
+The [crossing integration](../../../../tests/integration/settlement/site-regional-discovery.test.ts)
+opens two Standard Worlds through `World.Generate` with actual retained river
+ports and no bridges. At 1,000,003 stations (about 4,125 and 5,375 km at the
+tested pitches), opposite cold read orders produce identical edge, station
+and mesh fingerprints. Both trials touch just two detail pages, charge 300
+terrain samples including page halos and use up to 532,036 encoded geometry
+bytes; none of the intervening map is generated. In private Havok scenes the
+standard capsule walks 24.75 m and 32.25 m each way (472 and 616 input ticks
+respectively, out and back without resets). The usual signed terrain still
+contains no road or bridge and the saved World is unchanged. No menu,
+ordinary `G`, catalog or writer calls the candidate-only recipient.
+
+The following **proposed** admission and publication contract is still needed
+for an installed feature. The detached trial does not expand signed read
+authority or add a wire format.
 
 - Normalize director intent through the existing typed constraint admission.
   Select a capability and an explicit framed scope, not a road mode or concrete
