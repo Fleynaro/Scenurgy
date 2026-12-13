@@ -44,7 +44,22 @@ import laat from "./spacecraft/ships/laat/gallery";
 import millenniumFalcon from "./spacecraft/ships/millennium-falcon/gallery";
 import munificent from "./spacecraft/ships/munificent/gallery";
 import imperial from "./spacecraft/ships/star-destroyer/gallery";
-import venator from "./spacecraft/ships/venator/gallery";
+import { jediLiftCards } from "./levels/jedi-temple/lift";
+import { jediAssemblyCards } from "./levels/jedi-temple/assembly";
+import { jediAnnexCards } from "./levels/jedi-temple/annex";
+import { templeHangarCards } from "./levels/jedi-temple/hangar";
+import { templeCorridorCards } from "./levels/jedi-temple/corridors";
+import { jediHallCards } from "./levels/jedi-temple/halls";
+import { jediTowerCards } from "./levels/jedi-temple/towers";
+import { deathStarFlightCards } from "./levels/death-star/flight";
+import { stationCards } from "./levels/death-star/station";
+import { venatorInspectionCard } from "./levels/venator/installation";
+import { venatorHangarCards } from "./levels/venator/hangars";
+import { venatorBridgeCards } from "./levels/venator/bridge";
+import { venatorLiftCards } from "./levels/venator/lift";
+import { venatorPassageCards } from "./levels/venator/passages";
+import { venatorRoomCards } from "./levels/venator/rooms";
+import { venatorLayoutCard } from "./levels/venator/layout";
 
 /** The editor projects a single subject with the same physical recipe in
  * every context. Only a genuine landing-feet control changes the presentation
@@ -63,7 +78,16 @@ const retractable = (cards: readonly GalleryBuilder[]) =>
 /** Trusted preview discovery entry, loaded by the Model library worker. */
 export default [
   ...stagedGallery(
-    [arclight, venator, invisibleHand, millenniumFalcon, deathStar, laat, munificent, imperial],
+    [
+      arclight,
+      venatorInspectionCard,
+      invisibleHand,
+      millenniumFalcon,
+      deathStar,
+      laat,
+      munificent,
+      imperial,
+    ],
     { profile: "orbit" },
   ),
   powerHallGallery,
@@ -75,6 +99,21 @@ export default [
   ...escapeGalleryCards,
   ...onDeck(escapePodCards(starWarsManifest)),
   expressTurboliftGallery,
+  ...templeCorridorCards,
+  ...jediHallCards(starWarsManifest),
+  ...jediTowerCards,
+  ...jediAssemblyCards(starWarsManifest),
+  ...jediLiftCards(starWarsManifest),
+  ...jediAnnexCards(starWarsManifest),
+  ...templeHangarCards,
+  ...deathStarFlightCards,
+  ...stationCards,
+  venatorLayoutCard,
+  ...venatorHangarCards,
+  ...venatorBridgeCards,
+  ...venatorLiftCards,
+  ...venatorPassageCards,
+  ...venatorRoomCards,
   shipLayoutGallery,
   ...broadsideCards(starWarsManifest),
   ...onDeck(broadsidePropCards(starWarsManifest)),

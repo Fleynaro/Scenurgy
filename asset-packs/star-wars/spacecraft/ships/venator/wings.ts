@@ -96,10 +96,11 @@ function armour(m: Skin, a: Frame, b: Frame, face: number, key: number): void {
 }
 
 /** @param m - Receiving wing. @param a - Aft frame. @param b - Forward frame.
+ * @param waist - Optional fitted waist, replacing the entire original solid wall.
  * Both overhanging lips wrap the recessed wall. Interrupted repeating details give
  * the perimeter a readable metre scale even at an oblique viewing angle.
  */
-function belt(m: Skin, a: Frame, b: Frame): void {
+function belt(m: Skin, a: Frame, b: Frame, waist?: () => void): void {
   const run = b[0] - a[0],
     width = b[2] - a[2],
     axis: Vec3 = [run, 0, -width];
@@ -170,6 +171,10 @@ function belt(m: Skin, a: Frame, b: Frame): void {
     const pt = (f: Frame, h: number) => side(f, h, recessed(f) * (1 - relief));
     m.face(paint, axis, pt(p, low), pt(q, low), pt(q, high), pt(p, high));
   };
+  if (portal && waist) {
+    waist();
+    return;
+  }
   wall("carbon", 0, 1, -0.73, 0.73, 0);
   if (portal) {
     // Two luminous gates recessed into the waist under the projecting deck edge.
@@ -284,6 +289,20 @@ function markings(m: Skin): void {
 
 /** @param m - Wing stock. @param seed - Recipe variation. */
 export function wing(m: Skin, seed: number): void {
+  plateWing(m, seed);
+}
+
+/** @param m - Reflected or positive wing.
+ * @param seed - Stable variation for the individual plates.
+ * @param waist - Optional replacement for the wall under the deck lip.
+ * @param fin - Optional transverse recognition livery cut into the underlying plate.
+ */
+export function plateWing(
+  m: Skin,
+  seed: number,
+  waist?: () => void,
+  fin?: (station: number) => boolean,
+): void {
   for (const [i, a] of frames.entries()) {
     const b = frames[i + 1];
     if (i === 0) bulkhead(m, a, aft);
@@ -292,8 +311,8 @@ export function wing(m: Skin, seed: number): void {
       break;
     }
     armour(m, a, b, 1, seed ^ (i * 11737));
-    armour(m, a, b, -1, seed ^ (i * 7199 + 5787));
-    belt(m, a, b);
+    if (!fin?.(a[0])) armour(m, a, b, -1, seed ^ (i * 7199 + 5787));
+    belt(m, a, b, waist);
   }
   markings(m);
   fittings(m);

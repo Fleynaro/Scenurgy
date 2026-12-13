@@ -94,6 +94,13 @@ export function hull(m: Skin): void {
     const b = frames[i + 1];
     if (b) centre(m, a, b);
   }
+  bulkheads(m);
+}
+
+/** @param m - Common prow and transom. Both flight deck editions terminate
+ * at these same hull stations; neither installs a second cap over the bay.
+ */
+export function bulkheads(m: Skin): void {
   for (const z of [-355, 500]) {
     const [, w, , h] = section(z);
     const q = z === 500 ? 499.1 : z;
