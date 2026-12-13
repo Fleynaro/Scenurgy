@@ -1,0 +1,356 @@
+import { expect, it } from "vitest";
+import { canonicalJson, parseDurableId, parseWorldSeed } from "@scenurgy/contracts";
+import { WorldJournal } from "@scenurgy/world";
+import { siteDraft, restoreSite } from "@scenurgy/settlement-pack/specialists";
+import {
+  type Cell,
+  type SiteSketch,
+  type SiteSample,
+  type SiteGeometry,
+} from "@scenurgy/settlement-pack";
+import {
+  planSiteFrontier,
+  issuedCollector,
+  buildFrontierBlock,
+  frontierSide as M,
+  densePageBytes,
+  frontierContactBytes,
+  frontierDisplayKeyBytes,
+  frontierPacketBytes,
+  supportsFrontierArms,
+  supportsDryApproaches,
+  verifyFrontierStock,
+  type SiteFrontier,
+} from "@scenurgy/settlement-pack/frontier";
+import { installedWorldGeneration } from "../../../apps/client/composition/installed";
+import { bundledSite } from "../../../apps/client/composition/site-installation";
+import { readSiteSurfaces } from "../../../apps/client/rendering/site/physical-surfaces";
+import {
+  splitCollectorSheets,
+  splitGroundSheet,
+  splitWetCourse,
+  sheetHashes,
+} from "../../../apps/client/rendering/site/transport/streams";
+import {
+  Survey,
+  full,
+  box,
+  type Section,
+} from "../../../apps/client/composition/transport/collector-span/native";
+import { type Face, type Point, clippedPatchElevation } from "@scenurgy/generation/routes/mesh";
+import { literalScale as L } from "@scenurgy/settlement-pack/transport/literal-exact";
+import { corners } from "../settlement/street-lanes";
+const id = (x: string) => parseDurableId("banklink:" + x, "");
+const signal = new AbortController().signal;
+async function verifyBanks(seed: number, pitch: number, lane: number, rotate: boolean) {
+  const [kit, host] = await Promise.all([bundledSite(), installedWorldGeneration()]);
+  const genesis = {
+    world: id("head"),
+    timeline: id("branch"),
+    seed: parseWorldSeed(seed),
+    catalog: kit.metadata.lock,
+    revision: 0,
+    writerEpoch: 1,
+    nextSequence: 1,
+  };
+  const journal = new WorldJournal(genesis);
+  const xy = (x: number, z: number): Cell => (rotate ? [z, x] : [x, z]);
+  const size = 33;
+  const samples: SiteSample[] = [];
+  for (let x = 0; x < size; x++)
+    for (let z = 0; z < size; z++)
+      if (!x || !z || x === size - 1 || z === size - 1)
+        samples.push({ at: xy(x, z), layer: "water", value: z === (rotate ? 19 : 20) ? 1 : 0 });
+  for (const z of [5, 31]) samples.push({ at: xy(0, z), layer: "height", value: 0.75 });
+  // The Director requests only two dry scopes and ordinary road/river
+  // continuations. No bridge, throat, portals or trimmed corners are injected.
+  const zone = {
+    count: [2, 2] as const,
+    subdivide: true as const,
+    collectorLane: lane,
+    transverseLane: lane,
+  };
+  const site: SiteSketch = {
+    size,
+    cellSize: pitch,
+    style: { hue: 192, period: 0.8, richness: 0.4 },
+    rivers: 0,
+    lakes: 0,
+    relief: 2,
+    vegetation: 0,
+    items: [],
+    links: [],
+    samples,
+    features: [{ id: "brook", kind: "river" }],
+    courses: [
+      { id: "north", layer: "road", vertices: [xy(0, 5), xy(20, 5)] },
+      { id: "south", layer: "road", vertices: [xy(0, 31), xy(20, 31)] },
+    ],
+    frontages: [
+      {
+        ...zone,
+        id: "homes",
+        min: xy(-34, -15),
+        end: xy(-2, 20),
+        type: "built:MultiFamily",
+        floors: [3, 4],
+      },
+      { ...zone, id: "shops", min: xy(-34, 20), end: xy(-2, 48), type: "built:Shop" },
+    ],
+  };
+  const outcome = await host.handle(journal, canonicalJson(siteDraft(genesis, site)), signal);
+  if (outcome.kind !== "Committed") throw Error(canonicalJson(outcome));
+  const saved = journal.captureRootCheckpoint();
+  const cold = WorldJournal.recover(genesis, structuredClone(saved));
+
+  // Resolve from a new signed field twice: once from the committing journal,
+  // once from an independent checkpoint replay, never from a reused mesh.
+  async function observe(source: WorldJournal) {
+    const { plan, request } = await restoreSite(source, undefined, kit);
+    const field = planSiteFrontier(request, plan, kit.stock, kit);
+    if (field.kind !== "Planned") throw Error("Missing signed district");
+    const low = plan.blockStreets?.find((r) => r.zone === "homes"),
+      high = plan.blockStreets?.find((r) => r.zone === "shops");
+    const a = low?.columns.at(-1),
+      b = high?.columns[0];
+    // Align actual transverse T stations at the last signed row of their page.
+    const row = low?.rows
+      .slice(1, -1)
+      .find((r) => (r + 1) % M === 0 && high?.rows.slice(1, -1).includes(r));
+    if (a === undefined || b === undefined || row === undefined)
+      throw Error("No common last-page row");
+    expect(plan.districts).toHaveLength(4);
+    expect((b - a - 1) * pitch).toBe(rotate ? 54 : 68);
+    expect(b - a - 1).toBeLessThanOrEqual(M);
+    const along = rotate ? 0 : 2,
+      across = rotate ? 2 : 0,
+      rim = pitch / 2;
+    const pages = new Map<string, ReturnType<typeof read>>();
+    const page = (c: number) => {
+      const [x, z] = xy(row, c);
+      const p: Cell = [Math.floor(x / M), Math.floor(z / M)];
+      let data = pages.get(p.join());
+      if (!data) {
+        data = read(field, p);
+        pages.set(p.join(), data);
+      }
+      return data;
+    };
+    // Rebase in page-local coordinates before taking any float witnesses.
+    const frame = (c: number, p: Cell) => {
+      const [u, v] = rotate ? [p[1], p[0]] : p;
+      const center = (row + 0.5 - (u + 0.5) * M) * pitch;
+      const line = (c + 0.5 - (v + 0.5) * M) * pitch;
+      const bed = field.sample(...xy(row, c)).y;
+      const s: Section = {
+        center,
+        axis: along,
+        bed,
+        top: Math.fround(bed + 0.045),
+        lane,
+        walk: rim - lane,
+      };
+      return { line, s };
+    };
+    const survey = new Survey();
+    const ends = [];
+    for (const [c, sign] of [
+      [a, 1],
+      [b, -1],
+    ] as const) {
+      const pos = xy(row, c),
+        turn = Number(rotate) + (sign < 0 ? 2 : 0);
+      const { near, far, body, p } = await page(c);
+      const { line, s } = frame(c, p);
+      const motor = issuedCollector(field, ...pos);
+      expect(motor?.junction?.arms).toBe(15 ^ (1 << turn));
+      const selected = splitCollectorSheets(near, body, pos);
+      if (!selected || !motor?.junction) throw Error("No retained cap");
+      expect(motor.junction.transverse.lane).toBe(lane);
+      expect(motor.lane).toBe(lane);
+      expect(motor.kerb).toBe(0.12);
+      expect(s.bed).toBe(1.5);
+      const prefix = ["street", "collector", ...pos, "junction", ""].join(".");
+      const panels = (mesh: SiteGeometry) =>
+        mesh.batches.flatMap((m) =>
+          m.parts
+            .filter((r) => r.part.startsWith(prefix))
+            .map((r) => ({ name: r.part.slice(prefix.length), points: corners(m, r) })),
+        );
+      const parts = panels(near);
+      expect(panels(far)).toEqual(parts);
+      // In the transverse direction only the INLAND mouth is an issued Routes arm.
+      // Four lip panels tile the two motor lanes despite the different colour inlays.
+      const extent = (name: string) => {
+        const [piece, ...extra] = parts.filter((v) => v.name === name);
+        if (!piece || extra.length) throw Error("Missing or repeated panel: " + name);
+        const u = piece.points.map((q) => q[across] - s.center),
+          v = piece.points.map((q) => sign * (q[along] - line));
+        const snap = (n: number) => Number(n.toFixed(4));
+        return [Math.min(...u), Math.max(...u), Math.min(...v), Math.max(...v)].map(snap);
+      };
+      const cuts = [-lane, -motor.stripe / 2, 0, motor.stripe / 2, lane];
+      const inwards = String((turn + 2) % 4),
+        outward = String(turn);
+      const exits = parts.filter((p) => p.name.startsWith(outward + "."));
+      expect(exits.map((p) => p.name).sort()).toEqual([outward + ".kerb", outward + ".walk"]);
+      for (let k = 1; k < cuts.length; k++)
+        expect(extent(inwards + ".crossing.lip." + String(k))).toEqual([
+          cuts[k - 1],
+          cuts[k],
+          -rim,
+          -rim + 0.08,
+        ]);
+      expect(extent(outward + ".kerb")).toEqual([-lane, lane, lane, lane + 0.12]);
+      expect(extent(outward + ".walk")).toEqual([-lane, lane, lane + 0.12, rim]);
+      const cornersAtRim = parts.filter(
+        (g) => g.name.startsWith("corner.") && g.name.endsWith(".walk"),
+      );
+      expect(cornersAtRim).toHaveLength(4);
+      for (const piece of cornersAtRim) {
+        const [x0, x1, z0, z1] = extent(piece.name);
+        expect(Number(x1) - Number(x0)).toBeCloseTo(1.13, 4);
+        expect(Number(z1) - Number(z0)).toBeCloseTo(1.13, 4);
+      }
+      // A re-labelled flush return is not a route grant, even if the solid passes.
+      const changed = {
+        ...near,
+        batches: near.batches.map((batch) => ({
+          ...batch,
+          parts: batch.parts.map((run) =>
+            run.part === prefix + outward + ".walk"
+              ? { ...run, part: prefix + outward + ".crossing.lip.1" }
+              : run,
+          ),
+        })),
+      };
+      expect(supportsDryApproaches(field, changed, body, p)).toBe(false);
+
+      const cap = box(s, line - rim, line + rim);
+      for (const stream of ["geometry", "collision"] as const) {
+        const mesh = survey.read(selected.sheets.path[stream], cap);
+        if (!mesh) throw Error("no surveyed path");
+        // Read the hub, four physical arms and four corners separately; each
+        // closure uses the reader's unmodified 48-face coverage bound.
+        const strips = [
+          [-rim, -lane],
+          [-lane, lane],
+          [lane, rim],
+        ] as const;
+        for (const [i, j] of strips)
+          for (const [l, r] of strips)
+            expect(full(mesh.faces, box(s, line + i, line + j, l, r), s.top)).toBe(true);
+      }
+      // A terrain quad belongs to its low station, not necessarily to its
+      // neighboring road's delivery. Inspect exactly the first 750 mm outside
+      // the rim. A single off-grade patch disproves a level full-depth approach.
+      const earth = await page(c - (sign < 0 ? 1 : 0));
+      const { line: y, s: soil } = frame(c, earth.p);
+      const cut = y + sign * rim;
+      const seat = box(soil, Math.min(cut, cut + sign * 0.75), Math.max(cut, cut + sign * 0.75));
+      const land = splitGroundSheet(earth.near, earth.body);
+      if (!land) throw Error("no land");
+      const profiles = [];
+      for (const stream of ["geometry", "collision"] as const) {
+        const data = survey.read(land[stream], seat);
+        if (!data) throw Error("no bed");
+        const h = data.faces.flatMap((f) => clippedPatchElevation(f, seat) ?? []);
+        const profile = [
+          Math.min(...h.map((t) => t.min)) / L,
+          Math.max(...h.map((t) => t.max)) / L,
+        ];
+        expect(full(data.faces.map(project), seat, 0)).toBe(true);
+        expect(Math.max(...profile) - Math.min(...profile)).toBeGreaterThan(0.09);
+        expect(Math.max(...profile)).toBeGreaterThan(s.top - 0.75);
+        profiles.push(profile);
+      }
+      expect(profiles[0]).toEqual(profiles[1]);
+      ends.push({ pos, profile: profiles[0], hash: await sheetHashes(selected.sheets.path) });
+    }
+    // Follow the issued river port only inside this one bounded gap. The
+    // water witness is centred between wet stations, not the road endpoints.
+    const channel = field.ports.find(
+      (p) => p.kind === "river" && p.feature === "brook" && p.out.join() === xy(-1, 0).join(),
+    );
+    if (!channel) throw Error("No river continuation");
+    const water = Array.from({ length: b - a - 1 }, (_, i) => a + i + 1).filter(
+      (c) => field.sample(...xy(row, c)).port === channel.id,
+    );
+    const first = water[0],
+      last = water.at(-1);
+    if (first === undefined || last === undefined) throw Error("No river stations");
+    const wet = await page(first),
+      surface = splitWetCourse(wet.near, wet.body, signal);
+    if (!surface) throw Error("No water stream");
+    const { s, line: start } = frame(first, wet.p);
+    const line = start + ((last - first) * pitch) / 2;
+    const band = box(s, line - 0.5, line + 0.5),
+      fluid = survey.read(surface.fluid, band);
+    if (!fluid) throw Error("No measured fluid");
+    expect(full(fluid.faces.map(project), band, 0)).toBe(true);
+    const peak = Math.max(...(await Promise.all(pages.values())).map((result) => result.charge));
+    return { ends, water, peak, faces: 8192 - survey.remaining };
+  }
+  const first = await observe(journal);
+  expect(await observe(cold)).toEqual(first);
+  expect(first.ends.map((q) => q.profile?.map((m) => Math.round(m * 1000)))).toEqual(
+    rotate
+      ? [
+          [954, 1055],
+          [721, 837],
+        ]
+      : [
+          [966, 1110],
+          [844, 1064],
+        ],
+  );
+  expect(cold.captureRootCheckpoint()).toEqual(saved);
+}
+function project(f: Face): Face {
+  const flat = ([x, , z]: Point): Point => [x, 0, z];
+  return {
+    ...f,
+    points: [flat(f.points[0]), flat(f.points[1]), flat(f.points[2])],
+    min: flat(f.min),
+    max: flat(f.max),
+  };
+}
+async function read(field: SiteFrontier, p: Cell) {
+  const near = buildFrontierBlock(field, p).geometry,
+    far = buildFrontierBlock(field, p, "far").geometry;
+  if (!near || !far) throw Error("Missing delivery");
+  for (const view of [near, far]) {
+    expect(verifyFrontierStock(field, p, view)).toBe(true);
+  }
+  // Cook the real near body only. The independent far cut is matched by
+  // its indexed coordinates above, not by assuming a second physics mesh.
+  expect(supportsFrontierArms(field, p, near)).toBe(true);
+  const placed = field.growth?.plots(p).map((z) => z.item) ?? [];
+  const support = await readSiteSurfaces(
+    near,
+    { placed, size: M, cellSize: field.plan.cellSize },
+    signal,
+    undefined,
+    densePageBytes,
+  );
+  const body = support?.contacts.find((c) => c.owner === null);
+  if (!body) throw Error("Missing terrain contact");
+  expect(supportsDryApproaches(field, near, body, p)).toBe(true);
+  const contact = frontierContactBytes(near, new Map(placed.map((z) => [z.id, z.y])));
+  if (contact === undefined) throw Error("No contact charge");
+  const charge =
+    Math.max(frontierPacketBytes(near), frontierPacketBytes(far)) +
+    contact +
+    frontierDisplayKeyBytes(near);
+  expect(charge).toBeLessThan(densePageBytes);
+
+  return { near, far, body, p, charge };
+}
+it.each([
+  [31007, 8.5, 3, false],
+  [7376, 9, 3.25, true],
+] as const)(
+  "restores real motor lips but no open collector pair over the river, seed %i",
+  verifyBanks,
+  45000,
+);
