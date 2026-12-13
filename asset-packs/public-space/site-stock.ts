@@ -22,18 +22,58 @@ function finish(style: SiteStyle, seed: number) {
   };
 }
 
+/** @param style - Continuously authored local scalar fields, not a court preset.
+ * @param seed - Stable finish variation within this owner only.
+ * @returns Native frame, paint and net controls with the same reserved footing. */
+function goalFinish(style: SiteStyle, seed: number) {
+  const p = sitePalette(style, seed);
+  return {
+    ...finish(style, seed),
+    frame: style.period < 0.5 ? "timber" : "metal",
+    timber: p.wood,
+    paint: p.accent,
+    cord: p.cloth,
+    round: style.period > 0.43,
+    markings: 1 + Math.round(style.richness * 7),
+    columns: 17 + Math.round(style.richness * 16),
+  };
+}
+
+/** @param style - Independently inherited local period, richness and hue.
+ * @param seed - Stable owner subseed. @returns Native board, mast and padding
+ * values. The rim and its ground datum keep their existing metric positions. */
+function hoopFinish(style: SiteStyle, seed: number) {
+  const p = sitePalette(style, seed);
+  return {
+    ...finish(style, seed),
+    glazing: style.period < 0.42 ? "timber" : style.richness > 0.61 ? "glass" : "metal",
+    timber: p.wood,
+    glass: p.glass,
+    paint: p.accent,
+    pad: p.accent,
+    padding: Math.round((0.25 + 0.94 * style.period) * 100) / 100,
+    target: style.richness > 0.32,
+    cords: 6 + Math.round(8 * style.richness),
+  };
+}
+
 /** Planar static civic fixtures. No fountain supplies clean water, and playground
  * components do not claim simulated play, timekeeping, plumbing or power. */
-function edition(pedestrianLanding: boolean) {
+function edition(version: "1.0.0" | "1.1.0" | "1.2.0") {
+  const pedestrianLanding = version === "1.1.0",
+    ballTargets = version === "1.2.0";
+  const recreation = prefix + "RecreationFixture";
+  const targets = ballTargets ? [recreation, prefix + "BallTarget"] : [recreation];
   return siteAssetPack(
     "civic-fixtures",
-    pedestrianLanding ? "1.1.0" : "1.0.0",
+    version,
     {
       WaterDisplay: "Decorative water feature",
       Monument: "Outdoor landmark fixture",
       RecreationFixture: "Static recreation fixture",
       ShadeStructure: "Open shade structure",
       PublicClock: "Static public clock",
+      ...(ballTargets && { BallTarget: "Static ball target fixture" }),
     },
     [
       siteNativeGround(fountain.native, {
@@ -121,21 +161,23 @@ function edition(pedestrianLanding: boolean) {
       siteNativeGround(goal.native, {
         name: "SportsGoal",
         label: "Anchored field goal",
-        services: [prefix + "RecreationFixture"],
+        services: targets,
         parcel: { widthM: 6, depthM: 4, affinity: { period: 0.59, richness: 0.28 } },
-        settings: finish,
+        settings: ballTargets ? goalFinish : finish,
       }),
       siteNativeGround(hoop.native, {
         name: "BasketballHoop",
         label: "Basketball post and board",
-        services: [prefix + "RecreationFixture"],
+        services: targets,
         parcel: { widthM: 2.5, depthM: 4.9, affinity: { period: 0.55, richness: 0.55 } },
-        settings: finish,
+        settings: ballTargets ? hoopFinish : finish,
       }),
     ],
   );
 }
 
 /** Explicit initial-only installation. Standard retains its older reader. */
-export const walkedPublicSpace = edition(true);
-export default edition(false);
+export const walkedPublicSpace = edition("1.1.0");
+/** Static target supply independent of the dry landing and live-play policies. */
+export const targetedPublicSpace = edition("1.2.0");
+export default edition("1.0.0");

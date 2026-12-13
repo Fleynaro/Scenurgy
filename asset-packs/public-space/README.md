@@ -26,3 +26,23 @@ Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the
 The [Standard Site link](site-stock.ts) installs all eight existing native families as independently placed, level-ground stock. An abstract `civic-fixtures:RecreationFixture` can choose a swing, climbing frame, field goal or basketball post subject to the requested parcel and context. Fountains expose static visible water, not a water-service or animation claim, and all clear spans and floor contacts come from the indexed fixtures.
 
 See the [native Site placement matrix](../../tests/integration/assets/site-native-fixtures.test.ts) for scoped keyed builds, cold readback and negative contact checks.
+
+### Optional ball-target composition
+
+The [separate Civic Site 1.2 declaration](site-stock.ts) lets an authored
+placement require `civic-fixtures:BallTarget` without naming a builder.
+A wider field goal and a narrower hoop supply it; the swing and climbing
+frame do not. A request can also narrow a recreation role with
+`civic-fixtures:use.BallTarget`. Floor/ground grade, supporting placement
+and footprint fit are ordinary Site checks. Independent local period,
+richness and hue select material, markings, protective padding and net
+construction without a court- or era-name switch.
+
+The [mixed native check](../../tests/integration/assets/site-ball-targets.test.ts)
+composes a building, seating and actual street with two geographic palettes.
+It measures the target in both detail streams, verifies the open rim and
+its solid edge in native Havok, and rejects a forced goal in a one-station
+5 m parcel. Both older Civic catalogues keep their exact definitions; this
+option is not activated in Standard or the menu. It does not create a playable
+court, ball collision rules, scoring, automated placement on a signed city
+page, or device performance evidence.
