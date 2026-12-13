@@ -166,6 +166,9 @@ export interface PlayerAmendment {
   /** @param request - Exact current review. @returns A bounded human-readable selection,
    * shown alongside the original command bytes without changing their meaning. */
   describeReview?(request: ReviewedPlayerRequest): string | undefined;
+  /** When a validated draft is lowered, disclose both original input and
+   * the exact approved deliverable. Preview never changes submitted bytes. */
+  reviewPreview?(request: ReviewedPlayerRequest): string | undefined;
   /** @param request - Only the current review object, consumed synchronously.
    * @param signal - Retire this attempt only. @returns One exact next step. */
   submit(request: ReviewedPlayerRequest, signal: AbortSignal): Promise<PlayerDelivery>;

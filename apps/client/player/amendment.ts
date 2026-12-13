@@ -90,7 +90,7 @@ export function bindAmendment(port: PlayerAmendment, owner: Owner) {
       .then((request) => {
         if (signal.aborted || started !== epoch) return;
         approved = request;
-        preview.textContent = request.command;
+        preview.textContent = port.reviewPreview?.(request) ?? request.command;
         preview.hidden = apply.hidden = false;
         message.textContent =
           port.describeReview?.(request) ??

@@ -3,6 +3,7 @@ import {
   regionalSequenceCatalog,
 } from "../../composition/site/regional-sequence-contract";
 import { fittedHomeCatalog } from "../../composition/site/fitted-home.edition";
+import { sidewalkFenceCatalog } from "../../composition/site/sidewalk-fixtures.edition";
 import { regionalContinuationCatalog } from "../../composition/site/regional-continuation.edition";
 import { scopedContinuationPreviewCatalog } from "../../composition/site/scoped-continuation.edition";
 import { publishFlightRegionControl } from "../flight-region-control";
@@ -324,7 +325,24 @@ export async function readPlayerSiteCompanions(
     link.load !== installedSiteCompanion(head.catalog)
   )
     return;
-  const [kit, reader] = await Promise.all([siteForLock(head.catalog), link.load()]);
+  return projectPlayerCompanions(journal, link.load, signal, options);
+}
+
+type CompanionRead = (
+  journal: WorldJournal,
+  signal: AbortSignal,
+  options: Parameters<SiteCompanionReader>[3],
+) => ReturnType<SiteCompanionReader>;
+
+async function projectPlayerCompanions(
+  journal: WorldJournal,
+  load: CompanionLink,
+  signal: AbortSignal,
+  options: Parameters<SiteCompanionReader>[3],
+) {
+  const lock = journal.head().catalog;
+  if (load !== installedSiteCompanion(lock)) return;
+  const [kit, reader] = await Promise.all([siteForLock(lock), load()]);
   return openVerifiedCompanion(journal, kit, reader, signal, options);
 }
 
@@ -336,7 +354,7 @@ type SiteViewportOptions = {
     ...args: Parameters<typeof restoreRecordedGradeDisplay>
   ) => Promise<Awaited<ReturnType<typeof restoreRecordedGradeDisplay>> | NativeRouteAttachment>;
   readonly retainedFault?: string;
-  readonly companions?: true;
+  readonly companions?: true | CompanionRead;
 };
 
 /** Common viewport for the projected near stock. Its private readback hook
@@ -523,11 +541,14 @@ const sitePresentation: {
       let companion;
       if (companions || regionalArchive) {
         try {
-          companion = await readPlayerSiteCompanions(this, journal, signal, {
+          const options = {
             ...(courseOption && { course: courseOption }),
             ...(readback && { readback }),
             services: { pool: preparation(), telemetry, trace },
-          });
+          };
+          companion = await (typeof companions === "function"
+            ? companions(journal, signal, options)
+            : readPlayerSiteCompanions(this, journal, signal, options));
         } catch (error) {
           signal.throwIfAborted();
           if (!regionalArchive || !(error instanceof Error)) throw error;
@@ -1338,25 +1359,62 @@ const nativeArchives = new Map([
   [nativeBridgeCatalog, nativeArchiveRecipient(nativeBridgeCatalog, "Reviewed river span", true)],
 ]);
 
-/** Cold sibling of ordinary Site presentation. It's not a new tool or an
- * editor: resolving a saved catalog cannot grant command or archive edits. */
+const liveVergeSurveys = new WeakMap<WorldJournal, AbortSignal>();
+
+/** Ordinary cold companions keep their exact read. Only a fresh request
+ * explicitly opened via the pinned fence preset may add a public-space
+ * authoring port; neither a recovered archive nor a copied root can edit. */
 function companionRecipient(catalog: string, load: CompanionLink): PlayerCapability {
+  const verge = catalog === sidewalkFenceCatalog;
   const recipient: PlayerCapability = {
     ...site,
     ...siteAuthoring(() => siteForLock(catalog)),
     async open(source, controls, telemetry, signal) {
-      if (
-        source.kind !== "restored" ||
-        source.continueLiveEdits ||
-        !source.journal.head().parent ||
-        source.journal.head().catalog !== catalog
-      )
+      const original = source.kind === "restored" ? source.journal : undefined;
+      const head = original?.head();
+      const cold = source.kind === "restored" && !source.continueLiveEdits && !!head?.parent;
+      const live =
+        verge &&
+        (source.kind === "fresh" ||
+          !!(
+            source.continueLiveEdits &&
+            !head?.parent &&
+            liveVergeSurveys.get(source.journal) === signal
+          ));
+      if ((!cold && !live) || (head && head.catalog !== catalog))
         throw new PlayerPlanningFault(
           "This saved Site reader does not own the requested continuation.",
         );
-      return sitePresentation.open.call(recipient, source, controls, telemetry, signal, {
-        companions: true,
-      });
+
+      // The post-commit view owns no generation gateway. Verify the already
+      // published roster against the same live journal and compiled reader.
+      const reopened: CompanionRead = async (journal, stop, options) => {
+        if (original !== journal || liveVergeSurveys.get(journal) !== signal || stop.aborted)
+          return;
+        return projectPlayerCompanions(journal, load, stop, options);
+      };
+      const view = await sitePresentation.open.call(
+        recipient,
+        source,
+        controls,
+        telemetry,
+        signal,
+        cold
+          ? { companions: true }
+          : head?.revision === 2
+            ? { companions: reopened }
+            : {
+                async liveAmendment(journal, _worker, _trace, _attachment, gateway, lifetime) {
+                  if (!gateway || !lifetime) return;
+                  const { sidewalkPopulationAmendment } = await import(
+                    "../sidewalk-population-amendment"
+                  );
+                  return sidewalkPopulationAmendment(journal, signal, lifetime);
+                },
+              },
+      );
+      if (verge && source.kind === "fresh") liveVergeSurveys.set(view.journal, signal);
+      return view;
     },
   };
   retainedCompanions.set(recipient, { catalog, load });

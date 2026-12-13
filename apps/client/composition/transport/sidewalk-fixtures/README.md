@@ -183,8 +183,8 @@ barriers, one a named Fence. Both original 1.20 m sidewalks remain unchanged;
 the exact readback recovers the chosen offers and world-local poses. An
 explicit 1 mm larger walk demand, too-short envelope for the pinned Fence,
 unrelated unsupported predicate and cancelled read do not authorize any
-mutation. Selection does not publish. No live Composer integration, automatic
-street creation, lighting simulation or mobile result is claimed.
+mutation. Selection does not publish. The separate imported-survey author
+below is explicit; it does not infer new streets, lighting or mobile performance.
 
 ### Approve a measured selection explicitly
 
@@ -358,6 +358,48 @@ exhausted the unchanged 48-read budget before the first proof. This doesn't
 license already occupied pages, let a fixture reserve the entire interval
 or guarantee all supported-looking scopes fit. A wider two-sided search
 can still exhaust the same finite budget.
+
+### Author an interval in the existing Composer
+
+This is opt-in for the exact native open-fence catalog. Download the inert
+[roadside survey preset](../../../player/examples/roadside-survey.json),
+choose **Custom presets → Open preset file** in World composer, and choose
+**Generate world**. No extra tool or Ready-made item is registered. The
+ordinary preset represents only the new survey; it cannot transfer a later
+revision command or a permit. It creates no roadside population by itself.
+
+In the live survey, open **Populate a signed public interval**. The draft
+already shows this World's real catalog, identity and revision. Keep those
+values, replace the metric scope bounds, and enter the required roles and
+counts. For the sample survey one measured scope is
+`min: [-436.5, -5, -213.75]` and `max: [-354.75, 13, -167.25]`.
+For example request new roles of type `street-fixtures:WaitingPlace`,
+`street-fixtures:PlantingBed`, `street-fixtures:DirectionPost` (an exact
+output pin) and `fence-access:PedestrianOpening`. Use ordinary
+`site:count` or `site:include` to specify populations. In the separate
+dry-verge profile, choose `sides: ["positive"]`, headroom 2200, inset 20,
+width 1740 and gap 20, in millimetres. This is an editable example, not a
+provider mode or a way to take measurable width from either pavement.
+
+**Review public space** displays the exact authored draft and the separate
+explicit World.Generate that would be written. The latter describes the
+physically verified interval and stock positions. The panel keeps these
+documents distinct; the original stays editable and only the measured
+command gets a durable receipt. Editing retires the preview. No lease
+comes from a copied JSON file, moving the camera, or Continue. Apply uses
+the existing exact V3 grant and independent verifier. One publication may
+consume the available append. The live display and cold Continue both
+rebuild the same native companion stock; neither offers a new amendment
+after publication. Imported mismatched locks, unrelated Worlds, and
+scopes with insufficient room do not write. Ambiguous scope requires
+narrowing; exhausted budgets are distinct from an impossible placement.
+
+The [Composer integration](../../../../../tests/integration/player/roadside-authoring.test.ts)
+runs the actual preset rebinder, new-root Player recipient, ordinary
+amendment port and atomic World writer, followed by live redisplay and
+Continue. It checks real transferred Site geometry and cold indexed contact
+at both tiers. The test substitutes the GPU/DOM display boundary, not the
+World, planner, review or native contact inputs. It is not a browser visual check.
 
 ### Visible fixtures are not authoritative lights
 

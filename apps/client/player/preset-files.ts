@@ -6,6 +6,25 @@ import { examples } from "./examples/catalog";
 import type { PlayerExample } from "./examples/catalog";
 import { resolvePlayerCatalog } from "./capabilities/registry";
 
+/** @param bytes - Untrusted declarative input, packaged or supplied locally.
+ * @returns Newly authorized, fully admitted draft. No provider has run yet. */
+export async function rebindPlayerPreset(bytes: string): Promise<EditablePlayerRequest> {
+  const codec = await import("@scenurgy/world-host/generation-presets");
+  const preset = codec.readGenerationPreset(bytes);
+  const suffix = crypto.randomUUID();
+  const context = allocatePlayerDraft(preset.seed, suffix);
+  // The file can name only a metadata digest. It never chooses a module, menu ID,
+  // frame, continuity, World address or command idempotency key.
+  const { capability } = await resolvePlayerCatalog(preset.lock, context);
+  const { metadata, authority } = await capability.admission(context);
+  const rebound = await preset.rebind(
+    metadata,
+    authority,
+    parseDurableId("player:generate-" + suffix, ""),
+  );
+  return { capability, request: { ...context, ...rebound } };
+}
+
 /** @param readDraft - Validate current editable bytes, including any advanced Director fields.
  * @param install - Replace the visible editor only after successful readmission to a fresh root.
  * @param begin - Acquire a ticket fenced by all edits, competing file actions and generation.
@@ -111,24 +130,6 @@ export function bindPresetFiles(
       };
     });
   });
-  /** @param bytes - Untrusted declarative input, packaged or supplied locally.
-   * @returns Newly authorized, fully admitted draft. No provider has run yet. */
-  const rebind = async (bytes: string): Promise<EditablePlayerRequest> => {
-    const codec = await import("@scenurgy/world-host/generation-presets");
-    const preset = codec.readGenerationPreset(bytes);
-    const suffix = crypto.randomUUID();
-    const context = allocatePlayerDraft(preset.seed, suffix);
-    // The file can name only a metadata digest. It never chooses a module, menu ID,
-    // frame, continuity, World address or command idempotency key.
-    const { capability } = await resolvePlayerCatalog(preset.lock, context);
-    const { metadata, authority } = await capability.admission(context);
-    const rebound = await preset.rebind(
-      metadata,
-      authority,
-      parseDurableId("player:generate-" + suffix, ""),
-    );
-    return { capability, request: { ...context, ...rebound } };
-  };
   const choices = document.querySelector("#example-choices"),
     feedback = document.querySelector("#example-status");
   if (!(choices instanceof HTMLElement) || !(feedback instanceof HTMLElement))
@@ -146,7 +147,7 @@ export function bindPresetFiles(
       void run(
         "player.preset.example",
         async () => {
-          const draft = await rebind(example.source);
+          const draft = await rebindPlayerPreset(example.source);
           return () => {
             install(draft, example);
           };
@@ -164,7 +165,7 @@ export function bindPresetFiles(
       const codec = await import("@scenurgy/world-host/generation-presets");
       if (selected.size > codec.maxPresetBytes)
         throw new ContractFault("BudgetExceeded", "", "Preset exceeds 64 KiB");
-      const draft = await rebind(
+      const draft = await rebindPlayerPreset(
         new TextDecoder("utf-8", { fatal: true }).decode(await selected.arrayBuffer()),
       );
       return () => {
