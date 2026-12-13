@@ -19,6 +19,20 @@ hold a port. The module retains the same capacity ledger between loans: a
 cancelled encoder or decoder that still owns bytes does not create an independent
 budget for a successor. Only already-settling work is retained, not an idle Worker,
 old view, source cache, or authorized old reply.
+The [two-realm regional audit](../../../tests/integration/settlement/site-regional-sequence.test.ts)
+measures a separate limit from independent G terrain work. A cold signed
+Site page consumes the full 8 MiB admission. A warm compact read still
+reserves 6 MiB + 2 KiB. Two such reads cannot overlap under the common
+8 MiB ceiling, even if granted portable scheduling in the test. A
+compact read *does* dispatch alongside a small probe on a second real
+Worker, but correctly returns `source-missing`: the verified survey
+memo belongs to the original realm. Cancelling that result issues no
+retry, and the original realm reproduces both exact regional choices
+without changing World history. Two-region selection is therefore
+interleaved readback, not dual-Worker native planning. A future portable
+measurement must provide a verifiable cold source and a genuinely
+smaller whole-job footprint, not assume a duplicated or movable memo.
+
 The player optic token remains scoped to its exact capture. It borrows through its
 bounded release receipt rather than starting a second realm or terminating a sibling's
 worker. The [terrain and resident optics probe](../../../tests/integration/perception/player-compute.test.ts)

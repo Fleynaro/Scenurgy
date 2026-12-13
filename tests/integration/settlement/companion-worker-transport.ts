@@ -1,5 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { ComputePool, defaultComputePoolLimits } from "../../../apps/client/compute/compute-pool";
+import { isEchoRequest } from "../../../apps/client/compute/echo-protocol";
 import { isSiteJob } from "../../../apps/client/compute/site/wire";
 import { isRoadSeatWork } from "../../../apps/client/compute/road-seats/wire";
 import { frontierPacketBytes } from "@scenurgy/settlement-pack/frontier";
@@ -12,6 +13,13 @@ interface TransferObservation {
   readonly output: number;
 }
 
+type Dispatched = Omit<TransferObservation, "output">;
+interface HeldReply {
+  readonly sent: Dispatched;
+  readonly output: unknown;
+  deliver(): void;
+}
+
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
 const isPage = (x: unknown): x is { cell: Cell; geometry?: SiteGeometry } =>
   record(x) && Array.isArray(x.cell) && x.cell.length === 2;
@@ -20,6 +28,17 @@ const isPage = (x: unknown): x is { cell: Cell; geometry?: SiteGeometry } =>
  * Node Workers, not the in-process test's deliberately un-cached edition. */
 export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unknown) => void) {
   const log: TransferObservation[] = [];
+  const dispatched: Dispatched[] = [];
+  let held: { readonly op: string; capture(reply: HeldReply): void } | undefined;
+  /** Hold a genuine terminal receipt after its transfer from a real Worker.
+   * The existing scheduler still owns that thread and its admitted charge.
+   * @param op - Typed operation to delay. @returns The one-shot delivery edge. */
+  function holdNext(op: string) {
+    if (held) throw Error("A terminal Worker receipt is already delayed");
+    return new Promise<HeldReply>((capture) => {
+      held = { op, capture };
+    });
+  }
   const realms = new Set<number>();
   const pool = new ComputePool(
     () => {
@@ -28,7 +47,7 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
       });
       const thread = worker.threadId;
       realms.add(thread);
-      const transfers = new Map<number, Omit<TransferObservation, "output">>();
+      const transfers = new Map<number, Dispatched>();
       return {
         listen(receive) {
           worker.on("error", (error) => {
@@ -36,24 +55,38 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
             receive({ kind: "compute.invalid" });
           });
           worker.on("message", (message: unknown) => {
-            if (record(message) && typeof message.id === "number") {
-              const sent = transfers.get(message.id);
-              transfers.delete(message.id);
-              if (sent) {
-                const output = message.output;
-                inspect(output);
-                const value = record(output) ? output.value : undefined;
-                const pages: readonly unknown[] = Array.isArray(value) ? value : [value];
-                log.push({
-                  ...sent,
-                  output: pages.reduce<number>(
-                    (n, p) => n + (isPage(p) ? frontierPacketBytes(p.geometry) : 0),
-                    0,
-                  ),
-                });
-              }
+            if (!record(message) || typeof message.id !== "number") {
+              receive(message);
+              return;
             }
-            receive(message);
+            const sent = transfers.get(message.id);
+            transfers.delete(message.id);
+            if (!sent) {
+              receive(message);
+              return;
+            }
+            const output = message.output;
+            let delivered = false;
+            const deliver = () => {
+              if (delivered) return;
+              delivered = true;
+              inspect(output);
+              const value = record(output) ? output.value : undefined;
+              const pages: readonly unknown[] = Array.isArray(value) ? value : [value];
+              log.push({
+                ...sent,
+                output: pages.reduce<number>(
+                  (n, p) => n + (isPage(p) ? frontierPacketBytes(p.geometry) : 0),
+                  0,
+                ),
+              });
+              receive(message);
+            };
+            if (held?.op === sent.op) {
+              const gate = held;
+              held = undefined;
+              gate.capture({ sent, output, deliver });
+            } else deliver();
           });
         },
         dispose() {
@@ -67,11 +100,14 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
               const raw: unknown = JSON.parse(new TextDecoder().decode(work.packet));
               if (record(raw) && typeof raw.op === "string") op = raw.op;
             } else if (isRoadSeatWork(work)) op = "road-seats";
-            transfers.set(command.id, {
+            else if (isEchoRequest(work)) op = "echo";
+            const sent = {
               op,
               thread,
               input: received.reduce((n, v) => n + v.byteLength, 0),
-            });
+            };
+            dispatched.push(sent);
+            transfers.set(command.id, sent);
           }
           worker.postMessage(command, received);
           if (received.some((b) => b.byteLength)) throw Error("Worker input was not transferred");
@@ -90,5 +126,5 @@ export function companionWorkerTransport(workers: 1 | 2, inspect: (output: unkno
     geometry: log.reduce((n, { output }) => n + output, 0),
     seatWorkers: new Set(log.filter((x) => x.op === "road-seats").map(({ thread }) => thread)).size,
   });
-  return { pool, log, report };
+  return { pool, log, dispatched, report, holdNext };
 }

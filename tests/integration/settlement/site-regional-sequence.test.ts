@@ -19,6 +19,13 @@ import {
   siteGeneration,
 } from "@scenurgy/settlement-pack/specialists";
 import { Telemetry } from "@scenurgy/telemetry";
+import {
+  defaultComputePoolLimits,
+  type DeferredComputeJob,
+} from "../../../apps/client/compute/compute-pool";
+import { isEchoReply, probeSeedDigest } from "../../../apps/client/compute/echo-protocol";
+import { openFrontierReader } from "../../../apps/client/compute/site";
+import { fingerprint } from "../../../apps/client/rendering/site/display-hash";
 import { WorldFault, WorldJournal } from "@scenurgy/world";
 import { reserveReviewedSettlement } from "../../../apps/client/composition/settlement-hold";
 import { readRegionalReservation } from "../../../apps/client/composition/regional-reservations";
@@ -47,6 +54,7 @@ import {
 import { regionalFlightBookmark } from "../../../apps/client/rendering/site/frontier-range";
 import { planCompanionField } from "../../../apps/client/rendering/site/companion-page";
 import { inspectRaisedCompanionWindow } from "./raised-companion-window";
+import { companionWorkerTransport } from "./companion-worker-transport";
 
 const name = (id: string) => parseDurableId("sequence-check:" + id, "");
 const near: Cell = [64_100, -86_000],
@@ -707,3 +715,167 @@ it("interleaves two far reviews on one live World without granting competing wri
     await telemetry.shutdown();
   }
 }, 30_000);
+
+/** Only used to hold the primary realm under a correctly charged portable
+ * experiment. This checks pool routing, not region generation. */
+function occupyPrimary(
+  pool: ReturnType<typeof companionWorkerTransport>["pool"],
+  trace: Parameters<Telemetry["extract"]>[0],
+  signal: AbortSignal,
+) {
+  const buffer = new ArrayBuffer(4096);
+  const seed = 516_927;
+  return pool.submit({
+    key: "test.frontier.occupied-primary",
+    priority: 0,
+    input: { kind: "echo", seed, trace, payload: buffer },
+    transfer: [buffer],
+    reserveBytes: buffer.byteLength,
+    signal,
+    decode(result) {
+      if (!isEchoReply(result) || result.seed !== seed) throw Error("Foreign slot probe");
+      return result;
+    },
+  });
+}
+
+it("measures the exact source and byte barriers to two independent regional planning Workers", async () => {
+  const { world, kit, signal } = await openSequenceSurvey();
+  const before = world.snapshot();
+  const initial = world.captureRootCheckpoint();
+  const current = () => world.head() === before.head && world.read() === before.view;
+  const telemetry = new Telemetry("test.regional-two-worker-budget", false);
+  const span = telemetry.start("one.world.two.realm.budget");
+  const trace = telemetry.inject(span);
+  const lane = companionWorkerTransport(2, () => {});
+  const admissions: { key: string; bytes: number; started: boolean }[] = [];
+  // Only this test changes routing eligibility: the real wire inputs, credit,
+  // preparation and decoder all stay as in the ordinary reader. It lets the
+  // test isolate the byte and cold-memo failures from the primary-realm rule.
+  const testPortable = {
+    submitDeferred<Result>(job: DeferredComputeJob<Result>) {
+      const observed = { key: job.key, bytes: job.reserveBytes, started: false };
+      admissions.push(observed);
+      return lane.pool.submitDeferred({
+        ...job,
+        portable: true,
+        prepare(lifetime) {
+          observed.started = true;
+          return job.prepare(lifetime);
+        },
+      });
+    },
+  };
+  const active = { telemetry, trace, pool: { prepareAfterAdmission: lane.pool } };
+  const review = async (address: Cell) => {
+    const result = await reviewSavedFlightRegion(world, kit, eye(address), () => active, signal);
+    assert(result.kind === "Qualified", JSON.stringify(result));
+    const receipt = readFlightRegionalChoice(world, kit, result);
+    assert(receipt?.kind === "Initial");
+    const page = receipt.selected.pages[0];
+    assert(page);
+    return { layout: receipt.selected, page };
+  };
+  try {
+    expect(lane.pool.parallelism).toBe(2);
+    expect(lane.pool.byteLimit).toBe(defaultComputePoolLimits.bytes);
+    const first = await review(near),
+      second = await review(next);
+    expect(first.layout.choice).not.toBe(second.layout.choice);
+    expect(lane.report().workers).toBe(1);
+    // Derive both real incident addresses from those unmodified reviews.
+    const site = await restoreSite(world, undefined, kit);
+    const source = frontier.planSiteFrontier(site.request, site.plan, kit.stock, kit);
+    assert(source.kind === "Planned");
+    const open = () =>
+      openFrontierReader(
+        { prepareAfterAdmission: testPortable },
+        site.request,
+        source,
+        telemetry,
+        trace,
+        kit.metadata.lock,
+        undefined,
+        undefined,
+        current,
+      );
+    const a = await open(),
+      b = await open();
+    const compactCredit = 6 * 1024 * 1024 + 2 * 1024;
+    /** Neither cold nor already bound pairs fit together, even when the
+     * lane is allowed to route portably at the test boundary.
+     * @param operation - Actual signed operation under test.
+     * @param credit - The unchanged credit reserved while its result is held. */
+    async function queueBarrier(operation: "frontier" | "frontier.read", credit: number) {
+      const firstJob = lane.dispatched.length,
+        submitted = admissions.length;
+      const holdFirst = lane.holdNext(operation);
+      const aRead = a(first.page.cell, signal);
+      const aTerminal = await Promise.race([holdFirst, aRead.then(() => undefined)]);
+      assert(aTerminal);
+      const bRead = b(second.page.cell, signal);
+      try {
+        await expect.poll(() => admissions.length, { timeout: 7000 }).toBe(submitted + 2);
+        expect(admissions.slice(submitted)).toEqual([
+          { key: "site." + operation, bytes: credit, started: true },
+          { key: "site." + operation, bytes: credit, started: false },
+        ]);
+        expect(lane.dispatched).toHaveLength(firstJob + 1);
+        expect(lane.report().workers).toBe(1);
+      } finally {
+        aTerminal.deliver();
+      }
+      const [aPage, bPage] = await Promise.all([aRead, bRead]);
+      expect(await fingerprint(aPage.geometry)).toBe(first.page.hash);
+      expect(await fingerprint(bPage.geometry)).toBe(second.page.hash);
+      expect(lane.dispatched.slice(firstJob).map(({ thread }) => thread)).toEqual([
+        aTerminal.sent.thread,
+        aTerminal.sent.thread,
+      ]);
+    }
+    await queueBarrier("frontier", lane.pool.byteLimit);
+    await queueBarrier("frontier.read", compactCredit);
+
+    const beforeCompact = admissions.length;
+    const stop = new AbortController();
+    const reserved = lane.holdNext("echo");
+    const echo = occupyPrimary(lane.pool, trace, signal);
+    const livePrimary = await Promise.race([reserved, echo.then(() => undefined)]);
+    assert(livePrimary);
+    const behind = lane.holdNext("frontier.read");
+    const retired = b(second.page.cell, stop.signal);
+    const cancelled = expect(retired).rejects.toMatchObject({ name: "AbortError" });
+    try {
+      const bystander = await Promise.race([behind, retired.then(() => undefined)]);
+      assert(bystander);
+      try {
+        expect(lane.report().workers).toBe(2);
+        expect(bystander.sent.thread).not.toBe(livePrimary.sent.thread);
+        // Bytes now fit: the compact job genuinely ran on the other
+        // thread. Its own immutable source has never been bound there.
+        expect(admissions.at(-1)).toEqual({
+          key: "site.frontier.read",
+          bytes: compactCredit,
+          started: true,
+        });
+        expect(bystander.output).toMatchObject({ value: "source-missing" });
+      } finally {
+        stop.abort();
+        bystander.deliver();
+      }
+      await cancelled;
+    } finally {
+      livePrimary.deliver();
+    }
+    expect((await echo).seedDigest).toBe(await probeSeedDigest(516_927));
+    expect(admissions).toHaveLength(beforeCompact + 1);
+    expect(await fingerprint((await b(second.page.cell, signal)).geometry)).toBe(second.page.hash);
+    expect((await review(near)).layout).toEqual(first.layout);
+    expect((await review(next)).layout).toEqual(second.layout);
+    expect(world.captureRootCheckpoint()).toStrictEqual(initial);
+  } finally {
+    lane.pool.dispose();
+    telemetry.finish(span, "ok");
+    await telemetry.shutdown();
+  }
+}, 90_000);
