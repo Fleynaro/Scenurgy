@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 0,
+      "file": "flight.jpg",
+      "camera": [-34, 9.7, 47, 0, 5.29, -1, 0.68],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "parked.jpg",
+      "camera": [24, 6.7, 36, 0, 10, -1, 0.59],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "approach.jpg",
+      "camera": [-9.1, 1.42, 18, 0, 3.12, 4, 0.824],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "steps.jpg",
+      "camera": [0.19, 1.22, 8.3, 0, 2.1, 1, 1.224],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "cockpit.jpg",
+      "camera": [0.08, 4.47, 5.24, 0, 3.68, 8.54, 1.289],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "salon.jpg",
+      "camera": [0.34, 4.108, -0.478, 0, 3.715, -6.55, 1.22],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "inside.jpg",
+      "camera": [0.32, 4.49, -1.039, -0.18, 3.13, 4.43, 1.299],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 0,
+      "file": "rear.jpg",
+      "camera": [25, 8, -52, 0, 4.45, -2, 0.668],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 2,
+      "file": "transition.jpg",
+      "camera": [-13, 17.35, 43, 0, 10, -1, 0.68],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 1,
+      "file": "boarding.jpg",
+      "camera": [5.55, 0.57, 9.38, 0, 1.92, 3.4, 0.79],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 0,
+      "file": "pilot.jpg",
+      "camera": [-0.84, 3.95, 8.18, -0.49, 3.73, 9.19, 1.317],
+      "quality": "hd",
+      "context": true
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 0,
+      "file": "mid.jpg",
+      "camera": [-34, 9.7, 47, 0, 5.29, -1, 0.68],
+      "quality": "hd",
+      "context": true,
+      "values": { "lod": "mid" }
+    },
+    {
+      "pack": "star-wars",
+      "model": "lambda",
+      "preset": 0,
+      "file": "far.jpg",
+      "camera": [-34, 9.7, 47, 0, 5.29, -1, 0.68],
+      "quality": "hd",
+      "context": true,
+      "values": { "lod": "far" }
+    }
+  ]
+}

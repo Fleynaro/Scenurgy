@@ -22,6 +22,7 @@ import { tieBomberGallery } from "./spacecraft/ships/tie-bomber";
 import { arc170Gallery } from "./spacecraft/ships/arc-170";
 import { firesprayGallery } from "./spacecraft/ships/slave-i";
 import { xWingGallery } from "./spacecraft/ships/x-wing";
+import { lambdaGallery } from "./spacecraft/ships/lambda";
 import { yWingGallery } from "./spacecraft/ships/y-wing";
 import { vultureDroidGallery } from "./spacecraft/ships/vulture-droid";
 import { mttGallery } from "./vehicles/ground/mtt";
@@ -139,6 +140,10 @@ export default [
   tieFighterGallery,
   tieInterceptorGallery,
   tieBomberGallery,
+  // Extended feet alone should not put the deck through deployed wings.
+  ...stagedGallery([lambdaGallery], ({ gear, fold }) => ({
+    profile: gear === true && typeof fold === "number" && fold >= 60 ? "deck" : "orbit",
+  })),
   ...retractable([arc170Gallery, firesprayGallery, xWingGallery, yWingGallery]),
   ...onDeck([vultureDroidGallery, mttGallery]),
   ...transferCorridorCards,

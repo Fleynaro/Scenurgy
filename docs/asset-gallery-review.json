@@ -1687,6 +1687,11 @@
       "sha256": "7be429e2f4a84e96bc3c7a3c2cb5e048f3b0c211673fc4a1c92ad91934ae31ea"
     },
     {
+      "key": "star-wars/lambda",
+      "image": "asset-packs/star-wars/spacecraft/ships/lambda/flight.jpg",
+      "sha256": "4bdfd3f13bbb34c6e1cb28781518ca320de3a536b0969a9e9c8aa9b649b297f5"
+    },
+    {
       "key": "star-wars/main-hangar-deck",
       "image": "asset-packs/star-wars/levels/review/main-hangar-deck.jpg",
       "sha256": "debea76decdbfc15d11450a731130a2bd52c863f58390891e972b42fb4a4635e"

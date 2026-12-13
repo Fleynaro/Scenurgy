@@ -9,6 +9,8 @@ Each ship folder owns its parameters, gallery presets, semantic graph and geomet
 The [TIE/ln Fighter](tie-fighter/README.md), [TIE/IN Interceptor](tie-interceptor/README.md) and [TIE/sa Bomber](tie-bomber/README.md)
 are independent Models cards and SDK builds. Both accept the [same flight deck](../shared/tie/README.md).
 
+The [Lambda-class T-4a Shuttle](lambda/README.md) has a fixed fin, two folding wings and a forward boarding stair between the flight deck and passenger bay.
+
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
 
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.

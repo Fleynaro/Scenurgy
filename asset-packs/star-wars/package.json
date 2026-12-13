@@ -83,6 +83,7 @@
     "./spacecraft/slave-i": "./spacecraft/ships/slave-i/index.ts",
     "./spacecraft/x-wing": "./spacecraft/ships/x-wing/index.ts",
     "./spacecraft/delta-7": "./spacecraft/ships/delta-7/index.ts",
+    "./spacecraft/lambda": "./spacecraft/ships/lambda/index.ts",
     "./spacecraft/y-wing": "./spacecraft/ships/y-wing/index.ts",
     "./spacecraft/vulture-droid": "./spacecraft/ships/vulture-droid/index.ts",
     "./vehicles/mtt": "./vehicles/ground/mtt/index.ts",
