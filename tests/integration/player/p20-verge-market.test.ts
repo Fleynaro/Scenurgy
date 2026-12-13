@@ -25,7 +25,10 @@ import {
   siteFrame,
 } from "@scenurgy/settlement-pack/specialists";
 import { WorldJournal } from "@scenurgy/world";
-import { sidewalkVergeGroupCatalog } from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
+import {
+  sidewalkUtilityVergeCatalog,
+  sidewalkVergeGroupCatalog,
+} from "../../../apps/client/composition/site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../../apps/client/composition/site-installation";
 import {
   applyReviewedSidewalkVerge,
@@ -99,8 +102,8 @@ const sketch: SiteSketch = {
   })),
 };
 const signal = new AbortController().signal;
-async function originate() {
-  const kit = await siteForLock(sidewalkVergeGroupCatalog);
+async function originate(catalog: string) {
+  const kit = await siteForLock(catalog);
   const host = await sidewalkFixtureGeneration();
   const context = allocatePlayerDraft(
     parseWorldSeed(11902),
@@ -262,14 +265,24 @@ async function probeMixed(
       assert(original);
       const supported = await prepareCompanionPage(field, at, original, 1024 * 1024, signal);
       assert(supported && (await supported.verify()));
-      const ids = new Set(
-        fixtures
-          .filter(({ measured }) => measured.source.page.join(":") === key)
-          .map(({ asset }) => asset.owner),
+      const occupants = fixtures.filter(({ measured }) => measured.source.page.join(":") === key);
+      const slots = supported.display.flatMap(({ parts }) => parts);
+      expect(new Set(slots.map(({ owner }) => owner))).toEqual(
+        new Set(occupants.map(({ asset }) => asset.owner)),
       );
-      expect(
-        new Set(supported.display.flatMap(({ parts }) => parts.map(({ owner }) => owner))),
-      ).toEqual(ids);
+      for (const { asset, measured } of occupants) {
+        // Draw ranges retain the independently bound local SDK surface IDs,
+        // not merely the package colour, owner centre or a contact hull.
+        expect(
+          new Set(slots.filter(({ owner }) => owner === asset.owner).map(({ part }) => part)),
+        ).toEqual(
+          new Set(
+            measured.native[tier].geometry.flatMap(({ surfaces }) =>
+              surfaces.map(({ slot }) => slot),
+            ),
+          ),
+        );
+      }
       for (const { owner, contact } of supported.contacts)
         dressed.push({ owner, contact: contactAt(contact, at) });
     }
@@ -315,8 +328,8 @@ async function probeMixed(
   }
 }
 
-it("can commission a genuine low-rise market frontage with separately measured street fixtures", async () => {
-  const { kit, world, genesis, street, plan, request } = await originate();
+async function commissionMarket(catalog: string, utilities: boolean) {
+  const { kit, world, genesis, street, plan, request } = await originate(catalog);
   const market = plan.districts?.find(({ zone }) => zone === "market");
   assert(market);
   const chart = (station: number) => (station + 0.5 - plan.size / 2) * plan.cellSize;
@@ -353,13 +366,40 @@ it("can commission a genuine low-rise market frontage with separately measured s
     edgeInsetMm: 18,
     verge: { widthMm: 1040, gapMm: 20 },
   };
-  const command = canonicalJson(draft);
+  const requestWater: GenerationDraft = {
+    ...draft,
+    entities: [
+      ...draft.entities,
+      { id: "public-water-fixture", type: "utility-fixtures:WaterFixture", reuse: "new" },
+    ],
+  };
+  const command = canonicalJson(utilities ? requestWater : draft);
   const before = world.captureRootCheckpoint();
+  if (!utilities) {
+    // The exact old footprint edition does not acquire a newly linked type.
+    expect(kit.metadata.packPin("utility-fixtures")).toBeUndefined();
+    expect(
+      await selectSidewalkVerge(world, canonicalJson(requestWater), window, signal),
+    ).toMatchObject({
+      kind: "Unresolved",
+    });
+    expect(world.captureRootCheckpoint()).toStrictEqual(before);
+  }
   const selected = await selectSidewalkVerge(world, command, window, signal);
   assert(selected.kind === "Witness", canonicalJson(selected));
-  expect(new Set(selected.value.bodies.map(({ type }) => type))).toEqual(
-    new Set(["civic-fixtures:Clock", "street-fixtures:Fence", "street-fixtures:Planter"]),
-  );
+  const utility = selected.value.bodies.find(({ role }) => role === "public-water-fixture");
+  const expectedTypes = [
+    "civic-fixtures:Clock",
+    "street-fixtures:Fence",
+    "street-fixtures:Planter",
+  ];
+  if (utilities) {
+    assert(utility);
+    expect(utility.provider.split(":")[0]).toBe("utility-fixtures");
+    expect(kit.metadata.isSubtype(utility.type, "utility-fixtures:WaterFixture")).toBe(true);
+    expectedTypes.push(utility.type);
+  } else expect(utility).toBeUndefined();
+  expect(new Set(selected.value.bodies.map(({ type }) => type))).toEqual(new Set(expectedTypes));
 
   // An explicit request at the already commissioned market landing is not
   // permitted merely because the neighbouring signed verge is writable.
@@ -380,14 +420,9 @@ it("can commission a genuine low-rise market frontage with separately measured s
   const saved = world.captureRootCheckpoint();
   expect(saved.batches[0]).toStrictEqual(before.batches[0]);
   expect(saved.batches).toHaveLength(2);
-  expect(saved.batches[1]?.events.map(({ kind }) => kind)).toEqual([
-    "Entity.Genesis",
-    "Asset.Bind",
-    "Entity.Genesis",
-    "Asset.Bind",
-    "Entity.Genesis",
-    "Asset.Bind",
-  ]);
+  expect(saved.batches[1]?.events.map(({ kind }) => kind)).toEqual(
+    expectedTypes.flatMap(() => ["Entity.Genesis", "Asset.Bind"]),
+  );
 
   const opened = await continueSaved(saved);
   const observed = await readPlayerSiteCompanions(opened.capability, opened.journal, signal);
@@ -407,7 +442,43 @@ it("can commission a genuine low-rise market frontage with separately measured s
   const observedPages = new Set(lots.map(({ item }) => pageOf(item.at).join(":")));
   const fixtures = await restoreSidewalkFixtures(opened.journal, signal);
   assert(fixtures);
-  expect(fixtures).toHaveLength(3);
+  expect(fixtures).toHaveLength(expectedTypes.length);
+  if (utility) {
+    const added = fixtures.find(
+      ({ asset }) => asset.owner === applied.outcome.bindings[utility.role],
+    );
+    assert(added);
+    expect(added.asset.recipe.provider).toBe(utility.provider);
+    expect(added.asset.recipe.outputType).toBe(utility.type);
+    expect(added.asset.recipe.packageDigest).toBe(kit.metadata.packPin("utility-fixtures")?.digest);
+    expect(added.measured.feet.some(({ id }) => id.startsWith("ground."))).toBe(true);
+    const { near, far } = added.measured.native;
+    const visibleParts = ({ geometry, construction }: typeof near) => {
+      const labels = new Map(construction.slots.map(({ id, part }) => [id, part]));
+      const solid = new Set(
+        construction.colliders
+          .filter(({ response }) => response === "solid")
+          .map(({ part }) => part),
+      );
+      return new Set(
+        geometry.flatMap(({ surfaces }) =>
+          surfaces.flatMap(({ slot }) => {
+            const part = labels.get(slot);
+            return part && solid.has(part) ? [part] : [];
+          }),
+        ),
+      );
+    };
+    const nearParts = visibleParts(near),
+      farParts = visibleParts(far);
+    // Foot, body and a separate upper feature need attributed solid surfaces
+    // in both tiers. This is not just the inherited acceptance metadata.
+    expect(farParts.size).toBeGreaterThan(2);
+    expect([...farParts].every((part) => nearParts.has(part))).toBe(true);
+    const faces = ({ geometry }: typeof near) =>
+      geometry.reduce((total, { indices }) => total + indices.length / 3, 0);
+    expect(faces(near)).toBeGreaterThan(faces(far));
+  }
   for (const { asset, measured } of fixtures) {
     expect(asset.frame).toBe(siteFrame);
     expect(measured.widthM).toBe(1.18);
@@ -430,4 +501,16 @@ it("can commission a genuine low-rise market frontage with separately measured s
   const coldHead = opened.journal.snapshot();
   await probeMixed(field, marketCold, observed.source, fixtures);
   expect(opened.journal.snapshot()).toStrictEqual(coldHead);
-}, 100_000);
+}
+
+it(
+  "commissions a genuine market with the retained original street stock",
+  () => commissionMarket(sidewalkVergeGroupCatalog, false),
+  100_000,
+);
+
+it(
+  "adds one independent native utility while preserving both market walks",
+  () => commissionMarket(sidewalkUtilityVergeCatalog, true),
+  100_000,
+);

@@ -19,7 +19,7 @@ import {
 } from "@scenurgy/solver";
 import type { OperationObservation } from "@scenurgy/telemetry";
 import type { WorldJournal } from "@scenurgy/world";
-import { sidewalkVergeGroupCatalog } from "../../site/sidewalk-fixtures.edition";
+import { sidewalkFixtureEdition } from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
 import { openSidewalkRead, type SidewalkAddress } from "../sidewalk-receiver";
@@ -163,7 +163,7 @@ export async function qualifySidewalkVerge(
     if (!current()) return unresolved("Stale");
     const { head } = snap;
     const authorizedWindow = vergeWindow(input);
-    if (!authorizedWindow || head.catalog !== sidewalkVergeGroupCatalog || head.revision !== 1)
+    if (!authorizedWindow || sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1)
       return unresolved("Unsupported");
     const window = authorizedWindow;
     const kit = await siteForLock(head.catalog);

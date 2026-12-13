@@ -262,3 +262,36 @@ would need independently disjoint protected access and support regions,
 joint accounting against that page's existing native stock and decoder
 budget, and a cold compositor that proves both original and added owners.
 The current page guards, retained lock and default installation are unchanged.
+
+### Independently supplied dry utilities
+
+A separate [exact V3 composition](../../site/sidewalk-fixtures.edition.ts)
+additionally links the existing Utilities Site stock (1.0.0). It changes
+neither the receiver nor the packet/owner limits. The stock package declares
+its dry bearing and capability; the common planner does not switch on a
+hydrant, outdoor tap or cabinet identity. Covers and grates that require
+cutting pavement, and pipe runs that need real terminals, are not admitted as
+freestanding verge stock. The
+[market integration](../../../../../tests/integration/player/p20-verge-market.test.ts)
+requests a fourth owner by abstract `utility-fixtures:WaterFixture`. It
+retains all six entrances and both 1.18 m sidewalks, with exact durable
+utility stock, attributed draw ranges and Havok contact in each tier.
+An installed water fitting has no pipe network, water pressure, flow or
+actor action.
+
+The old V3 catalog does not gain the new vocabulary or any new permissions.
+Creation and publication still need the explicit optional deployment.
+Ordinary Continue can open either exact Save by its original catalog, not
+through a latest-stock fallback.
+
+A real rooted Nature installation needs a different physical/visual receipt,
+not an exception to dry-fixture admission. For example the
+[branching tree](../../../../../asset-packs/nature/builders/tree/growth/stock.ts)
+has a cosmetic centre marker but deliberately no required solid footing or
+collision body. Its authored vertex pigments and atlas are not the flat
+per-batch palette accepted by the
+[current Site stock projection](../../../../../asset-packs/settlement/builders/site/fabrication.ts).
+Keeping plant geometry, material response and measured root/soil support
+as distinct, verified facts is a prerequisite for independent trees here.
+The existing planted container remains a Streetscape binding, not Nature
+stock.

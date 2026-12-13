@@ -24,10 +24,8 @@ import {
 import { WorldFault, type WorldHead, type WorldJournal } from "@scenurgy/world";
 import { deploymentHost } from "../../installed";
 import {
-  sidewalkFixtureCatalog,
+  sidewalkFixtureCatalogs,
   sidewalkFixtureEdition,
-  sidewalkVergeCatalog,
-  sidewalkVergeGroupCatalog,
 } from "../../site/sidewalk-fixtures.edition";
 import { siteForLock } from "../../site-installation";
 import { isCurrent } from "../retained-portals/custody";
@@ -283,9 +281,7 @@ export const sidewalkFixtureGeneration = deploymentHost([
       requires: ["settlement"],
       async layouts() {
         return Promise.all(
-          [sidewalkFixtureCatalog, sidewalkVergeCatalog, sidewalkVergeGroupCatalog].map(
-            async (lock) => layout(await siteForLock(lock)),
-          ),
+          sidewalkFixtureCatalogs.map(async (lock) => layout(await siteForLock(lock))),
         );
       },
     }),
@@ -396,7 +392,7 @@ export async function exportSidewalkVergeProposal(
   const { head } = snap;
   const current = () => isCurrent(journal, snap, signal);
   if (!current()) return refuse("Stale");
-  if (head.catalog !== sidewalkVergeGroupCatalog || head.revision !== 1 || head.parent)
+  if (sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1 || head.parent)
     return refuse("Unsupported");
   // Snapshot caller-owned options before any asynchronous source read.
   // Hard clear width is supplied only by the selected retained street.
@@ -478,7 +474,7 @@ export async function reviewSelectedSidewalkVerge(
   const { head } = snap;
   const current = () => isCurrent(journal, snap, signal);
   if (!current()) return refuse("Stale");
-  if (head.catalog !== sidewalkVergeGroupCatalog || head.revision !== 1 || head.parent)
+  if (sidewalkFixtureEdition(head.catalog) !== 3 || head.revision !== 1 || head.parent)
     return refuse("Unsupported");
   // Capture prior to async work. Later code uses only the freshly reproduced
   // result, never provider selectors or poses from the caller's advisory copy.
@@ -541,7 +537,7 @@ export async function applyReviewedSidewalkVerge(
   issuedSelections.delete(approval);
   const stop = AbortSignal.any([signal, bound.lifetime]);
   const current = () => isCurrent(journal, bound.review, stop);
-  if (!current() || journal.head().catalog !== sidewalkVergeGroupCatalog) return refuse("Stale");
+  if (!current() || journal.head().catalog !== bound.kit.metadata.lock) return refuse("Stale");
   // Same exact existing layout factory. This host-only instance additionally
   // narrows the approved provider and physical result; it cannot parse another
   // command or install a new edition on a journal.

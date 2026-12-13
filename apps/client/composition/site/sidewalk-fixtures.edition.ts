@@ -14,12 +14,9 @@ export const sidewalkVergeCatalog =
 export const sidewalkVergeGroupCatalog =
   "b3a21731056da669eaf897bcfa29c91734474bf1d61ab38b9d3b97f03da26ad6";
 
-export function sidewalkFixtureEdition(catalog: string): FixtureEdition | undefined {
-  if (catalog === sidewalkFixtureCatalog) return 1;
-  if (catalog === sidewalkVergeCatalog) return 2;
-  if (catalog === sidewalkVergeGroupCatalog) return 3;
-  return undefined;
-}
+/** Same V3 receivers and limits, but with the additional independent dry utilities. */
+export const sidewalkUtilityVergeCatalog =
+  "386e8c1632806e9830dda7a576867581038e2d109b87ef93c891796fb02c322e";
 
 /** @param verge - Select true measured-width walks, never a mutable default. */
 export function installSidewalkFixtureEdition(verge = false) {
@@ -29,7 +26,14 @@ export function installSidewalkFixtureEdition(verge = false) {
 /** @returns Exact dormant edition, not an active generation default. */
 export const installSidewalkVergeGroupEdition = () => pinnedSidewalk(3);
 
-async function pinnedSidewalk(edition: FixtureEdition) {
+/** @returns Optional exact V3 composition. No default writer or stock changes. */
+export const installSidewalkUtilityVergeEdition = () =>
+  pinnedSidewalk(3, [["utility-fixtures", "1.0.0"]]);
+
+async function pinnedSidewalk(
+  edition: FixtureEdition,
+  additional: readonly (readonly [namespace: string, version: string])[] = [],
+) {
   const [{ installPinnedSiteProviders }, fixtures] = await Promise.all([
     import("../site-installation"),
     import("../transport/sidewalk-fixtures/contract"),
@@ -55,6 +59,7 @@ async function pinnedSidewalk(edition: FixtureEdition) {
       ["urbanblocks", "1.0.0"],
       ["urbanpairs", "1.0.0"],
       ["urbanrims", edition > 1 ? "1.2.0" : "1.1.0"],
+      ...additional,
     ],
     [
       edition === 3
@@ -69,8 +74,36 @@ async function pinnedSidewalk(edition: FixtureEdition) {
 const companions = () =>
   import("../transport/sidewalk-fixtures/continue").then((m) => m.readSidewalkCompanions);
 
-export default [
-  { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition, companions },
-  { catalog: sidewalkVergeCatalog, load: () => installSidewalkFixtureEdition(true), companions },
-  { catalog: sidewalkVergeGroupCatalog, load: installSidewalkVergeGroupEdition, companions },
-] satisfies readonly SiteEditionLink[];
+const sidewalkEditions = [
+  { catalog: sidewalkFixtureCatalog, load: installSidewalkFixtureEdition, companions, fixture: 1 },
+  {
+    catalog: sidewalkVergeCatalog,
+    load: () => installSidewalkFixtureEdition(true),
+    companions,
+    fixture: 2,
+  },
+  {
+    catalog: sidewalkVergeGroupCatalog,
+    load: installSidewalkVergeGroupEdition,
+    companions,
+    fixture: 3,
+  },
+  {
+    catalog: sidewalkUtilityVergeCatalog,
+    load: installSidewalkUtilityVergeEdition,
+    companions,
+    fixture: 3,
+  },
+] satisfies readonly (SiteEditionLink & { readonly fixture: FixtureEdition })[];
+
+/** Only exact checked-in editions bind this reviewed capability. Neither an
+ * arbitrary catalog with similar types nor a newer active stock set can use it. */
+export const sidewalkFixtureCatalogs = Object.freeze(
+  sidewalkEditions.map(({ catalog }) => catalog),
+);
+
+export function sidewalkFixtureEdition(catalog: string): FixtureEdition | undefined {
+  return sidewalkEditions.find((row) => row.catalog === catalog)?.fixture;
+}
+
+export default sidewalkEditions;
