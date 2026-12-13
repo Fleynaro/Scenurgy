@@ -4,7 +4,7 @@ import { siteRangeBehavior, type Cell, type SiteGeometry } from "@scenurgy/settl
 import { frontierSide } from "@scenurgy/settlement-pack/frontier";
 import type { BearingClearance } from "@scenurgy/settlement-pack/transport/bearing";
 import type { SiteContactSource } from "../physical-surfaces";
-import type { Sheet } from "./streams";
+import { isWetCourseSurface, type Sheet } from "./streams";
 
 const axes = [0, 1, 2] as const;
 const horizontal = [0, 2] as const;
@@ -87,6 +87,7 @@ export function observeRoadObstructions(
   geometry: SiteGeometry,
   contacts: readonly SiteContactSource[],
   signal: AbortSignal,
+  wetCourse = false,
 ): ObstructionRead {
   const nativeRoot = contacts.find(({ owner }) => owner === null);
   if (!nativeRoot) return undefined;
@@ -101,7 +102,11 @@ export function observeRoadObstructions(
       const behavior = siteRangeBehavior(batch, part);
       const end = root + 3 * part.faceCount;
       const ownerlessSolid = part.owner === null && behavior.solid;
-      const substrate = part.owner === null && (part.part === "ground" || part.part === "path");
+      const substrate =
+        part.owner === null &&
+        (part.part === "ground" ||
+          part.part === "path" ||
+          (wetCourse && (part.part === "bank" || isWetCourseSurface(batch.material, part.part))));
       if (!substrate && (behavior.opaque || behavior.solid)) {
         const span = (part.owner !== null && owners.get(part.owner)) || empty();
         if (

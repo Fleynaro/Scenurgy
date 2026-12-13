@@ -22,7 +22,7 @@ import {
 } from "../../rendering/site/transport/clearance";
 import { withRoadClearanceEvidence } from "../../rendering/site/transport/clearance-policy";
 import type { GroundedDistrictSurvey } from "@scenurgy/settlement-pack/transport/grounded-district";
-import { splitRoadSheets } from "../../rendering/site/transport/streams";
+import { splitRoadSheets, splitWetCourse } from "../../rendering/site/transport/streams";
 
 type OpticsCapture = ReturnType<WorldJournal["snapshot"]> & {
   readonly signal: AbortSignal;
@@ -82,6 +82,7 @@ export async function readIndexedRoadSite(
   current: () => boolean,
   signal: AbortSignal,
   includeSiteOwners = false,
+  includeWetCourse = false,
 ) {
   if (!current()) return;
   const read = await restoreSite(
@@ -114,10 +115,11 @@ export async function readIndexedRoadSite(
   const roots = surfaces?.contacts.filter(({ owner }) => owner === null) ?? [];
   const body = roots[0];
   if (!surfaces || !body || roots.length !== 1 || !current()) return;
-  const obstructions = observeRoadObstructions(near, surfaces.contacts, signal);
+  const wet = includeWetCourse ? splitWetCourse(near, body, signal) : undefined;
+  const obstructions = observeRoadObstructions(near, surfaces.contacts, signal, !!wet);
   const sheets = splitRoadSheets(near, body);
   if (!sheets || !obstructions || typeof obstructions === "string") return;
-  return { plan, near, obstructions, sheets };
+  return { plan, near, obstructions, sheets, wet };
 }
 
 export type IndexedRoadTraffic = Pick<

@@ -1,5 +1,6 @@
 import { canonicalHash } from "@scenurgy/contracts";
 import type { DurableId, Vec3 } from "@scenurgy/contracts";
+import { buildBridge } from "@scenurgy/routes-pack/bridges";
 import { buildRoadway, roadSection, roadSettings } from "@scenurgy/routes-pack/roadway";
 import type { RoadEdits } from "@scenurgy/routes-pack/roadway";
 import type { Point } from "@scenurgy/routes-pack/core";
@@ -206,6 +207,87 @@ export async function materializeNativeRoadStrip(
   if (!geometry || !collision) return { kind: "Rejected", reason: "Budget" } as const;
   const layer: RampLayer = { frame, geometry, collision };
   return { kind: "Built" as const, native, layer, placement, gradeLimit: settings.gradeLimit };
+}
+
+/** Materialize native Routes slab construction at two exact deck-top ports.
+ * No wet support or occupancy comes from this mesh/recipe. This provider has
+ * no permission to manufacture piers over an unobserved submerged bed. */
+export async function materializeNativeBridgeDeck(
+  input: {
+    readonly fromMm: Vec3;
+    readonly toMm: Vec3;
+    readonly frame: DurableId;
+    readonly widthMm: number;
+    readonly depthMm: number;
+  },
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const { fromMm: a, toMm: b, frame, widthMm, depthMm } = input;
+  const alongX = a[0] !== b[0] && a[2] === b[2],
+    alongZ = a[2] !== b[2] && a[0] === b[0],
+    axis = alongX ? 0 : 2,
+    run = b[axis] - a[axis];
+  if (
+    (!alongX && !alongZ) ||
+    a[1] !== b[1] ||
+    ![...a, ...b].every(
+      (n) => Number.isSafeInteger(n) && n % 125 === 0 && Math.abs(n) <= maxRunMm,
+    ) ||
+    !Number.isSafeInteger(widthMm) ||
+    widthMm % 250 ||
+    widthMm < 2000 ||
+    widthMm > 4000 ||
+    !Number.isSafeInteger(depthMm) ||
+    depthMm % 125 ||
+    depthMm < 250 ||
+    depthMm > 1000 ||
+    Math.abs(run) < 2000 ||
+    Math.abs(run) > maxRunMm
+  )
+    return { kind: "Rejected", reason: "Profile" } as const;
+  const at: Point = [a[0] / 1000, a[1] / 1000, a[2] / 1000],
+    sign = Math.sign(run);
+  // Cardinal sign/swizzle leaves both old Float32 cut coordinates unchanged.
+  const world = ([x, y, z]: Point): Point =>
+    alongX
+      ? [at[0] + sign * z, at[1] + y, at[2] - sign * x]
+      : [at[0] + sign * x, at[1] + y, at[2] + sign * z];
+  let native: Awaited<ReturnType<typeof buildBridge>>;
+  try {
+    native = await buildBridge(
+      { length: Math.abs(run) / 1000 },
+      widthMm / 1000,
+      {
+        depth: depthMm / 1000,
+        piers: 0,
+        railHeight: 0,
+        railRows: 0,
+        girderDepth: 0,
+        girderCount: 0,
+      },
+      0,
+      signal,
+    );
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof RangeError) return { kind: "Rejected", reason: "Profile" } as const;
+    throw error;
+  }
+  if (
+    native.supports.length ||
+    native.ports.length !== 2 ||
+    !native.ports.every(
+      ({ center, width }, i) =>
+        width * 1000 === widthMm &&
+        world(center).every((v, k) => v * 1000 === (i === 0 ? a : b)[k]),
+    )
+  )
+    return { kind: "Rejected", reason: "Profile" } as const;
+  const geometry = toVisible(native.meshes, world),
+    collision = toCollision(native.contact, world);
+  if (!geometry || !collision) return { kind: "Rejected", reason: "Budget" } as const;
+  return { kind: "Built" as const, native, layer: { frame, geometry, collision } };
 }
 
 /** Materialize an independently installed Routes course between retained same-level

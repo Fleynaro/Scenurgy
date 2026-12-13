@@ -4,17 +4,21 @@ import { canonicalHash, parseLocalId, type DurableId } from "@scenurgy/contracts
 import { sealNumericMeshBuffer } from "@scenurgy/generation";
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
 import type { AssetBinding, WorldHead } from "@scenurgy/world";
-import { routeConnect } from "./native-connect-contract";
-import type { NativeConnectDemand, measureNativeConnection } from "./native-connect-geometry";
+import type { NativeRouteSymbols } from "./native-connect-contract";
+import type { BearingContributor } from "@scenurgy/settlement-pack/transport/bearing";
+
+export interface MeasuredNativeRoute {
+  readonly parts: Readonly<Record<string, BearingContributor>>;
+  readonly fingerprint: string;
+}
 
 const pose: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
 const axes = [0, 1, 2] as const;
-type Measured = NonNullable<Awaited<ReturnType<typeof measureNativeConnection>>>;
-export interface NativeConnectReceipt {
+export interface NativeConnectReceipt<Demand> {
   readonly version: 1;
   readonly source: DurableId;
   readonly sourceRecipe: string;
-  readonly demand: NativeConnectDemand;
+  readonly demand: Demand;
   readonly witness: string;
 }
 
@@ -53,18 +57,22 @@ function draw(id: GeometryBatch["id"], mesh: RouteMesh): GeometryBatch {
 
 /** A single World owner with the two measured approach parts and actual native
  * Routes stock. All three private shapes are independently indexed and rebuilt. */
-export async function bindNativeConnection(
+export async function bindNativeConnection<Demand>(
   head: Pick<WorldHead, "catalog">,
   intent: string,
   packageDigest: string,
   owner: DurableId,
-  proof: Measured,
-  receipt: NativeConnectReceipt,
+  proof: MeasuredNativeRoute,
+  receipt: NativeConnectReceipt<Demand>,
+  symbols: NativeRouteSymbols,
 ) {
   const part = Object.entries(proof.parts).map(([name, piece]) => ({
     id: parseLocalId(name, ""),
     piece,
   }));
+  const frame = part[0]?.piece.frame;
+  if (!frame || part.some(({ piece }) => piece.frame !== frame))
+    throw new RangeError("Missing native route frame");
   const geometry = part.map(({ id, piece }) => draw(id, piece.geometry));
   const min: [number, number, number] = [Infinity, Infinity, Infinity],
     max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -78,57 +86,58 @@ export async function bindNativeConnection(
           min[k] = Math.min(min[k], n);
           max[k] = Math.max(max[k], n);
         }
-  const construction: AssetConstruction & { readonly routeConnect: NativeConnectReceipt } = {
-    schemaVersion: 1,
-    bounds: { min, max },
-    accuracy: "exact",
-    parts: part.map(({ id }) => ({ id, type: routeConnect.type, pose })),
-    slots: part.map(({ id }) => ({
-      id,
-      part: id,
-      optical: { kind: "opaque" },
-      appearance: routeConnect.finish,
-      substance: routeConnect.material,
-    })),
-    attachments: [],
-    supports: [],
-    body: { kind: "static" },
-    colliders: await Promise.all(
-      part.map(async ({ id, piece: { collision } }) => ({
+  const construction: AssetConstruction & { readonly routeConnect: NativeConnectReceipt<Demand> } =
+    {
+      schemaVersion: 1,
+      bounds: { min, max },
+      accuracy: "exact",
+      parts: part.map(({ id }) => ({ id, type: symbols.type, pose })),
+      slots: part.map(({ id }) => ({
         id,
         part: id,
-        pose,
-        response: "solid" as const,
-        shape: {
-          kind: "mesh" as const,
-          digest: await canonicalHash(
-            await Promise.all([
-              sealNumericMeshBuffer(collision.positions),
-              sealNumericMeshBuffer(collision.indices),
-            ]),
-          ),
-        },
+        optical: { kind: "opaque" },
+        appearance: symbols.finish,
+        substance: symbols.material,
       })),
-    ),
-    fracture: { kind: "none", reason: routeConnect.static },
-    lods: [
-      {
-        level: 0,
-        deviation: 0,
-        maxTriangles: geometry.reduce((n, b) => n + b.indices.length / 3, 0),
-        maxBytes: geometry.reduce(
-          (n, b) => n + b.positions.byteLength + b.normals.byteLength + b.indices.byteLength,
-          0,
-        ),
-        exactParts: part.map(({ id }) => id),
-        ports: [],
-      },
-    ],
-    routeConnect: receipt,
-  };
+      attachments: [],
+      supports: [],
+      body: { kind: "static" },
+      colliders: await Promise.all(
+        part.map(async ({ id, piece: { collision } }) => ({
+          id,
+          part: id,
+          pose,
+          response: "solid" as const,
+          shape: {
+            kind: "mesh" as const,
+            digest: await canonicalHash(
+              await Promise.all([
+                sealNumericMeshBuffer(collision.positions),
+                sealNumericMeshBuffer(collision.indices),
+              ]),
+            ),
+          },
+        })),
+      ),
+      fracture: { kind: "none", reason: symbols.static },
+      lods: [
+        {
+          level: 0,
+          deviation: 0,
+          maxTriangles: geometry.reduce((n, b) => n + b.indices.length / 3, 0),
+          maxBytes: geometry.reduce(
+            (n, b) => n + b.positions.byteLength + b.normals.byteLength + b.indices.byteLength,
+            0,
+          ),
+          exactParts: part.map(({ id }) => id),
+          ports: [],
+        },
+      ],
+      routeConnect: receipt,
+    };
   const recipe = await sealAssetRecipe({
-    provider: routeConnect.provider,
-    outputType: routeConnect.type,
+    provider: symbols.provider,
+    outputType: symbols.type,
     catalog: head.catalog,
     packageDigest,
     dependencyFingerprint: intent,
@@ -144,7 +153,7 @@ export async function bindNativeConnection(
   const asset: AssetBinding = {
     schemaVersion: 1,
     owner,
-    frame: proof.parts.road.frame,
+    frame,
     pose,
     recipe,
   };

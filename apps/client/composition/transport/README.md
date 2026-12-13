@@ -238,3 +238,33 @@ unavailable bedding, stale commands and a stopped F11 write. The
 [Chromium Continue proof](../../../../tests/browser/native-connect-continue.spec.ts)
 opens a real saved World, picks all three parts, independently checks their
 visible/paving contact agreement and leaves the source checkpoint unchanged.
+
+## Opt in to a measured wet clear span
+
+[The separate wet edition](../site/native-bridge.edition.ts) keeps the same exact
+underlying supplier list, but adds the standalone `routebridge:cross` grant. Its
+[host](native-bridge.ts) requires one exact successful review before a write may
+claim a command. The same [normal coordinator](native-route-publisher.ts)
+remeasures both surfaces and occupancy at F11; no second writer, default
+activation or menu entry is installed.
+
+A request chooses two opposite free dry pavement ends on the same surveyed
+level, clear lane width, headroom, approach grade, water clearance, minimum
+bearing length, slab depth and pier count. The publisher preserves both exact
+old pavement lips and the full original Site binding. One new World owner
+provides a native Routes bridge slab and two literal supported approaches. It
+checks the complete optical and collision underside against both full-width dry
+bank seats, the bridge deck and approaches against the original surrounding
+indexed terrain, and a full-width band of actual retained water beneath the
+center of the span. Water is optical and separate from supporting soil; lifted
+ripples cannot become either coverage or bearing evidence. A missing bank,
+foreign envelope, existing bridge, inadequate indexed water clearance or
+interrupted seam is not repaired by rewriting the old World.
+
+This bounded local policy supports one straight level pierless span up to 64 m.
+A nonzero pier count is refused because this Site does not have submerged solid
+bearing strata. No piers, structural load certification, guided motion or Player
+activation are inferred. [Focused World tests](../../../../tests/integration/spatial/native-bridge-world.test.ts)
+cover two axes and pitches, cold child replay, atomic refusal and negative
+controls that move actual water or native ground while retaining the same
+coarse wet flags.

@@ -134,6 +134,9 @@ export interface GenerationCoordinatorOptions {
    * Requires an exact review; ordinary retryable deliveries keep their claim.
    * A mixed installation can select this policy per admitted ticket before any claim. */
   readonly finalizeUnpublishedReview?: boolean | ((ticket: GenerationTicket) => boolean);
+  /** A separately deployed capability may require an exact host review before
+   * claiming a command. Ordinary unreviewed/retryable clients remain unchanged. */
+  readonly requireGenerationReview?: (ticket: GenerationTicket) => boolean;
   /** @param phase - Stable operation name. @returns Optional explicitly parented observation. */
   readonly observe?: (phase: "generation.execute") => OperationObservation;
 }
@@ -306,6 +309,8 @@ export class GenerationCoordinator {
     )
       return { kind: "Unresolved", reason: "Stale" };
     requireSameBase(ticket.head, snapshot.head);
+    if (!review && this.options.requireGenerationReview?.(ticket))
+      throw new WorldFault("Unauthorized", "An exact review is required for this generation");
     const grant = this.execution.authorize(ticket, snapshot, delivery);
     if (grant === undefined)
       throw new WorldFault("Unauthorized", "No grant for generation execution");

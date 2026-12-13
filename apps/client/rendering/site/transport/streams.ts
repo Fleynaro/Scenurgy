@@ -1,5 +1,9 @@
 import type { RouteMesh } from "@scenurgy/generation/routes/mesh";
-import { siteSurfaceBehavior, type SiteGeometry } from "@scenurgy/settlement-pack";
+import {
+  siteSurfaceBehavior,
+  type SiteGeometry,
+  type SiteMaterial,
+} from "@scenurgy/settlement-pack";
 import { packetHash } from "../../../compute/site/packet";
 import type { SiteContactSource } from "../physical-surfaces";
 
@@ -116,4 +120,62 @@ export function copySheet(source: Sheet): Sheet {
     indices: m.indices.slice(),
   });
   return { geometry: copy(source.geometry), collision: copy(source.collision) };
+}
+
+const courseWater = new Set(["water", "shallows", "cascade"]);
+export const isWetCourseSurface = (material: SiteMaterial, part: string) =>
+  material === "water" && courseWater.has(part);
+
+/** Classify actual wet surfaces, not visually lifted ripple overlays. Bank
+ * triangles remain independent native soil; even a perfect fluid sheet cannot
+ * become a supporting contact or be inferred from a tile label alone. */
+export function splitWetCourse(
+  page: SiteGeometry,
+  physical: SiteContactSource,
+  signal: AbortSignal,
+) {
+  if (physical.owner !== null || page.nextSurface !== undefined) return;
+  const banks = pair(),
+    water = new Excerpt();
+  let cursor = 0;
+  for (const batch of page.batches) {
+    signal.throwIfAborted();
+    banks.geometry.nextDraw();
+    water.nextDraw();
+    for (const part of batch.parts) {
+      if (part.owner !== null) continue;
+      const n = part.faceCount * 3;
+      const first = part.firstFace * 3;
+      const solid = siteSurfaceBehavior(batch.material, part.part).solid;
+      if (solid && cursor + n > physical.indices.length) return;
+      if (part.part === "ground" || part.part === "bank") {
+        if (!solid) return;
+        for (let k = 0; k < n; k++) {
+          const v = batch.indices[first + k],
+            i = physical.indices[cursor + k];
+          if (v === undefined || i === undefined) return;
+          for (const axis of [0, 1, 2] as const) {
+            const a = batch.positions[3 * v + axis];
+            if (a === undefined || !Number.isFinite(a) || a !== physical.positions[3 * i + axis])
+              return;
+          }
+          banks.geometry.add(batch, v);
+          banks.collision.add(physical, i);
+        }
+      } else if (isWetCourseSurface(batch.material, part.part)) {
+        if (solid) return;
+        for (let k = 0; k < n; k++) {
+          const i = batch.indices[first + k];
+          if (i === undefined) return;
+          water.add(batch, i);
+        }
+      }
+      if (solid) cursor += n;
+    }
+  }
+  if (cursor !== physical.indices.length) return;
+  const fluid = water.mesh(),
+    ground = { geometry: banks.geometry.mesh(), collision: banks.collision.mesh() };
+  if (!fluid.indices.length || !ground.geometry.indices.length) return;
+  return { fluid, ground };
 }

@@ -3,7 +3,7 @@ import type { SiteEditionLink } from "./editions";
 /** v1 extends Standard 7bb1d19, without taking any new defaults installed since. */
 export const nativeConnectCatalog =
   "785c2befe8538065100055c6e4bfc4ed9b169cd670a26e19317c30972c9bee16";
-const nativeV1 = [
+export const nativeStandardPins = [
   ["blockstreet", "1.0.0"],
   ["built", "1.0.0"],
   ["civic-fixtures", "1.0.0"],
@@ -43,7 +43,7 @@ export default [
         import("../site-installation"),
         import("../transport/native-connect-contract"),
       ]);
-      return installPinnedSiteProviders(nativeV1, [nativeConnectSitePack]);
+      return installPinnedSiteProviders(nativeStandardPins, [nativeConnectSitePack]);
     },
   },
 ] satisfies readonly SiteEditionLink[];

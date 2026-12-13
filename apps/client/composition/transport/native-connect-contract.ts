@@ -5,6 +5,8 @@ import {
   parseDurableId,
   parseLocalId,
   parseSymbol,
+  type LocalId,
+  type QualifiedSymbol,
 } from "@scenurgy/contracts";
 import type { DurableId, GenerationDraft, GenerationIR } from "@scenurgy/contracts";
 import {
@@ -66,6 +68,19 @@ export const nativeConnectSitePack: SiteProviderPack = freezeData({
       "Station X and Z of each existing dry road end, width and headroom in millimetres, maximum approach grade in parts per thousand. Requires explicit host deployment.",
   },
 });
+/** The installed recipe pins these semantic and physical binding identities;
+ * the Director can only choose documented numeric parameters. */
+export interface NativeRouteSymbols {
+  readonly namespace: string;
+  readonly role: LocalId;
+  readonly operation: QualifiedSymbol;
+  readonly provider: QualifiedSymbol;
+  readonly type: QualifiedSymbol;
+  readonly material: QualifiedSymbol;
+  readonly finish: QualifiedSymbol;
+  readonly static: QualifiedSymbol;
+}
+
 const region = { frame: siteFrame, min: [-64, -64, -64], max: [64, 64, 64] } as const;
 const commit = {
   extent: "declaredRoles",
@@ -79,6 +94,22 @@ export function nativeConnectDraft(
   commandId: DurableId,
   input: NativeConnectDemand,
 ): GenerationDraft {
+  return nativeRouteDraft(head, commandId, routeConnect, [
+    ...input.stations[0],
+    ...input.stations[1],
+    input.widthMm,
+    input.headroomMm,
+    input.gradePermille,
+  ]);
+}
+
+/** Common exact wire contract with a separately installed semantic capability. */
+export function nativeRouteDraft(
+  head: WorldHead,
+  commandId: DurableId,
+  symbols: NativeRouteSymbols,
+  fields: readonly number[],
+): GenerationDraft {
   return {
     schemaVersion: 1,
     op: "World.Generate",
@@ -91,18 +122,8 @@ export function nativeConnectDraft(
     context: siteContext,
     scope: { ...region, unit: "m" },
     commit,
-    entities: [{ id: role, type: routeConnect.type, reuse: "new" }],
-    constraints: [
-      author.require(
-        identifier,
-        operation,
-        ...input.stations[0],
-        ...input.stations[1],
-        input.widthMm,
-        input.headroomMm,
-        input.gradePermille,
-      ),
-    ],
+    entities: [{ id: symbols.role, type: symbols.type, reuse: "new" }],
+    constraints: [author.require(identifier, symbols.operation, ...fields)],
   };
 }
 
@@ -154,6 +175,12 @@ export function normalizeNativeDemand(fields: readonly unknown[]): NativeConnect
   };
 }
 export function readNativeDemand(ir: GenerationIR) {
+  const fields = readNativeRouteFields(ir, routeConnect);
+  return fields && normalizeNativeDemand(fields);
+}
+
+/** Same admission constraints, no operation-level widening or implicit defaults. */
+export function readNativeRouteFields(ir: GenerationIR, symbols: NativeRouteSymbols) {
   const [entry, extra] = ir.constraints,
     [r, other] = ir.entities;
   if (
@@ -161,8 +188,8 @@ export function readNativeDemand(ir: GenerationIR) {
     extra ||
     !r ||
     other ||
-    r.id !== role ||
-    r.type !== routeConnect.type ||
+    r.id !== symbols.role ||
+    r.type !== symbols.type ||
     r.reuse !== "new" ||
     r.subject ||
     r.design ||
@@ -171,7 +198,7 @@ export function readNativeDemand(ir: GenerationIR) {
     entry.strength !== "hard" ||
     entry.inherited ||
     entry.expression.kind !== "call" ||
-    entry.expression.op !== operation ||
+    entry.expression.op !== symbols.operation ||
     ir.expectedRevision !== 1 ||
     ir.effectiveSeed !== ir.seed ||
     ir.rules.length ||
@@ -181,7 +208,5 @@ export function readNativeDemand(ir: GenerationIR) {
     canonicalJson(ir.commit) !== canonicalJson(commit)
   )
     return;
-  return normalizeNativeDemand(
-    entry.expression.args.map((a) => (a.kind === "literal" ? a.value : undefined)),
-  );
+  return entry.expression.args.map((a) => (a.kind === "literal" ? a.value : undefined));
 }
