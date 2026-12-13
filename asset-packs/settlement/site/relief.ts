@@ -17,6 +17,9 @@ export interface SiteGroundProvider {
   readonly finish?: "woodland/v1" | "woodland/v2" | "woodland/v3" | "woodland/v4";
   /** Optional hydrograph owns grades, not water membership or road layout. */
   readonly drainage?: "headwaters/v1" | "headwaters/v2";
+  /** Versioned interior water sheet. The hydrograph still owns every
+   * surveyed head and the original clipping contract owns both banks. */
+  readonly cascade?: "spill/v1";
   /** Optional height transition on free dry ground. The second edition
    * also grades the full approach at a subtractive ground joint. */
   readonly shoulder?: "upland/v1" | "upland/v2";

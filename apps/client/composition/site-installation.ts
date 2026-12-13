@@ -392,6 +392,33 @@ const historical: readonly {
       "streetribbons",
     ],
   },
+  {
+    // Exact metric street frontage with the original subalpine water surface.
+    lock: "b5e095c7483fa6b4d0bbb34a576fa4c608fad47475e2264a1c9ffba002b6cdd3",
+    versions: {
+      ...firstOutdoorVersions,
+      habitat: "1.5.0",
+      rift: "1.2.0-4500.205.either.4850.38",
+      "street-fixtures": "1.1.0",
+      rooms: "1.2.0",
+      palette: "1.1.0",
+    },
+    namespaces: [
+      ...firstOutdoorStock,
+      "blockstreet",
+      "palette",
+      "urbanblocks",
+      "parcelinfill",
+      "rooms",
+      "furnish",
+      "props",
+      "rift",
+      "orientation",
+      "streetsections",
+      "streetribbons",
+      "streetfronts",
+    ],
+  },
 ];
 let older: Promise<readonly SiteInstallation[]> | undefined;
 /** @returns Verified older deployments, excluding the active lock. Both host dispatch

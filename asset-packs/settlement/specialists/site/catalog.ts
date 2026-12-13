@@ -342,6 +342,7 @@ export {
   foothillSitePack,
   highlandSitePack,
   subalpineSitePack,
+  cascadeSitePack,
 } from "./habitat";
 export {
   avenueSitePack,

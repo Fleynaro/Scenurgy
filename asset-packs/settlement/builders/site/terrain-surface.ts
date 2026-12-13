@@ -1,3 +1,4 @@
+import { spillSheet, type SpillReach } from "./cascade";
 import type { SitePlan } from "../../site/model";
 import type { SiteGroundProvider } from "../../site/relief";
 import { habitatFinish } from "@scenurgy/nature-pack/landscape";
@@ -209,8 +210,9 @@ export function shoreEdge(
   }
   return out;
 }
-/** Emit true wet and dry polygons separately. @param s - Global frame. @param nodes - CCW planar support triangle. */
-function triangle(s: Stock, nodes: readonly GroundSample[]): void {
+/** Emit true wet and dry polygons separately. @param s - Global frame. @param nodes - CCW planar support triangle.
+ * @param spill - Optional interior transition; only receives clipped water. */
+function triangle(s: Stock, nodes: readonly GroundSample[], spill?: SpillReach): void {
   const dry: GroundSample[] = [],
     wet: GroundSample[] = [];
   for (let i = 0; i < 3; i++) {
@@ -251,6 +253,12 @@ function triangle(s: Stock, nodes: readonly GroundSample[]): void {
     );
   }
   if (wet.length >= 3) {
+    // Clip ONCE. The shared bank positions above remain authoritative,
+    // including for bank support and the opaque boundary of the water.
+    if (spill) {
+      spillSheet(s, spill, wet);
+      return;
+    }
     // Aeration belongs to the steep *indexed* face, not a transparent
     // billboard. The material remains observable but is never a floor.
     const cascade = wet.some((p, i) => {
@@ -281,7 +289,8 @@ function triangle(s: Stock, nodes: readonly GroundSample[]): void {
 /** Refine quads intersecting water or bounded transport cuts. A smooth bilinear sign
  * field rounds shores while preserving the classification at each declared station.
  * @param s - Global frame. @param a - Upper-left corner. @param b - Lower-left.
- * @param c - Lower-right. @param d - Upper-right. @param bed - Optional cut beneath walking surfaces. */
+ * @param c - Lower-right. @param d - Upper-right. @param bed - Optional cut beneath walking surfaces.
+ * @param spill - Optional paired interior reach, never a road or rim. */
 export function terrainQuad(
   s: Stock,
   a: GroundSample,
@@ -289,6 +298,7 @@ export function terrainQuad(
   c: GroundSample,
   d: GroundSample,
   bed?: (point: SitePoint) => SitePoint,
+  spill?: SpillReach,
 ): void {
   // A change in width within open water must not subdivide an entire lake.
   const uniform = [b, c, d].every((p) => p.field * a.field > 0);
@@ -336,8 +346,8 @@ export function terrainQuad(
         C = grid[k + count + 1],
         D = grid[k + 1];
       if (A && B && C && D) {
-        triangle(s, [A, B, C]);
-        triangle(s, [A, C, D]);
+        triangle(s, [A, B, C], spill);
+        triangle(s, [A, C, D], spill);
       }
     }
 }

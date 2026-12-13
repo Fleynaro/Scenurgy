@@ -2,6 +2,12 @@
 
 [Integration suite map](../README.md)
 
+[Graded cascades](spill.test.ts) compare the 1.5 and 1.6 installations on
+the same cold river, including a narrow cave walk and bridge controls.
+The [independent mesh check](spill-measure.ts) cancels oriented wet edges,
+compares dry bytes, samples the real profile and checks optical hits against
+Havok misses. See the [paired captures](../../../asset-packs/settlement/builders/site/README.md#graded-cascades).
+
 [Modular wing services](wing-services.test.ts) commissions an abstract interior,
 a desk, a paired seat and freestanding storage from three independent packs. It
 proves the road seam and stair route, reopens both detail tiers from a cold World,

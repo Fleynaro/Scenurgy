@@ -3,6 +3,7 @@ import { footways, pavingTint } from "./street-section";
 import { pavedSill } from "./shell";
 import { hasFrontage } from "./frontage";
 import { roadBed } from "./roadbed";
+import { spillReaches } from "./cascade";
 import {
   deckChamfer,
   roadSection,
@@ -116,6 +117,9 @@ export function land(
   registry: SiteStockRegistry,
 ): void {
   const mask = joints(p, registry);
+  // Only retained interior drops carry a surveyed hydrograph. A signed
+  // continuation, half-pitch rim or bed cut never receives this treatment.
+  const falls = registry.landscape?.cascade && spillReaches(p);
   const finish = registry.landscape?.finish;
   // Only the new ground-joint edition needs an exterior profile deep enough
   // for subterranean chambers. Preserve the historical frame everywhere else.
@@ -134,7 +138,15 @@ export function land(
         d = sample(x1, z0, p, finish, 0, 0, drainage);
       const seed = (noise(p.seed, x, z) * 0x7fffffff) | 0;
       const bed = roadBed(p, x, z);
-      terrainQuad(s, a, b, c, d, bed);
+      terrainQuad(
+        s,
+        a,
+        b,
+        c,
+        d,
+        bed,
+        falls && x >= 0 && z >= 0 ? falls.get(x + p.size * z) : undefined,
+      );
       const edge = (u: GroundSample, v: GroundSample) => {
         const points = shoreEdge(
           u,

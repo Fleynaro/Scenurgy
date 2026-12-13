@@ -486,3 +486,49 @@ The other seed uses camera (13,56,-77), target (3,10,5), FOV 0.77.
 These are finite local views. The step in the river remains visibly planar,
 the crowns are stylised and the outer land section is exposed. Neither
 full drainage simulation nor mobile performance is certified here.
+
+### Graded cascades
+
+Install [`cascadeSitePack`](../../specialists/site/habitat.ts) (1.6.0) in
+place of `subalpineSitePack` (1.5.0) to opt into `spill/v1`. The field,
+paint, resident trees and `headwaters/v2` grades are unchanged. Do not
+reinterpret a saved 1.5 catalogue as 1.6, even when its river is flat.
+
+The [hydrograph](../../site/flow.ts) spends 68% of the available head at
+an eligible straight reach. The older surface spends this drop within
+13% of a pitch. Its two hard rows looked like a single rectangular slab.
+The new [sheet](cascade.ts) operates **after** [bank clipping](terrain-surface.ts).
+Both sides read one directed frame. Local grade and relative bank height
+vary the onset and share of two overlapping smooth descents across the
+stream. Only interior wet vertices move vertically. Station heads, XZ
+coverage, shared dry edges and the inlet and outlet stay fixed. A rim,
+road, secondary wet branch or missing side rules out the whole treatment.
+A clipped triangle produces at most 16 faces at either LOD. No additional
+scene material, particle system, post-effect or rigid sheet is used.
+
+[Cold checks](../../../../tests/integration/settlement/spill.test.ts)
+compare both locks, live and cold output, dry material bytes, projected area,
+the full oriented wet boundary, centreline and cross-channel elevations.
+[Native and optical queries](../../../../tests/integration/settlement/spill-measure.ts)
+hit the drawn cascade but find no walkable water. The additional survey
+matrix varies both axes, pitch, height and registered bridges. A separate
+river-and-cave case walks the actual narrow descent both ways.
+
+Local Chromium WebGL2 captures use the same recorded
+[brief](../../../../tests/integration/player/p20-nature-input.ts) and camera
+for each pair, after commit and cold recovery. The measurements below are
+for the retained near mesh, not frame-time or mobile performance claims.
+
+| Survey | 1.5 | 1.6 |
+| --- | --- | --- |
+| Alpine, seed 737341, 6.60 m drop | ![Angular alpine step](spill-alpine-before.jpg) | ![Curved alpine spill](spill-alpine-after.jpg) |
+| Forest, seed 812439, 6.02 m drop | ![Flat forest curtain](spill-forest-before.jpg) | ![Graded river surface](spill-forest-after.jpg) |
+
+- Alpine: camera (15.538,9.723,15.218), target (9.14,4.576,11.425),
+  FOV 0.97. 95,329 → 96,007 triangles; +86,388 bytes of typed water buffers.
+- Forest: camera (−20.069,8.152,−47.186), target (−27.040,5.204,−47.875),
+  FOV 0.94. 128,018 → 128,664 triangles; +82,356 bytes of typed water buffers.
+
+The cliff faces deliberately remain steep and stylised. This is a static
+interpolation of a verified hydraulic profile, not a simulation of spray,
+erosion, discharge or sediment transport.

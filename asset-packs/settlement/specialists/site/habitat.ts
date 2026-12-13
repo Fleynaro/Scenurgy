@@ -118,3 +118,20 @@ export const subalpineSitePack: SiteProviderPack = {
     shoulder: "upland/v2",
   },
 };
+
+/** The same station field, cover and hydraulic grades as 1.5, with a
+ * separately measured transition inside steep, straight, free wet reaches.
+ * A retained catalogue never picks up a different optical surface by name. */
+export const cascadeSitePack: SiteProviderPack = {
+  ...subalpineSitePack,
+  version: "1.6.0",
+  landscape: {
+    provider: "habitat:basin",
+    version: "1.6.0",
+    sample: highlandStation,
+    finish: "woodland/v4",
+    drainage: "headwaters/v2",
+    shoulder: "upland/v2",
+    cascade: "spill/v1",
+  },
+};

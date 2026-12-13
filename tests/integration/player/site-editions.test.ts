@@ -4,6 +4,7 @@ import {
   restoreSite,
   riparianSitePack,
   siteDraft,
+  cascadeSitePack,
   subalpineSitePack,
 } from "@scenurgy/settlement-pack/specialists";
 import { readGenerationPreset } from "@scenurgy/world-host/generation-presets";
@@ -138,6 +139,18 @@ it("does not reinterpret prior street frontage as an authored metric turn", asyn
   expect(prior.metadata.lock).toBe(priorLock);
   expect(prior.metadata.packPin("streetfronts")).toBeUndefined();
   expect(prior.metadata.packPin("rooms")).toEqual(active.metadata.packPin("rooms"));
+}, 20000);
+
+it("keeps the previous wet surface and exact metric front readers", async () => {
+  const priorLock = "b5e095c7483fa6b4d0bbb34a576fa4c608fad47475e2264a1c9ffba002b6cdd3";
+  const [active, prior] = await Promise.all([bundledSite(), siteForLock(priorLock)]);
+  expect(active.metadata.lock).not.toBe(priorLock);
+  expect(active.metadata.packPin("habitat")?.version).toMatch(/^1\.6\.0-/u);
+  expect(prior.metadata.lock).toBe(priorLock);
+  expect(prior.metadata.packPin("habitat")).toEqual(
+    (await installUpland(subalpineSitePack)).metadata.packPin("habitat"),
+  );
+  expect(prior.metadata.packPin("streetfronts")).toEqual(active.metadata.packPin("streetfronts"));
 }, 20000);
 
 it("exposes both supplier vocabularies on the same installation used by shipped inputs", async () => {
@@ -299,12 +312,12 @@ it("keeps the retired district catalog exact while joining the signed street, wa
   for (const packageName of ["built", "move", "district", "hollow", "regional", "traverse"])
     expect(active.metadata.packPin(packageName)).toEqual(former.metadata.packPin(packageName));
   // The terrain upgrade is intentional. Both editions must still select their
-  // own exact provider manifests; reopening the old World must not gain 1.5.0.
+  // own exact provider manifests; reopening the old World must not gain 1.6.0.
   const oldTerrain = former.metadata.packPin("habitat"),
     newTerrain = active.metadata.packPin("habitat");
   expect(oldTerrain?.version).toMatch(/^1\.2\.1-[0-9a-f]{64}$/u);
-  expect(newTerrain?.version).toMatch(/^1\.5\.0-[0-9a-f]{64}$/u);
-  expect(newTerrain).toEqual((await installUpland(subalpineSitePack)).metadata.packPin("habitat"));
+  expect(newTerrain?.version).toMatch(/^1\.6\.0-[0-9a-f]{64}$/u);
+  expect(newTerrain).toEqual((await installUpland(cascadeSitePack)).metadata.packPin("habitat"));
   expect(newTerrain?.digest).not.toBe(oldTerrain?.digest);
   for (const edition of [historical, native, regional]) {
     const grant = await siteForLock(edition);

@@ -24,8 +24,9 @@ function vertex(batch: SiteBatch, i: number) {
 /** @param plan - Recovered physical stations. @param mesh - Exact worker output.
  * @returns Number of independent rules measured against Havok and vision.
  * Select broad vertical faces on stems and broad horizontal faces elsewhere.
- * For soil, inspect an actual triangle of the director's small open glade,
- * rather than firing into an ambiguous shared vertex of six triangles. */
+ * Probe dry ground near the clear pin, not necessarily through its centre.
+ * "Clear" forbids growth and loose rock; it does not forbid water. In the
+ * second watershed the exact centre is correctly unsupported river. */
 export function probeNature(plan: SitePlan, mesh: SiteGeometry) {
   return withGalleryGround(plan, mesh, (ground, surfaces, scene) => {
     const ray = createSolidRayQuery(scene, () => ground.current(), 12, siteWalker.endpointError);

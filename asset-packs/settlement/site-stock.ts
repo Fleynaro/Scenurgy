@@ -9,7 +9,7 @@ import {
   streetRibbonSitePack,
   streetFrontSitePack,
 } from "./specialists/site/regional";
-import { subalpineSitePack } from "./specialists/site/habitat";
+import { cascadeSitePack } from "./specialists/site/habitat";
 import { traverseSitePack } from "./specialists/site/traverse";
 import { cavernSitePack } from "./specialists/site/cavern";
 import { districtSitePack } from "./specialists/site/district";
@@ -25,7 +25,7 @@ export default [
   districtSitePack,
   cavernSitePack,
   traverseSitePack,
-  subalpineSitePack,
+  cascadeSitePack,
   regionalSitePack,
   feederSitePack,
   feederBranchesSitePack,
