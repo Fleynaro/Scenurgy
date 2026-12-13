@@ -61,6 +61,22 @@ These are import files, not new menu tools. The **Walkable interiors** tool and 
 courts** keep their original catalogue. Use **Download custom preset**
 after editing; do not replace the digest in a file.
 
+## Import two off-centre homes
+
+Download [Shifted homes](shifted-homes.json). At `/world.html`, choose
+**Custom presets → Open preset file** and then **Generate from JSON**.
+Use **Edit spatial sketch** to move a house, change the direction of its
+entrance or alter its period and cost before generation.
+
+The waiting seats mark the eastern street stop. Follow the generated
+street to the north-facing house with the chest, then to the east-facing
+study with a writing desk. Both have three connected rooms. The doors are
+already folded open, each 217 mm off centre in its own façade. That
+dimension is fixed by the [installation](../../composition/site/shifted-homes.edition.ts),
+not by a per-object control in this file. **Save checkpoint** and
+**Continue** preserve this edition. **Fitted dwelling** still creates
+centred entrances.
+
 ## Connected interiors
 
 The first five [Levels](../capabilities/levels/README.md) inputs are real World drafts, not links to Models. Try [Meridian observatory](level-1.json), [Keel to bridge](level-2.json), [Green tide](level-3.json), [Vault chain](level-4.json) or [White spindle](level-5.json). Their human-readable [intent documents](../../../../asset-packs/levels/examples.ts) carry no layout-specific execution code. Re-export a changed draft through the player rather than editing a retained hash.

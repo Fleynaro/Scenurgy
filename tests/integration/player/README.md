@@ -132,6 +132,16 @@ and returns from inside the cavity. This is a headless check of an
 editable file, not a viewport capture. For the separate far-tier and
 obstruction checks see [the paired receiver](raised-receiver.test.ts).
 
+[Shifted homes](shifted-homes.test.ts) rebinds a portable
+[two-house sketch](../../../apps/client/player/examples/shifted-homes.json),
+re-exports it after recovery in the ordinary map editor, issues it through
+the aggregate writer and reopens the checkpoint with Continue. The cold
+test reconstructs both openings and all six floor targets from the two
+transferred Worker tiers. One near Havok resident follows the solved street
+from the waiting seats to both back rooms and returns without resetting.
+The original centred tool rejects the foreign lock. This is a local Player
+test using an in-process Worker transport, not a browser capture.
+
 ![Unfolded near-mesh section and measured Havok positions](rock-section.svg)
 
 The [section exporter](rock-section.ts) uses only the restored near mesh

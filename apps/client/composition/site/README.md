@@ -45,6 +45,15 @@ datum and one selected graph arrival. Only this exact digest is added
 to the shared imported-sketch grants. No new menu, runtime switch,
 online module lookup or automatic migration is involved.
 
+[Shifted homes](shifted-homes.edition.ts) links the
+[asymmetric fit](../../../../asset-packs/buildings/README.md#a-fitted-ground-floor)
+to independent Levels partitions, furniture, indoor stock, public seats
+and land. The ground entrance is at −217 mm along the local X axis.
+This is part of the exact compiled recipe, not a new wire field. The
+[portable map](../../player/examples/shifted-homes.json) remains an
+ordinary sketch. Its digest has one [import grant](imported-sketches.ts);
+the Fitted dwelling tool and its centred entrance retain their old digest.
+
 ## Detached single-page excavation review
 
 [The read-only host](excavation-review.ts) answers a physical question:
