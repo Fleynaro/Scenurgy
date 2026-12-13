@@ -212,6 +212,20 @@ substantial gaps remain between buildings. These are editable inputs to the
 [exact linked-street installation](../../composition/site/urban-seam.edition.ts),
 not ready-made geometry, a new menu item or a change to Standard.
 
+### Follow the cross street on the other axis
+
+Open [Turned district](linked-turned.json) the same way. At seed 729 follow
+either road west (negative X) from the local survey. Column −32 connects
+rows 4 and 18. The high side is now towards **positive Z**: the original
+logical group names survive the turn. Each side of town asks for five
+houses, two apartment buildings, three shops and an office. The taller
+office has twelve floors; the other has three.
+
+This separate 1.12 import requests at least 25% occupied street wall per
+side and gaps no longer than 55 m along the two oblique tangents. It is
+not a claim of uninterrupted frontage. See the [measured gaps and walk](../../../../asset-packs/settlement/site/regions/README.md#more-requested-addresses-unchanged-station-clearance-112-only)
+and the [Player round-trip test](../../../../tests/integration/player/linked-cores.test.ts).
+
 ## Editable asset previews
 
 In `/world.html`, open **Ready-made examples → Cosmos → Solar System**. This opens a terrain-free 3D scene in a separate [Asset Browser](../../gallery/README.md) tab. Edit the layout there and choose **Regenerate** if live updates are off. **Save settings** exports model controls, not a World checkpoint. Your existing world draft stays in its original tab.

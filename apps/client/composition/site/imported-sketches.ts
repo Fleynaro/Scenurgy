@@ -6,7 +6,7 @@ import { shiftedHomesCatalog } from "./shifted-homes.edition";
 import { bendSettlementCatalog } from "./bend-settlement.edition";
 import { plazaTargetCatalog } from "./plaza-target.edition";
 import { poweredCoolingCatalog } from "./powered-cooling.edition";
-import { urbanLinkCatalog } from "./urban-seam.edition";
+import { urbanLinkCatalog, urbanContactCatalog } from "./urban-seam.edition";
 import { residentRoomsCatalog } from "./resident-rooms.edition";
 import { rockLedgeCatalog } from "./rock-ledge.edition";
 import { rootedHabitatCatalog } from "./rooted-habitat.edition";
@@ -46,6 +46,7 @@ export const importedSiteSketches: readonly ImportedSiteSketch[] = Object.freeze
   Object.freeze({ catalog: rockLedgeCatalog }),
   Object.freeze({ catalog: plazaTargetCatalog }),
   Object.freeze({ catalog: urbanLinkCatalog }),
+  Object.freeze({ catalog: urbanContactCatalog }),
   Object.freeze({ catalog: poweredCoolingCatalog, expectedRevision: 0 }),
   Object.freeze({
     catalog: walkApproachCatalog,
